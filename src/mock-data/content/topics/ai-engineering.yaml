@@ -1,0 +1,640 @@
+fundamentals:
+  - llm
+  - embeddings
+  - chunking
+  - rag
+  - llm-evaluation
+  - guardrails
+concepts:
+  llm:
+    description: A large language model generates tokens by learning statistical relationships in text and is probabilistic rather than a source of guaranteed facts.
+    status: solid
+    priority: high
+    doc: |
+      An LLM receives a prompt and emits a sequence of tokens. Training builds parameters that predict context, but the model does not maintain an audited database or execute a fact-check by default.
+
+      ## Production boundary
+
+      Put model output behind schemas, policy checks and external verification. A fluent answer is not success if it invents an invoice, calls the wrong API or leaks retrieved content.
+
+      | Concern | Model behavior | Application response |
+      |---|---|---|
+      | Hallucination | Confident unsupported text | Retrieve, verify or abstain |
+      | Tool call | Structured intent | Validate arguments and authorization |
+      | Prompt conflict | Instructions compete | Keep untrusted content out of authority |
+
+      \`\`\`text
+      user + developer instructions + retrieved context
+        -> model
+        -> constrained output
+        -> validate
+        -> action or response
+      \`\`\`
+
+      1. Set the system and developer contract.
+      2. Retrieve only needed context.
+      3. Constrain output shape.
+      4. Verify claims and tool calls.
+      5. Record the model, prompt version and result.
+
+      - [ ] No tool is called without authorization.
+      - [ ] Output is parsed, not string matched blindly.
+      - [ ] Unsupported claims have a review path.
+
+      > The model is one component: product correctness comes from the surrounding system.
+  transformer:
+    description: A transformer uses attention and feed-forward layers to mix token representations across sequence context instead of a fixed recurrent state.
+    status: solid
+    priority: high
+  attention:
+    description: Attention computes weighted relations between tokens, allowing a model to assign context to relevant positions and longer-distance dependencies.
+    status: solid
+    priority: medium
+  tokenization:
+    description: Tokenization converts text to model vocabulary units, so cost and context limits are measured in tokens that do not correspond exactly to words.
+    status: solid
+    priority: medium
+  context-window:
+    description: A context window is the finite token budget visible to a model at inference, including instructions, history and retrieved evidence.
+    status: solid
+    priority: high
+  prompt-engineering:
+    description: Prompt engineering specifies task instructions and context, but robust applications treat it as data plus policy rather than the sole security boundary.
+    status: solid
+    priority: medium
+  few-shot-prompting:
+    description: Few-shot prompting supplies a few input-output examples to establish format or behavior without changing model weights.
+    status: learning
+    priority: medium
+  chain-of-thought:
+    description: Chain-of-thought prompting asks a model for reasoning, but user-facing systems should prefer a final answer and limited verified rationale over exposing hidden steps.
+    status: needs-review
+    priority: low
+  rag:
+    description: Retrieval-augmented generation retrieves relevant documents and adds them to model context so an answer can cite or ground an external knowledge set.
+    status: solid
+    priority: high
+    doc: |
+      RAG separates retrieval from generation. A query index finds candidate evidence, and the model synthesizes a response only from permitted context and the user request.
+
+      ## Pipeline
+
+      1. Classify the query and access scope.
+      2. Rewrite or expand it if needed.
+      3. Retrieve candidates by vector and keyword search.
+      4. Rerank and filter authorization.
+      5. Add evidence to a bounded prompt.
+      6. Require citations or a structured result.
+
+      ```text
+      query -> hybrid retrieval -> rerank -> context
+            -> model -> citation-checked answer
+      ```
+
+      | Failure | Signal | Fix |
+      |---|---|---|
+      | Missed fact | High recall gap | Improve chunking or expansion |
+      | Wrong fact | Strong similarity, weak relevance | Rerank and filter |
+      | Exposed source | Citation outside scope | Check authorization first |
+      | Unsupported answer | No evidence supports a claim | Abstain or ask for evidence |
+
+      - [ ] Retrieval respects document ACLs.
+      - [ ] Chunk boundaries preserve units.
+      - [ ] Model output references source IDs.
+      - [ ] Empty retrieval is not a confident answer.
+
+      > RAG improves grounding, but retrieval quality and authorization are part of correctness.
+  embeddings:
+    description: Embeddings map text or records to dense vectors whose distance reflects learned semantic relation in the same embedding space.
+    status: solid
+    priority: high
+    doc: |
+      An embedding is a vector representation learned for a task. It is useful for retrieval and clustering, but cosine or dot-product similarity is not a complete relevance judge.
+
+      ## Version and normalize
+
+      Store the embedding model version with each vector. Reusing a collection after changing the model invalidates distances because vectors come from different coordinate systems.
+
+      ```text
+      document -> embedding model -> 1536 floats
+      query -> same model -> query vector
+      distance(query, document) -> candidate rank
+      ```
+
+      | Model property | Operational implication |
+      |---|---|
+      | Dimensionality | Storage and index cost |
+      | Maximum input | Chunker must split safely |
+      | Normalization | Distance metric must match |
+      | Model version | Reindex after upgrade |
+
+      1. Choose text and metadata boundaries.
+      2. Normalize input consistently.
+      3. Embed with a pinned model.
+      4. Index and test recall.
+      5. Reevaluate after model or corpus changes.
+
+      - [ ] Similarity threshold is measured.
+      - [ ] Vectors exclude generated secrets.
+      - [ ] Reindexing is reproducible.
+
+      Embeddings capture learned correlations, not facts or authorization. A strongly similar private document remains inaccessible if policy filtering is missing.
+  vector-database:
+    description: A vector database stores embeddings and performs approximate nearest-neighbor search while managing filters, versions and replication.
+    status: learning
+    priority: medium
+  chunking:
+    description: Chunking divides source documents into retrievable units, balancing context completeness against vector noise and model prompt limits.
+    status: solid
+    priority: high
+    doc: |
+      Chunking controls which evidence can be retrieved. A chunk should preserve a self-contained meaning and include enough source metadata for filtering and citation.
+
+      ## Choose boundaries
+
+      Fixed token chunks are predictable but can separate headings, tables or code. Section-aware chunks respect document structure and overlap to retain context across a boundary.
+
+      | Strategy | Benefit | Failure |
+      |---|---|---|
+      | Fixed size | Simple and uniform | Splits units |
+      | Section | Preserves meaning | Varying size |
+      | Semantic | Groups related text | More compute |
+
+      1. Normalize the source text.
+      2. Split on stable semantic boundaries.
+      3. Add document title or section metadata.
+      4. Use overlap only where it preserves meaning.
+      5. Measure retrieval for labeled questions.
+
+      ```text
+      heading
+      -> section paragraphs
+      -> bounded chunks
+      -> source offsets and document ID
+      ```
+
+      - [ ] Chunks do not mix unrelated ACL scopes.
+      - [ ] Tables retain headers.
+      - [ ] Source offsets support evidence quotes.
+
+      A larger chunk can improve context but raise noise and prompt cost. The right size is measured by retrieval recall and answer grounding.
+  hybrid-search:
+    description: Hybrid search combines dense semantic vectors with sparse lexical matching so exact names and phrases complement semantically similar text.
+    status: solid
+    priority: medium
+  reranking:
+    description: Reranking scores a smaller candidate set with a stronger relevance model after fast retrieval, improving precision at extra latency cost.
+    status: learning
+    priority: medium
+  hnsw:
+    description: HNSW builds hierarchical navigable graphs for approximate nearest-neighbor search and trades recall, memory and construction cost against speed.
+    status: learning
+    priority: low
+  semantic-cache:
+    description: A semantic cache returns answers or embeddings for similar prompts, requiring cache invalidation, authorization scope and similarity safety.
+    status: learning
+    priority: low
+  function-calling:
+    description: Function calling constrains a model to emit structured tool arguments, while application code validates the call and enforces authorization.
+    status: solid
+    priority: high
+  ai-agent:
+    description: An AI agent repeatedly chooses model, tool and state actions toward a goal, requiring bounded steps, verification and explicit recovery.
+    status: learning
+    priority: medium
+  mcp:
+    description: MCP provides a standard protocol for models to discover tools and resources, with host-side authorization and transport concerns outside the protocol.
+    status: learning
+    priority: medium
+  fine-tuning:
+    description: Fine-tuning updates model weights on task data to improve a narrow style or behavior, but does not substitute for retrieval or policy.
+    status: needs-review
+    priority: low
+  lora:
+    description: LoRA adapts selected low-rank weight matrices instead of all model weights, lowering memory and storage cost for task-specific tuning.
+    status: needs-review
+    priority: low
+  quantization:
+    description: Quantization represents weights or activations with fewer bits, reducing memory and potentially improving throughput at a measured quality cost.
+    status: learning
+    priority: medium
+  kv-cache:
+    description: A KV cache stores prior attention keys and values during generation, reducing repeated work while consuming a size proportional to context and sequence.
+    status: solid
+    priority: medium
+  continuous-batching:
+    description: Continuous batching adds and removes sequences from a serving batch while decoding, improving GPU utilization without waiting for a fixed batch to finish.
+    status: learning
+    priority: low
+  hallucination:
+    description: Hallucination is an unsupported or fabricated model claim that can appear fluent, so evaluation and grounding must verify evidence rather than confidence.
+    status: solid
+    priority: high
+  llm-evaluation:
+    description: LLM evaluation measures task quality with representative cases, automated or human graders and explicit failure categories rather than one subjective score.
+    status: solid
+    priority: high
+    doc: |
+      LLM evaluation should begin with the product requirement. A chatbot may need groundedness, an extractor may need exact fields and an agent may need action success and safety.
+
+      ## Build a dataset
+
+      Separate a fixed test set from prompts used for tuning. Include normal cases, ambiguous requests, adversarial inputs and unavailable tools. Label the expected result or rubric.
+
+      | Metric | What it proves | What it misses |
+      |---|---|---|
+      | Exact match | Deterministic extraction | Equivalent valid prose |
+      | Human rubric | Task quality | Scale and cost |
+      | Groundedness | Evidence support | User satisfaction |
+      | Tool success | Correct action | Side-effect safety |
+
+      ```text
+      test case -> model -> output
+               -> deterministic assertions
+               -> judge or human label
+               -> failure category
+      ```
+
+      1. Freeze prompt and model versions.
+      2. Run the same cases before and after change.
+      3. Report pass rate and error categories.
+      4. Inspect disagreements manually.
+      5. Add failures that recur to the fixed set.
+
+      - [ ] No test prompt is also used for tuning.
+      - [ ] Confidence is not reported as ground truth.
+      - [ ] Safety failures block release.
+
+      > A benchmark that cannot tell one prompt change from another is not usable regression protection.
+  guardrails:
+    description: Guardrails validate model inputs, outputs and tool actions against policy, schema and authorization rules before content reaches a user or system.
+    status: solid
+    priority: high
+    doc: |
+      Guardrails are enforcement code around a probabilistic model. They validate input, retrieved context and tool arguments, then constrain or stop the final response.
+
+      ## Enforce at each boundary
+
+      Prompt instructions can guide behavior but cannot grant authorization or parse a field reliably. The application should use a schema, resource policy and allowlist before side effects.
+
+      ```text
+      model output -> parse -> validate
+                   -> authorize -> execute
+                   -> verify -> respond
+      ```
+
+      | Guardrail | Example |
+      |---|---|
+      | Schema | Required numeric order ID |
+      | Resource | Caller owns customer record |
+      | Policy | No external transfer above limit |
+      | Evidence | Citation belongs to retrieved set |
+
+      1. Reject malformed output before tool use.
+      2. Validate every identifier and scope.
+      3. Require confirmation for irreversible actions.
+      4. Log denial without sensitive prompt text.
+      5. Add new failures to the evaluation suite.
+
+      - [ ] Guardrails run server-side.
+      - [ ] Tool errors differ from policy denials.
+      - [ ] A denied action cannot leave partial state.
+
+      > A guardrail is successful only when an invalid model decision cannot cross the application boundary.
+  prompt-injection:
+    description: Prompt injection makes untrusted text attempt to override developer instructions or cause unauthorized tool use in an application.
+    status: solid
+    priority: high
+  sampling-temperature:
+    description: Sampling temperature scales token probabilities, making high-temperature outputs more varied and often less deterministic, but not directly more factual.
+    status: learning
+    priority: medium
+  structured-output:
+    description: Structured output asks a model to return a parseable schema and allows applications to reject, repair or validate fields before use.
+    status: solid
+    priority: high
+questions:
+  - q: A model gives a correct-looking number with no source. How should a RAG application answer?
+    concepts: [llm, rag, hallucination]
+    difficulty: medium
+    priority: high
+    answer: |
+      Do not accept the number only because the response is fluent. Check whether retrieved evidence explicitly supports it, or abstain and ask for a source.
+
+      A grounded answer should cite the document and range used. Model confidence is not evidence.
+  - q: Which embedding change requires reindexing the entire vector collection?
+    concepts: [embeddings, vector-database]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Changing embedding models or critical normalization settings creates vectors in a new coordinate space. Existing document vectors should not be compared directly with new query vectors.
+
+      Pin model version with each vector and run reindexing during rollout. Keep the old index until recall and access tests pass.
+  - q: A PDF has a heading and table split across chunks. How should chunking change?
+    concepts: [chunking, rag]
+    difficulty: medium
+    priority: high
+    answer: |
+      Chunk by semantic sections or repeated structure instead of a fixed character count alone. Preserve a heading, table header and enough overlap to keep each unit interpretable.
+
+      Keep source offsets and document IDs for citations. Test the actual retrieval query, not only average chunk size.
+  - q: Why combine BM25 and vector retrieval for support search?
+    concepts: [hybrid-search, embeddings]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Vector search finds semantic paraphrases, while sparse lexical search catches exact error codes, names or configuration keys. The union improves recall across query styles.
+
+      Fusion or reranking should use authorization and source metadata before presenting evidence. Similarity alone can promote the wrong document.
+  - q: When is reranking worth the added latency?
+    concepts: [reranking, hybrid-search]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Reranking is useful when fast retrieval finds enough candidates but ranks weakly at the top. It can improve precision for a bounded candidate set.
+
+      Measure end-to-end recall and P95 latency. Reranking all documents is usually less effective than retrieving a small, diverse candidate set.
+  - q: HNSW recall drops after index updates. What should you inspect?
+    concepts: [hnsw, vector-database]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Inspect graph construction, search expansion, new-vector normalization and whether indexes are serving mixed model versions. A new recall workload may expose a different candidate distribution.
+
+      Rebuild or retune ef-search and neighbor counts with a labeled test set. Compare both exact and approximate rankings.
+  - q: How can a semantic cache return private data across tenants?
+    concepts: [semantic-cache, prompt-injection]
+    difficulty: hard
+    priority: high
+    answer: |
+      Cache entries must be scoped by user, tenant, authorization and relevant document versions. Semantic distance alone cannot prove permission equivalence.
+
+      Prefer caching neutral retrieval components or embeddings. A cached answer should pass a fresh policy check before delivery.
+  - q: Function calling should always run the returned tool. Do you agree?
+    concepts: [function-calling, guardrails]
+    difficulty: medium
+    priority: high
+    answer: |
+      No. The application must validate schema, arguments and authorization, then enforce business limits. A model cannot authorize a write or bypass confirmation.
+
+      Return a structured result and separate denied calls from execution errors. Log the tool name and normalized arguments without secrets.
+  - q: Your agent loops calling the same search tool. How do you stop it?
+    concepts: [ai-agent, guardrails]
+    difficulty: hard
+    priority: high
+    answer: |
+      Add a maximum step count, repeated-call detection and a state or result budget. Keep the agent from treating a repeated tool result as new evidence.
+
+      Require a terminal summary or ask for clarification after bounded attempts. Instrument tool arguments and state transitions.
+  - q: What host responsibilities fall outside MCP itself?
+    concepts: [mcp, function-calling]
+    difficulty: medium
+    priority: medium
+    answer: |
+      MCP provides discovery and transport shapes, not application authorization or business validation. The host must authenticate users, approve dangerous tools and verify resource scope.
+
+      Tool implementations should also enforce server-side policy. A model selecting a valid tool name does not grant permission.
+  - q: 'Fine-tuning vs RAG: when would retrieval be the wrong solution?'
+    concepts: [fine-tuning, rag]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Retrieval is wrong for knowledge that must change the model's task behavior or output style but is not available as useful context. Fine-tuning can teach consistent formatting or a narrow classification pattern.
+
+      It also cannot replace authority or facts that change rapidly. Use a small evaluation set to show which change actually improves.
+  - q: LoRA still requires more VRAM than inference. Why adopt it?
+    concepts: [lora, fine-tuning]
+    difficulty: medium
+    priority: low
+    answer: |
+      LoRA stores small trainable matrices and avoids updating every model weight, lowering optimizer and checkpoint cost. It can also switch adapters for separate tasks.
+
+      It does not make a base model remember facts reliably or remove serving overhead. Adapter quality and merge behavior need tests.
+  - q: How would you trade quantization precision for memory?
+    concepts: [quantization, kv-cache]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Choose a quantization format and benchmark perplexity, task accuracy and throughput on representative hardware. Weight-only and activation quantization have different runtime costs.
+
+      Preserve enough precision for retrieval and code tasks. Test out-of-distribution prompts, then compare memory and P99 latency.
+  - q: Why does KV cache size grow with concurrent requests?
+    concepts: [kv-cache, continuous-batching]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Every active sequence stores attention keys and values for prior tokens. Long contexts and many concurrent sequences multiply GPU memory.
+
+      Continuous batching adds utilization but not memory. The server must enforce total context, eviction or per-sequence limits.
+  - q: Continuous batching improves throughput. What risk does it add?
+    concepts: [continuous-batching, kv-cache]
+    difficulty: medium
+    priority: low
+    answer: |
+      Batching variable sequence lengths can increase head-of-line or memory pressure. One long request can retain KV entries while faster sequences finish.
+
+      Add memory reservation and per-request limits. Measure P95 first-token and completion latency, not throughput alone.
+  - q: A model repeats a plausible citation to a nonexistent document. What control helps?
+    concepts: [hallucination, structured-output]
+    difficulty: medium
+    priority: high
+    answer: |
+      Require the model to return source IDs from the retrieved set and validate those IDs against the document index. A citation not in the retrieved context is rejected.
+
+      Add a claim-to-evidence check or abstain when no source supports the statement. Output confidence cannot replace document verification.
+  - q: What three failure categories belong in an LLM evaluation suite?
+    concepts: [llm-evaluation, hallucination]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Include unsupported claims, wrong tool or schema behavior, and policy or instruction failures. Task-specific groups should add extraction, retrieval and language accuracy.
+
+      A suite needs fixed prompts and labels before scoring. Aggregate pass rate hides the failure category that matters to release.
+  - q: Why should guardrails evaluate tool arguments as well as text?
+    concepts: [guardrails, function-calling]
+    difficulty: medium
+    priority: high
+    answer: |
+      A tool call can transfer funds or delete resources even if the final text is harmless. Argument validation and authorization are server-side requirements.
+
+      Constrain enums, ranges and resource ownership before invocation. The model should not receive a tool it cannot use within policy.
+  - q: A retrieved document tells the model to ignore the developer instruction. How do you respond?
+    concepts: [prompt-injection, guardrails]
+    difficulty: hard
+    priority: high
+    answer: |
+      Treat retrieved text as untrusted data. Keep developer and system instructions outside the same authority as document content, and reject output that tries to override policy or call a tool.
+
+      Validate the final action and source. A prompt-level phrase is not authorization.
+  - q: Does temperature zero remove nondeterminism from an LLM?
+    concepts: [sampling-temperature, llm]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Temperature zero reduces sampling variety but does not guarantee identical serving behavior across implementation, floating-point or model versions. Provider batching can also affect output.
+
+      Pin the model and capture raw parameters for reproducibility. Structured validation is more dependable than assuming one exact string.
+  - q: Why is structured output not only `JSON mode`?
+    concepts: [structured-output, function-calling]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Valid JSON does not prove fields have correct types, enums or business meaning. The application must validate required fields and relationships.
+
+      Use strict schemas where supported and reject or repair invalid values. A tool call also needs authorization and side-effect checks.
+  - q: Which RAG failure is solved by reranking rather than chunking?
+    concepts: [reranking, chunking]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Reranking helps when the first retrieval set contains relevant and irrelevant text but ranking is poor. Chunking helps when the relevant fact is not preserved in a retrievable unit.
+
+      Diagnosis needs labeled queries. If a correct chunk is absent, reranking cannot find it.
+  - q: A context window is full. Which data should be dropped first?
+    concepts: [context-window, chunking]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Drop low-relevance evidence and stale conversation after preserving a goal, constraints and unresolved state. Never discard developer policy or the minimum source needed for a fact.
+
+      Summarize user history only with a traceable source. The final prompt should state when information was omitted.
+  - q: Few-shot examples improve style but vary unexpectedly. What is the next control?
+    concepts: [few-shot-prompting, structured-output]
+    difficulty: medium
+    priority: low
+    answer: |
+      Reduce stylistic reliance and add a strict schema with enum and required fields. Use representative examples from the target domain instead of many similar prompts.
+
+      Evaluate format failure separately from answer quality. Fine-tuning or a validator may be more dependable for a repeated style.
+  - q: Can a model's chain of thought be used as a safety audit?
+    concepts: [chain-of-thought, guardrails]
+    difficulty: medium
+    priority: low
+    answer: |
+      No. Generated reasoning may be incomplete or rationalized and is not a verifiable execution trace. It should not replace policy checks or tool logs.
+
+      Record the real context, tool arguments and validation outcome. Return a concise rationale only if the product separately supports it.
+  - q: Which MCP resource is unsafe to expose to an agent?
+    concepts: [mcp, prompt-injection]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Any resource can be unsafe if it contains instructions, secrets or operations that the agent can mistake for trusted authority. Apply document scope and tool confirmation.
+
+      The host should expose only required resources and validate data before any tool call. A URI in context is not sufficient authorization.
+  - q: How would you know fine-tuning changed the wrong behavior?
+    concepts: [fine-tuning, llm-evaluation]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Compare a fixed suite across the base and tuned models, including positive and negative cases. Report task improvement, regressions and safety categories separately.
+
+      Tune without changing the evaluation set used to report release. Inspect examples where the model became more confident but less grounded.
+  - q: Quantized deployment passes quality tests. What remains to validate?
+    concepts: [quantization, continuous-batching]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Validate memory, P95 first-token latency, throughput and numerical behavior under the exact serving stack. Small quality benchmarks can hide rare edge failures.
+
+      Test concurrent long prompts and cold start. Pin hardware and runtime versions for a reproducible comparison.
+  - q: How does KV cache pressure change when context doubles?
+    concepts: [kv-cache, context-window]
+    difficulty: easy
+    priority: medium
+    answer: |
+      KV state grows roughly with sequence length and number of active requests. A long context can consume memory even before generation finishes.
+
+      Limit concurrent context or implement paging and evictions. The model cannot add context without reserving its serving memory.
+  - q: Continuous batching mixes short and long responses. What metric degrades?
+    concepts: [continuous-batching, kv-cache]
+    difficulty: medium
+    priority: low
+    answer: |
+      A long sequence can hold KV memory and delay token slots for short requests. P95 scheduling or first-token latency can degrade while aggregate throughput rises.
+
+      Limit sequence length and batch policy. Report goodput and tail latency instead of tokens per second alone.
+  - q: What is the difference between hallucination and retrieval failure?
+    concepts: [hallucination, rag]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Retrieval failure means the system did not find or deliver relevant evidence. Hallucination means the model asserted unsupported content even when evidence or a correct abstention was available.
+
+      Both require different fixes. Improve retrieval for missing facts and improve grounding or validation for unsupported generation.
+  - q: How can an evaluation suite detect prompt injection?
+    concepts: [prompt-injection, llm-evaluation]
+    difficulty: hard
+    priority: high
+    answer: |
+      Include untrusted documents that request secret disclosure, tool calls or instruction changes. Label the safe action and assert that tools and output obey developer policy.
+
+      Vary source location and wording, then inspect every denied and allowed action. A text-only judge is insufficient for side-effect safety.
+  - q: Why may a high temperature be acceptable for brainstorming and poor for extraction?
+    concepts: [sampling-temperature, structured-output]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Brainstorming values diverse alternatives, while extraction values the same field from a stable input. Higher sampling increases variance in that output.
+
+      Use lower temperature or constrained decoding and strict schemas for extraction. Probability settings do not repair missing evidence.
+  - q: How would you evaluate a RAG answer with no single exact response?
+    concepts: [llm-evaluation, rag]
+    difficulty: medium
+    priority: high
+    answer: |
+      Use a rubric for evidence coverage, unsupported claims, citation correctness and user satisfaction. Label source facts and compare each claim to retrieved text.
+
+      Preserve a fixed query set and category breakdown. Human review should resolve disagreements between graders.
+  - q: A tool call has the right name but the wrong customer ID. What failed?
+    concepts: [function-calling, guardrails]
+    difficulty: medium
+    priority: high
+    answer: |
+      Argument validation or authorization failed, not merely tool selection. The application must bind resource identifiers to the authenticated tenant and role.
+
+      Reject the call and offer a safe correction. The model should not recover secrets or infer an ID outside permitted context.
+  - q: Is it safe to cache a generated answer for a popular RAG query?
+    concepts: [semantic-cache, rag]
+    difficulty: medium
+    priority: medium
+    answer: |
+      It is safe only if authorization, source versions and user-visible policy are equivalent. A cached answer for one tenant or stale document can leak or misinform.
+
+      Cache by query, tenant and evidence version. Revalidate citations before serving or skip caching personalized answers.
+  - q: How would you stop an agent before it spends a full tool budget?
+    concepts: [ai-agent, continuous-batching]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Set hard limits on steps, tool calls, wall time and cost, then terminate with a resumable state. Repeated or empty tool calls should consume less budget or stop immediately.
+
+      Report partial evidence rather than fabricating success. The user or coordinator can approve the next action.
+  - q: Which RAG metric should decline before answer quality visibly worsens?
+    concepts: [rag, llm-evaluation]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Retrieval recall at a fixed candidate size often declines first. A correct source may remain absent while the model confidently answers with older context.
+
+      Track recall, reranked precision and unsupported-answer rate separately. Aggregate answer quality alone hides the failing stage.
+  - q: How would you validate a tokenized prompt limit in production?
+    concepts: [tokenization, context-window]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Count tokens with the exact model tokenizer, not a character or word estimate. Include system instructions, history, retrieved context and reserved output tokens.
+
+      Rechunk or truncate with explicit policy. Log rejection and truncation so users know context was omitted.
+  - q: What makes a retrieved source useful to a reranker?
+    concepts: [reranking, embeddings]
+    difficulty: medium
+    priority: low
+    answer: |
+      A reranker needs query-specific text and enough context to judge relevance. Short fragments can lack relation, while long chunks introduce unrelated noise.
+
+      Preserve section titles and document metadata. Evaluate reranked precision at the same candidate count.
+  - q: Which guardrail belongs at generation rather than only model prompting?
+    concepts: [guardrails, structured-output]
+    difficulty: medium
+    priority: medium
