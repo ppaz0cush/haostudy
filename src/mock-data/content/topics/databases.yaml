@@ -1,0 +1,564 @@
+fundamentals:
+  - relational-model
+  - acid
+  - transaction-isolation
+  - database-index
+  - query-execution-plan
+  - database-replication
+concepts:
+  relational-model:
+    description: A relational database represents facts as rows in constrained tables and joins them through shared key values.
+    status: solid
+    priority: high
+    doc: |
+      ## Rows, keys, and joins
+
+      The relational model separates entities into tables, identifies rows with keys, and expresses relationships through foreign keys or join predicates. SQL describes a result set while the optimizer chooses physical access methods.
+
+      ```sql
+      SELECT o.id, c.name
+      FROM orders o
+      JOIN customers c ON c.id = o.customer_id
+      WHERE o.status = 'PAID';
+      ```
+
+      Normalize first only when it reduces update anomalies. Add denormalized copies or reporting tables when measured joins and write patterns justify them.
+
+      | Constraint | Example |
+      | --- | --- |
+      | primary key | unique row identity |
+      | foreign key | valid reference to another table |
+      | unique | no duplicate business value |
+      | check | permitted value range |
+
+      - [ ] Define the primary and foreign keys.
+      - [ ] Put business invariants near data.
+      - [ ] Index join and filter columns only after measurement.
+      - [ ] Plan migration and backfill behavior.
+  acid:
+    description: ACID describes atomic commit, consistency constraints, isolation from concurrent work, and durable transaction results.
+    status: solid
+    priority: high
+    doc: |
+      ## ACID as transaction contract
+
+      ACID describes what the database promises for a transaction: atomic completion, constraint consistency, isolation from concurrent changes, and durable commit. These properties are implemented differently by engines and should not be confused with guarantees outside the database.
+
+      ```sql
+      BEGIN;
+      UPDATE accounts SET balance = balance - 100 WHERE id = 42;
+      UPDATE accounts SET balance = balance + 100 WHERE id = 84;
+      INSERT INTO ledger VALUES (42, 84, 100);
+      COMMIT;
+      ```
+
+      ## Atomicity
+
+      Atomicity makes the transfer appear as all-or-nothing. The engine uses a log and rollback state to reverse uncommitted work after a crash. It does not make an HTTP call or message publish atomic unless the application uses an outbox or transaction boundary.
+
+      ## Consistency
+
+      A transaction may violate application invariants temporarily only if the database constraints permit intermediate operations. At commit, constraints and engine rules must hold. Declarative constraints are stronger than checks performed outside the transaction.
+
+      ## Isolation
+
+      Isolation controls whether concurrent transactions see uncommitted writes, old snapshots, or new rows. The level is a trade-off among anomaly prevention, lock retention, and throughput.
+
+      | Property | Primary mechanism | Failure it addresses |
+      | --- | --- | --- |
+      | Atomicity | rollback log | partial commit |
+      | Consistency | constraints and validation | invalid state |
+      | Isolation | locks or versions | concurrent anomalies |
+      | Durability | WAL and disk acknowledgement | post-crash loss |
+
+      ## Operational failure analysis
+
+      1. Decide whether the invariant must hold across several writes.
+      2. Keep the transaction short enough to avoid lock pressure.
+      3. Validate constraints inside the transaction.
+      4. Commit only after every local state change succeeds.
+      5. Use an idempotency key or outbox for work outside the database.
+
+      - [ ] Record isolation level for the workload.
+      - [ ] Test crash and timeout behavior.
+      - [ ] Monitor long transactions and lock wait.
+      - [ ] Distinguish database durability from application acknowledgement.
+
+      ACID is especially valuable for money movements and inventory invariants. It can also be overused: a large analytics read or event history may be better processed outside a short transactional boundary.
+
+      > The important design question is not \"is the database ACID?\" but \"which invariant spans this transaction and which side effects must use a separate recovery protocol?\"
+  transaction-isolation:
+    description: Isolation levels control which concurrent transaction changes are visible and determine costs and anomalies.
+    status: solid
+    priority: high
+    doc: |
+      ## Isolation and concurrency
+
+      Isolation determines whether a transaction sees uncommitted or re-read data while another transaction writes. It prevents some anomalies through locks, snapshots, or a combination of both.
+
+      ```sql
+      BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+      SELECT balance FROM account WHERE id = 42;
+      -- another transaction changes balance
+      SELECT balance FROM account WHERE id = 42;
+      COMMIT;
+      ```
+
+      | Anomaly | What is observed |
+      | --- | --- |
+      | dirty read | uncommitted row |
+      | non-repeatable read | changed row on re-read |
+      | phantom read | changed range result |
+      | write skew | separate writes break a shared invariant |
+
+      The strongest isolation can reduce throughput by holding locks or retaining old versions. The weakest level can expose stale or partial results to application code.
+
+      - [ ] Name the anomaly that must be impossible.
+      - [ ] Test concurrent writes, not only serial calls.
+      - [ ] Measure lock wait and old-version retention.
+      - [ ] Confirm the engine's exact isolation implementation.
+
+      The application must also handle serialization failures and retry deterministic transactions. Isolation is an engine contract with an engine-specific implementation.
+  dirty-read:
+    description: A dirty read observes data changed by an uncommitted transaction that may later be rolled back.
+    status: learning
+    priority: medium
+  non-repeatable-read:
+    description: A non-repeatable read sees different values for the same row when another transaction commits between reads.
+    status: learning
+    priority: medium
+  phantom-read:
+    description: A phantom read observes a set of rows appear or disappear because another transaction inserts or deletes matching rows.
+    status: learning
+    priority: medium
+  write-skew:
+    description: Write skew lets concurrent transactions read overlapping state and commit separate writes that violate a cross-row invariant.
+    status: learning
+    priority: high
+  database-index:
+    description: A database index stores key values and row locations to accelerate searches and sometimes avoid reading table pages.
+    status: solid
+    priority: high
+    doc: |
+      ## Index purpose
+
+      An index trades write cost and storage for selective reads. A B-tree can find a range or ordered prefix quickly, while a hash index supports equality in engines that implement it.
+
+      ```sql
+      CREATE INDEX ix_orders_customer_status
+      ON orders (customer_id, status);
+      ```
+
+      The column order matters for the composite index. A predicate on customer ID can use the first column; filtering only status cannot normally use this index efficiently.
+
+      | Index property | Trade-off |
+      | --- | --- |
+      | covering | fewer table reads, larger index |
+      | unique | stronger invariant, write overhead |
+      | partial | smaller index, narrower workload |
+      | descending/range | supports ordered filtering |
+
+      Remove indexes that duplicate prefixes or receive too few reads. Maintenance tools, write throughput, and plan statistics decide the final set.
+  b-tree-index:
+    description: A B-tree index keeps ordered keys and separates internal and leaf pages for range and prefix searches.
+    status: solid
+    priority: medium
+  lsm-tree:
+    description: An LSM tree buffers writes in memory and merges sorted runs into disk levels, favoring write throughput over in-place updates.
+    status: learning
+    priority: medium
+  hash-index:
+    description: A hash index maps key hashes to rows and is efficient for equality lookups but generally not range predicates.
+    status: learning
+    priority: low
+  covering-index:
+    description: A covering index contains every column a query needs, allowing it to answer from the index without a table lookup.
+    status: learning
+    priority: medium
+  composite-index:
+    description: A composite index orders several columns, so left-to-right key prefixes and range predicates determine usability.
+    status: solid
+    priority: high
+  normalization:
+    description: Normalization removes redundant data and update anomalies by splitting facts into tables linked by keys.
+    status: learning
+    priority: medium
+  denormalization:
+    description: Denormalization duplicates or prejoins data to reduce read work while accepting explicit synchronization costs.
+    status: learning
+    priority: medium
+  query-execution-plan:
+    description: A query plan describes the optimizer's join order and access methods and is the basis for measured SQL tuning.
+    status: solid
+    priority: high
+    doc: |
+      ## Read the plan, then the data
+
+      Start with the slow statement and capture its actual plan under representative parameters. An estimated plan can differ when parameter values or stale statistics change cardinality.
+
+      ```sql
+      EXPLAIN (ANALYZE, BUFFERS)
+      SELECT * FROM orders
+      WHERE customer_id = 42
+        AND status = 'PAID';
+      ```
+
+      Look for large sequential scans, wrong cardinality estimates, nested loops with many executions, and sorts that spill to disk. A fast plan may still read too much data through broad predicates.
+
+      1. Confirm that statistics are current.
+      2. Compare planned and actual rows.
+      3. Inspect index predicates and join order.
+      4. Re-run after the smallest index or rewrite change.
+
+      > Optimize the measured bottleneck, not every orange line in a plan viewer.
+  join-algorithms:
+    description: Nested-loop, hash, and merge joins choose how the database matches rows based on data size and available indexes.
+    status: learning
+    priority: medium
+  write-ahead-log:
+    description: A write-ahead log records transaction changes before dirty pages reach data files so committed state can survive a crash.
+    status: learning
+    priority: high
+  optimistic-locking:
+    description: Optimistic locking uses a version or compare-and-set check to reject stale updates without holding a lock throughout work.
+    status: learning
+    priority: medium
+  pessimistic-locking:
+    description: Pessimistic locking blocks competing writers or readers until the transaction releases a database lock.
+    status: learning
+    priority: medium
+  two-phase-locking:
+    description: Two-phase locking grows locks during a transaction and releases them only after commit or abort to preserve serializable isolation.
+    status: learning
+    priority: low
+  connection-pooling:
+    description: A connection pool reuses physical database sessions while limiting concurrent connections and their memory and lock cost.
+    status: solid
+    priority: high
+  sql-vs-nosql:
+    description: SQL and NoSQL differ in query flexibility, schema rules, consistency, indexing, and how partitions are managed.
+    status: solid
+    priority: medium
+  database-replication:
+    description: Database replication copies writes to secondaries for availability and read scaling while creating consistency and promotion concerns.
+    status: solid
+    priority: high
+    doc: |
+      ## Replicas and promotion
+
+      Replication sends committed database changes from a primary to a secondary. The topology can serve reads, replace the primary, or provide a regional copy.
+
+      ```text
+      primary -> WAL or binlog stream -> replica
+                                      -> apply position
+                                      -> promoted primary
+      ```
+
+      Asynchronous replication acknowledges the primary write before the replica has applied it. Synchronous replication waits for a replica, increasing commit latency and availability coupling.
+
+      1. Decide whether reads may be stale.
+      2. Monitor replication lag by time and log position.
+      3. Test promotion and fencing.
+      4. Verify application connection and read routing.
+
+      | Replication | Typical trade-off |
+      | --- | --- |
+      | asynchronous | lower write latency, possible lag |
+      | synchronous | stronger durability, slower writes |
+      | logical | flexible schema, more application state |
+      | physical | exact storage copy, topology coupling |
+
+      > Failover does not create a new consistent state; it chooses a replica and re-routes traffic.
+  database-sharding:
+    description: Database sharding partitions rows across independent servers by a key, scaling capacity but complicating joins and transactions.
+    status: learning
+    priority: medium
+  read-replicas:
+    description: Read replicas serve reads from copied data and may lag the primary, making stale reads acceptable or unacceptable by workload.
+    status: solid
+    priority: medium
+questions:
+  - q: Which ACID property prevents a transaction from reporting partial completion after a crash?
+    concepts: [acid, write-ahead-log]
+    difficulty: easy
+    priority: high
+    answer: |
+      Atomicity ensures that a transaction is either committed or aborted as a unit. The write-ahead log lets recovery undo uncommitted changes or redo committed pages after a crash.
+  - q: Why can a normal index make a write-heavy table slower?
+    concepts: [database-index, lsm-tree]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Every write must update the table and each affected index, adding disk and lock work. Under many secondary indexes or random keys, write amplification and compaction become significant.
+
+      Keep only indexes needed by important queries, and measure throughput at the representative row size. An LSM engine buffers updates but still must merge them later.
+  - q: A report reads a row twice in one transaction and sees two values. Which anomaly happened?
+    concepts: [non-repeatable-read, transaction-isolation]
+    difficulty: easy
+    priority: high
+    answer: |
+      This is a non-repeatable read: another transaction changed and committed the row between the first and second read. REPEATABLE READ or a snapshot prevents it for the transaction.
+  - q: How would you choose between READ COMMITTED and REPEATABLE READ?
+    concepts: [transaction-isolation, dirty-read]
+    difficulty: medium
+    priority: high
+    answer: |
+      READ COMMITTED is suitable when each statement may see the newest committed data and later statement reads need not be point-in-time snapshots. REPEATABLE READ suits reports or validations that must observe one consistent row state.
+
+      Choose by business invariant and test concurrency anomalies. Isolation cost may include locking or longer retention of old row versions.
+  - q: Two on-call doctors cannot take the last shift under snapshot isolation. How could write skew occur?
+    concepts: [write-skew, optimistic-locking]
+    difficulty: hard
+    priority: high
+    answer: |
+      Both transactions read that the shift is still covered and update different rows or assignments. Each update is valid in isolation, but the combined state removes the final doctor.
+
+      Serialize the invariant with a lock on a shared resource or enforce the rule atomically with a constraint or conditional database update. Optimistic version checks must cover the shared state.
+  - q: Why does a composite index on `(tenant_id, created_at)` help a tenant history query?
+    concepts: [composite-index, covering-index]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The tenant ID prefix selects only that tenant, and created_at provides ordered range access for the history window. This avoids a full scan or a large merge across tenants.
+
+      For a covering read, include only required columns. The exact key order must match the tenant filter and date range.
+  - q: A query sorts 10 million rows despite an index. What should you inspect first?
+    concepts: [query-execution-plan, b-tree-index]
+    difficulty: medium
+    priority: high
+    answer: |
+      Inspect actual and estimated row counts, the index predicate, sort column direction, and the join order. The existing index may not match the filter prefix or sort, or cardinality estimates may make the optimizer choose a full scan.
+
+      Run EXPLAIN ANALYZE for representative parameters before adding another index.
+  - q: When is a hash index preferable to a B-tree?
+    concepts: [hash-index, b-tree-index]
+    difficulty: easy
+    priority: low
+    answer: |
+      A hash index is preferable for high-volume equality lookups when the engine supports it and ranges are unnecessary. It can avoid a key tree's ordered structure.
+
+      A B-tree remains more general because it also supports prefixes and ordered ranges.
+  - q: How can a covering index reduce latency for a dashboard query?
+    concepts: [covering-index, database-index]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A covering index includes every selected and filtered column, so the engine can answer without loading table pages. This reduces random I/O and cache pressure for a measured read pattern.
+
+      It also enlarges the index and write cost, so cover only the hot query's required columns.
+  - q: When would denormalization be justified despite update anomalies?
+    concepts: [denormalization, normalization]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Denormalization is justified when a hot read combines data repeatedly and measured latency or write amplification dominates. Use a snapshot or materialized copy with an explicit refresh and version contract.
+
+      Preserve one authoritative source and reconcile failed updates rather than allowing independent edits to become permanent divergence.
+  - q: Why may a highly normalized schema be slower for reporting?
+    concepts: [normalization, join-algorithms]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Reporting may join many tables, transfer many intermediate rows, or repeat disk reads for common dimension data. Normalization protects writes but not every read shape.
+
+      Add a reporting view or warehouse copy rather than duplicating transactional facts into every write path.
+  - q: Which join algorithm is likely when two large unsorted tables share a key?
+    concepts: [join-algorithms, query-execution-plan]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The optimizer may use a hash join if the database can build a hash table from one input and probe the other. It may sort and merge if both inputs are already ordered or merge cost is lower.
+
+      The plan and actual rows reveal the chosen algorithm; cardinality estimates and memory limits determine it.
+  - q: How would optimistic locking detect a lost update?
+    concepts: [optimistic-locking, write-skew]
+    difficulty: medium
+    priority: high
+    answer: |
+      Store a version or row timestamp, then update with `WHERE version = ?` and reject or retry when zero rows change. If two writers read version 10, only one update advances it to 11.
+
+      The shared invariant may need a constraint or lock rather than a row version if several rows participate.
+  - q: When should pessimistic locking replace retry-on-version-conflict behavior?
+    concepts: [pessimistic-locking, optimistic-locking]
+    difficulty: hard
+    priority: high
+    answer: |
+      Pessimistic locking is preferable when conflicts are frequent and retries would repeatedly abort expensive work or when external side effects cannot be retried safely. It is also useful for short, strictly ordered critical sections.
+
+      Keep lock duration below the network timeout and define which lock order prevents deadlocks. Optimistic locking is usually simpler for mostly independent reads.
+  - q: How does two-phase locking avoid cyclic lock release patterns?
+    concepts: [two-phase-locking, pessimistic-locking]
+    difficulty: medium
+    priority: low
+    answer: |
+      It enforces a growing phase and a shrinking phase: locks are acquired but not released until commit or abort. This changes transaction visibility and allows the database to preserve serializable schedules.
+
+      Two-phase locking does not itself prevent deadlocks; lock ordering and timeout or victim policy are still needed.
+  - q: Why can a connection pool exhaust database capacity even when application CPU is idle?
+    concepts: [connection-pooling, pessimistic-locking]
+    difficulty: medium
+    priority: high
+    answer: |
+      Idle application CPU can coexist with threads waiting for a slow database lock or query. Borrowed connections then remain occupied while the pool queue grows.
+
+      Measure pool wait time, active queries, lock waits, and database CPU. Reducing query duration or lock duration often matters more than raising pool size.
+  - q: How would you size a connection pool for a Java service?
+    concepts: [connection-pooling, query-execution-plan]
+    difficulty: hard
+    priority: high
+    answer: |
+      Start below the database's safe concurrent-query limit and measure pool wait, active connections, database CPU, and lock wait. Pool size is not a multiplier of CPU threads; long transactions consume connections independently.
+
+      Load-test with the expected statement mix and tune database and application together. A larger pool can worsen saturation.
+  - q: A database fails over, but reads return stale records for 30 seconds. What is the likely source?
+    concepts: [database-replication, read-replicas]
+    difficulty: easy
+    priority: high
+    answer: |
+      A read is likely routed to a replica that has not caught up with the promoted primary. Asynchronous replication can preserve availability while allowing a bounded or unbounded lag window.
+
+      Route strong-read flows to the primary or wait for replica confirmation. Define stale-read tolerance per operation.
+  - q: How do read replicas differ from a cache?
+    concepts: [read-replicas, database-replication]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A replica stores a copy of database state and applies replication changes, while a cache is typically an application-managed derived view with eviction and TTL. Replicas retain query and transaction features of the database.
+
+      Replicas can lag and are not independent sources of correctness. A cache can be reconstructed but must handle invalidation and stampedes.
+  - q: Why might sharding by user ID still leave one tenant overloaded?
+    concepts: [database-sharding, composite-index]
+    difficulty: hard
+    priority: high
+    answer: |
+      A user ID evenly distributes ordinary users but not request volume. One tenant can have a much larger dataset or traffic burst and dominate its shard.
+
+      Measure bytes, reads, writes, and hot keys separately. Split large tenants or place them on dedicated capacity if the shard key cannot separate their work.
+  - q: How would you add a sharding key to an existing database?
+    concepts: [database-sharding, denormalization]
+    difficulty: hard
+    priority: high
+    answer: |
+      Backfill the key into rows and routing metadata, add dual-write or change-capture synchronization, and introduce routing before changing storage. Test key cardinality and the minimum transaction or join boundaries.
+
+      Migrate shards in bounded batches with replay and validation. Cross-shard joins require an application query, reporting copy, or a service boundary.
+  - q: What can an LSM-tree absorb better than an in-place B-tree?
+    concepts: [lsm-tree, b-tree-index]
+    difficulty: medium
+    priority: medium
+    answer: |
+      An LSM tree buffers writes sequentially in memory and merges sorted runs, which can absorb write bursts better than random in-place page updates. It pays for that with compaction and sometimes more reads.
+
+      It is not universally faster: point-read latency, compaction, and disk capacity must be measured.
+  - q: Why can frequent small B-tree writes amplify disk writes?
+    concepts: [b-tree-index, write-ahead-log]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Updating a B-tree changes a leaf page and may split nodes or update parent pages. The database may also write the WAL and flush the affected pages.
+
+      Batch where possible and choose key and fill behavior for the write pattern. Index count multiplies the cost.
+  - q: Which isolation level prevents dirty and non-repeatable reads?
+    concepts: [transaction-isolation, non-repeatable-read]
+    difficulty: medium
+    priority: medium
+    answer: |
+      REPEATABLE READ prevents dirty and non-repeatable reads in the supported isolation implementation. It does not necessarily prevent every range anomaly in all databases.
+
+      Use the engine's documentation and test the actual isolation behavior, especially for serializable claims.
+  - q: A range query misses a matching row. Which isolation anomaly is it?
+    concepts: [phantom-read, transaction-isolation]
+    difficulty: easy
+    priority: medium
+    answer: |
+      This is a phantom read if another committed transaction inserted or deleted a row that matches the range between repeated queries. It differs from a dirty or non-repeatable read because the result set changes.
+
+      Serializable or a correctly implemented repeatable-read range predicate can prevent it depending on engine behavior.
+  - q: How would you verify that an index is used for the executed parameters?
+    concepts: [query-execution-plan, database-index]
+    difficulty: medium
+    priority: high
+    answer: |
+      Capture an actual plan with the production parameter values and compare estimated and actual rows. Parameter distributions can invalidate a plan that looks efficient for a small test.
+
+      Check predicate selectivity, join order, and whether the index is merely scanned rather than searched.
+  - q: Why might a primary key index not improve a low-selectivity predicate?
+    concepts: [database-index, query-execution-plan]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A primary key lookup is efficient for a narrow key, but a low-selectivity predicate can match enough rows that a table or heap scan has fewer random reads. The optimizer may also see that the index is not covering.
+
+      Measure actual I/O and use a composite or partial index for the frequent predicate.
+  - q: When is SQL a better fit than a document store?
+    concepts: [sql-vs-nosql, relational-model]
+    difficulty: medium
+    priority: medium
+    answer: |
+      SQL is preferable when multiple entities share constraints, joins are frequent, or transactions must coordinate several row types. It also offers mature schema and reporting tools.
+
+      A document store is useful when aggregate locality and flexible payload shape dominate and cross-document transactions are not the main invariant.
+  - q: Which consistency trade-off appears in asynchronous database replication?
+    concepts: [database-replication, read-replicas]
+    difficulty: medium
+    priority: high
+    answer: |
+      Writes commit on the primary before replicas receive them, so reads on replicas can be stale. The trade-off improves write availability and read scale but removes a single view of current state.
+
+      Route correctness-critical reads to the primary or enforce a replication checkpoint.
+  - q: How would a write-ahead log recover a transaction with an uncommitted change?
+    concepts: [write-ahead-log, acid]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Recovery identifies committed and incomplete transactions from the log. It redoes committed changes and undoes uncommitted or abort records on data pages.
+
+      The log is flushed before the associated dirty page commit is acknowledged, preserving recoverability.
+  - q: Why can a transaction hold too many locks after a long network call?
+    concepts: [pessimistic-locking, connection-pooling]
+    difficulty: hard
+    priority: high
+    answer: |
+      Pessimistic locks remain held until commit or abort. A network call inside the transaction delays that boundary and prevents competing work from proceeding.
+
+      Complete remote calls before starting the transaction or use a separate retry and compensation workflow. Bound lock duration and connection lifetime.
+  - q: How do you test whether a composite index has the right column order?
+    concepts: [composite-index, query-execution-plan]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Test each frequent predicate separately and compare actual plans for the left-prefix combinations. A leading tenant or account column cannot help a query that filters only the later date column.
+
+      Run the representative parameters and verify index seeks, selected rows, and sort work.
+  - q: What invariant does a foreign key protect in a relational model?
+    concepts: [relational-model, acid]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A foreign key prevents a row from referencing a missing parent value under the database constraint. It protects referential integrity across inserts, updates, and deletes.
+
+      Application checks cannot replace the constraint when concurrent or direct writes are possible.
+  - q: When should you prefer a partial index?
+    concepts: [covering-index, composite-index]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A partial index is useful when almost every query targets the same constrained subset, such as unfinished orders or active accounts. It reduces index size and maintenance for excluded rows.
+
+      The query predicate must match the partial predicate for the engine to select it.
+  - q: How can denormalization break consistency during a partial update?
+    concepts: [denormalization, acid]
+    difficulty: hard
+    priority: high
+    answer: |
+      Updating only one copy or failing between copies leaves authoritative and denormalized values diverged. ACID protection covers one database transaction, not independent copies maintained by application code.
+
+      Use a transactional update or outbox, and add reconciliation and version checks.
+  - q: Which metric reveals a database replica that is lagging in seconds rather than rows?
+    concepts: [read-replicas, database-replication]
+    difficulty: medium
+    priority: medium
+  - q: 'What should be added to a sharding key: cardinality or row size?'
+    concepts: [database-sharding, denormalization]
+    difficulty: hard
+    priority: medium
