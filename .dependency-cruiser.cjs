@@ -10,12 +10,13 @@
 const FEATURE_DEPENDENCIES = {
   topics: [],
   documents: [],
-  knowledge: ['topics', 'documents'],
-  questions: ['topics', 'documents', 'knowledge'],
-  'graph-canvas': [],
-  boards: ['topics', 'knowledge', 'graph-canvas'],
-  exploration: ['topics', 'graph-canvas'],
-  revision: ['topics', 'documents', 'knowledge', 'questions', 'boards', 'exploration'],
+  'table-views': ['topics'],
+  knowledge: ['topics', 'documents', 'table-views'],
+  questions: ['topics', 'documents', 'table-views', 'knowledge'],
+  'graph-canvas': ['topics'],
+  exploration: ['topics', 'knowledge', 'graph-canvas'],
+  boards: ['topics', 'knowledge', 'questions', 'graph-canvas'],
+  revision: ['topics', 'documents', 'table-views', 'knowledge', 'questions', 'boards'],
   settings: ['topics'],
 };
 
@@ -37,7 +38,10 @@ const featureRules = Object.entries(FEATURE_DEPENDENCIES).map(([feature, allowed
   from: { path: `^src/features/${feature}/` },
   to: {
     path: '^src/features/',
-    pathNot: [`^src/features/${feature}/`, ...allowed.map((name) => `^src/features/${name}/index\\.ts$`)],
+    pathNot: [
+      `^src/features/${feature}/`,
+      ...allowed.map((name) => `^src/features/${name}/index\\.ts$`),
+    ],
   },
 }));
 
