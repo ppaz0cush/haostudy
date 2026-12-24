@@ -1,0 +1,548 @@
+fundamentals:
+  - rabbitmq
+  - rabbitmq-exchange
+  - rabbitmq-queue
+  - rabbitmq-binding
+  - rabbitmq-acknowledgements
+  - rabbitmq-publisher-confirms
+  - rabbitmq-quorum-queues
+concepts:
+  rabbitmq:
+    description: RabbitMQ is an AMQP broker that routes published messages to queues using exchanges and bindings.
+    status: solid
+    priority: high
+    doc: |
+      RabbitMQ is a broker for asynchronous work: publishers send messages, exchanges route copies, and consumers acknowledge processing.
+
+      ```text
+      publisher -> exchange -> binding/routing key -> queue -> consumer
+                     |                              |
+                     +-- one or several routes      +-- unacked delivery
+      ```
+
+      | Primitive | Responsibility |
+      | --- | --- |
+      | exchange | route published messages |
+      | binding | connect exchange and queue |
+      | queue | store unconsumed or unacked work |
+      | consumer | process and acknowledge |
+
+      1. Decide whether delivery is transient or durable.
+      2. Declare exchanges and queues consistently.
+      3. Use publisher confirms.
+      4. Model acknowledgement and retry.
+
+      - [ ] Set bounded prefetch.
+      - [ ] Declare dead-letter behavior.
+      - [ ] Monitor ready and unacked counts.
+      - [ ] Make consumers idempotent.
+
+      > RabbitMQ guarantees broker delivery properties; application transactions, downstream state, and replay remain separate boundaries.
+  amqp:
+    description: AMQP 0-9-1 is the messaging protocol used by RabbitMQ for channels, exchanges, bindings, acknowledgements, and confirms.
+    status: learning
+    priority: medium
+  rabbitmq-exchange:
+    description: An exchange receives published messages and routes copies to queues according to type and binding keys.
+    status: solid
+    priority: high
+    doc: |
+      ## Exchange routing
+
+      Publishers send to an exchange, not directly to a queue. The exchange consults bindings and routes a copy to every matching queue.
+
+      ```text
+      direct:     routing key == binding key
+      topic:      routing key matches pattern
+      fanout:     every bound queue
+      headers:    message headers match
+      ```
+
+      | Exchange | Match rule |
+      | --- | --- |
+      | direct | exact routing key |
+      | topic | dot-separated pattern |
+      | fanout | no routing key |
+      | headers | header fields |
+
+      - [ ] Declare the exchange as durable if topology must survive restart.
+      - [ ] Reject or log unrouted messages deliberately.
+      - [ ] Keep routing keys stable.
+      - [ ] Avoid using exchange fanout for every event type.
+
+      A fanout exchange with one queue per consumer creates duplicate delivery. An application may need competing consumers on one queue rather than a separate copy.
+  rabbitmq-direct-exchange:
+    description: A direct exchange routes a message only to bindings whose exact routing key equals the published key.
+    status: solid
+    priority: medium
+  rabbitmq-topic-exchange:
+    description: A topic exchange matches dot-separated routing keys against binding patterns containing `*` and `#`.
+    status: solid
+    priority: high
+  rabbitmq-fanout-exchange:
+    description: A fanout exchange sends to every currently bound queue without using routing keys.
+    status: learning
+    priority: medium
+  rabbitmq-queue:
+    description: A RabbitMQ queue stores messages until a consumer receives and acknowledges them or another policy removes or moves them.
+    status: solid
+    priority: high
+    doc: |
+      ## Queue behavior
+
+      A queue stores ready messages and tracks deliveries that are outstanding or unacknowledged. Two consumers on one classic queue compete for messages, while separate queues receive independent copies.
+
+      ```bash
+      rabbitmqctl list_queues name messages_ready messages_unacknowledged
+      ```
+
+      1. Name the queue by service and purpose.
+      2. Choose durable or transient storage.
+      3. Set max length and overflow policy.
+      4. Configure acknowledgements and DLX.
+      5. Bound consumer prefetch.
+
+      | Queue type | Typical use |
+      | --- | --- |
+      | classic | compatible transient workloads |
+      | quorum | replicated durable work |
+      | stream | append/read replay |
+
+      - [ ] Alert on ready and unacked growth.
+      - [ ] Monitor old-message age.
+      - [ ] Avoid one queue with unrelated processing needs.
+      - [ ] Persist published and consumed state separately.
+  rabbitmq-binding:
+    description: A binding connects a queue to an exchange and supplies the key or header pattern used during routing.
+    status: solid
+    priority: medium
+    doc: |
+      ## Bindings create routes
+
+      A binding is the relationship between an exchange and a queue. It carries a routing key or header pattern and determines when that queue receives a published message.
+
+      ```text
+      exchange: events
+      queue: billing
+      binding: invoice.created
+
+      exchange: events
+      queue: audit
+      binding: invoice.*
+      ```
+
+      | Exchange | Binding value |
+      | --- | --- |
+      | direct | exact key |
+      | topic | wildcard pattern |
+      | fanout | none |
+      | headers | header match map |
+
+      1. Declare the exchange and queue.
+      2. Add the binding once.
+      3. Publish with the matching key.
+      4. Verify ready messages reach only intended queues.
+
+      - [ ] Keep binding keys under configuration control.
+      - [ ] Remove shadow bindings during decommission.
+      - [ ] Test a new wildcard for unintended routes.
+      - [ ] Monitor routing and unrouted publishes.
+
+      A binding does not create a copy for a competing consumer. It creates one route to a queue; the queue may then distribute deliveries among consumers.
+  rabbitmq-acknowledgements:
+    description: Consumer acknowledgements let RabbitMQ remove deliveries only after processing reports success.
+    status: solid
+    priority: high
+    doc: |
+      ## ack versus reject
+
+      A manual acknowledgement tells RabbitMQ that a consumer completed processing. An automatic acknowledgement removes the broker record before application success.
+
+      ```text
+      receive -> process -> ack
+              -> transient failure -> nack/requeue
+              -> permanent failure -> reject/dead-letter
+      ```
+
+      Acking after a database commit is preferable to acking before the write. Requeue can duplicate an event if the side effect succeeded before the connection dropped.
+
+      - [ ] Acknowledge only after durable success.
+      - [ ] Bound automatic redelivery.
+      - [ ] Add a retry delay or reject to a retry queue.
+      - [ ] Make downstream writes idempotent.
+
+      | Action | Broker behavior |
+      | --- | --- |
+      | `basic.ack` | remove delivery |
+      | `basic.nack` | reject with requeue option |
+      | reject | discard or dead-letter |
+      | delivery redelivered | repeat seen by consumer |
+  rabbitmq-prefetch:
+    description: Prefetch limits unacknowledged deliveries assigned to a consumer so a slow worker cannot monopolize memory or work.
+    status: learning
+    priority: high
+  rabbitmq-dead-letter-exchange:
+    description: A dead-letter exchange receives rejected, expired, or overflowed messages from queues for retry or audit.
+    status: learning
+    priority: high
+  rabbitmq-publisher-confirms:
+    description: Publisher confirms make RabbitMQ acknowledge broker receipt, while transactions provide a different batch-oriented protocol.
+    status: learning
+    priority: high
+    doc: |
+      ## Broker acknowledgements
+
+      Publisher confirms let a publisher correlate an accepted publication with an asynchronous broker acknowledgement. The publisher can retry after an uncertain channel or connection state.
+
+      ```text
+      publish sequence 42
+      broker queues it
+      broker sends confirm 42
+      publisher knows delivery accepted
+      ```
+
+      A confirm is not a consumer acknowledgement and does not prove that downstream processing succeeded. It also does not eliminate duplicate publish retries after an ambiguous timeout.
+
+      | Boundary | Question answered |
+      | --- | --- |
+      | publisher confirm | did the broker accept the publish? |
+      | consumer ack | did processing finish? |
+      | database commit | did downstream state change? |
+
+      - [ ] Enable confirms before production traffic.
+      - [ ] Correlate sequence or message ID.
+      - [ ] Retain pending publishes with a bounded window.
+      - [ ] Make downstream consumers idempotent.
+
+      Transactions can batch a publish and require a transaction commit. Confirms are more common for high-throughput acknowledgement and can operate with publisher sequencing.
+  rabbitmq-quorum-queues:
+    description: Quorum queues replicate log records across a RabbitMQ quorum for durability and leader-based failover.
+    status: learning
+    priority: high
+    doc: |
+      ## Replicated queue log
+
+      A quorum queue stores replicated records across RabbitMQ nodes. A leader receives publishes and followers maintain the replicated log.
+
+      ```text
+      publisher -> leader -> quorum append
+                        -> follower
+                        -> follower
+                        -> ack after quorum
+      ```
+
+      The quorum requires a majority for accepted writes and leader election. A minority partition can stop acceptance until the quorum is reachable.
+
+      | Property | Operational effect |
+      | --- | --- |
+      | replication | follower recovery |
+      | quorum | write safety under partition |
+      | leader | serial delivery control |
+      | unacked | consumer progress remains separate |
+
+      1. Deploy an odd number of suitable quorum nodes.
+      2. Pin consumers to the queue safely.
+      3. Monitor member state and leader changes.
+      4. Test network partition and broker restart.
+
+      - [ ] Prefer quorum queues for durable jobs.
+      - [ ] Use classic queues only where compatibility is required.
+      - [ ] Measure publish latency under replication.
+      - [ ] Preserve consumer idempotency.
+
+      > Quorum safety improves broker durability, but it cannot turn an external HTTP or database side effect into one atomic transaction.
+  rabbitmq-streams:
+    description: RabbitMQ streams append replicated records for consumers that read offsets and independently replay history.
+    status: learning
+    priority: medium
+  rabbitmq-delayed-messages:
+    description: Delayed messages use a plugin or retry queue to hold delivery until a configured delay or scheduled time.
+    status: needs-review
+    priority: low
+  rabbitmq-virtual-hosts:
+    description: A virtual host isolates exchanges, queues, users, and permissions inside one RabbitMQ cluster.
+    status: not-started
+    priority: medium
+questions:
+  - q: Why does a fanout exchange with three queues create three copies?
+    concepts: [rabbitmq-fanout-exchange, rabbitmq-exchange]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Fanout routing ignores routing keys and publishes to every bound queue. Each queue receives a copy for its own consumer or subscriber group.
+
+      Competing consumers on one queue share work; separate queues provide independent delivery.
+  - q: Which RabbitMQ primitive should distribute work across several workers?
+    concepts: [rabbitmq-queue, rabbitmq-acknowledgements]
+    difficulty: easy
+    priority: high
+    answer: |
+      A single queue lets competing consumers divide deliveries while preserving each message for one successful worker. Separate queues add fan-out copies instead of work sharing.
+
+      Ack after processing and tune prefetch to prevent one consumer from hoarding work.
+  - q: Why does a consumer with prefetch 1000 risk memory pressure?
+    concepts: [rabbitmq-prefetch, rabbitmq-acknowledgements]
+    difficulty: medium
+    priority: high
+    answer: |
+      Prefetch 1000 permits one consumer to hold up to 1000 unacknowledged deliveries. If payloads are large or processing is slow, memory and in-memory state grow quickly.
+
+      Start with the slowest downstream latency and a bounded batch, then tune with ready and unacked metrics.
+  - q: How would a direct exchange route an order event?
+    concepts: [rabbitmq-direct-exchange, rabbitmq-binding]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Bind a queue with an exact key such as `order.created`. Publishing with that key reaches only matching direct bindings.
+
+      Use a topic exchange when a family of event patterns is needed.
+  - q: How does topic routing differ for `orders.*` and `orders.#`?
+    concepts: [rabbitmq-topic-exchange, rabbitmq-binding]
+    difficulty: medium
+    priority: medium
+    answer: |
+      `*` matches exactly one dot-separated word, while `#` matches zero or more words. `orders.*` may match `orders.created`, but `orders.#` also matches nested keys below `orders`.
+  - q: Why should publisher confirmations wrap broker receipt, not business success?
+    concepts: [rabbitmq-publisher-confirms, rabbitmq-acknowledgements]
+    difficulty: medium
+    priority: high
+    answer: |
+      A confirm proves the broker accepted the publish according to its configured acknowledgement path. It does not prove that a consumer processed the message or committed a downstream write.
+
+      The application records confirm status and the consumer outcome separately.
+  - q: A message is consumed but its ack is sent after 30 seconds. What is the likely problem?
+    concepts: [rabbitmq-prefetch, rabbitmq-acknowledgements]
+    difficulty: medium
+    priority: high
+    answer: |
+      The consumer is holding deliveries while processing slowly or waiting for a dependency. Prefetch may keep other work assigned even when the worker cannot finish it.
+
+      Inspect downstream latency and ack timing, reduce batch or prefetch size, and move external calls outside a single delivery loop.
+  - q: How would you retry a permanent payment validation failure?
+    concepts: [rabbitmq-dead-letter-exchange, rabbitmq-acknowledgements]
+    difficulty: hard
+    priority: high
+    answer: |
+      Reject or negative-acknowledge the permanent failure without unbounded requeue. Route it to a dead-letter queue with the original routing data and validation reason.
+
+      Operators can inspect or replay after a corrected schema or dependency. A transient failure should use bounded retry delays instead.
+  - q: Why can a requeued message be processed twice?
+    concepts: [rabbitmq-acknowledgements, rabbitmq-quorum-queues]
+    difficulty: medium
+    priority: high
+    answer: |
+      A consumer may complete work and lose the connection before its acknowledgement reaches the broker. RabbitMQ redelivers the message and marks it as redelivered.
+
+      The downstream side effect needs an event ID or business key that can detect duplicates.
+  - q: Which queue type is a safer choice for replicated durable jobs?
+    concepts: [rabbitmq-quorum-queues, rabbitmq-queue]
+    difficulty: medium
+    priority: high
+    answer: |
+      Quorum queues maintain a replicated log and are preferable when broker-failure durability matters. They require a RabbitMQ quorum and add replication latency.
+
+      Classic queues remain available for compatible workloads, but the deployment should not assume old mirrored behavior.
+  - q: How do RabbitMQ streams differ from a work queue?
+    concepts: [rabbitmq-streams, rabbitmq-queue]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Streams retain ordered records for offset-based independent consumers. Work queues remove or acknowledge deliveries after competing consumers finish.
+
+      Choose streams for replay and history; choose queues for task completion and acknowledgement state.
+  - q: What is the purpose of a virtual host in a shared cluster?
+    concepts: [rabbitmq-virtual-hosts, amqp]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A virtual host separates exchanges, queues, bindings, permissions, and runtime resources inside one RabbitMQ cluster. Applications can share broker infrastructure without sharing names or access.
+
+      Limit credentials and topology permissions to the virtual host.
+  - q: Which routing pattern would fan out invoices to audit and billing services?
+    concepts: [rabbitmq-topic-exchange, rabbitmq-fanout-exchange]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Use separate queues bound to a topic exchange with routing keys such as `invoice.created`; each service queue receives an independent copy. A fanout exchange would send all messages to all bound queues regardless of event type.
+
+      The topic pattern is safer if some messages are audit-only.
+  - q: Why might a delayed plugin be a poor fit for millions of timers?
+    concepts: [rabbitmq-delayed-messages, rabbitmq-queue]
+    difficulty: hard
+    priority: low
+    answer: |
+      The plugin or exchange may store and scan many pending entries in broker memory or internal queues. Every timer becomes broker state and can create a release burst.
+
+      A durable scheduler or partitioned retry system is often more controllable at scale.
+  - q: How would publisher retry duplicate a message?
+    concepts: [rabbitmq-publisher-confirms, rabbitmq-acknowledgements]
+    difficulty: medium
+    priority: high
+    answer: |
+      A publisher may retry after a connection timeout even if the broker received and confirmed the first publish but the confirm response was lost. Both copies can reach the queue.
+
+      Include a stable message ID and deduplicate downstream. AMQP confirms do not replace application idempotency.
+  - q: Which event should remain in a DLX queue versus be retried immediately?
+    concepts: [rabbitmq-dead-letter-exchange, rabbitmq-acknowledgements]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Permanent validation failures or poison records belong in a DLX for inspection. A transient dependency outage is better handled with bounded retry delay or a retry queue.
+
+      Keep an attempt count and terminal reason in headers.
+  - q: Why is prefetch count not the same as consumer concurrency?
+    concepts: [rabbitmq-prefetch, rabbitmq-queue]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Prefetch is the maximum number of unacknowledged deliveries assigned to a consumer channel or connection. Concurrency is how many messages the application code processes simultaneously.
+
+      A prefetch of 20 can feed one worker or several threads, so tune both together.
+  - q: How do manual acks affect a connection drop?
+    concepts: [rabbitmq-acknowledgements, rabbitmq-queue]
+    difficulty: medium
+    priority: high
+    answer: |
+      Messages delivered without an ack remain unacknowledged and are requeued or redelivered after the channel or connection closes. This provides recovery but can repeat work.
+
+      Ack promptly after durable processing, not while work is still running.
+  - q: Which exchange type is useful for one exact workload category?
+    concepts: [rabbitmq-direct-exchange, rabbitmq-exchange]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A direct exchange maps an exact routing key to bound queues. It is predictable for task categories such as `order.created` or `payment.failed`.
+
+      Use topic routing only when wildcard routing adds real flexibility.
+  - q: How does `#` match a topic routing key?
+    concepts: [rabbitmq-topic-exchange, rabbitmq-binding]
+    difficulty: medium
+    priority: medium
+    answer: |
+      `#` matches zero or more words in a dot-separated routing key. `orders.#` matches `orders`, `orders.created`, and deeper keys below `orders`.
+
+      It may match more broadly than intended and should be tested with unrouted traffic.
+  - q: Why should queue names be stable across deployments?
+    concepts: [rabbitmq-queue, rabbitmq-binding]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Stable queue names preserve message routing and service ownership across deploys. Renaming a queue without updating bindings can move work to a new name or leave ready messages stranded.
+
+      Use deployment identifiers only for temporary shadow queues.
+  - q: How can an unrouted message be detected?
+    concepts: [rabbitmq-exchange, rabbitmq-publisher-confirms]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Publish with the mandatory flag to ask RabbitMQ to return a message that no queue matched. Publisher confirms then separately report whether the broker accepted the publish.
+
+      Route returns to logs or an invalid-routing queue rather than retrying blindly.
+  - q: Why may classic mirrored queue behavior differ from quorum queues?
+    concepts: [rabbitmq-quorum-queues, rabbitmq-queue]
+    difficulty: hard
+    priority: high
+    answer: |
+      Classic mirrored queues and quorum queues use different replication and failover implementations. Quorum queues maintain a Raft-style replicated log and have defined leader election and write quorum behavior.
+
+      Do not port queue configuration assumptions without testing migration and promotion.
+  - q: How would a stream consumer replay the last 24 hours?
+    concepts: [rabbitmq-streams, rabbitmq-queue]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Seek by timestamp or offset, then read forward until the consumer reaches the current end or a configured stop position. Retention must cover the 24-hour recovery window.
+
+      The stream offset is independent of unrelated consumer acknowledgements.
+  - q: Which delay mechanism is safer for durable scheduled work?
+    concepts: [rabbitmq-delayed-messages, rabbitmq-quorum-queues]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A durable scheduler or quorum-backed retry queue should persist a scheduled run ID and due time. Broker plugin timers can lose or duplicate work without a separate replay contract.
+
+      Verify that due work is unique and idempotent after restart.
+  - q: What should be included in a dead-letter envelope?
+    concepts: [rabbitmq-dead-letter-exchange, amqp]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Include the original exchange and routing key, rejection reason, first failure time, attempt count, and original message ID. These fields make inspection and replay possible.
+
+      Avoid copying secrets or large payloads into diagnostic headers.
+  - q: Why can an idempotency key still be needed with RabbitMQ transactions?
+    concepts: [rabbitmq-publisher-confirms, rabbitmq-acknowledgements]
+    difficulty: hard
+    priority: high
+    answer: |
+      RabbitMQ transaction or confirm state does not span a database or HTTP side effect. A broker redelivery or publisher retry can still repeat the external operation.
+
+      Store a stable event ID with the downstream result and reject duplicate writes.
+  - q: How would two applications share one virtual host safely?
+    concepts: [rabbitmq-virtual-hosts, rabbitmq-binding]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Give each application distinct users and queue or exchange permissions, then keep routing names and data contracts separate. Shared vhosts isolate but do not prevent routing collisions.
+
+      Restrict configure, write, and read permissions to owned resources.
+  - q: Which metric reveals a consumer stuck with unacked messages?
+    concepts: [rabbitmq-prefetch, rabbitmq-acknowledgements]
+    difficulty: medium
+    priority: high
+    answer: |
+      `messages_unacknowledged` shows deliveries held by consumers, while ready count shows work waiting in the queue. The oldest unacked delivery age is even more actionable.
+
+      Alert on both count and processing delay.
+  - q: How does a binding differ from an exchange?
+    concepts: [rabbitmq-binding, rabbitmq-exchange]
+    difficulty: easy
+    priority: medium
+    answer: |
+      The exchange receives publishes and chooses routing behavior. A binding associates a queue with that exchange and adds a key or header pattern.
+
+      Deleting a binding stops one route without removing the exchange or queue.
+  - q: Why might a topic exchange become difficult to govern?
+    concepts: [rabbitmq-topic-exchange, rabbitmq-binding]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Wildcard bindings can overlap, and new routing key words can match more consumers than originally intended. Naming conventions and ownership become operational contracts.
+
+      Document stable event keys and limit broad `#` bindings.
+  - q: How would a retry queue avoid immediate redelivery storms?
+    concepts: [rabbitmq-dead-letter-exchange, rabbitmq-delayed-messages]
+    difficulty: hard
+    priority: high
+    answer: |
+      Use TTL and dead-letter routing to hold a retry queue, with exponential delay and jitter. Move each attempt to a bounded retry destination rather than requeueing immediately.
+
+      Stop retrying after a terminal attempt and route to a DLX.
+  - q: What is the purpose of a mandatory publish?
+    concepts: [rabbitmq-publisher-confirms, rabbitmq-exchange]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Mandatory publish asks the broker to return a message when no queue matched. It detects routing mistakes but does not guarantee downstream processing.
+
+      Combine it with returns handling and publisher confirms.
+  - q: How should a consumer distinguish transient and permanent failures?
+    concepts: [rabbitmq-acknowledgements, rabbitmq-dead-letter-exchange]
+    difficulty: medium
+    priority: high
+    answer: |
+      Mark transient failures when the dependency can recover, such as timeout or unavailable service. Mark permanent failures when payload validation or business rejection cannot improve on retry.
+
+      Use bounded retry counts and send terminal failures to the DLX.
+  - q: Which queue property controls a message's maximum lifetime?
+    concepts: [rabbitmq-queue, rabbitmq-dead-letter-exchange]
+    difficulty: medium
+    priority: medium
+  - q: Why can a quorum queue reject writes during a minority partition?
+    concepts: [rabbitmq-quorum-queues, rabbitmq-queue]
+    difficulty: hard
+    priority: high
+  - q: How would a stream preserve replay independent of consumer acknowledgement?
+    concepts: [rabbitmq-streams, rabbitmq-acknowledgements]
+    difficulty: medium
+    priority: medium
