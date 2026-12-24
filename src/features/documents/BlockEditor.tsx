@@ -1,6 +1,6 @@
 import '@blocknote/shadcn/style.css';
-import { codeBlockOptions, syntaxHighlighter } from '@blocknote/code-block';
 import { BlockNoteSchema, createCodeBlockSpec, type PartialBlock } from '@blocknote/core';
+import { SyntaxHighlightingExtension } from '@blocknote/core/extensions';
 import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
 import { useEffect, useRef } from 'react';
@@ -10,10 +10,22 @@ import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { useResolvedTheme } from '@/shared/preferences';
 import { useFollowLink } from './document-links';
+import { CODE_LANGUAGES, getHighlighter } from './highlight';
 
 const schema = BlockNoteSchema.create().extend({
-  blockSpecs: { codeBlock: createCodeBlockSpec(codeBlockOptions) },
+  blockSpecs: {
+    codeBlock: createCodeBlockSpec({
+      defaultLanguage: 'text',
+      supportedLanguages: Object.fromEntries(
+        Object.entries<{ name: string; aliases?: readonly string[] }>(CODE_LANGUAGES).map(
+          ([key, { name, aliases = [] }]) => [key, { name, aliases: [...aliases] }],
+        ),
+      ),
+    }),
+  },
 });
+
+const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
 
 type EditorBlock = PartialBlock<typeof schema.blockSchema>;
 

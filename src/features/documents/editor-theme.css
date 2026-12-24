@@ -24,7 +24,8 @@
   --color-ring: var(--accent);
 }
 
-.bn-root {
+/* BlockNote's own styles are not in a cascade layer, so these rules need a higher specificity. */
+.bn-root.bn-root {
   /* In shadcn, "accent" is the background of a hovered menu item. */
   --accent: var(--active);
   --bn-font-family: var(--font-sans);
@@ -39,35 +40,87 @@
   --bn-border-color: var(--line-strong);
 }
 
-.doc-editor .bn-editor {
-  padding-inline: 0;
-  background: transparent;
-}
-/* Room for the block handle, which appears to the left of the text. */
+/* The block handle appears to the left of the text and needs some room. */
 .doc-editor {
   margin-left: -3.1rem;
   padding-left: 3.1rem;
 }
-.doc-editor .bn-block-content {
-  padding-block: 0.17em;
-}
-.doc-editor [data-content-type='heading'][data-level='1'] {
-  --level: 1.6em;
-}
-.doc-editor [data-content-type='heading'][data-level='2'] {
-  --level: 1.35em;
-}
-.doc-editor [data-content-type='heading'][data-level='3'] {
-  --level: 1.12em;
-}
-.doc-editor [data-content-type='codeBlock'] {
-  background: var(--code-bg);
+
+.doc-editor .bn-editor.bn-editor {
+  padding-inline: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: var(--doc-font-size, 0.9375rem);
   color: var(--fg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  overflow-wrap: break-word;
+
+  .bn-block-outer {
+    line-height: 1.65;
+  }
+  .bn-block-content {
+    padding-block: 0.2em;
+  }
+
+  [data-content-type='heading'] {
+    font-weight: 650;
+    line-height: 1.35;
+    letter-spacing: -0.005em;
+    padding-top: 0.75em;
+  }
+  [data-content-type='heading'][data-level='1'] {
+    --level: 1.6em;
+  }
+  [data-content-type='heading'][data-level='2'] {
+    --level: 1.35em;
+  }
+  [data-content-type='heading'][data-level='3'] {
+    --level: 1.12em;
+  }
+
+  .bn-inline-content code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    background: var(--active);
+    border-radius: 4px;
+    padding: 0.12em 0.34em;
+  }
+  .bn-inline-content a {
+    color: var(--link);
+    text-decoration: underline;
+    text-decoration-color: oklch(from var(--link) l c h / 40%);
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+
+  [data-content-type='codeBlock'] {
+    background: var(--code-bg);
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+  }
+  [data-content-type='codeBlock'] pre {
+    padding: 0.7em 0.9em;
+    font-family: var(--font-mono);
+    font-size: 0.84em;
+    line-height: 1.6;
+  }
+
+  [data-content-type='quote'] blockquote {
+    border-left: 3px solid var(--line-strong);
+    color: var(--fg-muted);
+  }
+
+  [data-content-type='table'] :is(th, td) {
+    border: 1px solid var(--line-strong);
+    padding: 0.32em 0.7em;
+  }
+  [data-content-type='table'] th {
+    background: var(--hover);
+    font-weight: 600;
+  }
 }
-.doc-editor [data-content-type='codeBlock'] pre {
-  font-family: var(--font-mono);
-  font-size: 0.84em;
-  line-height: 1.6;
+
+/* Shown while the editor's code loads: same position as the text in the editor. */
+.doc-pending {
+  opacity: 0.85;
 }

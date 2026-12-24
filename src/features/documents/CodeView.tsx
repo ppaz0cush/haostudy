@@ -1,7 +1,7 @@
 import type { ThemedToken } from '@shikijs/core';
 import { useEffect, useState } from 'react';
 import { useResolvedTheme } from '@/shared/preferences';
-import { highlightCode } from './highlight';
+import { CODE_LANGUAGES, highlightCode, resolveLanguage } from './highlight';
 
 /** Read-only code. Shown immediately as plain text and colored once the language has loaded. */
 export function CodeView({ code, language }: { code: string; language: string }) {
@@ -24,7 +24,9 @@ export function CodeView({ code, language }: { code: string; language: string })
 
   return (
     <figure className="doc-code">
-      {language !== 'text' && <figcaption>{language}</figcaption>}
+      {language !== 'text' && (
+        <figcaption>{CODE_LANGUAGES[resolveLanguage(language)].name}</figcaption>
+      )}
       <pre>
         <code>
           {lines

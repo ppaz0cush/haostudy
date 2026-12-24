@@ -26,14 +26,14 @@ export function ConceptFilters({ filter, setFilter, isFiltered, onClear }: Conce
   useShortcut(SHORTCUTS.tableFilter.keys, () => search.current?.select());
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-3 py-2">
+    <div className="@container flex shrink-0 items-center gap-1.5 px-3 py-2">
       <SearchInput
         ref={search}
         value={filter.text}
         onValueChange={(text) => setFilter({ text })}
         placeholder="Filter by title or description"
         aria-label="Filter concepts"
-        className="w-64"
+        className="w-64 min-w-32"
       />
       <FilterButton
         icon={Tags}

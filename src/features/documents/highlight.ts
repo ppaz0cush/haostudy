@@ -1,9 +1,36 @@
-import type { HighlighterCore, LanguageRegistration, ThemedToken } from '@shikijs/core';
+import type { HighlighterGeneric, LanguageInput, ThemedToken } from '@shikijs/core';
 
-type LanguageModule = Promise<{ default: LanguageRegistration[] }>;
+/**
+ * Languages offered for code blocks. Each one is a separate chunk that loads when a document
+ * first uses it. To add a language, add one line.
+ */
+export const CODE_LANGUAGES = {
+  text: { name: 'Plain text', aliases: ['txt', 'plain'] },
+  bash: { name: 'Bash', aliases: ['sh', 'shell', 'shellscript', 'zsh', 'redis'] },
+  css: { name: 'CSS' },
+  docker: { name: 'Dockerfile', aliases: ['dockerfile'] },
+  go: { name: 'Go' },
+  graphql: { name: 'GraphQL' },
+  html: { name: 'HTML' },
+  http: { name: 'HTTP' },
+  java: { name: 'Java' },
+  javascript: { name: 'JavaScript', aliases: ['js', 'jsx'] },
+  json: { name: 'JSON' },
+  kotlin: { name: 'Kotlin', aliases: ['kt'] },
+  lua: { name: 'Lua' },
+  properties: { name: 'Properties', aliases: ['ini', 'conf'] },
+  proto: { name: 'Protocol Buffers', aliases: ['protobuf'] },
+  python: { name: 'Python', aliases: ['py'] },
+  sql: { name: 'SQL' },
+  typescript: { name: 'TypeScript', aliases: ['ts'] },
+  tsx: { name: 'TSX' },
+  xml: { name: 'XML' },
+  yaml: { name: 'YAML', aliases: ['yml'] },
+} as const satisfies Record<string, { name: string; aliases?: readonly string[] }>;
 
-/** Languages load one by one when a document first uses them. */
-const LANGUAGES: Record<string, () => LanguageModule> = {
+type Language = Exclude<keyof typeof CODE_LANGUAGES, 'text'>;
+
+const GRAMMARS: Record<Language, LanguageInput> = {
   bash: () => import('@shikijs/langs-precompiled/bash'),
   css: () => import('@shikijs/langs-precompiled/css'),
   docker: () => import('@shikijs/langs-precompiled/docker'),
@@ -20,52 +47,49 @@ const LANGUAGES: Record<string, () => LanguageModule> = {
   proto: () => import('@shikijs/langs-precompiled/proto'),
   python: () => import('@shikijs/langs-precompiled/python'),
   sql: () => import('@shikijs/langs-precompiled/sql'),
-  tsx: () => import('@shikijs/langs-precompiled/tsx'),
   typescript: () => import('@shikijs/langs-precompiled/typescript'),
+  tsx: () => import('@shikijs/langs-precompiled/tsx'),
   xml: () => import('@shikijs/langs-precompiled/xml'),
   yaml: () => import('@shikijs/langs-precompiled/yaml'),
 };
 
-const ALIASES: Record<string, string> = {
-  sh: 'bash',
-  shell: 'bash',
-  shellscript: 'bash',
-  dockerfile: 'docker',
-  js: 'javascript',
-  jsx: 'tsx',
-  kt: 'kotlin',
-  protobuf: 'proto',
-  py: 'python',
-  ts: 'typescript',
-  yml: 'yaml',
-};
+/** Maps aliases to language keys. Unknown languages are shown as plain text. */
+export function resolveLanguage(name: string): keyof typeof CODE_LANGUAGES {
+  const wanted = name.toLowerCase();
+  for (const [key, language] of Object.entries(CODE_LANGUAGES)) {
+    const aliases: readonly string[] = 'aliases' in language ? language.aliases : [];
+    if (key === wanted || aliases.includes(wanted)) return key as keyof typeof CODE_LANGUAGES;
+  }
+  return 'text';
+}
 
-let highlighter: Promise<HighlighterCore> | undefined;
+let highlighter: Promise<HighlighterGeneric<Language, 'github-dark' | 'github-light'>> | undefined;
 
-const getHighlighter = () =>
+/** One highlighter for the reader and the editor. */
+export const getHighlighter = () =>
   (highlighter ??= Promise.all([
     import('@shikijs/core'),
     import('@shikijs/engine-javascript'),
-    import('@shikijs/themes/github-dark'),
-    import('@shikijs/themes/github-light'),
-  ]).then(([{ createHighlighterCore }, { createJavaScriptRawEngine }, dark, light]) =>
-    createHighlighterCore({
-      themes: [dark.default, light.default],
-      langs: [],
-      engine: createJavaScriptRawEngine(),
-    }),
+  ]).then(([{ createBundledHighlighter }, { createJavaScriptRawEngine }]) =>
+    createBundledHighlighter({
+      langs: GRAMMARS,
+      themes: {
+        'github-dark': () => import('@shikijs/themes/github-dark'),
+        'github-light': () => import('@shikijs/themes/github-light'),
+      },
+      engine: () => createJavaScriptRawEngine(),
+    })({ langs: [], themes: ['github-dark', 'github-light'] }),
   ));
 
-/** Colored tokens per line, or null when the language is not supported. */
+/** Colored tokens per line, or null for plain text. */
 export async function highlightCode(
   code: string,
   language: string,
   theme: 'dark' | 'light',
 ): Promise<ThemedToken[][] | null> {
-  const name = ALIASES[language] ?? language;
-  const load = LANGUAGES[name];
-  if (!load) return null;
+  const lang = resolveLanguage(language);
+  if (lang === 'text') return null;
   const core = await getHighlighter();
-  if (!core.getLoadedLanguages().includes(name)) await core.loadLanguage(load());
-  return core.codeToTokensBase(code, { lang: name, theme: `github-${theme}` });
+  if (!core.getLoadedLanguages().includes(lang)) await core.loadLanguage(lang);
+  return core.codeToTokensBase(code, { lang, theme: `github-${theme}` });
 }
