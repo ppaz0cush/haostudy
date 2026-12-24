@@ -33,7 +33,7 @@ export function QuestionFilters({ view, embedded }: QuestionFiltersProps) {
         onValueChange={(text) => setFilter({ text })}
         placeholder="Filter questions"
         aria-label="Filter questions"
-        className="w-64 min-w-32"
+        className={embedded ? 'w-48' : 'w-64'}
       />
       {!embedded && (
         <TopicFilter

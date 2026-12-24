@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" width="760" height="340" font-family="Inter, system-ui, sans-serif" font-size="13">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,1 L9,5 L0,9 Z" fill="#8b98ad" />
+    </marker>
+    <marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,1 L9,5 L0,9 Z" fill="#5fc398" />
+    </marker>
+  </defs>
+  <rect width="760" height="340" rx="12" fill="#1b202b" />
+  <path d="M380,24 V316" stroke="#343c4d" />
+  <text x="28" y="40" fill="#e6ebf4" font-weight="600" font-size="14">1. The primary stops answering</text>
+  <text x="404" y="40" fill="#e6ebf4" font-weight="600" font-size="14">2. A replica takes over</text>
+  <g text-anchor="middle">
+    <g fill="#2b2547" stroke="#8f7ae0">
+      <circle cx="80" cy="96" r="29" />
+      <circle cx="190" cy="96" r="29" />
+      <circle cx="300" cy="96" r="29" />
+      <circle cx="460" cy="96" r="29" />
+      <circle cx="570" cy="96" r="29" stroke-width="2.6" />
+      <circle cx="680" cy="96" r="29" />
+    </g>
+    <g fill="#d9d0ff" font-weight="600">
+      <text x="80" y="101">S1</text>
+      <text x="190" y="101">S2</text>
+      <text x="300" y="101">S3</text>
+      <text x="460" y="101">S1</text>
+      <text x="570" y="101">S2</text>
+      <text x="680" y="101">S3</text>
+    </g>
+    <text x="570" y="146" fill="#b7a8f0" font-size="12">elected leader</text>
+    <text x="190" y="66" fill="#b7a8f0" font-size="12" dy="-4">quorum: 2 of 3 agree</text>
+  </g>
+  <g stroke="#d1666c" stroke-width="1.6" stroke-dasharray="4 4" fill="none">
+    <path d="M94,123 L166,186" />
+    <path d="M190,127 V184" />
+    <path d="M286,123 L214,186" />
+  </g>
+  <g text-anchor="middle">
+    <rect x="125" y="188" width="130" height="48" rx="8" fill="#3d2427" stroke="#d1666c" stroke-dasharray="6 4" />
+    <text x="190" y="217" fill="#ffc9cc" font-weight="600">Primary, down</text>
+    <rect x="40" y="268" width="130" height="44" rx="8" fill="#262b36" stroke="#5a6376" />
+    <text x="105" y="295" fill="#c6cfdf">Replica 1</text>
+    <rect x="210" y="268" width="130" height="44" rx="8" fill="#262b36" stroke="#5a6376" />
+    <text x="275" y="295" fill="#c6cfdf">Replica 2</text>
+  </g>
+  <path d="M156,238 L122,264" stroke="#5a6376" stroke-dasharray="4 4" />
+  <path d="M224,238 L258,264" stroke="#5a6376" stroke-dasharray="4 4" />
+  <path d="M562,152 L506,184" stroke="#5fc398" stroke-width="2" marker-end="url(#green)" />
+  <text x="552" y="180" fill="#8fdcbb" font-size="12">REPLICAOF NO ONE</text>
+  <g text-anchor="middle">
+    <rect x="420" y="188" width="150" height="48" rx="8" fill="#203a30" stroke="#5fc398" stroke-width="2.2" />
+    <text x="495" y="209" fill="#d5f5e6" font-weight="600">New primary</text>
+    <text x="495" y="226" fill="#8fcdb4" font-size="12">was replica 1</text>
+    <rect x="420" y="268" width="130" height="44" rx="8" fill="#262b36" stroke="#5a6376" />
+    <text x="485" y="295" fill="#c6cfdf">Replica 2</text>
+    <rect x="590" y="268" width="146" height="44" rx="8" fill="#262b36" stroke="#5a6376" stroke-dasharray="6 4" />
+    <text x="663" y="295" fill="#8b98ad">old primary, later</text>
+  </g>
+  <path d="M490,238 V264" stroke="#8b98ad" stroke-width="1.6" marker-end="url(#arrow)" />
+  <path d="M552,238 L634,265" stroke="#8b98ad" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#arrow)" />
+  <g text-anchor="middle">
+    <rect x="630" y="188" width="106" height="48" rx="8" fill="#26304a" stroke="#6486d6" />
+    <text x="683" y="209" fill="#dbe5ff" font-weight="600">Clients</text>
+    <text x="683" y="226" fill="#a9b9e2" font-size="12">ask Sentinel</text>
+  </g>
+  <path d="M628,212 H576" stroke="#8b98ad" stroke-width="1.6" marker-end="url(#arrow)" />
+</svg>

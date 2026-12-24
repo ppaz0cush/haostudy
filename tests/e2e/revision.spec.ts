@@ -56,7 +56,7 @@ test.describe('revision', () => {
     await reload(page);
     await expect(page.getByText('3 / 10')).toBeVisible();
     await page.getByRole('button', { name: /Leave/ }).click();
-    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     for (let position = 3; position <= 10; position++) {
       await expect(page.getByText(`${position} / 10`)).toBeVisible();
       await page.getByRole('button', { name: 'Reveal answer' }).click();
@@ -71,7 +71,7 @@ test.describe('revision', () => {
   test('notes stay visible next to the answer', async ({ page }) => {
     await page.goto('/questions');
     await page.getByLabel('Filter questions').fill('fan out invoices');
-    await page.getByRole('button', { name: 'Practice' }).click();
+    await page.getByRole('button', { name: 'Practice these' }).click();
     await page.getByLabel('Notes').fill('topic exchange, one queue per service');
     await page.keyboard.press('Control+Enter');
     await expect(page.getByRole('region', { name: 'Your notes' })).toContainText('one queue');

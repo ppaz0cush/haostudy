@@ -72,13 +72,13 @@ test.describe('knowledge', () => {
   });
 
   test('deleting a concept removes it everywhere and can be undone', async ({ page }) => {
-    await page.getByLabel('Filter concepts').fill('token bucket');
+    await page.getByLabel('Filter concepts').fill('hateoas');
     await grid(page)
-      .getByRole('row', { name: /Token Bucket/ })
+      .getByRole('row', { name: /HATEOAS/ })
       .click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Delete everywhere' }).click();
     await expect(page.getByText('No concept matches these filters')).toBeVisible();
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(grid(page).getByRole('row', { name: /Token Bucket/ })).toBeVisible();
+    await expect(grid(page).getByRole('row', { name: /HATEOAS/ })).toBeVisible();
   });
 });

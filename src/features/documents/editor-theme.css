@@ -110,6 +110,11 @@
     color: var(--fg-muted);
   }
 
+  .bn-file-caption {
+    color: var(--fg-muted);
+    font-size: 0.85em;
+  }
+
   [data-content-type='table'] :is(th, td) {
     border: 1px solid var(--line-strong);
     padding: 0.32em 0.7em;

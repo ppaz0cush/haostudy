@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 290" width="760" height="290" font-family="Inter, system-ui, sans-serif" font-size="13">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,1 L9,5 L0,9 Z" fill="#a9b4c8" />
+    </marker>
+    <marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,1 L9,5 L0,9 Z" fill="#f0b35a" />
+    </marker>
+  </defs>
+  <rect width="760" height="290" rx="12" fill="#1b202b" />
+  <g text-anchor="middle">
+    <rect x="40" y="28" width="150" height="196" rx="10" fill="#26304a" stroke="#6486d6" />
+    <text x="115" y="122" fill="#dbe5ff" font-weight="600" font-size="15">Application</text>
+    <text x="115" y="144" fill="#a9b9e2" font-size="12">decides everything</text>
+    <rect x="570" y="28" width="150" height="104" rx="10" fill="#3d2427" stroke="#d1666c" />
+    <text x="645" y="76" fill="#ffd9d9" font-weight="600" font-size="15">Cache</text>
+    <text x="645" y="98" fill="#f0b9bb" font-size="12">entries with a TTL</text>
+    <rect x="570" y="152" width="150" height="72" rx="10" fill="#203a30" stroke="#4fa07c" />
+    <text x="645" y="184" fill="#d5f5e6" font-weight="600" font-size="15">Database</text>
+    <text x="645" y="206" fill="#8fcdb4" font-size="12">source of truth</text>
+  </g>
+  <g stroke-width="1.7" fill="none">
+    <path d="M192,62 H564" stroke="#a9b4c8" marker-end="url(#arrow)" />
+    <path d="M192,110 H564" stroke="#f0b35a" marker-end="url(#amber)" />
+    <path d="M192,188 H564" stroke="#a9b4c8" marker-end="url(#arrow)" />
+  </g>
+  <g font-size="12.5" text-anchor="middle">
+    <text x="378" y="52" fill="#e6ebf4">1. read the entry; a hit ends here</text>
+    <text x="378" y="100" fill="#f0c987">3. store the result with a TTL</text>
+    <text x="378" y="178" fill="#e6ebf4">2. on a miss, load from the source</text>
+  </g>
+  <text x="40" y="260" fill="#8fdcbb">On a change: write to the database first, then delete the entry from the cache.</text>
+</svg>

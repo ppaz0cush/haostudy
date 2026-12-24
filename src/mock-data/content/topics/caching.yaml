@@ -57,6 +57,8 @@ concepts:
 
       The application owns the cache read and fill. On a hit it returns the cached value. On a miss it loads the database, writes the value with TTL, and returns it.
 
+      ![The application talks to both the cache and the database](asset:cache-aside-flow)
+
       ```python
       value = cache.get(key)
       if value is None:

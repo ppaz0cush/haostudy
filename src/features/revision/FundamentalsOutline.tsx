@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/Button';
 import { openMenu } from '@/shared/ui/overlays';
 import { Dot } from '@/shared/ui/Tag';
+import { scrollToSection } from './scroll-to-section';
 
 interface FundamentalsOutlineProps {
   items: readonly Concept[];
@@ -92,11 +93,12 @@ export function FundamentalsOutline({
               <button
                 type="button"
                 aria-current={id === currentId}
-                onClick={() =>
-                  scroller.current
-                    ?.querySelector(`[data-concept="${id}"]`)
-                    ?.scrollIntoView({ block: 'start' })
-                }
+                onClick={() => {
+                  const section = scroller.current?.querySelector<HTMLElement>(
+                    `[data-concept="${id}"]`,
+                  );
+                  if (scroller.current && section) scrollToSection(scroller.current, section);
+                }}
                 className={cn(
                   'flex min-h-7 w-full items-center gap-2.5 rounded-md px-2 py-1 text-left leading-tight text-fg-muted hover:bg-hover hover:text-fg',
                   id === currentId && 'bg-active text-fg',

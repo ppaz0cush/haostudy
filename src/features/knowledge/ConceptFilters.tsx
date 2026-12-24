@@ -27,7 +27,7 @@ export function ConceptFilters({ view, embedded }: ConceptFiltersProps) {
         onValueChange={(text) => setFilter({ text })}
         placeholder="Filter by title or description"
         aria-label="Filter concepts"
-        className="w-64 min-w-32"
+        className={embedded ? 'w-48' : 'w-64'}
       />
       {!embedded && (
         <TopicFilter

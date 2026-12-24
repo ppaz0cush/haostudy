@@ -1,0 +1,1781 @@
+fundamentals:
+  - redis
+  - redis-single-threaded
+  - redis-strings
+  - redis-hashes
+  - redis-sorted-sets
+  - redis-streams
+  - redis-key-expiration
+  - redis-eviction-policies
+  - redis-hybrid-persistence
+  - redis-replication
+  - redis-sentinel
+  - redis-cluster
+  - redis-lua-scripting
+  - redis-distributed-lock
+concepts:
+  redis:
+    description: An in-memory server for data structures, used as a cache, a session store, a message broker and sometimes as a primary database.
+    status: solid
+    priority: high
+    links:
+      - { title: Redis documentation, url: https://redis.io/docs/latest/ }
+      - { title: Command reference, url: https://redis.io/docs/latest/commands/ }
+    doc: |
+      Redis keeps its whole dataset in memory and offers **data structures** instead of plain values. A counter, a queue, a ranking or a set of tags is not something you build on top of it; each one is a type with its own commands.
+
+      ## Why it is fast
+
+      - Reads and writes touch memory only. Persistence happens in the background.
+      - Commands run one after another on a single thread, so there are no locks to wait for.
+      - Most commands are O(1) or O(log n), and their cost is part of the documentation.
+
+      ## What it is used for
+
+      | Need | Typical structure |
+      | --- | --- |
+      | Cache for database rows | string or hash with a TTL |
+      | Login sessions | hash with a sliding TTL |
+      | Ranking | sorted set |
+      | Rate limit | counter or sorted set |
+      | Work queue | stream with a consumer group |
+
+      ```bash
+      redis-cli SET user:42:name "Hao" EX 3600
+      redis-cli INCR page:home:views
+      redis-cli ZADD leaderboard 1200 player:7
+      ```
+
+      > Before adding Redis, name the problem. "The database is slow" is often solved by an index; Redis earns its place when the same data is read far more often than it changes, or when a structure like a ranking is awkward in SQL.
+
+      ## What to be careful about
+
+      1. Memory is the limit. Decide on `maxmemory` and an eviction policy on day one.
+      2. Replication is asynchronous, so a failover can lose the last writes.
+      3. One slow command delays every client.
+  redis-strings:
+    description: The simplest type holds up to 512 MB of text, numbers or bytes, and supports atomic counters as well as writes that only succeed once.
+    status: solid
+    priority: high
+    doc: |
+      A string is a sequence of bytes. Redis does not care whether it is JSON, a JPEG or the number 7, but it can do arithmetic when the content looks like an integer.
+
+      ## Commands worth remembering
+
+      ```bash
+      SET session:9f3 "{...}" EX 1800      # value and TTL in one step
+      SET lock:invoice:77 token-a NX PX 5000  # only if it does not exist yet
+      GETEX session:9f3 EX 1800            # read and extend the TTL
+      INCRBY stock:sku-1 -3                # atomic arithmetic
+      MGET user:1 user:2 user:3            # one round trip for many keys
+      ```
+
+      ## Counters
+
+      `INCR` reads, adds and writes in one uninterrupted step. Two clients that increment at the same moment always end up two higher; no transaction is needed. That makes strings the natural base for page views, quotas and ID generators.
+
+      ## String or hash?
+
+      Storing an object as one JSON string is simple and reads quickly in full. It becomes wasteful when a single field changes often, because the application has to load, parse, change and write back everything, and two writers can overwrite each other. In that case a hash is the better fit.
+
+      - Keep values small. Anything above a few hundred kilobytes slows down the network for everyone.
+      - Put the TTL into `SET`. A separate `EXPIRE` can be forgotten when the process dies in between.
+  redis-hashes:
+    description: A hash stores the fields of one object under a single key, so one field can be read, changed or incremented without touching the rest.
+    status: solid
+    priority: high
+    doc: |
+      Think of a hash as a row whose columns are decided by each key. It fits users, carts, sessions and feature flags.
+
+      ```bash
+      HSET user:42 name "Hao" plan "pro" logins 1
+      HINCRBY user:42 logins 1
+      HMGET user:42 name plan
+      HDEL user:42 plan
+      ```
+
+      ## Memory advantage
+
+      Small hashes are stored as a *listpack*: one compact block without pointers. Ten thousand objects with a handful of short fields need a fraction of the memory that separate string keys would take, because every key carries its own overhead. Once a hash outgrows the configured number of fields or the value length, Redis converts it to a real hash table, and it never converts back.
+
+      ## Limits
+
+      | Question | Answer |
+      | --- | --- |
+      | Nested objects? | No. Flatten them or keep JSON in a field. |
+      | TTL per field? | Since Redis 7.4 with `HEXPIRE`; before that only for the whole key. |
+      | Reading everything? | `HGETALL` is fine for small hashes. Use `HSCAN` for large ones. |
+
+      - [x] One hash per entity
+      - [x] Field names short but readable
+      - [ ] No hash that collects *all* users; that would become a big key
+  redis-lists:
+    description: Ordered sequences with fast access at both ends, useful for simple queues, recent activity and blocking consumers.
+    status: solid
+    priority: medium
+    doc: |
+      A list is a linked sequence of small packed blocks, a structure called *quicklist*. Pushing and popping at either end is O(1); reaching the middle requires walking there.
+
+      ## A queue in two commands
+
+      ```bash
+      LPUSH jobs '{"type":"resize","id":17}'
+      BRPOP jobs 5
+      ```
+
+      `BRPOP` waits up to five seconds for work, so consumers do not have to poll. Each element goes to exactly one of them.
+
+      ## Not losing work
+
+      With a plain pop the element is gone the moment it leaves Redis. If the worker crashes, so does the job. `LMOVE jobs processing RIGHT LEFT` moves it to a second list in the same step, and the worker removes it after finishing. A cleanup task puts back what stays there for too long.
+
+      That already is half of what a stream with a consumer group offers. As soon as acknowledgements, retries or several groups are required, use a stream instead of rebuilding one.
+
+      ## Recent items
+
+      ```bash
+      LPUSH feed:42 post:981
+      LTRIM feed:42 0 99
+      ```
+
+      Trimming after each push keeps the latest hundred entries and bounds the memory.
+  redis-sets:
+    description: Unordered collections of unique members with constant-time membership checks and server-side union, intersection and difference.
+    status: solid
+    priority: medium
+    doc: |
+      Sets answer "is this in there?" without reading the collection, and they remove duplicates by definition.
+
+      ```bash
+      SADD article:7:tags redis caching
+      SISMEMBER article:7:tags redis
+      SINTER user:1:friends user:2:friends
+      SINTERCARD 2 user:1:friends user:2:friends LIMIT 10
+      ```
+
+      ## Where they fit
+
+      1. **Deduplication.** Remember which event IDs were handled: `SADD seen:2026-12-24 evt-91` returns 0 for a repeated one.
+      2. **Tagging.** One set per tag makes "articles about both topics" an intersection.
+      3. **Random picks.** `SPOP raffle 3` draws winners and removes them at the same time.
+
+      ## Cost
+
+      Membership and insertion are O(1). Intersections depend on the smallest set, so the order of the arguments does not matter, but intersecting two sets with a million members each still blocks the server for a noticeable time. For such cases maintain the result while writing, or run the query on a replica.
+
+      Small sets of integers use an *intset*, a sorted array that is searched in O(log n) and saves most of the memory. For counting unique visitors without listing them, a HyperLogLog is far smaller.
+  redis-sorted-sets:
+    description: Unique members ordered by a numeric score, with logarithmic inserts and fast queries by rank or by score range.
+    status: solid
+    priority: high
+    links:
+      - {
+          title: Sorted sets guide,
+          url: https://redis.io/docs/latest/develop/data-types/sorted-sets/,
+        }
+    doc: |
+      Every member has a score, and Redis keeps the members sorted at all times. Two structures work together: a **skip list** for ordered access and a **hash table** for looking up the score of a member.
+
+      | Operation | Command | Cost |
+      | --- | --- | --- |
+      | Add or move | `ZADD board 310 ana` | O(log n) |
+      | Score of a member | `ZSCORE board ana` | O(1) |
+      | Position from the top | `ZREVRANK board ana` | O(log n) |
+      | Best ten | `ZRANGE board 0 9 REV WITHSCORES` | O(log n + 10) |
+      | Older than a moment | `ZREMRANGEBYSCORE log 0 1700000000` | O(log n + removed) |
+
+      ## The score is the design decision
+
+      - *Points* give a ranking.
+      - A *timestamp* gives a time index: sliding windows, delayed jobs, "last seen".
+      - *Priority* gives a priority queue; `ZPOPMIN` takes the most urgent job.
+      - A *geohash* gives distance searches, which is exactly how the geo commands work.
+
+      ## Things that surprise people
+
+      Scores are 64-bit floating point numbers. Integers stay exact up to 2^53, so a millisecond timestamp fits, but a snowflake ID does not. Members with the same score are ordered alphabetically, which matters for rankings with many ties.
+
+      ```bash
+      # Delayed jobs: take everything that is due
+      ZRANGE delayed 0 1735000000 BYSCORE LIMIT 0 20
+      ```
+  redis-bitmaps:
+    description: Bit operations on ordinary strings that track yes-or-no facts for millions of numeric IDs in a few hundred kilobytes.
+    status: learning
+    priority: low
+  redis-hyperloglog:
+    description: A probabilistic counter for unique items that never needs more than 12 KB and has a standard error of 0.81 percent.
+    status: learning
+    priority: medium
+    doc: |
+      Counting unique visitors exactly means remembering every one of them. A HyperLogLog only remembers a statistical fingerprint, so the size stays at **12 KB** whether it saw a thousand visitors or a billion.
+
+      ## The intuition
+
+      Hash each visitor and look at the leading zeros of the result. A hash that starts with ten zeros is rare: about one in a thousand. Whoever has seen such a hash has probably seen around a thousand different visitors. Redis splits the hashes into 16,384 registers and averages them, which brings the error down to 0.81 %.
+
+      ```bash
+      PFADD visitors:2026-12-24 user:1 user:2 user:1
+      PFCOUNT visitors:2026-12-24
+      PFMERGE visitors:week visitors:2026-12-22 visitors:2026-12-23 visitors:2026-12-24
+      ```
+
+      ## When it is the wrong tool
+
+      - You need to know *who* visited. The members cannot be read back.
+      - Billing depends on the number.
+      - The count is small. A set with a few hundred members is exact and also tiny.
+
+      Merging is lossless, so daily counters can be combined into weeks and months without double counting anyone who came back.
+  redis-geospatial:
+    description: Stores longitude and latitude in a sorted set, using a geohash as the score, and finds members within a radius or a box.
+    status: learning
+    priority: low
+  redis-streams:
+    description: An append-only log with generated IDs, range reads and consumer groups that keeps messages until they are trimmed.
+    status: learning
+    priority: high
+    doc: |
+      A stream looks like a small Kafka topic without partitions. Producers append entries, consumers read from a position, and reading does not remove anything.
+
+      ```bash
+      XADD orders '*' type created id 812
+      XRANGE orders - + COUNT 10
+      XREAD BLOCK 5000 STREAMS orders '$'
+      ```
+
+      The `*` lets Redis choose the ID, a millisecond timestamp plus a counter. IDs always grow, so they double as a time index.
+
+      ## Compared with the alternatives
+
+      | | Pub/Sub | List | Stream |
+      | --- | --- | --- | --- |
+      | Late subscribers see old messages | no | no | yes |
+      | Each message to one worker | no | yes | yes, per group |
+      | Acknowledgement and retry | no | do it yourself | yes |
+      | Several independent readers | yes | no | yes |
+
+      ## Keep it bounded
+
+      A stream grows until someone trims it. `XADD orders MAXLEN '~' 100000 '*' ...` keeps roughly the last hundred thousand entries; the tilde allows Redis to drop whole blocks, which is much cheaper than an exact limit.
+
+      ## Is it a Kafka replacement?
+
+      For moderate volumes inside one system, often yes, and it is one server less to run. Not for days of replay at high throughput: the data lives in memory, and a single stream lives on a single node.
+  redis-stream-consumer-groups:
+    description: Named groups in which every entry is delivered to one consumer and stays pending until that consumer acknowledges it.
+    status: learning
+    priority: medium
+    doc: |
+      A group remembers two things: the last entry it handed out, and which entries are *pending*, meaning delivered but not confirmed.
+
+      ```bash
+      XGROUP CREATE orders billing '$' MKSTREAM
+      XREADGROUP GROUP billing worker-1 COUNT 10 BLOCK 5000 STREAMS orders '>'
+      XACK orders billing 1735000000000-0
+      ```
+
+      ## What happens after a crash
+
+      Suppose `worker-1` dies after reading. Its entries stay in the pending list. Another worker takes over everything that has been idle for a minute:
+
+      ```bash
+      XAUTOCLAIM orders billing worker-2 60000 0 COUNT 50
+      ```
+
+      The delivery counter of each entry increases with every attempt. When it passes a limit, move the entry to a dead letter stream; otherwise one broken message is retried forever.
+
+      ## Consequences for the application
+
+      - [x] Handlers are idempotent, because a crash between doing the work and `XACK` repeats the work.
+      - [x] Consumer names are stable, so a restarted worker finds its own pending entries.
+      - [ ] Ordering across workers is *not* guaranteed. Only a single consumer sees a strict order.
+  redis-pubsub:
+    description: Fire-and-forget messaging in which only the subscribers connected at that moment receive a message, and nothing is stored.
+    status: solid
+    priority: medium
+    doc: |
+      Publishing sends a message to everyone who is listening right now. There is no queue, no history and no acknowledgement.
+
+      ```bash
+      SUBSCRIBE chat:lobby
+      PUBLISH chat:lobby "hello"
+      ```
+
+      `PUBLISH` returns how many clients received it. Zero is a perfectly normal answer.
+
+      ## Good uses
+
+      - Telling all application servers to drop a cached item
+      - Fan-out of chat messages between WebSocket servers
+      - Live dashboards, where the next value replaces the previous one anyway
+
+      ## When it goes wrong
+
+      A subscriber that reconnects has missed everything in between. A subscriber that reads too slowly fills its output buffer until Redis closes the connection (`client-output-buffer-limit pubsub`). If either would be a problem, store the message in a stream and use the publication only as a wake-up call.
+
+      In a cluster, ordinary messages are forwarded to every node, which limits scaling. Since version 7, *sharded* channels (`SSUBSCRIBE`, `SPUBLISH`) stay on the shard that owns the channel name.
+  redis-keyspace-notifications:
+    description: Optional Pub/Sub messages about changes to keys, such as writes, deletions and expirations; switched off by default because they cost CPU time.
+    status: learning
+    priority: low
+  redis-single-threaded:
+    description: All commands are executed one at a time by one thread, which makes each of them atomic and turns slow commands into everyone's problem.
+    status: solid
+    priority: high
+    doc: |
+      Redis can answer more than a hundred thousand requests per second on one thread. That works because memory access is rarely the bottleneck; the network is.
+
+      ## What it gives you
+
+      **Atomicity for free.** While `INCR`, `ZADD` or a Lua script runs, nothing else does. Entire classes of race conditions disappear.
+
+      ## What it costs
+
+      Every client waits for the slowest command. A few milliseconds spent on one request are a few milliseconds added to thousands of others.
+
+      | Avoid in production | Use instead |
+      | --- | --- |
+      | `KEYS user:*` | `SCAN` with a cursor |
+      | `DEL` of a huge collection | `UNLINK`, which frees memory in the background |
+      | `HGETALL` on a hash with a million fields | `HSCAN`, or several smaller hashes |
+      | `SORT` on large lists | a sorted set |
+
+      ## Is it really a single thread?
+
+      Not entirely. Background threads close files, flush the append-only file and free memory. Since version 6, additional threads can read requests from sockets and write replies (`io-threads`). The *execution* of commands remains sequential, so the guarantees above still hold.
+
+      > To use more cores, run more Redis processes. A cluster on one machine with several shards is a common setup.
+  redis-event-loop:
+    description: One loop waits for thousands of sockets with epoll or kqueue and handles whichever connection has data, instead of using a thread per client.
+    status: learning
+    priority: medium
+  redis-pipelining:
+    description: Sends many commands without waiting for each reply, so that a batch costs one network round trip instead of hundreds.
+    status: solid
+    priority: high
+    doc: |
+      Executing `SET` takes about a microsecond. Waiting for the answer from another machine takes several hundred. With one command per round trip, the client spends nearly all of its time waiting.
+
+      ```python
+      pipe = client.pipeline(transaction=False)
+      for user in users:
+          pipe.hset(f"user:{user.id}", mapping=user.fields)
+          pipe.expire(f"user:{user.id}", 3600)
+      results = pipe.execute()
+      ```
+
+      ## Numbers
+
+      With 0.5 ms between client and server, ten thousand separate writes need at least five seconds. In batches of a thousand they need ten round trips, about five milliseconds of waiting.
+
+      ## What it does not do
+
+      - It is **not atomic**. Commands of other clients can run in between.
+      - A failing command does not stop the following ones. Check every result.
+      - A command cannot use the reply of an earlier one in the same batch. That is what a Lua script is for.
+
+      Keep batches at a few hundred to a few thousand commands. Redis has to hold all replies in memory until the client has read them, and a gigantic batch delays other clients.
+  redis-transactions:
+    description: MULTI and EXEC run a group of queued commands without interruption, but nothing is rolled back when one of them fails.
+    status: solid
+    priority: medium
+    doc: |
+      Between `MULTI` and `EXEC`, commands are only collected. `EXEC` runs them back to back, and no other client gets in between.
+
+      ```bash
+      WATCH account:1
+      GET account:1
+      MULTI
+      DECRBY account:1 50
+      INCRBY account:2 50
+      EXEC
+      ```
+
+      ## WATCH makes it conditional
+
+      If `account:1` changes after `WATCH`, `EXEC` returns nil and does nothing. The client then reads again and retries. This is optimistic locking: cheap when conflicts are rare, frustrating for a key that everybody writes.
+
+      ## Differences from a database transaction
+
+      1. A typing mistake is detected while queueing, and `EXEC` is refused as a whole.
+      2. A command that fails *during* execution, such as `INCR` on text, does not undo the others.
+      3. Reads inside the block return `QUEUED`, not a value. Decisions have to be made before `MULTI`.
+      4. Durability depends on the persistence settings, not on `EXEC`.
+
+      In a cluster all keys must be in the same hash slot. When the logic needs a decision in the middle, prefer a Lua script; it replaces `WATCH`, retry loop and block with a single call.
+  redis-lua-scripting:
+    description: Small programs that run inside the server, combining reads, decisions and writes into one atomic step.
+    status: learning
+    priority: high
+    links:
+      - {
+          title: Scripting with Lua,
+          url: https://redis.io/docs/latest/develop/programmability/eval-intro/,
+        }
+    doc: |
+      A script moves the decision to the data. The classic example releases a lock only if it still belongs to the caller:
+
+      ```lua
+      if redis.call("GET", KEYS[1]) == ARGV[1] then
+        return redis.call("DEL", KEYS[1])
+      end
+      return 0
+      ```
+
+      Done by the client, `GET` and `DEL` would be two steps, and the lock could expire and change hands between them.
+
+      ## Practical rules
+
+      - Pass every key through `KEYS`. A cluster needs them to find the right node.
+      - Load once and call by hash: `SCRIPT LOAD`, then `EVALSHA`. Client libraries do this and fall back to `EVAL` when the server has forgotten the script.
+      - Keep scripts short. Nothing else runs meanwhile, and after five seconds Redis starts answering other clients with `BUSY`.
+      - A script is not a transaction with rollback. What was written before an error stays written.
+
+      ## Script, transaction or function?
+
+      | | Decide on current values | Stored on the server |
+      | --- | --- | --- |
+      | `MULTI`/`EXEC` | only with `WATCH` and retries | no |
+      | Lua script | yes | cached, lost on restart |
+      | Function | yes | persisted and replicated |
+  redis-functions:
+    description: Named libraries of server-side code, introduced in Redis 7, that are persisted and replicated with the data instead of being sent by clients.
+    status: not-started
+    priority: low
+  redis-key-expiration:
+    description: A time to live removes keys automatically, checked whenever a key is accessed and by a background task that samples keys.
+    status: solid
+    priority: high
+    doc: |
+      A TTL is the simplest form of cache invalidation: whatever happens, the data is never older than this.
+
+      ```bash
+      SET price:sku-1 1999 EX 60
+      EXPIRE cart:42 1800
+      TTL cart:42        # -1 means no expiry, -2 means the key does not exist
+      PERSIST cart:42
+      ```
+
+      ## When a key really disappears
+
+      1. **On access.** Reading an expired key deletes it and returns nil. Clients never see stale data.
+      2. **In the background.** Several times per second Redis samples keys that have a TTL and removes the expired ones. It continues while the share of expired keys in the sample is high.
+
+      Keys that nobody reads can therefore occupy memory for a while after their time is up.
+
+      ## Common mistakes
+
+      - `SET` without `KEEPTTL` removes an existing TTL. A counter written that way suddenly lives forever.
+      - A thousand keys written by the same job with the same TTL expire together, and all of them hit the database at once. Add a random share: `ttl = 600 + random(0, 120)`.
+      - Expiry is evaluated against the server's clock. Large clock jumps expire keys early or late.
+
+      Replicas do not delete on their own. They wait for the `DEL` from the primary, although they already hide the key from readers.
+  redis-eviction-policies:
+    description: Decide which keys are dropped when maxmemory is reached; the default refuses writes instead of removing anything.
+    status: solid
+    priority: high
+    doc: |
+      Expiration removes what is *too old*. Eviction removes what does *not fit any more*. The two are independent.
+
+      | Policy | Removes |
+      | --- | --- |
+      | `noeviction` (default) | nothing; writes fail with an error |
+      | `allkeys-lru` | whatever was not used for the longest time |
+      | `allkeys-lfu` | whatever is used least often |
+      | `volatile-lru`, `volatile-lfu` | the same, but only keys with a TTL |
+      | `volatile-ttl` | keys that would expire soonest |
+      | `allkeys-random` | any key |
+
+      ## Choosing
+
+      - **Pure cache:** `allkeys-lfu`, or `allkeys-lru` when popularity changes quickly.
+      - **Cache and permanent data in one instance:** separate them. If that is impossible, use a `volatile-*` policy and give a TTL to everything that may go.
+      - **Queue, session store or primary database:** `noeviction` with an alert long before the limit. Losing data silently is worse than an error.
+
+      ## It is an approximation
+
+      Exact LRU would need a list with every key. Redis instead looks at a few random candidates (`maxmemory-samples 5`) and drops the worst of them. With ten samples the result is hard to distinguish from the exact algorithm.
+
+      Watch `evicted_keys` together with the hit ratio. Evictions alone are not a problem; evictions while the hit ratio falls mean that the working set does not fit.
+  redis-memory-optimization:
+    description: Reducing bytes per key through small hashes, compact encodings, short TTLs and fewer keys, measured with MEMORY USAGE.
+    status: needs-review
+    priority: medium
+    doc: |
+      Memory is what you pay for, so it is worth knowing where it goes. An empty key with a one-byte value already takes around 50 to 60 bytes for its bookkeeping.
+
+      ```bash
+      redis-cli --memkeys
+      redis-cli MEMORY USAGE user:42
+      redis-cli INFO memory
+      ```
+
+      ## Measures, in order of effect
+
+      1. Give a TTL to everything that can be rebuilt.
+      2. Group small objects into hashes that stay below the listpack limits.
+      3. Store numbers as numbers. `1234` as an integer needs no separate allocation.
+      4. Compress large JSON in the application; text often shrinks to a fifth.
+      5. Replace exact sets by HyperLogLog or bitmaps where an estimate or a flag is enough.
+
+      ## Fragmentation
+
+      `mem_fragmentation_ratio` compares what the operating system handed out with what Redis uses. Values around 1.0 to 1.5 are normal. A higher one after deleting a lot of data means that pages are half empty; `activedefrag yes` compacts them while the server runs. Below 1.0 the server is swapping, which is an emergency.
+
+      Leave headroom for the fork during snapshots. Under heavy writes the copied pages can add a considerable part of the dataset on top.
+  redis-internal-encodings:
+    description: The same type is stored differently depending on size, for example as a flat listpack while small and as a skip list once it grows.
+    status: needs-review
+    priority: medium
+  redis-big-keys:
+    description: Single keys with huge values or millions of elements that block the server, unbalance a cluster and take long to delete.
+    status: learning
+    priority: medium
+    doc: |
+      There is no official limit. As a rule of thumb, look closer at strings above 100 KB and at collections with more than ten thousand elements.
+
+      ## Why they hurt
+
+      - Reading one takes the network and the thread away from everybody else.
+      - `DEL` has to free every element. For ten million of them that is seconds, not milliseconds.
+      - A cluster can move slots but not split a key. One shard stays full.
+      - During failover and resharding they are the slowest part.
+
+      ## Finding them
+
+      ```bash
+      redis-cli --bigkeys
+      redis-cli --memkeys -i 0.01
+      ```
+
+      Both scan incrementally and are safe on a running system. The interval reduces the load further.
+
+      ## Getting rid of them
+
+      1. Split by a suffix: `followers:42:{0..15}`, chosen by hashing the member.
+      2. Split by time: `events:2026-12-24` instead of `events`.
+      3. Delete with `UNLINK`, or in portions with `HSCAN` and `HDEL`.
+      4. Find out why the key grew. It usually lacks a trim or a TTL, and it will grow again.
+  redis-hot-keys:
+    description: A few keys that receive most of the traffic and overload one node, no matter how many shards the cluster has.
+    status: learning
+    priority: high
+    doc: |
+      A cluster distributes *keys*, not *requests*. When a celebrity posts, one key can get half a million reads per second, and all of them land on the same shard.
+
+      ## Recognizing one
+
+      - One node at full CPU while its neighbors are idle
+      - `redis-cli --hotkeys`, which needs an LFU eviction policy
+      - Sampling in the client library, the only method that also knows *who* asks
+
+      Never leave `MONITOR` running to find out. It can halve the throughput.
+
+      ## Countermeasures
+
+      | Measure | Works for | Price |
+      | --- | --- | --- |
+      | Local cache for a second | reads | slightly stale data |
+      | Client-side caching with tracking | reads | memory in every client |
+      | Copies `item:9:{1..8}` read at random | reads | every write goes to all copies |
+      | Counter split into parts, summed on read | writes | reads touch several keys |
+      | Reading from replicas | reads | replication lag |
+
+      A local cache with a TTL of one second turns 500,000 requests into one per application server and second. That is usually the first thing to try.
+  redis-rdb:
+    description: Point-in-time snapshots of the whole dataset, written by a forked child process into one compact file.
+    status: solid
+    priority: high
+    doc: |
+      `BGSAVE` forks the process. The child sees the memory exactly as it was at that moment and writes it to disk, while the parent keeps serving clients. Pages that change meanwhile are copied by the operating system: *copy-on-write*.
+
+      ```properties
+      save 3600 1
+      save 300 100
+      save 60 10000
+      dbfilename dump.rdb
+      ```
+
+      The rules mean: after an hour if at least one key changed, after five minutes if a hundred did, after one minute if ten thousand did.
+
+      ## Strengths
+
+      - One compact file that is easy to copy to another place
+      - Fast restarts, much faster than replaying a log
+      - Almost no influence on normal operation
+
+      ## Weaknesses
+
+      - Everything since the last snapshot is lost in a crash
+      - Forking a process with 50 GB takes time, and clients wait during the fork itself
+      - Heavy writes during the snapshot need additional memory
+
+      > Disable transparent huge pages. With them, changing a single byte copies 2 MB instead of 4 KB.
+  redis-aof:
+    description: A log of every write command that is replayed on startup and can be synced to disk once per second or after every write.
+    status: solid
+    priority: high
+    doc: |
+      The append-only file records what happened instead of what the result looks like. After a restart Redis executes it again.
+
+      | `appendfsync` | At risk after a power failure | Speed |
+      | --- | --- | --- |
+      | `always` | nothing that was confirmed | slowest, waits for the disk |
+      | `everysec` | about one second | nearly as fast as without |
+      | `no` | whatever the operating system still buffers | fastest |
+
+      ## The file has to be rewritten
+
+      A counter that was incremented a million times needs only one line. `BGREWRITEAOF` creates the shortest file that leads to the current data. Since version 7 the log consists of a base file and increments, listed in a manifest, so a rewrite no longer has to buffer changes twice.
+
+      ## Damaged endings
+
+      When the machine dies in the middle of a write, the last command may be incomplete. With `aof-load-truncated yes` Redis ignores the unfinished rest and starts. For other damage, `redis-check-aof --fix` cuts off everything from the first error, so make a copy before.
+  redis-hybrid-persistence:
+    description: Combines a snapshot at the beginning of the append-only file with the commands since then, for quick restarts and little data loss.
+    status: solid
+    priority: high
+    doc: |
+      Snapshots restart quickly but lose minutes. A log loses at most a second but takes long to replay. The combination has been the default for the append-only file for years.
+
+      ![How snapshots and the append-only file work together](asset:redis-persistence)
+
+      ```properties
+      appendonly yes
+      appendfsync everysec
+      aof-use-rdb-preamble yes
+      ```
+
+      ## Which setting for which job?
+
+      1. **Cache:** no persistence at all is a valid choice. Check that the database survives a cold start, though.
+      2. **Sessions:** the combination above. Losing a second is acceptable, logging everyone out is not.
+      3. **Primary data:** the combination, replicas on other machines, and copies of the snapshot somewhere else.
+
+      ## Persistence is not a backup
+
+      `FLUSHALL` is written to the log as faithfully as any other command, and replicas execute it, too. Only a file that Redis cannot touch protects against mistakes. Copy snapshots away regularly, and practice restoring one.
+  redis-replication:
+    description: Replicas follow a primary by receiving its stream of writes asynchronously, for read scaling and as candidates for a failover.
+    status: solid
+    priority: high
+    doc: |
+      A replica connects, receives a snapshot, and from then on the same write commands as the primary.
+
+      ```bash
+      REPLICAOF 10.0.0.5 6379
+      INFO replication
+      WAIT 1 100
+      ```
+
+      ## Full and partial synchronization
+
+      The primary keeps recent writes in a ring buffer, the *replication backlog*. After a short interruption a replica continues where it stopped. If it was away for longer than the backlog reaches, everything starts again with a full snapshot. A backlog of 1 MB is the default and too small for busy systems.
+
+      ## Asynchronous means that writes can be lost
+
+      The client gets its `OK` before any replica has the data. If the primary dies at that moment, the write is gone. `WAIT` blocks until a number of replicas have confirmed, which lowers the probability but is no guarantee, because a replica without the write can still be promoted.
+
+      Two settings limit the damage when a primary is cut off from its replicas:
+
+      ```properties
+      min-replicas-to-write 1
+      min-replicas-max-lag 10
+      ```
+
+      The isolated primary then refuses writes after ten seconds instead of accepting data that will be thrown away.
+
+      ## Reading from replicas
+
+      - Fine for statistics and content that may be slightly old
+      - Risky right after a write: the user saves a profile and sees the previous one
+  redis-sentinel:
+    description: Separate processes that watch a primary, agree on its failure by quorum, promote a replica and tell clients the new address.
+    status: learning
+    priority: high
+    doc: |
+      Sentinel provides high availability **without** distributing data. Every node still holds everything.
+
+      ![A failover coordinated by three Sentinels](asset:redis-sentinel-failover)
+
+      ## How a failover happens
+
+      1. A Sentinel gets no answer for `down-after-milliseconds` and considers the primary *subjectively down*.
+      2. It asks the others. When the *quorum* agrees, the primary is *objectively down*.
+      3. The Sentinels elect a leader. This needs a majority of **all** Sentinels, not only the quorum.
+      4. The leader promotes the replica with the best priority and the most recent data.
+      5. The other replicas follow the new primary; clients are informed.
+
+      ```properties
+      sentinel monitor main 10.0.0.5 6379 2
+      sentinel down-after-milliseconds main 5000
+      sentinel failover-timeout main 60000
+      ```
+
+      ## Rules for operation
+
+      - At least three Sentinels on three machines. With two, the loss of one prevents every failover.
+      - The application connects to the Sentinels and asks for the current primary. A fixed address defeats the purpose.
+      - Expect several seconds without writes, and use a client that reconnects.
+
+      Choose Sentinel when the data fits on one machine. Choose a cluster when it does not.
+  redis-cluster:
+    description: Splits the data across several primaries by hash slot, each with its own replicas, and handles failover without extra processes.
+    status: learning
+    priority: high
+    links:
+      - {
+          title: Cluster specification,
+          url: https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/,
+        }
+    doc: |
+      A cluster scales memory and write throughput. The key space is divided into **16,384 hash slots**, and every primary is responsible for a range of them.
+
+      ![Three primaries share the hash slots](asset:redis-cluster-slots)
+
+      ## Finding the right node
+
+      The client calculates the slot of a key and sends the command directly to the owner. No proxy is involved. If its map is outdated, the node answers with a redirection:
+
+      | Answer | Meaning | What the client does |
+      | --- | --- | --- |
+      | `MOVED 3999 10.0.0.7:6379` | the slot lives elsewhere for good | update the map, repeat there |
+      | `ASK 3999 10.0.0.7:6379` | the slot is being moved right now | ask there once, keep the map |
+
+      ## Limits to know before starting
+
+      - Commands with several keys only work when all keys are in one slot. Hash tags such as `{user:42}` ensure that.
+      - There is only database 0.
+      - Failover needs a majority of the primaries, so three are the minimum.
+      - By default the whole cluster stops accepting queries when a slot has no owner (`cluster-require-full-coverage`).
+
+      ## Growing
+
+      Adding a node moves slots, not single keys, and works while the cluster is running. Plan it for quiet hours anyway: every migrated key is briefly unavailable, and big keys make this noticeable.
+  redis-hash-slots:
+    description: The 16,384 buckets a cluster assigns keys to by CRC16, so that moving data between nodes means moving slots.
+    status: learning
+    priority: medium
+  redis-hash-tags:
+    description: The part of a key in curly braces is the only part that is hashed, which places related keys in the same slot on purpose.
+    status: learning
+    priority: medium
+  redis-failover:
+    description: Promoting a replica after its primary has failed, coordinated by Sentinels or by the majority of primaries in a cluster.
+    status: needs-review
+    priority: high
+  redis-distributed-lock:
+    description: A key set with NX, an expiry and a random token serves as a lock, released by a script that compares the token first.
+    status: needs-review
+    priority: high
+    links:
+      - {
+          title: Distributed locks with Redis,
+          url: https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/,
+        }
+      - {
+          title: How to do distributed locking (Martin Kleppmann),
+          url: https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html,
+        }
+    doc: |
+      Several instances of a service run the same scheduled job, and only one should do the work. A lock in Redis takes one command:
+
+      ```bash
+      SET lock:report:2026-12 7d2f-token NX PX 30000
+      ```
+
+      - `NX`: succeed only when nobody holds it
+      - `PX 30000`: release it automatically if the owner dies
+      - the **random token**: proof of ownership for the release
+
+      ```lua
+      if redis.call("GET", KEYS[1]) == ARGV[1] then
+        return redis.call("DEL", KEYS[1])
+      end
+      return 0
+      ```
+
+      Without comparing the token, a slow owner would delete the lock of its successor.
+
+      ## The uncomfortable part
+
+      Imagine that the owner pauses for a long garbage collection. The lock expires, somebody else takes it, and then the first owner continues, convinced that it still holds the lock. **Two owners.** Extending the lock in the background makes this less likely but cannot rule it out.
+
+      1. For *efficiency*, meaning that doing the work twice is merely wasteful, this lock is good enough.
+      2. For *correctness*, the protected resource has to cooperate. A **fencing token**, a number that grows with every acquisition, lets the database reject writes from an outdated owner.
+
+      Often a unique constraint or a conditional update in the database solves the problem without any lock.
+  redlock:
+    description: Acquires a lock on a majority of independent Redis primaries to tolerate node failures; its safety under pauses and clock jumps is disputed.
+    status: needs-review
+    priority: medium
+    doc: |
+      A lock on a single primary disappears when that primary fails before the lock was replicated. Redlock avoids replication altogether and asks **five independent** servers.
+
+      ## The procedure
+
+      1. Note the current time.
+      2. Try to acquire the lock on all five servers with the same token and a short timeout for each.
+      3. The lock is held if at least three agreed *and* the elapsed time is shorter than the validity.
+      4. The remaining validity is the original one minus the elapsed time minus an allowance for clock drift.
+      5. On failure, release it everywhere, including servers that did not answer.
+
+      ## The debate
+
+      Martin Kleppmann objected that the algorithm relies on clocks and on bounded pauses. A process that stops for a minute after step 4 still believes in its lock, and Redlock produces no fencing token that could stop it. Salvatore Sanfilippo answered that the check after acquisition covers delays up to that point, and that every lock with automatic release has the remaining problem.
+
+      ## How to use this in an interview
+
+      Say what the lock protects. If two owners only waste work, one Redis is sufficient and five are over-engineered. If two owners corrupt data, use a consensus system such as etcd or ZooKeeper together with fencing, or let the database decide.
+  redis-rate-limiter:
+    description: Counts requests per client in Redis so that all application servers share one limit, using a counter, a sorted set or a token bucket script.
+    status: learning
+    priority: high
+    doc: |
+      A limit that every server counts for itself is multiplied by the number of servers. Redis provides the shared, atomic counter.
+
+      ## Fixed window
+
+      ```bash
+      INCR limit:user:42:1735041600
+      EXPIRE limit:user:42:1735041600 60 NX
+      ```
+
+      Two commands and very little memory. The weakness is the border between two windows: 100 requests at 11:59:59 and another 100 at 12:00:00 are both allowed.
+
+      ## Token bucket in a script
+
+      ```lua
+      local state = redis.call("HMGET", KEYS[1], "tokens", "at")
+      local rate, capacity, now = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])
+      local tokens = tonumber(state[1]) or capacity
+      local elapsed = math.max(0, now - (tonumber(state[2]) or now))
+      tokens = math.min(capacity, tokens + elapsed * rate)
+      local allowed = tokens >= 1
+      if allowed then tokens = tokens - 1 end
+      redis.call("HSET", KEYS[1], "tokens", tokens, "at", now)
+      redis.call("EXPIRE", KEYS[1], math.ceil(capacity / rate) * 2)
+      return allowed and 1 or 0
+      ```
+
+      It stores two numbers per client, permits short bursts and has no border problem.
+
+      ## Decisions beyond the algorithm
+
+      - What if Redis is down? Usually let requests through (*fail open*) and raise an alarm. A login endpoint should rather *fail closed*.
+      - Answer with status 429 and `Retry-After`, so that well-behaved clients slow down.
+      - Limit by account as well as by IP address. Whole offices share one address.
+  redis-session-store:
+    description: Keeps login sessions outside of the application servers under a random ID with a sliding expiry, so that any server can handle a request.
+    status: solid
+    priority: medium
+    doc: |
+      With sessions in the memory of a server, a restart logs people out and the load balancer has to send everyone back to "their" server. Moving them to Redis makes the servers interchangeable.
+
+      ```bash
+      HSET session:b1946ac9 user 42 role admin csrf 77fe
+      EXPIRE session:b1946ac9 1800
+      ```
+
+      The cookie contains only the random ID. Every request extends the expiry, so active people stay logged in.
+
+      ## Compared with a signed token (JWT)
+
+      | | Session in Redis | JWT |
+      | --- | --- | --- |
+      | Log out immediately | delete the key | only with a deny list |
+      | Lookup per request | one, below a millisecond | none |
+      | Changed permissions apply | at once | with the next token |
+      | Size of the cookie | small | grows with the claims |
+
+      ## Checklist
+
+      - [x] IDs come from a cryptographic random generator
+      - [x] A new ID after login, which prevents session fixation
+      - [x] Cookie with `HttpOnly`, `Secure` and `SameSite`
+      - [x] A set per user with all session IDs, for "log out everywhere"
+      - [ ] Do not store the whole profile. Permissions change, and old copies stay
+  redis-leaderboard:
+    description: A ranking kept in a sorted set that updates scores in logarithmic time and answers top-ten and own-rank queries immediately.
+    status: solid
+    priority: medium
+    doc: |
+      In SQL, "what is my rank among five million players?" counts everyone who is better. A sorted set knows the answer from its structure.
+
+      ```bash
+      ZINCRBY game:7:week:52 25 player:991
+      ZRANGE game:7:week:52 0 9 REV WITHSCORES
+      ZREVRANK game:7:week:52 player:991
+      ```
+
+      ## Variants that interviewers ask for
+
+      1. **Players around me.** Get the rank *r*, then the range from *r − 5* to *r + 5*.
+      2. **Daily, weekly and all-time.** One key per period. Give the short ones a TTL, and combine days with `ZUNIONSTORE`.
+      3. **Ties.** Equal scores are sorted by name, which looks unfair. Encode the time into the fraction: `score + (1 - t / t_max)`, so whoever got there first is ahead.
+      4. **Friends only.** Read the scores of all friends with `ZMSCORE` and sort them in the application.
+
+      ## Scaling
+
+      One sorted set with ten million members takes roughly one gigabyte and still answers in well under a millisecond. It cannot be split across shards without losing the global order. If one node is not enough, divide by region or league, and merge only the top of each part.
+
+      The sorted set is a *view*. Keep the results themselves in a database, so that the ranking can be rebuilt.
+  redis-client-side-caching:
+    description: The server remembers which keys a client has read and notifies it when one changes, so the client can keep copies in its own memory.
+    status: not-started
+    priority: low
+  redis-slowlog:
+    description: Built-in lists of commands that exceeded a time limit and of latency spikes, the first place to look when Redis feels slow.
+    status: learning
+    priority: medium
+    doc: |
+      Two tools are always available, and neither slows down the server noticeably.
+
+      ```bash
+      CONFIG SET slowlog-log-slower-than 5000
+      SLOWLOG GET 10
+      CONFIG SET latency-monitor-threshold 100
+      LATENCY DOCTOR
+      ```
+
+      The slow log measures only the execution itself, in microseconds. Time spent waiting in the queue or on the network is missing, so an empty log does not prove that Redis is innocent.
+
+      ## Working through a complaint
+
+      1. `redis-cli --latency` from the application host. High values here point to the network or an overloaded machine.
+      2. The slow log. Typical finds are `KEYS`, large `HGETALL` calls and Lua scripts.
+      3. `INFO commandstats` shows which command takes the most time in total, often a cheap one that is called too frequently.
+      4. `LATENCY DOCTOR` names spikes caused by forks, disk syncs and expiry cycles.
+      5. `INFO clients` for blocked or excessively many connections.
+
+      Client-side timing belongs next to it. A pool with too few connections looks exactly like a slow server from the application's point of view.
+  valkey:
+    description: A fork of Redis 7.2 under the BSD license, maintained by the Linux Foundation since the license change of 2024.
+    status: not-started
+    priority: low
+questions:
+  # Fundamentals
+  - q: Why is Redis fast even though it executes commands on a single thread?
+    concepts: [redis-single-threaded, redis-event-loop, redis]
+    difficulty: easy
+    priority: high
+    answer: |
+      The data is in memory, so a typical command finishes in about a microsecond. At that speed the network is the bottleneck, not the processor.
+
+      - One thread needs no locks and no context switches.
+      - An event loop with `epoll` serves thousands of connections without a thread for each.
+      - The data structures are optimized for exactly these operations.
+
+      More threads would mainly add synchronization. Since version 6, extra threads help with reading from and writing to sockets, while execution stays sequential.
+  - q: What is the difference between Redis and Memcached, and when would you still pick Memcached?
+    concepts: [redis, memcached]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Memcached stores opaque strings and forgets everything on restart. Redis adds data structures, scripting, persistence, replication and clustering.
+
+      Memcached is multi-threaded and has very little overhead per entry. For a huge, simple cache of small HTML fragments on machines with many cores it can be the leaner choice. In most other cases I would take Redis, because sooner or later somebody needs a counter, a sorted set or a TTL per field.
+  - q: Would you use Redis as the primary database?
+    concepts: [redis, redis-hybrid-persistence, redis-replication]
+    difficulty: medium
+    priority: high
+    answer: |
+      It depends on what a lost second costs. With the append-only file synced every second and asynchronous replication, a crash or a failover can lose confirmed writes.
+
+      I would accept that for sessions, carts, presence or rankings that can be rebuilt. I would not for payments or orders. The dataset also has to fit in memory with headroom, and queries by anything other than the key need structures that I maintain myself. Usually the relational database stays the source of truth and Redis is a fast view of it.
+  - q: Which data structure would you choose to store a user profile with twenty fields, and why?
+    concepts: [redis-hashes, redis-strings, redis-internal-encodings]
+    difficulty: easy
+    priority: high
+    answer: |
+      A hash, if fields are read or changed individually: `HSET user:42 plan pro` touches one field, and two services that update different ones cannot overwrite each other. Small hashes are also stored compactly.
+
+      A JSON string is better if the profile is always read and written as a whole, for example as a cached API response. It is one simple value with one TTL, and nothing has to be mapped.
+  - q: Explain what happens when two clients run INCR on the same key at the same time.
+    concepts: [redis-strings, redis-single-threaded, race-condition]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Redis executes them one after the other. The first gets, say, 41 and the second 42; no increment is lost and neither client needs a lock.
+
+      The race condition appears only if the client does the arithmetic itself: `GET`, add one, `SET`. Then both can read 40 and both write 41.
+  - q: How would you find all keys that start with "session:" on a production server?
+    concepts: [redis-single-threaded, redis-session-store]
+    difficulty: easy
+    priority: high
+    answer: |
+      With `SCAN 0 MATCH session:* COUNT 500`, repeated with the returned cursor until it is zero. Every call does a small portion of the work, so other clients are not blocked.
+
+      `KEYS session:*` walks through the complete keyspace in a single command and stops the server for everybody. `SCAN` can return a key twice, so the caller has to tolerate duplicates. If the question comes up regularly, maintain a set with the session IDs instead.
+  - q: What does O(log n) mean for a sorted set with ten million members?
+    concepts: [redis-sorted-sets, skip-list, big-o]
+    difficulty: medium
+    priority: low
+    answer: |
+      The logarithm of ten million to the base two is about 23. Inserting a member therefore takes a couple of dozen comparisons, still a matter of microseconds.
+
+      Doubling the size adds a single step. The number that really matters is often the *m* in O(log n + m): reading a range of 100,000 members is slow no matter how quickly its beginning is found.
+  - q: A teammate stores one million user objects as separate JSON strings and complains about memory. What do you suggest?
+    concepts: [redis-memory-optimization, redis-hashes, redis-internal-encodings]
+    difficulty: hard
+    priority: medium
+    answer: |
+      First measure with `MEMORY USAGE` and `--memkeys`. Each key costs around 50 to 60 bytes before any content, and JSON repeats all field names in every object.
+
+      1. Store the objects as small hashes, which use the compact listpack encoding.
+      2. Shorten or drop fields nobody reads.
+      3. Give a TTL to users who have not been seen for a while.
+      4. If objects are always read as a whole, compress them in the application.
+
+      I would try the change on a sample and extrapolate before migrating a million keys.
+  - q: Name three things you would never run against a busy Redis server.
+    concepts: [redis-single-threaded, redis-big-keys, redis-slowlog]
+    difficulty: easy
+    priority: medium
+    answer: |
+      1. `KEYS *`, because it blocks everything while it walks through the keyspace.
+      2. `MONITOR` for longer than a few seconds, because it copies every command to the client and can halve the throughput.
+      3. `DEL` on a collection with millions of elements; `UNLINK` does the same without blocking.
+
+      `FLUSHALL` deserves an honorable mention. Renaming or forbidding it with ACLs is a sensible precaution.
+  - q: How do bitmaps help you count daily active users, and what are their limits?
+    concepts: [redis-bitmaps, redis-hyperloglog]
+    difficulty: medium
+    priority: low
+    answer: |
+      Each day gets one string, and user 4711 sets bit 4711: `SETBIT active:2026-12-24 4711 1`. `BITCOUNT` counts them, and `BITOP AND` of seven days yields everyone who came every day.
+
+      Ten million users need 1.2 MB per day. The limits: IDs must be reasonably dense integers. With random 64-bit IDs a single bit would allocate up to 512 MB. For those, use a HyperLogLog or map the IDs to small numbers.
+
+  # Data structures in depth
+  - q: How is a sorted set implemented, and why does it need two structures?
+    concepts: [redis-sorted-sets, skip-list, hash-table]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A skip list keeps the members ordered by score and answers rank and range queries in O(log n). A hash table maps each member to its score, so `ZSCORE` and the check whether a member already exists take O(1).
+
+      With only the skip list, updating a score would first need a linear search for the member. With only the hash table there would be no order. Both share the same strings, so the duplication costs pointers, not data. Small sets are stored as one flat listpack instead.
+  - q: Why did the authors choose a skip list instead of a balanced tree?
+    concepts: [redis-sorted-sets, skip-list]
+    difficulty: hard
+    priority: low
+    answer: |
+      Both offer logarithmic operations. The skip list is considerably simpler to implement and to modify, and range queries only have to follow the bottom level from the first match.
+
+      Its memory use can be tuned with the probability for additional levels. Redis stores spans in the links as well, so the rank of an element falls out of the search. A balanced tree would need rotations and additional counters in every node to offer the same.
+  - q: You need a queue where urgent jobs overtake others. How do you build it?
+    concepts: [redis-sorted-sets, redis-lists, producer-consumer]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A sorted set with the priority as the score. Producers call `ZADD jobs 1 job-17`, workers block on `BZPOPMIN jobs 5` and always receive the most urgent entry.
+
+      To keep the order of arrival within one priority, combine both in the score, for example `priority * 10^13 + timestamp in ms`. For a small fixed number of levels, several lists are even simpler: `BRPOP high normal low 5` looks at them in that order. Either way a crash after the pop loses the job unless it is first noted as in progress.
+  - q: What is the risk of using timestamps from different application servers as scores?
+    concepts: [redis-sorted-sets, clock-skew]
+    difficulty: medium
+    priority: low
+    answer: |
+      Their clocks differ. An event that happened later can receive a smaller score, so the order is wrong and a sliding window counts requests that should have dropped out.
+
+      Use a single clock: call `TIME` in a script, or let a stream generate the IDs. If local clocks have to be used, synchronize them and treat differences of a few milliseconds as "at the same time".
+  - q: When is a HyperLogLog the wrong choice for counting unique visitors?
+    concepts: [redis-hyperloglog, redis-sets]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Whenever the exact number or the identity of the visitors matters. The result deviates by 0.81 percent on average, which is fine for a dashboard but not for an invoice, and you cannot ask whether a certain visitor was included.
+
+      For small numbers a set is exact and about as compact. For the question "was this ID here before?" a set or a Bloom filter fits, not a counter.
+  - q: How would you find all drivers within two kilometers of a passenger?
+    concepts: [redis-geospatial, redis-sorted-sets]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Drivers report their position with `GEOADD drivers 106.70 10.77 driver:8`. The query is `GEOSEARCH drivers FROMLONLAT 106.69 10.78 BYRADIUS 2 km ASC COUNT 10`.
+
+      Internally the position becomes a geohash that is used as the score of a sorted set. There is no TTL for a single member, so drivers who went offline must be removed: keep a second sorted set with the time of the last report and clean up both. Splitting by city keeps the sets small and distributes the load in a cluster.
+  - q: Lists or streams for a job queue, and what tips the scale?
+    concepts: [redis-lists, redis-streams, redis-stream-consumer-groups]
+    difficulty: medium
+    priority: high
+    answer: |
+      A list is enough if losing a job in a crash is acceptable or if I add the "processing" list myself. It is two commands and easy to look into.
+
+      A stream is the better choice as soon as I need acknowledgements, automatic redelivery, a delivery counter for poison messages, or several independent groups that all see every message. The price is that somebody has to trim the stream and take over pending entries.
+  - q: What is an intset, and how does it surprise people?
+    concepts: [redis-internal-encodings, redis-sets, redis-memory-optimization]
+    difficulty: hard
+    priority: low
+    answer: |
+      A set that contains only integers and is small is stored as a sorted array without any pointers. A few hundred numbers need only a few kilobytes.
+
+      The surprise comes when one text member is added, or when the configured size is exceeded: Redis converts the whole set to a hash table, and the memory multiplies. The conversion is never undone, even if the text is removed again. The same applies to compact hashes and sorted sets.
+  - q: How can you give individual fields of a hash their own expiry?
+    concepts: [redis-hashes, redis-key-expiration]
+    difficulty: medium
+    priority: low
+    answer: |
+      From Redis 7.4 on, `HEXPIRE user:42 60 FIELDS 1 otp` sets a TTL for one field. On older versions, and wherever the managed service lags behind, there are two workarounds.
+
+      Store the volatile part under its own key, such as `user:42:otp`, with a normal TTL. Or save the expiry time inside the value and check it while reading, accepting that expired data stays until someone cleans up.
+
+  # Expiry, eviction and memory
+  - q: What happens when Redis reaches maxmemory?
+    concepts: [redis-eviction-policies, redis-key-expiration]
+    difficulty: easy
+    priority: high
+    answer: |
+      That is decided by `maxmemory-policy`. With the default `noeviction`, commands that need memory fail with an `OOM` error, while reads and deletes continue to work.
+
+      With an eviction policy, Redis samples some keys before each write and removes the worst candidate until there is enough room. Without any limit configured, the process grows until the operating system starts swapping or kills it, which is the worst of all outcomes.
+  - q: How does Redis remove expired keys if nobody ever reads them?
+    concepts: [redis-key-expiration]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A background cycle runs several times per second. It picks random keys from those with a TTL, deletes the expired ones, and repeats immediately if the share of expired keys was high. The time per cycle is limited so that clients do not notice.
+
+      As a consequence, a certain percentage of memory can be occupied by dead keys. If you expire millions of keys that are never read again, consider dropping them as one key, for example a hash per hour.
+  - q: LRU or LFU for a product catalog cache where a crawler visits every page once a night?
+    concepts: [redis-eviction-policies, lru-eviction, lfu-eviction]
+    difficulty: hard
+    priority: medium
+    answer: |
+      LFU. The crawler touches every product exactly once, and with LRU each of those pages looks more recent than the bestsellers, so the popular entries are pushed out right before the morning.
+
+      LFU counts how often something is used, and one visit does not beat a thousand. The counters decay over time (`lfu-decay-time`), so yesterday's favorite can still be evicted. Even better would be to keep the crawler from filling the cache in the first place.
+  - q: Your hit ratio dropped from 95 to 60 percent after a release. How do you investigate?
+    concepts: [cache-hit-ratio, redis-eviction-policies, redis-slowlog]
+    difficulty: hard
+    priority: high
+    answer: |
+      1. `INFO stats`: are misses up, or are there simply more requests?
+      2. `evicted_keys`: if it climbs, the data no longer fits. Compare the number and size of keys with last week.
+      3. `expired_keys`: a shortened TTL shows up here.
+      4. Diff the key format. A new version prefix, a timestamp or a user ID in the key turns shared entries into private ones, and that is the most frequent culprit after a deployment.
+      5. Check whether a cold cache after `FLUSHALL` or a restart explains the time of the drop.
+
+      Until the cause is found, watch the database. It suddenly gets eight times as many reads.
+  - q: What is copy-on-write, and why does it matter when sizing a Redis machine?
+    concepts: [redis-rdb, copy-on-write, redis-memory-optimization]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A snapshot forks the process. Parent and child share all memory pages, and only when the parent changes one does the kernel copy it.
+
+      With few writes the extra memory is negligible. With heavy writes during a long snapshot, a large part of the pages can be duplicated; in the worst case almost everything. That is why `maxmemory` should not be set to the full size of the machine. Leaving 30 to 50 percent free is common, depending on the write rate.
+  - q: How do you delete a set with fifty million members without an outage?
+    concepts: [redis-big-keys, redis-single-threaded]
+    difficulty: medium
+    priority: medium
+    answer: |
+      `UNLINK big:set`. The key disappears from the keyspace right away, and a background thread frees the memory.
+
+      On very old versions, remove it in portions: `SSCAN` with a count of a thousand, `SREM` for the result, a short pause, repeat. Setting a TTL is only safe with `lazyfree-lazy-expire yes`, because otherwise the expiry would block in the same way as `DEL`.
+  - q: Which metrics would you put on a Redis dashboard?
+    concepts: [redis-slowlog, metrics, cache-hit-ratio]
+    difficulty: medium
+    priority: medium
+    answer: |
+      | Area | Metric |
+      | --- | --- |
+      | Memory | used memory against the limit, fragmentation, evicted keys |
+      | Load | operations per second, CPU of the main thread |
+      | Usefulness | hit ratio, expired keys |
+      | Latency | percentiles measured in the client, entries in the slow log |
+      | Replication | lag in bytes and seconds, link status |
+      | Clients | connected, blocked, rejected |
+
+      I would alert on memory above 80 percent, on a broken replication link and on client latency. The rest is for diagnosis.
+
+  # Persistence
+  - q: RDB or AOF? Explain the trade-off to a product manager.
+    concepts: [redis-rdb, redis-aof, redis-hybrid-persistence]
+    difficulty: medium
+    priority: high
+    answer: |
+      A snapshot is a photo taken every few minutes. If the power fails, everything since the last photo is gone, but we are back within seconds. The log is a diary that is written all the time. We lose at most the last second, but have to read the diary from the beginning.
+
+      We can have both: start with the photo and read only the pages written afterwards. That is the default combination today, and it costs only some disk space.
+  - q: What exactly can be lost with appendfsync everysec?
+    concepts: [redis-aof]
+    difficulty: medium
+    priority: medium
+    answer: |
+      If only the Redis process crashes, nothing, because the data was already handed to the operating system. If the machine loses power, the writes since the last sync, normally one second.
+
+      It can be two seconds when the disk is slow: Redis postpones the next sync while the previous one is still running, and after two seconds it makes clients wait. `always` avoids the loss at a considerable cost in throughput.
+  - q: Redis takes ten minutes to start after a crash. What are your options?
+    concepts: [redis-aof, redis-hybrid-persistence, redis-replication]
+    difficulty: hard
+    priority: medium
+    answer: |
+      It is probably replaying a long log. Enable `aof-use-rdb-preamble` and check that rewrites run at all; a failing rewrite lets the file grow forever.
+
+      The better answer is not to wait for the restart. With a replica and automatic failover, another node takes over within seconds, and the restarted one catches up in the background. Smaller instances help, too: four shards with 10 GB start faster than one with 40.
+  - q: Someone ran FLUSHALL in production. The append-only file is enabled. Can you save the data?
+    concepts: [redis-aof, redis-rdb]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Possibly, if you are quick. The command itself is only one more line at the end of the log.
+
+      1. Prevent a rewrite immediately: `CONFIG SET auto-aof-rewrite-percentage 0`.
+      2. Stop the server without saving: `SHUTDOWN NOSAVE`.
+      3. Copy the files, remove the last command from the newest increment, and start again.
+
+      If a rewrite already ran, only an older snapshot from a backup helps. Replicas are no rescue, since they execute the command as well. Afterwards, take the permission away with an ACL.
+  - q: How would you back up a Redis server that is running?
+    concepts: [redis-rdb, redis-hybrid-persistence]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Trigger `BGSAVE`, wait until `LASTSAVE` changes, and copy `dump.rdb`. The file is replaced atomically by a rename, so a copy is always consistent.
+
+      Do it on a replica to keep the fork away from the primary. Store the copies on another system with a retention policy, for example hourly for two days and daily for a month. Once per quarter, restore one of them and measure how long it takes.
+  - q: Does enabling persistence make Redis slower?
+    concepts: [redis-rdb, redis-aof]
+    difficulty: medium
+    priority: low
+    answer: |
+      In normal operation barely. The log is written by the main thread, but the sync to disk happens in another one. Snapshots are written by a child process.
+
+      The noticeable moments are the fork itself, which can take hundreds of milliseconds with tens of gigabytes, and a disk that cannot keep up. With `appendfsync always`, however, every write waits for the disk, and throughput falls by one or two orders of magnitude.
+
+  # Replication and high availability
+  - q: Can Redis lose a write that it has already confirmed?
+    concepts: [redis-replication, redis-failover]
+    difficulty: medium
+    priority: high
+    answer: |
+      Yes. The primary answers before the replicas have received the write. If it fails right after, a replica is promoted that never saw it.
+
+      `WAIT 1 100` lets the client wait until a replica has confirmed, and `min-replicas-to-write` stops an isolated primary from accepting more. Both reduce the window. Neither turns Redis into a system with strong consistency, because the promotion does not require a replica that has everything.
+  - q: What is split-brain in a Redis setup, and how do you limit the damage?
+    concepts: [split-brain, redis-sentinel, network-partition]
+    difficulty: hard
+    priority: high
+    answer: |
+      A network partition separates the primary from the Sentinels. They promote a replica on their side, while clients on the other side continue to write to the old primary. When the network heals, the old one becomes a replica and throws those writes away.
+
+      `min-replicas-to-write 1` with `min-replicas-max-lag 10` makes the isolated primary refuse writes after ten seconds. The error is intentional: the application learns that its data would not survive. Place the Sentinels so that a majority sits where most of the clients are.
+  - q: Why do you need at least three Sentinels?
+    concepts: [redis-sentinel, quorum, leader-election]
+    difficulty: medium
+    priority: high
+    answer: |
+      The Sentinel that performs the failover has to be elected by a majority of all known Sentinels. With two, the majority is two, so the loss of either makes failovers impossible, and the machine that dies often hosts both the primary and one of the Sentinels.
+
+      With three on separate machines, one may fail. The `quorum` setting is something different: it only determines how many have to agree that the primary is unreachable.
+  - q: Sentinel or Cluster? Which questions do you ask before deciding?
+    concepts: [redis-sentinel, redis-cluster]
+    difficulty: medium
+    priority: high
+    answer: |
+      1. Does the data fit into the memory of one machine, including growth for the next year or two?
+      2. Can a single thread handle the writes?
+      3. Do we rely on commands with several keys, transactions or multiple databases?
+
+      Yes to the first two means Sentinel: high availability with few restrictions. A cluster is needed for more memory or write throughput, and in exchange the keys must be designed for hash slots. With a managed service I would ask the same questions, only the operation is someone else's job.
+  - q: How does a client find the new primary after a failover?
+    concepts: [redis-sentinel, redis-failover, redis-cluster]
+    difficulty: medium
+    priority: medium
+    answer: |
+      With Sentinel, the client is configured with the addresses of the Sentinels and asks one of them for the primary by name. It also subscribes to `+switch-master` or asks again after a disconnect. The old primary closes its connections when it is demoted.
+
+      In a cluster any node redirects with `MOVED`, and the client then refreshes its slot map. Managed services typically move a DNS name, so the client must respect short DNS TTLs; the JVM's default cache has surprised many teams.
+  - q: Users save their settings and see the old values after the redirect. You read from replicas. What now?
+    concepts: [redis-replication, eventual-consistency, read-replicas]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The replica has not received the write yet. That is the expected behavior of asynchronous replication, so the reading side has to change.
+
+      - Read from the primary for a few seconds after a user has written something.
+      - Or send only traffic that tolerates delay to replicas, such as public pages.
+      - Or show the value from the form instead of loading it again.
+
+      I would first check whether replicas are needed at all. A single node often handles the reads easily, and then the whole problem disappears.
+  - q: What happens when a replica was disconnected for an hour?
+    concepts: [redis-replication]
+    difficulty: medium
+    priority: low
+    answer: |
+      It sends its last offset and the replication ID. If that position is still inside the backlog of the primary, only the missing part is transferred. After an hour on a busy server it is long overwritten, and a full synchronization starts: fork, snapshot, transfer, load.
+
+      Several replicas returning at once can overload the primary this way. A backlog of a few hundred megabytes, sized as write rate times the longest expected interruption, avoids most full synchronizations.
+  - q: Describe a failover from the point of view of the application.
+    concepts: [redis-failover, retry-backoff, circuit-breaker]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Commands suddenly time out or connections are refused. For the next five to thirty seconds, until the failure is detected and a replica is promoted, writes are not possible.
+
+      The application should have short timeouts, reconnect with a growing delay and some randomness, and know a fallback: read from the database with limited concurrency, or show the page without the optional part. Afterwards the last writes may be missing, and commands that timed out may nevertheless have been executed. Retries must therefore be idempotent.
+
+  # Cluster
+  - q: How does Redis Cluster decide which node stores a key?
+    concepts: [redis-cluster, redis-hash-slots]
+    difficulty: easy
+    priority: high
+    answer: |
+      It calculates `CRC16(key) mod 16384` and gets one of 16,384 hash slots. Each primary owns some of the slots, and all nodes know the assignment.
+
+      The client keeps a copy of this map and contacts the right node directly. The extra level makes growth simple: only slots are assigned to nodes, and a new node takes some from each of the others without any key being hashed differently.
+  - q: Why hash slots instead of consistent hashing?
+    concepts: [redis-hash-slots, consistent-hashing]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Both avoid moving everything when a node is added. On a consistent hashing ring, the positions decide who owns what. With slots, an administrator does: a stronger machine can get more of them, and a slot with a popular key can be moved on purpose.
+
+      A fixed number also makes the state of the cluster small and unambiguous. The map is a bitmap of 2 KB per node, which fits into the heartbeat messages. Migration has a clear unit as well, with a well-defined state for each slot.
+  - q: You get the error CROSSSLOT. What does it mean, and how do you fix it?
+    concepts: [redis-cluster, redis-hash-tags, redis-transactions]
+    difficulty: medium
+    priority: high
+    answer: |
+      A command, transaction or script used several keys that belong to different slots. The nodes do not coordinate with each other, so Redis refuses it.
+
+      Put the common part into braces: `cart:{user:42}` and `wishlist:{user:42}` hash only `user:42` and end up together. Do not choose the tag too broadly. `{shop}` in every key would put everything on one node. If the keys really are independent, send separate commands in a pipeline.
+  - q: What is the difference between MOVED and ASK?
+    concepts: [redis-cluster, redis-hash-slots]
+    difficulty: hard
+    priority: low
+    answer: |
+      `MOVED` is permanent: this slot now belongs to another node, please update your map. `ASK` appears while a slot is being migrated: this particular key is already on the target, but the slot officially still belongs to me.
+
+      After `ASK` the client sends `ASKING` and repeats the command at the other node, just this once. If it updated its map, it would send keys there that have not been moved yet.
+  - q: One of three shards runs at 100 percent CPU, the other two are idle. What is going on?
+    concepts: [redis-hot-keys, redis-cluster, redis-hash-tags]
+    difficulty: hard
+    priority: high
+    answer: |
+      Either one popular key gets most of the requests, or a hash tag has gathered too many keys in the same slot. `redis-cli --hotkeys` and sampling in the client show which.
+
+      - For reads: a local cache of one second, or several copies with a random suffix.
+      - For counters: split into parts and add them up when reading.
+      - For a tag that is too broad: choose a finer one.
+
+      Adding shards does not help, since one key cannot be divided. Moving its slot to a stronger node only buys time.
+  - q: How do you resize a cluster while customers are using it?
+    concepts: [redis-cluster, redis-hash-slots, redis-big-keys]
+    difficulty: hard
+    priority: low
+    answer: |
+      Join the new node, then `redis-cli --cluster reshard` or `rebalance` moves slots one after another. During a migration, both nodes answer: the source for keys it still has, the target after an `ASK`.
+
+      Before starting, look for big keys, because each one is transferred as a unit and blocks both sides meanwhile. Throttle the pipeline size, do it when traffic is low, and make sure the client library handles redirections. Finally add a replica for the new primary and test a failover.
+  - q: Why is a cluster with two primaries a bad idea?
+    concepts: [redis-cluster, quorum, redis-failover]
+    difficulty: medium
+    priority: low
+    answer: |
+      Replicas are promoted by a vote of the primaries, and a majority of two is two. If one fails, the remaining one alone cannot approve the promotion, so half of the slots stay unavailable.
+
+      With three primaries, two can still decide. Spread each primary and its replica over different machines or zones; otherwise a single outage takes both copies of the same data.
+
+  # Transactions and scripting
+  - q: Are Redis transactions ACID?
+    concepts: [redis-transactions, acid]
+    difficulty: medium
+    priority: high
+    answer: |
+      Not in the sense of a relational database.
+
+      - **Atomicity:** all commands run, or none if queueing failed. A runtime error in one does not undo the others.
+      - **Consistency:** there are no constraints to enforce.
+      - **Isolation:** yes, nothing runs in between.
+      - **Durability:** depends on persistence, and usually up to a second is at risk.
+
+      So I would say: isolated and indivisible in execution, but without rollback.
+  - q: How would you transfer credits between two accounts without letting one become negative?
+    concepts: [redis-lua-scripting, redis-transactions, redis-hash-tags]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The check and both updates have to be a single step. A script is the most direct way:
+
+      ```lua
+      local balance = tonumber(redis.call("GET", KEYS[1]) or "0")
+      local amount = tonumber(ARGV[1])
+      if balance < amount then return 0 end
+      redis.call("DECRBY", KEYS[1], amount)
+      redis.call("INCRBY", KEYS[2], amount)
+      return 1
+      ```
+
+      The alternative is `WATCH`, `GET`, `MULTI`, `EXEC` and a retry loop. In a cluster both accounts need a common hash tag. If the credits are worth real money, keep the bookkeeping in a database with constraints and an audit trail.
+  - q: When does WATCH perform badly?
+    concepts: [redis-transactions, optimistic-locking]
+    difficulty: medium
+    priority: low
+    answer: |
+      When many clients change the same key. Every success makes all the others fail, they read again and retry, and with growing traffic most of the work is wasted.
+
+      That is typical for optimistic locking. For a contended counter use the atomic command itself; for more complex logic use a script, which simply runs the clients one after another. If neither works, reduce contention by dividing the key.
+  - q: What can go wrong when a Lua script runs for ten seconds?
+    concepts: [redis-lua-scripting, redis-single-threaded]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Nothing else is executed meanwhile. After five seconds (`busy-reply-threshold`) other clients receive `BUSY` errors instead of waiting. Sentinels or the other cluster nodes may consider the server dead and start a failover.
+
+      `SCRIPT KILL` stops a script that has not written anything. If it has, only `SHUTDOWN NOSAVE` remains, because stopping halfway would leave inconsistent data. So never loop over an unbounded number of keys in a script.
+  - q: How is pipelining different from a transaction?
+    concepts: [redis-pipelining, redis-transactions]
+    difficulty: easy
+    priority: high
+    answer: |
+      Pipelining is about the network: the client sends many commands at once and collects the replies later. Other clients can still get in between.
+
+      A transaction is about isolation: the commands are executed as an uninterrupted block. The two are independent and are often combined, since libraries send `MULTI`, the commands and `EXEC` in one pipeline to save round trips.
+  - q: Your import writes two million keys and takes twenty minutes. How do you speed it up?
+    concepts: [redis-pipelining, latency-vs-throughput]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Twenty minutes for two million commands are 0.6 ms each, which is almost exactly one network round trip. So the client is waiting, not working.
+
+      Send batches of about a thousand commands in a pipeline. The round trips fall from two million to two thousand, and the import finishes in well under a minute. A few parallel connections help further. For an initial load, `redis-cli --pipe` reads the protocol from a file. Watch the memory and the replication lag while it is running.
+  - q: What do Redis Functions improve over EVAL?
+    concepts: [redis-functions, redis-lua-scripting]
+    difficulty: hard
+    priority: low
+
+  # Messaging
+  - q: A chat service uses Pub/Sub, and users report missing messages after a network glitch. Explain and fix it.
+    concepts: [redis-pubsub, redis-streams, chat-system-design]
+    difficulty: medium
+    priority: high
+    answer: |
+      Published messages go only to subscribers that are connected at that instant. During the glitch the chat server was not, so the messages were gone for it.
+
+      Store every message first, in a stream or in the database, and publish afterwards as a signal. After reconnecting, a server or client asks for everything after the last ID it has seen. With `XREAD BLOCK 0 STREAMS room:7 <last-id>` a stream even covers both parts.
+  - q: How do you handle a message that crashes every worker that touches it?
+    concepts: [redis-stream-consumer-groups, dead-letter-queue]
+    difficulty: medium
+    priority: medium
+    answer: |
+      `XPENDING` shows how often each entry has been delivered. Before processing a claimed entry, compare that counter with a limit such as five. Beyond it, append the message to a separate stream together with the error, acknowledge the original and raise an alert.
+
+      The remaining messages continue to flow. Somebody can look at the dead letters later and feed them back once the bug is fixed.
+  - q: At-least-once or exactly-once? What do Redis Streams give you?
+    concepts: [redis-streams, at-least-once-delivery, idempotency]
+    difficulty: medium
+    priority: medium
+    answer: |
+      At least once within a consumer group. If a worker dies after the work but before `XACK`, the entry is delivered again.
+
+      Therefore the effect must be idempotent: store the entry ID together with the result in one database transaction, or use an operation that gives the same outcome when repeated. A failover can also lose entries that were not replicated yet, which is one more reason to keep the original event somewhere durable if it matters.
+  - q: When would you replace Redis Streams with Kafka?
+    concepts: [redis-streams, kafka, redis-hot-keys]
+    difficulty: hard
+    priority: medium
+    answer: |
+      When the history has to be kept for days or weeks, because Redis pays for it in memory. When throughput exceeds what one node can write, since a single stream is one key and cannot be spread. And when many teams consume the same events and need schemas, connectors and long replays.
+
+      Until then, a stream is the smaller solution: no additional cluster, and latency below a millisecond. Hiding the messaging behind a small interface keeps a later move affordable.
+  - q: Can you rely on keyspace notifications to trigger a reminder at an exact time?
+    concepts: [redis-keyspace-notifications, redis-key-expiration, redis-sorted-sets]
+    difficulty: hard
+    priority: low
+    answer: |
+      No, for two reasons. The event is sent when the key is actually *deleted*, which can be well after its time if nobody reads it. And it is an ordinary publication: if no listener is connected at that moment, the reminder is lost.
+
+      Use a sorted set with the due time as the score. A worker asks every second for everything that is due and removes what it has handled, preferably with a script so that two workers never take the same entry.
+  - q: How do you stop a stream from eating all your memory?
+    concepts: [redis-streams, redis-memory-optimization]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Trim while writing: `XADD events MAXLEN ~ 100000 * ...`. The approximate form removes whole internal blocks and is much cheaper than an exact limit. `MINID` trims by age instead of by number.
+
+      Keep in mind that trimming ignores whether a group has read the entries. If consumers fall far behind, messages vanish before they are processed, so monitor the lag of each group and set the limit to several times the usual backlog.
+
+  # Locks and coordination
+  - q: Write down a correct lock with Redis and explain every part of it.
+    concepts: [redis-distributed-lock, redis-lua-scripting]
+    difficulty: medium
+    priority: high
+    answer: |
+      ```bash
+      SET lock:job token-81c4 NX PX 30000
+      ```
+
+      - One command, so that no lock without an expiry can remain after a crash.
+      - `NX` makes sure that only the first one succeeds.
+      - `PX` frees the lock if the owner disappears.
+      - The random token identifies the owner.
+
+      Release it with a script that deletes the key only if the token still matches. A plain `DEL` could remove a lock that meanwhile belongs to someone else. While working, extend the expiry regularly, also only with a matching token.
+  - q: A process holds the lock, then pauses for a minute. What can happen?
+    concepts: [redis-distributed-lock, fencing-token]
+    difficulty: hard
+    priority: high
+    answer: |
+      The lock expires, a second process acquires it and starts working. Then the first one wakes up. It does not know that time has passed, and both write to the same resource.
+
+      A longer TTL only makes this rarer. Real protection needs the resource itself: with every acquisition hand out an increasing number, send it along with each write, and let the storage reject numbers lower than the highest one it has seen. That is a fencing token.
+  - q: What did Martin Kleppmann criticize about Redlock?
+    concepts: [redlock, fencing-token, clock-skew]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Two things. First, the safety depends on timing: if a clock jumps, or a process or packet is delayed for longer than the lock is valid, two clients can hold it. Second, it does not provide a monotonically increasing number, so the resource cannot detect an outdated owner.
+
+      His conclusion: for efficiency a single Redis is enough, and for correctness use a consensus system plus fencing. The author of Redis disagreed about how realistic the clock assumptions are, but not about pauses after the acquisition.
+  - q: How can you avoid needing a lock at all?
+    concepts: [redis-distributed-lock, idempotency-key, optimistic-locking]
+    difficulty: medium
+    priority: medium
+    answer: |
+      By letting the storage decide:
+
+      1. A unique constraint: whoever inserts the row for "report 2026-12" first does the work.
+      2. A conditional update: `UPDATE … SET status = 'running' WHERE id = 7 AND status = 'open'` and a look at the number of changed rows.
+      3. Partitioning: messages with the same key always go to the same worker.
+      4. Idempotent operations, for which it does not matter if they run twice.
+
+      All four survive pauses and crashes better than a lock with a timeout.
+  - q: Three instances run a scheduler. How do you make sure a nightly job starts only once?
+    concepts: [redis-distributed-lock, leader-election]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Each instance tries `SET job:cleanup:2026-12-24 <host> NX EX 82800`. Exactly one succeeds and runs the job. The date in the key makes the lock valid for this one night, so it is deliberately not released afterwards; otherwise an instance with a slow clock could start the job again.
+
+      If the job crashes, someone must notice and be able to restart it. So record the start and the end, and alert if there is no end.
+  - q: Implement "only one checkout at a time per customer". Which edge cases do you test?
+    concepts: [redis-distributed-lock, payment-system-design]
+    difficulty: hard
+    priority: low
+
+  # Caching patterns
+  - q: Walk me through cache-aside with Redis, including what can go wrong.
+    concepts: [cache-aside, redis, cache-invalidation]
+    difficulty: medium
+    priority: high
+    answer: |
+      Read from Redis. On a miss, load from the database, write the value with a TTL, return it. On a change, update the database and then delete the key.
+
+      What can go wrong:
+
+      - A reader loads the old row, a writer updates and deletes, and then the reader stores the old value. The TTL limits how long that lasts.
+      - Redis is unreachable: the code must continue with the database, but not with unlimited concurrency.
+      - Many misses for the same key at once, a stampede.
+      - Forgetting one of the places that change the data. Invalidation belongs to the repository, not to each caller.
+  - q: Ten thousand requests miss the same expired key in the same second. How do you protect the database?
+    concepts: [cache-stampede, redis-distributed-lock, redis-key-expiration]
+    difficulty: hard
+    priority: high
+    answer: |
+      1. **One loader:** the first request takes a short lock (`SET … NX PX 3000`), the others wait briefly or serve the previous value.
+      2. **Stale while revalidate:** store the logical expiry inside the value and a longer TTL on the key. After the logical expiry, one request refreshes in the background, and everyone else gets the old value.
+      3. **Early refresh:** each request refreshes with a small probability that grows towards the end of the TTL.
+
+      I prefer the second for popular pages, because nobody waits. Within one process, merging identical requests already removes most of the load.
+  - q: How do you handle requests for products that do not exist?
+    concepts: [cache-penetration, bloom-filter]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Every such request misses the cache and reaches the database, and an attacker can generate endless IDs. Cache the absence, too: store a marker with a short TTL, for example thirty seconds, so that a newly created product appears soon.
+
+      For large key spaces, check a Bloom filter with all existing IDs first. It never denies an existing one and lets only a small share of wrong ones through. Validating the format of the ID and a rate limit per client are the cheapest measures of all.
+  - q: Every night at two o'clock your database collapses for a minute. The import fills the cache at that time. Any idea?
+    concepts: [cache-avalanche, redis-key-expiration]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The import wrote all keys with the same 24-hour TTL. They were created together, so they expire together the next night, and all requests go to the database at once.
+
+      Spread the expiry: `ttl = 86400 + random(0, 7200)`. Better still, let the import overwrite the entries before they expire. A limit on concurrent database queries keeps the next surprise from becoming an outage.
+  - q: Should you update or delete the cached value when the data changes?
+    concepts: [cache-invalidation, cache-aside, write-through-cache]
+    difficulty: medium
+    priority: high
+    answer: |
+      Delete, as a rule. If two writers update the row in one order and the cache in the other, the cache permanently holds the wrong value. After a deletion, the next reader simply loads the current one.
+
+      Updating pays off when a miss is expensive and the key is read all the time. Then a version number or timestamp has to make sure that an older value never replaces a newer one, for instance with a small script.
+  - q: How long should a TTL be?
+    concepts: [redis-key-expiration, cache-invalidation]
+    difficulty: easy
+    priority: medium
+    answer: |
+      As long as the business tolerates stale data in case an invalidation is lost. That is a question for the product owner: a price may be wrong for a minute, a country list for a day.
+
+      The second consideration is the load: with a TTL of 60 seconds, each key causes at most one query per minute. Often even five seconds remove 99 percent of the traffic. Add some randomness, and keep the number in the configuration instead of scattering it through the code.
+  - q: Would you add a local cache in front of Redis?
+    concepts: [multi-level-cache, redis-client-side-caching, redis-hot-keys]
+    difficulty: medium
+    priority: medium
+    answer: |
+      For a small number of very popular and rarely changing values, yes: feature flags, exchange rates, the start page. A local lookup takes nanoseconds instead of half a millisecond, and it takes the pressure off a hot key.
+
+      The price is a second level of staleness. Servers show different values for a moment, and an invalidation has to reach all of them. A TTL of a few seconds is usually sufficient; alternatively, invalidation messages through Pub/Sub or client-side caching with tracking.
+  - q: What is client-side caching with tracking, and how does Redis know what to invalidate?
+    concepts: [redis-client-side-caching, redis-pubsub]
+    difficulty: hard
+    priority: low
+    answer: |
+      After `CLIENT TRACKING ON` the server notes which keys a connection has read. When one of them changes, it sends an invalidation message, and the client drops its local copy. With protocol RESP3 this happens on the same connection.
+
+      The table of remembered keys costs memory on the server and is limited. In broadcast mode the server remembers nothing and instead informs about all keys with certain prefixes. When the connection breaks, the client has to empty its local cache, because it may have missed messages.
+
+  # Applied design
+  - q: Design a rate limiter that allows 100 requests per minute per user across ten servers.
+    concepts: [redis-rate-limiter, token-bucket, sliding-window]
+    difficulty: medium
+    priority: high
+    answer: |
+      The counter has to be shared, so it lives in Redis under a key such as `limit:{user-id}`.
+
+      - **Simple:** `INCR` on a key per minute with an expiry. Up to twice the limit is possible around the change of the minute.
+      - **Exact:** a sorted set with one entry per request; remove everything older than a minute, count the rest. Costs memory per request.
+      - **My choice:** a token bucket in a script. Two fields per user, bursts are allowed up to the capacity, no edge effect.
+
+      The answer to a rejected request is 429 with `Retry-After`. If Redis fails, I let requests through and alert, except for logins.
+  - q: How would you show the rank of a player among fifty million, updated live?
+    concepts: [redis-leaderboard, redis-sorted-sets]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A sorted set handles it: `ZINCRBY` for new points and `ZREVRANK` for the position, both logarithmic. Fifty million members need roughly 5 GB, which fits on one node.
+
+      Nobody cares whether they are number 31,204,118 or 31,204,119. For the long tail I would show percentiles that are computed every minute, and keep only the top million exactly. That reduces memory by a factor of fifty. The points themselves are written to a database, and the ranking can be rebuilt from there.
+  - q: Where do you keep shopping carts, and why?
+    concepts: [redis-hashes, redis-hybrid-persistence]
+    difficulty: easy
+    priority: low
+    answer: |
+      In a hash per cart, with the product ID as the field and the quantity as the value. `HINCRBY cart:42 sku-7 1` adds one atomically, and the whole cart expires a month after the last change.
+
+      Persistence should be on, since an empty cart after a restart costs revenue. For logged-in customers I would additionally write to the database, maybe with a short delay. Prices do not belong in the cart, only references; they are checked again at checkout.
+  - q: How does a JWT compare with a session in Redis if a user must be logged out immediately?
+    concepts: [redis-session-store, jwt, session-vs-token]
+    difficulty: medium
+    priority: medium
+    answer: |
+      With a session, deleting the key is enough, and the next request is rejected. A signed token remains valid until it expires, wherever it is checked.
+
+      Tokens can be combined with a deny list in Redis, but then every request needs a lookup again, and the main advantage is gone. A practical middle way: tokens that live for a few minutes, plus a refresh token stored on the server. Then a logout takes effect after minutes at most, which many products accept.
+  - q: Which parts of a news feed would you put into Redis?
+    concepts: [news-feed-design, redis-lists, fan-out-on-write]
+    difficulty: hard
+    priority: medium
+    answer: |
+      The timeline of each active user as a list or sorted set with post *IDs*, limited to a few hundred. Posts themselves are cached once and fetched with `MGET`, so an edit does not have to touch thousands of timelines.
+
+      When someone publishes, the ID is pushed to all followers. For accounts with millions of followers that would be too much work, so their posts are merged in while reading. Timelines of users who have not been here for a month are dropped and rebuilt from the database when they return.
+  - q: How would you generate unique, increasing order numbers with Redis?
+    concepts: [redis-strings, distributed-id-generation]
+    difficulty: medium
+    priority: low
+    answer: |
+      `INCR order:number` is atomic and simple. The danger is a failover: if the last increments were not replicated, numbers are handed out twice.
+
+      Therefore, let the database enforce uniqueness and treat a conflict as "get the next one". To reduce round trips, each server can reserve a block with `INCRBY order:number 100`. Gaps are then normal. If gaps are not allowed, as with invoices in some countries, the number must come from the same transaction that stores the invoice.
+  - q: You have to show how many people are looking at a product right now. How?
+    concepts: [redis-sorted-sets, redis-hyperloglog]
+    difficulty: medium
+    priority: low
+    answer: |
+      Each open page sends a heartbeat every 20 seconds: `ZADD viewers:sku-7 <now> <visitor>`. The number is `ZCOUNT viewers:sku-7 <now - 40> +inf`, and older entries are removed with `ZREMRANGEBYSCORE`.
+
+      The key expires after a minute without any heartbeat. If an estimate is enough, one HyperLogLog per minute saves memory: count the union of the current and the previous one. For a product page, "about 40 people" is honest enough.
+  - q: Tell me about a time when a cache caused an incident.
+    concepts: [caching, cache-stampede]
+    difficulty: medium
+    priority: high
+
+  # Operations and troubleshooting
+  - q: Redis is slow, says the team. The slow log is empty. Where do you look next?
+    concepts: [redis-slowlog, connection-pooling, percentile-latency]
+    difficulty: hard
+    priority: high
+    answer: |
+      The slow log covers only the execution. Everything else is still open:
+
+      1. Measure from the application host with `redis-cli --latency`. If that is slow, it is the network or a busy machine.
+      2. Look at the connection pool. Waiting for a free connection is the most common cause and never appears in Redis.
+      3. Count commands per request. Two hundred fast calls in a loop are slow as well.
+      4. Large values: transferring five megabytes takes time even if reading them does not.
+      5. On the server: CPU steal, swapping, forks at the same moment as the spikes.
+
+      Percentiles over time usually show the pattern faster than averages.
+  - q: What does a fork have to do with latency spikes every hour?
+    concepts: [redis-rdb, redis-slowlog, copy-on-write]
+    difficulty: hard
+    priority: low
+    answer: |
+      The hourly snapshot starts with a fork, and for it the kernel copies the page table of the process. With 40 GB and pages of 4 KB that is about 80 MB of table. The main thread stands still meanwhile, some hundred milliseconds in unfavorable virtual machines.
+
+      `latest_fork_usec` in `INFO` shows the duration. Remedies: take snapshots on a replica, use smaller instances, or pick a machine type with faster memory management. Afterwards the copied pages add some latency as well.
+  - q: How do you secure a Redis server?
+    concepts: [redis, secrets-management, redis-lua-scripting]
+    difficulty: medium
+    priority: medium
+    answer: |
+      - Never expose it to the internet. Bind it to a private address, and allow only the application servers in the firewall.
+      - ACL users per application with a limited key pattern and without dangerous commands.
+      - TLS, if traffic leaves a trusted network.
+      - Passwords from a secret store, not from the repository.
+      - Updates: there have been vulnerabilities in the scripting engine that allowed code execution.
+
+      An open server is found by scanners within minutes and typically ends up mining cryptocurrency.
+  - q: Your managed Redis was upgraded, and clients now fail with connection errors every few minutes. What do you check?
+    concepts: [redis-failover, aws-elasticache, connection-pooling]
+    difficulty: hard
+    priority: low
+  - q: How do you test code that depends on Redis?
+    concepts: [redis, redis-lua-scripting]
+    difficulty: easy
+    priority: low
+    answer: |
+      Business logic gets a small interface, for example `RateLimiter`, and an in-memory implementation in unit tests. The real implementation is tested against a real server in a container, because scripts, expiry and encodings cannot be imitated faithfully.
+
+      For time-dependent behavior, pass the current time as an argument instead of sleeping. A few tests for the unpleasant cases are worth it: Redis unreachable, a slow answer, a missing script after a restart.
+  - q: What would make you choose Valkey over Redis for a new project?
+    concepts: [valkey, redis]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Mainly the license and who stands behind it. Valkey is a fork of version 7.2 under BSD, developed in a foundation, and several cloud providers offer it, often at a lower price. For the classic features it is compatible, and clients work unchanged.
+
+      Redis has since moved to different licenses, added AGPL as an option, and integrated modules for JSON, search and vectors. If I need those, I stay. If I only need a cache with structures, I take whatever my provider runs best, and avoid commands that exist in only one of them.
+  - q: Estimate the memory for caching ten million sessions.
+    concepts: [redis-session-store, capacity-estimation, redis-memory-optimization]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Per session: a key of about 40 bytes, 300 bytes of content, and 80 to 100 bytes of overhead for the entry, the hash and the expiry. That is roughly 450 bytes, so 4.5 GB in total.
+
+      Add 25 percent for fragmentation and 30 to 50 percent of headroom for snapshots and growth, and we are at about 8 GB. I would load 100,000 realistic sessions and measure before ordering anything. Also ask whether all ten million are alive at the same time; with a TTL of 30 minutes it is usually a small fraction.
+  - q: Explain the whole path of a GET command, from the client to the answer.
+    concepts: [redis-event-loop, io-multiplexing, socket]
+    difficulty: hard
+    priority: low
+    answer: |
+      1. The library takes a connection from the pool, encodes the command in the RESP protocol and writes it to the socket.
+      2. On the server, `epoll` reports that the socket has data. The event loop reads it into the client's input buffer.
+      3. The command is parsed, permissions are checked, and the key is looked up in the main hash table. If it has expired, it is deleted.
+      4. The value goes to the output buffer, and the reply is written before the loop waits again.
+      5. The library decodes it and returns the connection.
+
+      Of about 500 microseconds, the lookup accounts for less than one.
+  - q: What are the first three things you change in a default configuration?
+    concepts: [redis, redis-eviction-policies, redis-hybrid-persistence]
+    difficulty: easy
+    priority: medium
+    answer: |
+      1. `maxmemory` together with a policy that matches the purpose. By default there is no limit.
+      2. Persistence: the append-only file is off by default, so everything except pure caches needs `appendonly yes`.
+      3. Access: a password or ACLs, and a binding to the private interface.
+
+      After that come a larger replication backlog, a timeout for idle connections, and the threshold of the slow log.

@@ -20,6 +20,7 @@ test.describe('exploration', () => {
     await expect(node(page, 'redis')).toBeVisible();
 
     await page.getByRole('link', { name: 'Redis in Practice' }).first().click();
+    await expect(page.getByLabel('Board name')).toHaveValue('Redis in Practice');
     await expect(node(page, 'redis')).toBeVisible();
     expect(await positionOnBoard(node(page, 'rate-limiting'))).toBe(before);
   });

@@ -75,7 +75,7 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
           title="Go through these questions one by one, in this order"
           onClick={() => practice(orderedIds)}
         >
-          Practice
+          Practice these
         </Button>
       )}
       getMenu={(menuRows, anchor) =>
@@ -94,7 +94,7 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
       renderBulkActions={(ids) => (
         <>
           <Button size="sm" icon={GraduationCap} onClick={() => practice(ids)}>
-            Practice
+            Practice these
           </Button>
           <Button
             size="sm"
