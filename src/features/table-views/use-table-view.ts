@@ -3,6 +3,7 @@ import { currentSchemaVersion, migrateRecord, transact, undoHandle, useEntities 
 import {
   createSavedView,
   deleteSavedView,
+  reorder,
   updateSavedView,
   type Id,
   type SavedView,
@@ -45,7 +46,7 @@ export function createTableViewStore<V extends SavedView>(
   return { name, scope, initial, store };
 }
 
-type TableViewStore<F> = {
+export type TableViewStore<F> = {
   name: string;
   scope: SavedView['scope'];
   initial: WorkingView<F>;
@@ -54,12 +55,8 @@ type TableViewStore<F> = {
 
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export function useTableView<F extends { archived: boolean }>({
-  name,
-  scope,
-  initial,
-  store,
-}: TableViewStore<F>) {
+export function useTableView<F extends { archived: boolean }>(source: TableViewStore<F>) {
+  const { name, scope, initial, store } = source;
   const { viewId, filter: storedFilter, layout } = useStore(store);
   // Filters saved by an earlier version may lack newer properties.
   const filter: F = { ...initial.filter, ...storedFilter };
@@ -73,6 +70,8 @@ export function useTableView<F extends { archived: boolean }>({
   const nameOf = (id: Id) => views.find((view) => view.id === id)?.name ?? '';
 
   return {
+    /** For popovers, which use it to call this hook themselves. */
+    source,
     name,
     filter,
     layout,
@@ -114,6 +113,12 @@ export function useTableView<F extends { archived: boolean }>({
     },
     renameView: (id: Id, viewName: string) =>
       transact({ label: 'Rename view' }, (tx) => updateSavedView(tx, id, { name: viewName })),
+    /** Puts a view right behind another one, or in front of all. */
+    moveView: (id: Id, behindId: Id | null) => {
+      const ids = views.map((view) => view.id).filter((other) => other !== id);
+      ids.splice(behindId ? ids.indexOf(behindId) + 1 : 0, 0, id);
+      transact({ label: 'Reorder views' }, (tx) => reorder(tx, 'savedViews', ids));
+    },
     deleteView: (id: Id) => {
       const title = `Deleted view “${nameOf(id)}”`;
       transact({ label: 'Delete view' }, (tx) => deleteSavedView(tx, id));

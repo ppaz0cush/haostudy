@@ -71,6 +71,88 @@ test.describe('knowledge', () => {
     await expect(grid(page)).toHaveAttribute('aria-rowcount', saved!);
   });
 
+  test('many views stay in one line, and the others are found by name', async ({ page }) => {
+    const views = page.getByRole('tablist', { name: 'Views' });
+    const tabs = views.getByRole('tab');
+    const others = page.getByRole('button', { name: /^\d+ more$/ });
+    const current = views.getByRole('tab', { selected: true });
+    const addView = async (name: string) => {
+      await page.getByRole('button', { name: 'Save current filters as a new view' }).click();
+      await page.getByLabel('View name').fill(name);
+      await page.keyboard.press('Enter');
+      await expect(current).toHaveText(name);
+    };
+    for (let index = 1; index <= 9; index++) await addView(`A view with a long name, ${index}`);
+    await page.getByLabel('Filter concepts').fill('cache');
+    await addView('Caching');
+
+    await expect(others).toBeVisible();
+    expect(await tabs.count()).toBeLessThan(10);
+    const isCut = () => views.evaluate((row) => row.scrollWidth > row.clientWidth);
+    expect(await isCut()).toBe(false);
+
+    // Neither filtering nor what it offers moves a tab, and the current one keeps the changes.
+    const places = () => tabs.evaluateAll((all) => all.map((tab) => tab.getBoundingClientRect().x));
+    const before = await places();
+    await page.getByLabel('Filter concepts').fill('cache aside');
+    await expect(page.getByRole('button', { name: 'Update view' })).toBeVisible();
+    expect(await places()).toEqual(before);
+    await current.click();
+    await expect(page.getByLabel('Filter concepts')).toHaveValue('cache aside');
+    await page.getByRole('button', { name: 'Reset' }).click();
+    await expect(page.getByLabel('Filter concepts')).toHaveValue('cache');
+
+    // The order decides which views are in sight.
+    await current.dragTo(tabs.first(), { targetPosition: { x: 80, y: 10 } });
+    await expect(tabs.nth(1)).toHaveText('Caching');
+    await reload(page);
+    await expect(tabs.nth(1)).toHaveText('Caching');
+
+    await others.click();
+    await page.keyboard.type('name, 9');
+    await page.keyboard.press('Enter');
+    await expect(current).toHaveText('A view with a long name, 9');
+    await expect(page.getByLabel('Filter concepts')).toHaveValue('');
+  });
+
+  test('the last tab of a full row can be renamed', async ({ page }) => {
+    const tabs = page.getByRole('tablist', { name: 'Views' }).getByRole('tab');
+    for (let index = 1; index <= 14; index++) {
+      await page.getByRole('button', { name: 'Save current filters as a new view' }).click();
+      await page.getByLabel('View name').fill(`V${index}`);
+      await page.keyboard.press('Enter');
+    }
+    await tabs.first().click();
+    await expect(page.getByRole('button', { name: /^\d+ more$/ })).toBeVisible();
+    await tabs.last().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Rename view' }).click();
+    await page.getByLabel('View name').fill('Java');
+    await page.keyboard.press('Enter');
+    await expect(tabs.filter({ hasText: 'Java' })).toBeVisible();
+  });
+
+  test('views are renamed, moved and deleted in their list', async ({ page }) => {
+    const tabs = page.getByRole('tablist', { name: 'Views' }).getByRole('tab');
+    await grid(page).focus();
+    await page.keyboard.press('v');
+    await page.keyboard.type('by topic');
+    await page.keyboard.press('F2');
+    await page.getByLabel('View name').fill('Everything by topic');
+    await page.keyboard.press('Enter');
+    await page.getByRole('option', { name: 'Everything by topic' }).hover();
+    await page.getByTitle('Edit Everything by topic').click();
+    await page.getByRole('button', { name: 'Move to the front' }).click();
+    await expect(tabs.nth(1)).toHaveText('Everything by topic');
+
+    await page.getByRole('option', { name: 'Priority gaps' }).hover();
+    await page.getByTitle('Edit Priority gaps').click();
+    await page.getByRole('button', { name: 'Delete view' }).click();
+    await expect(page.getByRole('option')).toHaveText(['All concepts', 'Everything by topic']);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(tabs).toHaveText(['All concepts', 'Everything by topic', 'Priority gaps']);
+  });
+
   test('a topic is renamed and recolored where it is chosen', async ({ page }) => {
     await page.getByLabel('Filter concepts').fill('hateoas');
     const topics = grid(page).getByRole('row').nth(1).locator('[data-column=topics]');

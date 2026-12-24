@@ -18,7 +18,7 @@ export const SHORTCUTS = {
   previousItem: { keys: 'alt+arrowup', label: 'Previous item in panel', group: 'General' },
   nextItem: { keys: 'alt+arrowdown', label: 'Next item in panel', group: 'General' },
   expandPanel: { keys: 'mod+shift+e', label: 'Open panel as full page', group: 'General' },
-  editOption: { keys: 'f2', label: 'Edit a topic in its list', group: 'General' },
+  editOption: { keys: 'f2', label: 'Edit a topic or view in its list', group: 'General' },
 
   goKnowledge: { keys: 'g k', label: 'Knowledge', group: 'Go to' },
   goQuestions: { keys: 'g q', label: 'Questions', group: 'Go to' },
@@ -27,6 +27,7 @@ export const SHORTCUTS = {
   goSettings: { keys: 'g s', label: 'Settings', group: 'Go to' },
 
   tableFilter: { keys: '/', label: 'Focus the filter', group: 'Tables' },
+  tableViews: { keys: 'v', label: 'Switch view', group: 'Tables' },
   tableOpen: { keys: 'enter', label: 'Open row', group: 'Tables' },
   tableRename: { keys: 'f2', label: 'Edit title', group: 'Tables' },
   tableSelect: { keys: 'x', label: 'Select row', group: 'Tables' },

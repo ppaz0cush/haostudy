@@ -31,6 +31,9 @@ what the existing screens do.
 
 In tables, a click on the title opens the item; a click on any other cell edits it.
 
+Nothing moves while the user is busy with something else. What comes and goes, such as "Update view", has its space reserved, and
+a number that changes with every keystroke does not stand next to tabs.
+
 ## Keyboard
 
 Single letters act on the active row or node, `G` followed by a letter navigates, Ctrl+K finds everything.

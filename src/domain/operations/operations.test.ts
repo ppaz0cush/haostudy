@@ -11,17 +11,21 @@ import {
   createQuestion,
   createRelationship,
   createRelationshipType,
+  createSavedView,
   createTopic,
   deleteBoard,
   deleteConcepts,
   deleteQuestions,
   deleteRelationshipType,
+  deleteSavedView,
   deleteTopic,
+  EMPTY_QUESTION_FILTER,
   ensureFallbackRelationshipType,
   FALLBACK_RELATIONSHIP_TYPE_ID,
   recordReview,
   removeNodesFromBoard,
   removeReview,
+  reorder,
   reverseRelationship,
   setDates,
   setRelationshipsHidden,
@@ -222,14 +226,33 @@ describe('questions and topics', () => {
     vi.useRealTimers();
   });
 
-  it('a new topic goes last, even when others were deleted before', () => {
+  it('new views and topics go last, even when others were moved or deleted before', () => {
+    const layout = {
+      sorting: [],
+      hiddenColumns: [],
+      columnOrder: [],
+      columnWidths: {},
+      groupBy: null,
+    };
+    const addView = (name: string) =>
+      run((tx) =>
+        createSavedView(tx, { scope: 'questions', name, filter: EMPTY_QUESTION_FILTER, layout }),
+      ).id;
+    const inOrder = (records: Iterable<{ name: string; order: number }>) =>
+      [...records].toSorted((a, b) => a.order - b.order).map(({ name }) => name);
+
+    const [first, second, third] = [addView('first'), addView('second'), addView('third')];
+    run((tx) => reorder(tx, 'savedViews', [third, second, first]));
+    run((tx) => deleteSavedView(tx, third));
+    addView('new');
+    expect(inOrder(state().savedViews.values())).toEqual(['second', 'first', 'new']);
+
     const topics = ['Redis', 'Kafka', 'Zookeeper'].map((name) =>
       run((tx) => createTopic(tx, { name })),
     );
     run((tx) => deleteTopic(tx, topics[0]!.id));
     run((tx) => createTopic(tx, { name: 'Java' }));
-    const inOrder = [...state().topics.values()].toSorted((a, b) => a.order - b.order);
-    expect(inOrder.map(({ name }) => name)).toEqual(['Kafka', 'Zookeeper', 'Java']);
+    expect(inOrder(state().topics.values())).toEqual(['Kafka', 'Zookeeper', 'Java']);
   });
 
   it('deleting a topic keeps what was filed under it', () => {

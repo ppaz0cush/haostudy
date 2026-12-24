@@ -1,6 +1,7 @@
 import type { ConceptView, Id, QuestionView, SavedView } from '../entities';
 import { createId, nowIso } from '../ids';
 import type { Tx } from '../transaction';
+import { lastPlace } from './ordering';
 
 type Draft<V extends SavedView> = Pick<V, 'scope' | 'name' | 'filter' | 'layout'>;
 
@@ -12,7 +13,7 @@ export function createSavedView(
   const view: SavedView = {
     ...draft,
     id: createId('viw'),
-    order: tx.list('savedViews').length,
+    order: lastPlace(tx.list('savedViews')),
     createdAt: now,
     updatedAt: now,
   };

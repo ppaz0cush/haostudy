@@ -77,9 +77,6 @@ export function TableWorkspace<T extends { id: Id }, F>({
   );
   const toolbar = (
     <>
-      <span className="text-xs whitespace-nowrap text-fg-faint @max-2xl:hidden">
-        {plural(rows.length, noun)}
-      </span>
       <ViewOptions
         columns={columns}
         groupings={groupings}
@@ -110,7 +107,13 @@ export function TableWorkspace<T extends { id: Id }, F>({
               </Button>
             )}
           </div>
-          {embedded && <div className="flex h-7 items-center gap-1.5">{toolbar}</div>}
+          <div className="flex h-7 shrink-0 items-center gap-1.5">
+            {/* Not next to the tabs, which would move whenever the number changes. */}
+            <span className="text-xs whitespace-nowrap text-fg-faint @max-2xl:hidden">
+              {plural(rows.length, noun)}
+            </span>
+            {embedded && toolbar}
+          </div>
         </div>
       )}
       {/* Links in cells open the panel themselves, so note the order before they do. */}

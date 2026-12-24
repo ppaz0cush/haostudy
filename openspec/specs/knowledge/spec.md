@@ -36,10 +36,29 @@ The app SHALL list all concepts in a table that can be filtered by text, topic, 
 - **THEN** filters, sorting and columns are as they were left
 - **AND** the scroll position is kept while the app stays open
 
-#### Scenario: Saved view
+### Requirement: Saved views
+
+The app SHALL keep any number of named views per table, each with its filters and layout. Their tabs stay in one line without scrolling, and those that do not fit are in a list where they are found by name.
+
+#### Scenario: Save and return
 
 - **WHEN** the user saves the current filters and layout under a name
 - **THEN** a tab restores them later, and unsaved deviations from the view are marked
+
+#### Scenario: More views than fit
+
+- **WHEN** the tabs do not fit into the line
+- **THEN** a button says how many are left out and lists all views, and the current one always has a tab
+
+#### Scenario: Order
+
+- **WHEN** the user drags a tab, or moves a view to the front
+- **THEN** the order is kept, and it decides which views have a tab
+
+#### Scenario: Trying out filters
+
+- **WHEN** the user changes the filters of a view
+- **THEN** no tab moves, and a click on the current tab does not discard the changes
 
 ### Requirement: Status
 

@@ -8,7 +8,7 @@ export const lastPlace = (records: readonly { order: number }[]): number =>
 /** Gives records the order in which their ids are listed. */
 export function reorder(
   tx: Tx,
-  collection: 'topics' | 'relationshipTypes',
+  collection: 'topics' | 'relationshipTypes' | 'savedViews',
   ids: readonly Id[],
 ): void {
   ids.forEach((id, order) => {
