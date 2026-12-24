@@ -1,9 +1,19 @@
-import { Database, Keyboard, Palette, Spline, Tags, Wrench, type LucideIcon } from 'lucide-react';
+import {
+  Bot,
+  Database,
+  Keyboard,
+  Palette,
+  Spline,
+  Tags,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 import type { ComponentType } from 'react';
 import { NavLink, useParams } from 'react-router';
 import { routes, type SettingsSection } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { cn } from '@/shared/lib/cn';
+import { AiAccessSettings } from './AiAccessSettings';
 import { AppearanceSettings } from './AppearanceSettings';
 import { ConnectionSettings } from './ConnectionSettings';
 import { DataSettings } from './DataSettings';
@@ -21,6 +31,7 @@ const SECTIONS: readonly {
   { id: 'topics', label: 'Topics', icon: Tags, Content: TopicSettings },
   { id: 'relationships', label: 'Connections', icon: Spline, Content: ConnectionSettings },
   { id: 'data', label: 'Data and backup', icon: Database, Content: DataSettings },
+  { id: 'ai', label: 'AI access', icon: Bot, Content: AiAccessSettings },
   { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, Content: ShortcutList },
   { id: 'developer', label: 'Developer', icon: Wrench, Content: DeveloperSettings },
 ];

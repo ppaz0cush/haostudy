@@ -1,0 +1,147 @@
+import { EventEmitter } from 'node:events';
+import type { IncomingMessage } from 'node:http';
+import type { WebSocket } from 'ws';
+import { describe, expect, it } from 'vitest';
+import type { ServerMessage, TabMessage } from '../src/features/ai-access/tools.ts';
+import { mayCall, mayConnectTab, tokenOf } from './access.ts';
+import { createTabs } from './tabs.ts';
+
+const KEY = 'a'.repeat(48);
+const OTHER_KEY = 'b'.repeat(48);
+
+/** A browser tab as the server sees it. `answer` null means that it is suspended. */
+function openTab(
+  tabs: ReturnType<typeof createTabs>,
+  options: { token?: string; focusedAt?: number; answer?: string | null } = {},
+) {
+  const { token = KEY, focusedAt = 0, answer = 'ok' } = options;
+  const received: ServerMessage[] = [];
+  const socket = new EventEmitter() as EventEmitter & { closed: boolean };
+  const say = (message: TabMessage) => socket.emit('message', JSON.stringify(message));
+  const close = () => {
+    socket.closed = true;
+    socket.emit('close');
+  };
+  Object.assign(socket, {
+    closed: false,
+    close,
+    send: (text: string) => {
+      const message = JSON.parse(text) as ServerMessage;
+      received.push(message);
+      if (message.type === 'welcome' || answer === null) return;
+      const { id } = message;
+      queueMicrotask(() =>
+        message.type === 'call'
+          ? say({ type: 'ready', id })
+          : say({ type: 'done', id, content: [{ type: 'text', text: answer }] }),
+      );
+    },
+  });
+  tabs.connect(socket as unknown as WebSocket);
+  say({ type: 'hello', token, focusedAt });
+  const calls = () => received.filter(({ type }) => type === 'call');
+  return { socket, say, close, received, calls };
+}
+
+const quick = () => createTabs({ hello: 20, start: 20, finish: 50 });
+const textOf = async (result: Promise<unknown>) =>
+  ((await result) as { text: string }[]).map(({ text }) => text);
+
+describe('calls to open tabs', () => {
+  it('only reach tabs with the same key', async () => {
+    const tabs = quick();
+    const mine = openTab(tabs, { answer: 'mine' });
+    const other = openTab(tabs, { token: OTHER_KEY, focusedAt: 9, answer: 'other' });
+    expect(await textOf(tabs.call(KEY, 'get_screen', {}))).toEqual(['mine']);
+    expect(other.calls()).toEqual([]);
+    mine.close();
+    await expect(tabs.call(KEY, 'get_screen', {})).rejects.toThrow('not reachable');
+    expect(other.calls()).toEqual([]);
+  });
+
+  it('go to the tab the user looked at last', async () => {
+    const tabs = quick();
+    const first = openTab(tabs, { focusedAt: 1, answer: 'first' });
+    openTab(tabs, { focusedAt: 2, answer: 'second' });
+    expect(await textOf(tabs.call(KEY, 'get_screen', {}))).toEqual(['second']);
+    first.say({ type: 'focused', at: 3 });
+    expect(await textOf(tabs.call(KEY, 'get_screen', {}))).toEqual(['first']);
+  });
+
+  it('try another tab when one is suspended or closes, and report it when none is left', async () => {
+    const tabs = quick();
+    const asleep = openTab(tabs, { focusedAt: 2, answer: null });
+    const awake = openTab(tabs, { focusedAt: 1, answer: 'awake' });
+    expect(await textOf(tabs.call(KEY, 'get_screen', {}))).toEqual(['awake']);
+    awake.close();
+    await expect(tabs.call(KEY, 'get_screen', {})).rejects.toThrow('suspended');
+    const waiting = tabs.call(KEY, 'get_screen', {});
+    asleep.close();
+    await expect(waiting).rejects.toThrow('closed');
+  });
+
+  it('are not carried out by a tab that wakes up too late', async () => {
+    const tabs = quick();
+    const asleep = openTab(tabs, { answer: null });
+    await expect(tabs.call(KEY, 'navigate', { path: '/boards' })).rejects.toThrow('suspended');
+    asleep.say({ type: 'ready', id: 1 });
+    expect(asleep.calls()).toHaveLength(1);
+    expect(asleep.received).not.toContainEqual({ type: 'go', id: 1 });
+  });
+
+  it('cannot be answered by a tab that was not asked', async () => {
+    const tabs = quick();
+    openTab(tabs, { focusedAt: 2, answer: null });
+    const intruder = openTab(tabs, { token: OTHER_KEY });
+    const call = tabs.call(KEY, 'get_screen', {});
+    for (let id = 0; id < 5; id++) intruder.say({ type: 'done', id, content: [] });
+    await expect(call).rejects.toThrow('suspended');
+  });
+
+  it('survive messages that make no sense', async () => {
+    const tabs = quick();
+    for (const nonsense of ['', 'null', '7', '{}', '{"type":"hello"}', '{"type":"done","id":1}']) {
+      const { socket } = openTab(tabs, { answer: null });
+      socket.emit('message', nonsense);
+      expect(socket.closed).toBe(true);
+    }
+    openTab(tabs, { answer: 'fine' });
+    expect(await textOf(tabs.call(KEY, 'get_screen', {}))).toEqual(['fine']);
+  });
+
+  it('are not possible for connections that do not introduce themselves', async () => {
+    const tabs = quick();
+    expect(openTab(tabs, { token: 'short' }).socket.closed).toBe(true);
+    await expect(tabs.call('short', 'get_screen', {})).rejects.toThrow('not reachable');
+  });
+});
+
+describe('who may talk to the server', () => {
+  const request = (headers: object, remoteAddress = '127.0.0.1') =>
+    ({ headers, socket: { remoteAddress, localPort: 5180 } }) as unknown as IncomingMessage;
+  const host = 'localhost:5180';
+
+  it('lets programs on this computer and the app itself in', () => {
+    expect(mayCall(request({ host }))).toBe(true);
+    expect(mayCall(request({ host: '[::1]:5180' }, '::1'))).toBe(true);
+    expect(mayConnectTab(request({ host, origin: `http://${host}` }))).toBe(true);
+  });
+
+  it('keeps other websites, other computers and disguised names out', () => {
+    for (const origin of ['https://evil.example', 'http://localhost:3000', 'null']) {
+      expect(mayCall(request({ host, origin }))).toBe(false);
+      expect(mayConnectTab(request({ host, origin }))).toBe(false);
+    }
+    expect(mayConnectTab(request({ host }))).toBe(false);
+    expect(mayCall(request({ host }, '192.168.1.20'))).toBe(false);
+    for (const name of ['evil.example:5180', 'localhost.evil.example:5180', 'localhost:80', '']) {
+      expect(mayCall(request({ host: name }))).toBe(false);
+    }
+  });
+
+  it('reads the key from the header', () => {
+    expect(tokenOf(`Bearer ${KEY}`)).toBe(KEY);
+    expect(tokenOf(null)).toBe('');
+    expect(tokenOf('Basic abc')).toBe('');
+  });
+});

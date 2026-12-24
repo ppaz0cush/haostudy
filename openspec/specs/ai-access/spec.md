@@ -1,0 +1,68 @@
+# AI access
+
+## Purpose
+
+An AI assistant on the user's computer can read the knowledge base and show pages in it, if the user allows it.
+
+## Requirements
+
+### Requirement: Permission
+
+The app SHALL give assistants access only after the user has switched it on, and only to those that know the access key.
+
+#### Scenario: Off by default
+
+- **WHEN** access was never switched on
+- **THEN** an assistant is told how to get access and receives no data
+
+#### Scenario: New key
+
+- **WHEN** the user creates a new key or switches access off
+- **THEN** assistants with the old key are refused at once, whatever tabs are open
+
+#### Scenario: Other websites and computers
+
+- **WHEN** a website or another computer sends a request
+- **THEN** it is refused
+
+#### Scenario: The key stays secret
+
+- **WHEN** an assistant reads the settings or the page that shows the key
+- **THEN** the answer does not contain it
+
+### Requirement: Reading everything
+
+The app SHALL let an assistant read all records, documents, drawings and files, the settings, and what is on the screen, including changes that are not saved yet.
+
+#### Scenario: Full text
+
+- **WHEN** an assistant searches for words that occur in a document only
+- **THEN** the concept or question it belongs to is found, with the passage
+
+#### Scenario: Nothing is disturbed
+
+- **WHEN** an assistant reads all documents while the user is writing in one
+- **THEN** the open editor stays as it is
+
+### Requirement: Showing pages
+
+The app SHALL let an assistant open an item or a page in the tab the user looked at last, and SHALL not let it change data.
+
+#### Scenario: Open a graph
+
+- **WHEN** an assistant opens a question as a graph
+- **THEN** the tab shows it, and the assistant receives the new content of the screen
+
+#### Scenario: While drawing
+
+- **WHEN** a drawing is open
+- **THEN** nothing is opened, and the assistant is told why
+
+### Requirement: Availability
+
+The app SHALL answer from any open tab and explain what to do when none can answer.
+
+#### Scenario: No tab
+
+- **WHEN** no tab with the key is open or awake
+- **THEN** the assistant is told within seconds to ask the user to open HaoStudy

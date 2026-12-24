@@ -9,15 +9,27 @@ import { persist } from 'zustand/middleware';
 export function createPersistedStore<T extends object>(
   name: string,
   initial: T,
-  options: { version?: number; migrate?: (old: unknown, version: number) => T } = {},
+  options: {
+    version?: number;
+    migrate?: (old: unknown, version: number) => T;
+    /** Changes made in one tab apply in all others at once. By default they do after a reload. */
+    syncTabs?: boolean;
+  } = {},
 ): UseBoundStore<StoreApi<T>> {
-  return create<T>()(
+  const key = `haostudy:${name}`;
+  const store = create<T>()(
     persist(() => initial, {
-      name: `haostudy:${name}`,
+      name: key,
       version: options.version ?? 1,
       ...(options.migrate ? { migrate: options.migrate } : {}),
       merge: (stored, current) =>
         stored && typeof stored === 'object' ? { ...current, ...stored } : current,
     }),
   );
+  if (options.syncTabs && typeof window !== 'undefined') {
+    window.addEventListener('storage', (event) => {
+      if (event.key === key) void store.persist.rehydrate();
+    });
+  }
+  return store;
 }

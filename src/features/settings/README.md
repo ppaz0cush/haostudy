@@ -4,6 +4,7 @@
 - `TopicSettings` and `ConnectionSettings` manage topics and kinds of connection. Both are workspace data.
 - `DataSettings` downloads and restores backups, replaces the workspace, and cleans up unused documents.
   Replacing keeps the previous data aside (`data/workspace.ts`), so it can always be brought back.
+- `AiAccessSettings` switches AI access on and copies the configuration for assistants (`features/ai-access`).
 - `DeveloperSettings` simulates slow and failing storage.
 - `ShortcutList` is generated from the shortcut registry and also shown by the help dialog.
 

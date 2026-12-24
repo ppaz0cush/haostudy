@@ -29,6 +29,11 @@ What each part does is specified in `openspec/specs`. All checks, end-to-end sce
   version 2. Do not go back to an older build afterwards: it opens the data, but its backups leave drawings out, and its
   clean-up deletes their images.
 
+- Created and modified dates can be set by hand for concepts, questions and boards (2026-12-24). This is schema version 3.
+- A question can be shown as a graph with its concepts (2026-12-24, `/explore/<question id>`).
+- AI assistants can read everything and open pages through MCP (2026-12-24, [decision](decisions/0008-ai-access.md)). Off until it is
+  switched on in Settings, AI access. Tried with Copilot CLI.
+
 ## Now
 
 Waiting for feedback from real use. Turn each piece of feedback into an entry under "Next" in
@@ -39,6 +44,7 @@ Waiting for feedback from real use. Turn each piece of feedback into an entry un
 - The data exists only in one browser on one computer. Backups are manual (Settings, Data and backup).
 - Search covers titles and descriptions, not the text of documents. The plain text is stored already.
 - The layout is made for a desktop window. It adapts down to about 1,000 pixels; phones are not supported.
+- AI assistants only reach the app while it is open in a tab, cannot change data, and get the screen as text, not as a picture.
 - Undo history ends when the app is closed.
 - The text inside of drawings is stored (`plainText`) but not searched yet, and there is no list of all drawings.
 - The demo content for topics other than Redis was written by a smaller model and only spot-checked. Do not

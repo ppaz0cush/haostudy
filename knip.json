@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "entry": ["src/main.tsx", "src/features/*/index.ts", "src/features/*/pages.ts", "tests/**/*.ts"],
-  "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
+  "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts", "mcp/**/*.ts"],
   "ignoreDependencies": ["@fontsource-variable/inter", "@fontsource-variable/jetbrains-mono"],
   "ignoreExportsUsedInFile": {
     "interface": true,

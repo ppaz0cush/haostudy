@@ -14,6 +14,7 @@ One folder per capability. Each has a README; read that one before changing the 
 | `exploration`  | Discovering connections across boards                          |
 | `revision`     | Topic pages, session builder, practice                         |
 | `settings`     | Preferences, topics, kinds of connection, data                 |
+| `ai-access`    | Reading and navigation for AI assistants (MCP)                 |
 
 Which feature may import which is defined and enforced in `.dependency-cruiser.cjs`; `npm run boundaries:map`
 draws the actual graph. Prefer a link (`src/navigation`) over an import. When one feature has to _show_ part

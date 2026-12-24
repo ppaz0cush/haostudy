@@ -83,7 +83,7 @@ function StorageSettings() {
   return (
     <SettingGroup
       title="Storage"
-      description="Everything is stored in this browser, on this computer. Nothing is sent anywhere."
+      description="Everything is stored in this browser, on this computer. Nothing is sent anywhere, unless you allow AI access."
     >
       <SettingRow
         label="Content"

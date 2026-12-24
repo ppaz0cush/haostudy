@@ -3,7 +3,7 @@
 A personal workspace for technical knowledge and interview preparation: concepts with rich documents, visual boards,
 exploration of connections, a question database with hidden answers, and practice sessions.
 
-Everything is stored in your browser. There is no server and no account.
+Everything is stored in your browser. There is no account, and the small server only delivers the app.
 
 ## Start
 
@@ -23,6 +23,11 @@ with an empty workspace, or restore a backup, under Settings, Data and backup.
 - Open the topic **Redis** in the sidebar for the complete example: fundamentals, boards, questions, practice.
 - Type `/` in a document for headings, tables, code, and drawings.
 - On a board, double-click to add a concept, drag from a dot at its edge to connect it, right-click for more.
+
+## AI assistants
+
+Settings, AI access lets an assistant such as Copilot CLI or Claude Code read your knowledge and open pages in the app (MCP). It is
+off until you switch it on, works only on this computer, and needs the app to be open in a tab.
 
 ## Development
 

@@ -13,3 +13,4 @@ context, decision, consequences.
 | [0005](0005-tables.md)                 | A small table model of our own                     |
 | [0006](0006-development-workflow.md)   | Specs, agent instructions, skills                  |
 | [0007](0007-drawings.md)               | Excalidraw behind our own drawing record           |
+| [0008](0008-ai-access.md)              | AI access through the open tab                     |

@@ -6,7 +6,8 @@ import {
   type Attachment,
   type Id,
 } from '@/domain';
-import { getGateway, persistence } from './persistence';
+import { persistence } from './persistence';
+import { findAttachment } from './read-content';
 
 /** Object URLs stay valid for the lifetime of the page, so each file is read only once. */
 const objectUrls = new Map<Id, Promise<string>>();
@@ -32,8 +33,7 @@ export function addAttachment(file: File): string {
 
 /** The content of a stored file, also when it is not saved yet. */
 export async function readAttachment(id: Id): Promise<Blob> {
-  const unsaved = persistence.get('attachments', id)?.value as Attachment | null | undefined;
-  const attachment = unsaved ?? (await getGateway().getAttachment(id));
+  const attachment = await findAttachment(id);
   if (!attachment) throw new Error('This file is no longer stored');
   return attachment.blob;
 }

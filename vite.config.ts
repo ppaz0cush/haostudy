@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { parse as parseYaml } from 'yaml';
 import type { Plugin } from 'vite';
+import { mcpPlugin } from './mcp/plugin.ts';
 import { defineConfig } from 'vitest/config';
 
 /**
@@ -61,6 +62,7 @@ export default defineConfig({
   plugins: [
     yamlPlugin(),
     excalidrawFontsPlugin(),
+    mcpPlugin(),
     react(),
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
@@ -94,7 +96,7 @@ export default defineConfig({
         test: {
           name: 'unit',
           environment: 'node',
-          include: ['src/**/*.test.ts', 'tests/docs/*.test.ts'],
+          include: ['src/**/*.test.ts', 'mcp/*.test.ts', 'tests/docs/*.test.ts'],
           setupFiles: ['./src/shared/testing/setup-unit.ts'],
         },
       },

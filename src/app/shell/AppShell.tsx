@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 import { redo, undo } from '@/data';
+import { useAiClients } from '@/features/ai-access';
 import { DrawingHost, useOpenDrawing } from '@/features/drawings';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
 import { routes, usePeek } from '@/navigation';
@@ -23,6 +24,7 @@ export function AppShell() {
   const closeDialog = () => useDialogs.setState({ open: null });
   const isDrawing = useOpenDrawing((state) => state.id !== null);
   useGlobalShortcuts();
+  useAiClients();
 
   return (
     <>

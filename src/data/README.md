@@ -17,6 +17,8 @@ from `index.ts` only.
 | `schemas.ts`, `migrations.ts`                    | Validation of imported data; upgrades of stored data and old backups       |
 | `cleanup.ts`                                     | Deletes documents, drawings and files that nothing refers to, on request   |
 
+`read-content.ts` reads content for other purposes than showing it, past the cache.
+
 ## How a change is saved
 
 1. `transact` applies it in memory and queues it with its `base`, the record as it was before.

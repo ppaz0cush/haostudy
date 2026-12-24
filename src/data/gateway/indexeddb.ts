@@ -174,6 +174,7 @@ export function createIndexedDbGateway({
 
     getContent: (tableName, id) => db.table(tableName).get(id),
     getAttachment: (id) => db.table<StoredRecords['attachments']>('attachments').get(id),
+    getAll: (tableName) => db.table(tableName).toArray(),
 
     exportAll: () => db.transaction('r', everything, readSnapshot),
 

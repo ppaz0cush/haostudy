@@ -37,4 +37,4 @@ export const TOPIC_TABS = ['fundamentals', 'graph', 'questions', 'concepts'] as 
 export type TopicTab = (typeof TOPIC_TABS)[number];
 
 export type SettingsSection =
-  'appearance' | 'topics' | 'relationships' | 'data' | 'shortcuts' | 'developer';
+  'appearance' | 'topics' | 'relationships' | 'data' | 'ai' | 'shortcuts' | 'developer';

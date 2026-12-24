@@ -1,6 +1,6 @@
 # Architecture
 
-HaoStudy is a single-page React app. There is no server yet: all data lives in the browser's IndexedDB behind
+HaoStudy is a single-page React app. There is no backend yet: all data lives in the browser's IndexedDB behind
 a small gateway that a REST API can replace later. Why things are the way they are is recorded in
 [decisions](decisions/).
 
@@ -18,6 +18,9 @@ domain      entities, business operations, queries, document format. Pure TypeSc
 A layer may only import from layers below it. `.dependency-cruiser.cjs` defines the exact rules, including
 which feature may use which other feature and which folder may import which library. `npm run boundaries`
 enforces them, and `npm run boundaries:map` prints the current graph.
+
+Next to the app, `mcp/` is a small plugin of the Vite server. It passes calls of AI assistants to an open tab, where
+`features/ai-access` answers them. It holds no data ([decision](decisions/0008-ai-access.md)).
 
 **Where does a change go?**
 

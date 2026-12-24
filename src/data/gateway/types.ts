@@ -89,6 +89,8 @@ export interface DataGateway {
   applyChanges(changes: readonly UnsavedChange[]): Promise<SavedBatch>;
   getContent<K extends ContentTable>(table: K, id: Id): Promise<StoredRecords[K] | undefined>;
   getAttachment(id: Id): Promise<Attachment | undefined>;
+  /** Every record of a table that is not part of `loadWorkspace`. */
+  getAll<K extends ContentTable | 'attachments'>(table: K): Promise<StoredRecords[K][]>;
   /** The complete workspace including documents and files, for backups. */
   exportAll(): Promise<WorkspaceSnapshot>;
   /**

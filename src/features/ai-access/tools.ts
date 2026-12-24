@@ -1,0 +1,166 @@
+/**
+ * What an AI can do with the app. The server (`mcp/`) offers these definitions, also while no tab
+ * is open, and checks the arguments against them; the tab carries the calls out.
+ *
+ * The server loads this file without the app's build, so it must not import anything.
+ */
+const COLLECTIONS = [
+  'topics',
+  'concepts',
+  'relationshipTypes',
+  'relationships',
+  'boards',
+  'boardNodes',
+  'questions',
+  'questionReviews',
+  'savedViews',
+  'documents',
+  'drawings',
+  'attachments',
+] as const;
+export type ReadableCollection = (typeof COLLECTIONS)[number];
+
+const SEARCH_TYPES = ['concept', 'question', 'topic', 'board'] as const;
+export type SearchType = (typeof SEARCH_TYPES)[number];
+
+const id = (description: string) => ({ type: 'string', minLength: 1, description });
+const count = (maximum: number, standard: number) => ({
+  type: 'integer',
+  minimum: 1,
+  maximum,
+  description: `At most ${maximum}. Default: ${standard}.`,
+});
+const object = <P extends Record<string, unknown>>(
+  properties: P,
+  required: (keyof P & string)[] = [],
+) => ({ type: 'object' as const, properties, required, additionalProperties: false });
+
+export const TOOLS = {
+  get_overview: {
+    title: 'Overview',
+    description:
+      'Start here. How the data is organized, how much there is, all topics and kinds of connection with their ids, and how well the user knows each topic.',
+    inputSchema: object({}),
+  },
+  search: {
+    title: 'Search',
+    description:
+      'Finds concepts, questions, topics and boards by their titles, descriptions and the full text of their documents, answers and drawings. All words must occur. Returns ids for get_record, best matches first.',
+    inputSchema: object(
+      {
+        query: { type: 'string', minLength: 1 },
+        types: { type: 'array', items: { type: 'string', enum: SEARCH_TYPES } },
+        limit: count(100, 20),
+      },
+      ['query'],
+    ),
+  },
+  list_records: {
+    title: 'List records',
+    description:
+      'Lists every record of one collection as it is stored, page by page. Documents and drawings come with their plain text instead of their full content, attachments without the file. Use get_record for everything about one item.',
+    inputSchema: object(
+      {
+        collection: { type: 'string', enum: COLLECTIONS },
+        topic_id: id('Only records that belong to this topic.'),
+        offset: { type: 'integer', minimum: 0 },
+        limit: count(200, 50),
+      },
+      ['collection'],
+    ),
+  },
+  get_record: {
+    title: 'Read one item',
+    description:
+      'Everything about one item, whatever it is. A concept comes with its document as Markdown, connections, boards and questions; a question with its answer, concepts and reviews; a board with its concepts, positions and connections. Works with any id: cpt_, qst_, brd_, top_, doc_, drw_, att_ and so on.',
+    inputSchema: object(
+      {
+        id: id('For example "cpt_redis".'),
+        raw: {
+          type: 'boolean',
+          description: 'Return the stored record only, with the original blocks of a document.',
+        },
+      },
+      ['id'],
+    ),
+  },
+  get_graph: {
+    title: 'Knowledge graph',
+    description:
+      'The concepts around a concept or a question, step by step, and all connections between them.',
+    inputSchema: object(
+      {
+        id: id('A concept (cpt_…) or a question (qst_…).'),
+        depth: { type: 'integer', minimum: 1, maximum: 4, description: 'Steps. Default: 1.' },
+        direction: { type: 'string', enum: ['any', 'outgoing', 'incoming'] },
+        limit: count(300, 100),
+      },
+      ['id'],
+    ),
+  },
+  get_attachment: {
+    title: 'Read a file',
+    description:
+      'An image or another file from a document. Documents refer to them as attachment:<id>.',
+    inputSchema: object({ id: id('For example "att_redis-cluster".') }, ['id']),
+  },
+  get_settings: {
+    title: 'Settings',
+    description:
+      'The configuration of the app: preferences, current table filters and layouts, saved views, practice options, keyboard shortcuts, version and whether everything is saved.',
+    inputSchema: object({}),
+  },
+  get_screen: {
+    title: 'What the user sees',
+    description:
+      'The page that is open right now: address, side panel, selection, and the visible content as text. Buttons are written as [Name], input fields as Name: value.',
+    inputSchema: object({}),
+  },
+  navigate: {
+    title: 'Open something in the app',
+    description:
+      'Shows an item or a page to the user and returns the new screen. Changes only what is displayed, never the data. Give either an id or a path.',
+    inputSchema: object({
+      id: id('A concept, question, board or topic.'),
+      view: {
+        type: 'string',
+        enum: ['page', 'side_panel', 'graph'],
+        description:
+          'How to open the id. side_panel keeps the current page. side_panel and graph work for concepts and questions. Default: page.',
+      },
+      path: {
+        type: 'string',
+        pattern: '^/',
+        description:
+          'A page of the app: /knowledge, /questions, /boards, /revision, /settings/appearance …',
+      },
+    }),
+  },
+} as const;
+
+export type ToolName = keyof typeof TOOLS;
+
+/** What the tab returns, in the format of the protocol. */
+export type ToolContent =
+  { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
+
+export const MCP_PATH = '/mcp';
+/** Where tabs connect to the server. */
+export const TAB_PATH = '/mcp/tab';
+
+export type TabMessage =
+  | { type: 'hello'; token: string; focusedAt: number }
+  | { type: 'focused'; at: number }
+  /** The page is awake. It waits for `go`, because the answer may come too late. */
+  | { type: 'ready'; id: number }
+  | { type: 'done'; id: number; content: ToolContent[] }
+  | { type: 'failed'; id: number; message: string };
+
+export type ServerMessage =
+  | { type: 'welcome' }
+  | { type: 'call'; id: number; tool: ToolName; args: Record<string, unknown> }
+  /**
+   * The call is still wanted. A suspended page may wake up much later, and must do nothing then.
+   * Times cannot tell: the server and the browser can have different clocks (WSL and Windows).
+   */
+  | { type: 'go'; id: number };

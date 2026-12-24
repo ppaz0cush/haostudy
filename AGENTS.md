@@ -16,9 +16,10 @@ review code, so **you** are responsible for quality.
 | `src/data`                | Store, transactions, undo, saving, recovery, backup                                                                                                                                   |
 | `src/shared`              | Design system, tokens, preferences, shortcuts                                                                                                                                         |
 | `src/navigation`          | URLs and side panel                                                                                                                                                                   |
-| `src/features/<name>`     | topics, documents, drawings, table-views, knowledge, questions, graph-canvas, boards, exploration, revision, settings                                                                 |
+| `src/features/<name>`     | topics, documents, drawings, table-views, knowledge, questions, graph-canvas, boards, exploration, revision, settings, ai-access                                                      |
 | `src/app`                 | Shell, router, startup                                                                                                                                                                |
 | `src/mock-data`           | Demo content and its generator                                                                                                                                                        |
+| `mcp`                     | Server side of AI access (MCP), part of the Vite server                                                                                                                               |
 | `tests/e2e`, `tests/perf` | Scenarios in a real browser, performance targets                                                                                                                                      |
 | `docs`                    | [architecture](docs/architecture.md), [domain rules](docs/domain.md), [UX](docs/ux.md), [testing](docs/testing.md), [decisions](docs/decisions/README.md), [backlog](docs/BACKLOG.md) |
 
