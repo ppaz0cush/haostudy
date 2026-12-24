@@ -1,3 +1,5 @@
 export { TopicFilter } from './TopicFilter';
-export { openTopicPicker, TopicPicker } from './TopicPicker';
+export { topicActions } from './topic-actions';
+export { topicMenu } from './topic-menu';
+export { openTopicPicker } from './TopicPicker';
 export { TopicTags } from './TopicTags';

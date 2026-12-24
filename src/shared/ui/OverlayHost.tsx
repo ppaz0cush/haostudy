@@ -2,7 +2,6 @@ import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
-import { anchorToVirtual } from './menu-types';
 import { MENU_POPUP, MenuEntries } from './MenuEntries';
 import { closeOverlay, useOverlays } from './overlays';
 
@@ -20,10 +19,10 @@ export function OverlayHost() {
         >
           <Menu.Portal>
             <Menu.Positioner
-              anchor={anchorToVirtual(menu.anchor)}
+              anchor={menu.place}
               side="bottom"
               align="start"
-              sideOffset={menu.anchor instanceof Element ? 4 : 0}
+              sideOffset={menu.gap}
               className="z-50"
             >
               <Menu.Popup
@@ -46,7 +45,7 @@ export function OverlayHost() {
         >
           <Popover.Portal>
             <Popover.Positioner
-              anchor={anchorToVirtual(popover.anchor)}
+              anchor={popover.place}
               side={popover.side ?? 'bottom'}
               align="start"
               sideOffset={4}

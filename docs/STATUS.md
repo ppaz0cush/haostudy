@@ -33,6 +33,7 @@ What each part does is specified in `openspec/specs`. All checks, end-to-end sce
 - Questions have a note for weak points (2026-12-25). This is schema version 4.
 - Concepts are New, Editing, Learning or Solid, and questions no longer show a difficulty (2026-12-25). This is schema version 5.
   "Not started" became New and "Needs review" became Editing. The difficulty is still stored.
+- Topics can be renamed, recolored and deleted wherever they are chosen, and from the sidebar (2026-12-25).
 - A question can be shown as a graph with its concepts (2026-12-24, `/explore/<question id>`).
 - AI assistants can read everything and open pages through MCP (2026-12-24, [decision](decisions/0008-ai-access.md)). Off until it is
   switched on in Settings, AI access. Tried with Copilot CLI.

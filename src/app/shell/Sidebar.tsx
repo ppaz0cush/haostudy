@@ -16,12 +16,14 @@ import {
 import type { ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router';
 import { selectConceptsByTopic, selectTopics, useEntities } from '@/data';
+import { topicMenu } from '@/features/topics';
 import { routes } from '@/navigation';
 import { UI } from '@/shared/config/ui-config';
 import { cn } from '@/shared/lib/cn';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
 import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
 import { IconButton } from '@/shared/ui/Button';
+import { openMenu } from '@/shared/ui/overlays';
 import { ResizeHandle } from '@/shared/ui/ResizeHandle';
 import { Dot } from '@/shared/ui/Tag';
 import { Tooltip } from '@/shared/ui/Tooltip';
@@ -234,7 +236,16 @@ function TopicLinks() {
   const topics = useEntities(selectTopics);
   const conceptsByTopic = useEntities(selectConceptsByTopic);
   return topics.map((topic) => (
-    <NavLink key={topic.id} to={`/topics/${topic.id}`} className={itemClass}>
+    <NavLink
+      key={topic.id}
+      to={`/topics/${topic.id}`}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        const anchor = { x: event.clientX, y: event.clientY };
+        openMenu(anchor, topicMenu(topic, anchor));
+      }}
+      className={itemClass}
+    >
       <Dot tone={topic.color} className="mx-1" />
       <span className="flex-1 truncate">{topic.name}</span>
       <span className="text-xs font-normal text-fg-faint">

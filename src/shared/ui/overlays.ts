@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react';
 import { create } from 'zustand';
-import type { MenuEntry, PopupAnchor } from './menu-types';
+import { placeOf, type MenuEntry, type PopupAnchor } from './menu-types';
 
 interface MenuRequest {
-  anchor: PopupAnchor;
+  place: ReturnType<typeof placeOf>;
+  /** Distance from the element it is attached to. */
+  gap: number;
   entries: readonly MenuEntry[];
 }
 
 interface PopoverRequest {
-  anchor: PopupAnchor;
+  place: ReturnType<typeof placeOf>;
   render: (close: () => void) => ReactNode;
   side?: 'top' | 'bottom' | 'left' | 'right';
 }
@@ -40,7 +42,11 @@ export const useOverlays = create<OverlayState>()(() => ({
 let nextKey = 0;
 
 export function openMenu(anchor: PopupAnchor, entries: readonly MenuEntry[]): void {
-  useOverlays.setState({ menu: { anchor, entries, key: ++nextKey }, popover: null });
+  const gap = anchor instanceof Element ? 4 : 0;
+  useOverlays.setState({
+    menu: { place: placeOf(anchor), gap, entries, key: ++nextKey },
+    popover: null,
+  });
 }
 
 /** The content should read live data itself (by id), because it stays open while data changes. */
@@ -49,7 +55,10 @@ export function openPopover(
   render: PopoverRequest['render'],
   options: Pick<PopoverRequest, 'side'> = {},
 ): void {
-  useOverlays.setState({ popover: { anchor, render, ...options, key: ++nextKey }, menu: null });
+  useOverlays.setState({
+    popover: { place: placeOf(anchor), render, ...options, key: ++nextKey },
+    menu: null,
+  });
 }
 
 /** Closes one overlay, but not another one that its last click has opened. */

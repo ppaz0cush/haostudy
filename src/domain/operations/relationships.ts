@@ -6,6 +6,7 @@ import {
 } from '../entities';
 import { createId, nowIso } from '../ids';
 import type { Tx } from '../transaction';
+import { lastPlace } from './ordering';
 
 export interface RelationshipDraft {
   sourceId: Id;
@@ -121,7 +122,7 @@ export function createRelationshipType(
     directed: true,
     color: 'gray',
     line: 'solid',
-    order: tx.list('relationshipTypes').length,
+    order: lastPlace(tx.list('relationshipTypes')),
     ...draft,
     id: createId('rlt'),
     createdAt: now,

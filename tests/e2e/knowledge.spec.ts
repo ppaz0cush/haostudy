@@ -71,6 +71,68 @@ test.describe('knowledge', () => {
     await expect(grid(page)).toHaveAttribute('aria-rowcount', saved!);
   });
 
+  test('a topic is renamed and recolored where it is chosen', async ({ page }) => {
+    await page.getByLabel('Filter concepts').fill('hateoas');
+    const topics = grid(page).getByRole('row').nth(1).locator('[data-column=topics]');
+    const name = page.getByLabel('Topic name');
+    const editWithMouse = async (topic: string) => {
+      await page.getByRole('option', { name: topic }).hover();
+      await page.getByTitle(`Edit ${topic}`).click();
+    };
+    await topics.click();
+    await editWithMouse('API Design');
+    await page.getByRole('radio', { name: 'Pink' }).click();
+    await page.getByRole('button', { name: 'Back to all topics' }).click();
+    await expect(topics.locator('[data-tone=pink]')).toHaveText('API Design');
+
+    // Escape goes back to the list and forgets the name, Enter keeps it.
+    await editWithMouse('API Design');
+    await name.fill('Forget this');
+    await page.keyboard.press('Escape');
+    await page.keyboard.type('api design');
+    await page.keyboard.press('F2');
+    await name.fill('Web APIs');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await expect(topics).toHaveText('Web APIs');
+    await page.keyboard.press('Control+z');
+    await expect(topics).toHaveText('API Design');
+
+    // So does a click elsewhere, although the popover is gone at once.
+    await topics.click();
+    await editWithMouse('API Design');
+    await name.fill('REST');
+    await page.getByRole('columnheader', { name: 'Links' }).click();
+    await expect(name).toHaveCount(0);
+    await reload(page);
+    await expect(topics.locator('[data-tone=pink]')).toHaveText('REST');
+  });
+
+  test('deleting a topic keeps its concepts, and a table does not stay filtered by it', async ({
+    page,
+  }) => {
+    const all = await grid(page).getAttribute('aria-rowcount');
+    await page.getByRole('button', { name: 'Filter by topic' }).click();
+    const kafka = page.getByRole('option', { name: 'Kafka' });
+    await kafka.click();
+    await expect(grid(page)).not.toHaveAttribute('aria-rowcount', all!);
+    await page.getByTitle('Edit Kafka').click();
+    await page.getByRole('button', { name: 'Delete topic' }).click();
+    await expect(kafka).toHaveCount(0);
+    await expect(grid(page)).toHaveAttribute('aria-rowcount', all!);
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    const sidebar = page.getByRole('navigation', { name: 'Main' });
+    await sidebar
+      .getByRole('link', { name: /^Kafka/ })
+      .first()
+      .click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Delete topic' }).click();
+    await page.goto('/topics/top_kafka');
+    await expect(page.getByText('This topic no longer exists')).toBeVisible();
+  });
+
   test('deleting a concept removes it everywhere and can be undone', async ({ page }) => {
     await page.getByLabel('Filter concepts').fill('hateoas');
     await grid(page)

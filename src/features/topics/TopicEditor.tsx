@@ -1,0 +1,73 @@
+import { Trash2 } from 'lucide-react';
+import { selectConceptsByTopic, selectQuestionsByTopic, useEntities } from '@/data';
+import { COLORS, type Id } from '@/domain';
+import { capitalize, plural } from '@/shared/lib/format';
+import { Button } from '@/shared/ui/Button';
+import type { PopupAnchor } from '@/shared/ui/menu-types';
+import { OptionEditor } from '@/shared/ui/OptionEditor';
+import { openPopover } from '@/shared/ui/overlays';
+import { Dot } from '@/shared/ui/Tag';
+import { topicActions } from './topic-actions';
+
+interface TopicEditorProps {
+  topicId: Id;
+  onDone: () => void;
+  onDeleted?: () => void;
+  backLabel?: string;
+}
+
+/** Renames, recolors or deletes a topic. */
+export function TopicEditor({ topicId, onDone, onDeleted, backLabel }: TopicEditorProps) {
+  const topic = useEntities((state) => state.topics.get(topicId));
+  const concepts = useEntities(selectConceptsByTopic).get(topicId)?.length ?? 0;
+  const questions = useEntities(selectQuestionsByTopic).get(topicId)?.length ?? 0;
+  if (!topic) return null;
+
+  return (
+    <OptionEditor
+      label="Topic name"
+      name={topic.name}
+      onRename={(name) => topicActions.update(topicId, { name }, 'Rename topic')}
+      onDone={onDone}
+      backLabel={backLabel}
+    >
+      <div role="radiogroup" aria-label="Color" className="flex justify-between px-2">
+        {COLORS.map((color) => (
+          <button
+            key={color}
+            type="button"
+            role="radio"
+            aria-checked={color === topic.color}
+            aria-label={capitalize(color)}
+            title={capitalize(color)}
+            onClick={() => topicActions.update(topicId, { color }, 'Change topic color')}
+            className="flex size-6 items-center justify-center rounded-md hover:bg-hover aria-checked:bg-active"
+          >
+            <Dot tone={color} className="size-3.5" />
+          </button>
+        ))}
+      </div>
+      <p className="px-3 py-2 text-xs text-fg-faint">
+        {plural(concepts, 'concept')}, {plural(questions, 'question')}
+      </p>
+      <div className="border-t border-line p-1">
+        <Button
+          variant="ghost"
+          icon={Trash2}
+          onClick={() => {
+            topicActions.remove(topic);
+            onDeleted?.();
+            onDone();
+          }}
+          className="w-full justify-start px-2 text-danger hover:text-danger"
+        >
+          Delete topic
+        </Button>
+      </div>
+    </OptionEditor>
+  );
+}
+
+export function openTopicEditor(anchor: PopupAnchor, topicId: Id): void {
+  openPopover(anchor, (close) => <TopicEditor topicId={topicId} onDone={close} />);
+}

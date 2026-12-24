@@ -13,7 +13,7 @@ const FEATURE_DEPENDENCIES = {
   documents: ['drawings'],
   'table-views': [],
   'graph-canvas': [],
-  settings: ['ai-access'],
+  settings: ['topics', 'ai-access'],
   'ai-access': ['knowledge', 'drawings'],
   knowledge: ['topics', 'documents', 'table-views'],
   questions: ['topics', 'documents', 'table-views', 'knowledge'],

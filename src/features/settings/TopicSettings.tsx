@@ -4,35 +4,21 @@ import {
   selectQuestionsByTopic,
   selectTopics,
   transact,
-  undoHandle,
   useEntities,
 } from '@/data';
-import { createTopic, deleteTopic, reorder, updateTopic, type Id, type Topic } from '@/domain';
-import type { TopicPatch } from '@/domain';
+import { createTopic, reorder, type Id } from '@/domain';
+import { topicActions } from '@/features/topics';
 import { plural } from '@/shared/lib/format';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { colorEntries } from '@/shared/ui/color-menu';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
 import { Dot } from '@/shared/ui/Tag';
-import { toast } from '@/shared/ui/toast';
 import { moveBy } from './move-by';
 import { SettingGroup } from './SettingRow';
 
-const update = (id: Id, patch: TopicPatch, label: string) =>
-  transact({ label }, (tx) => updateTopic(tx, id, patch));
-
 const move = (ids: readonly Id[], id: Id, by: number) =>
   transact({ label: 'Reorder topics' }, (tx) => reorder(tx, 'topics', moveBy(ids, id, by)));
-
-function remove(topic: Topic): void {
-  transact({ label: 'Delete topic' }, (tx) => deleteTopic(tx, topic.id));
-  toast({
-    title: `Deleted topic “${topic.name}”`,
-    description: 'Its concepts, questions and boards were kept.',
-    action: { label: 'Undo', onClick: undoHandle() },
-  });
-}
 
 export function TopicSettings() {
   const topics = useEntities(selectTopics);
@@ -55,7 +41,7 @@ export function TopicSettings() {
                 openMenu(
                   event.currentTarget,
                   colorEntries(topic.color, (color) =>
-                    update(topic.id, { color }, 'Change topic color'),
+                    topicActions.update(topic.id, { color }, 'Change topic color'),
                   ),
                 )
               }
@@ -68,7 +54,7 @@ export function TopicSettings() {
                 label="Topic name"
                 value={topic.name}
                 required
-                onCommit={(name) => update(topic.id, { name }, 'Rename topic')}
+                onCommit={(name) => topicActions.update(topic.id, { name }, 'Rename topic')}
                 className="font-medium"
               />
             </div>
@@ -78,7 +64,7 @@ export function TopicSettings() {
                 value={topic.description}
                 placeholder="Description"
                 onCommit={(description) =>
-                  update(topic.id, { description }, 'Edit topic description')
+                  topicActions.update(topic.id, { description }, 'Edit topic description')
                 }
                 className="text-fg-muted"
               />
@@ -110,7 +96,7 @@ export function TopicSettings() {
                     label: 'Delete topic',
                     icon: Trash2,
                     danger: true,
-                    onSelect: () => remove(topic),
+                    onSelect: () => topicActions.remove(topic),
                   },
                 ])
               }

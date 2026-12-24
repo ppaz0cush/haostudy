@@ -20,6 +20,7 @@ what the existing screens do.
 | ---------------------------- | --------------------------------------------------------------------------------- |
 | Choose one of a few values   | `openChoices` or a menu with check marks                                          |
 | Choose from many             | `OptionPicker` in a popover: type, Enter, stays open for more                     |
+| Change what is in that list  | `renderEditor` with an `OptionEditor`: pencil or F2, then back to the list        |
 | Edit text                    | `InlineEdit`: looks like text, Enter saves, Escape restores                       |
 | Write a longer note          | `QuestionNote`: line breaks, saved while typing, Escape leaves and keeps the text |
 | Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages        |

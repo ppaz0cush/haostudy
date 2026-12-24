@@ -1,6 +1,7 @@
 import type { Id, Topic } from '../entities';
 import { createId, nowIso } from '../ids';
 import type { Tx } from '../transaction';
+import { lastPlace } from './ordering';
 
 export type TopicPatch = Partial<Omit<Topic, 'id' | 'createdAt' | 'updatedAt'>>;
 
@@ -10,7 +11,7 @@ export function createTopic(tx: Tx, draft: Pick<Topic, 'name'> & TopicPatch): To
     description: '',
     color: 'gray',
     fundamentalConceptIds: [],
-    order: tx.list('topics').length,
+    order: lastPlace(tx.list('topics')),
     ...draft,
     name: draft.name.trim(),
     id: createId('top'),

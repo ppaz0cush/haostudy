@@ -2,6 +2,11 @@
 
 Topics group concepts, questions and boards. An item may have several, or none.
 
-- `TopicTags` shows colored labels, `openTopicPicker` chooses or creates topics, `TopicFilter` filters a table.
-- Topics are managed in `features/settings/TopicSettings.tsx`; a topic's page is `features/revision/TopicPage.tsx`.
+- `TopicTags` shows colored labels, `TopicFilter` filters a table.
+- `openTopicPicker` chooses topics. In the same list they are created, renamed, recolored and deleted (`TopicEditor.tsx`).
+- `topicMenu` is the context menu of a topic, used by the sidebar and the topic's page.
+- Changes go through `topicActions`. `features/settings/TopicSettings.tsx` also edits descriptions and the order; a topic's page is
+  `features/revision/TopicPage.tsx`.
 - Deleting a topic never deletes what was filed under it (`domain/operations/topics.ts`).
+
+Spec: `openspec/specs/knowledge`. Tests: `tests/e2e/knowledge.spec.ts`, `tests/e2e/settings.spec.ts`.

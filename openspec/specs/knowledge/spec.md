@@ -59,6 +59,20 @@ The app SHALL let the user edit status, priority and topics directly in the tabl
 - **WHEN** the user selects rows and sets a property
 - **THEN** all of them change in one step that can be undone as one
 
+### Requirement: Topics
+
+The app SHALL let the user create a topic by typing its name wherever topics are chosen for an item, and rename, recolor and delete topics wherever they are listed: in that list, in the filter, in the sidebar, on the topic's page and in the settings.
+
+#### Scenario: Rename in a table
+
+- **WHEN** the user opens the topics of a row and changes the name or the color of one of them
+- **THEN** it changes everywhere, and the list stays open
+
+#### Scenario: Delete a topic
+
+- **WHEN** the user deletes a topic
+- **THEN** everything filed under it is kept, a filter in which it was deleted no longer contains it, and the message offers Undo
+
 ### Requirement: Side panel and full page
 
 The app SHALL show a concept in a side panel without leaving the current page, and as a full page with its own address.

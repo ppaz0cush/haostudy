@@ -222,6 +222,16 @@ describe('questions and topics', () => {
     vi.useRealTimers();
   });
 
+  it('a new topic goes last, even when others were deleted before', () => {
+    const topics = ['Redis', 'Kafka', 'Zookeeper'].map((name) =>
+      run((tx) => createTopic(tx, { name })),
+    );
+    run((tx) => deleteTopic(tx, topics[0]!.id));
+    run((tx) => createTopic(tx, { name: 'Java' }));
+    const inOrder = [...state().topics.values()].toSorted((a, b) => a.order - b.order);
+    expect(inOrder.map(({ name }) => name)).toEqual(['Kafka', 'Zookeeper', 'Java']);
+  });
+
   it('deleting a topic keeps what was filed under it', () => {
     const { topic, redis } = createSample();
     run((tx) => deleteTopic(tx, topic.id));

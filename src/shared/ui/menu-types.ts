@@ -25,7 +25,20 @@ export type MenuEntry =
 /** A element to attach a popup to, or a point on the screen. */
 export type PopupAnchor = Element | { x: number; y: number };
 
-export const anchorToVirtual = (anchor: PopupAnchor) =>
-  anchor instanceof Element
-    ? anchor
-    : { getBoundingClientRect: () => new DOMRect(anchor.x, anchor.y, 0, 0) };
+/**
+ * Follows an element while it is on the page. A popup stays in place when its element disappears,
+ * for example because an edit in the popup has filtered its row out of the table.
+ */
+export function placeOf(anchor: PopupAnchor) {
+  if (!(anchor instanceof Element)) {
+    return { getBoundingClientRect: () => new DOMRect(anchor.x, anchor.y, 0, 0) };
+  }
+  let place = anchor.getBoundingClientRect();
+  return {
+    contextElement: anchor,
+    getBoundingClientRect: () => {
+      if (anchor.isConnected) place = anchor.getBoundingClientRect();
+      return place;
+    },
+  };
+}

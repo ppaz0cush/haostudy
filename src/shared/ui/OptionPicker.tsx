@@ -1,6 +1,6 @@
 import { Combobox } from '@base-ui/react/combobox';
-import { Check, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { Check, Pencil, Plus } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
 import { rankByText, type ColorName } from '@/domain';
 import { UI } from '../config/ui-config';
 import { cn } from '../lib/cn';
@@ -11,6 +11,8 @@ export interface Option {
   label: string;
   tone?: ColorName;
   hint?: string;
+  /** Built in, so `renderEditor` does not apply to it. */
+  fixed?: boolean;
 }
 
 const CREATE = '\0create';
@@ -24,8 +26,15 @@ interface OptionPickerProps {
   multiple?: boolean;
   onDone?: () => void;
   onCreate?: (name: string) => void;
+  /**
+   * Changes an option itself, on a second page that takes the place of the list until `onDone` is
+   * called. Usually an OptionEditor.
+   */
+  renderEditor?: (value: string, onDone: () => void) => ReactNode;
   placeholder?: string;
 }
+
+const reveal = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'center' });
 
 /** Searchable list for choosing topics, concepts and other named things. Used inside popovers. */
 export function OptionPicker({
@@ -36,12 +45,19 @@ export function OptionPicker({
   multiple = true,
   onDone,
   onCreate,
+  renderEditor,
   placeholder = 'Search…',
 }: OptionPickerProps) {
   const [query, setQuery] = useState('');
-  // Selected options come first, in the order they had when the picker opened.
-  const [pinned] = useState(() => new Set(value));
+  // Of several options, the selected ones come first, in the order they had at the beginning.
+  const [pinned] = useState(() => new Set(multiple ? value : []));
+  const [edited, setEdited] = useState<{ value: string; isOpen: boolean } | null>(null);
+  const highlighted = useRef<string>(undefined);
   const byValue = new Map(options.map((option) => [option.value, option]));
+
+  if (edited?.isOpen && renderEditor) {
+    return renderEditor(edited.value, () => setEdited({ ...edited, isOpen: false }));
+  }
 
   const matches = query.trim()
     ? rankByText(options, query, (option) => option.label, UI.picker.maxOptions)
@@ -69,6 +85,15 @@ export function OptionPicker({
     if (!multiple) onDone?.();
   };
 
+  const canEdit = (item: string | undefined): item is string => {
+    const option = byValue.get(item ?? '');
+    return renderEditor !== undefined && option !== undefined && !option.fixed;
+  };
+  const edit = (item: string) => {
+    setQuery('');
+    setEdited({ value: item, isOpen: true });
+  };
+
   return (
     <Combobox.Root
       inline
@@ -83,13 +108,22 @@ export function OptionPicker({
       onInputValueChange={(next, details) => {
         if (details.reason !== 'item-press') setQuery(next);
       }}
+      onItemHighlighted={(item) => {
+        highlighted.current = item;
+      }}
     >
       <div className="flex max-h-[min(20rem,var(--available-height,20rem))] w-64 flex-col">
         <div className="border-b border-line p-1.5">
           <Combobox.Input
             aria-label={label}
+            aria-keyshortcuts={renderEditor && 'F2'}
             placeholder={placeholder}
             autoFocus
+            onKeyDown={(event) => {
+              if (event.key !== 'F2' || !canEdit(highlighted.current)) return;
+              event.preventDefault();
+              edit(highlighted.current);
+            }}
             className="h-7 w-full bg-transparent px-1.5 outline-none"
           />
         </div>
@@ -100,14 +134,33 @@ export function OptionPicker({
             return (
               <Combobox.Item
                 key={item}
+                ref={item === edited?.value ? reveal : undefined}
                 value={item}
-                className="flex min-h-7 items-center gap-2 rounded-md px-2 py-1 outline-none select-none data-highlighted:bg-active"
+                className="group flex min-h-7 items-center gap-2 rounded-md px-2 py-1 outline-none select-none data-highlighted:bg-active"
               >
                 {option ? (
                   <>
                     {option.tone && <Dot tone={option.tone} />}
-                    <span className="flex-1 truncate">{option.label}</span>
+                    <span title={option.label} className="flex-1 truncate">
+                      {option.label}
+                    </span>
                     {option.hint && <span className="text-xs text-fg-faint">{option.hint}</span>}
+                    {canEdit(item) && (
+                      <button
+                        type="button"
+                        // Part of an option, so it is for the mouse only. The keyboard has F2.
+                        aria-hidden
+                        tabIndex={-1}
+                        title={`Edit ${option.label}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          edit(item);
+                        }}
+                        className="-my-1 flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted opacity-0 group-data-highlighted:opacity-100 hover:bg-hover hover:text-fg"
+                      >
+                        <Pencil size={13} aria-hidden />
+                      </button>
+                    )}
                     <Check
                       size={14}
                       aria-hidden

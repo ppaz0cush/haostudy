@@ -1,4 +1,4 @@
-import { ChevronDown, GraduationCap, Tag as TagIcon } from 'lucide-react';
+import { ChevronDown, Ellipsis, GraduationCap, Tag as TagIcon } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
@@ -10,11 +10,12 @@ import {
 import { readinessOf, type Topic } from '@/domain';
 import { ConceptTable } from '@/features/knowledge';
 import { QuestionTable } from '@/features/questions';
+import { topicMenu } from '@/features/topics';
 import { routes, TOPIC_TABS, type TopicTab } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
-import { Button } from '@/shared/ui/Button';
+import { Button, IconButton } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
-import { openPopover } from '@/shared/ui/overlays';
+import { openMenu, openPopover } from '@/shared/ui/overlays';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Tabs } from '@/shared/ui/Tabs';
 import { Dot } from '@/shared/ui/Tag';
@@ -66,12 +67,21 @@ function Topic({ topic, tab }: { topic: Topic; tab: TopicTab }) {
         }
         meta={topic.description}
         actions={
-          questions.length > 0 && (
-            <>
+          <>
+            {questions.length > 0 && (
               <ConfidenceBar
                 byConfidence={readiness.byConfidence}
                 className="mr-2 w-36 @max-2xl:hidden"
               />
+            )}
+            <IconButton
+              icon={Ellipsis}
+              label="Topic actions"
+              onClick={(event) =>
+                openMenu(event.currentTarget, topicMenu(topic, event.currentTarget))
+              }
+            />
+            {questions.length > 0 && (
               <Button
                 size="sm"
                 variant="primary"
@@ -87,8 +97,8 @@ function Topic({ topic, tab }: { topic: Topic; tab: TopicTab }) {
                 Practice
                 <ChevronDown size={13} aria-hidden />
               </Button>
-            </>
-          )
+            )}
+          </>
         }
       />
       <Tabs
