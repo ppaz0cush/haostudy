@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StorageChange } from '../gateway/types';
-import type { UnsavedChange } from './journal';
+import { WorkspaceReplacedError, type StorageChange, type UnsavedChange } from '../gateway/types';
 import { createPersistenceQueue } from './queue';
 
 const change = (id: string, title: string): StorageChange =>
@@ -10,15 +9,18 @@ const titles = (changes: readonly StorageChange[]) =>
 
 function setup() {
   const saved: (string | undefined)[][] = [];
-  const control = { fail: false, gate: null as Promise<void> | null };
+  const control = { error: null as Error | null, gate: null as Promise<void> | null };
+  const onWorkspaceReplaced = vi.fn();
   let journaled: readonly UnsavedChange[] = [];
   const queue = createPersistenceQueue({
     save: async (changes) => {
       await control.gate;
-      if (control.fail) throw new Error('offline');
+      if (control.error) throw control.error;
       saved.push(titles(changes));
+      return { revision: saved.length, changes: [...changes] };
     },
     onSaved: () => {},
+    onWorkspaceReplaced,
     journal: {
       write: (changes) => {
         journaled = changes;
@@ -29,7 +31,7 @@ function setup() {
       },
     },
   });
-  return { queue, saved, control, journaled: () => titles(journaled) };
+  return { queue, saved, control, onWorkspaceReplaced, journaled: () => titles(journaled) };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -59,7 +61,7 @@ describe('persistence queue', () => {
 
   it('keeps failed changes, retries them, and lets newer versions win', async () => {
     const { queue, saved, control, journaled } = setup();
-    control.fail = true;
+    control.error = new Error('offline');
     queue.enqueue([change('1', 'old'), change('2', 'other')]);
     await vi.advanceTimersByTimeAsync(250);
     expect(queue.useStatus.getState()).toMatchObject({
@@ -74,7 +76,7 @@ describe('persistence queue', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(saved).toEqual([]);
 
-    control.fail = false;
+    control.error = null;
     await vi.advanceTimersByTimeAsync(2000);
     expect(saved).toEqual([['other', 'new']]);
     expect(journaled()).toEqual([]);
@@ -83,7 +85,7 @@ describe('persistence queue', () => {
 
   it('remembers what was stored before a failed batch', async () => {
     const { queue, control } = setup();
-    control.fail = true;
+    control.error = new Error('offline');
     const base = { id: '1', title: 'stored' };
     queue.enqueue([{ ...change('1', 'first'), base }]);
     const saving = queue.flush();
@@ -107,13 +109,56 @@ describe('persistence queue', () => {
     expect(saved).toEqual([['first'], ['second']]);
   });
 
-  it('forgets everything when all data is replaced', async () => {
+  it('knows the stored version even while an older change is still being saved', async () => {
+    const { queue, control } = setup();
+    let open = () => {};
+    control.gate = new Promise((resolve) => (open = resolve));
+    const version = (title: string, updatedAt: string) => ({ id: '1', title, updatedAt });
+    const enqueue = (value: object, base: object) =>
+      queue.enqueue([{ table: 'concepts', id: '1', value, base } as never]);
+    enqueue(version('first', '10:00'), version('stored', '09:00'));
+    const flushing = queue.flush();
+    enqueue(version('second', '10:01'), version('first', '10:00'));
+    // If the page closes now, nobody can tell whether the first version was stored.
+    expect(queue.pending()).toMatchObject([
+      { value: { title: 'second' }, base: { title: 'stored' }, supersedes: ['10:00'] },
+    ]);
+    open();
+    await flushing;
+    expect(queue.pending()).toMatchObject([{ base: { title: 'first' } }]);
+  });
+
+  it('stops saving into a workspace that was replaced, and keeps the changes', async () => {
+    const { queue, control, onWorkspaceReplaced, journaled } = setup();
+    control.error = new WorkspaceReplacedError();
+    queue.enqueue([change('1', 'late')]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(onWorkspaceReplaced).toHaveBeenCalledTimes(1);
+    expect(titles(queue.pending())).toEqual(['late']);
+    expect(journaled()).toEqual(['late']);
+  });
+
+  it('collects changes while it is paused', async () => {
+    const { queue, saved } = setup();
+    await queue.pause();
+    queue.enqueue([change('1', 'meanwhile')]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await queue.flush()).toBe(false);
+    expect(saved).toEqual([]);
+    queue.resume();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(saved).toEqual([['meanwhile']]);
+  });
+
+  it('forgets everything when it is told to', async () => {
     const { queue, saved, control, journaled } = setup();
-    control.fail = true;
+    control.error = new Error('offline');
     queue.enqueue([change('1', 'obsolete')]);
     await queue.flush();
-    control.fail = false;
-    await queue.discard();
+    control.error = null;
+    await queue.pause();
+    queue.discard();
+    queue.resume();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(saved).toEqual([]);
     expect(journaled()).toEqual([]);

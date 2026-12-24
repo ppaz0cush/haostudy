@@ -1,7 +1,7 @@
 import { useReactFlow, type Viewport } from '@xyflow/react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { selectAdjacency, selectNodesByBoard, useEntities } from '@/data';
+import { boardScope, selectAdjacency, selectNodesByBoard, useEntities } from '@/data';
 import {
   forceLayout,
   hiddenNeighbors,
@@ -115,6 +115,7 @@ export function useBoardCommands({
     connect: (conceptId) =>
       openConnectionPicker(elementOf(conceptId), {
         conceptId,
+        scope: boardScope(board.id),
         onConnected: (otherId) => {
           // Make the new connection visible by placing the other concept next to this one.
           if (isShown(otherId)) return;

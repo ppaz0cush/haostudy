@@ -14,7 +14,8 @@ editor or the data layer.
 ## What is tested where
 
 - **Rules and queries:** unit tests next to the code in `src/domain`.
-- **Saving, recovery, undo, tabs, backups:** `src/data/*.test.ts` against a real IndexedDB implementation.
+- **Saving, recovery, undo, tabs, backups:** `src/data/*.test.ts` against a real IndexedDB implementation, with several
+  tabs in one test.
 - **Components with logic of their own:** `*.test.tsx`, in jsdom. Only where a browser test would be clumsy.
 - **Demo content:** `src/mock-data/content.test.ts` checks completeness, references and copied wording.
 - **Documentation:** `tests/docs/docs.test.ts` fails when a document names a file that no longer exists.

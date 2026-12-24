@@ -9,6 +9,7 @@ export function ConceptDocument({ concept }: { concept: Concept }) {
   return (
     <EditableDocument
       key={concept.id}
+      ownerId={concept.id}
       documentId={concept.documentId}
       onCreate={(documentId) =>
         transact({ label: 'Write document', undoable: false }, (tx) =>

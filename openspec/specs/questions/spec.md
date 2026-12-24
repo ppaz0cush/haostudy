@@ -38,6 +38,11 @@ The app SHALL record a review with a rating from 1 (blank) to 5 (fluent) and upd
 - **WHEN** the user rates again right after rating
 - **THEN** the review is corrected and no second one is recorded
 
+#### Scenario: Undo
+
+- **WHEN** the user chooses Undo in the message after rating
+- **THEN** the review is removed, and confidence, last review and review count are as before
+
 #### Scenario: Confidence by hand
 
 - **WHEN** the user changes the confidence as a property

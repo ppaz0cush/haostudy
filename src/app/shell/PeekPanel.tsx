@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, ExternalLink, Maximize2, X } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router';
+import { ConceptPanel } from '@/features/knowledge';
 import { peekHref, usePeek, usePeekList, type PeekTarget } from '@/navigation';
 import { UI } from '@/shared/config/ui-config';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
@@ -9,9 +10,6 @@ import { Loading } from '@/shared/ui/feedback';
 import { ResizeHandle } from '@/shared/ui/ResizeHandle';
 import { useShell } from './shell-store';
 
-const ConceptPanel = lazy(() =>
-  import('@/features/knowledge').then((module) => ({ default: module.ConceptPanel })),
-);
 const QuestionPanel = lazy(() =>
   import('@/features/questions').then((module) => ({ default: module.QuestionPanel })),
 );

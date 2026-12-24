@@ -34,8 +34,9 @@ const NONE: readonly Id[] = [];
 
 /** All changes to concepts made from the interface, with their wording and undo. */
 export const conceptActions = {
-  update(ids: readonly Id[], patch: ConceptPatch, label: string): void {
-    transact({ label }, (tx) => updateConcepts(tx, ids, patch));
+  /** `scope` selects the undo history; boards pass their own. */
+  update(ids: readonly Id[], patch: ConceptPatch, label: string, scope?: string): void {
+    transact({ label, scope }, (tx) => updateConcepts(tx, ids, patch));
     if (ids.length > 1) {
       toast({
         title: `${label} for ${plural(ids.length, 'concept')}`,

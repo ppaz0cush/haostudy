@@ -3,9 +3,9 @@ import { BlockNoteSchema, createCodeBlockSpec, type PartialBlock } from '@blockn
 import { SyntaxHighlightingExtension } from '@blocknote/core/extensions';
 import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { addAttachment, resolveAttachmentUrl } from '@/data';
-import type { DocBlock } from '@/domain';
+import { mergeBlocks, type DocBlock } from '@/domain';
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { useResolvedTheme } from '@/shared/preferences';
@@ -74,21 +74,37 @@ export default function BlockEditor({
     tables: { headers: true, cellBackgroundColor: true, cellTextColor: true, splitCells: true },
   });
 
-  const shownRevision = useRef(externalRevision);
-  useEffect(() => {
-    if (shownRevision.current === externalRevision) return;
-    shownRevision.current = externalRevision;
-    editor.replaceBlocks(editor.document, toEditor(initialBlocks));
-  }, [editor, externalRevision, initialBlocks]);
-
   useEffect(() => {
     if (autoFocus) editor.focus();
   }, [editor, autoFocus]);
 
-  const save = useDebouncedCallback(
-    () => onChange(fromEditor(editor.document)),
-    UI.documentSaveDelay,
-  );
+  /** The content that this editor and the stored document last had in common. */
+  const synced = useRef(initialBlocks);
+  const save = useDebouncedCallback(() => {
+    synced.current = fromEditor(editor.document);
+    onChange(fromEditor(editor.document));
+  }, UI.documentSaveDelay);
+
+  const showExternalChange = useEffectEvent(() => {
+    const hasDraft = save.cancel();
+    // What was typed since the last save must survive, too.
+    const next = hasDraft
+      ? mergeBlocks(synced.current, fromEditor(editor.document), initialBlocks)
+      : initialBlocks;
+    const cursor = editor.isFocused() ? editor.getTextCursorPosition().block.id : null;
+    editor.replaceBlocks(editor.document, toEditor(next));
+    if (cursor && editor.getBlock(cursor)) editor.setTextCursorPosition(cursor, 'end');
+    // Replacing counts as a change for the editor, but there is only something to save for a draft.
+    save.cancel();
+    synced.current = initialBlocks;
+    if (hasDraft) save.call();
+  });
+  const shownRevision = useRef(externalRevision);
+  useEffect(() => {
+    if (shownRevision.current === externalRevision) return;
+    shownRevision.current = externalRevision;
+    showExternalChange();
+  }, [externalRevision]);
 
   return (
     <BlockNoteView

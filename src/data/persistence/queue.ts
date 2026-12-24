@@ -1,7 +1,11 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { UI } from '@/shared/config/ui-config';
-import type { StorageChange } from '../gateway/types';
-import type { UnsavedChange } from './journal';
+import {
+  WorkspaceReplacedError,
+  type SavedBatch,
+  type StorageChange,
+  type UnsavedChange,
+} from '../gateway/types';
 
 export interface SaveStatus {
   phase: 'saved' | 'pending' | 'saving' | 'error';
@@ -11,8 +15,10 @@ export interface SaveStatus {
 }
 
 interface QueueOptions {
-  save: (changes: readonly StorageChange[]) => Promise<void>;
-  onSaved: (changes: readonly StorageChange[]) => void;
+  save: (changes: readonly UnsavedChange[]) => Promise<SavedBatch>;
+  onSaved: (saved: SavedBatch, sent: readonly UnsavedChange[]) => void;
+  /** The changes belong to data that is gone. The queue keeps them until it is told otherwise. */
+  onWorkspaceReplaced: () => void;
   journal: { write: (changes: readonly UnsavedChange[]) => boolean; clear: () => void };
 }
 
@@ -24,24 +30,45 @@ export interface PersistenceQueue {
   get: (table: StorageChange['table'], id: string) => UnsavedChange | undefined;
   /** Replaces an unsaved change after it was merged with a newer stored version (`base`). */
   rebase: (change: UnsavedChange) => void;
-  /** Forgets everything unsaved, after a running save has finished. For replacing all data. */
-  discard: () => Promise<void>;
+  /** Forgets one change because it turned out to be stored or obsolete. */
+  drop: (table: StorageChange['table'], id: string) => void;
+  /** Stops saving, after a running save has finished. Changes are still collected. */
+  pause: () => Promise<void>;
+  resume: () => void;
+  /** Forgets everything unsaved. Call `pause` first. */
+  discard: () => void;
   /** Unsaved changes in the order they were made. */
   pending: () => UnsavedChange[];
   /** Secures unsaved changes synchronously because the page may be about to close. */
   secure: () => boolean;
 }
 
-export type QueuedChange = StorageChange & Partial<Pick<UnsavedChange, 'at' | 'base'>>;
+export type QueuedChange = StorageChange & Partial<Omit<UnsavedChange, keyof StorageChange>>;
 
 const keyOf = ({ table, id }: { table: string; id: string }) => `${table}:${id}`;
+const MAX_SUPERSEDED = 200;
+
+/**
+ * A newer version of an unsaved change. It is still based on what was stored before the older
+ * one, and knows about it, because the older one may reach the storage without this tab learning.
+ */
+function supersede(older: UnsavedChange, newer: UnsavedChange): UnsavedChange {
+  const version = older.value && 'updatedAt' in older.value ? [older.value.updatedAt] : [];
+  const supersedes = [...(older.supersedes ?? []), ...version].slice(-MAX_SUPERSEDED);
+  return { ...newer, base: older.base, supersedes };
+}
 
 /**
  * Write-behind queue. Only the newest version of each record is kept, so dragging or typing
  * results in few writes. Everything waiting is saved as one atomic batch; a failed batch stays
  * queued beneath newer changes and is retried with increasing delays.
  */
-export function createPersistenceQueue({ save, onSaved, journal }: QueueOptions): PersistenceQueue {
+export function createPersistenceQueue({
+  save,
+  onSaved,
+  onWorkspaceReplaced,
+  journal,
+}: QueueOptions): PersistenceQueue {
   const { persistDelay, saveRetry } = UI;
   let waiting = new Map<string, UnsavedChange>();
   let inFlight = new Map<string, UnsavedChange>();
@@ -49,6 +76,7 @@ export function createPersistenceQueue({ save, onSaved, journal }: QueueOptions)
   let timer: ReturnType<typeof setTimeout> | undefined;
   let firstWaitingAt = 0;
   let failures = 0;
+  let paused = false;
 
   const useStatus = create<SaveStatus>()(() => ({
     phase: 'saved',
@@ -57,13 +85,25 @@ export function createPersistenceQueue({ save, onSaved, journal }: QueueOptions)
     lastSavedAt: null,
   }));
 
-  const all = () => new Map([...inFlight, ...waiting]);
+  const get = (key: string) => {
+    const newer = waiting.get(key);
+    const older = inFlight.get(key);
+    return newer && older ? supersede(older, newer) : (newer ?? older);
+  };
+  const all = () => {
+    const changes = new Map(inFlight);
+    for (const key of waiting.keys()) {
+      changes.delete(key);
+      changes.set(key, get(key)!);
+    }
+    return changes;
+  };
   const publish = (patch: Partial<SaveStatus>) =>
     useStatus.setState({ ...patch, unsaved: all().size });
 
   const schedule = (delay: number) => {
     clearTimeout(timer);
-    timer = setTimeout(() => void flush(), delay);
+    if (!paused) timer = setTimeout(() => void flush(), delay);
   };
 
   const run = async (): Promise<boolean> => {
@@ -71,25 +111,22 @@ export function createPersistenceQueue({ save, onSaved, journal }: QueueOptions)
     waiting = new Map();
     publish({ phase: 'saving' });
     const batch = [...inFlight.values()];
+    let saved: SavedBatch;
     try {
-      await save(batch.map(({ table, id, value }) => ({ table, id, value }) as StorageChange));
+      saved = await save(batch);
     } catch (error) {
-      // Newer versions win, but still count as changes to what was stored before this batch.
-      for (const [key, newer] of waiting) {
-        const older = inFlight.get(key);
-        if (older) waiting.set(key, { ...newer, base: older.base });
-      }
       waiting = all();
       inFlight = new Map();
       failures++;
       journal.write([...waiting.values()]);
       publish({ phase: 'error', error: error instanceof Error ? error.message : String(error) });
-      schedule(Math.min(saveRetry.maxDelay, saveRetry.initialDelay * 2 ** (failures - 1)));
+      if (error instanceof WorkspaceReplacedError) onWorkspaceReplaced();
+      else schedule(Math.min(saveRetry.maxDelay, saveRetry.initialDelay * 2 ** (failures - 1)));
       return false;
     }
     inFlight = new Map();
     failures = 0;
-    onSaved(batch);
+    onSaved(saved, batch);
     if (waiting.size === 0) {
       journal.clear();
       publish({ phase: 'saved', error: null, lastSavedAt: Date.now() });
@@ -107,6 +144,7 @@ export function createPersistenceQueue({ save, onSaved, journal }: QueueOptions)
       return waiting.size > 0 && failures === 0 ? flush() : failures === 0;
     }
     if (waiting.size === 0) return true;
+    if (paused) return false;
     running = run();
     try {
       return await running;
@@ -126,8 +164,9 @@ export function createPersistenceQueue({ save, onSaved, journal }: QueueOptions)
       for (const change of changes) {
         const key = keyOf(change);
         const earlier = waiting.get(key);
+        const latest: UnsavedChange = { at: now, ...change };
         waiting.delete(key);
-        waiting.set(key, { at: now, ...change, base: earlier ? earlier.base : change.base });
+        waiting.set(key, earlier ? supersede(earlier, latest) : latest);
       }
       if (failures > 0) {
         // The retry timer keeps running; extend the safety copy with the new changes.
@@ -142,19 +181,33 @@ export function createPersistenceQueue({ save, onSaved, journal }: QueueOptions)
       schedule(waited > persistDelay * 8 ? 0 : persistDelay);
     },
     flush,
-    get: (table, id) => {
-      const key = keyOf({ table, id });
-      return waiting.get(key) ?? inFlight.get(key);
-    },
+    get: (table, id) => get(keyOf({ table, id })),
     rebase(change) {
       waiting.set(keyOf(change), change);
       if (failures === 0) schedule(persistDelay);
       publish({});
     },
-    async discard() {
+    drop(table, id) {
+      waiting.delete(keyOf({ table, id }));
+      if (all().size > 0) publish({});
+      else {
+        clearTimeout(timer);
+        failures = 0;
+        journal.clear();
+        publish({ phase: 'saved', error: null });
+      }
+    },
+    async pause() {
+      paused = true;
       clearTimeout(timer);
       await running;
       clearTimeout(timer);
+    },
+    resume() {
+      paused = false;
+      if (waiting.size > 0) schedule(persistDelay);
+    },
+    discard() {
       waiting = new Map();
       failures = 0;
       journal.clear();

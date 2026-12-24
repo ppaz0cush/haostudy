@@ -50,8 +50,9 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
 - **Undo is generic.** It reverses the changed fields of the changed records, so every operation gets undo for
   free. Fields that were changed again since then are left alone.
 - **A failed save never loses work.** Changes stay in memory and are retried. A journal in localStorage brings
-  them back after a restart, merged field by field with what is stored.
-- **Several tabs stay in sync.** After saving, a tab sends the changed records to the others.
+  them back after a restart.
+- **Several tabs can work at the same time.** Every change knows the version it was made from. The gateway compares it
+  with the stored one in the write transaction and combines both. Afterwards the tab tells the others.
 
 ## View state
 
@@ -64,8 +65,9 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
 
 ## Connecting a server
 
-Implement `DataGateway` (`data/gateway/types.ts`, six methods) with `fetch` and pass it to `startWorkspace` in
-`app/startup.ts`. Features, undo, retry and caching do not change. Open points for that phase are listed in
+Implement `DataGateway` (`data/gateway/types.ts`) with `fetch` and pass it to `startWorkspace` in `app/startup.ts`.
+Features, undo, retry and caching do not change. The server has to merge or reject changes that are based on an old
+version; `data/merge.ts` contains the rules. Open points for that phase are listed in
 [BACKLOG.md](BACKLOG.md).
 
 ## Performance

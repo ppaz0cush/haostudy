@@ -1,16 +1,22 @@
-import type { StorageChange } from '../gateway/types';
+import type { UnsavedChange } from '../gateway/types';
 import { currentSchemaVersion, migrateRecord } from '../migrations';
-
-/** A change that is not stored yet. */
-export type UnsavedChange = StorageChange & {
-  /** When it was made, to recognize that something newer has been stored since. */
-  at: string;
-  /** The record before this tab changed it; undefined when the change created it. */
-  base?: object | undefined;
-};
 
 const PREFIX = 'haostudy:unsaved:';
 const ownKey = `${PREFIX}${Math.random().toString(36).slice(2)}`;
+let ownWorkspaceId = '';
+
+interface Entry {
+  version: number;
+  workspaceId: string;
+  entries: UnsavedChange[];
+}
+
+export interface JournalContent {
+  /** Identifies what was read; pass it to `forget` once the changes are safe. */
+  key: string;
+  workspaceId: string;
+  changes: UnsavedChange[];
+}
 
 /**
  * Unsaved changes, kept synchronously in localStorage while they cannot be stored properly:
@@ -18,11 +24,21 @@ const ownKey = `${PREFIX}${Math.random().toString(36).slice(2)}`;
  * Files are too large for this and are left out; `write` reports whether everything fit.
  */
 export const journal = {
+  /** Names the workspace that the changes of this tab belong to. */
+  open(workspaceId: string): void {
+    ownWorkspaceId = workspaceId;
+  },
+
   write(changes: readonly UnsavedChange[]): boolean {
     const entries = changes.filter((change) => change.table !== 'attachments');
     try {
       if (entries.length > 0) {
-        localStorage.setItem(ownKey, JSON.stringify({ version: currentSchemaVersion(), entries }));
+        const content: Entry = {
+          version: currentSchemaVersion(),
+          workspaceId: ownWorkspaceId,
+          entries,
+        };
+        localStorage.setItem(ownKey, JSON.stringify(content));
       } else localStorage.removeItem(ownKey);
       return entries.length === changes.length;
     } catch {
@@ -34,31 +50,27 @@ export const journal = {
     localStorage.removeItem(ownKey);
   },
 
-  /** The changes that earlier sessions left behind, oldest first, in the current schema. */
-  readAll(): UnsavedChange[] {
+  /** What earlier sessions left behind, in the current schema. */
+  readAll(): JournalContent[] {
     const keys = Object.keys(localStorage).filter((key) => key.startsWith(PREFIX));
-    const changes = keys.flatMap((key) => {
+    return keys.flatMap((key) => {
       try {
-        const { version, entries } = JSON.parse(localStorage.getItem(key) ?? '') as {
-          version: number;
-          entries: UnsavedChange[];
-        };
-        return entries.map((entry) => ({
+        const { version, workspaceId, entries } = JSON.parse(
+          localStorage.getItem(key) ?? '',
+        ) as Entry;
+        const changes = entries.map((entry) => ({
           ...entry,
           value: entry.value && migrateRecord(entry.table, entry.value, version),
           base: entry.base && migrateRecord(entry.table, entry.base, version),
         })) as UnsavedChange[];
+        return [{ key, workspaceId, changes }];
       } catch {
         return [];
       }
     });
-    return changes.toSorted((a, b) => a.at.localeCompare(b.at));
   },
 
-  /** Called once the changes from `readAll` are queued again and journaled by this tab. */
-  forgetOthers(): void {
-    for (const key of Object.keys(localStorage)) {
-      if (key.startsWith(PREFIX) && key !== ownKey) localStorage.removeItem(key);
-    }
+  forget(contents: readonly JournalContent[]): void {
+    for (const { key } of contents) localStorage.removeItem(key);
   },
 };

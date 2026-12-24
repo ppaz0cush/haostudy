@@ -1,11 +1,34 @@
-import { Dexie, type EntityTable } from 'dexie';
-import { COLLECTION_NAMES, type CollectionName } from '@/domain';
-import { INITIAL_SCHEMA_VERSION, MIGRATIONS, type Migration } from '../migrations';
-import type { DataGateway, StoredRecords, TableName, WorkspaceCollections } from './types';
+import { Dexie } from 'dexie';
+import { COLLECTION_NAMES, nowIso, type IsoDateTime } from '@/domain';
+import { resolveChange } from '../merge';
+import {
+  currentSchemaVersion,
+  INITIAL_SCHEMA_VERSION,
+  migrateSnapshot,
+  MIGRATIONS,
+  type Migration,
+} from '../migrations';
+import {
+  WorkspaceReplacedError,
+  type DataGateway,
+  type StorageChange,
+  type StoredRecords,
+  type TableName,
+  type UnsavedChange,
+  type WorkspaceCollections,
+  type WorkspaceSnapshot,
+} from './types';
 
 const TABLES: readonly TableName[] = [...COLLECTION_NAMES, 'documents', 'attachments'];
 
 type Row = StoredRecords[TableName];
+
+/** Single records about the workspace as a whole, by key. */
+interface Meta {
+  workspace: { id: string; replacedAt: IsoDateTime | null };
+  revision: { value: number };
+  previous: { id: string; schemaVersion: number; snapshot: WorkspaceSnapshot };
+}
 
 function openDatabase(name: string, migrations: readonly Migration[]): Dexie {
   const db = new Dexie(name);
@@ -46,10 +69,18 @@ export function createIndexedDbGateway({
     db.close();
     onOutdated?.();
   });
-  const table = (tableName: TableName) => db.table(tableName) as EntityTable<Row, 'id'>;
-  const allTables = [...TABLES.map((tableName) => db.table(tableName)), db.table('meta')];
+  /** The workspace this tab works with; writes to any other one are refused. */
+  let openedId: string | null = null;
 
-  const loadCollections = async (): Promise<WorkspaceCollections> => {
+  const table = (tableName: TableName) => db.table<Row, string>(tableName);
+  const everything = [...TABLES, 'meta'];
+  const readMeta = async <K extends keyof Meta>(key: K): Promise<Meta[K] | undefined> =>
+    db.table('meta').get(key);
+  const writeMeta = <K extends keyof Meta>(key: K, value: Meta[K]) =>
+    db.table('meta').put({ key, ...value });
+
+  // The following helpers must be called inside of a transaction.
+  const readCollections = async (): Promise<WorkspaceCollections> => {
     const lists = await Promise.all(
       COLLECTION_NAMES.map((collection) => table(collection).toArray()),
     );
@@ -57,48 +88,128 @@ export function createIndexedDbGateway({
       COLLECTION_NAMES.map((collection, index) => [collection, lists[index]]),
     ) as unknown as WorkspaceCollections;
   };
+  const readSnapshot = async () =>
+    ({
+      collections: await readCollections(),
+      documents: await table('documents').toArray(),
+      attachments: await table('attachments').toArray(),
+    }) as WorkspaceSnapshot;
+  const writeSnapshot = async (snapshot: WorkspaceSnapshot, replacedAt: IsoDateTime | null) => {
+    const rows = { ...snapshot.collections, ...snapshot } as unknown as Record<TableName, Row[]>;
+    for (const tableName of TABLES) {
+      await table(tableName).clear();
+      await table(tableName).bulkPut(rows[tableName]);
+    }
+    openedId = crypto.randomUUID();
+    await writeMeta('workspace', { id: openedId, replacedAt });
+  };
+  const keepAsPrevious = async (id: string) =>
+    writeMeta('previous', {
+      id,
+      schemaVersion: currentSchemaVersion(migrations),
+      snapshot: await readSnapshot(),
+    });
 
   return {
     loadWorkspace: () =>
-      db.transaction('r', allTables, async () =>
-        (await db.table('meta').get('initialized')) ? loadCollections() : null,
-      ),
+      db.transaction('r', everything, async () => {
+        const workspace = await readMeta('workspace');
+        if (!workspace) return null;
+        openedId = workspace.id;
+        return {
+          ...workspace,
+          revision: (await readMeta('revision'))?.value ?? 0,
+          collections: await readCollections(),
+        };
+      }),
 
-    applyChanges: async (changes) => {
-      const byTable = new Map<TableName, { put: Row[]; remove: string[] }>();
-      for (const { table: tableName, id, value } of changes) {
-        const group = byTable.get(tableName) ?? { put: [], remove: [] };
-        if (value) group.put.push(value);
-        else group.remove.push(id);
-        byTable.set(tableName, group);
-      }
-      await db.transaction('rw', [...byTable.keys()], async () => {
-        for (const [tableName, { put, remove }] of byTable) {
-          if (put.length > 0) await table(tableName).bulkPut(put);
-          if (remove.length > 0) await table(tableName).bulkDelete(remove);
-        }
-      });
-    },
+    initialize: (snapshot) =>
+      db.transaction('rw', everything, async () => {
+        if (!(await readMeta('workspace'))) await writeSnapshot(snapshot, null);
+      }),
+
+    applyChanges: (changes) =>
+      db.transaction(
+        'rw',
+        [...new Set(changes.map((change) => change.table)), 'meta'],
+        async () => {
+          const workspace = await readMeta('workspace');
+          if (openedId && workspace?.id !== openedId) throw new WorkspaceReplacedError();
+          const saved: StorageChange[] = [];
+          for (const [tableName, group] of groupByTable(changes)) {
+            const stored = await table(tableName).bulkGet(group.map(({ id }) => id));
+            const put: Row[] = [];
+            const remove: string[] = [];
+            group.forEach((change, index) => {
+              const value = resolveChange(change, stored[index]);
+              saved.push({ table: tableName, id: change.id, value } as StorageChange);
+              if (value && value !== stored[index]) put.push(value);
+              else if (!value && stored[index]) remove.push(change.id);
+            });
+            await table(tableName).bulkPut(put);
+            await table(tableName).bulkDelete(remove);
+          }
+          const revision = ((await readMeta('revision'))?.value ?? 0) + 1;
+          await writeMeta('revision', { value: revision });
+          return { revision, changes: saved };
+        },
+      ),
 
     getDocument: (id) => db.table<StoredRecords['documents']>('documents').get(id),
     getAttachment: (id) => db.table<StoredRecords['attachments']>('attachments').get(id),
 
-    exportAll: () =>
-      db.transaction('r', allTables, async () => ({
-        collections: await loadCollections(),
-        documents: await db.table<StoredRecords['documents']>('documents').toArray(),
-        attachments: await db.table<StoredRecords['attachments']>('attachments').toArray(),
-      })),
+    exportAll: () => db.transaction('r', everything, readSnapshot),
 
-    replaceAll: ({ collections, documents, attachments }) =>
-      db.transaction('rw', allTables, async () => {
-        await Promise.all(allTables.map((entry) => entry.clear()));
-        for (const collection of COLLECTION_NAMES as readonly CollectionName[]) {
-          await table(collection).bulkPut(collections[collection]);
+    replaceAll: (snapshot) =>
+      db.transaction('rw', everything, async () => {
+        const workspace = await readMeta('workspace');
+        if (workspace) await keepAsPrevious(workspace.id);
+        await writeSnapshot(snapshot, workspace ? nowIso() : null);
+      }),
+
+    restorePrevious: () =>
+      db.transaction('rw', everything, async () => {
+        const workspace = await readMeta('workspace');
+        const previous = await readMeta('previous');
+        if (!workspace || !previous) throw new Error('There is no previous data');
+        await keepAsPrevious(workspace.id);
+        await writeSnapshot(
+          migrateSnapshot(previous.snapshot, previous.schemaVersion, migrations),
+          nowIso(),
+        );
+      }),
+
+    amendPrevious: (workspaceId, changes) =>
+      db.transaction('rw', ['meta'], async () => {
+        const previous = await readMeta('previous');
+        if (previous?.id !== workspaceId) return;
+        const { collections, ...content } = previous.snapshot;
+        const rows = { ...collections, ...content } as unknown as Record<TableName, Row[]>;
+        for (const [tableName, group] of groupByTable(changes)) {
+          const records = new Map(rows[tableName].map((row) => [row.id, row]));
+          for (const change of group) {
+            const value = resolveChange(change, records.get(change.id));
+            if (value) records.set(change.id, value);
+            else records.delete(change.id);
+          }
+          rows[tableName] = [...records.values()];
         }
-        await table('documents').bulkPut(documents);
-        await table('attachments').bulkPut(attachments);
-        await db.table('meta').put({ key: 'initialized', at: new Date().toISOString() });
+        const { documents, attachments, ...others } = rows;
+        const snapshot = { collections: others, documents, attachments };
+        await writeMeta('previous', {
+          ...previous,
+          snapshot: snapshot as unknown as WorkspaceSnapshot,
+        });
       }),
   };
+}
+
+function groupByTable(changes: readonly UnsavedChange[]): Map<TableName, UnsavedChange[]> {
+  const groups = new Map<TableName, UnsavedChange[]>();
+  for (const change of changes) {
+    const group = groups.get(change.table);
+    if (group) group.push(change);
+    else groups.set(change.table, [change]);
+  }
+  return groups;
 }

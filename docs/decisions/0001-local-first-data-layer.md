@@ -14,8 +14,12 @@ and files load on demand. Undo works on recorded field changes instead of being 
 - _Reading from IndexedDB with live queries (Dexie):_ every filter becomes asynchronous, and components would depend on
   the storage library.
 - _CRDTs (Yjs, Automerge):_ solve simultaneous editing by several people, which is not a requirement. Merging by field
-  covers several tabs. Can be added for documents alone if collaboration ever matters.
+  and by document block covers several tabs. Can be added for documents alone if collaboration ever matters.
 
 **Consequences.** Everything is synchronous and simple for features. The start loads all metadata, which takes well under
 a second today and is fine up to tens of thousands of records. The journal in localStorage cannot hold images, so the
 browser asks before leaving while an image is unsaved.
+
+**Lessons.** The first version merged changes when a message from another tab arrived. A review showed several
+sequences in which two tabs could overwrite each other between message and write. Merging therefore happens inside the
+write transaction, and messages only refresh what is shown.

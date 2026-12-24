@@ -1,13 +1,7 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import {
-  createId,
-  documentToPlainText,
-  nowIso,
-  type DocBlock,
-  type Id,
-  type RichDocument,
-} from '@/domain';
+import { documentToPlainText, nowIso, type DocBlock, type Id, type RichDocument } from '@/domain';
+import { isSame } from './merge';
 import { getGateway, persistence } from './persistence';
 
 export type DocumentEntry =
@@ -23,6 +17,7 @@ export type DocumentEntry =
 
 const CACHE_LIMIT = 150;
 const LOADING: DocumentEntry = { status: 'loading' };
+const MISSING: DocumentEntry = { status: 'missing' };
 
 const useDocumentCache = create<{ entries: ReadonlyMap<Id, DocumentEntry> }>()(() => ({
   entries: new Map(),
@@ -64,11 +59,12 @@ export async function loadDocument(id: Id): Promise<void> {
   }
 }
 
-export function useDocument(id: Id): DocumentEntry {
-  const entry = useDocumentCache((state) => state.entries.get(id));
+/** Without an id there is nothing to load, and the document is reported as missing. */
+export function useDocument(id: Id | null): DocumentEntry {
+  const entry = useDocumentCache((state) => (id ? state.entries.get(id) : MISSING));
   const isCached = entry !== undefined;
   useEffect(() => {
-    if (!isCached) void loadDocument(id);
+    if (id && !isCached) void loadDocument(id);
   }, [id, isCached]);
   return entry ?? LOADING;
 }
@@ -78,6 +74,9 @@ export const retryDocument = (id: Id): void => void loadDocument(id);
 /** Updates the content at once and queues it for saving. */
 export function saveDocument(id: Id, blocks: DocBlock[]): void {
   const existing = useDocumentCache.getState().entries.get(id);
+  const base = existing?.status === 'ready' ? existing.document : undefined;
+  // Editors also report changes they were given from outside. Saving those would never end.
+  if (base && isSame(base.blocks, blocks)) return;
   const now = nowIso();
   const document: RichDocument = {
     id,
@@ -85,7 +84,7 @@ export function saveDocument(id: Id, blocks: DocBlock[]): void {
     formatVersion: 1,
     blocks,
     plainText: documentToPlainText(blocks),
-    createdAt: existing?.status === 'ready' ? existing.document.createdAt : now,
+    createdAt: base?.createdAt ?? now,
     updatedAt: now,
   };
   setEntry(id, {
@@ -93,12 +92,15 @@ export function saveDocument(id: Id, blocks: DocBlock[]): void {
     document,
     externalRevision: existing?.status === 'ready' ? existing.externalRevision : 0,
   });
-  persistence.enqueue([{ table: 'documents', id, value: document }]);
+  persistence.enqueue([{ table: 'documents', id, value: document, base }]);
 }
 
-/** Creates a document; the caller stores the returned id on the concept or question. */
-export function createDocument(blocks: DocBlock[]): Id {
-  const id = createId('doc');
+/**
+ * Creates the document of a concept or question; the caller stores the returned id there. The id
+ * follows from the owner, so two tabs that start writing at the same time share one document.
+ */
+export function createDocument(ownerId: Id, blocks: DocBlock[]): Id {
+  const id = `doc_${ownerId}`;
   saveDocument(id, blocks);
   return id;
 }

@@ -31,12 +31,18 @@ The app SHALL keep changes that could not be saved, retry automatically, and res
 
 ### Requirement: Several tabs
 
-The app SHALL show changes from one tab in all others and SHALL merge changes to different properties of the same record.
+The app SHALL show changes from one tab in all others and SHALL combine changes that were made at the same time.
 
 #### Scenario: Two tabs edit one concept
 
 - **WHEN** one tab renames a concept and another changes its priority
 - **THEN** both changes are kept
+
+#### Scenario: Two tabs write into one document
+
+- **WHEN** text is written into the same document in two tabs at the same time
+- **THEN** both tabs show the text from both
+- **AND** if both changed the same paragraph, both versions of it are kept
 
 ### Requirement: Backup and restore
 
@@ -55,6 +61,11 @@ The app SHALL ask before replacing the workspace with a backup, the demo content
 
 - **WHEN** the workspace was replaced
 - **THEN** the previous data can be brought back in Settings, including changes that were not saved yet
+
+#### Scenario: Another tab is open
+
+- **WHEN** the workspace is replaced while another tab still shows the old data
+- **THEN** that tab restarts with the new data, and nothing from the old data gets into the new one
 
 ### Requirement: Demo content
 

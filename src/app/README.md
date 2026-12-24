@@ -7,4 +7,4 @@ Puts the features together. Nothing imports from here.
 - `shell/` is the frame: sidebar, side panel, save state, app-wide shortcuts.
 - `command-palette/` searches everything by title and runs commands.
 
-The shell shows a concept or question in the side panel by importing the feature's panel lazily.
+The side panel (`shell/PeekPanel.tsx`) shows a concept or question by rendering the panel its feature exports.

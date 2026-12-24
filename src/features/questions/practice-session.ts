@@ -1,12 +1,15 @@
 import { nowIso, type Confidence, type Id, type IsoDateTime } from '@/domain';
 import { createPersistedStore } from '@/shared/lib/persisted-store';
 
+/** The review is remembered, so that rating a question again corrects exactly this attempt. */
+type PracticeResult = { confidence: Confidence; reviewId: Id } | 'skipped';
+
 export interface PracticeSession {
   title: string;
   questionIds: readonly Id[];
   /** Position of the current question. Equals the number of questions at the end. */
   index: number;
-  results: Readonly<Record<Id, Confidence | 'skipped'>>;
+  results: Readonly<Record<Id, PracticeResult>>;
   startedAt: IsoDateTime;
 }
 
@@ -23,7 +26,7 @@ export function startPractice(title: string, questionIds: readonly Id[]): void {
 }
 
 /** Notes how the current question went and moves on to the next one. */
-export function finishQuestion(result: Confidence | 'skipped'): void {
+export function finishQuestion(result: PracticeResult): void {
   usePracticeSession.setState(({ session }) => {
     const id = session?.questionIds[session.index];
     if (!session || !id) return {};

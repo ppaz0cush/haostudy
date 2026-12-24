@@ -75,6 +75,30 @@ test.describe('boards', () => {
     await expect.poll(() => positionOnBoard(target)).toBe(moved);
   });
 
+  test('renaming and connecting are part of the undo history of the board', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const target = node(page, 'redis-pubsub');
+    const start = await centerOf(target);
+    await drag(page, start, { x: start.x - 20, y: start.y + 70 });
+    const moved = await positionOnBoard(target);
+    await page.keyboard.press('F2');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('Renamed');
+    await page.keyboard.press('Enter');
+    await expect(target).toContainText('Renamed');
+    await node(page, 'valkey').click();
+    await page.keyboard.press('r');
+    await page.getByRole('combobox', { name: 'Which concept?' }).fill('memcached');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.relationship-strong')).toHaveCount(1);
+
+    await page.keyboard.press('Control+z');
+    await expect(page.locator('.relationship-strong')).toHaveCount(0);
+    await page.keyboard.press('Control+z');
+    await expect(target).toContainText('Redis Pub/Sub');
+    expect(await positionOnBoard(target)).toBe(moved);
+  });
+
   test('removing a node keeps the concept and its document', async ({ page }) => {
     await openBoard(page, 'redis-in-practice');
     await node(page, 'rate-limiting').click({ button: 'right' });

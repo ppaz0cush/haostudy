@@ -36,8 +36,8 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
   const navigate = useNavigate();
   const question = useQuestion(questionId);
   const earlier = session.results[questionId];
-  const earlierRating = typeof earlier === 'number' ? earlier : null;
-  const [revealed, setRevealed] = useState(earlierRating !== null);
+  const earlierReview = earlier && earlier !== 'skipped' ? earlier : null;
+  const [revealed, setRevealed] = useState(earlierReview !== null);
   const [notes, setNotes] = useState('');
   const { index, questionIds } = session;
   usePrefetchedAnswers(questionIds.slice(index, index + 2));
@@ -45,8 +45,8 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
   const reveal = () => setRevealed(true);
   const skip = () => finishQuestion('skipped');
   const rate = (confidence: Confidence) => {
-    questionActions.rate(questionId, confidence, earlierRating !== null);
-    finishQuestion(confidence);
+    const reviewId = questionActions.rate(questionId, confidence, earlierReview?.reviewId);
+    if (reviewId) finishQuestion({ confidence, reviewId });
   };
   useShortcut(SHORTCUTS.reveal.keys, reveal, { enabled: !revealed });
   useShortcut(SHORTCUTS.revealWhileWriting.keys, reveal, { enabled: !revealed, inInputs: true });
@@ -121,7 +121,7 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
       <footer className="shrink-0 border-t border-line bg-panel py-3">
         <div className="mx-auto w-full max-w-(--doc-width) px-6">
           {revealed ? (
-            <RecallRating value={earlierRating} onRate={rate} />
+            <RecallRating value={earlierReview?.confidence ?? null} onRate={rate} />
           ) : (
             <Button
               variant="primary"

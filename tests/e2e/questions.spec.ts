@@ -56,6 +56,11 @@ test.describe('questions', () => {
     await expect(panel(page).getByRole('button', { name: 'Confidence' })).toContainText('Weak');
     await expect(panel(page)).toContainText('just now, 4 times in total');
     // Rating again corrects the review instead of adding another one.
+    await page.keyboard.press('1');
+    await expect(panel(page)).toContainText('just now, 4 times in total');
+    // Undo takes the whole review back.
+    await page.getByRole('button', { name: 'Undo' }).last().click();
+    await expect(panel(page)).toContainText('3 times in total');
     await page.keyboard.press('5');
     await expect(panel(page)).toContainText('just now, 4 times in total');
 

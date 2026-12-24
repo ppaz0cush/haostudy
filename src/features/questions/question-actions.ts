@@ -17,6 +17,7 @@ import {
   correctReview,
   deleteQuestions,
   recordReview,
+  removeReview,
   setQuestionsArchived,
   updateQuestions,
   type Confidence,
@@ -69,11 +70,20 @@ export const questionActions = {
     });
   },
 
-  /** Records how well the answer was recalled. Rating again right away corrects that review. */
-  rate(id: Id, confidence: Confidence, isCorrection: boolean): void {
-    transact({ label: 'Rate recall' }, (tx) =>
-      isCorrection ? correctReview(tx, id, confidence) : recordReview(tx, id, confidence),
+  /**
+   * Records how well the answer was recalled. Pass the review when the same attempt is rated
+   * again: then it is corrected instead. Returns the review.
+   */
+  rate(id: Id, confidence: Confidence, reviewId: Id | null = null): Id | null {
+    return transact({ label: 'Rate recall' }, (tx) =>
+      reviewId && correctReview(tx, reviewId, confidence)
+        ? reviewId
+        : recordReview(tx, id, confidence),
     );
+  },
+
+  removeReview(reviewId: Id): void {
+    transact({ label: 'Remove review' }, (tx) => removeReview(tx, reviewId));
   },
 
   choosePriority: (anchor: PopupAnchor, ids: readonly Id[], current?: Question['priority']): void =>

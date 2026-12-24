@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import type { DocBlock, DocTable } from '../entities/document';
+import { markdownToBlocks } from './markdown-parser';
+import { mergeBlocks } from './merge-blocks';
+
+/** "a:text" is a paragraph with the id "a". */
+const blocks = (...items: string[]): DocBlock[] =>
+  items.map((item) => {
+    const [id = '', text = id] = item.split(':');
+    return {
+      id,
+      type: 'paragraph',
+      props: {},
+      content: [{ type: 'text', text, styles: {} }],
+      children: [],
+    };
+  });
+const show = (result: DocBlock[]) =>
+  result.map(({ id, content }) => {
+    const [first] = content as { text: string }[];
+    return first?.text === id ? id : `${id}:${first?.text}`;
+  });
+const merge = (base: string[], mine: string[], theirs: string[]) =>
+  show(mergeBlocks(blocks(...base), blocks(...mine), blocks(...theirs)));
+
+describe('mergeBlocks', () => {
+  it('combines changes to different blocks', () => {
+    expect(merge(['a', 'b', 'c'], ['a:mine', 'b', 'c'], ['a', 'b', 'c:theirs'])).toEqual([
+      'a:mine',
+      'b',
+      'c:theirs',
+    ]);
+  });
+
+  it('keeps additions of both sides where they were made', () => {
+    expect(merge(['a', 'b'], ['a', 'x', 'b'], ['a', 'b', 'y'])).toEqual(['a', 'x', 'b', 'y']);
+    expect(merge(['a'], ['x', 'a'], ['a'])).toEqual(['x', 'a']);
+  });
+
+  it('keeps both versions of a block that both sides changed', () => {
+    expect(merge(['a', 'b'], ['a:mine', 'b'], ['a:theirs', 'b'])).toEqual([
+      'a:mine',
+      'a-2:theirs',
+      'b',
+    ]);
+    expect(merge(['a'], ['a:same'], ['a:same'])).toEqual(['a:same']);
+  });
+
+  it('deletes a block unless the other side changed it', () => {
+    expect(merge(['a', 'b'], ['a'], ['a', 'b'])).toEqual(['a']);
+    expect(merge(['a', 'b'], ['a'], ['a', 'b:theirs'])).toEqual(['a', 'b:theirs']);
+    expect(merge(['a', 'b'], ['a', 'b:mine'], ['a'])).toEqual(['a', 'b:mine']);
+  });
+
+  it('respects a new order from either side', () => {
+    expect(merge(['a', 'b', 'c'], ['c', 'a', 'b'], ['a', 'b:theirs', 'c'])).toEqual([
+      'c',
+      'a',
+      'b:theirs',
+    ]);
+    expect(merge(['a', 'b', 'c'], ['a:mine', 'b', 'c'], ['c', 'a', 'b'])).toEqual([
+      'c',
+      'a:mine',
+      'b',
+    ]);
+  });
+
+  it('keeps everything when two documents were started independently', () => {
+    expect(merge([], ['x', 'y'], ['p', 'q']).toSorted()).toEqual(['p', 'q', 'x', 'y']);
+  });
+
+  it('does not mistake default properties added by an editor for a change', () => {
+    const [table] = markdownToBlocks('| Mode | Loss |\n| --- | --- |\n| RDB | minutes |');
+    const [text] = blocks('p:original');
+    const cell = (content: unknown) => ({
+      type: 'tableCell',
+      content,
+      props: { colspan: 1, rowspan: 1, textColor: 'default', textAlignment: 'left' },
+    });
+    const rows = (table!.content as DocTable).rows;
+    const completed = [
+      { ...text!, props: { textColor: 'default', textAlignment: 'left' } },
+      {
+        ...table!,
+        props: { textColor: 'default' },
+        content: {
+          ...(table!.content as DocTable),
+          columnWidths: [undefined, undefined],
+          rows: rows.map(({ cells }) => ({ cells: cells.map(cell) })),
+        },
+      },
+    ] as DocBlock[];
+    const mine = [...blocks('p:edited'), table!];
+    const merged = mergeBlocks([text!, table!], mine, completed);
+    expect(merged.map(({ id }) => id)).toEqual(['p', table!.id]);
+    expect(show(merged.slice(0, 1))).toEqual(['p:edited']);
+  });
+
+  it('notices changes to properties that do matter', () => {
+    const [plain] = blocks('a');
+    const red = { ...plain!, props: { textColor: 'red' } };
+    expect(mergeBlocks([plain!], [plain!], [red])).toEqual([red]);
+  });
+});

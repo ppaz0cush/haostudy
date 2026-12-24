@@ -1,7 +1,13 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
-import { transact, undoHandle } from '@/data';
-import { confidenceLabel, updateQuestions, type Confidence, type Question } from '@/domain';
+import { transact } from '@/data';
+import {
+  confidenceLabel,
+  updateQuestions,
+  type Confidence,
+  type Id,
+  type Question,
+} from '@/domain';
 import { EditableDocument } from '@/features/documents';
 import { formatShortcut, SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
@@ -17,6 +23,7 @@ export function AnswerEditor({ question }: { question: Question }) {
   return (
     <EditableDocument
       key={question.id}
+      ownerId={question.id}
       documentId={question.answerDocumentId}
       onCreate={(answerDocumentId) =>
         transact({ label: 'Write answer', undoable: false }, (tx) =>
@@ -41,20 +48,21 @@ export function AnswerEditor({ question }: { question: Question }) {
 export function AnswerSection({ question }: { question: Question }) {
   // Without an answer there is nothing to hide, only something to write.
   const [revealed, setRevealed] = useState(question.answerDocumentId === null);
-  const [rating, setRating] = useState<Confidence | null>(null);
+  /** The review that was made since the answer was revealed. */
+  const [review, setReview] = useState<{ id: Id; confidence: Confidence } | null>(null);
   useShortcut(SHORTCUTS.reveal.keys, () => setRevealed(true), { enabled: !revealed });
 
   const rate = (confidence: Confidence) => {
-    questionActions.rate(question.id, confidence, rating !== null);
-    setRating(confidence);
-    const undo = undoHandle();
+    const id = questionActions.rate(question.id, confidence, review?.id);
+    if (!id) return;
+    setReview({ id, confidence });
     toast({
       title: `Recall rated “${confidenceLabel(confidence)}”`,
       action: {
         label: 'Undo',
         onClick: () => {
-          undo();
-          setRating(rating);
+          questionActions.removeReview(id);
+          setReview(null);
         },
       },
     });
@@ -89,7 +97,7 @@ export function AnswerSection({ question }: { question: Question }) {
       <AnswerEditor question={question} />
       <div className="mt-5">
         <p className="mb-1.5 text-fg-muted">How well did you recall it?</p>
-        <RecallRating value={rating} onRate={rate} />
+        <RecallRating value={review?.confidence ?? null} onRate={rate} />
       </div>
     </div>
   );

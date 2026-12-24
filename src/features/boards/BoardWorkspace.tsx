@@ -223,7 +223,9 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
             renamingId,
             onRename: (nodeId, title) => {
               const conceptId = conceptOf(nodeId);
-              if (conceptId) conceptActions.update([conceptId], { title }, 'Rename concept');
+              if (!conceptId) return;
+              const scope = boardScope(board.id);
+              conceptActions.update([conceptId], { title }, 'Rename concept', scope);
             },
             onRenameEnd: () => setRenamingId(null),
             onResizeEnd: (nodeId, box) =>

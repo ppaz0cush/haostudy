@@ -78,7 +78,7 @@ The app SHALL highlight, hide and expand connections without changing the stored
 
 ### Requirement: Undo per board
 
-The app SHALL undo and redo changes on a board independently of other boards.
+The app SHALL undo and redo everything done on a board, including renaming and connecting, independently of other boards.
 
 #### Scenario: Undo a move
 

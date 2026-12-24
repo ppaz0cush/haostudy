@@ -12,6 +12,8 @@ const BlockEditor = lazy(loadEditor);
 export const preloadEditor = (): void => void loadEditor();
 
 interface EditableDocumentProps {
+  /** The concept or question that the document belongs to. */
+  ownerId: Id;
   /** Null when nothing has been written yet. The document is created with the first edit. */
   documentId: Id | null;
   onCreate: (documentId: Id) => void;
@@ -23,12 +25,13 @@ interface EditableDocumentProps {
 
 /** Give it a `key` with the owner's id, because the editor keeps its own state. */
 export function EditableDocument({ documentId, ...props }: EditableDocumentProps) {
-  // The editor must stay mounted when its first edit turns "no document" into a document.
-  const [initialId] = useState(documentId);
-  return initialId ? (
-    <StoredDocument id={initialId} {...props} />
+  // The editor must stay mounted when its own first edit turns "no document" into a document. A
+  // document that was created elsewhere is loaded like any other.
+  const [ownId, setOwnId] = useState<Id | null>(null);
+  return documentId && documentId !== ownId ? (
+    <StoredDocument id={documentId} {...props} />
   ) : (
-    <NewDocument createdId={documentId} {...props} />
+    <NewDocument id={ownId} onIdChange={setOwnId} {...props} />
   );
 }
 
@@ -53,7 +56,7 @@ function StoredDocument({
       />
     );
   }
-  const blocks = entry.status === 'ready' ? entry.document.blocks : [];
+  const blocks = entry.status === 'ready' ? entry.document.blocks : NO_BLOCKS;
   return (
     <Suspense fallback={<DocumentReader blocks={blocks} className="doc-pending" />}>
       <BlockEditor
@@ -70,22 +73,30 @@ function StoredDocument({
   );
 }
 
-const NO_BLOCKS: DocBlock[] = [];
+const NO_BLOCKS: readonly DocBlock[] = [];
+
+interface NewDocumentProps extends EditorProps {
+  /** Set as soon as the first edit has created the document. */
+  id: Id | null;
+  onIdChange: (id: Id) => void;
+}
 
 function NewDocument({
-  createdId,
+  id,
+  onIdChange,
+  ownerId,
   onCreate,
   onEdited,
   placeholder = DEFAULT_PLACEHOLDER,
   autoFocus,
-}: EditorProps & { createdId: Id | null }) {
-  const [ownId, setOwnId] = useState<Id | null>(null);
-  const id = createdId ?? ownId;
+}: NewDocumentProps) {
+  const entry = useDocument(id);
+  const document = entry.status === 'ready' ? entry : null;
   return (
     <Suspense fallback={<Loading />}>
       <BlockEditor
-        initialBlocks={NO_BLOCKS}
-        externalRevision={0}
+        initialBlocks={document?.document.blocks ?? NO_BLOCKS}
+        externalRevision={document?.externalRevision ?? 0}
         placeholder={placeholder}
         autoFocus={autoFocus}
         onChange={(blocks) => {
@@ -93,8 +104,8 @@ function NewDocument({
             saveDocument(id, blocks);
             onEdited?.();
           } else if (!isEmptyDocument(blocks)) {
-            const newId = createDocument(blocks);
-            setOwnId(newId);
+            const newId = createDocument(ownerId, blocks);
+            onIdChange(newId);
             onCreate(newId);
           }
         }}

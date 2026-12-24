@@ -6,7 +6,6 @@ export async function startApp(): Promise<void> {
   await startWorkspace({
     // Replace this gateway to move the data to a server.
     gateway: withSimulation(createIndexedDbGateway({ onOutdated })),
-    previous: createIndexedDbGateway({ name: 'haostudy-previous' }),
     createInitialWorkspace: async () => {
       const { generateMockWorkspace } = await import('@/mock-data/generate');
       return generateMockWorkspace();

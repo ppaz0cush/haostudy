@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { mergeWithStored } from './merge';
-import type { UnsavedChange } from './persistence';
+import { markdownToBlocks, type RichDocument } from '@/domain';
+import type { UnsavedChange } from './gateway/types';
+import { resolveChange } from './merge';
 
 const EARLY = '2026-01-01T10:00:00.000Z';
 const LATE = '2026-01-01T12:00:00.000Z';
@@ -14,12 +15,12 @@ const local = (patch: object, at = EARLY, from: object | null = base) =>
     at,
   }) as unknown as UnsavedChange;
 const merge = (change: UnsavedChange, stored: object | undefined) =>
-  mergeWithStored(change, stored as never) as { value: Record<string, unknown> | null } | null;
+  resolveChange(change, stored as never) as Record<string, unknown> | null;
 
 describe('merging an unsaved change with a stored version', () => {
   it('keeps changes to different fields from both sides', () => {
     const stored = { ...base, description: 'from other tab', updatedAt: LATE };
-    expect(merge(local({ title: 'Redis 8' }), stored)?.value).toMatchObject({
+    expect(merge(local({ title: 'Redis 8' }), stored)).toMatchObject({
       title: 'Redis 8',
       description: 'from other tab',
     });
@@ -27,9 +28,9 @@ describe('merging an unsaved change with a stored version', () => {
 
   it('lets the later change win when both edited the same field', () => {
     const stored = { ...base, title: 'Theirs', updatedAt: LATE };
-    expect(merge(local({ title: 'Mine' }, EARLY), stored)?.value?.title).toBe('Theirs');
+    expect(merge(local({ title: 'Mine' }, EARLY), stored)?.title).toBe('Theirs');
     const older = { ...base, title: 'Theirs', updatedAt: EARLY };
-    expect(merge(local({ title: 'Mine' }, LATE), older)?.value?.title).toBe('Mine');
+    expect(merge(local({ title: 'Mine' }, LATE), older)?.title).toBe('Mine');
   });
 
   it('does not resurrect a record that was deleted elsewhere', () => {
@@ -37,12 +38,59 @@ describe('merging an unsaved change with a stored version', () => {
   });
 
   it('keeps a record that was only created locally', () => {
-    expect(merge(local({ title: 'New' }, EARLY, null), undefined)?.value?.title).toBe('New');
+    expect(merge(local({ title: 'New' }, EARLY, null), undefined)?.title).toBe('New');
   });
 
   it('does not delete something that was edited after the deletion', () => {
     const deletion = { table: 'concepts', id: '1', value: null, base, at: EARLY } as UnsavedChange;
-    expect(merge(deletion, { ...base, updatedAt: LATE })).toBeNull();
-    expect(merge(deletion, base)).toEqual({ value: null });
+    const edited = { ...base, updatedAt: LATE };
+    expect(merge(deletion, edited)).toBe(edited);
+    expect(merge(deletion, base)).toBeNull();
+  });
+
+  it('counts reviews from both sides and trusts the latest one', () => {
+    // Reviews are not edits, so `updatedAt` says nothing about their order.
+    const question = { ...base, confidence: 3, reviewCount: 2, lastReviewedAt: '2026-01-01' };
+    const change = {
+      table: 'questions',
+      id: '1',
+      base: question,
+      value: { ...question, confidence: 1, reviewCount: 3, lastReviewedAt: EARLY },
+      at: LATE,
+    } as unknown as UnsavedChange;
+    const stored = { ...question, confidence: 5, reviewCount: 3, lastReviewedAt: LATE };
+    expect(merge(change, stored)).toMatchObject({
+      confidence: 5,
+      reviewCount: 4,
+      lastReviewedAt: LATE,
+    });
+  });
+});
+
+describe('merging documents', () => {
+  const document = (markdown: string, updatedAt = EARLY) =>
+    ({ id: 'doc_1', blocks: markdownToBlocks(markdown), updatedAt }) as RichDocument;
+  const change = (value: RichDocument, extra: Partial<UnsavedChange> = {}) =>
+    ({ table: 'documents', id: 'doc_1', value, at: value.updatedAt, ...extra }) as UnsavedChange;
+
+  it('keeps the text from both sides', () => {
+    const merged = resolveChange(
+      change(document('Mine\n\nSecond'), { base: document('First\n\nSecond') }),
+      document('First\n\nTheirs', LATE),
+    ) as RichDocument;
+    expect(merged.plainText).toBe('Mine\nTheirs');
+    expect(merged.updatedAt).toBe(LATE);
+  });
+
+  it('does not take an earlier state of the same change for a conflict', () => {
+    // The page was closed while the first version was being saved.
+    const newest = document('Hello world', LATE);
+    const stored = document('Hello', EARLY);
+    expect(resolveChange(change(newest, { supersedes: [EARLY] }), stored)).toBe(newest);
+  });
+
+  it('never drops text because the document is missing', () => {
+    const mine = document('Mine');
+    expect(resolveChange(change(mine, { base: document('Old') }), undefined)).toBe(mine);
   });
 });

@@ -44,37 +44,59 @@ export function deleteQuestions(tx: Tx, ids: readonly Id[]): void {
   for (const id of doomed) tx.remove('questions', id);
 }
 
+const reviewsOf = (tx: Tx, questionId: Id): QuestionReview[] =>
+  tx
+    .list('questionReviews')
+    .filter((review) => review.questionId === questionId)
+    .toSorted((a, b) => a.reviewedAt.localeCompare(b.reviewedAt));
+
 /**
  * Records one recall attempt. This is not an edit, so `updatedAt` stays unchanged and
  * "recently modified" keeps meaning that the content changed.
  */
-export function recordReview(tx: Tx, id: Id, confidence: Confidence): void {
-  const question = tx.get('questions', id);
-  if (!question) return;
-  const now = nowIso();
-  tx.put('questionReviews', {
+export function recordReview(tx: Tx, questionId: Id, confidence: Confidence): Id | null {
+  const question = tx.get('questions', questionId);
+  if (!question) return null;
+  const review: QuestionReview = {
     id: createId('rev'),
-    questionId: id,
-    reviewedAt: now,
+    questionId,
+    reviewedAt: nowIso(),
     confidence,
     previousConfidence: question.confidence,
-  });
-  tx.update('questions', id, {
+  };
+  tx.put('questionReviews', review);
+  tx.update('questions', questionId, {
     confidence,
-    lastReviewedAt: now,
-    reviewCount: question.reviewCount + 1,
+    lastReviewedAt: review.reviewedAt,
+    reviewCount: reviewsOf(tx, questionId).length,
   });
+  return review.id;
 }
 
-/** Changes the rating of the latest review, for example after pressing the wrong key. */
-export function correctReview(tx: Tx, id: Id, confidence: Confidence): void {
-  let latest: QuestionReview | undefined;
-  for (const review of tx.list('questionReviews')) {
-    if (review.questionId === id && (!latest || review.reviewedAt > latest.reviewedAt)) {
-      latest = review;
-    }
+/**
+ * Changes the rating of a review, for example after pressing the wrong key. The confidence only
+ * follows if this is still the latest review. Returns false when the review no longer exists.
+ */
+export function correctReview(tx: Tx, reviewId: Id, confidence: Confidence): boolean {
+  const review = tx.get('questionReviews', reviewId);
+  if (!review) return false;
+  tx.update('questionReviews', reviewId, { confidence });
+  if (reviewsOf(tx, review.questionId).at(-1)?.id === reviewId) {
+    tx.update('questions', review.questionId, { confidence });
   }
-  if (!latest) return;
-  tx.update('questionReviews', latest.id, { confidence });
-  tx.update('questions', id, { confidence });
+  return true;
+}
+
+/** Takes a review back, as if it had never been made. */
+export function removeReview(tx: Tx, reviewId: Id): void {
+  const review = tx.get('questionReviews', reviewId);
+  if (!review) return;
+  const wasLatest = reviewsOf(tx, review.questionId).at(-1)?.id === reviewId;
+  tx.remove('questionReviews', reviewId);
+  const remaining = reviewsOf(tx, review.questionId);
+  tx.update('questions', review.questionId, {
+    reviewCount: remaining.length,
+    lastReviewedAt: remaining.at(-1)?.reviewedAt ?? null,
+    ...(wasLatest ? { confidence: review.previousConfidence } : {}),
+  });
 }

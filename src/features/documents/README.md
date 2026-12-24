@@ -7,6 +7,8 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
 - `StoredReader` and `DocumentReader` show a document without the editor. Many of them fit on one page.
 - `BlockEditor` adapts BlockNote: our stored blocks have the same structure, so `toEditor`/`fromEditor` only
   change types. Replacing the editor means rewriting this file and `editor-theme.css`.
+- When a document changes elsewhere, for example in another tab, `BlockEditor` merges what was typed since the last save
+  (`mergeBlocks` in the domain). Editors complete blocks with default properties; `isSameContent` ignores those.
 - `highlight.ts` is the shared syntax highlighter. Add a language to both maps there.
 - Links to `/concepts/…` and `/questions/…` open the side panel (`document-links.ts`).
 

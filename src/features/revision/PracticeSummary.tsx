@@ -16,7 +16,9 @@ export function PracticeSummary({ session }: { session: PracticeSession }) {
   const items = session.questionIds.flatMap((id) => {
     const question = questions.get(id);
     const result = session.results[id];
-    return question ? [{ question, confidence: typeof result === 'number' ? result : null }] : [];
+    return question
+      ? [{ question, confidence: result && result !== 'skipped' ? result.confidence : null }]
+      : [];
   });
   const again = items.filter(isWeak).map(({ question }) => question.id);
   const skipped = items.filter(({ confidence }) => confidence === null).length;

@@ -35,8 +35,9 @@ Documents of deleted owners remain until the user cleans up in Settings, which k
 
 **Recall.** Confidence goes from 1 (blank) to 5 (fluent); null means not rated. Rating a recall appends a
 `QuestionReview` and updates the question. It is not an edit: `updatedAt` stays, so "recently modified" means the
-content. Below 4 counts as "not solid". Reviews are never rewritten, except for correcting the latest one,
-because future spaced repetition depends on them.
+content. Below 4 counts as "not solid". A review can be corrected or taken back right after rating, and is never
+touched later, because future spaced repetition depends on it. `reviewCount`, `lastReviewedAt` and `confidence` of the
+question are a summary of its reviews; confidence can also be set by hand.
 
 **Practice selection** (`src/domain/queries/practice.ts`): weakest first means confidence, then priority, then the longest time
 since the last review, and random order among equals so that topics mix.

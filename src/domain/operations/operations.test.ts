@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { replaceEntities, useEntities } from '@/data/entity-store';
 import { emptySnapshot } from '@/data/snapshot';
 import { transact } from '@/data/transactions';
 import {
   addConceptToBoard,
   changeRelationshipType,
+  correctReview,
   createBoard,
   createConcept,
   createQuestion,
@@ -20,6 +21,7 @@ import {
   FALLBACK_RELATIONSHIP_TYPE_ID,
   recordReview,
   removeNodesFromBoard,
+  removeReview,
   reverseRelationship,
   setRelationshipsHidden,
   updateBoardNodes,
@@ -154,6 +156,30 @@ describe('questions and topics', () => {
     ]);
     run((tx) => deleteQuestions(tx, [question.id]));
     expect(state().questionReviews.size).toBe(0);
+  });
+
+  it('corrects or removes one particular review, not simply the latest', () => {
+    vi.useFakeTimers();
+    const { question } = createSample();
+    const review = (confidence: 1 | 2 | 3 | 4 | 5) => {
+      vi.advanceTimersByTime(1000);
+      return run((tx) => recordReview(tx, question.id, confidence))!;
+    };
+    const [first, second] = [review(2), review(4)];
+    const current = () => state().questions.get(question.id);
+
+    run((tx) => correctReview(tx, first, 1));
+    expect(state().questionReviews.get(first)?.confidence).toBe(1);
+    expect(current()?.confidence).toBe(4);
+    run((tx) => correctReview(tx, second, 5));
+    expect(current()?.confidence).toBe(5);
+
+    run((tx) => removeReview(tx, first));
+    expect(current()).toMatchObject({ confidence: 5, reviewCount: 1 });
+    run((tx) => removeReview(tx, second));
+    expect(current()).toMatchObject({ confidence: 2, reviewCount: 0, lastReviewedAt: null });
+    expect(run((tx) => correctReview(tx, second, 3))).toBe(false);
+    vi.useRealTimers();
   });
 
   it('deleting a topic keeps what was filed under it', () => {

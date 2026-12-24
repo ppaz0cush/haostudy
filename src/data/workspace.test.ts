@@ -1,33 +1,10 @@
-import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { FALLBACK_RELATIONSHIP_TYPE_ID, markdownToBlocks, updateConcepts } from '@/domain';
-import type { DataGateway, StorageChange } from './gateway/types';
+import type { DataGateway } from './gateway/types';
 import type { Migration } from './migrations';
+import { nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
 
-/** Every test starts like a freshly opened tab: new module state, same browser storage. */
-async function openTab() {
-  vi.resetModules();
-  const [data, testing, sync, { createIndexedDbGateway }] = await Promise.all([
-    import('./index'),
-    import('./testing'),
-    import('./tab-sync'),
-    import('./gateway/indexeddb'),
-  ]);
-  return { ...data, ...testing, ...sync, createIndexedDbGateway };
-}
-
-let database = 0;
-const nextDatabase = () => `test-${++database}`;
-
-beforeEach(() => {
-  localStorage.clear();
-  vi.stubGlobal('document', { addEventListener: () => {}, visibilityState: 'visible' });
-  vi.stubGlobal('window', {
-    addEventListener: () => {},
-    location: { reload: () => {} },
-    localStorage,
-  });
-});
+beforeEach(resetBrowser);
 
 const failingWrites = (gateway: DataGateway): DataGateway => ({
   ...gateway,
@@ -105,12 +82,10 @@ describe('workspace', () => {
     const tab = await openTab();
     const gateway = tab.createIndexedDbGateway({ name: nextDatabase() });
     await gateway.replaceAll(tab.emptySnapshot());
-    const good = { table: 'concepts', id: 'a', value: { id: 'a' } };
-    const uncloneable = { table: 'boards', id: 'b', value: { id: 'b', broken: () => {} } };
-    await expect(
-      gateway.applyChanges([good, uncloneable] as unknown as StorageChange[]),
-    ).rejects.toThrow();
-    expect((await gateway.loadWorkspace())?.concepts).toEqual([]);
+    const good = { table: 'concepts', id: 'a', value: { id: 'a' }, at: '' };
+    const uncloneable = { table: 'boards', id: 'b', value: { id: 'b', broken: () => {} }, at: '' };
+    await expect(gateway.applyChanges([good, uncloneable] as never)).rejects.toThrow();
+    expect((await gateway.loadWorkspace())?.collections.concepts).toEqual([]);
   });
 });
 
@@ -127,7 +102,7 @@ describe('schema evolution', () => {
     const old = tab.createIndexedDbGateway({ name, migrations: [] });
     await old.replaceAll(tab.emptySnapshot({ concepts: [{ id: 'a', title: 'Redis' } as never] }));
     const upgraded = tab.createIndexedDbGateway({ name, migrations: [addAliases] });
-    expect((await upgraded.loadWorkspace())?.concepts).toEqual([
+    expect((await upgraded.loadWorkspace())?.collections.concepts).toEqual([
       { id: 'a', title: 'Redis', aliases: [] },
     ]);
   });
@@ -180,49 +155,17 @@ describe('backup', () => {
   });
 });
 
-describe('changes from another tab', () => {
-  it('are shown without being saved again, and merge with unsaved local edits', async () => {
-    const tab = await openTab();
-    const gateway = tab.createIndexedDbGateway({ name: nextDatabase() });
-    await tab.startWorkspace({ gateway, createInitialWorkspace: async () => tab.emptySnapshot() });
-    const redis = tab.addConcept('Redis');
-    const kafka = tab.addConcept('Kafka');
-    await tab.persistence.flush();
-
-    tab.transact({ label: 'Rename' }, (tx) => updateConcepts(tx, [redis.id], { title: 'Redis 8' }));
-    tab.applyRemoteChanges([
-      { table: 'concepts', id: redis.id, value: { ...redis, description: 'theirs' } },
-      { table: 'concepts', id: kafka.id, value: null },
-    ]);
-    const { concepts } = tab.useEntities.getState();
-    expect(concepts.get(redis.id)).toMatchObject({ title: 'Redis 8', description: 'theirs' });
-    expect(concepts.has(kafka.id)).toBe(false);
-    expect(tab.persistence.pending()).toHaveLength(1);
-
-    await tab.persistence.flush();
-    const stored = (await gateway.loadWorkspace())?.concepts ?? [];
-    expect(stored.toSorted((a, b) => b.title.localeCompare(a.title))).toMatchObject([
-      { title: 'Redis 8', description: 'theirs' },
-      { title: 'Kafka' },
-    ]);
-  });
-});
-
 describe('replacing and cleaning up', () => {
   it('keeps replaced data aside, including unsaved changes, and can bring it back', async () => {
     const name = nextDatabase();
     const open = async () => {
-      const tab = await openTab();
-      await tab.startWorkspace({
-        gateway: tab.createIndexedDbGateway({ name }),
-        previous: tab.createIndexedDbGateway({ name: `${name}-previous` }),
-        createInitialWorkspace: async () => tab.emptySnapshot(),
-      });
+      const app = await openApp(name);
       const titles = () =>
-        [...tab.useEntities.getState().concepts.values()].map((concept) => concept.title);
-      return { ...tab, titles };
+        [...app.useEntities.getState().concepts.values()].map((concept) => concept.title);
+      return { ...app, titles };
     };
     const first = await open();
+    expect(first.useReplacedAt.getState().at).toBeNull();
     first.addConcept('Years of knowledge');
     await first.replaceWorkspace(first.emptySnapshot());
 
@@ -250,7 +193,7 @@ describe('replacing and cleaning up', () => {
     });
     const createdAt = '2026-01-01T00:00:00.000Z';
     const file = (id: string) =>
-      ({ table: 'attachments', id, value: { id, createdAt, blob: new Blob() } }) as never;
+      ({ table: 'attachments', id, value: { id, createdAt, blob: new Blob() }, at: '' }) as never;
     await gateway.applyChanges([file('att_used'), file('att_unused')]);
     tab.saveDocument('doc_used', [image('att_used')]);
     tab.saveDocument('doc_unused', [image('att_unused')]);
@@ -259,9 +202,10 @@ describe('replacing and cleaning up', () => {
 
     // Something written just now may belong to another tab's unsaved concept.
     expect((await tab.findUnusedContent()).documentIds).toEqual([]);
-    const unused = await tab.findUnusedContent(Date.now() + 2 * 60 * 60_000);
+    const later = Date.now() + 2 * 60 * 60_000;
+    const unused = await tab.findUnusedContent(later);
     expect(unused).toEqual({ documentIds: ['doc_unused'], attachmentIds: ['att_unused'] });
-    await tab.deleteUnusedContent(unused);
+    await tab.deleteUnusedContent(unused, later);
     expect(await gateway.getDocument('doc_unused')).toBeUndefined();
     expect(await gateway.getDocument('doc_used')).toBeDefined();
   });

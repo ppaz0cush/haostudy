@@ -84,6 +84,54 @@ test.describe('saving', () => {
     await expect(panel(other).getByLabel('Title')).toHaveValue('Pub/Sub (renamed)');
     await expect(panel(other).getByRole('button', { name: 'Priority' })).toContainText('low');
   });
+
+  test('two tabs can write into the same document', async ({ page, context }) => {
+    const address = '/knowledge?peek=concept:cpt_rate-limiting';
+    await page.goto(address);
+    const other = await context.newPage();
+    await other.goto(address);
+    await expect(editor(other)).toContainText('A limit is a policy');
+
+    // One adds to the end, the other one to the first paragraph, without waiting for each other.
+    await editor(page).click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Enter');
+    await editor(other).getByText('A limit is a policy').click();
+    await other.keyboard.press('End');
+    await Promise.all([
+      page.keyboard.type('Written in the first tab.', { delay: 60 }),
+      other.keyboard.type(' Written in the second tab.', { delay: 60 }),
+    ]);
+    for (const tab of [page, other]) {
+      await expect(editor(tab)).toContainText('Written in the first tab.');
+      await expect(editor(tab)).toContainText('Written in the second tab.');
+      await waitUntilSaved(tab);
+    }
+    await page.waitForTimeout(1000);
+    await reload(page);
+    await expect(editor(page)).toContainText('Written in the first tab.');
+    await expect(editor(page)).toContainText('Written in the second tab.');
+    // Nothing was mistaken for a conflict, which would show both versions of a paragraph.
+    await expect(editor(page).getByText('A limit is a policy')).toHaveCount(1);
+  });
+
+  test('a document started in another tab appears instead of an empty editor', async ({
+    page,
+    context,
+  }) => {
+    const address = '/knowledge?peek=concept:cpt_redis-functions';
+    await page.goto(address);
+    await expect(editor(page)).toBeVisible();
+    const other = await context.newPage();
+    await other.goto(address);
+    await editor(other).click();
+    await other.keyboard.type('Started elsewhere.');
+    await expect(editor(page)).toContainText('Started elsewhere.');
+    await editor(page).click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' Continued here.');
+    await expect(editor(other)).toContainText('Started elsewhere. Continued here.');
+  });
 });
 
 test.describe('backup', () => {
