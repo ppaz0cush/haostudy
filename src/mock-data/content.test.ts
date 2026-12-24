@@ -9,7 +9,13 @@ import {
   PRIORITIES,
 } from '@/domain';
 import { parseRelations } from './content-types';
-import { boardContents, catalog, imageContents, topicContents } from './load-content';
+import {
+  boardContents,
+  catalog,
+  imageContents,
+  relationContents,
+  topicContents,
+} from './load-content';
 
 const conceptOwner = new Map<string, string>();
 for (const [topic, concepts] of Object.entries(catalog.concepts)) {
@@ -22,8 +28,70 @@ const oneOf = (values: readonly string[], value: unknown) => values.includes(val
 /** Redis is the complete demonstration topic, so it needs considerably more content. */
 const minimums = (topic: string) =>
   topic === 'redis'
-    ? { relations: 190, crossTopic: 45, questions: 90, docs: 22, fundamentals: 12 }
-    : { relations: 90, crossTopic: 25, questions: 37, docs: 6, fundamentals: 5 };
+    ? { questions: 90, docs: 22, fundamentals: 12 }
+    : { questions: 37, docs: 6, fundamentals: 5 };
+
+const titleOf = (key: string): string => {
+  const entry = catalog.concepts[conceptOwner.get(key) ?? '']?.[key];
+  return (Array.isArray(entry) ? entry[0] : entry) ?? key;
+};
+
+/** Text reduced to what an author actually wrote: titles, code and numbers become a placeholder. */
+function essence(text: string, titles: readonly string[]): string[] {
+  let result = normalizeText(text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' x '));
+  for (const title of titles) result = result.replaceAll(title, ' x ');
+  return result
+    .replace(/\d+/g, ' x ')
+    .split(/[^\p{L}]+/u)
+    .filter(Boolean);
+}
+
+/** Finds wording reused across entries, which is the signature of generated filler. */
+function findBoilerplate(topic: string): string[] {
+  const content = topicContents[topic]!;
+  const titles = Object.keys(catalog.concepts[topic] ?? {})
+    .map((key) => normalizeText(titleOf(key)))
+    .sort((a, b) => b.length - a.length);
+  const entries: [name: string, text: string][] = [
+    ...Object.entries(content.concepts ?? {}).flatMap(([key, { description, doc }]) => [
+      [`${key} description`, description ?? ''] as [string, string],
+      [`${key} doc`, doc ?? ''] as [string, string],
+    ]),
+    ...(content.questions ?? []).map(
+      ({ q, answer }) => [`answer to "${q.slice(0, 40)}"`, answer ?? ''] as [string, string],
+    ),
+  ];
+  const usedBy = new Map<string, Set<string>>();
+  for (const [name, text] of entries) {
+    const words = essence(text, titles);
+    for (let index = 0; index + 7 <= words.length; index++) {
+      const phrase = words.slice(index, index + 7).join(' ');
+      usedBy.set(phrase, (usedBy.get(phrase) ?? new Set()).add(name));
+    }
+  }
+  const problems = [...usedBy]
+    .filter(([, names]) => names.size >= 3)
+    .slice(0, 5)
+    .map(
+      ([phrase, names]) =>
+        `reused wording "${phrase}" in ${names.size} entries: ${[...names].slice(0, 3).join('; ')}`,
+    );
+
+  const openings = new Map<string, number>();
+  const seen = new Set<string>();
+  for (const { q } of content.questions ?? []) {
+    const words = essence(q, titles);
+    const whole = words.join(' ');
+    if (seen.has(whole)) problems.push(`same question with another term: "${q}"`);
+    seen.add(whole);
+    const opening = words.slice(0, 5).join(' ');
+    openings.set(opening, (openings.get(opening) ?? 0) + 1);
+  }
+  for (const [opening, count] of openings) {
+    if (count > 3) problems.push(`${count} questions start with "${opening} …" (at most 3)`);
+  }
+  return problems;
+}
 
 function findProblems(topic: string): string[] {
   const content = topicContents[topic];
@@ -76,31 +144,6 @@ function findProblems(topic: string): string[] {
     if (!content.concepts?.[key]?.doc) problems.push(`fundamental ${key} needs a doc`);
   }
 
-  const { relations, errors } = parseRelations(content.relations ?? '');
-  problems.push(...errors);
-  const seen = new Set<string>();
-  let crossTopic = 0;
-  for (const { source, type, target } of relations) {
-    const line = `${source} > ${type} > ${target}`;
-    if (seen.has(line) || seen.has(`${target} > ${type} > ${source}`))
-      problems.push(`duplicate: ${line}`);
-    seen.add(line);
-    if (source === target) problems.push(`self relation: ${line}`);
-    if (!catalog.relationshipTypes[type]) problems.push(`unknown type: ${line}`);
-    for (const key of [source, target]) {
-      if (!conceptOwner.has(key)) problems.push(`unknown concept "${key}": ${line}`);
-      if (isolated.has(key)) problems.push(`"${key}" must stay isolated: ${line}`);
-    }
-    if (conceptOwner.get(source) !== topic && conceptOwner.get(target) !== topic) {
-      problems.push(`neither side belongs to ${topic}: ${line}`);
-    }
-    if (conceptOwner.get(source) !== conceptOwner.get(target)) crossTopic++;
-  }
-  if (relations.length < minimum.relations)
-    problems.push(`${relations.length} relations (${minimum.relations}+)`);
-  if (crossTopic < minimum.crossTopic)
-    problems.push(`${crossTopic} cross-topic relations (${minimum.crossTopic}+)`);
-
   const questions = content.questions ?? [];
   if (questions.length < minimum.questions)
     problems.push(`${questions.length} questions (${minimum.questions}+)`);
@@ -125,7 +168,7 @@ function findProblems(topic: string): string[] {
     if (question.answer && wordCount(question.answer) < 25)
       problems.push(`${name}: answer is under 25 words`);
   }
-  return problems;
+  return [...problems, ...findBoilerplate(topic)];
 }
 
 describe('demo content', () => {
@@ -138,6 +181,36 @@ describe('demo content', () => {
       .flatMap((content) => content.questions ?? [])
       .map((question) => normalizeText(question.q));
     expect(titles.filter((title, index) => titles.indexOf(title) !== index)).toEqual([]);
+  });
+
+  it('relations are valid and connect topics', () => {
+    const problems: string[] = [];
+    const seen = new Set<string>();
+    let crossTopic = 0;
+    for (const [topic, source] of Object.entries(relationContents)) {
+      const { relations, errors } = parseRelations(source);
+      problems.push(...errors);
+      for (const relation of relations) {
+        const line = `${topic}: ${relation.source} > ${relation.type} > ${relation.target}`;
+        const pair = [relation.source, relation.target].sort().join(' ');
+        if (seen.has(pair)) problems.push(`already connected: ${line}`);
+        seen.add(pair);
+        if (relation.source === relation.target) problems.push(`self relation: ${line}`);
+        if (!catalog.relationshipTypes[relation.type]) problems.push(`unknown type: ${line}`);
+        for (const key of [relation.source, relation.target]) {
+          if (!conceptOwner.has(key)) problems.push(`unknown concept "${key}": ${line}`);
+          if (isolated.has(key)) problems.push(`"${key}" must stay isolated: ${line}`);
+        }
+        if (conceptOwner.get(relation.source) !== conceptOwner.get(relation.target)) crossTopic++;
+      }
+    }
+    const connected = new Set([...seen].flatMap((pair) => pair.split(' ')));
+    for (const key of conceptOwner.keys()) {
+      if (!connected.has(key) && !isolated.has(key)) problems.push(`"${key}" has no relation`);
+    }
+    expect(problems).toEqual([]);
+    expect(seen.size).toBeGreaterThan(2200);
+    expect(crossTopic).toBeGreaterThan(700);
   });
 
   it('boards are valid', () => {
