@@ -1,0 +1,540 @@
+fundamentals:
+  - react
+  - react-reconciliation
+  - react-hooks
+  - js-event-loop
+  - browser-rendering
+  - core-web-vitals
+concepts:
+  react:
+    description: React builds declarative component trees whose state updates trigger reconciliation of a virtual representation before the browser DOM is changed.
+    status: solid
+    priority: high
+    doc: |
+      React components describe UI from current props and state. A render is a function of inputs, not a command to mutate the DOM.
+
+      ## Render and commit
+
+      React evaluates components, reconciles element trees and commits only the required host mutations. Effects run after a commit and are not part of render purity.
+
+      ```text
+      state/props -> render -> reconciliation -> DOM commit
+                         <- effect scheduling
+      ```
+
+      | Phase | Work | Side effects |
+      |---|---|---|
+      | Render | Build output | Must remain pure |
+      | Commit | Apply DOM updates | Layout and refs |
+      | Effect | Synchronize external state | Explicitly allowed |
+
+      1. Derive output from props and state.
+      2. Identify state that triggers a view change.
+      3. Reconcile at stable component identities.
+      4. Commit only required mutations.
+      5. Measure the interaction end to end.
+
+      - [ ] Components have stable keys.
+      - [ ] Render does not mutate external state.
+      - [ ] Effects clean up subscriptions.
+
+      > React's optimization is most useful after component boundaries and state ownership are correct.
+  react-reconciliation:
+    description: Reconciliation matches new component output with existing fibers by element type and key, preserving or replacing state and effects.
+    status: solid
+    priority: high
+    doc: |
+      Reconciliation compares a previous render result with the next component tree. Matching elements preserve state, while a changed type or key replaces the subtree.
+
+      ## Identity and keys
+
+      Keys help reconcile siblings that move. A key is identity, not an index to display. Changing a key intentionally remounts state and effects.
+
+      ```text
+      previous: [A key=1, B key=2]
+      next:     [B key=2, A key=1]
+      -> preserve and move both identities
+      ```
+
+      | Change | Result |
+      |---|---|
+      | Same type and key | Preserve state |
+      | New key | Remount |
+      | New type | Replace subtree |
+      | List reorder | Reuse identities |
+
+      1. Assign stable record keys.
+      2. Avoid array index for mutable rows.
+      3. Separate remounts from state updates.
+      4. Verify effect cleanup.
+
+      - [ ] Keys are unique among siblings.
+      - [ ] A key change is intentional.
+      - [ ] DOM order follows reconciled identity.
+
+      Reconciliation is efficient only when the rendered identity is stable and meaningful.
+  react-hooks:
+    description: Hooks let function components retain state and synchronize effects, but rules of call order and dependency correctness are essential.
+    status: solid
+    priority: high
+    doc: |
+      Hooks attach state, refs and effect synchronization to a component's stable fiber position. Calling hooks conditionally breaks call order and can map state to a different hook.
+
+      ## Model side effects
+
+      `useEffect` synchronizes after a commit. `useLayoutEffect` runs before paint for layout reads or writes. Event handlers belong outside effects unless they synchronize external state.
+
+      ```text
+      render -> commit -> layout effect -> paint -> passive effect
+      ```
+
+      | Hook | Use | Caution |
+      |---|---|---|
+      | useState | Component input state | Do not store derived state |
+      | useEffect | External synchronization | Cleanup and dependencies |
+      | useRef | Stable mutable reference | Not render state |
+      | useMemo | Cache expensive work | Reference stability |
+
+      1. Call hooks in a stable top-level order.
+      2. Include every read value.
+      3. Return cleanup for subscriptions.
+      4. Avoid state updates in render.
+
+      - [ ] Strict mode setup is reversible.
+      - [ ] Dependency objects are stable.
+      - [ ] Effects are not used for pure derivation.
+
+      Hook correctness follows data ownership, not hook syntax alone.
+  react-server-components:
+    description: React Server Components execute components on the server and stream serializable UI boundaries while client components handle interactivity.
+    status: learning
+    priority: medium
+  react-memoization:
+    description: React memoization caches component or calculation work by dependencies, and is useful only when the cost outweighs comparison and cache bookkeeping.
+    status: learning
+    priority: medium
+  react-state-management:
+    description: React state management assigns state ownership, update semantics and subscription scope across local, context and external stores.
+    status: solid
+    priority: medium
+  typescript:
+    description: TypeScript adds static types and checks JavaScript during build time, helping contracts and refactors while not guaranteeing runtime validation.
+    status: solid
+    priority: high
+  typescript-structural-typing:
+    description: TypeScript structural typing compares object shape rather than nominal class identity, allowing compatible values without inheritance declarations.
+    status: solid
+    priority: medium
+  js-event-loop:
+    description: The JavaScript event loop schedules synchronous code, microtasks and task queues around a single main thread, including rendering opportunities.
+    status: solid
+    priority: high
+    doc: |
+      JavaScript runs a task completely before the event loop moves to the next task. Promise microtasks usually drain after that task, and rendering opportunities occur between task phases.
+
+      ## Keep the main thread responsive
+
+      A synchronous parser or loop blocks input and paint. `requestAnimationFrame` is appropriate for frame work, timers are deferred tasks and workers handle CPU work.
+
+      ```text
+      task -> microtasks -> paint opportunity -> next task
+      ```
+
+      | Queue | Typical work | Delay |
+      |---|---|---|
+      | Synchronous | Current call stack | Blocks all |
+      | Microtask | Promise continuation | Before next task |
+      | Task | Timer or event | Loop scheduling |
+
+      1. Measure handler and render time.
+      2. Split repeated CPU work.
+      3. Use workers for heavy independent work.
+      4. Yield between bounded batches.
+      5. Avoid timer assumptions.
+
+      - [ ] A paint opportunity is not guaranteed.
+      - [ ] Microtasks do not starve tasks indefinitely.
+      - [ ] UI state updates are batched.
+
+      The event loop explains responsiveness; workers do not move DOM operations.
+  browser-rendering:
+    description: Browser rendering parses DOM and CSS, calculates layout, paints pixels and composites layers, with work repeated by changes to geometry or paint.
+    status: solid
+    priority: medium
+    doc: |
+      Rendering starts with style and layout and ends with paint and compositing. Geometry changes can invalidate layout for an element and its descendants.
+
+      ## Limit invalidation
+
+      Reading `offsetHeight` after writing width can force layout immediately. Batch layout reads and writes, and animate transform or opacity for compositable movement.
+
+      ```text
+      DOM/CSS -> style -> layout -> paint -> composite
+      ```
+
+      | Change | Likely work |
+      |---|---|
+      | transform | Composite |
+      | opacity | Composite |
+      | width | Layout and paint |
+      | color | Paint |
+
+      1. Identify selector and geometry impact.
+      2. Batch reads before writes.
+      3. Reserve dimensions for async content.
+      4. Avoid many style mutations.
+
+      - [ ] Forced reflow is measured.
+      - [ ] Fonts and images reserve space.
+      - [ ] Animation work stays on the frame budget.
+
+      The browser may optimize painting, but layout work remains observable under DOM stress.
+  code-splitting:
+    description: Code splitting ships independent chunks loaded on demand or by route, reducing initial JavaScript cost at the risk of navigation and cache complexity.
+    status: learning
+    priority: medium
+  hydration:
+    description: Hydration attaches client React state and event behavior to server-rendered markup, requiring matching content and no destructive render mismatch.
+    status: learning
+    priority: medium
+  core-web-vitals:
+    description: Core Web Vitals measure loading, interaction and layout stability through field metrics such as LCP, INP and CLS.
+    status: learning
+    priority: medium
+    doc: |
+      Core Web Vitals describe real user experience. LCP captures loading visibility, INP captures interaction responsiveness and CLS captures unexpected visual movement.
+
+      ## Diagnose the field metric
+
+      Use field data for population behavior and a lab trace for the failing interaction or page. A fast synthetic trace can miss cache, network or device variation.
+
+      | Metric | Typical target | First inspection |
+      |---|---|---|
+      | LCP | Largest content arrives promptly | Render and resource timing |
+      | INP | Interaction feedback is prompt | Handler and main-thread work |
+      | CLS | Layout stays stable | Late elements and fonts |
+
+      1. Reproduce by page and device.
+      2. Capture resource and long-task timing.
+      3. Reserve layout dimensions.
+      4. Remove blocking interaction work.
+      5. Verify in field percentile data.
+
+      - [ ] Server and client shifts are separated.
+      - [ ] Third-party scripts are measured.
+      - [ ] Interactions include low-end devices.
+
+      > A metric is a symptom; the browser trace identifies the phase and work that changed it.
+  indexeddb:
+    description: IndexedDB stores structured data asynchronously in an origin-scoped browser database for offline and large local datasets.
+    status: learning
+    priority: low
+  web-worker:
+    description: A Web Worker runs JavaScript outside the main thread, enabling CPU work while avoiding DOM access and using messaging for data transfer.
+    status: learning
+    priority: medium
+  service-worker:
+    description: A service worker intercepts network requests from its scope and can implement offline caching or background synchronization without DOM access.
+    status: learning
+    priority: medium
+questions:
+  - q: Why does a key change reset React state for a list item?
+    concepts: [react-reconciliation, react-hooks]
+    difficulty: medium
+    priority: high
+    answer: |
+      Reconciliation associates component state with a position and stable key. A key change is considered a different component identity, so React replaces state and effects for that position.
+
+      Keys should describe record identity, not array index when items reorder. Stable keys preserve local state and avoid applying updates to the wrong item.
+  - q: When should an effect depend on an object instead of a primitive?
+    concepts: [react-hooks, react-state-management]
+    difficulty: medium
+    priority: medium
+    answer: |
+      An effect should depend on values it reads. An object is a dependency only when the effect should rerun after that object identity changes.
+
+      Extract primitive fields or memoize the object deliberately. A new object created during every render can create an infinite or repeated synchronization loop.
+  - q: Why can React.memo slow a small component?
+    concepts: [react-memoization, react]
+    difficulty: easy
+    priority: medium
+    answer: |
+      React.memo adds a shallow prop comparison and can retain extra cached work. If rendering the component is already cheap, comparison cost or cache misses may dominate.
+
+      Measure a real interaction. Memoization is useful for expensive render work or rarely changed large subtrees.
+  - q: Which state belongs outside React rather than inside it?
+    concepts: [react-state-management, react-hooks]
+    difficulty: medium
+    priority: medium
+    answer: |
+      State that has multiple independent owners or is external to the component lifetime may belong in a store or server cache. A local draft state generally belongs in the component.
+
+      Keep derived state out of the store unless it is independently mutable. Synchronize server state with explicit loading and freshness conditions.
+  - q: A Server Component imports a hook. What happens?
+    concepts: [react-server-components, react-hooks]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Server Components cannot use hooks tied to client state or browser effects. The component boundary must move interactive work into a client component.
+
+      Props crossing the boundary must be serializable. Server code should not emit browser secrets or stateful closures.
+  - q: Why is runtime JavaScript validation still needed with TypeScript?
+    concepts: [typescript, typescript-structural-typing]
+    difficulty: easy
+    priority: high
+    answer: |
+      TypeScript types are erased and do not validate network, storage or user input. An API response can violate a type at runtime.
+
+      Use a schema or parser at system boundaries. Structural typing also accepts any object with compatible fields, even if it came from an untrusted source.
+  - q: Structural typing accepts two unrelated classes with the same fields. Is that desirable?
+    concepts: [typescript-structural-typing, typescript]
+    difficulty: medium
+    priority: low
+    answer: |
+      It can reduce nominal coupling and allow data-shaped interfaces. It is undesirable when identity, private fields or forbidden combinations distinguish the types.
+
+      Add branded types or runtime markers for identity-sensitive values. Structural compatibility applies to shape, not semantic authorization.
+  - q: A 100 ms task blocks paint even though promises run. What is wrong?
+    concepts: [js-event-loop, browser-rendering]
+    difficulty: medium
+    priority: high
+    answer: |
+      The main thread is blocked. Promise microtasks and timers cannot run until synchronous work yields, and rendering also waits for main-thread availability.
+
+      Move CPU work to a worker or split work into smaller tasks. Yielding allows rendering and input handling.
+  - q: Layout thrashing changes width and reads offsetHeight repeatedly. How do you fix it?
+    concepts: [browser-rendering, js-event-loop]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Separate layout writes from reads, because each read can flush pending layout after a write. Batch reads, calculate once and apply writes together.
+
+      Use transform or content-visibility where appropriate. Profile forced reflow before changing code.
+  - q: Code splitting is enabled. Which navigation still hurts INP?
+    concepts: [code-splitting, core-web-vitals]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Download or render cost for a route can delay interaction. A small main chunk is not enough if the route chunk and hydration are large.
+
+      Measure field INP and preload only the next route. Keep server or local interactions usable during loading.
+  - q: Hydration reports a mismatch. What should be checked first?
+    concepts: [hydration, browser-rendering]
+    difficulty: medium
+    priority: high
+    answer: |
+      Compare server and initial client state, including locale, random values, browser-only APIs and time. The first client render must represent the server markup.
+
+      Do not fix the DOM with a blind replacement. Defer browser-only markup or use a deterministic initial state.
+  - q: INP regresses after a form library update. How would you isolate it?
+    concepts: [core-web-vitals, js-event-loop]
+    difficulty: hard
+    priority: high
+    answer: |
+      Reproduce a click or key press and record long tasks, handler duration and React commit work. Divide library change, network response and state update costs.
+
+      Use field INP as a sample and lab traces for one interaction. Optimize the slow handler or defer unrelated work.
+  - q: Which work belongs in a Web Worker?
+    concepts: [web-worker, js-event-loop]
+    difficulty: medium
+    priority: medium
+    answer: |
+      CPU-heavy parsing, sorting or cryptography can run in a worker. The result must be transferred or copied by message and the worker cannot access DOM APIs.
+
+      Worker startup and message serialization can exceed the benefit for small tasks.
+  - q: Which browser data should never be assumed available offline?
+    concepts: [indexeddb, service-worker]
+    difficulty: medium
+    priority: medium
+    answer: |
+      IndexedDB and cache storage may be cleared or unavailable under private mode or quota pressure. Authentication and server authorization still require freshness.
+
+      Persist a small durable queue and mark unresolved sync. Do not treat local success as server acceptance.
+  - q: A service worker returns stale HTML. What is the wrong cache rule?
+    concepts: [service-worker, hydration]
+    difficulty: medium
+    priority: high
+    answer: |
+      Caching navigational HTML indefinitely can serve an old app shell or asset bundle. Use versioned assets and short or network-first HTML policies.
+
+      Mismatched service-worker and HTML versions can break hydration. Test update, skip waiting and cache cleanup.
+  - q: Why can React effects run twice in development?
+    concepts: [react-hooks, react]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Strict mode can intentionally run extra setup and cleanup on development mount to verify effect cleanup and recoverable state. The effect must not assume setup happens once.
+
+      Production may not show the duplicate. Idempotent setup and cleanup are still required.
+  - q: Which prop change should not trigger a memoized child?
+    concepts: [react-memoization, react-reconciliation]
+    difficulty: medium
+    priority: low
+    answer: |
+      If the prop is unchanged by shallow equality and all read values are unchanged, memo can skip the child. Inline objects or functions usually look new.
+
+      Memoize the value or pass primitive IDs. Compare props is not a substitute for component cost analysis.
+  - q: Where should a server action reject an unauthorized mutation?
+    concepts: [react-server-components, typescript]
+    difficulty: hard
+    priority: high
+    answer: |
+      The server action must authenticate and authorize the user before mutation. Client-only checks or hidden buttons are not security boundaries.
+
+      Use a typed input at runtime and verify tenant ownership. Return no sensitive state after denial.
+  - q: A TypeScript API client returns unknown instead of typed JSON. Is that worse?
+    concepts: [typescript, react]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Unknown is safer because it forces runtime validation before access. A cast from response JSON to a type only makes compile-time claims.
+
+      The UI should handle malformed, missing and denied responses. Parsing should happen at the API boundary.
+  - q: Which browser phase repeats after a className change?
+    concepts: [browser-rendering, react-reconciliation]
+    difficulty: medium
+    priority: low
+    answer: |
+      Style recalculation and potentially layout and paint repeat based on CSS selectors and geometry. React commits the class, and the browser resolves impacted styles.
+
+      Avoid layout reads after writes. Use transform or opacity for animations without geometry changes.
+  - q: Why does CLS hurt even if text loads from a 200 ms cache?
+    concepts: [core-web-vitals, code-splitting]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A fast response can still shift layout if later content or fonts replace reserved space. CLS measures visual movement, not only load delay.
+
+      Reserve image and component dimensions and preload fonts. Measure field shifts in affected interactions.
+  - q: Which Web API offloads image resizing but cannot access React state?
+    concepts: [web-worker, react]
+    difficulty: medium
+    priority: low
+    answer: |
+      A Web Worker can resize image pixels and post a result. It cannot directly read React state or mutate React components.
+
+      The main thread receives the result and applies it. Transfer a buffer only when the origin data is no longer needed.
+  - q: IndexedDB and localStorage differ in data shape. Why?
+    concepts: [indexeddb, react-state-management]
+    difficulty: easy
+    priority: low
+    answer: |
+      IndexedDB stores structured records with indexes and transactions. localStorage is a synchronous string key-value API intended for small values.
+
+      IndexedDB is asynchronous and better for larger offline datasets. Quota and origin policies still apply.
+  - q: A service worker cache has stale API JSON. What should it do?
+    concepts: [service-worker, react-state-management]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Exclude mutable API responses or use a network-first strategy with cache fallback and an explicit freshness age. Personal responses need authorization and storage scope.
+
+      A stale-while-revalidate response can be useful but must label freshness. Server mutations need cache invalidation.
+  - q: How would hydration preserve user input during navigation?
+    concepts: [hydration, react-state-management]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Keep the draft in a stable client state or explicit URL, storage or server action boundary. Navigation should not recreate an unrelated component identity.
+
+      Warn before discard and validate the draft after restore. Do not serialize secrets accidentally.
+  - q: What is the difference between LCP and INP?
+    concepts: [core-web-vitals, browser-rendering]
+    difficulty: easy
+    priority: medium
+    answer: |
+      LCP measures when the largest page content becomes visible. INP measures the responsiveness of interactions, from input until the next paint.
+
+      A fast LCP can coexist with a blocked main thread. Both need field and lab traces.
+  - q: Which code-split boundary best matches a route?
+    concepts: [code-splitting, react-server-components]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Split at route or feature boundaries that have independent dependencies and unlikely cross-route state. The route chunk should include only the UI needed for that navigation.
+
+      Shared libraries remain in shared chunks. Prefetch only likely next routes.
+  - q: Why can a requestAnimationFrame callback miss the paint?
+    concepts: [browser-rendering, js-event-loop]
+    difficulty: medium
+    priority: low
+    answer: |
+      The callback runs before a paint opportunity, but work inside it can block the remaining frame. A long callback or microtask chain leaves no time to render.
+
+      Keep frame work short and schedule heavy work through a worker or separate task.
+  - q: How does the event loop handle a promise before setTimeout?
+    concepts: [js-event-loop, react-hooks]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Promises queue microtasks, and the event loop normally drains them after the current task before the next task or timer phase. A timer in the queue may therefore run after a resolved promise.
+
+      A zero delay does not mean immediate execution. Rendering and other task phases still depend on the loop.
+  - q: React reconciliation uses index keys. What can break after reorder?
+    concepts: [react-reconciliation, react-state-management]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Index keys associate state with positions, so moving a record can reuse state for another record. Controlled inputs and effects can retain stale values.
+
+      Use stable record IDs. An index is acceptable for a fixed, nonmutable list.
+  - q: Why might useEffect be the wrong place for derived state?
+    concepts: [react-hooks, react-state-management]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Derived state creates an extra render and synchronization window. It can briefly show stale values and repeat updates.
+
+      Calculate from props or source state during render, unless the work is intentionally memoized or expensive. Effects belong in external synchronization.
+  - q: Which Web Worker pattern avoids copying large arrays?
+    concepts: [web-worker, js-event-loop]
+    difficulty: medium
+    priority: low
+    answer: |
+      Transfer an ArrayBuffer when ownership moves to the worker and the main thread no longer needs it. The data becomes unavailable locally unless another copy exists.
+
+      SharedArrayBuffer allows shared memory only with synchronization and security policies. Message data is otherwise copied or serialized.
+  - q: What makes IndexedDB writes durable enough for offline forms?
+    concepts: [indexeddb, service-worker]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A completed transaction commits the record locally, but storage is not a server acknowledgement. The app needs a queued sync record and status.
+
+      Use stable IDs and an outbox-like replay. Browser eviction or private mode can still remove data.
+  - q: How would code splitting improve LCP?
+    concepts: [code-splitting, core-web-vitals]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The browser downloads and executes less JavaScript before the critical content can render. Route-independent code should remain small and cacheable.
+
+      LCP can still regress if the split component is critical. Preload or server-render the first meaningful content.
+  - q: Which state update in React is not browser-visible immediately?
+    concepts: [react, browser-rendering]
+    difficulty: easy
+    priority: low
+    answer: |
+      A state update schedules a render and commit, but the browser paints only after the main-thread task and layout work. A paint may occur later than the state setter.
+
+      Tests of DOM content are not the same as visual paint timing.
+  - q: TypeScript structural typing accepts extra fields. How should a boundary handle them?
+    concepts: [typescript-structural-typing, typescript]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Extra fields are valid in structural assignment unless an exact-object check is applied. They may include deprecated or unexpected data.
+
+      Parse the known schema and strip or reject unknown fields based on the API policy. Type erasure does not add runtime validation.
+  - q: Why can a hidden service-worker update delay a deploy?
+    concepts: [service-worker, code-splitting]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A waiting worker does not control existing pages until the page closes or skipWaiting is used. The old HTML and worker may continue serving old asset chunks.
+
+      Add a clear update and reload path and remove obsolete caches. Test navigation in an existing tab.
+  - q: How does INP differ for first input versus all interactions?
+    concepts: [core-web-vitals, js-event-loop]
+    difficulty: medium
+    priority: medium

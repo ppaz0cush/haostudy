@@ -1,0 +1,563 @@
+fundamentals:
+  - solid
+  - coupling-cohesion
+  - domain-driven-design
+  - bounded-context
+  - aggregate
+  - hexagonal-architecture
+concepts:
+  solid:
+    description: SOLID is five object-oriented principles that reduce change coupling and keep responsibilities, abstractions and extensions understandable.
+    status: solid
+    priority: high
+    doc: |
+      SOLID is a set of design constraints, not a requirement to create interfaces and classes everywhere. Applied locally, it keeps change and variation isolated.
+
+      ## The five pressures
+
+      Single responsibility limits unrelated reasons to change. Open-closed permits extension without editing stable policy. Liskov substitution preserves behavior. Interface segregation avoids broad dependencies. Dependency inversion targets stable abstractions.
+
+      | Principle | Pressure removed |
+      |---|---|
+      | SRP | Mixed reasons for change |
+      | OCP | Modification of stable policy |
+      | LSP | Broken subtype expectations |
+      | ISP | Unneeded interface methods |
+      | DIP | Direct infrastructure dependency |
+
+      ```text
+      policy -> interface <- adapter
+      ```
+
+      1. Name the change reason.
+      2. Locate the stable and variable parts.
+      3. Extract the smallest useful interface.
+      4. Preserve subtype behavior.
+      5. Test the design through a second implementation.
+
+      - [ ] An interface is smaller than the implementation.
+      - [ ] High-level policy owns the abstraction.
+      - [ ] Substitution has tested invariants.
+
+      > SOLID is valuable when it makes a likely change cheaper; it is harmful when it duplicates every class.
+  coupling-cohesion:
+    description: Coupling measures how strongly components depend on each other, while cohesion measures whether a component's responsibilities belong together.
+    status: solid
+    priority: high
+    doc: |
+      Cohesion asks whether a component has one understandable purpose. Coupling asks how much a component knows or waits for about another.
+
+      ## Reduce accidental dependency
+
+      Direct framework calls, shared mutable objects and data schemas can increase coupling even if a component is small. Prefer explicit interfaces and immutable data at boundaries.
+
+      | Dimension | High | Low |
+      |---|---|---|
+      | Cohesion | Unrelated jobs | Single responsibility |
+      | Coupling | Shared implementation | Stable behavior contract |
+      | Data | Broad mutable state | Narrow immutable inputs |
+
+      ```text
+      policy -> port <- adapter
+      component -> only needed interface
+      ```
+
+      1. Name each responsibility.
+      2. Map direct dependencies.
+      3. Extract a stable behavior.
+      4. Remove shared mutable state.
+      5. Test changes across module boundaries.
+
+      - [ ] A change has few owners.
+      - [ ] Interfaces expose no unused methods.
+      - [ ] Tests need no unrelated setup.
+
+      High cohesion and low coupling are guides, not a demand for every function to become a package.
+  strategy-pattern:
+    description: Strategy selects interchangeable algorithms behind a shared interface, allowing policy to vary independently of the caller.
+    status: solid
+    priority: medium
+  factory-pattern:
+    description: A factory encapsulates object construction and can hide a concrete choice, but it should not replace a simple constructor unless construction complexity exists.
+    status: learning
+    priority: medium
+  observer-pattern:
+    description: Observer lets a subject notify subscribed observers of state changes, while decoupling the source from each consumer's implementation.
+    status: learning
+    priority: medium
+  decorator-pattern:
+    description: Decorator wraps an object with the same interface to add behavior such as logging or caching without changing the wrapped implementation.
+    status: learning
+    priority: low
+  adapter-pattern:
+    description: Adapter translates one interface or representation into another while keeping the client independent of the external shape.
+    status: solid
+    priority: medium
+  singleton-pattern:
+    description: Singleton guarantees one instance of a class, but global state and test isolation often make dependency injection a safer ownership model.
+    status: needs-review
+    priority: low
+  builder-pattern:
+    description: Builder creates a complex object through a staged API and can validate invariants before returning an immutable result.
+    status: learning
+    priority: low
+  domain-driven-design:
+    description: Domain-driven design aligns models, language and boundaries with the business domain rather than around database tables or technical layers.
+    status: solid
+    priority: high
+    doc: |
+      Domain-driven design begins with a shared language between developers and domain experts. The model represents decisions and state, not only CRUD fields.
+
+      ## Find the invariants
+
+      A domain model should protect rules that are not optional. An order cannot transition to shipped without a valid reservation or fulfillment state.
+
+      | Concept | Role |
+      |---|---|
+      | Entity | Identity over time |
+      | Value object | Attribute equality |
+      | Aggregate | Transactional invariant |
+      | Domain service | Operation across objects |
+      | Repository | Aggregate storage |
+
+      ```text
+      ubiquitous language
+      -> context model
+      -> aggregate invariant
+      -> application operation
+      ```
+
+      1. Collect domain terms and contradictions.
+      2. Identify state transitions and invariants.
+      3. Define a boundary for the invariant.
+      4. Translate terms through explicit APIs.
+      5. Revisit the model as domain knowledge changes.
+
+      - [ ] A term has one meaning in a context.
+      - [ ] Aggregate operations enforce invariants.
+      - [ ] Infrastructure does not shape the domain.
+
+      DDD is most useful for complex behavior, not every record model.
+  bounded-context:
+    description: A bounded context defines where a domain term has a consistent meaning and an explicit model, with translation at its boundary.
+    status: solid
+    priority: high
+    doc: |
+      A bounded context is the boundary inside which a domain language and model remain consistent. The same term can have different meanings in another context.
+
+      ## Map the boundary
+
+      Define identifiers and translations between contexts. An event or API contract is explicit, while a shared database or universal model can hide the mismatch.
+
+      | Relationship | Example |
+      |---|---|
+      | Customer-supplier | Shared plan with explicit owner |
+      | Conformist | One context follows another |
+      | Anti-corruption | Translation protects the local model |
+
+      ```text
+      external model -> translator -> local model
+      ```
+
+      1. Name the term in each context.
+      2. Record owner and invariant.
+      3. Translate identifiers and facts.
+      4. Publish only needed fields.
+      5. Test a context boundary regression.
+
+      - [ ] Terms have context labels.
+      - [ ] Shared identifiers are stable.
+      - [ ] Translation rejects invalid facts.
+
+      The boundary should follow language and consistency, not only team organization.
+  aggregate:
+    description: An aggregate is a consistency boundary around domain entities and values that exposes operations while protecting an invariant.
+    status: solid
+    priority: high
+    doc: |
+      An aggregate loads a consistency unit and exposes operations that keep its invariant valid. It is not simply a nested object graph.
+
+      ## Protect the invariant
+
+      One aggregate is responsible for accepting operations that may change a rule atomically. External aggregates receive references or identifiers, not a long object graph.
+
+      ```text
+      command -> aggregate operation
+               -> invariant check
+               -> state transition
+               -> domain event
+      ```
+
+      | Boundary | Example invariant |
+      |---|---|
+      | Order | Total and status consistency |
+      | Account | Balance limit |
+      | Cart | Quantity and price state |
+
+      1. Identify the atomic invariant.
+      2. Define aggregate operations.
+      3. Enforce rules inside transitions.
+      4. Use stable aggregate IDs externally.
+      5. Publish events after commit.
+
+      - [ ] One transaction owns the invariant.
+      - [ ] External state is not mutated directly.
+      - [ ] Aggregate size is concurrency bounded.
+
+      Cross-aggregate consistency can be eventual. A large aggregate often protects less than it costs.
+  hexagonal-architecture:
+    description: Hexagonal architecture isolates application policy behind ports and lets adapters for web, database or messaging implement those ports.
+    status: solid
+    priority: medium
+    doc: |
+      Hexagonal architecture draws application policy at the center and infrastructure outside. Ports declare behavior, and adapters translate external protocols.
+
+      ## Define the dependency direction
+
+      The domain or application owns the port interface. A database or HTTP implementation depends inward and maps external data to application types.
+
+      ```text
+      web adapter -> application port
+      application policy
+        <- persistence port <- database adapter
+      ```
+
+      | Component | Responsibility |
+      |---|---|
+      | Port | Required application behavior |
+      | Adapter | External protocol translation |
+      | Policy | Domain decisions |
+      | Composition | Wires implementations |
+
+      1. Identify application use cases.
+      2. Extract required ports.
+      3. Keep framework types at adapters.
+      4. Test policy with in-memory adapters.
+      5. Translate infrastructure failures.
+
+      - [ ] Policy imports no database or web classes.
+      - [ ] Ports are behavior-oriented.
+      - [ ] Composition is explicit.
+
+      The architecture helps testing and replacement only if adapters remain thin and policy owns the invariant.
+  composition-over-inheritance:
+    description: Composition builds behavior from smaller objects or functions, avoiding fragile subclass hierarchies and broad base-class assumptions.
+    status: solid
+    priority: medium
+  technical-debt:
+    description: Technical debt is the future cost of a shortcut or stale design, including the interest paid in maintenance, incidents and slow change.
+    status: solid
+    priority: medium
+  refactoring:
+    description: Refactoring changes internal structure without changing behavior, preserving tests while making a likely change simpler or safer.
+    status: solid
+    priority: medium
+  adr:
+    description: An architecture decision record captures a chosen design, context and consequences so future teams do not relearn or silently reverse it.
+    status: needs-review
+    priority: low
+  twelve-factor-app:
+    description: The twelve-factor app is a set of operational principles for portable, stateless, configurable and observable deployed applications.
+    status: learning
+    priority: low
+questions:
+  - q: Which SOLID principle is violated by a method that reads files, sends email and writes invoices?
+    concepts: [solid, coupling-cohesion]
+    difficulty: easy
+    priority: high
+    answer: |
+      It may violate the single responsibility principle because several unrelated reasons can change it. It also increases coupling to filesystem and mail systems.
+
+      Extract roles or dependencies behind narrow interfaces. The goal is an understandable change boundary, not one method per framework call.
+  - q: How would you decide whether two modules are too tightly coupled?
+    concepts: [coupling-cohesion, hexagonal-architecture]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Examine whether a change in one module, schema or implementation forces the other to change or fail. Also count direct dependencies and hidden runtime assumptions.
+
+      An interface or adapter can reduce coupling if its abstraction represents a stable behavior. Interface size matters too.
+  - q: 'Strategy vs switch statement: which change becomes easier?'
+    concepts: [strategy-pattern, factory-pattern]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Strategy isolates each algorithm behind a shared behavior, so a new implementation can be selected without changing the caller. It is strongest when each strategy has independent tests.
+
+      A small closed switch may be simpler. Strategy should not create a class for every trivial branch.
+  - q: When should a factory be introduced?
+    concepts: [factory-pattern, builder-pattern]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Introduce a factory when construction logic has a policy, a concrete class choice or dependencies that the caller should not know. It hides selection and validation behind a stable method.
+
+      Do not add it only to wrap a constructor. A direct constructor is clearer when no construction variation exists.
+  - q: Observer creates a memory leak. What cleanup is missing?
+    concepts: [observer-pattern, refactoring]
+    difficulty: medium
+    priority: low
+    answer: |
+      Subscribers remain registered after their owner is disposed. The subject keeps strong references and events continue after the observer lifecycle ends.
+
+      Use subscriptions that return cleanup or weak references where appropriate. Test disposal and repeated registration.
+  - q: Which behavior is suitable for a decorator?
+    concepts: [decorator-pattern, composition-over-inheritance]
+    difficulty: medium
+    priority: low
+    answer: |
+      A decorator fits optional behavior that wraps a shared interface, such as retry, tracing or caching. The wrapped implementation remains unaware of the wrapper.
+
+      It can become difficult to debug with many nested layers. Validate that each layer preserves the interface contract.
+  - q: Where should an adapter be placed around a payment provider?
+    concepts: [adapter-pattern, hexagonal-architecture]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Place it outside the application policy and translate the provider API into the application's payment port. The domain should not import provider models.
+
+      Preserve provider correlation IDs and map failures to explicit application types. Retries and idempotency belong near the adapter but remain part of policy.
+  - q: Why is Singleton harmful in a test suite?
+    concepts: [singleton-pattern, hexagonal-architecture]
+    difficulty: medium
+    priority: low
+    answer: |
+      Singleton state survives between tests and can order-dependent failures. One instance is not the same as safely shared configuration or dependency ownership.
+
+      Inject the shared object and control its lifetime. A singleton with immutable configuration is lower risk.
+  - q: Which invariant can a builder validate before construction?
+    concepts: [builder-pattern, aggregate]
+    difficulty: medium
+    priority: low
+    answer: |
+      A builder can require fields and reject invalid combinations before returning an immutable object. It is useful when many optional parts would create invalid constructor states.
+
+      Runtime domain invariants can remain in the aggregate. The builder should not duplicate every business rule.
+  - q: A term means "customer" to sales and billing differently. Which DDD concept applies?
+    concepts: [domain-driven-design, bounded-context]
+    difficulty: medium
+    priority: high
+    answer: |
+      The term belongs in separate bounded contexts with explicit meanings. Sales may model an account prospect and billing a payer or recipient.
+
+      Use context mapping and translation. A universal customer object becomes a coupling and semantic conflict.
+  - q: Which invariant belongs inside an aggregate?
+    concepts: [aggregate, domain-driven-design]
+    difficulty: hard
+    priority: high
+    answer: |
+      Place invariant state that must change atomically in one aggregate. A cart total and line quantity should not be accepted outside the aggregate operation.
+
+      Cross-aggregate consistency can be eventual. A large aggregate with unrelated changes is a concurrency and locking boundary.
+  - q: Where do database and web adapters belong in a hexagonal design?
+    concepts: [hexagonal-architecture, adapter-pattern]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Adapters depend on application ports. A web adapter translates requests into calls, and a database adapter implements persistence behavior.
+
+      Domain policy owns the port interface. It should not import framework or SQL types.
+  - q: 'Composition vs inheritance: which supports runtime behavior changes?'
+    concepts: [composition-over-inheritance, strategy-pattern]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Composition can replace a contained strategy or function at runtime without changing a class hierarchy. Inheritance is fixed to a subtype and can expose unintended base behavior.
+
+      Prefer inheritance only for a true substitutable is-a relationship with stable invariants.
+  - q: Is technical debt always bad?
+    concepts: [technical-debt, refactoring]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Debt can be an intentional trade-off to ship or learn, but it has future interest. A design shortcut is not debt if it has no measurable cost.
+
+      Track the owner, cost and likely change. Refactor when evidence exceeds the carrying cost.
+  - q: Refactor should change behavior. Can a test prove it?
+    concepts: [refactoring, technical-debt]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A refactor must preserve observable behavior, so characterization tests should cover the existing contract first. Tests cannot prove every behavior, but they catch likely moves.
+
+      Introduce the refactor in small commits and compare inputs, outputs and side effects.
+  - q: When is an ADR useful?
+    concepts: [adr, bounded-context]
+    difficulty: easy
+    priority: low
+    answer: |
+      An ADR is useful for a decision with competing options, long consequences or future reversibility. It records context, choice and trade-offs.
+
+      It should not duplicate code or every implementation detail. Status and supersession should remain current.
+  - q: Which twelve-factor principle reduces environment-specific deployment bugs?
+    concepts: [twelve-factor-app, hexagonal-architecture]
+    difficulty: medium
+    priority: low
+    answer: |
+      Config is externalized through environment or an injected configuration source. The process contains no environment-specific secret or path.
+
+      Adapters translate external services behind ports. Deployment should remain stateless apart from declared backing services.
+  - q: How would you split a model for separate sales and billing contexts?
+    concepts: [bounded-context, domain-driven-design]
+    difficulty: medium
+    priority: high
+    answer: |
+      Create separate models with shared identifiers and explicit translation. Sales may accept a lead; billing resolves a payer and invoice address.
+
+      Avoid a global customer model with fields for every system. Publish events or API contracts at the context boundary.
+  - q: A DDD aggregate contains 100 entities. What should be questioned?
+    concepts: [aggregate, coupling-cohesion]
+    difficulty: hard
+    priority: medium
+    answer: |
+      The invariant boundary may be too broad or the aggregate has no single transaction requiring all entities. Large aggregates increase lock and concurrency contention.
+
+      Split by independent invariants and use eventual consistency or domain events. Each operation should load and protect one small consistency unit.
+  - q: Hexagonal architecture is selected. Which code is not a domain port?
+    concepts: [hexagonal-architecture, strategy-pattern]
+    difficulty: medium
+    priority: low
+    answer: |
+      A web framework type or SQL row mapper is usually an adapter, not a domain port. A port expresses application needs such as save or payment authorization.
+
+      The implementation can change while policy remains stable. Framework exceptions should be translated at the boundary.
+  - q: Composition creates 10 wrapper objects. Which SOLID principle is misused?
+    concepts: [composition-over-inheritance, solid]
+    difficulty: medium
+    priority: low
+    answer: |
+      The design may violate simplicity rather than a SOLID principle directly. Interfaces and wrappers exist without an independent change or testable variation.
+
+      Remove unused abstraction and compose only stable behaviors. Complexity should pay a concrete maintenance cost.
+  - q: Which technical debt is best described as an incident multiplier?
+    concepts: [technical-debt, hexagonal-architecture]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Debt that hides dependency state or makes recovery impossible amplifies an outage, for example a shared mutable singleton or absent retry boundary.
+
+      A cosmetic naming issue has low incident cost. Prioritize debt by failure, change and recovery cost.
+  - q: A refactor adds a 30-class inheritance tree. What should be reconsidered?
+    concepts: [refactoring, composition-over-inheritance]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Deep inheritance may encode many combinations as subclasses and violate substitutable behavior. Composition can reduce the matrix to independent functions or strategies.
+
+      Refactor through behavior-preserving tests and a new interface, not a large type rename. Keep only a genuine is-a relation.
+  - q: Which DDD artifact maps terms between teams?
+    concepts: [domain-driven-design, bounded-context]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A context map and explicit translation are the artifacts. They show which context owns a term and how identifiers or facts cross boundaries.
+
+      Shared libraries can hide semantic differences. Translation should be visible in API or event models.
+  - q: Coupling is low but cohesion is poor. What happens?
+    concepts: [coupling-cohesion, solid]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A module can have few dependencies but still combine unrelated responsibilities. Changes remain slow because a single class owns many reasons to change.
+
+      Split around state and purpose. Low module coupling does not make one module conceptually coherent.
+  - q: Which is a safer observer subscription lifecycle?
+    concepts: [observer-pattern, refactoring]
+    difficulty: medium
+    priority: low
+    answer: |
+      A subscription should return an unsubscribe operation that is called on owner disposal. It should also avoid duplicate registration.
+
+      The subject should not keep a component alive indefinitely. Test teardown in mount and repeated lifecycle cycles.
+  - q: A factory has 20 construction branches. Where might policy belong?
+    concepts: [factory-pattern, strategy-pattern]
+    difficulty: medium
+    priority: medium
+    answer: |
+      If branches represent interchangeable behavior, move selection to a registry or strategy chosen from explicit configuration. Construction should remain responsible for dependencies.
+
+      A factory may still map a stable external type to an implementation. Hide neither domain policy nor runtime configuration.
+  - q: Which adapter detail should not cross a domain port?
+    concepts: [adapter-pattern, domain-driven-design]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Provider status codes, HTTP models and SDK exceptions should not become domain types. Translate them into application outcomes or domain errors.
+
+      The domain keeps the business meaning and stable operation. Transport details remain in the adapter.
+  - q: A Singleton owns a database pool. Is that necessarily wrong?
+    concepts: [singleton-pattern, hexagonal-architecture]
+    difficulty: medium
+    priority: low
+    answer: |
+      A process-wide pool can be a valid shared resource, but it should be injected and owned by an explicit lifecycle. A global singleton is only a risk if tests and shutdown cannot control it.
+
+      Hide no configuration or failover state. The pool can be one instance through composition rather than static access.
+  - q: What invariant makes an aggregate larger than necessary?
+    concepts: [aggregate, bounded-context]
+    difficulty: hard
+    priority: medium
+    answer: |
+      If two objects do not require atomic consistency, putting them in one aggregate is unnecessary. External state can remain eventual and be reconciled by an event or workflow.
+
+      Aggregate size follows invariant scope, not object familiarity. A full business document is not automatically one transaction.
+  - q: Which twelve-factor behavior improves deploy reproducibility?
+    concepts: [twelve-factor-app, refactoring]
+    difficulty: medium
+    priority: low
+    answer: |
+      Declare explicit dependencies and immutable build releases. Runtime config comes from environment or configuration, not source edits.
+
+      Reproducibility also needs one release artifact and repeatable migration behavior. A stateless process should not keep deployment state locally.
+  - q: Why is an ADR not only documentation of current code?
+    concepts: [adr, technical-debt]
+    difficulty: easy
+    priority: low
+    answer: |
+      An ADR explains the context and rejected options that code alone cannot reveal. It records constraints and consequences that may no longer be visible.
+
+      It can be superseded. The record should remain concise and accurate.
+  - q: What makes a refactoring safe without 100 percent test coverage?
+    concepts: [refactoring, technical-debt]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Use small steps, characterization tests around critical behavior and canary or staged deployment. Preserve public contracts and measure before and after.
+
+      Coverage is not proof. The refactor also needs runtime rollback and observable logs.
+  - q: Which cross-context model translation is safest?
+    concepts: [bounded-context, domain-driven-design]
+    difficulty: medium
+    priority: high
+    answer: |
+      Translate identifiers and facts through an explicit anti-corruption layer or published contract. Neither context adopts the other's whole model.
+
+      Map only fields needed for the operation. Preserve source IDs and version or event ordering.
+  - q: Composition can hide a missing design responsibility. How would you detect it?
+    concepts: [composition-over-inheritance, coupling-cohesion]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Trace a feature request and see which components decide the main invariant. If no one object owns state or policy, updates scatter across wrappers.
+
+      Add a named service or aggregate with explicit behavior. Small objects should compose a coherent responsibility.
+  - q: Which DDD boundary is too small for an order invariant?
+    concepts: [bounded-context, aggregate]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A line item or address without access to order state cannot enforce every order invariant. It can validate its own data but not the aggregate transaction.
+
+      The aggregate should expose operations that preserve total, state and quantity rules. Cross-service payment or shipping can remain outside.
+  - q: When should the Strategy interface include a context object?
+    concepts: [strategy-pattern, solid]
+    difficulty: medium
+    priority: low
+    answer: |
+      Include only inputs required for the algorithm and avoid passing the caller's mutable internals. A context object can carry all request state while keeping strategy stateless.
+
+      The interface should express business behavior. It should not expose framework or infrastructure APIs.
+  - q: How would you retire a deprecated technical debt abstraction?
+    concepts: [technical-debt, refactoring]
+    difficulty: medium
+    priority: medium

@@ -1,0 +1,596 @@
+fundamentals:
+  - big-o
+  - hash-table
+  - binary-search
+  - binary-search-tree
+  - graph-traversal
+  - dynamic-programming
+concepts:
+  big-o:
+    description: Big-O describes upper-growth behavior as input size grows, allowing algorithm choices to be compared without pretending constants or hardware are irrelevant.
+    status: solid
+    priority: high
+    doc: |
+      Big-O is an asymptotic upper bound. It describes how cost grows when n is large, while a constant, cache behavior or input distribution may determine real performance before the asymptotic region.
+
+      ## Analyze the resource
+
+      State whether the resource is time, auxiliary memory or a communication count. A nested loop over n items is O(n²), but an early termination or sparse input may change observed cost.
+
+      | Notation | Meaning | Example |
+      |---|---|---|
+      | O(f) | Upper bound | At most c f for large n |
+      | Ω(f) | Lower bound | At least c f for large n |
+      | Θ(f) | Tight bound | Both upper and lower |
+
+      ```text
+      for i in n:
+        for j in n:
+          work()  # O(n²)
+      ```
+
+      1. Count dominant operations.
+      2. Define n and input shape.
+      3. Separate setup and repeated cost.
+      4. Include recursion and stack memory.
+      5. Benchmark a representative workload.
+
+      - [ ] Best, average and worst cases are named.
+      - [ ] Memory is distinguished from time.
+      - [ ] Constants are not omitted as false precision.
+
+      > Asymptotic growth prevents a poor design from hiding until scale rises.
+  amortized-analysis:
+    description: Amortized analysis averages the cost of operations across a sequence, explaining why an occasionally expensive resize can give a constant typical cost.
+    status: learning
+    priority: medium
+  hash-table:
+    description: A hash table maps keys to buckets using a hash function, giving average constant lookup and insertion while collisions and resizing still determine worst cases.
+    status: solid
+    priority: high
+    doc: |
+      Hash tables combine a hash function, bucket array and collision policy. The hash identifies a likely bucket, while equality confirms the exact key.
+
+      ## Keep load bounded
+
+      As the load factor rises, collisions increase. Resize and rehash by a geometric factor, but the implementation must keep insertion and iteration behavior deterministic.
+
+      ```text
+      bucket = hash(key) mod table_size
+      if equality(bucket_key, key):
+        use value
+      ```
+
+      | Policy | Space | Lookup |
+      |---|---|---|
+      | Chaining | Linked entries | Linear in bucket |
+      | Open addressing | No per-entry link | Probes until empty |
+      | Robin hood | More logic | Better tail distance |
+
+      1. Validate hash and equality consistency.
+      2. Track load factor.
+      3. Rehash when a threshold is crossed.
+      4. Protect against adversarial key distribution.
+
+      - [ ] Keys are immutable or hashed consistently.
+      - [ ] Resizing is thread-safe.
+      - [ ] Iteration order is documented or avoided.
+
+      Hashing trades ordering and worst-case guarantees for average constant lookup.
+  linked-list:
+    description: A linked list stores nodes with pointers, enabling O(1) insertion at a known location but requiring linear traversal to find or index arbitrary elements.
+    status: solid
+    priority: medium
+  binary-search-tree:
+    description: A binary search tree orders keys by left and right subtrees, making search efficient in a balanced shape but degraded in an unbalanced chain.
+    status: solid
+    priority: high
+    doc: |
+      A BST has the invariant that every node in the left subtree is smaller and every node in the right subtree is greater, assuming duplicate policy is defined.
+
+      ## Search and balance
+
+      Search follows one child at each node. A balanced tree needs O(log n) visits, but inserting ascending keys makes a simple BST a chain and degrades search to O(n).
+
+      ```text
+      8
+      ├── 3
+      │   ├── 1
+      │   └── 6
+      └── 10
+          └── 14
+      ```
+
+      | Operation | Balanced | Chain |
+      |---|---|---|
+      | Search | O(log n) | O(n) |
+      | Insert | O(log n) | O(n) |
+      | Ordered walk | O(n) | O(n) |
+
+      1. Compare the key and node.
+      2. Move left or right.
+      3. Stop at a match or missing node.
+      4. Rebalance or validate height after changes.
+
+      - [ ] Duplicate keys have an explicit rule.
+      - [ ] Recursive depth is bounded.
+      - [ ] A production shape uses a balancing variant.
+
+      A BST can power ordered maps and ranges. Its shape invariant is more important than node count.
+  red-black-tree:
+    description: A red-black tree maintains balanced search height through node colors and rotations, bounding search, insertion and deletion at O(log n).
+    status: learning
+    priority: medium
+  heap:
+    description: A heap keeps a priority invariant across a nearly complete tree, enabling O(1) root access and O(log n) insertion or removal.
+    status: solid
+    priority: medium
+  trie:
+    description: A trie represents strings by character or edge nodes, allowing prefix lookup and ordered traversal at cost tied to key length rather than dataset size.
+    status: learning
+    priority: medium
+  graph-traversal:
+    description: Graph traversal visits reachable vertices, with DFS using recursion or a stack and BFS using a queue to find shortest unweighted paths.
+    status: solid
+    priority: high
+    doc: |
+      Traversal explores reachable graph vertices once or a bounded number of times. BFS and DFS differ in visit order and therefore in the properties they find.
+
+      ## BFS and DFS
+
+      BFS uses a FIFO queue and finds minimum edge count in an unweighted graph. DFS uses a stack or recursion and finds cycles, connected components or a finishing order.
+
+      ```text
+      visited = {source}
+      queue = [source]
+      while queue:
+        node = queue.pop(0)
+        for neighbor in adjacency[node]:
+          if neighbor not visited:
+            visited.add(neighbor)
+            queue.append(neighbor)
+      ```
+
+      | Visit | Queue or stack | Typical result |
+      |---|---|---|
+      | BFS | Queue | Shortest unweighted path |
+      | DFS | Stack | Cycle and finish order |
+
+      1. Decide directed or undirected.
+      2. Mark a source visited before enqueue.
+      3. Add valid neighbors.
+      4. Preserve a parent for reconstruction.
+      5. Avoid rescanning disconnected components.
+
+      - [ ] Vertex and edge counts are measured.
+      - [ ] Visited state handles cycles.
+      - [ ] Input adjacency is complete.
+
+      The graph representation affects memory and neighbor iteration more than the traversal skeleton.
+  dijkstra:
+    description: Dijkstra finds shortest weighted paths from a source in a graph with non-negative edge weights by repeatedly settling the nearest unprocessed node.
+    status: solid
+    priority: high
+  topological-sort:
+    description: A topological sort orders directed acyclic graph vertices so every edge from u to v places u before v, exposing dependency and build order.
+    status: solid
+    priority: medium
+  dynamic-programming:
+    description: Dynamic programming combines overlapping subproblem solutions through memoization or tables, turning repeated recurrence work into reusable state.
+    status: solid
+    priority: high
+    doc: |
+      Dynamic programming solves a recurrence by storing the result of each state. It is appropriate when subproblems overlap and future decisions depend on explicit state.
+
+      ## Choose top-down or bottom-up
+
+      Memoization computes only reachable states and preserves recurrence structure. Bottom-up computes all states in dependency order and often uses less recursion and memory.
+
+      ```text
+      dp[0] = base
+      for i in 1..n:
+        dp[i] = combine(dp[i-1], cost[i])
+      ```
+
+      | Consideration | Memoization | Table |
+      |---|---|---|
+      | Reachability | Lazy | All states |
+      | Stack | Recursive | Iterative |
+      | Memory | Sparse possible | Dense table |
+
+      1. Define state and result.
+      2. Write the recurrence.
+      3. Identify base cases.
+      4. Choose evaluation order.
+      5. Reconstruct the choice if needed.
+
+      - [ ] State count is bounded.
+      - [ ] Transitions have no cycle.
+      - [ ] Memory can be reduced after result.
+
+      A recurrence without overlapping subproblems is usually divide-and-conquer, not dynamic programming.
+  binary-search:
+    description: Binary search halves a sorted or monotonic search space each step and requires O(log n) time when the ordering and midpoint index are valid.
+    status: solid
+    priority: high
+    doc: |
+      Binary search relies on a predicate that is false before a boundary and true after it, or on an ordered array. Each midpoint discards a half that cannot contain the answer.
+
+      ## Define the boundary
+
+      First or last occurrence is different from exact search. The loop should make the low and high positions converge without integer overflow.
+
+      ```text
+      low = 0
+      high = n
+      while low < high:
+        mid = low + (high - low) // 2
+        if predicate(mid): high = mid
+        else: low = mid + 1
+      ```
+
+      | Search | Update |
+      |---|---|
+      | Exact | Equal or left/right |
+      | First true | high = mid |
+      | Last false | low = mid + 1 |
+
+      1. Define monotonic condition.
+      2. Set inclusive or exclusive bounds.
+      3. Avoid overflow in midpoint.
+      4. Verify boundaries at n and 0.
+
+      - [ ] Data is sorted or predicate monotonic.
+      - [ ] Duplicates have an explicit result.
+      - [ ] Midpoint moves in every loop.
+
+      Binary search is efficient only if access to the midpoint is cheap and the invariant is preserved.
+  two-pointers:
+    description: Two-pointers moves two indices through sorted or partitioned data to find pairs or bounds without a nested scan.
+    status: learning
+    priority: medium
+  sliding-window-technique:
+    description: Sliding-window technique maintains a moving interval and updates aggregate state incrementally for subarray or substring queries.
+    status: learning
+    priority: medium
+  union-find:
+    description: Union-find tracks disjoint sets with efficient find and union operations, using path compression and rank or size to stay nearly constant.
+    status: learning
+    priority: low
+  skip-list:
+    description: A skip list adds probabilistic express lanes above linked nodes, allowing expected O(log n) search and insertion without balanced tree rotations.
+    status: needs-review
+    priority: low
+  quick-sort:
+    description: Quick sort partitions around a pivot and recursively sorts partitions, giving average O(n log n) work and O(log n) stack depth in balanced implementations.
+    status: learning
+    priority: medium
+  merge-sort:
+    description: Merge sort divides an array and merges ordered halves, guaranteeing O(n log n) time while requiring extra output or linked-space trade-offs.
+    status: solid
+    priority: medium
+  backtracking:
+    description: Backtracking explores a solution state incrementally and reverses choices after invalid or complete branches, pruning an exponential search space.
+    status: learning
+    priority: medium
+  greedy-algorithm:
+    description: A greedy algorithm makes the locally optimal choice at each step and is correct only when an exchange or optimal-substructure proof establishes it.
+    status: learning
+    priority: medium
+questions:
+  - q: Why does average O(1) hash lookup not make every lookup constant?
+    concepts: [hash-table, big-o]
+    difficulty: medium
+    priority: high
+    answer: |
+      A poor distribution or adversarial keys can place many entries in one bucket. Collision handling then grows toward the bucket size, and resizing may temporarily cost more.
+
+      Use a well-distributed seed or cryptographic hash where input is untrusted. Load factor, bucket list and worst-case requirements determine the real guarantee.
+  - q: Linked-list insertion is O(1). Why might array insertion be faster in practice?
+    concepts: [linked-list, amortized-analysis]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Array elements use contiguous memory and cache lines, while linked nodes add pointer work and scattered allocation. A single known list node insertion is fast only after traversal is excluded.
+
+      An array insertion at the front or middle also moves elements. Benchmarks should include locality and the list operation position.
+  - q: Which invariant makes binary search a lower-cost choice than linear search?
+    concepts: [binary-search, binary-search-tree]
+    difficulty: easy
+    priority: high
+    answer: |
+      Binary search requires a sorted or monotonic predicate. Every midpoint halves the interval with an answer left or right.
+
+      The invariant is that all candidates outside one boundary remain outside. A valid midpoint and updated boundaries prevent skipping a result.
+  - q: A BST degrades to a chain. Which structure prevents that shape?
+    concepts: [binary-search-tree, red-black-tree]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A red-black tree adds balancing rules and rotations, keeping search height logarithmic despite insertion order. AVL, B-trees and treaps also enforce balancing in different ways.
+
+      The structure adds constant to moderate rotation and implementation cost. Search height is protected rather than left to key order.
+  - q: Which heap operation has O(1) and which has O(log n)?
+    concepts: [heap, big-o]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A binary heap exposes the minimum or maximum root in O(1). Inserting or removing the root requires bubbling along a level and is O(log n).
+
+      Heapify and build operations need separate analysis. Heap sort can use one structure to sort in place.
+  - q: Why might a trie use more memory than a hash table?
+    concepts: [trie, hash-table]
+    difficulty: medium
+    priority: low
+    answer: |
+      A trie creates nodes or edges for prefixes, potentially using a node for every prefix and character. Shared prefixes save space, but short unique keys can multiply nodes.
+
+      Arrays or compressed representation can reduce edges. Hash lookup is simpler for exact keys but less useful for prefix traversal.
+  - q: How would BFS find the shortest path in an unweighted graph?
+    concepts: [graph-traversal, big-o]
+    difficulty: easy
+    priority: high
+    answer: |
+      Start at the source, visit neighbors one level at a time and stop at the target. BFS stores a visited set and parent for each node.
+
+      Each vertex and edge is examined once, so time is O(V + E). The queue order gives shortest edge count.
+  - q: Why does Dijkstra fail with negative edges?
+    concepts: [dijkstra, graph-traversal]
+    difficulty: medium
+    priority: high
+    answer: |
+      Dijkstra marks a node settled when its shortest known distance is used. A later negative edge could lower that distance after the node was removed from the queue.
+
+      Use Bellman-Ford or another negative-edge algorithm. Detect negative cycles before reporting a finite shortest path.
+  - q: A build graph has a cycle. What does a topological sort return?
+    concepts: [topological-sort, graph-traversal]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A DAG has a topological order, but a directed cycle has no order satisfying every edge. The algorithm should detect the remaining in-degree nodes and report a cycle.
+
+      Breaking the cycle requires changing a dependency or representing a separate build phase.
+  - q: How does dynamic programming differ from divide and conquer?
+    concepts: [dynamic-programming, amortized-analysis]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Divide and conquer splits a problem into independent subproblems. Dynamic programming reuses solutions for overlapping subproblems through memoization or a table.
+
+      A recurrence should expose subproblem order and state. Bottom-up table filling can avoid recursion stack cost.
+  - q: Which space is needed for a memoized Fibonacci implementation?
+    concepts: [dynamic-programming, amortized-analysis]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A memo table stores one result per needed Fibonacci index, giving O(n) memory. An iterative bottom-up implementation stores only the two previous values.
+
+      Divide and conquer recursion alone repeats subproblems. Memoization changes its exponential count to linear.
+  - q: How many pointers does a two-pointer pair finder need?
+    concepts: [two-pointers, binary-search]
+    difficulty: easy
+    priority: low
+    answer: |
+      Typically one pointer starts left and one starts right. It compares the sum and moves left on values that are too small or right on values that are too large.
+
+      The sorted invariant makes a pair decision without a nested scan.
+  - q: A substring problem has repeated sums. Which algorithmic pattern helps?
+    concepts: [sliding-window-technique, two-pointers]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Maintain left and right boundaries and an aggregate for the current window. Extend right for new characters or elements, then contract left until the constraint holds.
+
+      Update the aggregate only for entering and leaving items. Store the result at each valid window.
+  - q: Union-find detects a cycle in a graph. Why might the edge list be enough?
+    concepts: [union-find, graph-traversal]
+    difficulty: medium
+    priority: low
+    answer: |
+      Before unioning an edge, find both endpoints. If they are already in the same set, the edge closes a cycle.
+
+      Path compression and rank keep repeated finds fast. The same structure also supports connected components.
+  - q: Why is a skip list probabilistic?
+    concepts: [skip-list, linked-list]
+    difficulty: medium
+    priority: low
+    answer: |
+      Express lanes are created with random promotion probabilities. Search height and work are therefore expected bounds rather than a deterministic balanced invariant.
+
+      The random distribution controls whether an inserted node becomes a tall lane. A bad seed or implementation can regress behavior.
+  - q: Quick sort has worst O(n²). Which pivot strategy reduces the risk?
+    concepts: [quick-sort, merge-sort]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Random or median-of-three pivot selection makes already sorted input much less likely to create unbalanced partitions. Still, adversarial or repeatedly equal keys need equal-key handling.
+
+      Merge sort provides guaranteed O(n log n) time at an extra memory or stable-record cost.
+  - q: Merge sort is stable. Why can that property matter?
+    concepts: [merge-sort, heap]
+    difficulty: medium
+    priority: low
+    answer: |
+      Stable sorting preserves the original relative order for equal keys. This lets multiple sort passes or secondary fields retain earlier order.
+
+      A heap sort is usually not stable. The merge implementation must choose equal elements from the left or right deliberately.
+  - q: When does backtracking avoid an exponential branch early?
+    concepts: [backtracking, dynamic-programming]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A branch is pruned when a partial state violates a constraint or cannot reach a better known solution. Memoization can also stop repeated identical states.
+
+      The correctness check must precede the expensive search. Pruning is safe only if no valid solution is removed.
+  - q: Why is a locally cheapest greedy edge sometimes wrong?
+    concepts: [greedy-algorithm, dynamic-programming]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Local choice can consume capacity needed by a more valuable later choice. Coin and scheduling problems differ in whether an exchange proof holds.
+
+      Dynamic programming is needed when choices overlap and future constraints depend on prior state.
+  - q: Which complexity is better, O(n) or O(n log n), for one million records?
+    concepts: [big-o, merge-sort]
+    difficulty: easy
+    priority: medium
+    answer: |
+      O(n) usually grows less than O(n log n), but asymptotic order does not replace measured work. A cache-friendly linear pass can beat a more complex sort for that input.
+
+      The input distribution and memory model still determine practical throughput.
+  - q: Array dynamic resizing has occasional O(n) insertion. Why O(1) amortized?
+    concepts: [amortized-analysis, amortized-analysis]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Capacity grows geometrically, so each element is copied only a logarithmic number of times across many expansions. Summing insertions gives linear total work.
+
+      Amortized cost does not bound a single resize. Real-time systems may prefer reserved capacity or linked structures.
+  - q: Which traversal finds a shortest path with unit edges and no weights?
+    concepts: [graph-traversal, dijkstra]
+    difficulty: easy
+    priority: medium
+    answer: |
+      BFS processes vertices by edge count and finds the shortest unweighted path. Dijkstra also works but unnecessary priority-queue overhead may make it slower.
+
+      Store parent pointers for path reconstruction.
+  - q: Why might Dijkstra revisit a node after a decrease-key operation?
+    concepts: [dijkstra, heap]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Multiple edges can discover the node before it is settled. The heap entry for an older distance must be superseded or skipped.
+
+      A decrease-key or stale-entry check keeps the settled invariant. Negative weights invalidate the approach.
+  - q: How would topological sorting schedule tasks with a shared resource?
+    concepts: [topological-sort, greedy-algorithm]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Dependencies determine the partial order, while a priority queue can choose among currently ready tasks. Resource limits add scheduling state beyond the graph.
+
+      A cycle indicates conflicting dependencies. A resource tie can use a deterministic priority.
+  - q: When should memoization replace a bottom-up table?
+    concepts: [dynamic-programming, binary-search]
+    difficulty: medium
+    priority: low
+    answer: |
+      Memoization computes only subproblems reached from the current input and can add less memory than all states. Bottom-up can improve cache and avoid recursion overhead.
+
+      Choose based on reachable state and stack limits. Both need a recurrence with no circular dependency.
+  - q: Binary search can run on a rotated array. What changes?
+    concepts: [binary-search, binary-search-tree]
+    difficulty: hard
+    priority: medium
+    answer: |
+      One half remains sorted while the other contains the rotation. Determine which half is ordered and discard it only if the target cannot belong.
+
+      Duplicate values can require extra linear checks. A plain rotated-array condition is not a regular sorted binary search.
+  - q: How does a sliding window answer maximum sum under a fixed length?
+    concepts: [sliding-window-technique, two-pointers]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Compute the first window sum, then add an entering element and subtract a leaving one. Track the maximum without rebuilding every subarray.
+
+      Positive or negative values do not change the window movement. Empty input needs a separate result.
+  - q: Union-find is too slow for dynamic edge deletions. Why?
+    concepts: [union-find, graph-traversal]
+    difficulty: medium
+    priority: low
+    answer: |
+      Union-find supports merge and find efficiently but does not preserve a component after arbitrary edge removal. Splitting a set requires rebuild or a different structure.
+
+      Offline deletion can process time backward. A dynamic graph may use spanning trees or link-cut structures.
+  - q: Skip-list search is expected O(log n). What can vary?
+    concepts: [skip-list, red-black-tree]
+    difficulty: medium
+    priority: low
+    answer: |
+      Random level promotion determines express lanes. A poor random sequence or adversarial implementation can make search slower or less predictable.
+
+      A red-black tree gives deterministic height. The skip-list trade-off is simpler implementation and probabilistic balance.
+  - q: Which sorting algorithm minimizes worst-case comparisons?
+    concepts: [merge-sort, quick-sort]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Comparison sorting has a lower-bound depth of O(n log n). Merge sort guarantees that bound, while quick sort can degrade to O(n²) with poor pivots.
+
+      Heap sort is another guarantee. Comparison count is only one cost.
+  - q: Backtracking should include a lower bound for a minimum problem. Why?
+    concepts: [backtracking, greedy-algorithm]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A branch can be pruned when no completion can improve the best-known result. The bound must be admissible, so it never underestimates or overestimates in the wrong direction.
+
+      Greedy choices need separate proof. Without a safe bound, branch and bound returns an incomplete answer.
+  - q: Greedy interval scheduling chooses earliest finish. What proof supports it?
+    concepts: [greedy-algorithm, two-pointers]
+    difficulty: medium
+    priority: medium
+    answer: |
+      In interval scheduling, an interval with earliest finish leaves at least as much room for later intervals as an alternative starting then. Any optimal set can be exchanged to include it.
+
+      The proof is not a runtime claim. Weighted intervals need a different dynamic algorithm.
+  - q: What is the best way to report O(n) plus O(n log n)?
+    concepts: [big-o, merge-sort]
+    difficulty: easy
+    priority: medium
+    answer: |
+      O(n + n log n) simplifies to O(n log n) because the sorting term dominates for asymptotically large n. The linear cost remains a real constant factor.
+
+      Report memory and input shape separately. Big-O should not hide an allocation or communication cost.
+  - q: Which data structure gives expected O(1) membership and no iteration order?
+    concepts: [hash-table, trie]
+    difficulty: easy
+    priority: low
+    answer: |
+      A hash table gives average constant membership and insertion. It generally has no meaningful key order unless a separate structure or ordering mechanism is used.
+
+      A trie can iterate prefixes. Worst-case hash behavior depends on collision and adversarial key design.
+  - q: How does a trie support prefix search efficiently?
+    concepts: [trie, binary-search]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Traverse characters from the prefix root. The remaining subtree contains all strings with that prefix, so an additional traversal can collect matches.
+
+      Search cost is tied to prefix length and matching results, not the total dictionary size.
+  - q: Why is merge sort preferable to insertion sort for a large array?
+    concepts: [merge-sort, amortized-analysis]
+    difficulty: medium
+    priority: low
+    answer: |
+      Merge sort guarantees O(n log n), while insertion sort is O(n²) in the worst and average cases. Insertion sort can be faster for small or nearly sorted arrays.
+
+      Hybrid sort implementations use insertion for small partitions. Stability and memory remain separate choices.
+  - q: Can a greedy algorithm solve a 0/1 knapsack optimally?
+    concepts: [greedy-algorithm, dynamic-programming]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A simple highest ratio or highest value greedy is not always optimal. Taking an item changes which later combinations remain feasible.
+
+      Dynamic programming or branch and bound can optimize it. A fractional knapsack does admit a value-density greedy proof.
+  - q: Which algorithmic invariant identifies a topological order after DFS?
+    concepts: [topological-sort, graph-traversal]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Every vertex is finished after all descendants reachable from it. Reversing finish order places each edge from u to v before v.
+
+      A back edge indicates a cycle. The direction of DFS edges is not enough by itself.
+  - q: What is the cost of resizing a hash table by doubling capacity?
+    concepts: [amortized-analysis, hash-table]
+    difficulty: medium
+    priority: medium
+    answer: |
+      An individual resize copies every existing bucket and is O(n). Geometric capacity growth makes total copying linear across a sequence of insertions.
+
+      This gives O(1) amortized insertion, not a guarantee for one operation. Rehashing also repositions existing keys.
+  - q: Which graph edge condition is required for BFS shortest paths?
+    concepts: [graph-traversal, dijkstra]
+    difficulty: easy
+    priority: low

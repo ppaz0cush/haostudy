@@ -1,0 +1,607 @@
+fundamentals:
+  - authentication
+  - authorization
+  - oauth2
+  - jwt
+  - password-hashing
+  - owasp-top-10
+concepts:
+  authentication:
+    description: Authentication proves a subject is who or what it claims, producing an identity context that authorization can evaluate.
+    status: solid
+    priority: high
+    doc: |
+      Authentication answers identity; it does not decide access. A password, passkey, certificate or federation assertion may establish the identity, but every protected action still needs a policy decision.
+
+      ## Establish a session safely
+
+      Verify credentials, apply account controls and issue a short-lived, server-bound session or signed token. Reauthentication is appropriate for password change, transfer or privilege elevation.
+
+      ```text
+      credential -> authenticator -> verified subject
+                                      -> session or assertion
+                                      -> authorization
+      ```
+
+      | Factor | What it proves | Failure mode |
+      |---|---|---|
+      | Password | A known secret | Replay or phishing |
+      | Hardware key | Possession and origin | Loss or browser support |
+      | Certificate | Private-key control | Revocation and rotation |
+      | Federation | External identity proof | Token or issuer confusion |
+
+      1. Validate issuer, audience and lifetime.
+      2. Bind sessions to rotation and revocation.
+      3. Add MFA for sensitive identity changes.
+      4. Log authentication result, not credentials.
+      5. Use one identity context across services.
+
+      - [ ] Passwords are never logged.
+      - [ ] Failed attempts are rate limited.
+      - [ ] Session invalidation is tested.
+
+      > Authentication evidence is valuable only while its lifetime and scope remain enforced.
+  authorization:
+    description: Authorization decides whether an authenticated subject may perform an action on a resource based on policy, scope and context.
+    status: solid
+    priority: high
+    doc: |
+      Authorization evaluates identity, action and resource. It should not depend on a user-controlled role string or a UI route being hidden.
+
+      ## Keep policy close to the resource
+
+      A policy receives verified subject attributes and resource attributes, then returns allow or deny. Tenant, owner and lifecycle state are common resource attributes.
+
+      ```text
+      verified subject -> policy
+      action + resource -> policy
+      policy -> allow or deny
+      ```
+
+      | Model | Good fit | Weak point |
+      |---|---|---|
+      | RBAC | Stable job roles | Object ownership |
+      | ABAC | Attributes and context | Complex policy |
+      | ReBAC | Relationships | Graph consistency |
+
+      1. Authenticate the subject.
+      2. Resolve the resource by server ID.
+      3. Evaluate role and ownership.
+      4. Deny if attributes disagree.
+      5. Audit sensitive decisions.
+
+      - [ ] Checks run for direct and API access.
+      - [ ] Tenant scope is part of database queries.
+      - [ ] Policy failures are closed.
+
+      UI authorization improves experience, but the server remains the enforcement boundary.
+  oauth2:
+    description: OAuth 2.0 delegates scoped access to a resource by authorization grant without giving the client the resource owner's password.
+    status: solid
+    priority: high
+    doc: |
+      OAuth 2.0 separates the resource owner, authorization server, client and resource server. A client requests scopes and receives an authorization grant or code that can be exchanged for a token.
+
+      ## Choose a flow
+
+      Authorization Code with PKCE is appropriate for public clients. A confidential web application may use the same flow with server-side client authentication. A client credential grant is for service-to-service access, not a user's identity.
+
+      | Token | Audience | Validation |
+      |---|---|---|
+      | Access token | Resource API | Signature, issuer, audience, expiry |
+      | Refresh token | Authorization server | Rotation and grant revocation |
+      | ID token | Client | Identity claims and nonce |
+
+      1. Validate exact redirect URIs.
+      2. Bind state and PKCE verifier.
+      3. Request the smallest scopes.
+      4. Validate access-token audience.
+      5. Revoke grants and refresh families.
+
+      - [ ] Tokens are never in logs.
+      - [ ] A scope is not a resource-owner authorization.
+      - [ ] Consent is recorded and revisable.
+
+      > OAuth delegates authority; it does not define every permission inside the resource API.
+  openid-connect:
+    description: OpenID Connect adds an identity layer on OAuth 2.0, defining ID tokens and standard discovery and claims about the authenticated user.
+    status: solid
+    priority: medium
+  jwt:
+    description: A JWT is a compact signed claims container that can carry identity or access data, but still needs issuer, audience and revocation policy.
+    status: solid
+    priority: high
+    doc: |
+      A JWT carries header, payload and signature in a compact string. The signature proves that a trusted key signed the claims; it does not make claims from an untrusted issuer true.
+
+      ## Validate before use
+
+      Check the exact issuer, audience, expiry and allowed algorithms. Reject weak, mixed or unsigned variants. Retrieve keys through issuer metadata and cache with a bounded rotation window.
+
+      ```text
+      header = {alg, kid}
+      payload = {iss, sub, aud, exp, scope}
+      signature = sign(header.payload)
+      ```
+
+      1. Verify signature and key ID.
+      2. Check issuer and audience.
+      3. Reject expired or not-yet-valid tokens.
+      4. Evaluate scopes and resource policy.
+      5. Apply revocation for sensitive grants.
+
+      | Choice | Benefit | Cost |
+      |---|---|---|
+      | Short access token | Small exposure | Frequent refresh |
+      | Long token | Fewer calls | Hard revocation |
+      | Server session | Immediate revoke | Stateful lookup |
+
+      - [ ] Tokens are not placed in URLs.
+      - [ ] Sensitive claims stay minimal.
+      - [ ] Logout revokes refresh state.
+
+      A JWT is a bearer credential or assertion format. It is not a password, database or authorization engine.
+  session-vs-token:
+    description: Server sessions use revocable state to map a cookie to a subject, while token systems move claims to the client and need explicit trust and expiry controls.
+    status: learning
+    priority: medium
+  rbac:
+    description: RBAC assigns permissions to roles and users to roles, simplifying policy but becoming brittle when resources need owner or tenant-specific rules.
+    status: solid
+    priority: medium
+  password-hashing:
+    description: Password hashing stores a salted adaptive digest rather than reversible text, increasing guessing cost and limiting damage after a breach.
+    status: solid
+    priority: high
+    doc: |
+      Password verification needs a slow, salted KDF. The goal is to make one guess expensive and to ensure the same password for two users has different stored data.
+
+      ## Configure adaptively
+
+      Argon2, scrypt or bcrypt are reasonable choices. Tune memory and time to a measured login and server budget, then store algorithm parameters beside the salt and digest.
+
+      ```text
+      salt = random 16 or more bytes
+      digest = KDF(password, salt, memory, iterations)
+      record = algorithm + parameters + salt + digest
+      ```
+
+      1. Generate a unique salt.
+      2. Store no plaintext password.
+      3. Measure login and DoS cost.
+      4. Rehash after a cost parameter increase.
+      5. Rotate recovery and breach-response paths.
+
+      | Record field | Purpose |
+      |---|---|
+      | Algorithm | Future verification |
+      | Cost | Rate of guessing work |
+      | Salt | Prevent rainbow-table reuse |
+      | Digest | Compare constant time |
+
+      - [ ] Comparison runs in constant time.
+      - [ ] Reset tokens are separate and short-lived.
+      - [ ] Breach imports are reviewed.
+
+      Password hashing limits offline guessing; MFA, rate limits and credential screening limit common live attacks.
+  csrf:
+    description: CSRF makes a browser send a valid request using ambient credentials, so cookie-authenticated state changes need origin checks or anti-CSRF tokens.
+    status: solid
+    priority: high
+    doc: |
+      CSRF relies on the browser attaching a valid cookie to a cross-site request. A server that checks only the cookie can accept an action the user did not intend.
+
+      ## Defend state changes
+
+      Require an unpredictable anti-CSRF value for cookie-authenticated forms or verify Origin and Fetch Metadata for browser writes. Use SameSite cookies as one layer, not the only control.
+
+      ```text
+      session cookie + expected hidden token
+      -> state-changing request
+      -> token and origin validation
+      -> apply action
+      ```
+
+      1. Mark session cookies Secure and HttpOnly.
+      2. Set a strict SameSite policy where compatible.
+      3. Validate anti-CSRF or origin for writes.
+      4. Confirm logout and account-change flows.
+      5. Test cross-site fetch and form submissions.
+
+      | Control | Protects against | Limitation |
+      |---|---|---|
+      | Anti-CSRF token | Hidden cross-site writes | Template integration |
+      | SameSite | Third-party cookie attachment | Browser compatibility |
+      | Origin check | Untrusted browser origin | Header trust at proxies |
+
+      - [ ] GET never changes state.
+      - [ ] Token is bound to the session.
+      - [ ] JSON APIs reject missing browser context.
+
+      Bearer access tokens stored outside cookies avoid ambient CSRF, but JavaScript storage and XSS exposure create a different threat model.
+  xss:
+    description: XSS executes attacker content in another origin context and is prevented by output encoding, context-safe templating and restrictive browser policies.
+    status: solid
+    priority: high
+    doc: |
+      XSS occurs when application output is interpreted as executable markup or script. Stored XSS survives in a database, reflected XSS arrives through a request and DOM XSS is introduced by client code.
+
+      ## Escape in the right context
+
+      HTML text, HTML attributes, JavaScript strings and URLs use different encoders. Escaping an object for HTML does not protect it in `href` or script context.
+
+      ```text
+      untrusted input
+      -> context-aware encoder or sanitizer
+      -> browser text or approved markup
+      -> restrictive CSP
+      ```
+
+      | Context | Safeguard |
+      |---|---|
+      | Text node | HTML text encoding |
+      | Attribute | Attribute encoding and URL validation |
+      | Rich HTML | Maintained allowlist sanitizer |
+      | Script | No data interpolation in executable source |
+
+      1. Treat every input as untrusted.
+      2. Use framework context escaping.
+      3. Sanitize rich markup, not plain text.
+      4. Add nonce or hash CSP.
+      5. Test user names, filenames and redirect fields.
+
+      - [ ] Inline event handlers are absent.
+      - [ ] Dangerous protocols are rejected.
+      - [ ] Trusted script sources are limited.
+
+      CSP reduces impact but cannot repair unsafe rendering. The application must encode or sanitize the sink first.
+  sql-injection:
+    description: SQL injection confuses attacker text with SQL syntax, but parameterized statements and least-privilege database identities remove that boundary.
+    status: solid
+    priority: high
+  cors:
+    description: CORS controls browser cross-origin JavaScript reads and writes, while server-side authentication and authorization remain the source of security.
+    status: learning
+    priority: medium
+  encryption-types:
+    description: Encryption protects confidentiality or integrity through algorithms, keys and modes, and the correct choice depends on data state and threat model.
+    status: learning
+    priority: medium
+  secrets-management:
+    description: Secrets management supplies, rotates and audits credentials so applications do not embed reusable passwords or keys in source or images.
+    status: solid
+    priority: high
+  owasp-top-10:
+    description: OWASP Top 10 is a recurring list of common application risks that should guide threat review, testing and secure coding baselines.
+    status: solid
+    priority: high
+    doc: |
+      OWASP Top 10 helps teams review common risk categories, but it is a baseline rather than a complete threat model. Inspect the application data, identities and trust boundaries.
+
+      ## Map findings to controls
+
+      Broken access control needs object and tenant checks. Cryptographic failures need key and transport review. Injection needs parameterized inputs and least privilege. SSRF needs egress and destination controls.
+
+      | Category | Review question | Typical evidence |
+      |---|---|---|
+      | Access control | Can one subject see another object? | Authorization tests |
+      | Cryptography | Which data and key are exposed? | Key inventory and cipher review |
+      | Injection | Is input data or SQL structure? | Parameterization tests |
+      | Design | What failure or abuse is trusted? | Threat model |
+
+      1. Draw trust boundaries.
+      2. Identify valuable data and identities.
+      3. Map abuse paths to test cases.
+      4. Add unit and integration coverage.
+      5. Track the owner for each risk.
+
+      - [ ] Tests include denied and cross-tenant cases.
+      - [ ] Dependencies have a patch owner.
+      - [ ] Logging avoids secrets.
+
+      A complete Top 10 checklist does not replace architecture-specific threat review.
+  ssrf:
+    description: SSRF makes an application fetch an attacker-selected network target, potentially reaching internal services or cloud metadata.
+    status: learning
+    priority: medium
+  mtls:
+    description: Mutual TLS requires client and server certificates, authenticating both endpoints and protecting service-to-service traffic.
+    status: learning
+    priority: medium
+  pkce:
+    description: PKCE binds an OAuth authorization code to a client-generated verifier, preventing an intercepted code from being exchanged by an unauthorized app.
+    status: learning
+    priority: medium
+questions:
+  - q: A JWT is signed. Why does the API still need issuer and audience validation?
+    concepts: [jwt, authentication]
+    difficulty: medium
+    priority: high
+    answer: |
+      Signature verification proves the token was produced by a key, but not that it was issued for this API. The issuer identifies the authority and the audience identifies the intended service.
+
+      The API must enforce exact lifetime, algorithm policy and key rotation. An otherwise valid token for another service should not authenticate here.
+  - q: What can OAuth do that OpenID Connect adds beyond it?
+    concepts: [oauth2, openid-connect]
+    difficulty: easy
+    priority: medium
+    answer: |
+      OAuth 2.0 delegates scoped resource access. OpenID Connect adds authentication semantics, an identity token and standard claims for who signed in.
+
+      An OAuth access token is not automatically proof of user identity. The application must use OIDC discovery and validate ID token issuer and audience.
+  - q: When is RBAC insufficient for an authorization decision?
+    concepts: [rbac, authorization]
+    difficulty: medium
+    priority: medium
+    answer: |
+      RBAC cannot express an owner, tenant, state or row condition without extra roles or policy. A document reader role may still need to prevent access outside its tenant.
+
+      Combine role with resource attributes and context. Central policy can reduce duplication, but the service remains responsible for checking the final resource.
+  - q: Which password storage algorithm is unacceptable in a modern service?
+    concepts: [password-hashing, authentication]
+    difficulty: easy
+    priority: high
+    answer: |
+      Plain text, unsalted fast hashes and reversible encryption should not store passwords. A salt alone is insufficient for a rapidly computed digest.
+
+      Use an adaptive password KDF such as Argon2, scrypt or bcrypt with a tuned cost and a unique salt. Verify migration and rehash on a successful login.
+  - q: How would you stop a CSRF attack on a cookie-authenticated form?
+    concepts: [csrf, session-vs-token]
+    difficulty: medium
+    priority: high
+    answer: |
+      Require an anti-CSRF token that is not sent as an ambient cookie, or enforce a strict origin and fetch metadata policy. The state-changing endpoint must reject a request whose context is not allowed.
+
+      SameSite cookies help but do not replace server validation in every browser scenario. A bearer token stored safely can remove ambient credential replay.
+  - q: A template escapes HTML but XSS is still possible in an attribute. Why?
+    concepts: [xss, cors]
+    difficulty: medium
+    priority: medium
+    answer: |
+      HTML escaping depends on output context. Attribute, URL, JavaScript and CSS contexts have different quote and encoding rules.
+
+      Use a context-aware template, sanitize rich HTML with a maintained allowlist and apply a restrictive Content Security Policy. CSP is defense in depth, not a replacement for safe output.
+  - q: Which fix prevents SQL injection better than validating quotes?
+    concepts: [sql-injection, authorization]
+    difficulty: easy
+    priority: high
+    answer: |
+      Parameterized statements separate SQL structure from values. The database driver binds attacker text as data instead of SQL syntax.
+
+      Avoid dynamic identifiers or allowlist them. Least database privilege limits the effect if another input sink remains vulnerable.
+  - q: CORS allows a domain. Can it read a private API response?
+    concepts: [cors, authorization]
+    difficulty: medium
+    priority: medium
+    answer: |
+      CORS only controls browser access to a response. It does not grant or validate an authenticated user or tenant.
+
+      The API must authenticate and authorize the caller independently. An allowed origin is not a substitute for server-side access checks.
+  - q: Encrypting a database column is not enough. What else is needed?
+    concepts: [encryption-types, secrets-management]
+    difficulty: medium
+    priority: high
+    answer: |
+      Choose whether protection is at rest or in use, define key ownership and rotation and restrict who can decrypt. The application also needs secure backup and log handling.
+
+      Encryption can protect confidentiality while a weak key or output path leaks plaintext. Integrity and authentication require an authenticated mode.
+  - q: A secret is in environment variables. When is that still risky?
+    concepts: [secrets-management, mtls]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Environment variables can be exposed by process inspection, logs or a compromised runtime. They are better than source control but do not rotate or revoke automatically.
+
+      Fetch short-lived credentials from a secret manager or workload identity. Log secret access and limit runtime read scope.
+  - q: Which OWASP risk covers two internal services trusted by a proxy?
+    concepts: [owasp-top-10, ssrf]
+    difficulty: hard
+    priority: medium
+    answer: |
+      SSRF or broken access control may apply when the proxy turns user input into a network destination or trusts an internal identity header. The proxy's network position does not make the request safe.
+
+      Allowlist destination protocols and hosts, and authenticate service calls. Disallow private or link-local ranges unless a reviewed feature requires them.
+  - q: How would you protect cloud metadata from SSRF?
+    concepts: [ssrf, secrets-management]
+    difficulty: hard
+    priority: high
+    answer: |
+      Block link-local metadata ranges at egress and allowlist only required destinations. Disable unused instance identity or require IMDS protections.
+
+      Server-side fetches should validate URL scheme and resolved address after DNS. Hostname allowlists alone can bypass redirects or rebinding.
+  - q: mTLS fails after certificate renewal. What likely changed?
+    concepts: [mtls, encryption-types]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The trust bundle, certificate SAN, key usage or root certificate may no longer match. Rotation should be staged so old and new certificates overlap.
+
+      The client can authenticate at TLS but fail application authorization. Verify chain, time and certificate identity, not only handshake success.
+  - q: What is the purpose of PKCE in a mobile OAuth flow?
+    concepts: [pkce, oauth2]
+    difficulty: medium
+    priority: medium
+    answer: |
+      PKCE binds an authorization code to the app that requested it. An attacker intercepting the code cannot exchange it without the original verifier.
+
+      It complements, rather than replaces, redirect URI validation and token audience checks. Confidential clients may use other authentication as well.
+  - q: How would a refresh token theft be detected or limited?
+    concepts: [oauth2, session-vs-token]
+    difficulty: hard
+    priority: high
+    answer: |
+      Use short-lived access tokens, rotate refresh tokens and bind or reuse-detect a stolen token. A refresh can reveal prior and current device context.
+
+      Revoke the grant and active sessions after reuse. Store refresh tokens securely; browser JavaScript or logs should not expose them.
+  - q: A role name is "admin". Where should it be enforced?
+    concepts: [rbac, authorization]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Enforce authorization on each protected resource and action, ideally with a policy service or middleware plus server-side checks. UI hiding is not enforcement.
+
+      The role should map to explicit permissions. Resource ownership and tenant checks remain necessary.
+  - q: When should authentication occur relative to authorization?
+    concepts: [authentication, authorization]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Authentication establishes identity before authorization evaluates a request. Public identity can be anonymous, but the authorization layer still decides if anonymous access is allowed.
+
+      Do not infer identity from a user-controlled parameter. The verified context should be server-owned.
+  - q: Why can session cookies offer simpler revocation than JWTs?
+    concepts: [session-vs-token, jwt]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A server session can be deleted or marked revoked before a cookie is accepted again. A JWT remains cryptographically valid until it expires unless the service maintains a revocation mechanism.
+
+      Short lifetimes and audience checks reduce token exposure. Both approaches need secure cookie or storage settings.
+  - q: How would you safely implement password reset?
+    concepts: [password-hashing, authentication]
+    difficulty: medium
+    priority: high
+    answer: |
+      Issue a random single-use token with a short expiry and bind it to the account, then invalidate prior sessions after reset. Return the same response for known and unknown emails.
+
+      Hash or encrypt the reset token at rest and verify delivery through a secure channel. Rate limit reset requests and log account recovery.
+  - q: What is the output encoding for a URL parameter inside JavaScript?
+    concepts: [xss, csrf]
+    difficulty: hard
+    priority: medium
+    answer: |
+      It is a JavaScript string context, not merely URL encoding. The value must be serialized by an API or a framework that controls script escaping.
+
+      Avoid embedding dynamic data directly in executable script. Content Security Policy can add protection but is not a substitute for correct context.
+  - q: Which database credential should an application API user receive?
+    concepts: [sql-injection, secrets-management]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Give it only the tables and operations required by the endpoint. It should not own schema administration, backup or unrelated customer data.
+
+      Parameterized queries prevent injection, while least privilege limits what remains possible after a vulnerability. Rotate the credential independently.
+  - q: Why is an allowed CORS origin not enough for a cookie API?
+    concepts: [cors, csrf]
+    difficulty: medium
+    priority: medium
+    answer: |
+      CORS controls browser response visibility, while CSRF can still send a cross-origin state-changing request. An allowed origin may be valid, but the user and tenant context still need validation.
+
+      Use origin checks and anti-CSRF for cookie state changes. Authorization remains server-side.
+  - q: What key lifecycle step follows data decryption?
+    concepts: [encryption-types, secrets-management]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Rotate the key only after ciphertext, backups and active data consumers support the new key. Keep a re-encryption and rollback plan.
+
+      Audit key use and revoke a compromised key according to data and legal constraints. A key store is not sufficient if plaintext is written to logs.
+  - q: How would you test SSRF protections behind a DNS resolver?
+    concepts: [ssrf, network-partition]
+    difficulty: hard
+    priority: high
+    answer: |
+      Test direct private addresses, redirects, alternate IP formats and DNS names that resolve internally. Verify resolved addresses after DNS rather than checking the original string alone.
+
+      Block private, link-local and reserved ranges with an explicit egress policy. Keep a deny test for DNS rebinding.
+  - q: Which mTLS identity should be used for tenant authorization?
+    concepts: [mtls, rbac]
+    difficulty: hard
+    priority: medium
+    answer: |
+      The certificate subject identifies the service or client, not necessarily an end user or tenant. That identity can be an actor in policy, while user context carries resource claims.
+
+      Do not trust an unverified header. Bind service identity to a certificate and end-user identity to the login assertion.
+  - q: PKCE is recommended for public clients. Why is it not secret material?
+    concepts: [pkce, oauth2]
+    difficulty: medium
+    priority: low
+    answer: |
+      PKCE binds the code exchange to a verifier held by the app, but a verifier on the same client is not a server-only secret. It prevents interception from another app replaying the code.
+
+      Public clients still need secure redirect and token storage. A confidential client should use stronger client authentication.
+  - q: How do refresh token reuse detection and rotation differ?
+    concepts: [session-vs-token, oauth2]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Rotation returns a new refresh token and invalidates the used one. Reuse detection observes that an old token is presented again and can revoke the whole grant.
+
+      Store a stable grant ID and family in a server record. Rotate short-lived tokens and revoke on family reuse.
+  - q: Which privilege escalation is likely in a broken object reference?
+    concepts: [authorization, rbac]
+    difficulty: medium
+    priority: high
+    answer: |
+      A user changes an object ID and receives or modifies another user's record. The API validates authentication but does not bind the resource to the caller's tenant or role.
+
+      Enforce object ownership in the policy and database query. Hiding the ID in UI controls is not sufficient.
+  - q: A login succeeds but password change does not require reauthentication. What risk remains?
+    concepts: [authentication, session-vs-token]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A stolen session can change credentials or recovery settings without the user entering a fresh credential. Reauthentication adds a second check for sensitive actions.
+
+      Require recent authentication and step-up MFA. Revocation should cover existing sessions after password or MFA changes.
+  - q: What should be in a signed JWT for authorization?
+    concepts: [jwt, rbac]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Include stable subject, issuer, audience, expiration and only the claims needed for policy. A long-lived full role or permission cache can drift after revocation.
+
+      The service should check the claim set and current resource context. Token size and refresh timing also matter.
+  - q: Which password reset response leaks account existence?
+    concepts: [password-hashing, authentication]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Responding “email sent” only for known users differs from “unknown account.” The reset endpoint should return the same user-facing result and perform side effects only for an existing account.
+
+      Timing and support channels should also avoid a clear difference.
+  - q: How would CSP reduce XSS impact even if one sink remains?
+    concepts: [xss, csrf]
+    difficulty: medium
+    priority: medium
+    answer: |
+      CSP can block inline scripts and unauthorized script origins, reducing the actions attacker HTML can execute. It does not make HTML encoding or rich-text sanitization unnecessary.
+
+      Start with nonce or hash-based script policy and report violations. Test third-party integrations before enforcing.
+  - q: Why might SQL parameterization still permit authorization bugs?
+    concepts: [sql-injection, authorization]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Parameterization prevents syntax injection but does not restrict which tenant or row the query selects. A valid parameter can still reference another user's object.
+
+      Add object ownership predicates and least-privilege database roles. Injection prevention and authorization are separate controls.
+  - q: Which encryption choice is wrong for a public, repeated nonce?
+    concepts: [encryption-types, secrets-management]
+    difficulty: hard
+    priority: medium
+    answer: |
+      An unauthenticated or reused nonce encryption mode can reveal patterns or permit forgery. The implementation should use an authenticated mode and generate a unique nonce.
+
+      Key recovery and nonce reuse requirements are algorithm-specific. Managed envelope encryption can reduce key and nonce mistakes.
+  - q: How should secrets rotate without downtime?
+    concepts: [secrets-management, mtls]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Use overlapping credentials or key versions, publish the new identity and remove the old one only after traffic and backups switch. Verify every dependent system has reloaded it.
+
+      Automated testing and audit events should detect late references. A rollback must not restore a compromised secret.
+  - q: A public page contains an internal SSRF endpoint. How is trust boundary drawn?
+    concepts: [ssrf, authorization]
+    difficulty: hard
+    priority: medium
+  - q: A threat-model review says all data is encrypted. Which OWASP question is still unanswered?
+    concepts: [owasp-top-10, authorization]
+    difficulty: hard
+    priority: high
+    answer: |
+      Encryption does not prove an authorized caller can read or modify only its own records. Broken object-level authorization and key management remain separate risks.
+
+      The review should enumerate identities, objects and actions, then test denied access and key recovery. A data-at-rest control can coexist with a complete application leak.

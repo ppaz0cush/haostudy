@@ -1,0 +1,601 @@
+fundamentals:
+  - network-partition
+  - cap-theorem
+  - consensus
+  - raft
+  - quorum
+  - linearizability
+concepts:
+  cap-theorem:
+    description: CAP says an operation cannot simultaneously provide guaranteed consistency and availability for every response during a network partition.
+    status: solid
+    priority: high
+    doc: |
+      CAP is shorthand for partition-tolerance trade-offs, not a periodic decision between three menus. A partition interrupts communication, so a replica may have to reject requests or return stale state to avoid conflicting writes.
+
+      ## The three dimensions
+
+      Consistency in CAP means all visible replicas agree on a linearizable view. Availability means each reachable replica responds. Partition tolerance means the system continues handling communication failures among components.
+
+      | Partition behavior | Example choice | Cost |
+      |---|---|---|
+      | Stop minority writes | Stronger consistency | Some requests unavailable |
+      | Accept writes on both sides | Availability | Conflicting state |
+      | Degrade to reads | Limited operations | Lower write correctness |
+
+      The useful design question is not “CP or AP?” It is “which operation is unavailable or stale, for how long, and with what user-visible recovery?”
+
+      \`\`\`text
+      partition detected
+        -> reject operations that need a quorum
+        -> serve bounded, labeled reads
+        -> reconcile after connectivity returns
+      \`\`\`
+
+      1. Mark the consistency guarantee per operation.
+      2. Define quorum membership and failure detection.
+      3. Add fencing before state-changing work.
+      4. Test recovery from a split brain.
+
+      - [ ] Minority behavior is explicit.
+      - [ ] Stale reads are distinguishable.
+      - [ ] Partition healing is reconciled.
+      - [ ] Quorum loss does not permit conflicting leaders.
+
+      > CAP is evaluated during a partition, while latency and throughput trade-offs remain relevant outside it.
+  pacelc:
+    description: PACELC extends CAP by noting that, outside partitions, a system trades latency against consistency rather than avoiding the choice.
+    status: learning
+    priority: medium
+  eventual-consistency:
+    description: Eventual consistency guarantees that replicas converge when writes stop and messages are delivered, but allows temporarily different reads.
+    status: solid
+    priority: high
+  strong-consistency:
+    description: Strong consistency returns values that reflect a single ordered history, even if weaker replication or availability would be faster.
+    status: solid
+    priority: high
+  linearizability:
+    description: Linearizability makes every operation appear at one instant between its invocation and response, preserving a total order across concurrent calls.
+    status: solid
+    priority: high
+    doc: |
+      Linearizability gives a distributed object a simple single-copy appearance. Even if it is replicated or partitioned, completed operations have a total order that agrees with real-time completion.
+
+      ## Read and write boundaries
+
+      If operation A completes before operation B begins, A must precede B in the history. Operations that overlap may appear in either order, but every call must fit at one point between its start and response.
+
+      ```text
+      write 1 -> acknowledge
+      read -> must observe 1 or a later state
+      ```
+
+      Implementations commonly use a leader, a read quorum or a consensus log. A cache or replica requires a version or freshness barrier because single-node locking alone does not coordinate the cluster.
+
+      | Mechanism | Typical cost | Risk |
+      |---|---|---|
+      | Leader read | Leader health and routing | Leader delay |
+      | Read quorum | Extra replica work | Partition loss |
+      | Lease | Clock and renewals | Expired authority |
+
+      1. Record invocation and response events.
+      2. Assign each overlapping operation an allowed point.
+      3. Reject histories that reverse real-time order.
+      4. Verify leader failure and read-repair behavior.
+
+      - [ ] The result includes its linearization point.
+      - [ ] Reads choose the required freshness.
+      - [ ] A stale cache is excluded or fenced.
+
+      > Linearizability is about operation ordering, not that every caller sees the same history at the same wall-clock time.
+  causal-consistency:
+    description: Causal consistency preserves the order of causally related operations while permitting unrelated concurrent updates to appear in different orders.
+    status: learning
+    priority: high
+  consensus:
+    description: Consensus lets multiple processes agree on a value or log entry despite crashes, so a replicated state machine can keep the same history.
+    status: solid
+    priority: high
+    doc: |
+      Consensus turns uncertain component state into one agreed decision. It is needed for leader election, transaction commit, configuration and replicated state machines, but it cannot make an unreliable network appear reliable.
+
+      ## Safety and liveness
+
+      Safety means two nodes never decide different values. Liveness means a surviving group eventually decides if communication and participation meet assumptions. In practice, a conservative implementation prioritizes safety during delays.
+
+      ```text
+      propose value
+        -> collect a majority
+        -> persist the decision
+        -> notify followers
+      ```
+
+      A majority is defined by a fixed membership configuration. A five-node cluster with a stale two-node minority can still serve reads or be blocked if the configuration was not preserved.
+
+      1. Record a term or epoch for every proposal.
+      2. Require a majority before commit.
+      3. Persist state before acknowledging.
+      4. Fence old leaders.
+      5. Exercise crash and partition recovery.
+
+      | Risk | Defense |
+      |---|---|
+      | Old leader still writes | Fencing or epoch checks |
+      | Split vote | Randomized election timeout |
+      | Conflicting logs | Majority-accepted prefix |
+      | Loss of liveness | Timeouts and re-election |
+
+      - [ ] Membership changes are single configurations.
+      - [ ] A persisted decision is never replaced.
+      - [ ] Request latency is measured at quorum loss.
+
+      > Consensus guarantees agreement within its failure model; it does not guarantee a dependent database or external side effect also commits.
+  raft:
+    description: Raft chooses a leader, replicates ordered log entries and commits an entry after majority acknowledgment, with terms and election timeouts.
+    status: solid
+    priority: high
+    doc: |
+      Raft reduces consensus to a strong leader, follower replication and leader election. Each term identifies an election epoch, preventing an old leader from unilaterally advancing the log.
+
+      ## Leader election
+
+      A follower becomes a candidate after a randomized timeout without a valid heartbeat. The candidate requests votes and wins only with a majority. A newer term immediately replaces stale leadership.
+
+      ## Log replication
+
+      The leader appends the command, sends it to followers and advances commit only after a majority stores it. A follower can reject an entry whose previous log position differs. The leader then backtracks to a matching suffix.
+
+      | Component | Purpose |
+      |---|---|
+      | Term | Prevents stale elections |
+      | Log index | Orders replicated commands |
+      | Commit index | Marks durable majority decisions |
+      | Heartbeat | Maintains leadership and carries updates |
+
+      \`\`\`text
+      client -> leader -> follower
+              leader -> commit at majority
+              leader -> response
+      \`\`\`
+
+      1. Restart one follower and observe catch-up.
+      2. Stop the leader and measure election time.
+      3. Partition a minority and keep reads or writes as designed.
+      4. Heal the partition and verify one log history.
+
+      - [ ] Election and heartbeat timers are separate.
+      - [ ] No client operation is acknowledged before commit.
+      - [ ] Configuration changes preserve a majority.
+
+      Raft is understandable because the invariant is explicit: a leader cannot complete or overwrite a log entry outside the elected-term rules.
+  paxos:
+    description: Paxos separates proposal and acceptance roles to let a majority agree on one value even when participants fail or arrive out of order.
+    status: learning
+    priority: medium
+  leader-election:
+    description: Leader election assigns one process authority for an interval or epoch, but requires quorum and fencing so failed leaders cannot continue writes.
+    status: solid
+    priority: high
+  quorum:
+    description: A quorum is the minimum member set that must agree or participate, commonly a majority, making conflicting decisions impossible under a fixed membership.
+    status: solid
+    priority: high
+    doc: |
+      A quorum is a configured intersection guarantee. In a majority of five nodes, a write quorum of three and a read quorum of three intersect, so a read can detect the latest acknowledged write.
+
+      ## Tune read and write sets
+
+      Strong consistency needs `R + W > N` when each replica set comes from N and reads may contact any combination. A smaller write quorum is faster but permits weaker freshness unless reads compensate.
+
+      ```text
+      N = 5
+      W = 3
+      R = 3
+      R + W = 6 > 5
+      ```
+
+      | Set | Benefit | Failure behavior |
+      |---|---|---|
+      | Majority | Safe overlap | Blocks below majority |
+      | One writer plus replicas | Fast local write | Requires version checks |
+      | Local read | Low latency | May be stale |
+
+      1. Fix membership independently of process liveness.
+      2. Record the required read and write acknowledgments.
+      3. Block writes below the configured quorum.
+      4. Test recovery from two and three-node losses.
+
+      - [ ] Quorum members share no implicit stale view.
+      - [ ] A majority is recomputed after membership changes.
+      - [ ] Rejected writes remain retry-safe.
+
+      The quorum is not the whole cluster. A data center, rack or lease can lose participation while process health remains positive.
+  consistent-hashing:
+    description: Consistent hashing maps keys and nodes onto a ring so adding or removing a node moves only nearby key ownership instead of every key.
+    status: learning
+    priority: medium
+  vector-clocks:
+    description: Vector clocks track causal knowledge from each process, allowing a system to distinguish happens-before ordering from concurrent updates.
+    status: learning
+    priority: medium
+  lamport-clock:
+    description: A Lamport clock assigns monotonically increasing logical time to events, preserving causality but not revealing whether two events are concurrent.
+    status: learning
+    priority: medium
+  gossip-protocol:
+    description: A gossip protocol spreads membership or state by repeated peer exchanges, trading fast but bounded probabilistic convergence for control-plane simplicity.
+    status: learning
+    priority: low
+  two-phase-commit:
+    description: Two-phase commit coordinates atomic commit decisions across resources but can block on a coordinator and therefore creates an availability trade-off.
+    status: learning
+    priority: medium
+  split-brain:
+    description: Split brain occurs when two groups believe they are authoritative and accept writes after a partition, creating divergent state that may be unrecoverable.
+    status: solid
+    priority: high
+  fencing-token:
+    description: A fencing token is a monotonically increasing lease identifier that lets storage reject operations issued by an old or isolated leader.
+    status: solid
+    priority: high
+  distributed-lock:
+    description: A distributed lock grants temporary exclusive control to a client, but correctness requires lease expiry, storage authority and fencing against delayed clients.
+    status: solid
+    priority: high
+  idempotency:
+    description: Idempotency makes repeated requests produce the same effect after the first success, which is essential when networks and retries cannot prevent duplicates.
+    status: solid
+    priority: high
+  exactly-once-delivery:
+    description: Exactly-once delivery means using atomic deduplication and state transition to prevent repeat effects, even when a transport repeats a message.
+    status: needs-review
+    priority: medium
+  at-least-once-delivery:
+    description: At-least-once delivery retries uncertain messages until acknowledged, accepting duplicates when the consumer or acknowledgment boundary is delayed.
+    status: solid
+    priority: high
+  crdt:
+    description: A conflict-free replicated data type merges concurrent updates deterministically and requires operations or state with well-defined commutative semantics.
+    status: needs-review
+    priority: low
+  network-partition:
+    description: A network partition separates process groups while both remain alive, forcing them to choose blocked operations or potentially divergent state.
+    status: solid
+    priority: high
+    doc: |
+      A partition is not only full loss of connectivity. It can be asymmetric, partial or long enough for a lease to expire and a new leader to start. Treat partitions as an application failure mode, not a transport test.
+
+      ## Observe and classify
+
+      Capture reachability between every role: clients to gateways, nodes to quorum, and services to databases. Link lost requests to side effects. A service that cannot confirm a write may have committed it locally.
+
+      ```text
+      old leader: can reach storage, not quorum
+      new leader: reaches quorum
+      storage: accepts only a valid fencing token
+      ```
+
+      | Design | Partition response | Recovery |
+      |---|---|---|
+      | Quorum write | Minority rejects | Resume on majority |
+      | Independent writes | Both accept | Merge or conflict resolution |
+      | Read degradation | Mark stale responses | Refresh after healing |
+
+      1. Identify the operation requiring global agreement.
+      2. Define the lease or quorum boundary.
+      3. Block nonfenced writes from the old side.
+      4. Reconcile state after repair.
+      5. Verify a repeated partition does not change the result.
+
+      - [ ] Connectivity is tested asymmetrically.
+      - [ ] Old leaders are fenced.
+      - [ ] Stale responses are labeled.
+      - [ ] Recovery never duplicates external effects.
+
+      > The important design is what is rejected and repaired, not whether packets recover on schedule.
+  clock-skew:
+    description: Clock skew makes wall-clock timestamps disagree across nodes, so distributed decisions should use time bounds and logical ordering rather than one clock.
+    status: learning
+    priority: medium
+  merkle-tree:
+    description: A Merkle tree summarizes a dataset in nested hashes, allowing replicas to find differing ranges efficiently instead of comparing every record.
+    status: needs-review
+    priority: low
+  backpressure:
+    description: Backpressure propagates capacity limits upstream so queues stay bounded and a fast producer cannot overwhelm a slow consumer.
+    status: solid
+    priority: high
+questions:
+  - q: A three-node cluster loses one node. What remains readable and writable under majority quorum?
+    concepts: [quorum, consensus]
+    difficulty: easy
+    priority: high
+    answer: |
+      With one of three unavailable, two remain and constitute a majority, so normal reads and writes can continue. Losing a second node leaves only one node and blocks operations that require quorum.
+
+      The client can observe a latency or availability change while the minority waits for enough members. A read with weaker semantics may remain possible only if the system explicitly permits stale reads.
+  - q: Raft has two leaders with different terms. What invariant prevents an old leader from overwriting state?
+    concepts: [raft, fencing-token, leader-election]
+    difficulty: hard
+    priority: high
+    answer: |
+      Raft uses higher terms and majority commit. A follower rejects entries from a lower term, and only the leader with the latest elected term can advance the current log.
+
+      External systems need a separate fence: a storage service rejects writes whose epoch or token is older. Consensus cannot protect a database or API that does not validate the leader identity.
+  - q: When is linearizability stronger than sequential consistency?
+    concepts: [linearizability, strong-consistency]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Linearizability adds a real-time requirement: if operation A completes before operation B starts, A must appear first. Sequential consistency requires only one valid operation order and does not use wall-clock completion boundaries.
+
+      Linearizable reads and writes can be implemented with a consensus leader or read quorum. It is stronger and usually costs more coordination or freshness.
+  - q: Can an eventually consistent system guarantee bounded staleness?
+    concepts: [eventual-consistency, quorum]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Plain eventual consistency gives no fixed time bound. Bounded staleness is a separate guarantee that a read or replica lag cannot exceed a stated duration or version distance.
+
+      The system can enforce it with leader leases, replication acknowledgments or a read timestamp. Otherwise reconnecting and retrying may converge but remain stale during the wait.
+  - q: A deployment loses connection to a quorum but can still serve writes locally. What should it do?
+    concepts: [network-partition, fencing-token]
+    difficulty: hard
+    priority: high
+    answer: |
+      If writes require quorum or external atomicity, stop state changes and reject or queue them safely. Serving writes without a fence risks a second authoritative history after the partition heals.
+
+      A process may keep serving read-only responses if they are clearly stale. Recovery should compare epochs and reconcile by a deterministic rule.
+  - q: Why does Paxos require a distinguished proposer?
+    concepts: [paxos, consensus]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A proposer must coordinate proposal numbers and collect promises before asking acceptors to choose a value. Without a stable progress mechanism, competing proposals can repeatedly replace one another and prevent liveness.
+
+      Paxos permits multiple proposers, but choosing a distinguished proposer makes eventual progress more likely. Safety remains independent of whether one proposer is active.
+  - q: Which system state makes a CRDT more appropriate than a lock?
+    concepts: [crdt, causal-consistency]
+    difficulty: medium
+    priority: medium
+    answer: |
+      CRDTs fit operations that can merge deterministically, such as counters, sets or collaborative text in some models. They avoid a required round-trip to one writer and converge after all updates arrive.
+
+      Locks are clearer when the operation has ambiguous semantics or is not commutative. A transfer, for example, may need invariants that a simple merge cannot preserve.
+  - q: How would you implement at-least-once payment processing safely?
+    concepts: [at-least-once-delivery, idempotency]
+    difficulty: hard
+    priority: high
+    answer: |
+      Give the payment intent a stable ID and persist it before sending the command. The broker redelivers an unacknowledged message, while the consumer detects the ID and returns the existing result.
+
+      Acknowledgment must occur only after the state transition or outbox write commits. Provider callbacks and repeated API calls need the same deduplication boundary.
+  - q: A clock moves backward across a distributed log. How do you order events?
+    concepts: [clock-skew, lamport-clock]
+    difficulty: medium
+    priority: high
+    answer: |
+      Do not infer order only from wall-clock values. Use a version, sequence number or Lamport timestamp generated at a state-changing boundary.
+
+      Lamport clocks preserve happens-before edges but cannot detect every concurrency. Vector clocks reveal concurrent updates but add state proportional to participating processes.
+  - q: When can a client observe stale data in a quorum system?
+    concepts: [quorum, eventual-consistency]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A read quorum that intersects the write quorum normally observes the latest acknowledged write. A read from one replica or a cache can return stale data if no freshness check is used.
+
+      Document the read mode and route the read to a leader or enough replicas when linearizability is required.
+  - q: Why is a two-phase commit coordinator a failure bottleneck?
+    concepts: [two-phase-commit, consensus]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Participants can enter a prepared state and wait for a coordinator decision. If the coordinator loses the result or cannot communicate, resources remain locked and progress depends on recovery.
+
+      Consensus can make coordinator state more durable, but it does not remove the cross-resource retry and availability problem. A saga or outbox may be more suitable for long business workflows.
+  - q: How do vector clocks differ from logical counters?
+    concepts: [vector-clocks, lamport-clock]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A Lamport clock gives one process-wide ordering number. A vector clock gives every process a component, so the system can compare histories and detect whether updates are concurrent.
+
+      Vectors grow with known process count or causal dotted state. They are useful for conflict detection but do not by themselves merge application state safely.
+  - q: A gossip member reports 99 nodes but one partition is isolated. Why?
+    concepts: [gossip-protocol, network-partition]
+    difficulty: medium
+    priority: low
+    answer: |
+      Gossip estimates and membership views converge asynchronously. One partition can continue spreading local evidence, then exchange that state during healing.
+
+      Use heartbeat epochs and quorum-backed configuration for decisions that require correctness. Gossip is suitable for dissemination and probabilistic membership, not a single authoritative leader view.
+  - q: How does a Merkle tree detect replica divergence?
+    concepts: [merkle-tree, crdt]
+    difficulty: medium
+    priority: low
+    answer: |
+      Replicas compare a root hash, then hashes of ranges that differ. Each leaf represents a key or item, and a mismatching branch identifies a smaller set of records to exchange.
+
+      Merkle trees detect differences but do not resolve application conflicts. The data model still needs a merge or version rule.
+  - q: Why is a lease safer than a best-effort distributed lock?
+    concepts: [distributed-lock, fencing-token]
+    difficulty: hard
+    priority: high
+    answer: |
+      A lease gives the holder limited authority and requires continued storage-side validity. If the holder pauses past expiry, it must stop writing or use a new fence.
+
+      Even an acknowledged lock acquire is insufficient because the process can be paused after the response. The protected resource must reject expired epochs.
+  - q: Compare exactly-once and idempotent processing.
+    concepts: [exactly-once-delivery, idempotency]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Exactly-once delivery tries to expose one processing outcome despite transport duplicates. In practice it combines broker offsets, transaction boundaries and consumer deduplication.
+
+      Idempotency is the durable invariant: repeated application of the effect changes no more state after the first accepted result. It is often more explicit and robust than transporter guarantees.
+  - q: How can backpressure avoid an outage during a burst?
+    concepts: [backpressure, at-least-once-delivery]
+    difficulty: medium
+    priority: high
+    answer: |
+      Bound queue capacity and slow producers through acknowledgments, window limits or API responses. The service remains alive while excess work waits safely or is rejected.
+
+      A retry storm is not backpressure if retries never reduce send rate. Keep the retry deadline bounded and add jitter.
+  - q: Pacelc changes the choice outside partition. What two properties trade off?
+    concepts: [pacelc, causal-consistency]
+    difficulty: medium
+    priority: medium
+    answer: |
+      PACELC describes a latency-versus-consistency trade even when no partition exists. A slower quorum or leader read can provide fresher state, while a fast replica read may expose lag.
+
+      Availability is the third concern only during the partition. The model helps separate normal latency choices from partition safety.
+  - q: A leader accepts a write but cannot reach followers. Should it report success?
+    concepts: [leader-election, quorum]
+    difficulty: hard
+    priority: high
+    answer: |
+      It should report success only if the system is configured for that replica majority and the write is durable in the acknowledged set. A leader that sees no quorum must reject or return pending, depending on the operation contract.
+
+      A follower or third-party observer can help but is not authority for a quorum commit. The acknowledged durability level should match the user promise.
+  - q: What is the advantage of a monotonic Lamport clock in a distributed log?
+    concepts: [lamport-clock, vector-clocks]
+    difficulty: easy
+    priority: low
+    answer: |
+      It gives a locally increasing timestamp that also advances with received causal messages. Every receiver can order a message after events it observes.
+
+      It does not identify concurrency or all causally concurrent writes. A later Lamport value is not always evidence that the earlier event completed first.
+  - q: How does consistent hashing reduce resharding cost?
+    concepts: [consistent-hashing, network-partition]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Keys remain on ranges of a ring, and a node owns only the range adjacent to it. Adding or removing a node moves ranges to its successor rather than changing every key.
+
+      Virtual nodes improve balance, while stable metadata prevents peers from interpreting ring membership differently. Partitions still require fencing or routing rules.
+  - q: What operation can a fencing token protect that a lease cannot alone?
+    concepts: [fencing-token, split-brain]
+    difficulty: hard
+    priority: high
+    answer: |
+      A lease alone tells the owner whether it may act, but a paused process can continue after expiration. The resource checks a strictly increasing epoch and rejects the old write.
+
+      This protects storage or external effects from split-brain leaders even if their internal timers disagree. The token must be issued and checked by a single authority.
+  - q: Why can eventual convergence still lose a business invariant?
+    concepts: [eventual-consistency, crdt]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Convergence only says replicas will agree eventually. It does not preserve a total quantity, authorization rule or uniqueness requirement unless the merge operation encodes it.
+
+      An inventory that merges decrements can go negative or lose updates. Use a constrained operation or central serialization if the invariant cannot be represented safely.
+  - q: What evidence proves a partition implementation recovered correctly?
+    concepts: [network-partition, split-brain]
+    difficulty: medium
+    priority: high
+    answer: |
+      Verify one authoritative history, no conflicting committed values and bounded stale exposure after healing. Compare record checksums or replayed audit logs in the same membership state.
+
+      Recovering connectivity is not enough. The test should include old leaders, retries and clients that were isolated.
+  - q: Causal consistency is insufficient for read-your-writes. Is that true?
+    concepts: [causal-consistency, eventual-consistency]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Causal consistency can provide read-your-writes if the protocol preserves write session causality and reads join the same context. Plain causal consistency only describes relations among all operations.
+
+      The client or replica needs to remember the latest version. Otherwise a later read may arrive from a replica that has not seen its prior write.
+  - q: Why does a public API use an at-least-once retry for a Kafka consumer?
+    concepts: [at-least-once-delivery, idempotency]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Consumer acknowledgment can arrive after the broker's delivery or be lost. Redelivery avoids missing the event, and the consumer deduplicates with an event or order ID.
+
+      The state update and deduplication record must commit together or before the offset is acknowledged. Otherwise duplicate handling is not durable.
+  - q: A Merkle root differs. How should the replicas find the exact records?
+    concepts: [merkle-tree, network-partition]
+    difficulty: easy
+    priority: low
+    answer: |
+      Compare subtree hashes from the root down. Equal branches are skipped, and mismatching leaves identify candidate keys or ranges.
+
+      Each replica should exchange only the needed records and preserve checksums after repair. The root identifies differences but does not choose the winner.
+  - q: Which request loses correctness if retries are not idempotent?
+    concepts: [idempotency, exactly-once-delivery]
+    difficulty: medium
+    priority: high
+    answer: |
+      A charge, transfer, order creation or inventory decrement can lose correctness when a timeout is followed by another execution. The network cannot tell whether the first call committed.
+
+      A stable intent key and stored outcome turn repeats into the same result. External provider calls should use the same key or a reconciliation record.
+  - q: How would you configure a split-brain-safe leader lease?
+    concepts: [split-brain, fencing-token]
+    difficulty: hard
+    priority: high
+    answer: |
+      Give the leader a short lease and require renewed authority from a quorum. Storage validates a fencing epoch on every write, so an expired or delayed leader cannot mutate state.
+
+      Set safety margins for clock and network delay. If the lease cannot be renewed, the process stops writes immediately.
+  - q: What separates a true consensus protocol from a primary-backup with heartbeats?
+    concepts: [consensus, leader-election]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Heartbeats can detect failure but do not by themselves ensure that two primaries never commit different values. A consensus protocol persists terms and requires a quorum for decisions and leader changes.
+
+      Primary-backup may appear safe with one control plane and a synchronous replica, but membership and fencing must still be proven.
+  - q: How should a service behave after receiving a stale client version?
+    concepts: [causal-consistency, linearizability]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The service should refuse operations whose context is ambiguous or return the missing dependencies before acting. It may replay the client's causal context if the server has the version data.
+
+      A stale read can be legal if labeled, but a state-changing request needs an explicit base version or merge rule.
+  - q: A partition lasts longer than a lease. What can a new leader safely do?
+    concepts: [leader-election, fencing-token]
+    difficulty: hard
+    priority: high
+    answer: |
+      It can act only after winning a quorum and receiving authority under the new epoch. Storage or external endpoints must enforce the epoch so the expired leader cannot continue.
+
+      The old leader must stop writes before its lease expires or be fenced on every operation. The election itself is not a storage guarantee.
+  - q: Why is gossip unsuitable for exclusive membership decisions?
+    concepts: [gossip-protocol, quorum]
+    difficulty: medium
+    priority: low
+    answer: |
+      Gossip delivers probabilistic state and can leave isolated or slow peers with outdated membership. Exclusive decisions need a membership set and a quorum that agrees on the same epoch.
+
+      Gossip can distribute cluster updates after consensus but should not be the only source for leader or commit authority.
+  - q: How would you test clock-skew assumptions before rollout?
+    concepts: [clock-skew, lamport-clock]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Inject offsets in a test cluster and compare lease, token and timestamp behavior. Verify that a node with an ahead clock cannot create a premature expiration or duplicate commit.
+
+      Also record logical versions for operations. Wall-clock limits can add guard bands, but they should not be the only ordering mechanism.
+  - q: Why may backpressure alone not prevent duplicate side effects?
+    concepts: [backpressure, at-least-once-delivery]
+    difficulty: medium
+    priority: medium
+  - q: A write reaches two of five replicas, and a later read reaches three. Can those sets guarantee the latest value?
+    concepts: [quorum, strong-consistency]
+    difficulty: hard
+    priority: high
+    answer: |
+      Yes if reads use a quorum of three and the replica membership is fixed. Two and three-member sets intersect in at least one member, so the read can observe or reconcile the version.
+
+      The implementation must compare versions, not only return from the first replica. A stale read can be hidden by metadata or caching if the overlap is not enforced.
+  - q: What is the safest response if a CAS leader is no longer part of a majority?
+    concepts: [consensus, leader-election]
+    difficulty: hard
+    priority: high
+    answer: |
+      Stop accepting state changes, reject the write with an explicit leadership or lease status, and let a current majority elect a new leader. Continue only after the old epoch is fenced.
+
+      The client can retry after observing a new leader. It should not infer success because an old process acknowledged local storage.
