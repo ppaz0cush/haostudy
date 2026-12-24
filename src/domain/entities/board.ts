@@ -1,0 +1,41 @@
+import type { ColorName, Id, Timestamps } from './common';
+
+export const NODE_SHAPES = [
+  'rounded',
+  'rectangle',
+  'pill',
+  'ellipse',
+  'diamond',
+  'hexagon',
+] as const;
+export type NodeShape = (typeof NODE_SHAPES)[number];
+
+/** A manually arranged view of selected concepts. */
+export interface Board extends Timestamps {
+  id: Id;
+  name: string;
+  description: string;
+  topicIds: Id[];
+  /** Global relationships the user chose not to draw on this board. */
+  hiddenRelationshipIds: Id[];
+}
+
+/**
+ * One concept's appearance on one board. A concept has at most one node per board, and each
+ * board keeps its own position and style.
+ */
+export interface BoardNode extends Timestamps {
+  id: Id;
+  boardId: Id;
+  conceptId: Id;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  shape: NodeShape;
+  /** Null follows the color of the concept's first topic. */
+  color: ColorName | null;
+}
+
+export const DEFAULT_NODE_SIZE = { width: 168, height: 48 } as const;
+export const MIN_NODE_SIZE = { width: 72, height: 32 } as const;

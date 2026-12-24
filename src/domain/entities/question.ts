@@ -1,0 +1,34 @@
+import type { Archivable, Id, IsoDateTime, Priority, Timestamps } from './common';
+
+export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
+/** Self-assessed recall after revealing the answer: 1 = blank, 5 = fluent. */
+export const CONFIDENCE_LEVELS = [1, 2, 3, 4, 5] as const;
+export type Confidence = (typeof CONFIDENCE_LEVELS)[number];
+
+export interface Question extends Timestamps, Archivable {
+  id: Id;
+  title: string;
+  answerDocumentId: Id | null;
+  topicIds: Id[];
+  conceptIds: Id[];
+  priority: Priority;
+  difficulty: Difficulty;
+  /** Null until the question is reviewed or rated for the first time. */
+  confidence: Confidence | null;
+  lastReviewedAt: IsoDateTime | null;
+  reviewCount: number;
+}
+
+/**
+ * Append-only review log. The app only shows it today, but recall history cannot be
+ * reconstructed later, and future spaced repetition needs it.
+ */
+export interface QuestionReview {
+  id: Id;
+  questionId: Id;
+  reviewedAt: IsoDateTime;
+  confidence: Confidence;
+  previousConfidence: Confidence | null;
+}

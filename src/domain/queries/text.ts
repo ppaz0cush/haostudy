@@ -1,0 +1,67 @@
+/** Case- and accent-insensitive form used for every search ("Đồng bộ" matches "dong bo"). */
+export function normalizeText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .trim();
+}
+
+export const queryWords = (query: string): string[] =>
+  normalizeText(query).split(/\s+/).filter(Boolean);
+
+export function containsWords(text: string, words: readonly string[]): boolean {
+  if (words.length === 0) return true;
+  const haystack = normalizeText(text);
+  return words.every((word) => haystack.includes(word));
+}
+
+/** Relevance of `text` for `query`: 0 means no match, higher is better. */
+export function matchScore(query: string, text: string): number {
+  const needle = normalizeText(query);
+  if (!needle) return 0;
+  const haystack = normalizeText(text);
+  const brevity = Math.max(0, 10 - haystack.length / 10);
+  if (haystack === needle) return 100;
+  if (haystack.startsWith(needle)) return 80 + brevity;
+  const words = haystack.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (words.some((word) => word.startsWith(needle))) return 60 + brevity;
+  const initials = words.map((word) => word[0]).join('');
+  if (needle.length > 1 && initials.startsWith(needle)) return 50 + brevity;
+  if (haystack.includes(needle)) return 40 + brevity;
+  const parts = needle.split(/\s+/);
+  if (parts.length > 1 && parts.every((part) => haystack.includes(part))) return 30 + brevity;
+  return needle.length >= 4 && isTypoOf(needle, words) ? 10 + brevity : 0;
+}
+
+/** True when one word differs from the query by a single edit. */
+function isTypoOf(needle: string, words: readonly string[]): boolean {
+  return words.some(
+    (word) => Math.abs(word.length - needle.length) <= 1 && isWithinOneEdit(needle, word),
+  );
+}
+
+function isWithinOneEdit(a: string, b: string): boolean {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const restA = a.slice(i);
+  const restB = b.slice(i);
+  return restA.slice(1) === restB.slice(1) || restA.slice(1) === restB || restA === restB.slice(1);
+}
+
+export function rankByText<T>(
+  items: Iterable<T>,
+  query: string,
+  getText: (item: T) => string,
+  limit = Number.POSITIVE_INFINITY,
+): T[] {
+  const scored: { item: T; score: number; text: string }[] = [];
+  for (const item of items) {
+    const text = getText(item);
+    const score = matchScore(query, text);
+    if (score > 0) scored.push({ item, score, text });
+  }
+  scored.sort((a, b) => b.score - a.score || a.text.localeCompare(b.text));
+  return scored.slice(0, limit).map(({ item }) => item);
+}

@@ -1,0 +1,17 @@
+import type { Id } from './entities/common';
+
+const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
+const LENGTH = 12;
+
+/** Prefixes make ids self-describing in URLs, logs and backups. */
+export type IdPrefix =
+  'top' | 'cpt' | 'rlt' | 'rel' | 'brd' | 'nod' | 'qst' | 'rev' | 'viw' | 'doc' | 'att' | 'ref';
+
+export function createId(prefix: IdPrefix): Id {
+  const bytes = crypto.getRandomValues(new Uint8Array(LENGTH));
+  let suffix = '';
+  for (const byte of bytes) suffix += ALPHABET[byte % ALPHABET.length];
+  return `${prefix}_${suffix}`;
+}
+
+export const nowIso = (): string => new Date().toISOString();

@@ -1,0 +1,51 @@
+import type {
+  Board,
+  BoardNode,
+  Concept,
+  Id,
+  Question,
+  QuestionReview,
+  Relationship,
+  RelationshipType,
+  SavedView,
+  Topic,
+} from './entities';
+
+/** Every metadata collection. Documents and attachments are loaded on demand instead. */
+export interface Collections {
+  topics: Topic;
+  concepts: Concept;
+  relationshipTypes: RelationshipType;
+  relationships: Relationship;
+  boards: Board;
+  boardNodes: BoardNode;
+  questions: Question;
+  questionReviews: QuestionReview;
+  savedViews: SavedView;
+}
+
+export type CollectionName = keyof Collections;
+
+export const COLLECTION_NAMES = [
+  'topics',
+  'concepts',
+  'relationshipTypes',
+  'relationships',
+  'boards',
+  'boardNodes',
+  'questions',
+  'questionReviews',
+  'savedViews',
+] as const satisfies readonly CollectionName[];
+
+/**
+ * The port domain operations work against. The data layer implements it, applies all writes
+ * atomically, and derives undo and persistence from them.
+ */
+export interface Tx {
+  get<K extends CollectionName>(collection: K, id: Id): Collections[K] | undefined;
+  list<K extends CollectionName>(collection: K): Collections[K][];
+  put<K extends CollectionName>(collection: K, entity: Collections[K]): void;
+  update<K extends CollectionName>(collection: K, id: Id, patch: Partial<Collections[K]>): void;
+  remove(collection: CollectionName, id: Id): void;
+}

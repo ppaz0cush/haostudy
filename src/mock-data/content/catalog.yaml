@@ -1,0 +1,775 @@
+# Shared vocabulary of the demo workspace.
+# concepts.<topic>.<key> is either a title, or [title, extra topic, ...].
+# Keys are stable: they become entity ids, so tests and deep links can rely on them.
+
+relationshipTypes:
+  related: { name: related to, inverse: related to, directed: false, color: gray, line: dotted }
+  uses: { name: uses, inverse: used by, directed: true, color: blue, line: solid }
+  part-of: { name: part of, inverse: contains, directed: true, color: teal, line: solid }
+  is-a: { name: is a kind of, inverse: has variant, directed: true, color: indigo, line: solid }
+  depends-on: { name: depends on, inverse: required by, directed: true, color: orange, line: solid }
+  enables: { name: enables, inverse: enabled by, directed: true, color: green, line: solid }
+  implements:
+    { name: implements, inverse: implemented by, directed: true, color: purple, line: solid }
+  solves: { name: solves, inverse: solved by, directed: true, color: green, line: dashed }
+  causes: { name: causes, inverse: caused by, directed: true, color: red, line: dashed }
+  alternative-to:
+    { name: alternative to, inverse: alternative to, directed: false, color: amber, line: dashed }
+  contrasts-with:
+    { name: contrasts with, inverse: contrasts with, directed: false, color: pink, line: dotted }
+
+topics:
+  redis:
+    {
+      name: Redis,
+      color: red,
+      description: In-memory data structures,
+      persistence,
+      high availability and caching patterns.,
+    }
+  kafka:
+    {
+      name: Kafka,
+      color: gray,
+      description: Distributed commit log,
+      partitions,
+      consumer groups and stream processing.,
+    }
+  rabbitmq:
+    {
+      name: RabbitMQ,
+      color: orange,
+      description: AMQP broker with flexible routing,
+      acknowledgements and quorum queues.,
+    }
+  dynamodb:
+    {
+      name: DynamoDB,
+      color: indigo,
+      description: Key design,
+      secondary indexes,
+      capacity and single-table modelling.,
+    }
+  java:
+    {
+      name: Java,
+      color: amber,
+      description: Language features,
+      collections and the standard library.,
+    }
+  jvm:
+    {
+      name: JVM Internals,
+      color: orange,
+      description: Memory areas,
+      garbage collection,
+      JIT compilation and diagnostics.,
+    }
+  spring:
+    {
+      name: Spring,
+      color: green,
+      description: Dependency injection,
+      web,
+      data access and production features.,
+    }
+  concurrency:
+    {
+      name: Concurrency,
+      color: purple,
+      description: Threads,
+      locks,
+      memory visibility and coordination.,
+    }
+  databases:
+    {
+      name: Database Fundamentals,
+      color: blue,
+      description: Transactions,
+      isolation,
+      indexes,
+      replication and sharding.,
+    }
+  postgresql:
+    { name: PostgreSQL, color: indigo, description: MVCC, index types, vacuuming and query tuning. }
+  distributed-systems:
+    {
+      name: Distributed Systems,
+      color: teal,
+      description: Consistency,
+      consensus,
+      failure handling and ordering.,
+    }
+  system-design:
+    {
+      name: System Design,
+      color: pink,
+      description: Scaling building blocks and classic interview designs.,
+    }
+  microservices:
+    {
+      name: Microservices,
+      color: teal,
+      description: Service boundaries,
+      resilience and data ownership patterns.,
+    }
+  caching: { name: Caching, color: red, description: Cache patterns, eviction and failure modes. }
+  api-design:
+    {
+      name: API Design,
+      color: blue,
+      description: REST,
+      GraphQL,
+      gRPC,
+      pagination and real-time delivery.,
+    }
+  networking:
+    { name: Networking, color: gray, description: TCP, HTTP versions, TLS, DNS and proxies. }
+  operating-systems:
+    { name: Operating Systems, color: gray, description: Processes, memory, scheduling and I/O. }
+  kubernetes:
+    {
+      name: Containers & Kubernetes,
+      color: blue,
+      description: Images,
+      workloads,
+      networking and scheduling.,
+    }
+  aws:
+    {
+      name: AWS,
+      color: orange,
+      description: Core compute,
+      storage,
+      messaging and security services.,
+    }
+  observability:
+    { name: Observability, color: purple, description: Logs, metrics, traces, SLOs and profiling. }
+  security:
+    {
+      name: Application Security,
+      color: red,
+      description: Identity,
+      common vulnerabilities and cryptography basics.,
+    }
+  testing:
+    {
+      name: Testing,
+      color: green,
+      description: Test levels,
+      doubles,
+      reliability and load testing.,
+    }
+  algorithms:
+    {
+      name: Algorithms & Data Structures,
+      color: amber,
+      description: Complexity,
+      core structures and problem patterns.,
+    }
+  ai-engineering:
+    {
+      name: AI Engineering,
+      color: purple,
+      description: LLMs,
+      retrieval,
+      agents,
+      evaluation and serving.,
+    }
+  frontend:
+    {
+      name: Frontend Engineering,
+      color: teal,
+      description: React,
+      TypeScript,
+      rendering and browser storage.,
+    }
+  software-design:
+    {
+      name: Software Design,
+      color: pink,
+      description: Principles,
+      patterns and architecture styles.,
+    }
+
+concepts:
+  redis:
+    redis: [Redis, caching, databases]
+    redis-strings: Redis Strings
+    redis-hashes: Redis Hashes
+    redis-lists: Redis Lists
+    redis-sets: Redis Sets
+    redis-sorted-sets: Redis Sorted Sets
+    redis-bitmaps: Redis Bitmaps
+    redis-hyperloglog: HyperLogLog
+    redis-geospatial: Redis Geospatial Indexes
+    redis-streams: Redis Streams
+    redis-stream-consumer-groups: Redis Stream Consumer Groups
+    redis-pubsub: Redis Pub/Sub
+    redis-keyspace-notifications: Keyspace Notifications
+    redis-single-threaded: Single-Threaded Command Execution
+    redis-event-loop: [Redis Event Loop, operating-systems]
+    redis-pipelining: Redis Pipelining
+    redis-transactions: Redis Transactions (MULTI/EXEC)
+    redis-lua-scripting: Redis Lua Scripting
+    redis-functions: Redis Functions
+    redis-key-expiration: Key Expiration (TTL)
+    redis-eviction-policies: [Redis Eviction Policies, caching]
+    redis-memory-optimization: Redis Memory Optimization
+    redis-internal-encodings: Internal Encodings (listpack, skiplist)
+    redis-big-keys: Big Keys
+    redis-hot-keys: [Hot Keys, caching]
+    redis-rdb: RDB Snapshots
+    redis-aof: Append-Only File (AOF)
+    redis-hybrid-persistence: Hybrid Persistence
+    redis-replication: Redis Replication
+    redis-sentinel: Redis Sentinel
+    redis-cluster: Redis Cluster
+    redis-hash-slots: Hash Slots
+    redis-hash-tags: Hash Tags
+    redis-failover: Redis Failover
+    redis-distributed-lock: [Distributed Lock with Redis, distributed-systems, concurrency]
+    redlock: [Redlock Algorithm, distributed-systems]
+    redis-rate-limiter: [Rate Limiting with Redis, system-design, api-design]
+    redis-session-store: [Redis Session Store, security]
+    redis-leaderboard: [Leaderboard with Sorted Sets, system-design]
+    redis-client-side-caching: [Client-Side Caching (Tracking), caching]
+    redis-slowlog: [SLOWLOG and Latency Monitoring, observability]
+    valkey: Valkey
+  kafka:
+    kafka: Apache Kafka
+    kafka-broker: Kafka Broker
+    kafka-topic: Kafka Topic
+    kafka-partition: Kafka Partition
+    kafka-offset: Consumer Offset
+    kafka-producer: Kafka Producer
+    kafka-acks: Producer acks Setting
+    kafka-idempotent-producer: Idempotent Producer
+    kafka-transactions: Kafka Transactions
+    kafka-consumer: Kafka Consumer
+    kafka-consumer-group: Kafka Consumer Group
+    kafka-rebalancing: Consumer Rebalancing
+    kafka-replication: Kafka Replication
+    kafka-isr: In-Sync Replicas (ISR)
+    kafka-log-compaction: Log Compaction
+    kafka-retention: Log Retention
+    kafka-partition-key: Partition Key and Ordering
+    kafka-connect: Kafka Connect
+    kafka-streams: Kafka Streams
+    kafka-schema-registry: Schema Registry
+    kafka-kraft: KRaft Mode
+    kafka-exactly-once: Exactly-Once Semantics in Kafka
+    kafka-consumer-lag: [Consumer Lag, observability]
+    kafka-tiered-storage: Tiered Storage
+  rabbitmq:
+    rabbitmq: RabbitMQ
+    amqp: AMQP 0-9-1
+    rabbitmq-exchange: RabbitMQ Exchange
+    rabbitmq-direct-exchange: Direct Exchange
+    rabbitmq-topic-exchange: Topic Exchange
+    rabbitmq-fanout-exchange: Fanout Exchange
+    rabbitmq-queue: RabbitMQ Queue
+    rabbitmq-binding: Bindings and Routing Keys
+    rabbitmq-acknowledgements: Consumer Acknowledgements
+    rabbitmq-prefetch: Prefetch Count (QoS)
+    rabbitmq-dead-letter-exchange: Dead Letter Exchange
+    rabbitmq-publisher-confirms: Publisher Confirms
+    rabbitmq-quorum-queues: Quorum Queues
+    rabbitmq-streams: RabbitMQ Streams
+    rabbitmq-delayed-messages: Delayed Messages
+    rabbitmq-virtual-hosts: Virtual Hosts
+  dynamodb:
+    dynamodb: [Amazon DynamoDB, aws, databases]
+    dynamodb-partition-key: DynamoDB Partition Key
+    dynamodb-sort-key: DynamoDB Sort Key
+    dynamodb-gsi: Global Secondary Index (GSI)
+    dynamodb-lsi: Local Secondary Index (LSI)
+    dynamodb-single-table: Single-Table Design
+    dynamodb-capacity-modes: On-Demand vs Provisioned Capacity
+    dynamodb-hot-partition: Hot Partition
+    dynamodb-adaptive-capacity: Adaptive Capacity
+    dynamodb-read-consistency: DynamoDB Read Consistency
+    dynamodb-conditional-writes: Conditional Writes
+    dynamodb-transactions: DynamoDB Transactions
+    dynamodb-streams: DynamoDB Streams
+    dynamodb-ttl: DynamoDB TTL
+    dynamodb-dax: [DynamoDB Accelerator (DAX), caching]
+    dynamodb-global-tables: DynamoDB Global Tables
+    dynamodb-query-vs-scan: Query vs Scan
+  java:
+    java: Java
+    java-generics: Generics and Type Erasure
+    java-collections: Java Collections Framework
+    java-hashmap: [HashMap Internals, algorithms]
+    java-streams: Java Stream API
+    java-optional: Optional
+    java-records: Records
+    java-sealed-classes: Sealed Classes
+    java-pattern-matching: Pattern Matching
+    java-lambda: Lambda Expressions
+    java-functional-interfaces: Functional Interfaces
+    java-exceptions: Checked vs Unchecked Exceptions
+    java-equals-hashcode: equals and hashCode Contract
+    java-string-pool: String Pool and Immutability
+    java-immutability: [Immutable Objects, concurrency]
+    java-annotations: Annotations
+    java-reflection: Reflection
+    java-serialization: Serialization
+    java-nio: Java NIO
+    java-try-with-resources: try-with-resources
+    java-modules: Java Module System
+    java-virtual-threads: [Virtual Threads, concurrency]
+  jvm:
+    jvm: Java Virtual Machine
+    jvm-memory-areas: JVM Memory Areas
+    jvm-generations: Generational Heap
+    jvm-garbage-collection: Garbage Collection
+    jvm-g1: G1 Garbage Collector
+    jvm-zgc: ZGC
+    jvm-stop-the-world: Stop-the-World Pauses
+    jvm-jit: JIT Compilation
+    jvm-class-loading: Class Loading
+    jvm-bytecode: Bytecode
+    jvm-escape-analysis: Escape Analysis
+    jvm-metaspace: Metaspace
+    jvm-memory-leak: Memory Leaks in Java
+    jvm-gc-tuning: GC Tuning
+    jvm-flight-recorder: [Java Flight Recorder, observability]
+    jvm-native-image: GraalVM Native Image
+    jvm-reference-types: Strong, Soft, Weak and Phantom References
+  spring:
+    spring: Spring Framework
+    spring-boot: Spring Boot
+    spring-di: [Dependency Injection, software-design]
+    spring-ioc: Inversion of Control Container
+    spring-bean-lifecycle: Bean Lifecycle
+    spring-bean-scopes: Bean Scopes
+    spring-auto-configuration: Auto-Configuration
+    spring-mvc: Spring MVC
+    spring-webflux: Spring WebFlux
+    spring-data-jpa: Spring Data JPA
+    hibernate: [Hibernate ORM, databases]
+    hibernate-n-plus-one: [N+1 Query Problem, databases]
+    hibernate-persistence-context: Persistence Context
+    spring-transactional: ['@Transactional', databases]
+    spring-transaction-propagation: Transaction Propagation
+    spring-aop: Spring AOP and Proxies
+    spring-security: [Spring Security, security]
+    spring-actuator: [Spring Boot Actuator, observability]
+    spring-configuration-properties: Configuration Properties
+    spring-profiles: Spring Profiles
+    spring-cloud-gateway: [Spring Cloud Gateway, microservices]
+    spring-test-slices: [Spring Test Slices, testing]
+    spring-events: Application Events
+    spring-kafka: [Spring for Apache Kafka, kafka]
+    spring-cache: [Spring Cache Abstraction, caching]
+  concurrency:
+    thread: [Thread, operating-systems]
+    thread-pool: [Thread Pool, java]
+    race-condition: Race Condition
+    deadlock: Deadlock
+    livelock: Livelock and Starvation
+    mutex: Mutex
+    semaphore: Semaphore
+    java-volatile: [volatile Keyword, java]
+    java-memory-model: [Java Memory Model, java, jvm]
+    happens-before: Happens-Before Relationship
+    java-synchronized: [synchronized Keyword, java]
+    reentrant-lock: [ReentrantLock, java]
+    read-write-lock: Read-Write Lock
+    compare-and-swap: Compare-and-Swap (CAS)
+    atomic-variables: Atomic Variables
+    concurrent-hashmap: [ConcurrentHashMap, java]
+    completable-future: [CompletableFuture, java]
+    fork-join-pool: ForkJoinPool and Work Stealing
+    countdown-latch: CountDownLatch and CyclicBarrier
+    producer-consumer: Producer-Consumer Pattern
+    thread-local: [ThreadLocal, java]
+    false-sharing: False Sharing
+    structured-concurrency: Structured Concurrency
+  databases:
+    relational-model: Relational Model
+    acid: ACID Properties
+    transaction-isolation: Transaction Isolation Levels
+    dirty-read: Dirty Read
+    non-repeatable-read: Non-Repeatable Read
+    phantom-read: Phantom Read
+    write-skew: Write Skew
+    database-index: Database Index
+    b-tree-index: [B-Tree Index, algorithms]
+    lsm-tree: [LSM Tree, algorithms]
+    hash-index: Hash Index
+    covering-index: Covering Index
+    composite-index: Composite Index
+    normalization: Normalization
+    denormalization: Denormalization
+    query-execution-plan: Query Execution Plan
+    join-algorithms: Join Algorithms
+    write-ahead-log: Write-Ahead Log
+    optimistic-locking: [Optimistic Locking, concurrency]
+    pessimistic-locking: [Pessimistic Locking, concurrency]
+    two-phase-locking: Two-Phase Locking
+    connection-pooling: Connection Pooling
+    sql-vs-nosql: SQL vs NoSQL
+    database-replication: [Database Replication, distributed-systems]
+    database-sharding: [Database Sharding, system-design]
+    read-replicas: [Read Replicas, system-design]
+  postgresql:
+    postgresql: [PostgreSQL, databases]
+    postgres-mvcc: [MVCC, databases]
+    postgres-vacuum: VACUUM and Dead Tuples
+    postgres-wraparound: Transaction ID Wraparound
+    postgres-explain: EXPLAIN ANALYZE
+    postgres-gin-index: GIN Index
+    postgres-brin-index: BRIN Index
+    postgres-partial-index: Partial Index
+    postgres-jsonb: JSONB
+    postgres-partitioning: Table Partitioning
+    postgres-streaming-replication: Streaming Replication
+    postgres-logical-replication: Logical Replication
+    pgbouncer: PgBouncer
+    postgres-advisory-locks: Advisory Locks
+    postgres-cte: Common Table Expressions
+    postgres-window-functions: Window Functions
+    postgres-row-level-security: [Row-Level Security, security]
+    pgvector: [pgvector, ai-engineering]
+    postgres-full-text-search: PostgreSQL Full-Text Search
+  distributed-systems:
+    cap-theorem: [CAP Theorem, databases]
+    pacelc: PACELC Theorem
+    eventual-consistency: Eventual Consistency
+    strong-consistency: Strong Consistency
+    linearizability: Linearizability
+    causal-consistency: Causal Consistency
+    consensus: Consensus
+    raft: Raft
+    paxos: Paxos
+    leader-election: Leader Election
+    quorum: Quorum
+    consistent-hashing: [Consistent Hashing, system-design, algorithms]
+    vector-clocks: Vector Clocks
+    lamport-clock: Lamport Clock
+    gossip-protocol: Gossip Protocol
+    two-phase-commit: Two-Phase Commit
+    split-brain: Split Brain
+    fencing-token: Fencing Token
+    distributed-lock: [Distributed Lock, concurrency]
+    idempotency: [Idempotency, api-design]
+    exactly-once-delivery: Exactly-Once Delivery
+    at-least-once-delivery: At-Least-Once Delivery
+    crdt: CRDTs
+    network-partition: Network Partition
+    clock-skew: Clock Skew
+    merkle-tree: [Merkle Tree, algorithms]
+    backpressure: Backpressure
+  system-design:
+    scalability: Scalability
+    horizontal-scaling: Horizontal Scaling
+    vertical-scaling: Vertical Scaling
+    load-balancing: [Load Balancing, networking]
+    rate-limiting: [Rate Limiting, api-design]
+    token-bucket: Token Bucket
+    leaky-bucket: Leaky Bucket
+    sliding-window: Sliding Window Counter
+    fixed-window-counter: Fixed Window Counter
+    capacity-estimation: Capacity Estimation
+    high-availability: High Availability
+    fault-tolerance: Fault Tolerance
+    single-point-of-failure: Single Point of Failure
+    cdn: [Content Delivery Network, networking, caching]
+    latency-vs-throughput: Latency vs Throughput
+    bloom-filter: [Bloom Filter, algorithms]
+    distributed-id-generation: Distributed ID Generation
+    data-partitioning: Data Partitioning
+    fan-out-on-write: Fan-Out on Write vs Read
+    url-shortener-design: Design a URL Shortener
+    news-feed-design: Design a News Feed
+    chat-system-design: Design a Chat System
+    notification-system-design: Design a Notification System
+    search-autocomplete-design: Design Search Autocomplete
+    payment-system-design: Design a Payment System
+  microservices:
+    microservices: Microservices Architecture
+    monolith: Monolith
+    modular-monolith: [Modular Monolith, software-design]
+    saga-pattern: [Saga Pattern, distributed-systems]
+    outbox-pattern: Transactional Outbox
+    circuit-breaker: Circuit Breaker
+    bulkhead: Bulkhead
+    retry-backoff: Retry with Exponential Backoff
+    api-gateway: [API Gateway, api-design, system-design]
+    service-discovery: Service Discovery
+    service-mesh: [Service Mesh, kubernetes]
+    sidecar-pattern: [Sidecar Pattern, kubernetes]
+    event-driven-architecture: Event-Driven Architecture
+    cqrs: CQRS
+    event-sourcing: Event Sourcing
+    strangler-fig: Strangler Fig Pattern
+    database-per-service: Database per Service
+    choreography-vs-orchestration: Choreography vs Orchestration
+    change-data-capture: [Change Data Capture, databases]
+    dead-letter-queue: Dead Letter Queue
+    message-queue: [Message Queue, system-design]
+  caching:
+    caching: [Caching, system-design]
+    cache-aside: Cache-Aside
+    read-through-cache: Read-Through Cache
+    write-through-cache: Write-Through Cache
+    write-behind-cache: Write-Behind Cache
+    cache-invalidation: Cache Invalidation
+    cache-stampede: Cache Stampede
+    cache-penetration: Cache Penetration
+    cache-avalanche: Cache Avalanche
+    lru-eviction: [LRU Eviction, algorithms]
+    lfu-eviction: LFU Eviction
+    cache-hit-ratio: Cache Hit Ratio
+    multi-level-cache: Multi-Level Cache
+    http-caching: [HTTP Caching, networking]
+    memcached: Memcached
+  api-design:
+    rest: REST
+    http-methods: HTTP Methods and Safety
+    http-status-codes: HTTP Status Codes
+    idempotency-key: Idempotency Key
+    api-versioning: API Versioning
+    cursor-pagination: Cursor Pagination
+    offset-pagination: Offset Pagination
+    graphql: GraphQL
+    grpc: [gRPC, microservices]
+    protocol-buffers: Protocol Buffers
+    webhooks: Webhooks
+    openapi: OpenAPI Specification
+    hateoas: HATEOAS
+    long-polling: Long Polling
+    server-sent-events: Server-Sent Events
+    websockets: [WebSockets, networking]
+    etag: ETag and Conditional Requests
+  networking:
+    osi-model: OSI Model
+    tcp: TCP
+    udp: UDP
+    tcp-handshake: TCP Three-Way Handshake
+    tcp-congestion-control: TCP Congestion Control
+    http-1-1: HTTP/1.1
+    http-2: HTTP/2
+    http-3: HTTP/3 and QUIC
+    tls: [TLS Handshake, security]
+    dns: DNS
+    subnetting: IP Addressing and Subnetting
+    nat: Network Address Translation
+    reverse-proxy: Forward vs Reverse Proxy
+    keep-alive: Persistent Connections
+    head-of-line-blocking: Head-of-Line Blocking
+    socket: Sockets
+    anycast: Anycast Routing
+  operating-systems:
+    process: Process
+    process-vs-thread: [Process vs Thread, concurrency]
+    context-switch: [Context Switch, concurrency]
+    virtual-memory: Virtual Memory
+    paging: Paging and Page Faults
+    page-cache: [Page Cache, caching]
+    cpu-scheduling: CPU Scheduling
+    system-call: System Call
+    io-multiplexing: [I/O Multiplexing (epoll), networking]
+    file-descriptor: File Descriptor
+    copy-on-write: Copy-on-Write
+    ipc: Inter-Process Communication
+    memory-mapped-file: Memory-Mapped File
+    unix-signals: Unix Signals
+    zero-copy: Zero-Copy I/O
+    blocking-vs-nonblocking-io: Blocking vs Non-Blocking I/O
+  kubernetes:
+    container: [Containers, operating-systems]
+    docker-image-layers: Image Layers
+    kubernetes: Kubernetes
+    k8s-pod: Pod
+    k8s-deployment: Deployment
+    k8s-service: Kubernetes Service
+    k8s-ingress: Ingress
+    k8s-configmap-secret: ConfigMap and Secret
+    k8s-statefulset: StatefulSet
+    k8s-daemonset: DaemonSet
+    k8s-hpa: Horizontal Pod Autoscaler
+    k8s-probes: Liveness and Readiness Probes
+    k8s-scheduler: Kubernetes Scheduler
+    k8s-control-plane: Control Plane
+    etcd: [etcd, distributed-systems]
+    k8s-rolling-update: Rolling Update
+    helm: Helm
+    k8s-operator: Operator Pattern
+    k8s-resource-limits: Resource Requests and Limits
+    k8s-persistent-volume: Persistent Volumes
+  aws:
+    aws-ec2: Amazon EC2
+    aws-s3: Amazon S3
+    aws-lambda: AWS Lambda
+    aws-sqs: [Amazon SQS, microservices]
+    aws-sns: Amazon SNS
+    aws-kinesis: Amazon Kinesis
+    aws-rds: [Amazon RDS, databases]
+    aws-aurora: [Amazon Aurora, databases]
+    aws-iam: [AWS IAM, security]
+    aws-vpc: [Amazon VPC, networking]
+    aws-cloudwatch: [Amazon CloudWatch, observability]
+    aws-ecs-fargate: ECS and Fargate
+    aws-api-gateway: [Amazon API Gateway, api-design]
+    aws-step-functions: AWS Step Functions
+    aws-eventbridge: Amazon EventBridge
+    aws-lambda-cold-start: Lambda Cold Start
+    aws-elb: Elastic Load Balancing
+    aws-elasticache: [Amazon ElastiCache, redis, caching]
+  observability:
+    observability: Observability
+    structured-logging: Structured Logging
+    metrics: Metrics
+    distributed-tracing: [Distributed Tracing, microservices]
+    opentelemetry: OpenTelemetry
+    prometheus: Prometheus
+    grafana: Grafana
+    golden-signals: Four Golden Signals
+    slo-sli-sla: SLI, SLO and SLA
+    error-budget: Error Budget
+    correlation-id: Correlation ID
+    alert-fatigue: Alert Fatigue
+    percentile-latency: Percentile Latency (p99)
+    profiling: Continuous Profiling
+  security:
+    authentication: Authentication
+    authorization: Authorization
+    oauth2: [OAuth 2.0, api-design]
+    openid-connect: OpenID Connect
+    jwt: [JSON Web Token, api-design]
+    session-vs-token: Session vs Token Authentication
+    rbac: RBAC and ABAC
+    password-hashing: Password Hashing
+    csrf: CSRF
+    xss: [Cross-Site Scripting, frontend]
+    sql-injection: [SQL Injection, databases]
+    cors: [CORS, frontend]
+    encryption-types: Symmetric vs Asymmetric Encryption
+    secrets-management: Secrets Management
+    owasp-top-10: OWASP Top 10
+    ssrf: Server-Side Request Forgery
+    mtls: [Mutual TLS, networking, microservices]
+    pkce: PKCE
+  testing:
+    unit-testing: Unit Testing
+    integration-testing: Integration Testing
+    end-to-end-testing: End-to-End Testing
+    test-pyramid: Test Pyramid
+    test-doubles: Test Doubles
+    tdd: Test-Driven Development
+    contract-testing: [Contract Testing, microservices]
+    property-based-testing: Property-Based Testing
+    testcontainers: Testcontainers
+    load-testing: Load Testing
+    chaos-engineering: [Chaos Engineering, distributed-systems]
+    mutation-testing: Mutation Testing
+    flaky-tests: Flaky Tests
+    code-coverage: Code Coverage
+    snapshot-testing: Snapshot Testing
+  algorithms:
+    big-o: Big-O Notation
+    amortized-analysis: Amortized Analysis
+    hash-table: Hash Table
+    linked-list: Linked List
+    binary-search-tree: Binary Search Tree
+    red-black-tree: Red-Black Tree
+    heap: Heap and Priority Queue
+    trie: Trie
+    graph-traversal: BFS and DFS
+    dijkstra: Dijkstra's Algorithm
+    topological-sort: Topological Sort
+    dynamic-programming: Dynamic Programming
+    binary-search: Binary Search
+    two-pointers: Two Pointers
+    sliding-window-technique: Sliding Window Technique
+    union-find: Union-Find
+    skip-list: Skip List
+    quick-sort: Quick Sort
+    merge-sort: Merge Sort
+    backtracking: Backtracking
+    greedy-algorithm: Greedy Algorithm
+  ai-engineering:
+    llm: Large Language Model
+    transformer: Transformer Architecture
+    attention: Self-Attention
+    tokenization: Tokenization
+    context-window: Context Window
+    prompt-engineering: Prompt Engineering
+    few-shot-prompting: Few-Shot Prompting
+    chain-of-thought: Chain-of-Thought
+    rag: Retrieval-Augmented Generation
+    embeddings: Embeddings
+    vector-database: [Vector Database, databases]
+    chunking: Chunking Strategies
+    hybrid-search: Hybrid Search
+    reranking: Reranking
+    hnsw: [HNSW Index, algorithms]
+    semantic-cache: [Semantic Cache, caching]
+    function-calling: Tool Calling
+    ai-agent: AI Agent
+    mcp: Model Context Protocol
+    fine-tuning: Fine-Tuning
+    lora: LoRA
+    quantization: Quantization
+    kv-cache: KV Cache
+    continuous-batching: Continuous Batching
+    hallucination: Hallucination
+    llm-evaluation: LLM Evaluation
+    guardrails: Guardrails
+    prompt-injection: [Prompt Injection, security]
+    sampling-temperature: Temperature and Top-p Sampling
+    structured-output: Structured Output
+  frontend:
+    react: React
+    react-reconciliation: Virtual DOM and Reconciliation
+    react-hooks: React Hooks
+    react-server-components: React Server Components
+    react-memoization: Memoization in React
+    react-state-management: State Management
+    typescript: TypeScript
+    typescript-structural-typing: Structural Typing
+    js-event-loop: [JavaScript Event Loop, concurrency]
+    browser-rendering: Browser Rendering Pipeline
+    code-splitting: Code Splitting
+    hydration: Hydration
+    core-web-vitals: Core Web Vitals
+    indexeddb: IndexedDB
+    web-worker: Web Workers
+    service-worker: [Service Worker, caching]
+  software-design:
+    solid: SOLID Principles
+    coupling-cohesion: Coupling and Cohesion
+    strategy-pattern: Strategy Pattern
+    factory-pattern: Factory Pattern
+    observer-pattern: Observer Pattern
+    decorator-pattern: Decorator Pattern
+    adapter-pattern: Adapter Pattern
+    singleton-pattern: Singleton Pattern
+    builder-pattern: Builder Pattern
+    domain-driven-design: [Domain-Driven Design, microservices]
+    bounded-context: [Bounded Context, microservices]
+    aggregate: Aggregate
+    hexagonal-architecture: Hexagonal Architecture
+    composition-over-inheritance: Composition over Inheritance
+    technical-debt: Technical Debt
+    refactoring: Refactoring
+    adr: Architecture Decision Record
+    twelve-factor-app: Twelve-Factor App
+
+# Never used in relations, so that "find isolated concepts" has something to find.
+isolated:
+  - valkey
+  - kafka-tiered-storage
+  - rabbitmq-virtual-hosts
+  - java-modules
+  - postgres-wraparound
+  - hateoas
+  - subnetting
+  - unix-signals
+  - alert-fatigue
+  - snapshot-testing
+  - union-find
+  - adr
