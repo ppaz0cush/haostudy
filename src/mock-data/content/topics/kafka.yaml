@@ -1,0 +1,645 @@
+fundamentals:
+  - kafka-topic
+  - kafka-partition
+  - kafka-consumer-group
+  - kafka-producer
+  - kafka-acks
+  - kafka-consumer
+  - kafka-replication
+  - kafka-exactly-once
+concepts:
+  kafka:
+    description: Apache Kafka is a distributed commit log that retains ordered records for replay by independent consumers.
+    status: solid
+    priority: high
+    doc: |
+      Kafka is useful when consumers need to read the same history at independent speeds or when replay matters after a deployment. It stores records in partitioned, append-only logs rather than deleting an acknowledged message immediately.
+
+      ## Log as a system boundary
+
+      A producer assigns a record to a topic and partition. The broker appends the record and returns an offset. A consumer later reads that offset and advances its own committed position.
+
+      ```text
+      producer -> topic partition -> broker log -> consumer group
+                         |                 |
+                         +-- replicas     +-- committed offsets
+      ```
+
+      - A consumer offset is progress, not proof that every downstream effect succeeded.
+      - Partition count limits the parallelism of one consumer group.
+      - Retention may be based on time or bytes, not individual acknowledgement.
+      - Replication protects brokers but not a bad application write.
+
+      | Choice | Effect |
+      | --- | --- |
+      | topic partition key | controls ordering and hot spots |
+      | acknowledgement mode | controls broker durability |
+      | consumer commit | controls replay and duplicate windows |
+
+      > The important design is the record and its ownership contract, because Kafka provides ordered storage while the application provides delivery semantics.
+  kafka-broker:
+    description: A broker stores partition replicas, serves producer and consumer traffic, and participates in controller and replication protocols.
+    status: solid
+    priority: medium
+  kafka-topic:
+    description: A topic is a logical stream partitioned into ordered append-only logs with independent retention and replication settings.
+    status: solid
+    priority: high
+    doc: |
+      ## Designing a topic
+
+      A topic is a named stream, but its operational properties belong to partitions and retention. Before creating it, decide the expected record size, peak throughput, retention, compatibility, and whether records for one entity must stay ordered.
+
+      ```properties
+      partitions=12
+      replication.factor=3
+      min.insync.replicas=2
+      retention.ms=604800000
+      ```
+
+      Adding partitions later does not rewrite historical ordering or balance old keys automatically. It increases maximum consumer parallelism and can split a key across two generations of partition placement.
+
+      1. Estimate peak bytes and record count.
+      2. Define retention as recovery time, not convenience.
+      3. Choose a stable partition key.
+      4. Configure replication and in-sync replicas.
+      5. Exercise broker loss before production.
+
+      - [ ] Record schema and compatibility policy are published.
+      - [ ] Consumer lag has a dashboard and alert.
+      - [ ] Partition growth is a tested operation.
+      - [ ] Retention is sufficient to diagnose and replay incidents.
+
+      A topic name should describe the event, not a service implementation. `payments.payment-succeeded` is more durable as a contract than `payments-service-output`.
+  kafka-partition:
+    description: A partition is the Kafka unit of ordering and parallelism, with one leader replica that accepts writes and several followers that replicate.
+    status: solid
+    priority: high
+    doc: |
+      ## Ordering is partition-local
+
+      Kafka preserves record order within a partition. It does not preserve a total order across partitions of the same topic.
+
+      ```text
+      order 41: created -> paid -> shipped
+      partition key: order-41
+      ```
+
+      Producing all three records with `order-41` as the partition key keeps them ordered for that key. A partition key based on random request IDs can distribute load but lose the relationship between an entity's events.
+
+      | Symptom | Likely issue |
+      | --- | --- |
+      | hot broker | skewed partition key |
+      | low consumer throughput | insufficient partitions or slow processing |
+      | out-of-order entity events | records use inconsistent keys |
+      | idle partitions | key cardinality or consumer count mismatch |
+
+      Partition count is a long-lived capacity choice. Too few partitions constrain scale; too many add file handles, replication work, controller overhead, and rebalancing cost.
+  kafka-offset:
+    description: A consumer offset identifies a record position in a partition; committed offsets let a group resume processing after restart or rebalance.
+    status: learning
+    priority: high
+  kafka-producer:
+    description: A producer serializes records, chooses a partition, batches them, retries failures, and awaits a broker acknowledgement.
+    status: solid
+    priority: high
+    doc: |
+      ## Producer delivery controls
+
+      A producer is responsible for more than `send()`. It chooses a partitioner, serializes the schema, batches network writes, retries, and decides which application outcome corresponds to a broker acknowledgement.
+
+      ```java
+      ProducerRecord<String, PaymentEvent> record =
+          new ProducerRecord<>("payments", event.orderId(), event);
+      producer.send(record).get();
+      ```
+
+      `send(...).get()` exposes broker errors to the calling code. Fire-and-forget publication hides retry and ordering errors behind a queue that may later be dropped.
+
+      1. Serialize the key and value with a compatible schema.
+      2. Choose a stable partition key.
+      3. Configure bounded retries.
+      4. Decide whether application success depends on producer acknowledgement.
+      5. Observe send latency and retry rate.
+
+      A producer retry can duplicate a record unless the producer is configured as idempotent and the application handles replay. Acks and idempotence are separate layers from downstream exactly-once processing.
+  kafka-acks:
+    description: The producer `acks` setting controls whether acknowledgement requires the leader only or an in-sync replica quorum.
+    status: solid
+    priority: high
+    doc: |
+      ## Producer acknowledgements
+
+      `acks=0` means the producer sends without waiting for a broker acknowledgement. `acks=1` waits for the partition leader. `acks=all` waits for acknowledgements according to the `min.insync.replicas` and ISR policy.
+
+      ```properties
+      acks=all
+      min.insync.replicas=2
+      replication.factor=3
+      ```
+
+      A leader-only acknowledgement can survive a producer timeout, but the leader can fail before the record reaches another replica. Requiring all ISR members reduces that window while adding acknowledgement latency.
+
+      | Setting | Producer waits for |
+      | --- | --- |
+      | `0` | nothing |
+      | `1` | partition leader |
+      | `all` | ISR policy |
+
+      - [ ] Define the allowed loss window.
+      - [ ] Alert if ISR falls below the minimum.
+      - [ ] Use idempotence for retries.
+      - [ ] Measure acknowledgement latency.
+
+      Acks is not end-to-end delivery. The downstream consumer can still crash after reading or retry a side effect.
+  kafka-idempotent-producer:
+    description: An idempotent producer assigns sequence numbers to a partition so a broker can suppress retries that repeat the same record.
+    status: learning
+    priority: high
+  kafka-transactions:
+    description: Kafka transactions coordinate writes across partitions or topics and provide atomic visibility for consumer offsets and records.
+    status: learning
+    priority: high
+  kafka-consumer:
+    description: A Kafka consumer polls partition records, processes them, and commits offsets that represent its progress.
+    status: solid
+    priority: high
+    doc: |
+      ## Consumer progress
+
+      A Kafka consumer owns offsets by partition and commits a position after processing. The commit is neither a database transaction nor proof that every downstream effect succeeded.
+
+      ```java
+      ConsumerRecords<String, Payment> records = consumer.poll(Duration.ofMillis(100));
+      for (ConsumerRecord<String, Payment> record : records) {
+          processExactlyOnce(record);
+      }
+      consumer.commitSync();
+      ```
+
+      Committing before processing risks lost work. Committing after processing risks replay if the process crashes between the side effect and the offset commit.
+
+      1. Deserialize and validate the record.
+      2. Apply an idempotency key if the side effect is external.
+      3. Commit the position after durable processing.
+      4. Monitor lag and retry age.
+
+      - [ ] Use bounded retries.
+      - [ ] Keep rebalance listeners short.
+      - [ ] Separate malformed records from transient failures.
+      - [ ] Make repeated processing safe.
+  kafka-consumer-group:
+    description: A consumer group gives each partition to one active member while independent groups read the same topic independently.
+    status: solid
+    priority: high
+    doc: |
+      ## Partition ownership
+
+      A consumer group assigns each partition to at most one active member in the group. This provides scale while preserving partition-local ordering. A separate group has an independent offset and does not change assignment for the first group.
+
+      ```text
+      topic partitions: P0 P1 P2 P3
+      group-a consumers: C1(C0,P1), C2(P2,P3)
+      group-b consumer: C3(P0,P1,P2,P3)
+      ```
+
+      A rebalance pauses or moves partitions, so the application should not hold external work that cannot survive reassignment. Processing that fails before the offset is committed is replayed; processing that succeeds before commit but crashes can be duplicated downstream.
+
+      - [ ] Commit offsets only after processing succeeds.
+      - [ ] Keep rebalance listeners short.
+      - [ ] Monitor lag by partition.
+      - [ ] Make downstream writes idempotent.
+
+      > Consumer-group parallelism is bounded by partition count, not the number of deployed JVMs.
+  kafka-rebalancing:
+    description: Rebalancing redistributes partition ownership when consumers join or leave, and may pause processing until assignments settle.
+    status: learning
+    priority: medium
+  kafka-replication:
+    description: Kafka replication maintains leader and follower replicas of a partition so an in-sync follower can replace a failed leader.
+    status: solid
+    priority: high
+    doc: |
+      ## Partition replication
+
+      Kafka stores a partition as a leader replica and follower replicas. Followers copy the leader log. A follower that stays within the configured lag is in the ISR and can replace the leader.
+
+      ```text
+      partition P0
+      leader broker-1
+      followers broker-2, broker-3
+      ISR [broker-1, broker-2, broker-3]
+      ```
+
+      Replication protects against broker loss but also requires capacity for cross-broker network, disk, and recovery. Acks and minimum ISR determine whether a producer write is considered acknowledged.
+
+      | Failure | Result |
+      | --- | --- |
+      | leader unavailable | choose an eligible ISR leader |
+      | ISR shrinks | writes may be blocked by minimum ISR |
+      | follower unavailable | replication factor is not fully active |
+
+      - [ ] Place replicas on different failure domains.
+      - [ ] Test leader movement and broker return.
+      - [ ] Alert on under-replicated partitions.
+      - [ ] Define whether producer writes should be rejected during reduced ISR.
+  kafka-isr:
+    description: An in-sync replica has kept pace with the leader and is eligible to become leader without data the topic contract considers lost.
+    status: learning
+    priority: medium
+  kafka-log-compaction:
+    description: Log compaction retains at least the latest record for each key, making Kafka topics useful as compacted state snapshots.
+    status: learning
+    priority: medium
+  kafka-retention:
+    description: Kafka retention removes old log segments by time or size, independently of whether every application has consumed a record.
+    status: solid
+    priority: high
+  kafka-partition-key:
+    description: The partition key determines which partition receives a record and therefore which entity records share Kafka ordering.
+    status: solid
+    priority: high
+  kafka-connect:
+    description: Kafka Connect runs source and sink connectors so databases and services can publish or consume Kafka records without custom stream plumbing.
+    status: learning
+    priority: medium
+  kafka-streams:
+    description: Kafka Streams provides stateful stream processing where the topic partition is the unit of state, task assignment, and recovery.
+    status: learning
+    priority: medium
+  kafka-schema-registry:
+    description: Schema Registry stores and validates versioned record schemas, allowing producers and consumers to agree on compatibility rules.
+    status: learning
+    priority: medium
+  kafka-kraft:
+    description: KRaft mode runs the Kafka metadata quorum with a built-in Raft protocol instead of a ZooKeeper dependency.
+    status: needs-review
+    priority: medium
+  kafka-exactly-once:
+    description: Kafka exactly-once semantics prevent broker-side record duplication and coordinate transactional writes and offset commits.
+    status: learning
+    priority: high
+    doc: |
+      ## What exactly-once means in Kafka
+
+      Kafka's exactly-once capability has boundaries. An idempotent producer suppresses broker retries for a partition. Transactions make writes from several partitions or a consume-transform-produce step visible atomically. They do not make an external HTTP call or database write automatically exactly-once.
+
+      ```text
+      read P0 @ offset 100
+      transaction:
+        produce derived record
+        commit offset 101
+      ```
+
+      The offset and produced result are committed by Kafka as one transaction, but a transaction is not a distributed transaction across the database. A downstream database update still needs an idempotency key or deduplication table.
+
+      | Property | Kafka guarantee | External system |
+      | --- | --- | --- |
+      | duplicate broker record | suppressed by producer ID and sequence | no automatic guarantee |
+      | consume/produce step | transactional coordination | database action needs an outbox or key |
+      | end-to-end delivery | no universal guarantee | application protocol decides |
+
+      - [ ] Enable idempotence for producer retries.
+      - [ ] Use transactions only with compatible consumers.
+      - [ ] Store a stable event ID downstream.
+      - [ ] Test timeout after Kafka commit but before application completion.
+
+      ## Designing an end-to-end delivery boundary
+
+      Start with the side effect that must not occur twice. For a payment, the authoritative boundary is a ledger record keyed by payment or event ID. For an email, the boundary is an outbox row and a provider identifier. For a cache update, replay is usually harmless because the cache is derived.
+
+      An outbox is often the clearest cross-system pattern. The application writes the domain change and an event in one database transaction. A publisher reads the outbox, writes to Kafka, and marks the record sent. A crash after the Kafka write but before the outbox update causes a replay, so the publisher can safely use the same event ID.
+
+      ```text
+      database transaction
+        insert order
+        insert outbox(order_created, event_id=evt-42)
+
+      publisher
+        read evt-42
+        produce evt-42
+        mark evt-42 published
+      ```
+
+      The downstream consumer uses `evt-42` again as an idempotency key. It stores the event identity with the business result or uses a unique database constraint. Retrying the same event may repeat the read, but it cannot create a second ledger entry.
+
+      Kafka transaction semantics can combine consume and produce without duplicate broker records. They are useful when derived records must be visible atomically with consumer offset progress. They do not remove the need for stable IDs when a call leaves Kafka.
+
+      | Boundary | Replay behavior | Required control |
+      | --- | --- | --- |
+      | broker retry | broker suppresses repeated sequence | idempotent producer |
+      | transaction | Kafka commits offset and writes together | compatible transactional consumer |
+      | database side effect | outside Kafka | unique key or outbox |
+      | HTTP provider | outside Kafka | provider idempotency key |
+
+      ## Failure scenarios
+
+      1. The producer retries after a broker timeout. An idempotent producer suppresses the repeated record; without it, the broker log can contain the same record twice.
+      2. The consumer processes a record and crashes before commit. The event is replayed and the downstream operation must recognize it.
+      3. The transaction commits but the application reports a timeout. The caller must inspect the transaction result rather than retry the whole database operation blindly.
+      4. The external service commits but loses the acknowledgement. The event ID allows the retry to read the existing provider result.
+
+      - [ ] Name the exact end-to-end boundary in the design.
+      - [ ] Attach an immutable event or request ID.
+      - [ ] Use a database unique constraint or provider idempotency key.
+      - [ ] Test crash points after side effect and before offset commit.
+      - [ ] Measure duplicate detection and replay age.
+
+      An interview answer should avoid claiming that Kafka itself makes the whole system exactly-once. Say that Kafka provides duplicate suppression and transactional visibility inside Kafka, while the application must implement the external side-effect contract.
+
+      > Exactly once is a property of a specific boundary, so architecture answers should name the boundary and the external side effect.
+  kafka-consumer-lag:
+    description: Consumer lag is the number of records or time between a partition's latest record and the consumer group's committed position.
+    status: learning
+    priority: medium
+  kafka-tiered-storage:
+    description: Tiered storage moves older Kafka segments to cheaper object storage while keeping recent segments on local broker disks.
+    status: not-started
+    priority: low
+questions:
+  - q: Why can Kafka preserve the order of one entity's events but not every event in a topic?
+    concepts: [kafka-partition, kafka-partition-key]
+    difficulty: easy
+    priority: high
+    answer: |
+      Kafka ordering is guaranteed only within a partition. Records from different partitions have separate leaders and offsets, so the broker does not promise a total topic order. Choosing a stable entity key, such as an order ID, sends that entity's events to one partition and preserves their sequence.
+  - q: A consumer restarts and processes the same payment event twice. Where should idempotency be implemented?
+    concepts: [kafka-consumer, kafka-idempotent-producer, kafka-exactly-once]
+    difficulty: medium
+    priority: high
+    answer: |
+      Implement it at the side effect, using a stable event ID or business key that can be stored with the downstream result. Kafka idempotence prevents some broker duplicates, but it does not make a database write or HTTP call automatically exactly-once.
+
+      Commit the offset only after the side effect is durably recorded or after an outbox record is written. Then retries can detect the existing event and return the same outcome.
+  - q: How would you choose between time-based and size-based Kafka retention?
+    concepts: [kafka-retention, kafka-topic]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Time-based retention is convenient when replay is measured as an incident or recovery window. Size-based retention is appropriate when storage cost is the binding constraint. In practice, teams use one or both and estimate peak throughput before setting the limit.
+
+      Retention never means that every consumer group will finish before deletion. Configure a lag alert and repair or scale the consumer before the recovery point falls outside retained data.
+  - q: Your consumer-group lag grows while CPU is idle. What partitions or keys could be responsible?
+    concepts: [kafka-consumer-lag, kafka-partition, kafka-partition-key]
+    difficulty: hard
+    priority: high
+    answer: |
+      Check partition distribution before assuming network or CPU limits. Lag may be concentrated in partitions assigned to one slow consumer, because a consumer group does not move work until it rebalances. A hot partition key can also send a disproportionate share to one broker or member.
+
+      Compare lag and processing time by partition, then inspect key cardinality and broker load. If one key family dominates, repartitioning or splitting it is needed; adding idle consumers will not help because one partition has only one active owner in a group.
+  - q: What changes when a producer uses `acks=all` with `min.insync.replicas=1`?
+    concepts: [kafka-acks, kafka-isr, kafka-replication]
+    difficulty: medium
+    priority: high
+    answer: |
+      `acks=all` asks the leader to wait for acknowledgement from all replicas that are in the ISR, but the ISR can still contain only one replica if the configured minimum is one. Setting `min.insync.replicas=1` therefore permits the leader to acknowledge a write without a replica quorum.
+
+      For a stronger durability model, keep a replica count and minimum ISR above one. Then broker loss should require the leader to stop accepting writes rather than acknowledge into a non-durable state.
+  - q: Why does increasing consumer count above partition count not increase throughput?
+    concepts: [kafka-consumer-group, kafka-partition]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A consumer group assigns at most one active member to each partition. Extra consumers remain idle because they have no partition ownership, although they can take over if another member fails.
+
+      Throughput first requires partitions that can be processed independently, so increase partitions only with a partition-key and ordering plan.
+  - q: A deployment causes a rebalance storm. What should you inspect first?
+    concepts: [kafka-rebalancing, kafka-consumer-group, kafka-consumer-lag]
+    difficulty: hard
+    priority: high
+    answer: |
+      Inspect consumer churn, session or heartbeat expirations, and pause times before changing partition count. Frequent pod restarts, a missed poll loop, or excessive processing inside `poll()` can repeatedly trigger ownership changes.
+
+      Review rebalance listeners and ensure the group is not doing external work while assignment is changing. Stabilize member liveness and tune `max.poll.interval.ms` only after determining whether processing or infrastructure is unhealthy.
+  - q: When is log compaction preferable to a short retention period?
+    concepts: [kafka-log-compaction, kafka-retention]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Compaction is preferable when consumers need the latest value for every key rather than a complete history. It preserves recent tombstones and key versions according to cleanup rules, so it does not guarantee that every historical record remains.
+
+      Event audit streams usually need retention, while a compacted changelog is suitable for rebuilding a cache or table. Some systems combine both approaches by creating separate topics.
+  - q: How do Kafka transactions differ from database ACID transactions?
+    concepts: [kafka-transactions, kafka-exactly-once]
+    difficulty: hard
+    priority: high
+    answer: |
+      Kafka transactions coordinate writes and offset commits inside Kafka, but they are not a distributed transaction against unrelated databases or HTTP services. They make transactional records visible together to transactional consumers and support atomic consume-transform-produce flows.
+
+      A database write still needs a transaction, outbox, or idempotency mechanism. The application must define recovery after a timeout, since transaction completion is not a universal end-to-end commit.
+  - q: How would you handle an out-of-sync replica after a broker returns?
+    concepts: [kafka-replication, kafka-isr, kafka-broker]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Let the follower catch up and rejoin the ISR rather than manually copying live log directories. Kafka will fetch missing segments and position the replica according to the leader, provided log and configuration state are consistent.
+
+      Alert on the under-replicated partition and verify that it is caught up before maintenance. If a stale replica became leader earlier, use the cluster's leader election rules and audit the acknowledged writes for the failure window.
+  - q: Which schema compatibility mode would you choose for a payments event topic?
+    concepts: [kafka-schema-registry, kafka-topic]
+    difficulty: medium
+    priority: high
+    answer: |
+      For a payments topic, backward compatibility is usually the first choice: a new consumer should be able to read records written by an older producer. Forward or full compatibility may be needed depending on deployment order.
+
+      Avoid removing fields or changing field types in place. Add optional fields and give producers and consumers compatible defaults. Schema Registry enforcement is useful, but it cannot repair a business meaning that silently changed.
+  - q: Can a Kafka consumer group read a record already committed with an offset?
+    concepts: [kafka-consumer-group, kafka-offset]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Yes, only if the application moves the assignment or committed offset backward, or if the record is read by a new independent consumer group. A normal group resumes at or after its committed position and cannot use the commit itself as a replay mechanism.
+
+      Use a separate group ID and an intentional starting position for rebuild. A replay can duplicate downstream effects unless they are idempotent.
+  - q: What is the purpose of an ISR in leader election?
+    concepts: [kafka-isr, kafka-replication]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The ISR is the set of replicas that has kept pace with the leader and is eligible for leader election. It limits promotion to replicas that are likely to contain acknowledged writes.
+
+      ISR size still depends on the cluster configuration. `acks=all` with a small `min.insync.replicas` may wait for only a small set, so the producer and topic settings must be reviewed together.
+  - q: How do you prevent one hot partition from dominating a broker?
+    concepts: [kafka-partition-key, kafka-partition, kafka-partition]
+    difficulty: hard
+    priority: high
+    answer: |
+      Split a high-cardinality key or add partitioning dimensions so the same hot entity does not fill one partition. If one entity is intrinsically more active, partitioning it further can be independent of topic order and require application-side aggregation.
+
+      Measure bytes and records by partition before changing keys. Changing a key after deployment can split ordering for entities and add new data-skew patterns.
+  - q: Why does `send(...).get()` improve operational clarity for a producer?
+    concepts: [kafka-producer, kafka-acks]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Waiting for the future exposes broker acknowledgement or a terminal send error to the caller, making it possible to record success, retry, or compensate deliberately. A fire-and-forget send hides whether the record reached the broker until another component observes a side effect.
+
+      Blocking every application request can create backpressure and latency, so the caller may use a bounded asynchronous future and correlate it with a request. The acknowledgement setting still determines which replicas acknowledged the record.
+  - q: A topic has 50 partitions and 100 consumers. Where does the extra capacity go?
+    concepts: [kafka-consumer-group, kafka-partition]
+    difficulty: easy
+    priority: medium
+    answer: |
+      The extra 50 consumers have no partition to own, so they remain idle for that group. Partition count, not JVM count, is the upper bound on active members processing one topic partitioned stream.
+
+      Those members can become replacements during a rebalance or can serve other topics. Increasing them will not reduce lag until partition count or processing time changes.
+  - q: How would you migrate a Kafka topic to a larger partition count?
+    concepts: [kafka-topic, kafka-partition, kafka-partition-key]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Increasing partition count changes assignments for keys that use the default partitioner, so old and new records for one key may move to different partitions. Plan a dual-topic migration or an application-level key mapping rather than assuming an immediate rebalance preserves order.
+
+      Run both topics under a controlled cutover, update producers and consumers, and verify lag and key coverage. Historical reads should use the old topic until the recovery and replay window is complete.
+  - q: Why can a Kafka stream reprocess records after a crash?
+    concepts: [kafka-streams, kafka-consumer-group, kafka-offset]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Kafka Streams commits offsets and state stores as separate progress artifacts. A crash can occur after state or an external effect is updated but before the final offset is committed, so the application resumes and sees the record again.
+
+      Stream state should be restored from changelog topics or rebuilt under its configured semantics. Any external side effect needs an idempotency key or outbox protocol.
+  - q: What does KRaft remove from the Kafka deployment?
+    concepts: [kafka-kraft, kafka-broker]
+    difficulty: easy
+    priority: low
+    answer: |
+      KRaft removes the separate ZooKeeper quorum from Kafka metadata management. Brokers participate in Raft-based controller and metadata replication, simplifying deployment and controller failover.
+
+      It does not remove broker capacity, replication, or client configuration concerns. Upgrade paths and controller-quorum sizing still require a tested migration plan.
+  - q: How does a source connector differ from a producer application?
+    concepts: [kafka-connect, kafka-producer]
+    difficulty: medium
+    priority: low
+    answer: |
+      A source connector uses Kafka Connect's framework to read an external source and publish records with managed configuration, tasks, schemas, and offset storage. A custom producer owns all of that code and lifecycle.
+
+      Connect reduces integration boilerplate but still requires source semantics, backpressure, retries, and schema compatibility. It is not a guarantee that a database snapshot or API read is exactly-once.
+  - q: Why is a timestamp not enough to recover the exact record order?
+    concepts: [kafka-partition, kafka-partition-key]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Clocks can skew, and separate producers can assign equal or different timestamps outside Kafka's partition sequence. Kafka's offset defines append order in a partition and is the stronger replay position.
+
+      If application events need a business sequence, use a monotonic entity version or event ID together with the partition key. Consumer logic should not sort a topic by wall-clock timestamps and assume global order.
+  - q: How do you decide the replication factor for a regional Kafka cluster?
+    concepts: [kafka-replication, kafka-isr]
+    difficulty: hard
+    priority: high
+    answer: |
+      Choose the replication factor from required broker-failure tolerance, rack or availability-zone spread, and storage and network cost. A factor of three is common because it tolerates one broker loss and, with a two-member ISR minimum, can reject writes before another loss.
+
+      Regional disaster recovery may require mirroring or a separate cluster, because in-region replicas do not protect against a regional outage. Test the actual failure set and unavailability threshold.
+  - q: A message is consumed successfully but the offset is not committed. What happens after restart?
+    concepts: [kafka-offset, kafka-consumer]
+    difficulty: medium
+    priority: high
+    answer: |
+      The group resumes at the last committed offset, so the successfully processed record is delivered again. The downstream side effect can therefore be duplicated unless it is idempotent.
+
+      Commit timing should represent durable processing. Use a transactional outbox or database deduplication key when offset commit and external success cannot be made atomic.
+  - q: What is the difference between broker log retention and consumer lag?
+    concepts: [kafka-retention, kafka-consumer-lag]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Broker retention controls how long or how much log data the broker keeps. Consumer lag measures how far a group has progressed behind the latest retained or produced record.
+
+      A low lag consumer can still lose recovery capacity if retention is shorter than an incident. Monitor both retained time and per-partition lag age.
+  - q: 'Which delivery contract would you choose for audit events: at-least-once or exactly-once?'
+    concepts: [kafka-exactly-once, kafka-consumer]
+    difficulty: medium
+    priority: high
+    answer: |
+      Audit events should use at-least-once delivery with immutable event IDs and idempotent storage, because records must be retained even when an acknowledgement or retry window is uncertain. Exactly-once Kafka transactions do not guarantee that an external archive wrote the event.
+
+      Keep an audit outbox or append-only sink, deduplicate event IDs, and verify sequence coverage. The trade-off is a possible duplicate read, not a silent missing record.
+  - q: How can tiered storage change the cost of long retention?
+    concepts: [kafka-tiered-storage, kafka-retention]
+    difficulty: medium
+    priority: low
+    answer: |
+      Tiered storage moves older segments to lower-cost object storage, reducing local disk capacity while retaining a longer Kafka history. Recent segments remain local for normal consumption and replication.
+
+      Fetching old records can have more latency and cost, and the tier must have a tested restore and recovery path. Retention policy still determines the deletion horizon.
+  - q: A rebalance moves partitions while the consumer is writing to a database. What invariant is at risk?
+    concepts: [kafka-rebalancing, kafka-consumer]
+    difficulty: hard
+    priority: high
+  - q: When should a Kafka event use an envelope versus a nested payload?
+    concepts: [kafka-schema-registry, kafka-topic]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Use an envelope when metadata such as event type, event ID, schema version, tenant, and timestamp belongs to routing and observability for every record. Use a nested payload when the domain data is meaningful only after the envelope identifies the event.
+
+      Keep metadata stable across event types and evolve the payload through the registry. A version field inside only a nested object can make routing and validation harder.
+  - q: Why is acks=0 a poor fit for a payments ledger?
+    concepts: [kafka-acks, kafka-producer]
+    difficulty: easy
+    priority: high
+    answer: |
+      `acks=0` tells the producer that it has no broker acknowledgement, so a network or broker failure can lose the payment record before the application believes it was published. The ledger needs a confirmation that the broker accepted the write.
+
+      Use `acks=all` with an appropriate ISR and persist an outbox or transaction first. Even with acknowledgements, downstream ledger writes need idempotency.
+  - q: How does an idempotent producer handle a repeated batch?
+    concepts: [kafka-idempotent-producer, kafka-producer]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The producer adds a producer ID and sequence number to records. When a batch is retried, the broker recognizes the sequence and does not append duplicate records for the partition.
+
+      Idempotence is scoped to producer sessions and broker-side writes. It does not deduplicate a business event consumed and processed twice by a downstream service.
+  - q: What test would reveal a partition-key data skew before production?
+    concepts: [kafka-partition-key, kafka-partition]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Replay a representative trace with real key distributions and measure records, bytes, and lag by partition. A synthetic uniform key test misses a tenant or order pattern that sends most traffic to one partition.
+
+      Assert an acceptable skew ratio and test broker and consumer saturation. If one key family dominates, change the key or isolate the hot entity in a dedicated topic or processing pool.
+  - q: Why should a topic not be named after a current application deployment?
+    concepts: [kafka-topic, kafka-schema-registry]
+    difficulty: easy
+    priority: low
+    answer: |
+      A deployment name couples the contract to infrastructure that will be replaced, making migrations and multiple versions look like unrelated streams. A topic should describe the stable business event or state it carries.
+
+      Schema ownership and compatibility can evolve through registry rules. The application deployment can be swapped without renaming the topic unless routing or privacy boundaries actually change.
+  - q: How does Kafka Connect decide whether a source record has been checkpointed?
+    concepts: [kafka-connect, kafka-offset]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Connect stores source connector offsets at a task checkpoint, using the source system's native position when available. Kafka records may already be visible while the offset checkpoint is slightly behind.
+
+      On restart, the source can replay or use a source cursor. The connector and source need deduplication if the checkpoint and external read cannot be committed atomically.
+  - q: When is a compacted topic insufficient for a complete audit log?
+    concepts: [kafka-log-compaction, kafka-retention]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Compaction retains the latest record for a key, not every historical transition, so it cannot reconstruct who changed a value at every step. A tombstone can remove the final key state while the audit record disappears during cleanup.
+
+      Use a retained append-only audit topic for full history, and a compacted topic for rebuilding current state. Both can derive from the same source, but they serve different recovery guarantees.
+  - q: A replica is in the ISR but two minutes behind. Is it safe for acks=all?
+    concepts: [kafka-isr, kafka-acks]
+    difficulty: hard
+    priority: high
+    answer: |
+      Membership in the ISR means the replica is eligible, but replication lag is not necessarily bounded by a fixed time. `acks=all` waits for ISR replicas according to broker acknowledgement rules, not for every replica to catch up before the write succeeds.
+
+      Monitor replica lag and the ISR policy, alert on a shrinking or slow set, and consider whether `min.insync.replicas` and replication factor meet the data-loss objective. Acks are a configuration trade-off, not a promise of zero lag.
+  - q: How would you test broker-loss durability without destroying production data?
+    concepts: [kafka-replication, kafka-broker]
+    difficulty: hard
+    priority: high
+    answer: |
+      Use an isolated cluster or a controlled non-production broker kill with synthetic events. Stop one broker, verify producer acknowledgement, ISR health, and leader election, then restore it and confirm replication and no data loss.
+
+      Record the exact write sequence and acknowledge only known test records. Repeat for a follower and a leader while keeping the same topic configuration that production uses.
+  - q: 'Which metric is more actionable for an incident: lag count or lag age?'
+    concepts: [kafka-consumer-lag, kafka-consumer]
+    difficulty: medium
+    priority: high
