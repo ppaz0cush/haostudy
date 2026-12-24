@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   PanelRight,
+  Pencil,
   Tags,
   Trash2,
   Flag,
@@ -125,12 +126,13 @@ interface ConceptMenuOptions {
   /** Where popovers opened from the menu are attached. */
   anchor: PopupAnchor;
   addToBoard?: (ids: readonly Id[]) => void;
+  rename?: (id: Id) => void;
 }
 
 /** Context menu for one or several concepts outside of boards. */
 export function conceptMenu(
   concepts: readonly Concept[],
-  { open, navigate, anchor, addToBoard }: ConceptMenuOptions,
+  { open, navigate, anchor, addToBoard, rename }: ConceptMenuOptions,
 ): MenuEntry[] {
   const [first] = concepts;
   if (!first) return [];
@@ -146,6 +148,16 @@ export function conceptMenu(
             icon: ExternalLink,
             onSelect: () => window.open(routes.concept(first.id), '_blank'),
           },
+          ...(rename
+            ? [
+                {
+                  label: 'Rename',
+                  icon: Pencil,
+                  shortcut: 'f2',
+                  onSelect: () => rename(first.id),
+                },
+              ]
+            : []),
           {
             label: 'Explore connections',
             icon: Compass,

@@ -1,0 +1,48 @@
+import type { ComponentType } from 'react';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
+import { routes } from '@/navigation';
+import { RouteError } from './shell/RouteError';
+import { AppShell } from './shell/AppShell';
+
+/** A page whose code is loaded when it is first visited. */
+function page<K extends string>(
+  path: string,
+  load: () => Promise<Record<K, ComponentType>>,
+  name: K,
+): RouteObject {
+  return {
+    path,
+    lazy: async () => ({ Component: (await load())[name] }),
+    errorElement: <RouteError />,
+  };
+}
+
+const knowledge = () => import('@/features/knowledge/pages');
+const questions = () => import('@/features/questions/pages');
+const boards = () => import('@/features/boards/pages');
+const exploration = () => import('@/features/exploration/pages');
+const revision = () => import('@/features/revision/pages');
+const settings = () => import('@/features/settings/pages');
+
+export const router = createBrowserRouter([
+  {
+    element: <AppShell />,
+    errorElement: <RouteError />,
+    hydrateFallbackElement: <></>,
+    children: [
+      { index: true, element: <Navigate to={routes.knowledge} replace /> },
+      page('knowledge', knowledge, 'KnowledgePage'),
+      page('concepts/:conceptId', knowledge, 'ConceptPage'),
+      page('questions', questions, 'QuestionsPage'),
+      page('questions/:questionId', questions, 'QuestionPage'),
+      page('boards', boards, 'BoardsPage'),
+      page('boards/:boardId', boards, 'BoardPage'),
+      page('explore/:conceptId', exploration, 'ExplorePage'),
+      page('topics/:topicId/:tab?', revision, 'TopicPage'),
+      page('revision', revision, 'RevisionPage'),
+      page('revision/practice', revision, 'PracticePage'),
+      page('settings/:section?', settings, 'SettingsPage'),
+      { path: '*', element: <RouteError notFound /> },
+    ],
+  },
+]);

@@ -1,0 +1,30 @@
+import { isRouteErrorResponse, Link, useRouteError } from 'react-router';
+import { routes } from '@/navigation';
+import { Button } from '@/shared/ui/Button';
+import { EmptyState } from '@/shared/ui/feedback';
+
+/** Keeps a failing page from taking the rest of the app down with it. */
+export function RouteError({ notFound }: { notFound?: boolean }) {
+  const error = useRouteError();
+  if (notFound || (isRouteErrorResponse(error) && error.status === 404)) {
+    return (
+      <EmptyState
+        title="There is no page at this address"
+        action={
+          <Link to={routes.knowledge} className="text-accent hover:underline">
+            Go to Knowledge
+          </Link>
+        }
+        className="flex-1"
+      />
+    );
+  }
+  return (
+    <EmptyState
+      title="This page ran into a problem"
+      description={`${error instanceof Error ? error.message : 'Unknown error'}. Your data is safe.`}
+      action={<Button onClick={() => window.location.reload()}>Reload</Button>}
+      className="flex-1"
+    />
+  );
+}

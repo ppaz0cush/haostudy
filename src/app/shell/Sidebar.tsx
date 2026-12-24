@@ -1,0 +1,244 @@
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  GraduationCap,
+  MessageCircleQuestion,
+  Moon,
+  PanelLeft,
+  Search,
+  Settings,
+  Sun,
+  Workflow,
+  type LucideIcon,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
+import { NavLink } from 'react-router';
+import { selectConceptsByTopic, selectTopics, useEntities } from '@/data';
+import { routes } from '@/navigation';
+import { UI } from '@/shared/config/ui-config';
+import { cn } from '@/shared/lib/cn';
+import { setPreferences, useResolvedTheme } from '@/shared/preferences';
+import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
+import { IconButton } from '@/shared/ui/Button';
+import { ResizeHandle } from '@/shared/ui/ResizeHandle';
+import { Dot } from '@/shared/ui/Tag';
+import { Tooltip } from '@/shared/ui/Tooltip';
+import { SaveIndicator } from './SaveIndicator';
+import { toggleSidebar, useDialogs, useShell } from './shell-store';
+
+const MAIN: { to: string; label: string; icon: LucideIcon; shortcut: string }[] = [
+  {
+    to: routes.knowledge,
+    label: 'Knowledge',
+    icon: BookOpen,
+    shortcut: SHORTCUTS.goKnowledge.keys,
+  },
+  {
+    to: routes.questions,
+    label: 'Questions',
+    icon: MessageCircleQuestion,
+    shortcut: SHORTCUTS.goQuestions.keys,
+  },
+  { to: routes.boards, label: 'Boards', icon: Workflow, shortcut: SHORTCUTS.goBoards.keys },
+  {
+    to: routes.revision,
+    label: 'Revision',
+    icon: GraduationCap,
+    shortcut: SHORTCUTS.goRevision.keys,
+  },
+];
+
+const ITEM =
+  'flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-fg-muted hover:bg-hover hover:text-fg';
+const itemClass = ({ isActive }: { isActive: boolean }) =>
+  cn(ITEM, isActive && 'bg-active font-medium text-fg');
+
+export function Sidebar() {
+  const { sidebarCollapsed, sidebarWidth, topicsExpanded, boardsExpanded } = useShell();
+  const theme = useResolvedTheme();
+  const themeButton = (
+    <IconButton
+      icon={theme === 'dark' ? Sun : Moon}
+      label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
+      onClick={() => setPreferences({ theme: theme === 'dark' ? 'light' : 'dark' })}
+    />
+  );
+  const openSearch = () => useDialogs.setState({ open: 'palette' });
+
+  if (sidebarCollapsed) {
+    return (
+      <nav
+        aria-label="Main"
+        className="flex w-11 shrink-0 flex-col items-center gap-1 border-r border-line bg-panel py-2"
+      >
+        <IconButton
+          icon={PanelLeft}
+          label="Expand sidebar"
+          shortcut={SHORTCUTS.toggleSidebar.keys}
+          onClick={toggleSidebar}
+        />
+        <IconButton
+          icon={Search}
+          label="Search"
+          shortcut={SHORTCUTS.search.keys}
+          onClick={openSearch}
+        />
+        {MAIN.map(({ to, label, icon: Icon, shortcut }) => (
+          <Tooltip key={to} label={label} shortcut={shortcut} side="right">
+            <NavLink
+              to={to}
+              aria-label={label}
+              className={({ isActive }) =>
+                cn(ITEM, 'w-7 justify-center px-0', isActive && 'bg-active text-fg')
+              }
+            >
+              <Icon size={16} aria-hidden />
+            </NavLink>
+          </Tooltip>
+        ))}
+        <div className="mt-auto flex flex-col items-center gap-1">
+          {themeButton}
+          <Tooltip label="Settings" side="right">
+            <NavLink
+              to={routes.settings()}
+              aria-label="Settings"
+              className={cn(ITEM, 'w-7 justify-center px-0')}
+            >
+              <Settings size={16} aria-hidden />
+            </NavLink>
+          </Tooltip>
+        </div>
+      </nav>
+    );
+  }
+
+  return (
+    <nav
+      aria-label="Main"
+      style={{ width: sidebarWidth }}
+      className="relative flex shrink-0 flex-col border-r border-line bg-panel"
+    >
+      <div className="flex h-11 shrink-0 items-center pr-1.5 pl-3.5">
+        <span className="flex-1 font-semibold tracking-tight">HaoStudy</span>
+        <IconButton
+          icon={PanelLeft}
+          label="Collapse sidebar"
+          shortcut={SHORTCUTS.toggleSidebar.keys}
+          onClick={toggleSidebar}
+        />
+      </div>
+      <div className="flex flex-col gap-px px-2 pb-2">
+        <button
+          type="button"
+          onClick={openSearch}
+          className="mb-1.5 flex h-7.5 items-center gap-2 rounded-md border border-line px-2 text-left text-fg-faint hover:bg-hover"
+        >
+          <Search size={14} aria-hidden />
+          <span className="flex-1">Search</span>
+          <span className="text-xs">{formatShortcut(SHORTCUTS.search.keys)}</span>
+        </button>
+        {MAIN.map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} className={itemClass}>
+            <Icon size={15} aria-hidden />
+            {label}
+          </NavLink>
+        ))}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        <Section
+          label="Topics"
+          expanded={topicsExpanded}
+          onToggle={() => useShell.setState({ topicsExpanded: !topicsExpanded })}
+        >
+          <TopicLinks />
+        </Section>
+        <Section
+          label="Boards"
+          expanded={boardsExpanded}
+          onToggle={() => useShell.setState({ boardsExpanded: !boardsExpanded })}
+        >
+          <BoardLinks />
+        </Section>
+      </div>
+      <div className="flex h-10 shrink-0 items-center gap-1 border-t border-line pr-1.5 pl-3.5">
+        <span className="flex-1">
+          <SaveIndicator />
+        </span>
+        {themeButton}
+        <Tooltip label="Settings" shortcut={SHORTCUTS.goSettings.keys} side="top">
+          <NavLink
+            to={routes.settings()}
+            aria-label="Settings"
+            className={cn(ITEM, 'w-7 justify-center px-0')}
+          >
+            <Settings size={16} aria-hidden />
+          </NavLink>
+        </Tooltip>
+      </div>
+      <ResizeHandle
+        label="Resize sidebar"
+        edge="right"
+        width={sidebarWidth}
+        min={UI.sidebar.min}
+        max={UI.sidebar.max}
+        defaultWidth={UI.sidebar.width}
+        onResize={(width) => useShell.setState({ sidebarWidth: width })}
+      />
+    </nav>
+  );
+}
+
+function Section({
+  label,
+  expanded,
+  onToggle,
+  children,
+}: {
+  label: string;
+  expanded: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const Chevron = expanded ? ChevronDown : ChevronRight;
+  return (
+    <section className="mt-2">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={onToggle}
+        className="flex h-6 w-full items-center gap-1 rounded-md px-1.5 text-xs font-medium text-fg-faint hover:text-fg"
+      >
+        <Chevron size={12} aria-hidden />
+        {label}
+      </button>
+      {expanded && children}
+    </section>
+  );
+}
+
+function TopicLinks() {
+  const topics = useEntities(selectTopics);
+  const conceptsByTopic = useEntities(selectConceptsByTopic);
+  return topics.map((topic) => (
+    <NavLink key={topic.id} to={`/topics/${topic.id}`} className={itemClass}>
+      <Dot tone={topic.color} className="mx-1" />
+      <span className="flex-1 truncate">{topic.name}</span>
+      <span className="text-xs font-normal text-fg-faint">
+        {conceptsByTopic.get(topic.id)?.length ?? 0}
+      </span>
+    </NavLink>
+  ));
+}
+
+function BoardLinks() {
+  const boards = useEntities((state) => state.boards);
+  return [...boards.values()]
+    .toSorted((a, b) => a.name.localeCompare(b.name))
+    .map((board) => (
+      <NavLink key={board.id} to={routes.board(board.id)} className={itemClass}>
+        <Workflow size={14} aria-hidden className="mx-px text-fg-faint" />
+        <span className="truncate">{board.name}</span>
+      </NavLink>
+    ));
+}

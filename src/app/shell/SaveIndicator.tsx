@@ -1,0 +1,61 @@
+import { Check, CloudAlert, LoaderCircle } from 'lucide-react';
+import { createBackup, persistence, useSaveStatus } from '@/data';
+import { plural } from '@/shared/lib/format';
+import { downloadFile } from '@/shared/lib/download';
+import { Button } from '@/shared/ui/Button';
+
+/** Quiet while everything works. Problems are shown by SaveErrorBar instead. */
+export function SaveIndicator() {
+  const { phase } = useSaveStatus();
+  const saved = phase === 'saved';
+  const Icon = phase === 'error' ? CloudAlert : saved ? Check : LoaderCircle;
+  const label = {
+    saved: 'All changes saved',
+    pending: 'Saving…',
+    saving: 'Saving…',
+    error: 'Not saved',
+  }[phase];
+  return (
+    <span
+      role="status"
+      title={label}
+      data-phase={phase}
+      className={
+        phase === 'error'
+          ? 'flex items-center gap-1.5 text-xs text-danger'
+          : 'flex items-center gap-1.5 text-xs text-fg-faint'
+      }
+    >
+      <Icon size={13} aria-hidden />
+      {saved ? 'Saved' : label}
+    </span>
+  );
+}
+
+export function SaveErrorBar() {
+  const { phase, unsaved, error } = useSaveStatus();
+  if (phase !== 'error' && !(error && unsaved > 0)) return null;
+  return (
+    <div
+      role="alert"
+      className="flex min-h-9 shrink-0 items-center gap-2 bg-danger-soft px-4 py-1 text-danger"
+    >
+      <CloudAlert size={15} aria-hidden />
+      <span className="min-w-0 flex-1 truncate">
+        {plural(unsaved, 'change')} could not be saved ({error}). Nothing is lost: saving is retried
+        automatically, even after a restart.
+      </span>
+      <Button size="sm" onClick={() => void persistence.flush()}>
+        Retry now
+      </Button>
+      <Button
+        size="sm"
+        onClick={() =>
+          void createBackup().then((backup) => downloadFile(backup, 'haostudy-backup'))
+        }
+      >
+        Download backup
+      </Button>
+    </div>
+  );
+}

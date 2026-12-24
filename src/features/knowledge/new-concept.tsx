@@ -1,0 +1,39 @@
+import { transact, undoHandle, useEntities } from '@/data';
+import { createConcept, type Id } from '@/domain';
+import { openPopover } from '@/shared/ui/overlays';
+import { toast } from '@/shared/ui/toast';
+import { ConceptQuickAdd } from './ConceptQuickAdd';
+
+interface NewConceptOptions {
+  topicIds?: readonly Id[];
+  /** Shows the created or chosen concept. */
+  open: (id: Id) => void;
+}
+
+/** Quick creation from anywhere: name, Enter, done. Everything else is filled in later. */
+export function openNewConcept({ topicIds = [], open }: NewConceptOptions): void {
+  const position = { x: window.innerWidth / 2 - 180, y: window.innerHeight * 0.16 };
+  openPopover(position, (close) => (
+    <ConceptQuickAdd
+      placeholder="New concept"
+      className="w-90"
+      onCancel={close}
+      onPick={(concept) => {
+        close();
+        open(concept.id);
+      }}
+      onCreate={(title) => {
+        const known = topicIds.filter((id) => useEntities.getState().topics.has(id));
+        const concept = transact({ label: 'Create concept' }, (tx) =>
+          createConcept(tx, { title, topicIds: known }),
+        );
+        toast({
+          title: `Created “${concept.title}”`,
+          action: { label: 'Undo', onClick: undoHandle() },
+        });
+        close();
+        open(concept.id);
+      }}
+    />
+  ));
+}

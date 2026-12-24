@@ -13,7 +13,7 @@ import {
 import type { TableLayout } from '@/domain';
 import { UI } from '../../config/ui-config';
 import { usePreferences } from '../../preferences';
-import type { MenuEntry } from '../menu-types';
+import type { MenuEntry, PopupAnchor } from '../menu-types';
 import { openMenu } from '../overlays';
 import { columnVariable } from './cell-style';
 import { DataTableHeader } from './DataTableHeader';
@@ -33,7 +33,7 @@ interface DataTableProps<T extends { id: string }> {
   onSelectionChange: (selection: ReadonlySet<string>) => void;
   onToggleGroup?: (key: string) => void;
   /** Actions for one row, or for the whole selection when the clicked row is part of it. */
-  getMenu?: (rows: T[]) => MenuEntry[];
+  getMenu?: (rows: T[], anchor: PopupAnchor) => MenuEntry[];
   /** Extra keys for the active row. `cell` finds the element an editor should attach to. */
   onRowKey?: (event: KeyboardEvent, row: T, cell: (columnId: string) => HTMLElement) => void;
   /** Tables with the same key resume at the same scroll position. */
@@ -133,6 +133,10 @@ export function DataTable<T extends { id: string }>({
         )
       : [row];
 
+  const showMenu = (row: T, anchor: PopupAnchor) => {
+    if (getMenu) openMenu(anchor, getMenu(menuRows(row), anchor));
+  };
+
   const cellOf = (key: string, columnId: string): HTMLElement => {
     const row = document.getElementById(`${idPrefix}${key}`);
     return (
@@ -170,7 +174,7 @@ export function DataTable<T extends { id: string }>({
       } else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
         event.preventDefault();
         const rect = cellOf(activeItem.key, columns[0]?.id ?? '').getBoundingClientRect();
-        if (getMenu) openMenu({ x: rect.left + 24, y: rect.bottom }, getMenu(menuRows(activeRow)));
+        showMenu(activeRow, { x: rect.left + 24, y: rect.bottom });
       } else {
         onRowKey?.(event, activeRow, (columnId) => cellOf(activeItem.key, columnId));
       }
@@ -253,7 +257,7 @@ export function DataTable<T extends { id: string }>({
                     if (!getMenu) return;
                     event.preventDefault();
                     setActiveKey(key);
-                    openMenu({ x: event.clientX, y: event.clientY }, getMenu(menuRows(row)));
+                    showMenu(row, { x: event.clientX, y: event.clientY });
                   }}
                 />
               );

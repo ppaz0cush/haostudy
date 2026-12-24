@@ -46,6 +46,8 @@ export interface TransactOptions {
   scope?: string;
   /** Consecutive transactions with the same key within a moment become one undo step. */
   mergeKey?: string;
+  /** Set to false for bookkeeping that is not an action of its own. */
+  undoable?: boolean;
 }
 
 /** The scope for actions that are undone from their toast instead of by keyboard. */
@@ -62,6 +64,7 @@ export function transact<T>(options: TransactOptions, operation: (tx: Tx) => T):
   const changes = tx.changes();
   if (changes.length === 0) return result;
   publish(changes);
+  if (options.undoable === false) return result;
 
   const { label, scope = APP_SCOPE, mergeKey } = options;
   const { undo } = stacksOf(scope);

@@ -1,3 +1,4 @@
+export * from './confidence';
 export * from './document';
 export * from './entities';
 export * from './ids';
