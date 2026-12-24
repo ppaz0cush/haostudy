@@ -1,941 +1,903 @@
 fundamentals:
-  - java
-  - java-generics
-  - java-collections
-  - java-hashmap
-  - java-streams
+  [java, java-collections, java-generics, java-streams, java-equals-hashcode, java-virtual-threads]
 concepts:
   java:
-    description: Java is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: needs-review
+    description: Java is a statically typed, managed-runtime platform whose source compiles to bytecode and whose APIs provide strong portability across implementations.
+    status: solid
     priority: high
     links:
-      - title: Java SE Documentation
-        url: https://docs.oracle.com/en/java/javase/21/
+      - title: Java Language and Virtual Machine Specifications
+        url: https://docs.oracle.com/javase/specs/
     doc: |
-      ## What it represents
+      Java combines a class-based object model, static type checking, automatic memory management, and a portable
+      bytecode format. Source is compiled with `javac`; the JVM loads classes, verifies and executes bytecode, and
+      performs runtime services such as garbage collection and JIT compilation. This is a platform contract rather
+      than a promise that every implementation will have identical performance.
 
-      `Java` describes a mechanism that affects correctness, latency, or operability. Start by identifying the invariant it protects, the resource it consumes, and the failure mode it introduces.
+      ## The compilation pipeline
 
-      ## Mental model
+      1. `javac` resolves types and emits `.class` files containing bytecode.
+      2. The class loader finds, loads, and defines classes.
+      3. Bytecode verification rejects malformed or unsafe sequences.
+      4. The interpreter and JIT execute code while the JIT produces optimized machine code.
 
-      | Concern | Question | Signal |
-      | --- | --- | --- |
-      | Correctness | What invariant must hold? | Tests and trace correlation |
-      | Cost | Which CPU, memory, or network resource is used? | Profiles and metrics |
-      | Failure | What happens when a dependency or resource fails? | Timeouts and error budgets |
-      | Operations | What can an operator observe or tune? | Logs and configuration |
-
-      ## Working through a problem
-
-      1. State the expected behavior and the contract at the boundary.
-      2. Trace the request or data path through the relevant component.
-      3. Compare the implementation with one simpler alternative.
-      4. Measure before changing configuration or structure.
-
-      ## Review checklist
-
-      - [ ] The key invariant is explicit.
-      - [ ] Normal and degraded behavior are both covered.
-      - [ ] Metrics distinguish latency, throughput, and errors.
-      - [ ] The implementation has an operable rollback or fallback.
-      - [ ] Tests exercise the boundary rather than only the implementation.
-
-      ## Example
+      A Java 21 application can use features outside the core language, such as virtual threads and pattern matching,
+      only when its runtime and bytecode target support them. A bytecode target is different from a library dependency:
+      release compatibility determines which class-file features can run.
 
       ```java
-      // Java: model the contract, implementation, and observation
-      var result = 42;
+      record Metric(String name, long value) {}
+
+      List<Metric> metrics = List.of(
+          new Metric("latency", 42),
+          new Metric("errors", 3)
+      );
+
+      long total = metrics.stream()
+          .mapToLong(Metric::value)
+          .sum();
       ```
 
-      > A useful answer explains trade-offs and evidence, not just the name of a technique.
+      The example uses records and a stream, both of which are ordinary APIs in the Java 21 baseline. It does not make
+      streams inherently concurrent: the pipeline is sequential unless `parallel()` is used or a parallel source is
+      supplied.
 
-      ## Failure scenarios
+      ## Portability boundaries
 
-      When results disagree, begin with the outer boundary: capture inputs, versions, configuration, and resource pressure. Then separate a wrong implementation from a broken assumption. For example, a slow operation may be caused by contention, queueing, retry amplification, or an unhealthy dependency; changing an algorithm alone may hide the real bottleneck.
+      | Layer | Portable concern |
+      | --- | --- |
+      | Language | Syntax and semantic rules |
+      | Standard library | API behavior documented by the JDK |
+      | JVM | Class-file and memory model constraints |
+      | OS integration | Processes, sockets, files and native libraries |
+      | Distribution | Module paths and dependencies |
 
-      In distributed environments, never infer global success from one local success. Add request IDs, timestamps, and explicit state transitions. Repeat the same scenario under load and after a restart, because startup caches and warm JITs can make behavior look stable while it is not.
+      A senior answer distinguishes language semantics from implementation policy. Garbage collection algorithms may
+      differ, and OS scheduling may alter latency, while the memory model still constrains legal reordering and visibility.
 
-      ## Interview discussion
+      > Java platform portability means that correct source and libraries can move; throughput and resource behavior
+      > require measurement on the target runtime.
 
-      A strong explanation names the guarantee, the cost, the common misuse, and the observability needed in production. Say which properties remain under partial failure and which assumptions the design makes. If a trade-off is reversible, describe it; if it requires migration or coordination, say so explicitly.
+      ## Operating checklist
 
-      ## Additional trade-offs
+      - [ ] Run on a supported JDK 21 or later baseline.
+      - [ ] Pin application and build-tool versions.
+      - [ ] Measure startup, heap, GC pauses and native thread use.
+      - [ ] Test locale, timezone and character encoding assumptions.
+      - [ ] Verify module and dependency conflicts in the packaged artifact.
 
-      The same mechanism can improve throughput in a steady state while increasing tail latency during saturation. It can improve isolation while adding coordination cost. It can improve availability while weakening freshness or ordering. The right choice depends on workload shape and the consequences of stale, missing, or duplicated work.
-
-      Do not treat the topic as independent from adjacent systems. For Java and JVM behavior, connect allocation and pause characteristics to application request latency. For Spring and infrastructure, connect configuration to lifecycle and fail-fast startup. For concurrency and operating systems, connect scheduling, blocking, and CPU affinity to the process visible to users.
-
-      ## Debugging workflow
-
-      Start from one failing operation rather than the whole cluster. Reproduce it on a small scope, compare process state with dependency state, and inspect recent configuration changes. Record the owner, intended state, and actual state. Then test one hypothesis at a time.
-
-      Useful evidence includes a p95/p99 latency breakdown, queue depth, CPU and memory pressure, garbage collection or event-loop stalls, thread states, connection reuse, and the relevant logs. Correlate events by request or trace ID instead of matching timestamps across loosely synchronized machines.
-
-      ## Capacity and resilience
-
-      Choose limits that preserve correctness before maximizing utilization. Timeouts should cover a real dependency budget and include retry policy. Backpressure should propagate upstream rather than allowing work to accumulate in hidden queues.
-
-      For retries, bound attempts and use jitter. For capacity, distinguish useful concurrency from work waiting for locks or I/O. For availability, ensure that an optional optimization cannot become a single point of failure.
-
-      ## Verification
-
-      Use unit tests for the local rule, integration tests for the boundary, and a realistic load test for saturation. A property-based test can uncover invalid assumptions, while a focused failure test can prove timeout and fallback behavior.
-
-      For Java, verification should answer three questions: does the mechanism preserve its stated contract, does it degrade safely, and can operators determine whether it is healthy? Keep the acceptance checks tied to observable behavior rather than implementation details.
-
-      ## Operational review
-
-      Before approving a rollout, record the baseline, the expected steady-state behavior, and the largest acceptable degradation. A canary should expose both correctness and tail-latency effects, while the rollback criteria should be independent of a single dashboard. Include owner, telemetry, and an on-call action in the review record, so the mechanism remains diagnosable after the original author leaves.
-
-      ## Summary
-
-      A defensible decision about `Java` is explicit about invariants, resource cost, failure behavior, and measurement. The strongest response compares alternatives and explains where each alternative stops fitting. That makes the concept useful both in design reviews and incident debugging.
+      The standard library is part of the platform, so using `java.util.concurrent`, `java.time`, NIO and logging APIs
+      avoids unnecessary abstractions. Application code should still isolate external protocols and system resources
+      behind small interfaces when testing or replacement matters.
   java-generics:
-    description: Generics and Type Erasure is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: learning
-    priority: high
-    doc: |
-      ## Core idea
-
-      `Generics and Type Erasure` is best understood by the invariant it provides and the cost it introduces. The name is not the answer: production behavior depends on configuration, workload, failure handling, and observability.
-
-      ## When it helps
-
-      - The mechanism removes a repeated bottleneck.
-      - Its contract is visible to callers and operators.
-      - Monitoring can distinguish healthy saturation from failure.
-      - The fallback is smaller and safer than the optimistic path.
-
-      ## Trade-offs
-
-      | Benefit | Cost or risk |
-      | --- | --- |
-      | Predictable behavior | Extra configuration or coordination |
-      | Lower latency or load | Added state or weaker freshness |
-      | Isolation | More moving parts and failure boundaries |
-      | Backpressure | Queues and throughput may need rebalancing |
-
-      ## How to evaluate it
-
-      1. Define the desired invariant.
-      2. Identify the resource that limits throughput or availability.
-      3. Compare the normal path with failure and restart behavior.
-      4. Add a metric and test that exposes regressions.
-
-      A useful review separates data-plane behavior from control-plane behavior. For example, a fast request path may still be vulnerable to a slow update path, and a healthy component can be unhealthy in aggregate because of uneven partitions or hotspots.
-
-      - [ ] Contract documented
-      - [ ] Failure behavior tested
-      - [ ] Metrics and alert thresholds defined
-      - [ ] Configuration has safe defaults
-      - [ ] Rollback is straightforward
-
-      ```text
-      observe -> isolate -> change one variable -> verify
-      ```
-
-      The last step is mandatory. A change without an observable result is guesswork; a metric without an owning operator or threshold becomes dashboard noise. Revisit the design when workload shape or dependency behavior changes.
-  java-collections:
-    description: Java Collections Framework is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: not-started
-    priority: high
-    doc: |
-      ## Core idea
-
-      `Java Collections Framework` is best understood by the invariant it provides and the cost it introduces. The name is not the answer: production behavior depends on configuration, workload, failure handling, and observability.
-
-      ## When it helps
-
-      - The mechanism removes a repeated bottleneck.
-      - Its contract is visible to callers and operators.
-      - Monitoring can distinguish healthy saturation from failure.
-      - The fallback is smaller and safer than the optimistic path.
-
-      ## Trade-offs
-
-      | Benefit | Cost or risk |
-      | --- | --- |
-      | Predictable behavior | Extra configuration or coordination |
-      | Lower latency or load | Added state or weaker freshness |
-      | Isolation | More moving parts and failure boundaries |
-      | Backpressure | Queues and throughput may need rebalancing |
-
-      ## How to evaluate it
-
-      1. Define the desired invariant.
-      2. Identify the resource that limits throughput or availability.
-      3. Compare the normal path with failure and restart behavior.
-      4. Add a metric and test that exposes regressions.
-
-      A useful review separates data-plane behavior from control-plane behavior. For example, a fast request path may still be vulnerable to a slow update path, and a healthy component can be unhealthy in aggregate because of uneven partitions or hotspots.
-
-      - [ ] Contract documented
-      - [ ] Failure behavior tested
-      - [ ] Metrics and alert thresholds defined
-      - [ ] Configuration has safe defaults
-      - [ ] Rollback is straightforward
-
-      ```text
-      observe -> isolate -> change one variable -> verify
-      ```
-
-      The last step is mandatory. A change without an observable result is guesswork; a metric without an owning operator or threshold becomes dashboard noise. Revisit the design when workload shape or dependency behavior changes.
-  java-hashmap:
-    description: HashMap Internals is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: needs-review
-    priority: high
-    doc: |
-      ## Core idea
-
-      `HashMap Internals` is best understood by the invariant it provides and the cost it introduces. The name is not the answer: production behavior depends on configuration, workload, failure handling, and observability.
-
-      ## When it helps
-
-      - The mechanism removes a repeated bottleneck.
-      - Its contract is visible to callers and operators.
-      - Monitoring can distinguish healthy saturation from failure.
-      - The fallback is smaller and safer than the optimistic path.
-
-      ## Trade-offs
-
-      | Benefit | Cost or risk |
-      | --- | --- |
-      | Predictable behavior | Extra configuration or coordination |
-      | Lower latency or load | Added state or weaker freshness |
-      | Isolation | More moving parts and failure boundaries |
-      | Backpressure | Queues and throughput may need rebalancing |
-
-      ## How to evaluate it
-
-      1. Define the desired invariant.
-      2. Identify the resource that limits throughput or availability.
-      3. Compare the normal path with failure and restart behavior.
-      4. Add a metric and test that exposes regressions.
-
-      A useful review separates data-plane behavior from control-plane behavior. For example, a fast request path may still be vulnerable to a slow update path, and a healthy component can be unhealthy in aggregate because of uneven partitions or hotspots.
-
-      - [ ] Contract documented
-      - [ ] Failure behavior tested
-      - [ ] Metrics and alert thresholds defined
-      - [ ] Configuration has safe defaults
-      - [ ] Rollback is straightforward
-
-      ```text
-      observe -> isolate -> change one variable -> verify
-      ```
-
-      The last step is mandatory. A change without an observable result is guesswork; a metric without an owning operator or threshold becomes dashboard noise. Revisit the design when workload shape or dependency behavior changes.
-  java-streams:
-    description: Java Stream API is a practical concept for choosing implementations and diagnosing behavior in java systems.
+    description: Java generics add compile-time type relationships while erasure removes their type arguments from runtime object representations.
     status: solid
-    priority: high
-    doc: |
-      ## Core idea
-
-      `Java Stream API` is best understood by the invariant it provides and the cost it introduces. The name is not the answer: production behavior depends on configuration, workload, failure handling, and observability.
-
-      ## When it helps
-
-      - The mechanism removes a repeated bottleneck.
-      - Its contract is visible to callers and operators.
-      - Monitoring can distinguish healthy saturation from failure.
-      - The fallback is smaller and safer than the optimistic path.
-
-      ## Trade-offs
-
-      | Benefit | Cost or risk |
-      | --- | --- |
-      | Predictable behavior | Extra configuration or coordination |
-      | Lower latency or load | Added state or weaker freshness |
-      | Isolation | More moving parts and failure boundaries |
-      | Backpressure | Queues and throughput may need rebalancing |
-
-      ## How to evaluate it
-
-      1. Define the desired invariant.
-      2. Identify the resource that limits throughput or availability.
-      3. Compare the normal path with failure and restart behavior.
-      4. Add a metric and test that exposes regressions.
-
-      A useful review separates data-plane behavior from control-plane behavior. For example, a fast request path may still be vulnerable to a slow update path, and a healthy component can be unhealthy in aggregate because of uneven partitions or hotspots.
-
-      - [ ] Contract documented
-      - [ ] Failure behavior tested
-      - [ ] Metrics and alert thresholds defined
-      - [ ] Configuration has safe defaults
-      - [ ] Rollback is straightforward
-
-      ```text
-      observe -> isolate -> change one variable -> verify
-      ```
-
-      The last step is mandatory. A change without an observable result is guesswork; a metric without an owning operator or threshold becomes dashboard noise. Revisit the design when workload shape or dependency behavior changes.
-  java-optional:
-    description: Optional is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: not-started
-    priority: high
-    doc: |
-      ## Core idea
-
-      `Optional` is best understood by the invariant it provides and the cost it introduces. The name is not the answer: production behavior depends on configuration, workload, failure handling, and observability.
-
-      ## When it helps
-
-      - The mechanism removes a repeated bottleneck.
-      - Its contract is visible to callers and operators.
-      - Monitoring can distinguish healthy saturation from failure.
-      - The fallback is smaller and safer than the optimistic path.
-
-      ## Trade-offs
-
-      | Benefit | Cost or risk |
-      | --- | --- |
-      | Predictable behavior | Extra configuration or coordination |
-      | Lower latency or load | Added state or weaker freshness |
-      | Isolation | More moving parts and failure boundaries |
-      | Backpressure | Queues and throughput may need rebalancing |
-
-      ## How to evaluate it
-
-      1. Define the desired invariant.
-      2. Identify the resource that limits throughput or availability.
-      3. Compare the normal path with failure and restart behavior.
-      4. Add a metric and test that exposes regressions.
-
-      A useful review separates data-plane behavior from control-plane behavior. For example, a fast request path may still be vulnerable to a slow update path, and a healthy component can be unhealthy in aggregate because of uneven partitions or hotspots.
-
-      - [ ] Contract documented
-      - [ ] Failure behavior tested
-      - [ ] Metrics and alert thresholds defined
-      - [ ] Configuration has safe defaults
-      - [ ] Rollback is straightforward
-
-      ```text
-      observe -> isolate -> change one variable -> verify
-      ```
-
-      The last step is mandatory. A change without an observable result is guesswork; a metric without an owning operator or threshold becomes dashboard noise. Revisit the design when workload shape or dependency behavior changes.
-  java-records:
-    description: Records is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: learning
     priority: high
     links:
-      - title: Java SE Documentation
-        url: https://docs.oracle.com/en/java/javase/21/
-  java-sealed-classes:
-    description: Sealed Classes is a practical concept for choosing implementations and diagnosing behavior in java systems.
+      - title: Java Generics
+        url: https://docs.oracle.com/javase/tutorial/java/generics/
+    doc: |
+      Generics express relationships between types and reduce casts. `List<Invoice>` means that the compiler tracks
+      invoice elements when calls are made, while the JVM representation is a `List` with an erased element type.
+      Erasure cannot be used to inspect `T` or create `new T()`; reified APIs must receive a `Class<T>` or expose
+      another runtime type.
+
+      ## Wildcards
+
+      | Declaration | Accepted values | Typical use |
+      | --- | --- | --- |
+      | `List<Apple>` | Exactly apples | Read and mutate local contents |
+      | `List<? extends Fruit>` | Apples or a subtype | Read fruit values |
+      | `List<? super Apple>` | Apples or supertypes | Add apples safely |
+      | `<T> void copy(List<? super T>, List<? extends T>)` | Two related lists | General copy operations |
+
+      The producer/consumer rule is useful: a wildcard producer supplies values with `extends`; a consumer accepts values
+      with `super`. An `extends` view should not add elements because its runtime subtype is not known, while `super`
+      can accept the base type T but cannot safely expose it as a precise subtype.
+
+      ```java
+      static <T extends Comparable<? super T>> T maximum(List<? extends T> values) {
+          if (values.isEmpty()) throw new NoSuchElementException();
+          T first = values.get(0);
+          for (T value : values) {
+              if (value.compareTo(first) > 0) first = value;
+          }
+          return first;
+      }
+      ```
+
+      This signature accepts a list of values and a comparison method that is compatible with T or a supertype of T.
+      It also explains why a generic bound may use `? super T` rather than only `T`.
+
+      ## Heap pollution
+
+      Mixing raw types or performing an unchecked cast can place objects of the wrong generic type into a collection.
+      The compiler cannot detect every misuse after erasure. Prefer parameterized types, avoid raw APIs, and isolate
+      necessary boundary conversions in adapters to external JSON or reflection libraries.
+
+      - [ ] No raw collection types in new code
+      - [ ] Unchecked casts are locally justified
+      - [ ] Runtime boundaries validate deserialized values
+      - [ ] Public APIs do not expose class-bearing implementation noise unnecessarily
+  java-collections:
+    description: The Java Collections Framework separates data-structure interfaces from implementations and applies consistent iteration, mutation and concurrency contracts.
     status: solid
     priority: high
+    links:
+      - title: Collections Framework Overview
+        url: https://docs.oracle.com/javase/tutorial/collections/overview.html
+    doc: |
+      `List`, `Set`, `Queue`, `Deque`, and `Map` describe operations rather than storage. `ArrayList`, `LinkedList`,
+      `HashSet`, `TreeSet`, `ArrayDeque`, and `HashMap` are implementations with different complexity and memory
+      characteristics. Write code against the smallest interface that the algorithm needs, but expose a concrete or
+      immutable return type deliberately.
+
+      ## Choosing implementations
+
+      | Need | Typical implementation | Key behavior |
+      | --- | --- | --- |
+      | Indexed access | `ArrayList` | O(1) access, amortized append |
+      | FIFO/LIFO | `ArrayDeque` | Efficient ends, no index |
+      | Unique unordered values | `HashSet` | Depends on hash and equals |
+      | Sorted unique values | `TreeSet` | Red-black tree, Comparable or Comparator |
+      | Key-value lookup | `HashMap` | Bucket lookup, balancing tree for extreme collisions |
+      | Priority order | `PriorityQueue` | Heap ordering, not full sorting |
+
+      Use `List.copyOf`, `Set.copyOf`, and `Map.copyOf` for defensive, unmodifiable snapshots. They reject null elements
+      or keys and do not guarantee stable iteration for every implementation. `Collections.unmodifiableList` still sees
+      mutations in the underlying list, while `copyOf` does not retain the supplied collection as its backing storage.
+
+      Iteration has a fail-fast view of structural modification for many collection implementations. `Iterator.remove`
+      is supported only by collections that implement it; removing through the collection during enhanced-for iteration
+      can raise `ConcurrentModificationException`, even though that exception is a diagnostic rather than a formal
+      concurrency guarantee.
+
+      ```java
+      Map<String, Integer> totals = new HashMap<>();
+      for (Sale sale : sales) {
+          totals.merge(sale.region(), sale.amount(), Integer::sum);
+      }
+      totals.entrySet()
+          .removeIf(entry -> entry.getValue() == 0);
+      ```
+
+      The first loop is merge-safe for concurrent input only if the source collection is read by one thread and the
+      same `HashMap` is not shared. Use `ConcurrentHashMap` for concurrent access; it does not make compound operations
+      atomic across separate calls.
+
+      - [ ] Choose the interface by access pattern.
+      - [ ] Reject nulls and unmodifiable surprises at API boundaries.
+      - [ ] Provide stable iteration only when the contract requires it.
+      - [ ] Preserve `equals`, `hashCode`, and comparison consistency.
+  java-hashmap:
+    description: HashMap distributes entries through hash buckets and rebalances its table as load grows, making key contracts and collision resistance essential.
+    status: learning
+    priority: high
+    doc: |
+      `HashMap` starts by calling `hashCode()` on a key, mixing that hash, and selecting a table bucket. Modern JDK
+      implementations use trees for heavily occupied bins rather than retaining an indefinitely long linked chain.
+      Lookup remains fast on average; it is not a worst-case constant-time structure for adversarial keys.
+
+      The contract is that equal keys must have equal hash codes. A mutable key is unsafe because changing a field used
+      by `hashCode()` can move the key away from the bucket where it was inserted. The key's `equals` and `hashCode`
+      implementations should therefore be stable and immutable in normal application use.
+
+      ## Resizing and bins
+
+      - The default load factor is 0.75.
+      - Resizing is amortized and may pause a mutating thread.
+      - Bins can become linked lists and later red-black trees.
+      - Iteration order is not a documented lookup guarantee.
+      - `size` and `isEmpty` should be used rather than assumptions about capacity.
+
+      ```java
+      var counts = new HashMap<String, Long>();
+      counts.merge("api", 1L, Long::sum);
+      counts.computeIfAbsent("cache", key -> load(key));
+      ```
+
+      `merge` and `computeIfAbsent` keep mutation inside one HashMap operation. That convenience is local to
+      `HashMap`; concurrent callers should not use the map as a synchronization mechanism.
+
+      Hash-based lookup is sensitive to poor distributions. A custom key should use a bounded, well-mixed set of stable
+      fields, while String keys receive JVM string hashing behavior. In `ConcurrentHashMap`, no single compound operation
+      across separate `get`, `put`, and `remove` calls becomes atomic.
+  java-streams:
+    description: The Stream API expresses transformations and terminal results as pipelines while leaving the choice of sequential or parallel execution explicit.
+    status: solid
+    priority: high
+    links:
+      - title: The Stream API
+        url: https://docs.oracle.com/javase/tutorial/collections/streams/
+    doc: |
+      A stream pipeline is a lazy description until a terminal operation consumes it. Intermediate operations such as
+      `filter`, `map`, and `sorted` construct operations, while `forEach`, `toList`, `reduce`, and `collect` finish the
+      pipeline. A stream is consumable once and cannot be reused after its terminal operation.
+
+      ## Sequential versus parallel
+
+      Parallel streams divide work across a common ForkJoinPool unless a custom pool is used through restricted APIs.
+      They are appropriate for CPU-bound, sufficiently large work that has low shared-state contention. They are a poor
+      default for I/O, tiny collections, and pipelines that mutate an external object.
+
+      ```java
+      Map<Status, List<Invoice>> grouped = invoices.stream()
+          .filter(Invoice::isCurrent)
+          .collect(Collectors.groupingBy(
+              Invoice::status,
+              TreeMap::new,
+              Collectors.toList()
+          ));
+      ```
+
+      The collector controls grouping order and result type. `groupingBy` is not a concurrency primitive; a concurrent
+      source or ordered result needs a deliberate collector and container choice.
+
+      ## Collector choices
+
+      | Goal | Collector |
+      | --- | --- |
+      | List results | `toList()` |
+      | Immutable snapshot | `toUnmodifiableList()` |
+      | Map with a key | `toMap(...)` |
+      | Group by category | `groupingBy(...)` |
+      | Partition | `partitioningBy(...)` |
+      | Summarize numbers | `summingInt`, `summarizingInt` |
+
+      Prefer a readable `loop` when a stream would require mutable side effects or complex exception handling. Checked
+      exceptions are awkward in lambda bodies, so wrap them close to the boundary or use a helper that returns an
+      explicit success/failure value.
+
+      - [ ] Terminal operation is present
+      - [ ] Pipeline has no shared mutable side effects
+      - [ ] Parallelism is justified by work size
+      - [ ] Result container and encounter order are specified
+      - [ ] Checked failures are handled explicitly
+
+      Streams are not queues or timelines. State, ordering, and blocking belong in the surrounding system design,
+      not in a pipeline that the JVM may execute in a pool.
+  java-optional:
+    description: Optional represents an absence in a return value, encouraging callers to handle missing data without using null as control flow.
+    status: learning
+    priority: medium
+  java-records:
+    description: Records provide immutable data carriers with constructor, accessors, equals, hashCode and toString generated from a component list.
+    status: solid
+    priority: medium
+  java-sealed-classes:
+    description: Sealed classes restrict direct subclasses to a declared set, allowing exhaustive type handling within a bounded domain.
+    status: learning
+    priority: medium
   java-pattern-matching:
-    description: Pattern Matching is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: not-started
+    description: Pattern matching separates type testing and binding from casts and enables switch expressions to process data shapes safely.
+    status: learning
     priority: high
   java-lambda:
-    description: Lambda Expressions is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: learning
-    priority: high
-  java-functional-interfaces:
-    description: Functional Interfaces is a practical concept for choosing implementations and diagnosing behavior in java systems.
+    description: A lambda is a concise implementation of a functional interface whose target type is inferred from the surrounding API call.
     status: solid
-    priority: high
+    priority: medium
+  java-functional-interfaces:
+    description: Functional interfaces have one abstract method and define targets for lambdas and method references across Java APIs.
+    status: solid
+    priority: medium
   java-exceptions:
-    description: Checked vs Unchecked Exceptions is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: needs-review
+    description: Checked exceptions declare recoverable API contracts, while unchecked exceptions usually represent programming or runtime failures.
+    status: solid
     priority: high
   java-equals-hashcode:
-    description: equals and hashCode Contract is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: learning
-    priority: high
-    links:
-      - title: Java SE Documentation
-        url: https://docs.oracle.com/en/java/javase/21/
-  java-string-pool:
-    description: String Pool and Immutability is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: not-started
-    priority: high
-  java-immutability:
-    description: Immutable Objects is a practical concept for choosing implementations and diagnosing behavior in java systems.
+    description: Equals defines logical identity while hashCode partitions equal objects into the same hash bucket for collection lookup.
     status: needs-review
     priority: high
-  java-annotations:
-    description: Annotations is a practical concept for choosing implementations and diagnosing behavior in java systems.
+    doc: |
+      The `equals` contract requires reflexivity, symmetry, transitivity, and consistency. `hashCode` is a matching
+      requirement: equal objects must have equal hash codes. Hash codes are allowed to collide, but poor distribution
+      can turn hash-based collections into linked lists or excessive tree work.
+
+      ## Contract checklist
+
+      - [ ] Use `instanceof` for the same final or designed hierarchy.
+      - [ ] Never include mutable fields in the equality or hash calculation.
+      - [ ] Use `Objects.equals` and `Objects.hash` only when fields are not extreme hot spots.
+      - [ ] For data records, let the compiler generate consistent implementations.
+      - [ ] Test equality across every subclass or alternative implementation.
+
+      ```java
+      record AccountId(long tenant, long value) {
+          AccountId {
+              if (tenant <= 0 || value <= 0) throw new IllegalArgumentException();
+          }
+      }
+      ```
+
+      The record's components are immutable and used consistently in generated `equals` and `hashCode`. This is safer
+      than a mutable entity's database ID, which may change only as a lifecycle detail but should still not participate
+      in equality until identity is stable.
+
+      Class-based equality is different from record-derived equality. If a parent class defines equality and subclasses
+      add fields, strict symmetry may break. Favor final value classes or model each domain identity explicitly rather
+      than relying on inheritance to manufacture equality.
+
+      Hash collections call `hashCode` first, then `equals` when candidates share a bucket. If equal objects have
+      different hash codes, lookup cannot find them. If unequal objects share a hash code, lookup remains correct but
+      slower. The hash code is never a universal guarantee of uniqueness.
+  java-string-pool:
+    description: String immutability makes it safe to share character sequences, while interning is limited and not a substitute for normal memory design.
     status: solid
-    priority: high
-  java-reflection:
-    description: Reflection is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: not-started
-    priority: high
-  java-serialization:
-    description: Serialization is a practical concept for choosing implementations and diagnosing behavior in java systems.
+    priority: medium
+  java-immutability:
+    description: Immutable objects prevent observable mutation after construction, simplifying caching, thread sharing and defensive API behavior.
     status: learning
-    priority: high
+    priority: medium
+  java-annotations:
+    description: Annotations attach metadata to Java declarations and can affect compilation, runtime reflection or framework processing.
+    status: learning
+    priority: medium
+  java-reflection:
+    description: Reflection inspects and invokes types and members at runtime, trading compile-time safety and direct-call performance for dynamic access.
+    status: learning
+    priority: low
+  java-serialization:
+    description: Java serialization encodes object graphs with runtime type metadata, while format versioning and class implementation coupling make it a poor API format.
+    status: needs-review
+    priority: low
   java-nio:
-    description: Java NIO is a practical concept for choosing implementations and diagnosing behavior in java systems.
+    description: Java NIO exposes channels and buffers plus operating-system readiness APIs for efficient file and network I/O.
+    status: learning
+    priority: medium
+  java-try-with-resources:
+    description: try-with-resources closes declared AutoCloseable resources in reverse order and preserves primary exceptions while adding suppressed exceptions.
     status: solid
+    priority: medium
+  java-modules:
+    description: The Java Platform Module System names packages, dependencies and exported APIs at compile and runtime to create stronger encapsulation.
+    status: needs-review
+    priority: low
+  java-virtual-threads:
+    description: Virtual threads are JVM-managed threads for blocking request workflows, preserving the thread-per-task model without a platform-thread per task.
+    status: learning
     priority: high
     links:
-      - title: Java SE Documentation
-        url: https://docs.oracle.com/en/java/javase/21/
-  java-try-with-resources:
-    description: try-with-resources is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: not-started
-    priority: high
-  java-modules:
-    description: Java Module System is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: learning
-    priority: high
-  java-virtual-threads:
-    description: Virtual Threads is a practical concept for choosing implementations and diagnosing behavior in java systems.
-    status: solid
-    priority: high
-relations: |-
-  java > uses > java-generics | local dependency
-  java-generics > depends-on > java-collections
-  java-collections > implements > java-hashmap
-  java-hashmap > solves > java-streams
-  java-streams > causes > java-optional
-  java-optional > part-of > java-records
-  java-records > is-a > java-sealed-classes
-  java-sealed-classes > enables > java-pattern-matching
-  java-pattern-matching > alternative-to > java-lambda
-  java-lambda > contrasts-with > java-functional-interfaces
-  java-functional-interfaces > related > java-exceptions
-  java-exceptions > uses > java-equals-hashcode
-  java-equals-hashcode > depends-on > java-string-pool | local dependency
-  java-string-pool > implements > java-immutability
-  java-immutability > solves > java-annotations
-  java-annotations > causes > java-reflection
-  java-reflection > part-of > java-serialization
-  java-serialization > is-a > java-nio
-  java-nio > enables > java-try-with-resources
-  java > uses > redis | production trade-off
-  java-hashmap > part-of > redis-lua-scripting
-  java-records > depends-on > redis-distributed-lock
-  java-lambda > causes > kafka-consumer-group
-  java-equals-hashcode > contrasts-with > rabbitmq-topic-exchange
-  java-annotations > solves > dynamodb-capacity-modes
-  java-nio > alternative-to > jvm-stop-the-world
-  java-virtual-threads > implements > spring-auto-configuration
-  java-collections > enables > spring-kafka
-  java-optional > depends-on > concurrent-hashmap
-  java-pattern-matching > is-a > lsm-tree
-  java-exceptions > uses > postgresql
-  java-immutability > part-of > postgres-full-text-search
-  java-serialization > related > split-brain | production trade-off
-  java-generics > contrasts-with > search-autocomplete-design
-  java-streams > solves > strangler-fig
-  java-sealed-classes > alternative-to > cache-hit-ratio
-  java-functional-interfaces > implements > server-sent-events
-  java-string-pool > enables > socket
-  java-reflection > depends-on > container
-  java-try-with-resources > is-a > k8s-operator
-  java > uses > aws-eventbridge
-  java-hashmap > part-of > authentication
-  java-records > depends-on > pkce
-  java-lambda > causes > hash-table
-  java-equals-hashcode > contrasts-with > greedy-algorithm | production trade-off
-  java-annotations > solves > function-calling
-  java-nio > alternative-to > react-server-components
-  java-virtual-threads > implements > observer-pattern
-  java-collections > enables > redis-sets
-  java-optional > depends-on > redis-memory-optimization
-  java-pattern-matching > is-a > redis-leaderboard
-  java-exceptions > uses > kafka-log-compaction
-  java-immutability > part-of > rabbitmq-acknowledgements
-  java-serialization > related > dynamodb-conditional-writes
-  java-generics > contrasts-with > hibernate
-  java-streams > solves > race-condition
-  java-sealed-classes > alternative-to > producer-consumer | production trade-off
-  java-functional-interfaces > implements > normalization
-  java-string-pool > enables > postgres-gin-index
-  java-reflection > depends-on > strong-consistency
-  java-try-with-resources > is-a > exactly-once-delivery
-  java > uses > high-availability
-  java-hashmap > part-of > modular-monolith
-  java-records > depends-on > dead-letter-queue
-  java-lambda > causes > rest
-  java-equals-hashcode > contrasts-with > tcp
-  java-annotations > solves > context-switch
-  java-nio > alternative-to > k8s-deployment
-  java-virtual-threads > implements > aws-s3
-  java-collections > enables > observability | production trade-off
-  java-optional > depends-on > jwt
-  java-pattern-matching > is-a > test-pyramid
-  java-exceptions > uses > heap
-  java-immutability > part-of > tokenization
-  java-serialization > related > lora
-  java-generics > contrasts-with > builder-pattern
-  java-streams > solves > redis-geospatial
-  java-sealed-classes > alternative-to > redis-rdb
-  java-functional-interfaces > implements > kafka-broker
-  java-string-pool > enables > kafka-streams
-  java-reflection > depends-on > rabbitmq-quorum-queues
-  java-try-with-resources > is-a > dynamodb-dax | production trade-off
-  java > uses > jvm-flight-recorder
-  java-hashmap > part-of > spring-transaction-propagation
-  java-records > depends-on > semaphore
-  java-lambda > causes > relational-model
-  java-equals-hashcode > contrasts-with > write-ahead-log
-  java-annotations > solves > postgres-partitioning
-  java-nio > alternative-to > raft
-  java-virtual-threads > implements > clock-skew
-  java-collections > enables > latency-vs-throughput
-  java-optional > depends-on > bulkhead
-  java-pattern-matching > is-a > read-through-cache
-  java-exceptions > uses > api-versioning
-  java-immutability > part-of > http-1-1 | production trade-off
-  java-serialization > related > cpu-scheduling
-  java > depends-on > java-collections
-  java-generics > implements > java-hashmap
-  java-collections > solves > java-streams
-  java-hashmap > causes > java-optional
+      - title: JEP 444 Virtual Threads
+        url: https://openjdk.org/jeps/444
+    doc: |
+      Virtual threads were finalized for Java 21 to provide lightweight threads for concurrent tasks that spend much of
+      their time waiting. Each virtual thread is scheduled by the JDK and mounted on a platform thread only while it can
+      execute. Blocking I/O in supported APIs parks the virtual thread and frees the carrier platform thread.
+
+      ## Platform threads and virtual threads
+
+      | Property | Platform thread | Virtual thread |
+      | --- | --- | --- |
+      | Managed by | OS plus JVM | JDK scheduler |
+      | Per-thread cost | Higher stack and OS resources | Small and dynamically grown |
+      | CPU scheduling | Direct OS scheduling | Mounted on carrier threads |
+      | Blocking | Occupies worker thread | Unmounts in supported blocking operations |
+      | Pooling | Usually pools or executors | Usually create per task |
+
+      Virtual threads do not make CPU work faster. They reduce the cost of having many waiting tasks, but they do not
+      change the time required for a database query or the capacity of its connection pool. A pool can still be exhausted
+      when callers create more virtual threads than the database, sockets, or downstream service can sustain.
+
+      ```java
+      try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+          List<Future<Order>> futures = orders.stream()
+              .map(order -> executor.submit(() -> place(order)))
+              .toList();
+
+          for (Future<Order> future : futures) {
+              result.add(future.get());
+          }
+      }
+      ```
+
+      Java 21 `ExecutorService` is `AutoCloseable`, and the try-with-resources block waits for tasks before closing.
+      An application can use this executor for independent blocking calls without a fixed-size platform-thread pool.
+
+      ## Where they help
+
+      Virtual threads fit request handlers, outbound RPC fan-out, and batch jobs where tasks spend time blocked on I/O.
+      A large number of waiting requests can share a small carrier pool. The scheduler can then keep carrier threads
+      productive while individual virtual threads retain simple, imperative stack traces.
+
+      They are less useful for long CPU loops, and they can expose an existing lock or `ThreadLocal` design under
+      unexpectedly high concurrency. Pinning occurs when execution remains mounted on a carrier thread, for example
+      around synchronized native or monitor code. Pinning is not virtual-thread bankruptcy: it reduces concurrency
+      benefits until the lock or native section ends.
+
+      ## Pinning, pools and locals
+
+      1. Run JDK Flight Recorder and inspect pinned stack samples.
+      2. Replace a long `synchronized` section with `ReentrantLock` if it genuinely contains blocking work.
+      3. Keep synchronized code short even when it does not block.
+      4. Do not store mutable large objects in `ThreadLocal`; virtual threads are not automatically cheap copies.
+      5. Bound downstream concurrency with semaphores or bounded executors.
+
+      Libraries that wrap blockings or perform `synchronized` operations should be tested as dependencies. A virtual-thread
+      migration can reveal code that assumed a pool of a few platform threads. For example, each virtual thread may still
+      execute the same singleton meter or holder; such a holder must remain thread-safe, but it is not safe to assume
+      that virtual-thread isolation replaces synchronization.
+
+      ## Migration strategy
+
+      Start with one external I/O boundary. Benchmark both the baseline platform-thread pool and virtual threads under
+      realistic latency distributions. Record database connections, carrier CPU use, heap, GC, downstream rejection, and
+      end-to-end p99 latency. The goal is not merely to accept more simultaneous requests.
+
+      A migration may require less thread-pool tuning and more rate limiting. The old `threadPoolSize` setting can be
+      misleading when virtual threads are not platform resources. Instead, define the maximum number of in-flight
+      operations at the database, HTTP client, or message broker boundary.
+
+      ```java
+      try (var scope = new StructuredTaskScope.ShutdownOnFailure()) {
+          var customer = scope.fork(() -> customerClient.fetch(id));
+          var balance = scope.fork(() -> ledgerClient.fetch(id));
+          scope.join().throwIfFailed();
+          return combine(customer.get(), balance.get());
+      }
+      ```
+
+      Structured concurrency was preview or incubating during several JDK releases and requires exact JDK feature flags
+      depending on the version. It is shown as a design pattern here, not as an unconditional portable API for every
+      Java 21 distribution.
+
+      ## Operational checklist
+
+      - [ ] The workload is I/O-bound, not a CPU-bound loop.
+      - [ ] Database and HTTP connection pools have explicit limits.
+      - [ ] Thread dumps separate carrier threads from virtual threads.
+      - [ ] JFR captures pinned work and long-mounted intervals.
+      - [ ] Backpressure or bulkheads limit downstream fan-out.
+      - [ ] Load tests cover tail latency and partial outage.
+
+      Virtual threads simplify one class of concurrent code, but they do not remove the need for bounded concurrency,
+      transactional boundaries, timeout budgets, or cancellation. They move resource pressure to whichever subsystem
+      now receives the waiting work. The strongest migration reports both platform-thread reduction and downstream
+      saturation behavior.
+
+      ## Debugging symptoms
+
+      If CPU is busy and virtual-thread throughput is poor, increase or adjust CPU capacity rather than thread count.
+      If carriers remain occupied by pinned code, inspect the blocking stack. If the response stalls without high CPU,
+      inspect socket queues and database wait events. If heap or GC rises, look for blocked task accumulation rather
+      than only thread count.
+
+      Virtual threads make thread-per-task debugging approachable, but thread dumps can contain many entries. Correlate
+      a task with request tracing and downstream call IDs. Preserve timeout ownership: a parent request should cancel
+      or stop waiting for children when its remaining deadline expires.
+
+      ## Key trade-off
+
+      Virtual threads improve implementation simplicity for blocking I/O by avoiding callback chains and fixed pools.
+      They are not automatically more efficient, and they can overwhelm services that were previously protected by a
+      small platform-thread pool. The practical choice is between a simple thread-per-task model and the bounded
+      throughput controls that match each dependency.
+
 questions:
-  - q: How would you debug a production problem involving Java?
-    concepts:
-      - java
-      - java-hashmap
-      - java-sealed-classes
-    topics:
-      - observability
-      - testing
-    difficulty: medium
-    priority: high
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Java` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: What trade-offs should guide the choice of Generics and Type Erasure?
-    concepts:
-      - java-generics
-    difficulty: medium
-    priority: medium
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Generics and Type Erasure` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How does Java Collections Framework fail under saturation or partial outage?
-    concepts:
-      - java-collections
-    difficulty: hard
-    priority: high
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Java Collections Framework` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How would you compare HashMap Internals with a simpler alternative?
-    concepts:
-      - java-hashmap
-      - java-records
-    difficulty: medium
-    priority: low
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `HashMap Internals` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: What signals prove that Java Stream API is working in production?
-    concepts:
-      - java-streams
-    topics:
-      - observability
-      - testing
+  - q: Why can `ArrayList` provide fast indexed access but still be expensive in the middle of a large list?
+    concepts: [java-collections]
     difficulty: easy
     priority: medium
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Java Stream API` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      An `ArrayList` stores elements in a contiguous backing array. Indexing computes the element offset directly, so
+      `get(index)` is normally constant-time. Inserting or removing in the middle shifts every later element and
+      may resize the array, making that operation linear in the number of shifted elements.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How would you debug a production problem involving Optional?
-    concepts:
-      - java-optional
-    topics:
-      - distributed-systems
+      The cost depends on the data shape: appending is amortized constant-time, while middle insertion is dominated by
+      copying. Use `LinkedList` only when link traversal and end or iterator operations match the workload; it does not
+      make indexed access fast. For frequent middle insertions or key lookup, choose a structure that represents the
+      actual access pattern.
+  - q: A method accepts `List<? extends Shape>`. Why should it avoid adding a new `Circle`?
+    concepts: [java-generics]
     difficulty: medium
     priority: high
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Optional` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      `? extends Shape` means that the list contains an unknown subtype of `Shape`, such as `Circle` or `Rectangle`.
+      The only safe guarantee is that every element can be read as a `Shape`; the exact subtype is not known to the
+      compiler. Adding `Circle` could violate a list that is actually a `List<Rectangle>`.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: What trade-offs should guide the choice of Records?
-    concepts:
-      - java-records
-      - java-lambda
+      This wildcard is producer-oriented. Read elements with `Shape`-typed variables or use `? super Circle` if the
+      method needs to accept `Circle` values. The upper-bounded wildcard still permits a null because null is compatible
+      with every reference type, but that is not a domain value and should be validated separately.
+  - q: How does HashMap resizing affect lookup correctness and latency?
+    concepts: [java-hashmap]
     difficulty: medium
-    priority: medium
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Records` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How does Sealed Classes fail under saturation or partial outage?
-    concepts:
-      - java-sealed-classes
-    difficulty: hard
     priority: high
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Sealed Classes` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      HashMap resize moves entries from the old table into a larger table with more buckets. The key hash stays the
+      same, but bucket selection changes with the table size, so entries are rebuilt rather than merely copied.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How would you compare Pattern Matching with a simpler alternative?
-    concepts:
-      - java-pattern-matching
-    topics:
-      - observability
-      - testing
+      Resizing preserves lookup correctness because entries are reinserted in the new table. It can add latency to the
+      mutating thread because rehashing is performed during growth. The amortized cost is constant per operation across
+      a sequence of inserts, but a burst of growth can create visible pauses. Pre-sizing with an accurate estimate
+      avoids repeated table growth, while load factor and key distribution still matter.
+  - q: Why might a parallel stream be slower than a sequential stream?
+    concepts: [java-streams]
     difficulty: medium
-    priority: low
-  - q: What signals prove that Lambda Expressions is working in production?
-    concepts:
-      - java-lambda
-      - java-equals-hashcode
+    priority: high
+    answer: |
+      Parallel streams split work across threads and merge results. Splitting and scheduling add overhead, while small
+      collections may have far less work than coordination cost. Shared mutable collectors or external locks can also
+      serialize the supposedly parallel work.
+
+      Parallel streams are a candidate for sufficiently large CPU-bound pipelines with independent tasks and low shared
+      state. They use the common ForkJoinPool, so a blocking I/O task can occupy workers needed by unrelated library
+      and application work. Benchmark the data size and worker count; do not assume `parallel()` is an optimization.
+  - q: Which Stream operation is terminal and why does it matter?
+    concepts: [java-streams]
     difficulty: easy
     priority: medium
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Lambda Expressions` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      `toList`, `reduce`, `forEach`, `count`, and `collect` are terminal operations. They consume the stream and
+      produce a result or side effect. Operations such as `filter`, `map`, and `sorted` are intermediate and remain
+      lazy until the terminal call begins.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How would you debug a production problem involving Functional Interfaces?
-    concepts:
-      - java-functional-interfaces
-    topics:
-      - distributed-systems
-    difficulty: medium
-    priority: high
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Functional Interfaces` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: What trade-offs should guide the choice of Checked vs Unchecked Exceptions?
-    concepts:
-      - java-exceptions
-      - java-nio
-    difficulty: medium
-    priority: medium
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Checked vs Unchecked Exceptions` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How does equals and hashCode Contract fail under saturation or partial outage?
-    concepts:
-      - java-equals-hashcode
-      - java-annotations
-    topics:
-      - observability
-      - testing
-    difficulty: hard
-    priority: high
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `equals and hashCode Contract` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How would you compare String Pool and Immutability with a simpler alternative?
-    concepts:
-      - java-string-pool
-    difficulty: medium
-    priority: low
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `String Pool and Immutability` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: What signals prove that Immutable Objects is working in production?
-    concepts:
-      - java-immutability
+      A stream instance can have only one terminal traversal. Reusing it after that call throws an `IllegalStateException`,
+      so methods that need several passes should create a new stream or retain a collection. Terminal operation choice
+      also affects ordering, result mutability, and whether a parallel stream can combine partial results safely.
+  - q: How do records differ from ordinary classes for data modeling?
+    concepts: [java-records]
     difficulty: easy
     priority: medium
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Immutable Objects` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      A record declares components, and the compiler generates private final fields, accessors, constructor,
+      `equals`, `hashCode`, and `toString`. Components are final and records cannot extend another class, although
+      they can implement interfaces and define methods.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How would you debug a production problem involving Annotations?
-    concepts:
-      - java-annotations
-      - java-nio
-    topics:
-      - distributed-systems
-    difficulty: medium
-    priority: high
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Annotations` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: What trade-offs should guide the choice of Reflection?
-    concepts:
-      - java-reflection
-    topics:
-      - observability
-      - testing
+      Records suit immutable carrier values such as API DTOs or command payloads. They are not automatically the right
+      choice for entities with identity, lazy loading, mutable lifecycle, or JPA persistence conventions. Compact
+      constructors can validate components, but validation should not perform hidden I/O or mutable setup.
+  - q: Why are sealed classes useful in a domain model?
+    concepts: [java-sealed-classes, java-pattern-matching]
     difficulty: medium
     priority: medium
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Reflection` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      A sealed hierarchy names every permitted direct subtype, so both external callers and a compiler-aware switch
+      know that the set is closed. Adding a subtype requires updating the declaration and forces a review of exhaustive
+      handling.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How does Serialization fail under saturation or partial outage?
-    concepts:
-      - java-serialization
-    difficulty: hard
-    priority: high
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Serialization` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How would you compare Java NIO with a simpler alternative?
-    concepts:
-      - java-nio
-      - java-virtual-threads
-    difficulty: medium
-    priority: low
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Java NIO` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: What signals prove that try-with-resources is working in production?
-    concepts:
-      - java-try-with-resources
+      They fit finite domain variants such as payment state or document type. The benefit is stronger type discovery,
+      but sealed classes can expose more package structure than an open plugin API. Permitted subclasses must have
+      compatible final, sealed, or non-sealed status, so the package boundaries remain explicit.
+  - q: When does pattern matching change a cast problem?
+    concepts: [java-pattern-matching, java-sealed-classes]
     difficulty: easy
     priority: medium
-  - q: How would you debug a production problem involving Java Module System?
-    concepts:
-      - java-modules
-    topics:
-      - observability
-      - testing
-    difficulty: medium
-    priority: high
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Java Module System` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      An `instanceof` pattern performs the type test and variable binding in one operation. If the object is an
+      `Invoice` and the pattern is matched, subsequent code receives an `Invoice` reference without a separate cast.
+      The binding scope is also controlled by Java's flow analysis, so a variable is not available after a branch where
+      the match might not have succeeded.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: What trade-offs should guide the choice of Virtual Threads?
-    concepts:
-      - java-virtual-threads
-      - java-collections
-    difficulty: medium
-    priority: medium
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Virtual Threads` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How does Java fail under saturation or partial outage?
-    concepts:
-      - java
-      - java-sealed-classes
-    difficulty: hard
-    priority: high
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Java` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How would you compare Generics and Type Erasure with a simpler alternative?
-    concepts:
-      - java-generics
-    difficulty: medium
-    priority: low
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Generics and Type Erasure` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: What signals prove that Java Collections Framework is working in production?
-    concepts:
-      - java-collections
-      - java-optional
-    topics:
-      - observability
-      - testing
+      This prevents duplicate casts and accidental `ClassCastException`, but it does not delay runtime compatibility
+      checks. Deserialization, reflection, and service boundaries can still deliver an unexpected subtype. Pattern
+      matching makes the local type decision explicit; it does not validate data outside the match.
+  - q: An Optional is returned but a caller does not use `isPresent` or `orElse`. What is wrong?
+    concepts: [java-optional]
     difficulty: easy
     priority: medium
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Java Collections Framework` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      The absence case is not being handled. `isPresent` and `orElse` should be used only when they express the actual
+      domain behavior; `Optional` also provides `map`, `flatMap`, `orElseGet`, and `orElseThrow` for fluent processing.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How would you debug a production problem involving HashMap Internals?
-    concepts:
-      - java-hashmap
-    topics:
-      - distributed-systems
+      Optional is intended primarily for return values. It is not a replacement for every nullable field, method parameter,
+      or collection element. An empty collection often describes zero results better than an Optional of a collection.
+      A missing required resource should throw a meaningful exception rather than silently pass as an arbitrary default.
+  - q: How would you choose between checked and unchecked exceptions?
+    concepts: [java-exceptions]
     difficulty: medium
     priority: high
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `HashMap Internals` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      Use an unchecked exception for a caller programming violation or an invariant that cannot be recovered at that
+      boundary. Use a checked exception when the API contract expects callers to decide how to recover or compensate,
+      and when the failure is a real possible outcome such as interruption or unavailable I/O.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: What trade-offs should guide the choice of Java Stream API?
-    concepts:
-      - java-streams
+      The choice is not determined by "exceptional" severity. A null argument is programmer misuse and is usually
+      unchecked; a database outage may be checked only if the service layer has a meaningful alternative. Wrapping every
+      checked exception as `RuntimeException` hides contract costs and shifts recovery to a broad catch. Preserve the
+      cause and add domain context at the boundary.
+  - q: A service catches `Exception` and logs it but continues processing. What errors might be hidden?
+    concepts: [java-exceptions]
     difficulty: medium
-    priority: medium
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Java Stream API` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How does Optional fail under saturation or partial outage?
-    concepts:
-      - java-optional
-      - java-pattern-matching
-    difficulty: hard
     priority: high
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Optional` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      Catching `Exception` may hide recoverable I/O errors, programming defects, state corruption, and errors in library
+      code under the same broad type. Continuing can then acknowledge work that was not committed or process only part
+      of a batch. It also risks suppressing the original stack trace or losing an action-specific correlation ID.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How would you compare Records with a simpler alternative?
-    concepts:
-      - java-records
-    topics:
-      - observability
-      - testing
+      Catch the narrow exceptions that the method can handle, compensate or retry, and add an explicit failure result.
+      Do not catch `Error` as normal recovery. If the service must keep other work alive, isolate the failed item,
+      record it, and expose metrics for dropped or retried work. A broad catch is justified mainly at a process or
+      request boundary for final logging and a safe response.
+  - q: Why does changing a HashMap key's field break lookup?
+    concepts: [java-hashmap, java-equals-hashcode]
     difficulty: medium
-    priority: low
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Records` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    priority: high
+    answer: |
+      The key was inserted into a HashMap bucket selected from its original hash code. If a field used by `hashCode`
+      changes, a later lookup computes a different bucket and searches the wrong bin. The old entry remains physically
+      in the map but becomes unreachable through normal lookup.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: What signals prove that Sealed Classes is working in production?
-    concepts:
-      - java-sealed-classes
+      Removal has the same problem, so mutable hash keys can leave stale memory. Define keys from immutable fields,
+      use value objects, or remove and reinsert the entry under a new key. HashSet elements and custom map keys share
+      this rule. Synchronizing the field will not repair lookup unless the application removes and re-adds the entry.
+  - q: Two unequal objects share the same hashCode. Is HashMap broken?
+    concepts: [java-hashmap, java-equals-hashcode]
     difficulty: easy
     priority: medium
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Sealed Classes` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      No. Hash collisions are allowed. HashCode provides a bucket hint, while `equals` decides whether two objects
+      represent the same key. HashMap verifies equals candidates within the selected bin, so equal objects may share
+      or compare in the same bucket.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How would you debug a production problem involving Pattern Matching?
-    concepts:
-      - java-pattern-matching
-      - java-exceptions
-    topics:
-      - distributed-systems
-    difficulty: medium
-    priority: high
-  - q: What trade-offs should guide the choice of Lambda Expressions?
-    concepts:
-      - java-lambda
+      Unequal objects need not have different hash codes, but too many collisions from a poor hash implementation reduce
+      lookup to linear comparison. Modern JDK bins become trees in extreme chains. The method must still return equal
+      values for equal objects; collision safety and performance are separate concerns.
+  - q: Why can a record simplify equals and hashCode but a mutable JPA entity not?
+    concepts: [java-records, java-equals-hashcode]
     difficulty: medium
     priority: medium
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Lambda Expressions` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      A record generates `equals` and `hashCode` from final components. Those values are stable for the life of the
+      record, so a record can be safely used as a key or set element. It cannot hide mutations because every component
+      is immutable.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How does Functional Interfaces fail under saturation or partial outage?
-    concepts:
-      - java-functional-interfaces
-    topics:
-      - observability
-      - testing
-    difficulty: hard
-    priority: high
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Functional Interfaces` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How would you compare Checked vs Unchecked Exceptions with a simpler alternative?
-    concepts:
-      - java-exceptions
-      - java-immutability
-      - java-nio
-    difficulty: medium
-    priority: low
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Checked vs Unchecked Exceptions` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
-
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: What signals prove that equals and hashCode Contract is working in production?
-    concepts:
-      - java-equals-hashcode
+      A JPA entity commonly changes fields and may be represented by proxy subclasses. Its database identity becomes
+      stable only after lifecycle changes, and `hashCode` in a HashSet can change if it is based on mutable state.
+      Equality should often use a separate immutable ID or remain outside collection-key semantics until the entity
+      identity is established.
+  - q: Strings are immutable. Why is that useful for sharing across threads?
+    concepts: [java-string-pool, java-immutability]
     difficulty: easy
     priority: medium
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `equals and hashCode Contract` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      A String's character state cannot be changed after construction. Threads can read the same reference without
+      local copying or synchronization because no thread can replace that state. Operations such as substring in
+      modern JDKs return new views or data with stable backing semantics rather than exposing mutable characters.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
-
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: How would you debug a production problem involving String Pool and Immutability?
-    concepts:
-      - java-string-pool
-    topics:
-      - distributed-systems
+      Immutability does not make every String operation uniquely allocated or interned. It only defines a safe sharing
+      contract. Interning is an optimization for limited repeated keys and is not needed for ordinary immutable sharing.
+  - q: When should an object be immutable in a concurrent application?
+    concepts: [java-immutability, java-virtual-threads]
     difficulty: medium
     priority: high
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `String Pool and Immutability` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      Prefer immutability for configuration, command values, snapshots, caches, and messages that can outlive a
+      request. Once constructed, all observable fields are stable, so threads need no lock before reading them.
+      Deeply mutable nested collections or objects break this guarantee.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+      Immutability is not needed for every transient request state, and copying large mutable graphs can waste memory.
+      Use a snapshot or defensive copy when publication crosses a boundary. Virtual threads increase task count but
+      do not change the object publication rules of the Java memory model. A published immutable object still needs
+      safe construction and publication.
+  - q: How should annotations be used when runtime reflection is not desired?
+    concepts: [java-annotations, java-reflection]
+    difficulty: medium
+    priority: low
+    answer: |
+      An annotation can be retained for source or class-file processing, then consumed by an annotation processor or
+      framework build step. If it has `RetentionPolicy.SOURCE` or `CLASS`, runtime reflection is neither needed nor
+      available for every toolchain.
 
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
-  - q: What trade-offs should guide the choice of Immutable Objects?
-    concepts:
-      - java-immutability
-      - java-serialization
-    topics:
-      - observability
-      - testing
+      Use runtime reflection only for framework conventions that genuinely need dynamic discovery. Compile-time
+      processing is better for generated implementations and can expose errors earlier. Keep annotation semantics
+      narrow: metadata should describe an implementation contract, not hide an arbitrary global side effect.
+  - q: A framework breaks after a class gains a field. Could Java serialization be the cause?
+    concepts: [java-serialization]
+    difficulty: medium
+    priority: low
+    answer: |
+      It can, especially if Java object serialization is used and compatibility is not controlled with a stable
+      `serialVersionUID`. The deserializer instantiates or populates fields according to the stream class description
+      and the local class layout.
+
+      Removing, renaming or changing a field type can also break compatibility. For persisted or transferred API data,
+      use a versioned textual or binary format with explicit schema evolution. Java serialization is coupled to local
+      class implementation and should not be accepted across untrusted or public boundaries.
+  - q: Why is serialization usually unsuitable for a public service API?
+    concepts: [java-serialization]
     difficulty: medium
     priority: medium
-    answer: |-
-      Start with the observable contract and the resource or ordering guarantee that `Immutable Objects` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+    answer: |
+      Java serialization exposes implementation classes and field structure in a protocol that is difficult to evolve
+      independently of application code. Deserializing untrusted graphs can invoke code and may allocate data far beyond
+      intended limits. It is not a language-neutral interoperable contract.
 
-      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+      JSON, Protocol Buffers, or another explicit schema format gives documented field names and compatibility rules.
+      It also allows independent client and server versions and makes validation visible. Use Java serialization only
+      for tightly controlled JVM-local persistence or cache boundaries with managed trust and compatibility.
+  - q: How do NIO channels and buffers differ from streams?
+    concepts: [java-nio]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Streams expose a byte-oriented read/write API that is usually blocking and connection-oriented. Channels expose
+      operating-system I/O resources and work with buffers that track position and remaining bytes. They can support
+      blocking, nonblocking, and readiness-based operations.
 
-      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+      Channel selection does not automatically mean asynchronous or nonblocking I/O. `FileChannel` and socket channels
+      have different guarantees, and buffers require careful flips and compacts. Use NIO for a real need such as
+      scatter/gather, readiness multiplexing, or memory mapping; stream APIs remain simpler for ordinary sequential I/O.
+  - q: What can happen if a file channel is used by multiple threads?
+    concepts: [java-nio]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A `FileChannel` is open and safe to access concurrently in the sense that operations are thread-safe, but
+      position-based reads and writes share the channel's file position. Separate threads can therefore observe an
+      unexpected offset or interleave output unless they use absolute `read` and `write` methods or synchronize.
+
+      Absolute position operations let each thread target a known offset. They do not make the surrounding update atomic
+      across multiple regions. Compare state with `FileLock` only when an OS-supported lock is required across processes,
+      and test the platform because lock semantics vary.
+  - q: Which resources does try-with-resources close and in which order?
+    concepts: [java-try-with-resources]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Each resource declared in the try header must implement `AutoCloseable`. Resources are closed in reverse
+      declaration order after the try block, whether it succeeds or throws. Closing is not skipped because of a later
+      exception.
+
+      A close method may throw. The primary exception remains primary, and close exceptions are added as suppressed
+      exceptions. Applications should also avoid manual `close` calls inside the block for resources already managed
+      by try-with-resources, because that makes close-time behavior harder to reason about.
+  - q: A primary I/O exception is followed by close. How should the suppressed exceptions be interpreted?
+    concepts: [java-try-with-resources, java-exceptions]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The primary I/O exception remains the exception thrown to the caller. A failure from `close` is attached as a
+      suppressed exception rather than replacing the primary one. The full cause chain can be inspected with
+      `getSuppressed()`.
+
+      Logging should include suppressed exceptions because close failures may reveal leaked sockets or a file that was
+      not durably flushed. If close is the only operation that may fail, it becomes the primary exception. Domain
+      translation should preserve this structure by wrapping rather than dropping the original cause.
+  - q: Why might an application need a module-info.java file?
+    concepts: [java-modules]
+    difficulty: medium
+    priority: low
+    answer: |
+      `module-info.java` declares a module's name, required modules, exported packages, opened packages, and
+      service providers or consumers. It makes compile-time and runtime dependencies explicit instead of relying only
+      on the classpath.
+
+      A module descriptor helps when strong encapsulation or named module boundaries matter. It can break reflection
+      and frameworks that assume deep package access, so framework modules must be configured with exported or
+      opened packages. Most applications can start with a modular JDK and remain on the classpath; migration should
+      be driven by encapsulation needs, not module syntax alone.
+  - q: How do virtual threads change a thread-per-request server compared with a platform-thread pool?
+    concepts: [java-virtual-threads]
+    difficulty: medium
+    priority: high
+    answer: |
+      A platform-thread pool gives a server a fixed number of Java threads and queues excess work. Virtual threads
+      permit a thread-per-task model with JVM-managed lightweight threads that park during supported blocking calls.
+      Carrier platform threads can serve many virtual threads instead of being occupied by each blocked request.
+
+      The server still needs bounded downstream operations, because virtual threads can create a larger in-flight
+      request rate than the database or HTTP client can handle. Compare platform-thread queueing with virtual-thread
+      semaphore or pool limits under load. Virtual threads improve blocking-task scheduling; they do not add database
+      capacity or eliminate tail latency.
+  - q: A virtual-thread application is slower. Which downstream resources should be measured first?
+    concepts: [java-virtual-threads, java-nio]
+    difficulty: hard
+    priority: high
+    answer: |
+      Measure carrier CPU and pinned time, but then inspect the downstream resources that can serialize work:
+      database connection use and wait events, HTTP connection limits, socket buffers, DNS resolution, lock contention,
+      and downstream service latency. A virtual-thread executor can admit more tasks without increasing dependency
+      throughput.
+
+      Capture JFR, thread samples, and request traces, and compare p50 with p99. High queue depth or connection wait
+      points to pool or backpressure pressure. High carrier CPU points to computation or a pinned section. Heap or GC
+      pressure can also dominate. Change one bound or dependency at a time.
+  - q: How can virtual threads expose pinning in a production JFR recording?
+    concepts: [java-virtual-threads, jvm-flight-recorder]
+    difficulty: hard
+    priority: high
+    answer: |
+      JDK Flight Recorder can show virtual-thread pinned events when execution remains mounted on a carrier while
+      entering `synchronized` code or native-backed blocking work. Inspect the event stack and identify the monitor
+      or library call that keeps the mount.
+
+      Pinning is not a leak and does not permanently stop the virtual thread. It means that its special scheduling
+      benefit is reduced for that section. Replace long blocking synchronized regions with shorter locks or a
+      nonblocking API, keep native calls bounded, and verify with a repeat load test. JFR data should be correlated
+      with carrier CPU and request latency.
+  - q: Why does `ThreadLocal` need reassessment for virtual threads?
+    concepts: [java-virtual-threads, thread-local]
+    difficulty: medium
+    priority: medium
+  - q: What is the advantage of virtual threads for 10,000 waiting HTTP calls?
+    concepts: [java-virtual-threads]
+    difficulty: medium
+    priority: high
+    answer: |
+      Each virtual thread can represent one waiting HTTP task without requiring 10,000 OS platform threads. Carrier
+      threads remain available for virtual threads that can execute, while socket waits park the waiting tasks.
+      Imperative code can stay simple instead of using callback chains or a fixed platform-thread pool.
+
+      The HTTP client and remote servers still impose connection, socket, DNS, and request limits. A virtual-thread
+      server should retain a bounded client pool or semaphore. Otherwise it converts a previously queued platform-thread
+      workload into 10,000 outstanding network operations, moving pressure upstream rather than eliminating it.
+  - q: What should backpressure limit if virtual threads remove the platform-thread pool limit?
+    concepts: [java-virtual-threads, semaphore]
+    difficulty: hard
+    priority: high
+    answer: |
+      Limit the resource that is actually exhausted: database connections, in-flight HTTP requests, downstream queue
+      entries, or the memory allowed for pending work. A virtual-thread-per-task executor removes the platform-thread
+      count as a limit, but it does not add capacity to dependencies.
+
+      Use a semaphore or bounded executor around each external call, and propagate rejection or timeout to the caller.
+      Avoid a global count that ignores cost differences unless every task consumes the same resource. Load tests
+      should verify that rejection, retries, and deadlines preserve correctness under partial dependency failure.
+  - q: How does JIT compilation interact with Java bytecode and observed startup?
+    concepts: [java, jvm-jit, jvm-bytecode]
+    difficulty: medium
+    priority: medium
+    answer: |
+      `javac` first lowers source to portable bytecode. The JVM interprets or compiles that bytecode while profiling
+      execution. The JIT identifies hot methods and emits optimized machine code, with deoptimization when assumptions
+      become invalid.
+
+      Startup can therefore look slow because optimization and class loading compete with application work. JIT warmup
+      changes throughput more than language semantics. Use Java Flight Recorder or startup profiling, and avoid
+      assuming that an early benchmark result represents steady state. Class data sharing or ahead-of-time features are
+      deployment choices rather than language guarantees.
+  - q: Why can a generics bug compile and fail only in a class- or JSON-boundary conversion?
+    concepts: [java-generics, java-reflection]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Erasure removes generic type arguments from runtime class metadata. A compiled `List<Invoice>` and `List<Customer>`
+      can both arrive as a `List`, so reflection or JSON conversion cannot reconstruct the intended element type solely
+      from the raw object reference.
+
+      A library must receive `TypeReference`, `ParameterizedType`, or a concrete wrapper. Otherwise it may deserialize
+      maps or strings instead of domain objects, or accept a heap-polluted value. Validate deserialization at that
+      boundary and reject mismatched shapes before data enters application invariants.
+  - q: How does an immutable domain object support safe caching across concurrent requests?
+    concepts: [java-immutability, java-equals-hashcode]
+    difficulty: medium
+    priority: medium
+    answer: |
+      An immutable object is published once and never changes, so concurrent requests can read the same reference
+      without locks and without cloning on every read. This makes cache entries stable snapshots and avoids a request
+      observing a partial mutation.
+
+      The cache still needs eviction, expiry, and coherent invalidation. Immutable nested fields must be immutable too;
+      a `List` backed by a mutable collection or a mutable account object breaks the claim. Copy or expose read-only
+      views at construction and publication boundaries.
+  - q: Compare a Lambda-based callback pipeline with an imperative loop for an I/O workflow.
+    concepts: [java-lambda, java-streams]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Lambdas and streams express filtering and transformations compactly, but checked I/O exceptions, shared state,
+      short-circuiting, and cancellation can become awkward in a pipeline. An imperative loop makes pause, retry,
+      deadline, and partial-result behavior visible.
+
+      Choose streams for independent transformations over an in-memory collection and loops for sequential I/O,
+      transactional work, or explicit resource closure. Asynchronous callbacks should be compared with virtual threads
+      or structured tasks before adding complexity. Readability and failure semantics matter more than syntax.
+  - q: Why is `Optional.of(null)` not a valid representation of missing data?
+    concepts: [java-optional]
+    difficulty: easy
+    priority: low
+    answer: |
+      `Optional.of(value)` requires a non-null value and throws `NullPointerException` if passed null. The API distinguishes
+      the programmer's missing-contract mistake from a deliberate absence that is represented by `Optional.empty()`.
+
+      Use `Optional.ofNullable(value)` only at a boundary that intentionally converts Java null into absence. Do not
+      use Optional to mask a null produced deeper in the code. Validate the boundary and choose a domain result,
+      exception, or empty collection based on the caller's meaningful behavior.
+  - q: A switch over a sealed result has no default. What happens when a new subtype is added?
+    concepts: [java-sealed-classes, java-pattern-matching]
+    difficulty: medium
+    priority: medium
+  - q: Why should equals and hashCode not depend on a lazy-loaded entity field?
+    concepts: [java-equals-hashcode, hibernate-persistence-context]
+    difficulty: hard
+    priority: medium
