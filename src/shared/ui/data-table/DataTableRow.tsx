@@ -1,0 +1,120 @@
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { memo, type MouseEvent } from 'react';
+import { cn } from '../../lib/cn';
+import { Checkbox } from '../controls';
+import { Dot } from '../Tag';
+import { cellStyle } from './cell-style';
+import type { DataTableColumn, TableItem } from './table-model';
+
+interface RowProps<T> {
+  id: string;
+  row: T;
+  columns: readonly DataTableColumn<T>[];
+  offset: number;
+  height: number;
+  active: boolean;
+  open: boolean;
+  selected: boolean;
+  onSelect: (event: Event) => void;
+  onClick: (event: MouseEvent) => void;
+  onContextMenu: (event: MouseEvent) => void;
+}
+
+const INTERACTIVE = 'a, button, input, textarea, [role=checkbox]';
+
+function Row<T>({
+  id,
+  row,
+  columns,
+  offset,
+  height,
+  active,
+  open,
+  selected,
+  onSelect,
+  onClick,
+  onContextMenu,
+}: RowProps<T>) {
+  return (
+    <div
+      id={id}
+      role="row"
+      aria-selected={selected}
+      style={{ transform: `translateY(${offset}px)`, height }}
+      onClick={onClick}
+      onContextMenu={onContextMenu}
+      className={cn(
+        'group/row absolute top-0 left-0 flex w-full border-b border-line',
+        active ? 'bg-hover' : 'hover:bg-hover',
+        (open || selected) && 'bg-accent-soft hover:bg-accent-soft',
+        active && 'shadow-[inset_2px_0_0_var(--accent)]',
+      )}
+    >
+      <div role="gridcell" className="flex w-9 shrink-0 items-center justify-center">
+        <Checkbox
+          label="Select row"
+          checked={selected}
+          onCheckedChange={(_, event) => onSelect(event)}
+          className={cn(
+            !selected && 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100',
+          )}
+        />
+      </div>
+      {columns.map((column) => (
+        <div
+          key={column.id}
+          role="gridcell"
+          data-column={column.id}
+          style={cellStyle(column)}
+          onClick={
+            column.edit
+              ? (event) => {
+                  if ((event.target as Element).closest(INTERACTIVE)) return;
+                  event.stopPropagation();
+                  column.edit!(row, event.currentTarget);
+                }
+              : undefined
+          }
+          className={cn(
+            'flex min-w-0 items-center gap-1 overflow-hidden px-2 whitespace-nowrap',
+            column.align === 'end' && 'justify-end tabular-nums',
+            column.edit && 'hover:bg-active',
+          )}
+        >
+          {column.render(row)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Scrolling renders the table for every frame; unchanged rows must not take part in that. */
+export const DataTableRow = memo(Row) as typeof Row;
+
+export function DataTableGroupRow<T>({
+  item,
+  offset,
+  height,
+  onToggle,
+}: {
+  item: Extract<TableItem<T>, { kind: 'group' }>;
+  offset: number;
+  height: number;
+  onToggle: () => void;
+}) {
+  const Chevron = item.collapsed ? ChevronRight : ChevronDown;
+  return (
+    <button
+      type="button"
+      aria-expanded={!item.collapsed}
+      style={{ transform: `translateY(${offset}px)`, height }}
+      onClick={onToggle}
+      className="absolute top-0 left-0 flex w-full items-center gap-2 border-b border-line bg-panel px-2.5 text-left font-medium hover:bg-hover"
+    >
+      <Chevron size={14} aria-hidden className="text-fg-faint" />
+      {item.group.tone && <Dot tone={item.group.tone} />}
+      {item.group.label}
+      <span className="text-xs font-normal text-fg-faint">{item.count}</span>
+    </button>
+  );
+}

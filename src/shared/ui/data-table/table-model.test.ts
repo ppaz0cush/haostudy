@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import {
+  arrangeRows,
+  DEFAULT_TABLE_LAYOUT,
+  moveColumn,
+  orderColumns,
+  sortRows,
+  toggleSort,
+  type DataTableColumn,
+  type TableGrouping,
+} from './table-model';
+
+interface Row {
+  id: string;
+  name: string;
+  rank: number;
+  topics: string[];
+}
+
+const rows: Row[] = [
+  { id: '1', name: 'b', rank: 2, topics: ['redis', 'kafka'] },
+  { id: '2', name: 'a', rank: 2, topics: ['redis'] },
+  { id: '3', name: 'c', rank: 1, topics: [] },
+];
+const column = (id: string, compare?: DataTableColumn<Row>['compare']): DataTableColumn<Row> => ({
+  id,
+  header: id,
+  width: 100,
+  render: () => null,
+  ...(compare ? { compare } : {}),
+});
+const columns = [
+  column('name', (a, b) => a.name.localeCompare(b.name)),
+  column('rank', (a, b) => a.rank - b.rank),
+  column('note'),
+];
+const byTopic: TableGrouping<Row> = {
+  id: 'topic',
+  label: 'Topic',
+  getGroups: (row) =>
+    row.topics.length > 0
+      ? row.topics.map((topic) => ({ key: topic, label: topic, order: 0 }))
+      : [{ key: 'none', label: 'No topic', order: 1 }],
+};
+const ids = (list: Row[]) => list.map((row) => row.id).join('');
+
+describe('sortRows', () => {
+  it('uses later columns to break ties', () => {
+    expect(
+      ids(
+        sortRows(rows, columns, [
+          { id: 'rank', desc: true },
+          { id: 'name', desc: false },
+        ]),
+      ),
+    ).toBe('213');
+  });
+
+  it('ignores columns that no longer exist', () => {
+    expect(ids(sortRows(rows, columns, [{ id: 'removed', desc: true }]))).toBe('123');
+  });
+});
+
+describe('toggleSort', () => {
+  it('cycles ascending, descending, off', () => {
+    const once = toggleSort([], { id: 'name' }, false);
+    const twice = toggleSort(once, { id: 'name' }, false);
+    expect(once).toEqual([{ id: 'name', desc: false }]);
+    expect(twice).toEqual([{ id: 'name', desc: true }]);
+    expect(toggleSort(twice, { id: 'name' }, false)).toEqual([]);
+  });
+
+  it('keeps the position of other columns when additive', () => {
+    const sorting = [
+      { id: 'rank', desc: false },
+      { id: 'name', desc: false },
+    ];
+    expect(toggleSort(sorting, { id: 'rank' }, true)).toEqual([
+      { id: 'rank', desc: true },
+      { id: 'name', desc: false },
+    ]);
+  });
+});
+
+describe('arrangeRows', () => {
+  it('lists a row in each of its groups but only once in the panel order', () => {
+    const { items, orderedIds } = arrangeRows(
+      rows,
+      columns,
+      { ...DEFAULT_TABLE_LAYOUT, sorting: [{ id: 'name', desc: false }], groupBy: 'topic' },
+      [byTopic],
+    );
+    expect(items.map((item) => item.key)).toEqual([
+      'group:kafka',
+      'kafka:1',
+      'group:redis',
+      'redis:2',
+      'redis:1',
+      'group:none',
+      'none:3',
+    ]);
+    expect(orderedIds).toEqual(['1', '2', '3']);
+  });
+
+  it('hides the rows of collapsed groups and keeps their count', () => {
+    const { items } = arrangeRows(
+      rows,
+      columns,
+      { ...DEFAULT_TABLE_LAYOUT, groupBy: 'topic' },
+      [byTopic],
+      new Set(['redis']),
+    );
+    const redis = items.find((item) => item.key === 'group:redis');
+    expect(redis).toMatchObject({ count: 2, collapsed: true });
+    expect(items.some((item) => item.key.startsWith('redis:'))).toBe(false);
+  });
+});
+
+describe('column order', () => {
+  it('keeps columns that a saved layout does not know in their default place', () => {
+    const order = orderColumns(columns, { columnOrder: ['note', 'name'] }).map(({ id }) => id);
+    expect(order).toEqual(['note', 'rank', 'name']);
+  });
+
+  it('moves past the visible neighbor, skipping hidden columns', () => {
+    const layout = { ...DEFAULT_TABLE_LAYOUT, hiddenColumns: ['rank'] };
+    expect(moveColumn(columns as unknown as DataTableColumn<never>[], layout, 'name', 1)).toEqual([
+      'rank',
+      'note',
+      'name',
+    ]);
+  });
+});
