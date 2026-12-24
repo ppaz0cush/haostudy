@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "import", "unicorn", "oxc", "jsx-a11y"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "options": { "typeAware": true },
+  "env": { "browser": true, "es2024": true },
+  "ignorePatterns": ["dist", "coverage", "playwright-report", "test-results"],
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "import/no-cycle": "error",
+    "import/no-unassigned-import": "off",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/consistent-type-imports": "error",
+    "no-console": ["error", { "allow": ["warn", "error"] }],
+    "eqeqeq": "error"
+  }
+}
