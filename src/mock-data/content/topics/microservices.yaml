@@ -1,0 +1,564 @@
+fundamentals:
+  - microservices
+  - database-per-service
+  - circuit-breaker
+  - saga-pattern
+  - outbox-pattern
+  - dead-letter-queue
+concepts:
+  microservices:
+    description: Microservices split a product into independently deployable services that align ownership with a business capability and communicate through explicit contracts.
+    status: solid
+    priority: high
+    doc: |
+      Microservices reduce the blast radius of deployment and let teams own parts of a system, but distributed calls add latency, failure modes and operational cost. A service boundary is justified only when it maps to a stable capability and release need.
+
+      ## Start with a capability
+
+      A good service owns a vocabulary, state and lifecycle. If every request crosses many services and every deployment is synchronized, the boundaries may be network-shaped modules rather than independent components.
+
+      | Boundary | Benefit | Added cost |
+      |---|---|---|
+      | Team ownership | Faster independent delivery | API and contract work |
+      | Data ownership | Independent scaling | Cross-service consistency |
+      | Deployment | Smaller failure blast radius | Distributed observability |
+
+      \`\`\`text
+      API -> service -> domain data -> event
+      \`\`\`
+
+      1. Name the business invariant.
+      2. Assign authoritative state.
+      3. Define synchronous and asynchronous contracts.
+      4. Add identity and trace propagation.
+      5. Exercise dependency loss.
+
+      - [ ] Service can deploy without unrelated teams.
+      - [ ] State ownership is unambiguous.
+      - [ ] Calls have timeouts and retries.
+      - [ ] Distributed traces carry one correlation context.
+
+      > The architecture is successful when boundaries reduce change coupling, not when the diagram has the most boxes.
+  monolith:
+    description: A monolith deploys a set of application capabilities as one process unit, with in-process calls and shared operational deployment.
+    status: solid
+    priority: medium
+  modular-monolith:
+    description: A modular monolith preserves one deployment while imposing explicit module boundaries and in-process contracts around domain capabilities.
+    status: solid
+    priority: medium
+  saga-pattern:
+    description: A saga coordinates a long business transaction through local commits and compensating actions because one ACID transaction spans services.
+    status: solid
+    priority: high
+    doc: |
+      A saga splits a business operation into local transactions. Each step publishes or performs a reversible action, and later failure triggers compensation in reverse order. It trades immediate global atomicity for availability and service autonomy.
+
+      ## Decide the coordinator
+
+      Choreography distributes events and is flexible but difficult to audit. Orchestration gives one workflow authority and a visible state machine, at the cost of a central coordinator.
+
+      \`\`\`text
+      reserve stock -> take payment -> ship order
+             failure <- refund <- cancel shipment
+      \`\`\`
+
+      1. Give every step an idempotency key.
+      2. Persist the workflow state before side effects.
+      3. Define compensation that is meaningful and retryable.
+      4. Set a terminal timeout and manual repair path.
+
+      | Step | Forward effect | Compensation |
+      |---|---|---|
+      | Stock | Reserved inventory | Release reservation |
+      | Payment | Authorized charge | Void or refund |
+      | Shipping | Label created | Cancel shipment |
+
+      - [ ] Compensations are not assumed to succeed instantly.
+      - [ ] Duplicate events keep the same state.
+      - [ ] The owner can reconstruct every status.
+
+      > Sagas maintain eventual business consistency; they do not roll back events as an ACID transaction would.
+  outbox-pattern:
+    description: The transactional outbox stores an event in the same database transaction as state, then relays it without losing committed changes.
+    status: solid
+    priority: high
+    doc: |
+      The outbox solves the gap between database commit and message publish. Directly publishing after a commit can lose the event if the process crashes; publishing before commit can emit an event for uncommitted state.
+
+      ## Transaction boundary
+
+      Update business data and insert an outbox record inside one local transaction. A relay reads unpublished rows, sends them and records delivery or marks the next retry.
+
+      ```sql
+      BEGIN;
+      UPDATE orders SET status = 'approved';
+      INSERT INTO outbox(event_id, type, payload)
+      VALUES ('evt-42', 'OrderApproved', '{"order":42}');
+      COMMIT;
+      ```
+
+      1. Generate a stable event ID.
+      2. Serialize the payload deterministically.
+      3. Relay the same event after crashes.
+      4. Make consumers deduplicate by event ID.
+      5. Archive delivered rows with retention.
+
+      | Failure | Result |
+      |---|---|
+      | Database commit fails | No outbox event delivered |
+      | Relay crashes | Event remains unpublished |
+      | Broker retry repeats | Consumer deduplicates |
+
+      - [ ] Relay can resume from a durable cursor.
+      - [ ] Outbox growth is monitored.
+      - [ ] Payload remains valid after schema changes.
+
+      The outbox provides at-least-once propagation. Consumer idempotency supplies the duplicate-safe application effect.
+  circuit-breaker:
+    description: A circuit breaker blocks calls to a failing dependency after a threshold, allowing the dependency and downstream workers to recover.
+    status: solid
+    priority: high
+    doc: |
+      A circuit breaker has closed, open and half-open states. Closed calls fail normally, open calls fail immediately, and a half-open probe tests whether the dependency recovered.
+
+      ```text
+      closed -> failures reach threshold -> open
+      open -> timeout expires -> half-open
+      half-open -> probe succeeds -> closed
+      half-open -> probe fails -> open
+      ```
+
+      ## Define the failure
+
+      Count timeout, connection and explicitly unsafe dependency failures. Do not open on every 4xx or on an optional response that the application can degrade.
+
+      | Setting | Practical concern |
+      |---|---|
+      | Error threshold | Avoid reacting to a tiny sample |
+      | Open period | Give the dependency recovery time |
+      | Probe limit | Permit only one or a small rate |
+      | Fallback | Preserve safe user behavior |
+
+      1. Wrap each remote dependency separately.
+      2. Preserve bounded timeout and retry policy.
+      3. Expose state and rejected-call metrics.
+      4. Test fallback correctness.
+
+      - [ ] A fallback does not disguise data loss.
+      - [ ] Half-open traffic is limited.
+      - [ ] Retry is not used against every open call.
+
+      > A breaker protects the caller; it does not repair the dependency.
+  bulkhead:
+    description: A bulkhead isolates resource pools so an outage or slow operation in one dependency cannot consume all caller threads or connections.
+    status: solid
+    priority: medium
+  retry-backoff:
+    description: Retry backoff waits longer between attempts and adds jitter to avoid synchronized retries that amplify a dependency outage.
+    status: solid
+    priority: high
+  api-gateway:
+    description: An API gateway is the common edge for routing, authentication, policy and protocol adaptation, and therefore must remain thin enough not to own domain state.
+    status: solid
+    priority: high
+  service-discovery:
+    description: Service discovery maps stable service names to healthy instance addresses and reconciles registration, lease expiry and DNS or load-balancer state.
+    status: learning
+    priority: medium
+  service-mesh:
+    description: A service mesh provides traffic, identity and telemetry for service-to-service calls through sidecars or an integrated data plane.
+    status: needs-review
+    priority: low
+  sidecar-pattern:
+    description: A sidecar runs beside an application process to own shared infrastructure concerns such as proxying, identity or telemetry.
+    status: learning
+    priority: low
+  event-driven-architecture:
+    description: Event-driven architecture propagates facts through messages or streams so producers need not call every interested consumer synchronously.
+    status: solid
+    priority: medium
+  cqrs:
+    description: CQRS separates write commands from read models, allowing each side to validate and scale differently while accepting synchronization lag.
+    status: learning
+    priority: medium
+  event-sourcing:
+    description: Event sourcing stores durable domain events and derives state by replay or snapshots, making history inspectable but projections and schema evolution more complex.
+    status: learning
+    priority: low
+  strangler-fig:
+    description: Strangler-fig migration routes selected behavior away from a legacy application until the old implementation can be retired safely.
+    status: learning
+    priority: medium
+  database-per-service:
+    description: Database-per-service gives each microservice authority over its schema and storage, requiring explicit integration for data that other services need.
+    status: solid
+    priority: high
+    doc: |
+      The database boundary prevents a service schema from becoming a hidden cross-team API. It creates independent deployment and ownership, but it removes joins and local foreign keys across services.
+
+      ## Read and write ownership
+
+      Every record has one authoritative writer. Other services receive replicas or events and must not mutate source tables directly.
+
+      | Need | Safe pattern | Avoid |
+      |---|---|---|
+      | List owned records | Local query | Shared cross-service join |
+      | Receive source change | Outbox or CDC | Pointing at the source schema |
+      | Query many owners | Search or projection | Distributed transaction |
+
+      \`\`\`text
+      orders -> order_db
+      payments -> payment_db
+      billing projection -> read model
+      \`\`\`
+
+      1. Name the authoritative service.
+      2. Publish committed changes.
+      3. Build read models for cross-domain queries.
+      4. Track replay and projection lag.
+
+      - [ ] Shared tables are gone.
+      - [ ] Cross-service writes use API or workflow.
+      - [ ] Downstream projections are repairable.
+
+      A shared migration can recreate the same coupling even if the databases are technically separate.
+  choreography-vs-orchestration:
+    description: Choreography distributes workflow reactions across services, while orchestration centralizes workflow state and next-step decisions.
+    status: learning
+    priority: medium
+  change-data-capture:
+    description: Change data capture publishes row mutations from a database log so other stores can replicate or react without application polling.
+    status: learning
+    priority: medium
+  dead-letter-queue:
+    description: A dead-letter queue stores messages that cannot be processed, preserving them for diagnosis and replay without blocking the normal consumer group.
+    status: solid
+    priority: high
+    doc: |
+      A dead-letter queue is a review and retry boundary. It receives a poison or permanently failing message after the consumer decides normal retries cannot succeed.
+
+      ## Preserve context
+
+      Copy the original body, headers, event ID, source topic, attempt count and final error. A payload without its delivery metadata is difficult to replay safely.
+
+      ```text
+      consume -> transient error -> retry with backoff
+              -> permanent or retry limit -> DLQ
+              -> operator diagnosis -> corrected replay
+      ```
+
+      1. Retry transient failures only.
+      2. Stop redelivery before resource exhaustion.
+      3. Write the original and attempt metadata.
+      4. Alert on DLQ growth.
+      5. Reprocess with a dedupe key.
+
+      | Failure | Action |
+      |---|---|
+      | Schema version unknown | Quarantine, then migrate |
+      | Downstream timeout | Retry and backoff |
+      | Invalid business state | Correct or reject explicitly |
+
+      - [ ] DLQ has bounded retention.
+      - [ ] Replay cannot create duplicate effects.
+      - [ ] Operators see the first and latest errors.
+
+      A DLQ does not make failure harmless. It makes unresolved work visible and controllable.
+  message-queue:
+    description: A message queue decouples producers from consumers through asynchronous delivery, acknowledgments and retry or dead-letter handling.
+    status: solid
+    priority: medium
+questions:
+  - q: Which kind of monolith should a team choose before splitting services?
+    concepts: [monolith, modular-monolith]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A modular monolith is preferable when capabilities share a process and data model but need enforceable boundaries. It reduces network and operational cost while preserving later extraction points.
+
+      A basic monolith is acceptable for a small team with no independent scaling or ownership need. Distributed services add value only after a boundary has a clear change and reliability benefit.
+  - q: A service times out ten times, but the dependency is only slow. How should retries change?
+    concepts: [retry-backoff, circuit-breaker]
+    difficulty: medium
+    priority: high
+    answer: |
+      Fixed or rapid retries are likely to amplify the delay. Add exponential backoff and jitter, a total deadline and a circuit breaker that opens after a representative failure window.
+
+      Only retry operations where replay is safe or explicitly idempotent. A fallback or fast reject can protect the calling pool from exhaustion.
+  - q: Why can a saga leave two services with an inconsistent user view?
+    concepts: [saga-pattern, choreography-vs-orchestration]
+    difficulty: medium
+    priority: high
+    answer: |
+      A saga commits one local step at a time. During a reservation, payment or shipment workflow, another service may observe an intermediate state.
+
+      Expose workflow status and compensation intent. Read models must distinguish pending and committed states rather than showing success before the final step.
+  - q: A database row and message commit race. What pattern prevents loss?
+    concepts: [outbox-pattern, change-data-capture]
+    difficulty: hard
+    priority: high
+    answer: |
+      Write the business row and outbox record in one local transaction. A relay reads the event and retries publishing without losing committed state.
+
+      Change data capture may emit the database mutation directly, but it must still preserve ordering and schema concerns. Consumers need event IDs for deduplication.
+  - q: An open circuit never half-closes. What settings might be wrong?
+    concepts: [circuit-breaker, retry-backoff]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The open timeout may be too long, or the half-open probe may be rejected by traffic or authentication configuration. The implementation may also treat probes as the same failures without resetting state.
+
+      Permit a small controlled probe after an explicit wait. Count its success or failure and expose breaker state in metrics.
+  - q: One slow payment dependency consumes all HTTP threads. Which isolation is needed?
+    concepts: [bulkhead, circuit-breaker]
+    difficulty: medium
+    priority: high
+    answer: |
+      Use a separate thread, connection or task pool for the payment dependency. A global pool allows a slow call to exhaust capacity for unrelated operations.
+
+      Combine the pool limit with a timeout and rejection response. The bulkhead limits local work; a circuit breaker decides when to stop trying.
+  - q: How should an API gateway authenticate an internal service?
+    concepts: [api-gateway, service-mesh]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The gateway authenticates the external caller and forwards a verified identity using signed headers or a short-lived token. It should not pass unverified client credentials downstream.
+
+      Internal mTLS or mesh identity can authenticate service peers. Authorization remains at the gateway or service based on the resource and policy boundary.
+  - q: What breaks if service discovery only lists listening ports?
+    concepts: [service-discovery, circuit-breaker]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A listening process may still lack database access or completed startup. Routing continues to a target that cannot serve real work.
+
+      Register readiness only after critical dependencies pass. Remove targets on failed probes and keep enough capacity for routing loss.
+  - q: Where does a service mesh add value for HTTP calls?
+    concepts: [service-mesh, sidecar-pattern]
+    difficulty: medium
+    priority: low
+    answer: |
+      It can standardize peer identity, encryption, routing and telemetry without changing every application. The data plane proxy sees repeated traffic details.
+
+      The value is limited if all services already share a library or if control-plane complexity is larger than the security benefit. Sidecar failures must not become independent application outages.
+  - q: Why might CQRS be wrong for a small CRUD application?
+    concepts: [cqrs, monolith]
+    difficulty: easy
+    priority: low
+    answer: |
+      Separate models add projection, ordering and stale-read concerns without substantial independent read or write demand. A local repository and one schema are simpler.
+
+      Add CQRS where validation or scaling differs materially. The read model should solve an actual query cost, not a diagram preference.
+  - q: Event sourcing is selected. How is current state served quickly?
+    concepts: [event-sourcing, cqrs]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Build a snapshot or maintained projection from the event stream. Replay can reconstruct history but should not be on every user request.
+
+      The projection records a sequence position and handles replays safely. A lagging read model must expose freshness and not claim the latest write.
+  - q: Which traffic can strangle a legacy module first?
+    concepts: [strangler-fig, api-gateway]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Start with a low-risk route that has clear behavior and easy rollback. Shadowing or a read-only endpoint can validate the new implementation before writes move.
+
+      Keep an atomic routing switch and a fallback. Finish one capability only after the legacy data and state rules are understood.
+  - q: Why does database-per-service break cross-service SQL joins?
+    concepts: [database-per-service, microservices]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Tables and schemas are no longer reachable to one shared query owner. A join would create a hidden dependency and expose one service data contract to another.
+
+      Build a read model or call both APIs. The result is slower or eventually consistent, so state the freshness requirement explicitly.
+  - q: Compare choreography and orchestration for a refund workflow.
+    concepts: [choreography-vs-orchestration, saga-pattern]
+    difficulty: medium
+    priority: high
+    answer: |
+      Choreography lets each service react to events and is resilient to a central workflow owner. It becomes hard to diagnose when steps and compensation rules span many components.
+
+      Orchestration stores one workflow state and chooses the next action. It gives visibility and timeout control but creates a coordinator dependency.
+  - q: CDC is reading a row delete. How should consumers preserve history?
+    concepts: [change-data-capture, event-driven-architecture]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A delete record should contain a stable key and tombstone state. The consumer applies a delete projection or removes the record after authorization and ordering checks.
+
+      Database logs do not define a domain event. Map row mutations to a business fact and include schema or operation metadata.
+  - q: A DLQ grows continuously. What is the first diagnostic?
+    concepts: [dead-letter-queue, bulkhead]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Check whether normal consumer capacity or a shared dependency is failing. DLQ growth can mean the retry limit is reached, a deployment changed schema or an invalid business event arrived.
+
+      Preserve the original payload and error before replay. Replay after fixing the root cause and keep deduplication active.
+  - q: Which queue ordering guarantee is enough for an account ledger?
+    concepts: [message-queue, outbox-pattern]
+    difficulty: hard
+    priority: high
+    answer: |
+      Global producer order may not map to partition or account order. Partition by account ID and require a sequence or version in each event.
+
+      Consumers also need idempotent application. A broker redelivery can repeat or reorder messages within a partition depending on its ACK behavior.
+  - q: How would you split a 100-table monolith safely?
+    concepts: [strangler-fig, database-per-service]
+    difficulty: hard
+    priority: high
+    answer: |
+      Extract a capability with clear ownership and low cross-table dependencies. Add a routing and data synchronization boundary, then run both implementations in a controlled shadow or dual-read phase.
+
+      Move writes only after reconciliation. Do not extract a table alone if it remains part of transactions owned by the old module.
+  - q: Why can an outbox be delivered twice?
+    concepts: [outbox-pattern, at-least-once-delivery]
+    difficulty: medium
+    priority: high
+    answer: |
+      Relay acknowledgments can be lost after the broker accepts an event. The relay then reads the record again or the broker retries delivery.
+
+      The event ID is stable across attempts and the consumer deduplicates it. The broker redelivery is not evidence that the application should execute twice.
+  - q: A circuit is closed but the half-open probe succeeds. What next?
+    concepts: [circuit-breaker, bulkhead]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Allow a small success quota or return the breaker to closed after the configured number of healthy probes. Continue limited traffic until error metrics stabilize.
+
+      The separate caller pool should remain bounded. Success in one probe does not prove database or downstream capacity.
+  - q: Which retry is safe for a card authorization call?
+    concepts: [retry-backoff, saga-pattern]
+    difficulty: hard
+    priority: high
+    answer: |
+      Retry only with a stable authorization intent key and a provider contract that deduplicates it. Record whether the first call is unknown, accepted or rejected.
+
+      Blind retries can create duplicate authorizations or charges. Reconcile provider status before adding a second key or compensation.
+  - q: What makes service discovery stale after a deployment?
+    concepts: [service-discovery, sidecar-pattern]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Registration and routing may use different cache or lease clocks. A new instance may be ready before the registry publishes it, or an old instance remains registered after drain.
+
+      Use readiness, short leases and connection draining. Remove the instance before shutdown and measure target registration lag.
+  - q: Why is an event-driven system not automatically loosely coupled?
+    concepts: [event-driven-architecture, event-sourcing]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Consumers still depend on event names, payload schemas, ordering and lifecycle semantics. A producer can change a fact in ways that break every projection.
+
+      Version contracts and publish explicit domain events rather than database internals. Ownership remains clear even when calls are asynchronous.
+  - q: How would you migrate a CQRS read model after a projection bug?
+    concepts: [cqrs, change-data-capture]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Rebuild the projection from the ordered source or event history, tracking a replay position. Keep the old model available until the new model catches up and passes validation.
+
+      Replay must be idempotent and not publish external side effects. Mark result freshness so clients do not treat rebuilt state as live.
+  - q: Which side effect should an event-sourced aggregate avoid on replay?
+    concepts: [event-sourcing, outbox-pattern]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Replay should not send email, charge a card or mutate an external system. It rebuilds state from facts only.
+
+      Publish external effects through a separate outbox or transaction boundary after the aggregate commits a real event. Replay position and dedupe protect the process.
+  - q: How does bulkhead size differ from a retry budget?
+    concepts: [bulkhead, retry-backoff]
+    difficulty: medium
+    priority: low
+    answer: |
+      Bulkhead size limits concurrent work that can enter a dependency. Retry budget limits how many attempts may occur over a time window.
+
+      Both should be bounded, but one protects local resources and the other protects upstream load. A high retry budget can refill the bulkhead queue repeatedly.
+  - q: Why is a dead-letter queue a retry boundary and not a retry?
+    concepts: [dead-letter-queue, at-least-once-delivery]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Normal retries end after a transient or permanent failure threshold. The DLQ stores the remaining work for inspection and a controlled replay.
+
+      Moving a message back to the DLQ without fixing it creates churn. Replay must preserve the event ID and application deduplication.
+  - q: A queue consumer has a 30-second shutdown. What should it acknowledge?
+    concepts: [message-queue, outbox-pattern]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Acknowledge only work whose state transition is durable. Stop receiving new work, finish or return the current batch and preserve the broker position.
+
+      If the event and state update are split, use the outbox or a transaction boundary. An ACK before commit makes loss likely.
+  - q: When is a shared service mesh identity insufficient for authorization?
+    concepts: [service-mesh, api-gateway]
+    difficulty: medium
+    priority: medium
+    answer: |
+      mTLS proves a service identity, not the end-user role or resource owner. A service token can be valid for every customer unless authorization checks tenant and action.
+
+      Pass verified identity context and enforce policy near the resource. Mesh policy should be one layer, not the entire authorization model.
+  - q: Which migration leaves a legacy service with no rollback path?
+    concepts: [strangler-fig, event-driven-architecture]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A migration that deletes source state or changes routing without a reversible mapping leaves no rollback. It also fails if the new implementation cannot consume old events.
+
+      Maintain dual routing, reconciliation and data exports until both paths pass. Retire the legacy write path only after ownership is proven.
+  - q: Why can choreography miss a workflow timeout?
+    concepts: [choreography-vs-orchestration, saga-pattern]
+    difficulty: medium
+    priority: medium
+    answer: |
+      No component owns a deadline for the entire workflow. Services may consume all expected events but never detect that one expected event is missing.
+
+      Add an expiry record or workflow tracker that reconciles state. It can be implemented without a central orchestrator if one component owns the timeout invariant.
+  - q: What query should be in a service read model?
+    concepts: [database-per-service, cqrs]
+    difficulty: medium
+    priority: low
+    answer: |
+      Put cross-service query patterns that are frequent and latency sensitive in a projection. It should include only fields needed by the read contract.
+
+      Do not replicate every source table. The model should have clear freshness and rebuild procedures.
+  - q: How do you prevent a compensation from being applied twice?
+    concepts: [saga-pattern, idempotency]
+    difficulty: hard
+    priority: high
+    answer: |
+      Give the compensation and its original step stable IDs. Store its state before external action and use provider or database deduplication.
+
+      Repeated compensation should return the existing result rather than refund or cancel an unrelated later state. The saga also needs a terminal manual review state.
+  - q: What is the trade-off of a local in-memory saga store?
+    concepts: [saga-pattern, choreography-vs-orchestration]
+    difficulty: medium
+    priority: medium
+    answer: |
+      It is fast but loses workflow state on process failure and cannot coordinate another instance. Durable state is required for a workflow that survives restarts.
+
+      Use a database or replicated state machine and keep state transitions idempotent. Memory may cache derived status only.
+  - q: Which API gateway behavior belongs in a service instead?
+    concepts: [api-gateway, database-per-service]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Domain validation, data ownership and authorization on specific records belong in the service. The gateway should not translate every business state or join multiple stores.
+
+      Routing and coarse policy can live at the edge. The service remains authoritative when called directly or behind another gateway.
+  - q: How would you prove a bulkhead prevents cross-tenant impact?
+    concepts: [bulkhead, service-mesh]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Saturate one tenant or dependency in a test and verify unrelated work keeps its pool and latency target. Include connection and thread limits, not only request queues.
+
+      Measure rejection and success by tenant. A shared downstream pool can still create coupling even if application pools are isolated.
+  - q: Which message is safest for a dead-letter replay?
+    concepts: [dead-letter-queue, outbox-pattern]
+    difficulty: medium
+    priority: medium
