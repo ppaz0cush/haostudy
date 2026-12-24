@@ -36,13 +36,13 @@ test.describe('questions', () => {
   });
 
   test('sorts by several columns', async ({ page }) => {
-    await page.getByRole('columnheader', { name: 'Difficulty' }).click();
+    await page.getByRole('columnheader', { name: 'Priority' }).click();
     await page.getByRole('columnheader', { name: 'Confidence' }).click({ modifiers: ['Shift'] });
-    const rows = grid(page).getByRole('row');
-    await expect(rows.nth(1)).toContainText('Easy');
-    await expect(rows.nth(1).getByRole('img', { name: 'Not rated' })).toBeVisible();
-    await page.getByRole('columnheader', { name: 'Difficulty' }).click();
-    await expect(rows.nth(1)).toContainText('Hard');
+    const first = grid(page).getByRole('row').nth(1);
+    await expect(first.locator('[data-column=priority]')).toHaveText('high');
+    await expect(first.getByRole('img', { name: 'Not rated' })).toBeVisible();
+    await page.getByRole('columnheader', { name: 'Priority' }).click();
+    await expect(first.locator('[data-column=priority]')).toHaveText('low');
   });
 
   test('the answer stays hidden until it is asked for, then recall is rated', async ({ page }) => {
@@ -119,12 +119,12 @@ test.describe('questions', () => {
     await page.getByRole('checkbox', { name: 'Select all' }).click();
     await page
       .getByRole('toolbar', { name: 'Actions for the selection' })
-      .getByRole('button', { name: 'Difficulty' })
+      .getByRole('button', { name: 'Confidence' })
       .click();
-    await page.getByRole('menuitem', { name: 'Easy' }).click();
-    await expect(rows.nth(1)).toContainText('Easy');
+    await page.getByRole('menuitem', { name: 'Fluent' }).click();
+    await expect(rows.nth(1).getByRole('img', { name: 'Fluent' })).toBeVisible();
     await page.keyboard.press('Control+z');
-    await expect(rows.nth(1)).not.toContainText('Easy');
+    await expect(rows.nth(1).getByRole('img', { name: 'Fluent' })).toHaveCount(0);
     await page.keyboard.press('Control+z');
     await expect(rows.nth(1)).not.toContainText('low');
   });

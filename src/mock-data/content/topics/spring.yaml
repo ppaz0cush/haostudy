@@ -234,7 +234,7 @@ concepts:
     priority: medium
   hibernate-n-plus-one:
     description: The N+1 problem occurs when loading one aggregate with N lazy children causes one parent query followed by N child queries.
-    status: needs-review
+    status: editing
     priority: high
   hibernate-persistence-context:
     description: A persistence context is the first-level entity cache that tracks managed entities and coordinates change detection and flush behavior.
@@ -312,7 +312,7 @@ concepts:
     priority: low
   spring-cloud-gateway:
     description: Spring Cloud Gateway is a reactive reverse proxy that routes and filters requests through dynamic route definitions.
-    status: needs-review
+    status: editing
     priority: medium
   spring-test-slices:
     description: Spring test slices start a narrow application context for MVC, JPA or JSON concerns instead of loading every bean.

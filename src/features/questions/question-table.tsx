@@ -21,7 +21,7 @@ import type { DataTableColumn, TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
 import { Tag } from '@/shared/ui/Tag';
-import { DIFFICULTY_CHOICES, RATING_CHOICES } from './labels';
+import { RATING_CHOICES } from './labels';
 import { questionActions } from './question-actions';
 import { openNoteEditor } from './QuestionNote';
 
@@ -131,16 +131,6 @@ export function useQuestionColumns({
         questionActions.choosePriority(anchor, [question.id], question.priority),
     },
     {
-      id: 'difficulty',
-      header: 'Difficulty',
-      width: 98,
-      compare: (a, b) =>
-        choiceRank(DIFFICULTY_CHOICES, a.difficulty) - choiceRank(DIFFICULTY_CHOICES, b.difficulty),
-      render: (question) => <DifficultyBadge difficulty={question.difficulty} />,
-      edit: (question, anchor) =>
-        questionActions.chooseDifficulty(anchor, [question.id], question.difficulty),
-    },
-    {
       id: 'confidence',
       header: 'Confidence',
       width: 104,
@@ -184,11 +174,6 @@ export function useQuestionColumns({
   ];
 }
 
-export function DifficultyBadge({ difficulty }: { difficulty: Question['difficulty'] }) {
-  const { label, tone } = choiceOf(DIFFICULTY_CHOICES, difficulty);
-  return <Tag tone={tone ?? 'gray'}>{label}</Tag>;
-}
-
 export function useQuestionGroupings(): TableGrouping<Question>[] {
   const topics = useEntities((state) => state.topics);
   return [
@@ -221,16 +206,6 @@ export function useQuestionGroupings(): TableGrouping<Question>[] {
       getGroups: ({ priority }) => {
         const { label, tone } = choiceOf(PRIORITY_CHOICES, priority);
         return [{ key: priority, label, tone, order: choiceRank(PRIORITY_CHOICES, priority) }];
-      },
-    },
-    {
-      id: 'difficulty',
-      label: 'Difficulty',
-      getGroups: ({ difficulty }) => {
-        const { label, tone } = choiceOf(DIFFICULTY_CHOICES, difficulty);
-        return [
-          { key: difficulty, label, tone, order: choiceRank(DIFFICULTY_CHOICES, difficulty) },
-        ];
       },
     },
   ];

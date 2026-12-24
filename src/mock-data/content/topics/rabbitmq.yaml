@@ -257,11 +257,11 @@ concepts:
     priority: medium
   rabbitmq-delayed-messages:
     description: Delayed messages use a plugin or retry queue to hold delivery until a configured delay or scheduled time.
-    status: needs-review
+    status: editing
     priority: low
   rabbitmq-virtual-hosts:
     description: A virtual host isolates exchanges, queues, users, and permissions inside one RabbitMQ cluster.
-    status: not-started
+    status: new
     priority: medium
 questions:
   - q: Why does a fanout exchange with three queues create three copies?

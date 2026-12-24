@@ -139,7 +139,6 @@ export const COLLECTION_SCHEMAS = {
         topicIds: z.array(id),
         conceptIds: z.array(id),
         priorities: z.array(z.enum(PRIORITIES)),
-        difficulties: z.array(z.enum(DIFFICULTIES)),
         confidences: z.array(z.literal([0, ...CONFIDENCE_LEVELS])),
         notReviewedForDays: z.number().nullable(),
         answer: z.enum(['any', 'with', 'without']),

@@ -3,8 +3,8 @@ import type { Choice } from '@/shared/ui/Property';
 
 /** Order is also the sort order: what needs attention comes first. */
 export const STATUS_CHOICES: readonly Choice<ConceptStatus>[] = [
-  { value: 'not-started', label: 'Not started', tone: 'gray' },
-  { value: 'needs-review', label: 'Needs review', tone: 'orange' },
+  { value: 'new', label: 'New', tone: 'gray' },
+  { value: 'editing', label: 'Editing', tone: 'amber' },
   { value: 'learning', label: 'Learning', tone: 'blue' },
   { value: 'solid', label: 'Solid', tone: 'green' },
 ];

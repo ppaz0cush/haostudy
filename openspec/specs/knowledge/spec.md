@@ -41,6 +41,15 @@ The app SHALL list all concepts in a table that can be filtered by text, topic, 
 - **WHEN** the user saves the current filters and layout under a name
 - **THEN** a tab restores them later, and unsaved deviations from the view are marked
 
+### Requirement: Status
+
+The app SHALL show how far a concept is as New, Editing, Learning or Solid. The user sets it by hand, and a new concept is New.
+
+#### Scenario: Data from before these names
+
+- **WHEN** the app opens or restores data with the earlier names
+- **THEN** "Not started" has become New and "Needs review" Editing, in concepts and in the filters of views
+
 ### Requirement: Editing in place
 
 The app SHALL let the user edit status, priority and topics directly in the table, for one row or for all selected rows.

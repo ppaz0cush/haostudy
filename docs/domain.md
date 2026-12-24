@@ -38,6 +38,9 @@ whose block was deleted.
 shared, because files never change. When a drawing was changed in two places at the same time, both versions are kept until
 the user has chosen.
 
+**Status** of a concept: new (only noted down), editing (still being written), learning, solid (known well). It is set by hand.
+Practicing questions does not change it.
+
 **Recall.** Confidence goes from 1 (blank) to 5 (fluent); null means not rated. Rating a recall appends a
 `QuestionReview` and updates the question. It is not an edit: `updatedAt` stays, so "recently modified" means the
 content. Below 4 counts as "not solid". A review can be corrected or taken back right after rating, and is never

@@ -259,7 +259,7 @@ concepts:
     priority: low
   skip-list:
     description: A skip list adds probabilistic express lanes above linked nodes, allowing expected O(log n) search and insertion without balanced tree rotations.
-    status: needs-review
+    status: editing
     priority: low
   quick-sort:
     description: Quick sort partitions around a pivot and recursively sorts partitions, giving average O(n log n) work and O(log n) stack depth in balanced implementations.

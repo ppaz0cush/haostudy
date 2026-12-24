@@ -8,7 +8,6 @@ export {
   type PracticeSession,
 } from './practice-session';
 export { questionActions } from './question-actions';
-export { DifficultyBadge } from './question-table';
 export { QuestionNote } from './QuestionNote';
 export { QuestionPanel } from './QuestionPanel';
 export { QuestionTable } from './QuestionTable';

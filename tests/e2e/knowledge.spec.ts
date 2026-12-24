@@ -58,7 +58,7 @@ test.describe('knowledge', () => {
 
   test('a changed view can be saved and restored', async ({ page }) => {
     await page.getByRole('button', { name: 'Filter by status' }).click();
-    await page.getByRole('checkbox', { name: 'Needs review' }).click();
+    await page.getByRole('checkbox', { name: 'Editing' }).click();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Save current filters as a new view' }).click();
     await page.getByLabel('View name').fill('To repeat');

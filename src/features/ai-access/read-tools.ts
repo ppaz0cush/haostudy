@@ -57,6 +57,8 @@ export function getOverview(): ToolContent[] {
       about: {
         concept:
           'One piece of knowledge with a rich-text document. Exists once and can be on many boards.',
+        status:
+          'How far a concept is: new is only noted down, editing is still being written, then learning, and solid is known well.',
         relationship:
           'A connection between two concepts, of a certain kind. Reads from both sides, for example "uses" and "used by".',
         question:
@@ -199,7 +201,8 @@ async function describeConcept(concept: Concept): Promise<ToolContent[]> {
 }
 
 async function describeQuestion(question: Question): Promise<ToolContent[]> {
-  const { topicIds, conceptIds, ...properties } = question;
+  // The difficulty is no longer part of the app.
+  const { topicIds, conceptIds, difficulty: _, ...properties } = question;
   const answer = await documentOf(question.answerDocumentId);
   return [
     json({

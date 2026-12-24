@@ -249,7 +249,7 @@ concepts:
     priority: high
   exactly-once-delivery:
     description: Exactly-once delivery means using atomic deduplication and state transition to prevent repeat effects, even when a transport repeats a message.
-    status: needs-review
+    status: editing
     priority: medium
   at-least-once-delivery:
     description: At-least-once delivery retries uncertain messages until acknowledged, accepting duplicates when the consumer or acknowledgment boundary is delayed.
@@ -257,7 +257,7 @@ concepts:
     priority: high
   crdt:
     description: A conflict-free replicated data type merges concurrent updates deterministically and requires operations or state with well-defined commutative semantics.
-    status: needs-review
+    status: editing
     priority: low
   network-partition:
     description: A network partition separates process groups while both remain alive, forcing them to choose blocked operations or potentially divergent state.
@@ -300,7 +300,7 @@ concepts:
     priority: medium
   merkle-tree:
     description: A Merkle tree summarizes a dataset in nested hashes, allowing replicas to find differing ranges efficiently instead of comparing every record.
-    status: needs-review
+    status: editing
     priority: low
   backpressure:
     description: Backpressure propagates capacity limits upstream so queues stay bounded and a fast producer cannot overwhelm a slow consumer.

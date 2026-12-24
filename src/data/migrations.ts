@@ -16,6 +16,44 @@ export interface Migration {
 /** Keeps a value that is there: data put aside by an older version can contain newer records. */
 const addDatesSetAt = (record: object) => ({ datesSetAt: null, ...record });
 
+const NEW_STATUS_NAMES = new Map([
+  ['not-started', 'new'],
+  ['needs-review', 'editing'],
+]);
+const renameStatus = (status: string) => NEW_STATUS_NAMES.get(status) ?? status;
+
+interface ViewBeforeVersion5 {
+  filter?: { statuses?: string[]; difficulties?: string[] };
+  layout?: {
+    sorting?: { id: string }[];
+    hiddenColumns?: string[];
+    columnOrder?: string[];
+    columnWidths?: Record<string, number>;
+    groupBy?: string | null;
+  };
+}
+
+/** Uses the new statuses, and forgets the difficulty, which is no longer a column or a filter. */
+function upgradeView({ filter = {}, layout = {}, ...view }: ViewBeforeVersion5) {
+  const { difficulties: _, ...filters } = filter;
+  const { difficulty: __, ...columnWidths } = layout.columnWidths ?? {};
+  const isKept = (columnId: string) => columnId !== 'difficulty';
+  return {
+    ...view,
+    filter: filters.statuses
+      ? { ...filters, statuses: filters.statuses.map(renameStatus) }
+      : filters,
+    layout: {
+      ...layout,
+      sorting: (layout.sorting ?? []).filter(({ id }) => isKept(id)),
+      hiddenColumns: (layout.hiddenColumns ?? []).filter(isKept),
+      columnOrder: (layout.columnOrder ?? []).filter(isKept),
+      columnWidths,
+      groupBy: layout.groupBy && isKept(layout.groupBy) ? layout.groupBy : null,
+    },
+  };
+}
+
 /**
  * Append-only. Each entry upgrades both the browser database and backup files, so data written
  * by any earlier version stays readable. Version 1 is the initial schema.
@@ -36,6 +74,15 @@ export const MIGRATIONS: readonly Migration[] = [
     version: 4,
     description: 'Questions have a note',
     tables: { questions: (record: object) => ({ note: '', ...record }) },
+  },
+  {
+    version: 5,
+    description: 'Concepts are new, editing, learning or solid; views ignore the difficulty',
+    tables: {
+      concepts: (record: { status?: string }) =>
+        record.status ? { ...record, status: renameStatus(record.status) } : record,
+      savedViews: upgradeView,
+    },
   },
 ];
 

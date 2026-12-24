@@ -1,6 +1,7 @@
 import type { Archivable, EditableTimestamps, Id, Priority } from './common';
 
-export const CONCEPT_STATUSES = ['not-started', 'learning', 'needs-review', 'solid'] as const;
+/** From just noted down, through writing about it and learning it, to known well. */
+export const CONCEPT_STATUSES = ['new', 'editing', 'learning', 'solid'] as const;
 export type ConceptStatus = (typeof CONCEPT_STATUSES)[number];
 
 export interface ExternalReference {

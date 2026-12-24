@@ -4,7 +4,6 @@ import {
   Copy,
   ExternalLink,
   Flag,
-  Gauge,
   Lightbulb,
   PanelRight,
   Pencil,
@@ -35,7 +34,7 @@ import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
 import type { Choice } from '@/shared/ui/Property';
 import { toast } from '@/shared/ui/toast';
-import { DIFFICULTY_CHOICES, RATING_CHOICES } from './labels';
+import { RATING_CHOICES } from './labels';
 
 const NONE: readonly Id[] = [];
 const UNDO = 'Undo';
@@ -95,12 +94,6 @@ export const questionActions = {
 
   choosePriority: (anchor: PopupAnchor, ids: readonly Id[], current?: Question['priority']): void =>
     openMenu(anchor, priorityEntries(ids, current)),
-
-  chooseDifficulty: (
-    anchor: PopupAnchor,
-    ids: readonly Id[],
-    current?: Question['difficulty'],
-  ): void => openMenu(anchor, difficultyEntries(ids, current)),
 
   chooseConfidence: (
     anchor: PopupAnchor,
@@ -166,11 +159,6 @@ const entries = <T>(
 const priorityEntries = (ids: readonly Id[], current?: Question['priority']) =>
   entries(PRIORITY_CHOICES, current, (priority) =>
     questionActions.update(ids, { priority }, 'Set priority'),
-  );
-
-const difficultyEntries = (ids: readonly Id[], current?: Question['difficulty']) =>
-  entries(DIFFICULTY_CHOICES, current, (difficulty) =>
-    questionActions.update(ids, { difficulty }, 'Set difficulty'),
   );
 
 /** Sets the value by hand. Rating a recall after revealing the answer is a review instead. */
@@ -250,12 +238,6 @@ export function questionMenu(
       label: 'Priority',
       icon: Flag,
       items: priorityEntries(ids, single ? first.priority : undefined),
-    },
-    {
-      type: 'submenu',
-      label: 'Difficulty',
-      icon: Gauge,
-      items: difficultyEntries(ids, single ? first.difficulty : undefined),
     },
     {
       type: 'submenu',

@@ -90,8 +90,6 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
         F2: ({ id }) => setRenamingId(id),
         p: ({ id, priority }, cell) =>
           questionActions.choosePriority(cell('priority'), [id], priority),
-        d: ({ id, difficulty }, cell) =>
-          questionActions.chooseDifficulty(cell('difficulty'), [id], difficulty),
         r: ({ id, confidence }, cell) =>
           questionActions.chooseConfidence(cell('confidence'), [id], confidence),
         t: ({ id }, cell) => questionActions.chooseTopics(cell('topics'), [id]),
@@ -106,12 +104,6 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
             onClick={(event) => questionActions.choosePriority(event.currentTarget, ids)}
           >
             Priority
-          </Button>
-          <Button
-            size="sm"
-            onClick={(event) => questionActions.chooseDifficulty(event.currentTarget, ids)}
-          >
-            Difficulty
           </Button>
           <Button
             size="sm"

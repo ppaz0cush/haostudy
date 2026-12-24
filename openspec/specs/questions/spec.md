@@ -8,7 +8,7 @@ A database of interview questions with rich answers, their relation to knowledge
 
 ### Requirement: Question table
 
-The app SHALL list questions with the same table features as concepts, filtered by text (in the wording and the note), topic, confidence, priority, difficulty, time since the last review, related knowledge, missing answer and archived state.
+The app SHALL list questions with the same table features as concepts, filtered by text (in the wording and the note), topic, confidence, priority, time since the last review, related knowledge, missing answer and archived state.
 
 #### Scenario: A thousand questions
 

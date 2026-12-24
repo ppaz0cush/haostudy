@@ -16,6 +16,7 @@ export interface Question extends EditableTimestamps, Archivable {
   topicIds: readonly Id[];
   conceptIds: readonly Id[];
   priority: Priority;
+  /** Not shown any more since schema version 5. Kept for one version, in case it is missed. */
   difficulty: Difficulty;
   /** Null until the question is reviewed or rated for the first time. */
   confidence: Confidence | null;

@@ -68,7 +68,7 @@ concepts:
     priority: medium
   chain-of-thought:
     description: Chain-of-thought prompting asks a model for reasoning, but user-facing systems should prefer a final answer and limited verified rationale over exposing hidden steps.
-    status: needs-review
+    status: editing
     priority: low
   rag:
     description: Retrieval-augmented generation retrieves relevant documents and adds them to model context so an answer can cite or ground an external knowledge set.
@@ -208,11 +208,11 @@ concepts:
     priority: medium
   fine-tuning:
     description: Fine-tuning updates model weights on task data to improve a narrow style or behavior, but does not substitute for retrieval or policy.
-    status: needs-review
+    status: editing
     priority: low
   lora:
     description: LoRA adapts selected low-rank weight matrices instead of all model weights, lowering memory and storage cost for task-specific tuning.
-    status: needs-review
+    status: editing
     priority: low
   quantization:
     description: Quantization represents weights or activations with fewer bits, reducing memory and potentially improving throughput at a measured quality cost.

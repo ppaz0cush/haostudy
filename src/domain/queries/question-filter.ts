@@ -1,5 +1,5 @@
 import type { Id, Priority } from '../entities/common';
-import type { Confidence, Difficulty, Question } from '../entities/question';
+import type { Confidence, Question } from '../entities/question';
 import { containsWords, queryWords } from './text';
 
 /** 0 stands for "not rated yet". */
@@ -10,7 +10,6 @@ export interface QuestionFilter {
   topicIds: Id[];
   conceptIds: Id[];
   priorities: Priority[];
-  difficulties: Difficulty[];
   confidences: ConfidenceFilterValue[];
   /** Only questions not reviewed within this many days. Never-reviewed questions match too. */
   notReviewedForDays: number | null;
@@ -23,7 +22,6 @@ export const EMPTY_QUESTION_FILTER: QuestionFilter = {
   topicIds: [],
   conceptIds: [],
   priorities: [],
-  difficulties: [],
   confidences: [],
   notReviewedForDays: null,
   answer: 'any',
@@ -51,8 +49,6 @@ export function filterQuestions(
     if (topics.size > 0 && !question.topicIds.some((id) => topics.has(id))) continue;
     if (concepts.size > 0 && !question.conceptIds.some((id) => concepts.has(id))) continue;
     if (filter.priorities.length > 0 && !filter.priorities.includes(question.priority)) continue;
-    if (filter.difficulties.length > 0 && !filter.difficulties.includes(question.difficulty))
-      continue;
     if (filter.confidences.length > 0 && !filter.confidences.includes(question.confidence ?? 0))
       continue;
     if (staleBefore && question.lastReviewedAt && question.lastReviewedAt > staleBefore) continue;

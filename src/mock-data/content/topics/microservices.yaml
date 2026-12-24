@@ -168,7 +168,7 @@ concepts:
     priority: medium
   service-mesh:
     description: A service mesh provides traffic, identity and telemetry for service-to-service calls through sidecars or an integrated data plane.
-    status: needs-review
+    status: editing
     priority: low
   sidecar-pattern:
     description: A sidecar runs beside an application process to own shared infrastructure concerns such as proxying, identity or telemetry.

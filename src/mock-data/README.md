@@ -22,7 +22,7 @@ fundamentals: [cache-aside, cache-invalidation] # reading order; each needs a do
 concepts:
   cache-aside:
     description: The application checks the cache first and fills it from the database after a miss.
-    status: solid # not-started | learning | needs-review | solid
+    status: solid # new | editing | learning | solid
     priority: high # high | medium | low
     links:
       - {

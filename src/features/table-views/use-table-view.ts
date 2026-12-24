@@ -1,5 +1,5 @@
 import { useStore } from 'zustand';
-import { transact, undoHandle, useEntities } from '@/data';
+import { currentSchemaVersion, migrateRecord, transact, undoHandle, useEntities } from '@/data';
 import {
   createSavedView,
   deleteSavedView,
@@ -36,7 +36,13 @@ export function createTableViewStore<V extends SavedView>(
     filter,
     layout: { ...DEFAULT_TABLE_LAYOUT, ...layout },
   };
-  return { name, scope, initial, store: createPersistedStore(`table-${name}`, initial) };
+  const store = createPersistedStore(`table-${name}`, initial, {
+    // It has the shape of a saved view, so what upgrades those applies here as well.
+    version: currentSchemaVersion(),
+    migrate: (old, version) =>
+      migrateRecord('savedViews', old as object, version) as WorkingView<V['filter']>,
+  });
+  return { name, scope, initial, store };
 }
 
 type TableViewStore<F> = {

@@ -163,7 +163,7 @@ concepts:
       Long transactions and inactive replication slots can prevent tuple cleanup. A slot that is never advanced can retain more old row state and block wraparound recovery.
   postgres-wraparound:
     description: Transaction ID wraparound is prevented by sufficiently frequent vacuuming of old tuple and relation metadata.
-    status: needs-review
+    status: editing
     priority: high
   postgres-explain:
     description: EXPLAIN ANALYZE runs a query and reports actual plan nodes, timing, rows, and buffer activity for tuning.

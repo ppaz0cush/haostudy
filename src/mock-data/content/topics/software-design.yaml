@@ -95,7 +95,7 @@ concepts:
     priority: medium
   singleton-pattern:
     description: Singleton guarantees one instance of a class, but global state and test isolation often make dependency injection a safer ownership model.
-    status: needs-review
+    status: editing
     priority: low
   builder-pattern:
     description: Builder creates a complex object through a staged API and can validate invariants before returning an immutable result.
@@ -254,7 +254,7 @@ concepts:
     priority: medium
   adr:
     description: An architecture decision record captures a chosen design, context and consequences so future teams do not relearn or silently reverse it.
-    status: needs-review
+    status: editing
     priority: low
   twelve-factor-app:
     description: The twelve-factor app is a set of operational principles for portable, stateless, configurable and observable deployed applications.

@@ -170,6 +170,77 @@ describe('schema evolution', () => {
     expect(migrateRecord('questions', recent, 3)).toEqual(recent);
   });
 
+  it('renames the statuses and forgets the difficulty in databases, backups and journals', async () => {
+    const tab = await openTab();
+    const { migrateRecord, migrateSnapshot } = await import('./migrations');
+    const withStatus = (status: string) => ({ id: status, status });
+    const old = {
+      concepts: ['learning', 'needs-review', 'not-started', 'solid'].map(withStatus),
+      savedViews: [
+        {
+          id: 'a',
+          filter: { text: '', statuses: ['not-started', 'needs-review'] },
+          layout: { sorting: [{ id: 'status', desc: false }], groupBy: 'status' },
+        },
+        {
+          id: 'b',
+          filter: { text: 'cache', difficulties: ['hard'] },
+          layout: {
+            sorting: [
+              { id: 'difficulty', desc: true },
+              { id: 'title', desc: false },
+            ],
+            hiddenColumns: ['difficulty', 'note'],
+            columnOrder: ['title', 'difficulty', 'note'],
+            columnWidths: { difficulty: 80, note: 200 },
+            groupBy: 'difficulty',
+          },
+        },
+      ],
+    } as never;
+    const upgraded = {
+      concepts: [
+        { id: 'learning', status: 'learning' },
+        { id: 'needs-review', status: 'editing' },
+        { id: 'not-started', status: 'new' },
+        { id: 'solid', status: 'solid' },
+      ],
+      savedViews: [
+        {
+          id: 'a',
+          filter: { text: '', statuses: ['new', 'editing'] },
+          layout: {
+            sorting: [{ id: 'status', desc: false }],
+            hiddenColumns: [],
+            columnOrder: [],
+            columnWidths: {},
+            groupBy: 'status',
+          },
+        },
+        {
+          id: 'b',
+          filter: { text: 'cache' },
+          layout: {
+            sorting: [{ id: 'title', desc: false }],
+            hiddenColumns: ['note'],
+            columnOrder: ['title', 'note'],
+            columnWidths: { note: 200 },
+            groupBy: null,
+          },
+        },
+      ],
+    };
+    const name = nextDatabase();
+    const migrations = MIGRATIONS.filter(({ version }) => version < 5);
+    const before = tab.createIndexedDbGateway({ name, migrations });
+    await before.replaceAll(tab.emptySnapshot(old));
+    const stored = await tab.createIndexedDbGateway({ name }).loadWorkspace();
+    expect(stored?.collections).toMatchObject(upgraded);
+    expect(migrateSnapshot(tab.emptySnapshot(old), 4).collections).toMatchObject(upgraded);
+    const [review] = (old as { concepts: object[] }).concepts.slice(1);
+    expect(migrateRecord('concepts', review!, 4)).toEqual(upgraded.concepts[1]);
+  });
+
   it('upgrades backups with the same migration', async () => {
     const tab = await openTab();
     const { migrateSnapshot } = await import('./migrations');

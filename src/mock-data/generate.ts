@@ -91,7 +91,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
         title,
         description: plain(content?.description ?? ''),
         topicIds: [topic, ...extraTopics].map(topicId),
-        status: content?.status ?? 'not-started',
+        status: content?.status ?? 'new',
         priority: content?.priority ?? 'medium',
         references: (content?.links ?? []).map((link, index) => ({
           id: `ref_${key}-${index}`,
@@ -224,9 +224,9 @@ function createReviews(
   random: Random,
   daysAgo: (days: number) => string,
 ): QuestionReview[] {
-  const level = { 'not-started': 0, 'needs-review': 2, learning: 2.6, solid: 4 };
+  const level = { new: 0, editing: 2, learning: 2.6, solid: 4 };
   const average =
-    statuses.reduce((sum, status) => sum + level[status ?? 'not-started'], 0) /
+    statuses.reduce((sum, status) => sum + level[status ?? 'new'], 0) /
     Math.max(1, statuses.length);
   if (average < 1 ? random.chance(0.85) : random.chance(0.18)) return [];
   const count = random.int(1, average > 3 ? 7 : 4);
@@ -266,7 +266,7 @@ function createSavedViews(createdAt: string): SavedView[] {
       filter: {
         ...EMPTY_CONCEPT_FILTER,
         priorities: ['high'],
-        statuses: ['not-started', 'needs-review'],
+        statuses: ['new', 'editing'],
       },
       layout: { ...layout, sorting: [{ id: 'status', desc: false }] },
       order: 0,
@@ -301,7 +301,7 @@ function createSavedViews(createdAt: string): SavedView[] {
       scope: 'questions',
       name: 'Redis interview',
       filter: { ...EMPTY_QUESTION_FILTER, topicIds: [topicId('redis')] },
-      layout: { ...layout, groupBy: 'difficulty' },
+      layout: { ...layout, groupBy: 'confidence' },
       order: 1,
       ...dates,
     },

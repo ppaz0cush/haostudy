@@ -7,7 +7,6 @@ import { StoredReader } from '@/features/documents';
 import { PriorityBadge } from '@/features/knowledge';
 import {
   AnswerEditor,
-  DifficultyBadge,
   finishQuestion,
   previousQuestion,
   questionActions,
@@ -149,7 +148,6 @@ function QuestionFacts({ question }: { question: Question }) {
       <span className="flex gap-1">
         <TopicTags ids={question.topicIds} linked />
       </span>
-      <DifficultyBadge difficulty={question.difficulty} />
       <ValueButton
         label="Priority"
         onOpen={(anchor) =>

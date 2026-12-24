@@ -16,13 +16,11 @@ test.describe('revision', () => {
     await page.getByRole('menuitem', { name: 'Move down' }).click();
     await expect(sections.first()).toHaveAccessibleName(second!);
     await sections.first().getByRole('button', { name: 'Status' }).click();
-    await page.getByRole('menuitem', { name: 'Needs review' }).click();
+    await page.getByRole('menuitem', { name: 'Editing' }).click();
 
     await reload(page);
     await expect(sections.first()).toHaveAccessibleName(second!);
-    await expect(sections.first().getByRole('button', { name: 'Status' })).toHaveText(
-      'Needs review',
-    );
+    await expect(sections.first().getByRole('button', { name: 'Status' })).toHaveText('Editing');
   });
 
   test('a practice session hides answers, records recall and survives a reload', async ({

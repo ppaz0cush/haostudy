@@ -441,7 +441,7 @@ concepts:
       | Function | yes | persisted and replicated |
   redis-functions:
     description: Named libraries of server-side code, introduced in Redis 7, that are persisted and replicated with the data instead of being sent by clients.
-    status: not-started
+    status: new
     priority: low
   redis-key-expiration:
     description: A time to live removes keys automatically, checked whenever a key is accessed and by a background task that samples keys.
@@ -500,7 +500,7 @@ concepts:
       Watch `evicted_keys` together with the hit ratio. Evictions alone are not a problem; evictions while the hit ratio falls mean that the working set does not fit.
   redis-memory-optimization:
     description: Reducing bytes per key through small hashes, compact encodings, short TTLs and fewer keys, measured with MEMORY USAGE.
-    status: needs-review
+    status: editing
     priority: medium
     doc: |
       Memory is what you pay for, so it is worth knowing where it goes. An empty key with a one-byte value already takes around 50 to 60 bytes for its bookkeeping.
@@ -526,7 +526,7 @@ concepts:
       Leave headroom for the fork during snapshots. Under heavy writes the copied pages can add a considerable part of the dataset on top.
   redis-internal-encodings:
     description: The same type is stored differently depending on size, for example as a flat listpack while small and as a skip list once it grows.
-    status: needs-review
+    status: editing
     priority: medium
   redis-big-keys:
     description: Single keys with huge values or millions of elements that block the server, unbalance a cluster and take long to delete.
@@ -763,11 +763,11 @@ concepts:
     priority: medium
   redis-failover:
     description: Promoting a replica after its primary has failed, coordinated by Sentinels or by the majority of primaries in a cluster.
-    status: needs-review
+    status: editing
     priority: high
   redis-distributed-lock:
     description: A key set with NX, an expiry and a random token serves as a lock, released by a script that compares the token first.
-    status: needs-review
+    status: editing
     priority: high
     links:
       - {
@@ -808,7 +808,7 @@ concepts:
       Often a unique constraint or a conditional update in the database solves the problem without any lock.
   redlock:
     description: Acquires a lock on a majority of independent Redis primaries to tolerate node failures; its safety under pauses and clock jumps is disputed.
-    status: needs-review
+    status: editing
     priority: medium
     doc: |
       A lock on a single primary disappears when that primary fails before the lock was replicated. Redlock avoids replication altogether and asks **five independent** servers.
@@ -923,7 +923,7 @@ concepts:
       The sorted set is a *view*. Keep the results themselves in a database, so that the ranking can be rebuilt.
   redis-client-side-caching:
     description: The server remembers which keys a client has read and notifies it when one changes, so the client can keep copies in its own memory.
-    status: not-started
+    status: new
     priority: low
   redis-slowlog:
     description: Built-in lists of commands that exceeded a time limit and of latency spikes, the first place to look when Redis feels slow.
@@ -952,7 +952,7 @@ concepts:
       Client-side timing belongs next to it. A pool with too few connections looks exactly like a slow server from the application's point of view.
   valkey:
     description: A fork of Redis 7.2 under the BSD license, maintained by the Linux Foundation since the license change of 2024.
-    status: not-started
+    status: new
     priority: low
 questions:
   # Fundamentals

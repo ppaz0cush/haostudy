@@ -159,7 +159,7 @@ concepts:
     priority: medium
   mutation-testing:
     description: Mutation testing changes source slightly and checks whether tests detect each mutant, exposing weak assertions and uncovered logic.
-    status: needs-review
+    status: editing
     priority: low
   flaky-tests:
     description: Flaky tests pass or fail without an intentional code change, usually because of timing, shared state or nondeterministic dependencies.

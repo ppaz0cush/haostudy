@@ -286,7 +286,7 @@ concepts:
     priority: high
   java-equals-hashcode:
     description: Equals defines logical identity while hashCode partitions equal objects into the same hash bucket for collection lookup.
-    status: needs-review
+    status: editing
     priority: high
     doc: |
       The `equals` contract requires reflexivity, symmetry, transitivity, and consistency. `hashCode` is a matching
@@ -338,7 +338,7 @@ concepts:
     priority: low
   java-serialization:
     description: Java serialization encodes object graphs with runtime type metadata, while format versioning and class implementation coupling make it a poor API format.
-    status: needs-review
+    status: editing
     priority: low
   java-nio:
     description: Java NIO exposes channels and buffers plus operating-system readiness APIs for efficient file and network I/O.
@@ -350,7 +350,7 @@ concepts:
     priority: medium
   java-modules:
     description: The Java Platform Module System names packages, dependencies and exported APIs at compile and runtime to create stronger encapsulation.
-    status: needs-review
+    status: editing
     priority: low
   java-virtual-threads:
     description: Virtual threads are JVM-managed threads for blocking request workflows, preserving the thread-per-task model without a platform-thread per task.

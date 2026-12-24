@@ -273,7 +273,7 @@ concepts:
     priority: medium
   kafka-kraft:
     description: KRaft mode runs the Kafka metadata quorum with a built-in Raft protocol instead of a ZooKeeper dependency.
-    status: needs-review
+    status: editing
     priority: medium
   kafka-exactly-once:
     description: Kafka exactly-once semantics prevent broker-side record duplication and coordinate transactional writes and offset commits.
@@ -354,7 +354,7 @@ concepts:
     priority: medium
   kafka-tiered-storage:
     description: Tiered storage moves older Kafka segments to cheaper object storage while keeping recent segments on local broker disks.
-    status: not-started
+    status: new
     priority: low
 questions:
   - q: Why can Kafka preserve the order of one entity's events but not every event in a topic?

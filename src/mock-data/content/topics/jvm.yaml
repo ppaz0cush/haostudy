@@ -257,7 +257,7 @@ concepts:
     priority: medium
   jvm-escape-analysis:
     description: Escape analysis proves that an object cannot outlive a method or be observed by other threads, allowing scalar replacement or stack allocation.
-    status: needs-review
+    status: editing
     priority: low
   jvm-metaspace:
     description: Metaspace stores JVM class metadata outside the Java heap and can grow under repeated or isolated class loading.
@@ -320,7 +320,7 @@ concepts:
     priority: high
   jvm-native-image:
     description: GraalVM native-image builds ahead-of-time native executables with reduced startup and heap characteristics at the cost of dynamic-Java reachability rules.
-    status: needs-review
+    status: editing
     priority: low
   jvm-reference-types:
     description: Strong, soft, weak and phantom references define increasingly weaker reachability and are used for caches, metadata and cleanup coordination.

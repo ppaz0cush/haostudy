@@ -1,12 +1,5 @@
-import { CONFIDENCE_LEVELS, confidenceLabel, type Confidence, type Difficulty } from '@/domain';
+import { CONFIDENCE_LEVELS, confidenceLabel, type Confidence } from '@/domain';
 import type { Choice } from '@/shared/ui/Property';
-
-/** Order is also the sort order. */
-export const DIFFICULTY_CHOICES: readonly Choice<Difficulty>[] = [
-  { value: 'easy', label: 'Easy', tone: 'green' },
-  { value: 'medium', label: 'Medium', tone: 'amber' },
-  { value: 'hard', label: 'Hard', tone: 'red' },
-];
 
 const CONFIDENCE_TONES = { 1: 'red', 2: 'orange', 3: 'amber', 4: 'teal', 5: 'green' } as const;
 

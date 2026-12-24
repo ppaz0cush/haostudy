@@ -66,7 +66,7 @@ concepts:
     priority: high
   tcp-congestion-control:
     description: TCP congestion control adapts its sending window with slow start and loss or ECN feedback to approximate fair use of bottleneck capacity.
-    status: needs-review
+    status: editing
     priority: high
     doc: |
       Congestion control protects a network path by limiting bytes in flight. TCP slow start increases the congestion
@@ -260,7 +260,7 @@ concepts:
     priority: medium
   head-of-line-blocking:
     description: Head-of-line blocking delays later data behind an unavailable earlier unit, at TCP, HTTP/2 or application stream boundaries with different mechanisms.
-    status: needs-review
+    status: editing
     priority: medium
   socket:
     description: A socket is an OS endpoint for network I/O, addressed by protocol and local or remote endpoint and exposed through read, write and readiness operations.

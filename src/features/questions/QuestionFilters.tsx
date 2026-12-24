@@ -1,4 +1,4 @@
-import { Archive, CalendarClock, FileText, Flag, Gauge, Lightbulb, SignalHigh } from 'lucide-react';
+import { Archive, CalendarClock, FileText, Flag, Lightbulb, SignalHigh } from 'lucide-react';
 import { useRef } from 'react';
 import { useEntities } from '@/data';
 import type { QuestionFilter } from '@/domain';
@@ -9,7 +9,7 @@ import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { FilterButton, openChoiceFilter } from '@/shared/ui/FilterButton';
 import { SearchInput } from '@/shared/ui/Input';
 import { openChoices } from '@/shared/ui/Property';
-import { DIFFICULTY_CHOICES, RATING_CHOICES } from './labels';
+import { RATING_CHOICES } from './labels';
 
 interface QuestionFiltersProps {
   view: Pick<TableView<QuestionFilter>, 'filter' | 'setFilter' | 'liveFilter'>;
@@ -62,17 +62,6 @@ export function QuestionFilters({ view, embedded }: QuestionFiltersProps) {
           )
         }
         onClear={() => setFilter({ priorities: [] })}
-      />
-      <FilterButton
-        icon={Gauge}
-        label="Difficulty"
-        summary={choiceLabels(DIFFICULTY_CHOICES, filter.difficulties)}
-        onOpen={(anchor) =>
-          openChoiceFilter(anchor, DIFFICULTY_CHOICES, liveFilter('difficulties'), (difficulties) =>
-            setFilter({ difficulties }),
-          )
-        }
-        onClear={() => setFilter({ difficulties: [] })}
       />
       <FilterButton
         icon={CalendarClock}

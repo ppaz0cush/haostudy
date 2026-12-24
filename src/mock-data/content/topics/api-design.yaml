@@ -32,7 +32,7 @@ concepts:
     priority: medium
   hateoas:
     description: HATEOAS gives a client hypermedia links for permitted next actions instead of requiring it to construct every URL.
-    status: not-started
+    status: new
     priority: low
   long-polling:
     description: Long polling holds an HTTP request until state changes or timeout, polling again after a response.

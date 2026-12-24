@@ -165,7 +165,7 @@ concepts:
     priority: high
   java-memory-model:
     description: The Java Memory Model defines which writes are visible to reads and which reordering is legal under synchronization and volatile operations.
-    status: needs-review
+    status: editing
     priority: high
     doc: |
       The Java Memory Model specifies observable behavior for reads and writes, not only how a JVM happens to execute
@@ -218,7 +218,7 @@ concepts:
       model. The correct fix is an explicit happens-before edge, not a delay or another thread sleep.
   happens-before:
     description: Happens-before defines visibility and ordering relationships that prevent later actions from observing memory state in a conflicting order.
-    status: needs-review
+    status: editing
     priority: high
   java-synchronized:
     description: synchronized acquires a monitor and establishes mutual exclusion plus visibility for the protected critical section.
@@ -300,7 +300,7 @@ concepts:
     priority: medium
   compare-and-swap:
     description: Compare-and-swap atomically updates a memory location only if it still contains an expected value, enabling lock-free read-modify-write loops.
-    status: needs-review
+    status: editing
     priority: high
   atomic-variables:
     description: Atomic variables expose atomic updates and volatile visibility for counters and other independent shared values.
@@ -371,11 +371,11 @@ concepts:
     priority: medium
   false-sharing:
     description: False sharing occurs when threads repeatedly modify independent fields that occupy the same cache line, causing cache coherence traffic.
-    status: needs-review
+    status: editing
     priority: low
   structured-concurrency:
     description: Structured concurrency starts related concurrent tasks in a scope and waits for, cancels or reports them according to the parent task lifetime.
-    status: needs-review
+    status: editing
     priority: medium
 questions:
   - q: Why can a counter incremented by two threads lose updates?

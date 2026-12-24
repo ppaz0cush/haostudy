@@ -33,7 +33,7 @@ export { createIndexedDbGateway } from './gateway/indexeddb';
 export { useSimulation, withSimulation } from './gateway/simulated';
 export type { DataGateway, WorkspaceCollections, WorkspaceSnapshot } from './gateway/types';
 export * from './indexes';
-export { currentSchemaVersion } from './migrations';
+export { currentSchemaVersion, migrateRecord } from './migrations';
 export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readContent } from './read-content';
 export { emptySnapshot } from './snapshot';

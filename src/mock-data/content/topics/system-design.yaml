@@ -132,7 +132,7 @@ concepts:
     priority: high
   fixed-window-counter:
     description: A fixed-window counter groups requests into aligned time intervals and is cheap to implement but can allow twice the limit around a boundary.
-    status: needs-review
+    status: editing
     priority: medium
   capacity-estimation:
     description: Capacity estimation converts target traffic, record size and resource cost into a forecast of machines, storage and network headroom.
