@@ -4,5 +4,6 @@ export * from './graph';
 export * from './indexes';
 export * from './integrity';
 export * from './placement';
+export * from './practice';
 export * from './question-filter';
 export * from './text';

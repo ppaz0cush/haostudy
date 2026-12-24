@@ -59,7 +59,7 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
       rows={rows}
       columns={columns}
       groupings={groupings}
-      filters={<QuestionFilters view={view} withTopic={!topicId} />}
+      filters={<QuestionFilters view={view} embedded={topicId !== undefined} />}
       onCreate={() =>
         openNewQuestion({
           topicIds: topicId ? [topicId] : filter.topicIds,

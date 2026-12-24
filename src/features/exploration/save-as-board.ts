@@ -1,6 +1,6 @@
 import { CopyPlus, Plus } from 'lucide-react';
 import { transact, undoHandle } from '@/data';
-import { addConceptToBoard, createBoard, type Concept, type Id } from '@/domain';
+import { createBoard, type Concept, type Id } from '@/domain';
 import { openBoardPicker } from '@/features/knowledge';
 import { plural } from '@/shared/lib/format';
 import { openMenu } from '@/shared/ui/overlays';
@@ -19,16 +19,9 @@ export function openSaveMenu(
       label: 'New board, arranged like this',
       icon: Plus,
       onSelect: () => {
-        const board = transact({ label: 'Create board' }, (tx) => {
-          const created = createBoard(tx, {
-            name: `Around ${center.title}`,
-            topicIds: center.topicIds,
-          });
-          for (const [conceptId, box] of placement) {
-            addConceptToBoard(tx, created.id, conceptId, box);
-          }
-          return created;
-        });
+        const board = transact({ label: 'Create board' }, (tx) =>
+          createBoard(tx, { name: `Around ${center.title}`, topicIds: center.topicIds }, placement),
+        );
         toast({
           title: `Created “${board.name}”`,
           description: `With ${plural(placement.size, 'concept')}.`,

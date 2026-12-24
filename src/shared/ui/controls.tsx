@@ -149,8 +149,8 @@ export function Segmented<T extends string>({
           title={option.title}
           onClick={() => onValueChange(option.value)}
           className={cn(
-            'flex h-6 items-center gap-1.5 rounded-sm px-2 text-xs font-medium text-fg-muted hover:text-fg',
-            option.value === value && 'bg-raised text-fg shadow-sm',
+            'flex h-6 flex-1 items-center justify-center gap-1.5 rounded-sm px-2 text-xs font-medium whitespace-nowrap text-fg-muted hover:text-fg',
+            option.value === value && 'bg-raised text-fg shadow-sm ring-1 ring-line-strong',
           )}
         >
           {option.label}

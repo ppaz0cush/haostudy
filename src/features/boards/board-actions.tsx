@@ -1,16 +1,18 @@
-import { boardScope, transact, undoHandle, useEntities } from '@/data';
+import { boardScope, selectNodesByBoard, transact, undoHandle, useEntities } from '@/data';
 import {
   addConceptToBoard,
   createBoard,
   createConcept,
   createRelationship,
   deleteBoard,
+  forceLayout,
   removeNodesFromBoard,
   suggestNodeSize,
   updateBoard,
   updateBoardNodes,
   type Board,
   type BoardPatch,
+  type Concept,
   type Id,
   type NodePatch,
   type NodePlacement,
@@ -29,19 +31,27 @@ export const boardActions = {
   },
 
   duplicate(board: Board): Board {
-    return transact({ label: 'Duplicate board' }, (tx) => {
-      const { name, description, topicIds, hiddenRelationshipIds } = board;
-      const copy = createBoard(tx, {
-        name: `${name} (copy)`,
-        description,
-        topicIds,
-        hiddenRelationshipIds,
-      });
-      for (const node of tx.list('boardNodes')) {
-        if (node.boardId === board.id) addConceptToBoard(tx, copy.id, node.conceptId, node);
-      }
-      return copy;
-    });
+    const { name, description, topicIds, hiddenRelationshipIds } = board;
+    const nodes = selectNodesByBoard(useEntities.getState()).get(board.id) ?? [];
+    return transact({ label: 'Duplicate board' }, (tx) =>
+      createBoard(
+        tx,
+        { name: `${name} (copy)`, description, topicIds, hiddenRelationshipIds },
+        new Map(nodes.map((node) => [node.conceptId, node])),
+      ),
+    );
+  },
+
+  /** Creates a board for a topic with its concepts, arranged by how they are connected. */
+  createFromConcepts(name: string, topicIds: readonly Id[], concepts: readonly Concept[]): Board {
+    const ids = new Set(concepts.map(({ id }) => id));
+    const layout = forceLayout(
+      concepts.map(({ id, title }) => ({ id, ...suggestNodeSize(title) })),
+      [...useEntities.getState().relationships.values()]
+        .filter(({ sourceId, targetId }) => ids.has(sourceId) && ids.has(targetId))
+        .map(({ sourceId, targetId }) => ({ source: sourceId, target: targetId })),
+    );
+    return transact({ label: 'Create board' }, (tx) => createBoard(tx, { name, topicIds }, layout));
   },
 
   remove(board: Board): void {
@@ -54,7 +64,11 @@ export const boardActions = {
   },
 };
 
-export function openNewBoard(anchor: PopupAnchor, onCreated: (board: Board) => void): void {
+export function openNewBoard(
+  anchor: PopupAnchor,
+  onCreated: (board: Board) => void,
+  topicIds: readonly Id[] = [],
+): void {
   openPopover(anchor, (close) => (
     <form
       className="p-2"
@@ -63,7 +77,7 @@ export function openNewBoard(anchor: PopupAnchor, onCreated: (board: Board) => v
         const name = String(new FormData(event.currentTarget).get('name')).trim();
         if (!name) return;
         close();
-        onCreated(transact({ label: 'Create board' }, (tx) => createBoard(tx, { name })));
+        onCreated(transact({ label: 'Create board' }, (tx) => createBoard(tx, { name, topicIds })));
       }}
     >
       <Input

@@ -49,7 +49,7 @@ export function ConceptTable({ topicId }: { topicId?: Id }) {
       rows={rows}
       columns={columns}
       groupings={groupings}
-      filters={<ConceptFilters view={view} withTopic={!topicId} />}
+      filters={<ConceptFilters view={view} embedded={topicId !== undefined} />}
       onCreate={() =>
         openNewConcept({ topicIds: topicId ? [topicId] : filter.topicIds, open: openConcept })
       }

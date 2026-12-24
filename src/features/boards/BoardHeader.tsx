@@ -11,6 +11,7 @@ import {
   Waypoints,
   CopyPlus,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { boardScope, redo, undo, useEntities, useHistory } from '@/data';
 import type { Board, Id } from '@/domain';
@@ -29,6 +30,7 @@ import { arrangeMenu, type BoardCommands } from './board-menus';
 
 interface BoardHeaderProps {
   board: Board;
+  heading?: ReactNode;
   conceptCount: number;
   connectionCount: number;
   commands: Pick<BoardCommands, 'arrange'>;
@@ -40,6 +42,7 @@ const NONE: readonly Id[] = [];
 
 export function BoardHeader({
   board,
+  heading,
   conceptCount,
   connectionCount,
   commands,
@@ -55,21 +58,25 @@ export function BoardHeader({
   return (
     <PageHeader
       title={
-        <div className="w-auto max-w-80 min-w-24">
-          <InlineEdit
-            label="Board name"
-            value={board.name}
-            required
-            onCommit={(name) => boardActions.update(board.id, { name }, 'Rename board')}
-            className="text-lg font-semibold"
-          />
-        </div>
+        heading ?? (
+          <div className="w-auto max-w-80 min-w-24">
+            <InlineEdit
+              label="Board name"
+              value={board.name}
+              required
+              onCommit={(name) => boardActions.update(board.id, { name }, 'Rename board')}
+              className="text-lg font-semibold"
+            />
+          </div>
+        )
       }
       meta={
         <span className="flex items-center gap-2">
-          <span className="flex gap-1 max-lg:hidden">
-            <TopicTags ids={board.topicIds} linked />
-          </span>
+          {!heading && (
+            <span className="flex gap-1 max-lg:hidden">
+              <TopicTags ids={board.topicIds} linked />
+            </span>
+          )}
           {plural(conceptCount, 'concept')}, {plural(connectionCount, 'connection')}
         </span>
       }

@@ -13,13 +13,13 @@ import { DIFFICULTY_CHOICES, RATING_CHOICES } from './labels';
 
 interface QuestionFiltersProps {
   view: Pick<TableView<QuestionFilter>, 'filter' | 'setFilter' | 'liveFilter'>;
-  /** False when the table shows a single topic anyway. */
-  withTopic: boolean;
+  /** Inside a topic page: without filters that make no sense there. */
+  embedded: boolean;
 }
 
 const AGES = [3, 7, 14, 30, 90].map((days) => ({ value: days, label: `Not in ${days} days` }));
 
-export function QuestionFilters({ view, withTopic }: QuestionFiltersProps) {
+export function QuestionFilters({ view, embedded }: QuestionFiltersProps) {
   const { filter, setFilter, liveFilter } = view;
   const concepts = useEntities((state) => state.concepts);
   const search = useRef<HTMLInputElement>(null);
@@ -35,7 +35,7 @@ export function QuestionFilters({ view, withTopic }: QuestionFiltersProps) {
         aria-label="Filter questions"
         className="w-64 min-w-32"
       />
-      {withTopic && (
+      {!embedded && (
         <TopicFilter
           value={liveFilter('topicIds')}
           onChange={(topicIds) => setFilter({ topicIds })}
@@ -114,13 +114,15 @@ export function QuestionFilters({ view, withTopic }: QuestionFiltersProps) {
         }
         onClear={() => setFilter({ answer: 'any' })}
       />
-      <FilterButton
-        icon={Archive}
-        label="Archived"
-        summary={filter.archived ? 'Yes' : ''}
-        onOpen={() => setFilter({ archived: !filter.archived })}
-        onClear={() => setFilter({ archived: false })}
-      />
+      {!embedded && (
+        <FilterButton
+          icon={Archive}
+          label="Archived"
+          summary={filter.archived ? 'Yes' : ''}
+          onOpen={() => setFilter({ archived: !filter.archived })}
+          onClear={() => setFilter({ archived: false })}
+        />
+      )}
     </>
   );
 }

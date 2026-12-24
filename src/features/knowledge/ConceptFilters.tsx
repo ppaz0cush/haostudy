@@ -10,11 +10,11 @@ import { choiceLabels, PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
 
 interface ConceptFiltersProps {
   view: Pick<TableView<ConceptFilter>, 'filter' | 'setFilter' | 'liveFilter'>;
-  /** False when the table shows a single topic anyway. */
-  withTopic: boolean;
+  /** Inside a topic page: without filters that make no sense there. */
+  embedded: boolean;
 }
 
-export function ConceptFilters({ view, withTopic }: ConceptFiltersProps) {
+export function ConceptFilters({ view, embedded }: ConceptFiltersProps) {
   const { filter, setFilter, liveFilter } = view;
   const search = useRef<HTMLInputElement>(null);
   useShortcut(SHORTCUTS.tableFilter.keys, () => search.current?.select());
@@ -29,7 +29,7 @@ export function ConceptFilters({ view, withTopic }: ConceptFiltersProps) {
         aria-label="Filter concepts"
         className="w-64 min-w-32"
       />
-      {withTopic && (
+      {!embedded && (
         <TopicFilter
           value={liveFilter('topicIds')}
           onChange={(topicIds) => setFilter({ topicIds })}
@@ -77,13 +77,15 @@ export function ConceptFilters({ view, withTopic }: ConceptFiltersProps) {
         }
         onClear={() => setFilter({ connections: 'any' })}
       />
-      <FilterButton
-        icon={Archive}
-        label="Archived"
-        summary={filter.archived ? 'Yes' : ''}
-        onOpen={() => setFilter({ archived: !filter.archived })}
-        onClear={() => setFilter({ archived: false })}
-      />
+      {!embedded && (
+        <FilterButton
+          icon={Archive}
+          label="Archived"
+          summary={filter.archived ? 'Yes' : ''}
+          onOpen={() => setFilter({ archived: !filter.archived })}
+          onClear={() => setFilter({ archived: false })}
+        />
+      )}
     </>
   );
 }

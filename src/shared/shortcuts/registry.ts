@@ -47,8 +47,14 @@ export const SHORTCUTS = {
   boardExplore: { keys: 'e', label: 'Explore selected concept', group: 'Boards' },
 
   reveal: { keys: 'space', label: 'Reveal answer', group: 'Practice' },
+  revealWhileWriting: {
+    keys: 'mod+enter',
+    label: 'Reveal answer while writing notes',
+    group: 'Practice',
+  },
   rate: { keys: '1 … 5', label: 'Rate recall and continue', group: 'Practice' },
   skip: { keys: 's', label: 'Skip question', group: 'Practice' },
+  back: { keys: 'arrowleft', label: 'Previous question', group: 'Practice' },
 } as const satisfies Record<string, Shortcut>;
 
 const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');

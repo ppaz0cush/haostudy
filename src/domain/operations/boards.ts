@@ -4,7 +4,12 @@ import type { Tx } from '../transaction';
 
 export type BoardPatch = Partial<Omit<Board, 'id' | 'createdAt' | 'updatedAt'>>;
 
-export function createBoard(tx: Tx, draft: Pick<Board, 'name'> & BoardPatch): Board {
+/** Creates a board, optionally with concepts that are placed on it right away. */
+export function createBoard(
+  tx: Tx,
+  draft: Pick<Board, 'name'> & BoardPatch,
+  concepts: ReadonlyMap<Id, NodePlacement> = new Map(),
+): Board {
   const now = nowIso();
   const board: Board = {
     description: '',
@@ -17,6 +22,9 @@ export function createBoard(tx: Tx, draft: Pick<Board, 'name'> & BoardPatch): Bo
     updatedAt: now,
   };
   tx.put('boards', board);
+  for (const [conceptId, placement] of concepts) {
+    addConceptToBoard(tx, board.id, conceptId, placement);
+  }
   return board;
 }
 

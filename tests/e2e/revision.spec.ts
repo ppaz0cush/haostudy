@@ -1,0 +1,100 @@
+import type { Page } from '@playwright/test';
+import { expect, reload, test } from './fixtures';
+
+const outline = (page: Page) => page.getByRole('navigation', { name: 'Fundamentals' });
+
+/** The usual way to revise: choose a topic, read its basics, then practice its questions. */
+test.describe('revision', () => {
+  test('fundamentals are read as one text and can be reordered and assessed', async ({ page }) => {
+    await page.goto('/revision');
+    await page.getByRole('region', { name: 'Topics' }).getByRole('link', { name: 'Kafka' }).click();
+    const sections = page.getByRole('article').getByRole('region');
+    await expect(sections.first()).toContainText('Designing a topic');
+    const [first, second] = await outline(page).getByRole('listitem').allInnerTexts();
+
+    await outline(page).getByRole('button', { name: first! }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Move down' }).click();
+    await expect(sections.first()).toHaveAccessibleName(second!);
+    await sections.first().getByRole('button', { name: 'Status' }).click();
+    await page.getByRole('menuitem', { name: 'Needs review' }).click();
+
+    await reload(page);
+    await expect(sections.first()).toHaveAccessibleName(second!);
+    await expect(sections.first().getByRole('button', { name: 'Status' })).toHaveText(
+      'Needs review',
+    );
+  });
+
+  test('a practice session hides answers, records recall and survives a reload', async ({
+    page,
+  }) => {
+    await page.goto('/topics/top_kafka');
+    await page.getByRole('button', { name: 'Practice' }).click();
+    await page.getByRole('radio', { name: /Everything/ }).click();
+    await page.getByRole('radio', { name: '10' }).click();
+    await page.getByRole('button', { name: 'Practice 10 questions' }).click();
+
+    await expect(page.getByText('1 / 10')).toBeVisible();
+    const answer = page.getByRole('region', { name: 'Answer' });
+    await expect(answer).toHaveCount(0);
+    await page.keyboard.press('Space');
+    await expect(answer).toBeVisible();
+    await page.keyboard.press('2');
+    await expect(page.getByText('2 / 10')).toBeVisible();
+    await expect(answer).toHaveCount(0);
+
+    // Going back shows the rating, and rating again corrects it.
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByRole('button', { name: 'Weak' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await page.keyboard.press('4');
+    await page.keyboard.press('s');
+    await expect(page.getByText('3 / 10')).toBeVisible();
+
+    await reload(page);
+    await expect(page.getByText('3 / 10')).toBeVisible();
+    await page.getByRole('button', { name: /Leave/ }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    for (let position = 3; position <= 10; position++) {
+      await expect(page.getByText(`${position} / 10`)).toBeVisible();
+      await page.getByRole('button', { name: 'Reveal answer' }).click();
+      await page.getByRole('button', { name: 'Fluent' }).click();
+    }
+    await expect(page.getByRole('heading', { name: 'Session finished' })).toBeVisible();
+    await expect(page.getByText('9 questions rated, 1 skipped')).toBeVisible();
+    await page.getByRole('button', { name: 'Practice 1 again' }).click();
+    await expect(page.getByText('1 / 1')).toBeVisible();
+  });
+
+  test('notes stay visible next to the answer', async ({ page }) => {
+    await page.goto('/questions');
+    await page.getByLabel('Filter questions').fill('fan out invoices');
+    await page.getByRole('button', { name: 'Practice' }).click();
+    await page.getByLabel('Notes').fill('topic exchange, one queue per service');
+    await page.keyboard.press('Control+Enter');
+    await expect(page.getByRole('region', { name: 'Your notes' })).toContainText('one queue');
+    await page.getByRole('link', { name: 'Topic Exchange' }).click();
+    await expect(page.getByRole('complementary', { name: 'Concept' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Your notes' })).toBeVisible();
+  });
+
+  test('a topic shows its own questions, concepts and boards', async ({ page }) => {
+    await page.goto('/topics/top_rabbitmq/questions');
+    const questions = page.getByRole('grid', { name: 'Questions' });
+    await expect(questions).toBeVisible();
+    expect(Number(await questions.getAttribute('aria-rowcount'))).toBeLessThan(60);
+    await page.getByRole('tab', { name: /Graph/ }).click();
+    await expect(page.locator('.react-flow__node').first()).toBeVisible();
+    await page.getByRole('tab', { name: /Concepts/ }).click();
+    await expect(page.getByRole('grid', { name: 'Concepts' })).toContainText('Topic Exchange');
+  });
+
+  test('a topic without a board offers one made of its concepts', async ({ page }) => {
+    await page.goto('/topics/top_testing/graph');
+    await page.getByRole('button', { name: /Create one with its \d+ concepts/ }).click();
+    await expect(page.locator('.react-flow__node').first()).toBeVisible();
+    expect(await page.locator('.react-flow__node').count()).toBeGreaterThan(10);
+  });
+});

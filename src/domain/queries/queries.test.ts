@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Concept, Question, Relationship } from '../entities';
 import { EMPTY_CONCEPT_FILTER, filterConcepts } from './concept-filter';
-import { buildAdjacency, neighborhood } from './graph';
+import { buildAdjacency, exploreFrom, neighborhood } from './graph';
+import { questionsForPractice, readinessOf } from './practice';
 import { EMPTY_QUESTION_FILTER, filterQuestions } from './question-filter';
 import { containsWords, matchScore, rankByText } from './text';
 
@@ -127,5 +128,103 @@ describe('filters', () => {
       );
     expect(find({ connections: 'isolated' })).toEqual(['b']);
     expect(find({ text: 'fork' })).toEqual(['b']);
+  });
+});
+
+describe('exploreFrom', () => {
+  // The center knows a, b and c; a leads to d and e; c leads to f.
+  const adjacency = buildAdjacency([
+    relationship('center', 'a'),
+    relationship('center', 'b'),
+    relationship('center', 'c'),
+    relationship('a', 'd'),
+    relationship('a', 'e'),
+    relationship('c', 'f'),
+  ]);
+  const explore = (options = {}) => {
+    const { distances, total } = exploreFrom(adjacency, {
+      centerId: 'center',
+      depth: 1,
+      ...options,
+    });
+    return { ids: [...distances.keys()], total };
+  };
+
+  it('adds the connections of expanded concepts to the surroundings', () => {
+    expect(explore().ids).toEqual(['center', 'a', 'b', 'c']);
+    expect(explore({ expandedIds: ['a'] }).ids).toEqual(['center', 'a', 'b', 'c', 'd', 'e']);
+    // f was never shown, so expanding it has no effect.
+    expect(explore({ expandedIds: ['f'] }).ids).toHaveLength(4);
+  });
+
+  it('leaves out hidden concepts and what is only reachable through them', () => {
+    expect(explore({ depth: 2, hiddenIds: new Set(['a']) }).ids).toEqual(['center', 'b', 'c', 'f']);
+  });
+
+  it('keeps the center, what was asked for and the best connected concepts within the limit', () => {
+    const { ids, total } = explore({ expandedIds: ['a'], limit: 4 });
+    expect(total).toBe(6);
+    expect(ids).toHaveLength(4);
+    expect(ids.slice(0, 2)).toEqual(['center', 'a']);
+  });
+});
+
+describe('practice', () => {
+  const now = Date.parse('2026-06-30T00:00:00Z');
+  const question = (id: string, extra: Partial<Question> = {}): Question => ({
+    id,
+    title: id,
+    answerDocumentId: null,
+    topicIds: ['redis'],
+    conceptIds: [],
+    priority: 'medium',
+    difficulty: 'medium',
+    confidence: null,
+    lastReviewedAt: null,
+    reviewCount: 0,
+    archivedAt: null,
+    createdAt: '',
+    updatedAt: '',
+    ...extra,
+  });
+  const questions = [
+    question('fluent', { confidence: 5, lastReviewedAt: '2026-06-29T00:00:00Z' }),
+    question('weak', { confidence: 2, lastReviewedAt: '2026-06-20T00:00:00Z' }),
+    question('weak, longer ago', { confidence: 2, lastReviewedAt: '2026-06-01T00:00:00Z' }),
+    question('new'),
+    question('important', { confidence: 4, priority: 'high', lastReviewedAt: '2026-06-28' }),
+    question('kafka', { topicIds: ['kafka'], confidence: 1 }),
+    question('archived', { archivedAt: '2026-01-01' }),
+  ];
+  const pick = (options: Partial<Parameters<typeof questionsForPractice>[1]>) =>
+    questionsForPractice(
+      questions,
+      { topicIds: ['redis'], focus: 'all', order: 'weakest', ...options },
+      { now, random: () => 0 },
+    ).map(({ id }) => id);
+
+  it('starts with unrated and weak questions, those reviewed longest ago first', () => {
+    expect(pick({ focus: 'weak' })).toEqual(['new', 'weak, longer ago', 'weak']);
+  });
+
+  it('finds what was not reviewed lately and what is important', () => {
+    expect(pick({ focus: 'stale', order: 'oldest' })).toEqual(['new', 'weak, longer ago']);
+    expect(pick({ focus: 'important' })).toEqual(['important']);
+  });
+
+  it('uses every topic when none is chosen, and never archived questions', () => {
+    const ids = pick({ topicIds: [], order: 'random' });
+    expect(ids.toSorted()).toEqual(
+      ['fluent', 'important', 'kafka', 'new', 'weak', 'weak, longer ago'].toSorted(),
+    );
+  });
+
+  it('summarizes how well questions are known', () => {
+    expect(readinessOf(questions.filter(({ id }) => id !== 'archived'))).toMatchObject({
+      total: 6,
+      weak: 4,
+      byConfidence: { 0: 1, 1: 1, 2: 2, 3: 0, 4: 1, 5: 1 },
+      lastReviewedAt: '2026-06-29T00:00:00Z',
+    });
   });
 });

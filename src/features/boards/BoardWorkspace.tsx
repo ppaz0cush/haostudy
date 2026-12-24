@@ -1,5 +1,5 @@
 import { ReactFlowProvider, useReactFlow, type FinalConnectionState } from '@xyflow/react';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { boardScope, useEntities } from '@/data';
 import type { Board, Id } from '@/domain';
 import {
@@ -41,8 +41,8 @@ interface BoardWorkspaceProps {
   board: Board;
   /** Concept to select and center, e.g. when coming from its detail panel. */
   focusConceptId?: Id | null;
-  /** Leaves out the header when the board is part of another page. */
-  embedded?: boolean;
+  /** Shown instead of the board's name and topics when the board is part of another page. */
+  heading?: ReactNode;
 }
 
 /** A board with its toolbar. Give it a `key` with the board's id. */
@@ -54,7 +54,7 @@ export function BoardWorkspace(props: BoardWorkspaceProps) {
   );
 }
 
-function Workspace({ board, focusConceptId, embedded }: BoardWorkspaceProps) {
+function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
   const flow = useReactFlow<ConceptNode, RelationshipEdge>();
   const container = useRef<HTMLDivElement>(null);
   const tool = usePreferences((state) => state.boardTool);
@@ -200,16 +200,15 @@ function Workspace({ board, focusConceptId, embedded }: BoardWorkspaceProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {!embedded && (
-        <BoardHeader
-          board={board}
-          conceptCount={graph.nodes.length - suggestions.length}
-          connectionCount={graph.edges.length}
-          commands={commands}
-          onAdd={() => commands.addConceptAt(canvasCenter())}
-          onFind={() => setSearching(true)}
-        />
-      )}
+      <BoardHeader
+        board={board}
+        heading={heading}
+        conceptCount={graph.nodes.length - suggestions.length}
+        connectionCount={graph.edges.length}
+        commands={commands}
+        onAdd={() => commands.addConceptAt(canvasCenter())}
+        onFind={() => setSearching(true)}
+      />
       <div
         ref={container}
         className="relative min-h-0 flex-1"

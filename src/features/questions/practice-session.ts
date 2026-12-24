@@ -21,3 +21,26 @@ export function startPractice(title: string, questionIds: readonly Id[]): void {
     session: { title, questionIds, index: 0, results: {}, startedAt: nowIso() },
   });
 }
+
+/** Notes how the current question went and moves on to the next one. */
+export function finishQuestion(result: Confidence | 'skipped'): void {
+  usePracticeSession.setState(({ session }) => {
+    const id = session?.questionIds[session.index];
+    if (!session || !id) return {};
+    // Skipping a question that was rated before must not erase the rating.
+    const outcome = result === 'skipped' ? (session.results[id] ?? result) : result;
+    return {
+      session: {
+        ...session,
+        index: session.index + 1,
+        results: { ...session.results, [id]: outcome },
+      },
+    };
+  });
+}
+
+export function previousQuestion(): void {
+  usePracticeSession.setState(({ session }) =>
+    session && session.index > 0 ? { session: { ...session, index: session.index - 1 } } : {},
+  );
+}

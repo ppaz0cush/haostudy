@@ -33,6 +33,16 @@
   .doc [data-level='3'] {
     font-size: 1.12em;
   }
+  /* A document below a title of its own: its headings must stay subordinate. */
+  .doc-nested [data-level='1'] {
+    font-size: 1.25em;
+  }
+  .doc-nested [data-level='2'] {
+    font-size: 1.12em;
+  }
+  .doc-nested [data-level='3'] {
+    font-size: 1em;
+  }
 
   .doc :is(ul, ol) {
     padding-left: 1.5em;
