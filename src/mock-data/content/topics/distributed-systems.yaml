@@ -25,12 +25,12 @@ concepts:
 
       The useful design question is not “CP or AP?” It is “which operation is unavailable or stale, for how long, and with what user-visible recovery?”
 
-      \`\`\`text
+      ```text
       partition detected
         -> reject operations that need a quorum
         -> serve bounded, labeled reads
         -> reconcile after connectivity returns
-      \`\`\`
+      ```
 
       1. Mark the consistency guarantee per operation.
       2. Define quorum membership and failure detection.
@@ -153,11 +153,11 @@ concepts:
       | Commit index | Marks durable majority decisions |
       | Heartbeat | Maintains leadership and carries updates |
 
-      \`\`\`text
+      ```text
       client -> leader -> follower
               leader -> commit at majority
               leader -> response
-      \`\`\`
+      ```
 
       1. Restart one follower and observe catch-up.
       2. Stop the leader and measure election time.

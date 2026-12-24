@@ -23,13 +23,13 @@ concepts:
       | Tool call | Structured intent | Validate arguments and authorization |
       | Prompt conflict | Instructions compete | Keep untrusted content out of authority |
 
-      \`\`\`text
+      ```text
       user + developer instructions + retrieved context
         -> model
         -> constrained output
         -> validate
         -> action or response
-      \`\`\`
+      ```
 
       1. Set the system and developer contract.
       2. Retrieve only needed context.

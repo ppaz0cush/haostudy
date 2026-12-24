@@ -1,0 +1,4 @@
+/* Stylesheet entry point. Tokens and base styles are shared; features add their own files. */
+@import '../shared/styles/index.css';
+@import '../features/documents/document.css';
+@import '../features/documents/editor-theme.css';

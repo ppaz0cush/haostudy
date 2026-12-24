@@ -105,10 +105,10 @@ concepts:
       | Token bucket | Allows bounded bursts | Clock and refill logic |
       | Leaky bucket | Regular output | Queue management |
 
-      \`\`\`http
+      ```http
       429 Too Many Requests
       Retry-After: 30
-      \`\`\`
+      ```
 
       A `429` response should include a usable retry hint and not count an authentication failure as a successful application request. Clients should respect the hint and add bounded jitter instead of synchronized retries.
 

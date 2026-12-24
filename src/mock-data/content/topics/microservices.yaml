@@ -23,9 +23,9 @@ concepts:
       | Data ownership | Independent scaling | Cross-service consistency |
       | Deployment | Smaller failure blast radius | Distributed observability |
 
-      \`\`\`text
+      ```text
       API -> service -> domain data -> event
-      \`\`\`
+      ```
 
       1. Name the business invariant.
       2. Assign authoritative state.
@@ -58,10 +58,10 @@ concepts:
 
       Choreography distributes events and is flexible but difficult to audit. Orchestration gives one workflow authority and a visible state machine, at the cost of a central coordinator.
 
-      \`\`\`text
+      ```text
       reserve stock -> take payment -> ship order
              failure <- refund <- cancel shipment
-      \`\`\`
+      ```
 
       1. Give every step an idempotency key.
       2. Persist the workflow state before side effects.
@@ -207,11 +207,11 @@ concepts:
       | Receive source change | Outbox or CDC | Pointing at the source schema |
       | Query many owners | Search or projection | Distributed transaction |
 
-      \`\`\`text
+      ```text
       orders -> order_db
       payments -> payment_db
       billing projection -> read model
-      \`\`\`
+      ```
 
       1. Name the authoritative service.
       2. Publish committed changes.

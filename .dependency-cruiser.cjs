@@ -27,6 +27,7 @@ const LIBRARY_OWNERS = {
   '@base-ui/react': '^src/shared/ui/',
   '@tanstack/react-(table|virtual)': '^src/shared/ui/',
   '@blocknote/': '^src/features/documents/',
+  '@shikijs/': '^src/features/documents/',
   '@xyflow/react': '^src/features/(graph-canvas|boards|exploration)/',
   '@dagrejs/dagre': '^src/features/graph-canvas/',
 };

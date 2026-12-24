@@ -1,0 +1,176 @@
+/*
+ * Typography of documents, shared by the reader (.doc) and the editor (.doc-editor) so that
+ * text looks the same while reading and writing.
+ */
+@layer components {
+  .doc,
+  .doc-editor .bn-editor {
+    font-family: var(--font-sans);
+    font-size: var(--doc-font-size, 0.9375rem);
+    line-height: 1.65;
+    color: var(--fg);
+    overflow-wrap: break-word;
+  }
+
+  .doc :is(p, ul, ol, blockquote, figure, .doc-table) {
+    margin-block: 0.45em;
+  }
+  .doc > :first-child {
+    margin-top: 0;
+  }
+
+  .doc :is(h2, h3, h4) {
+    font-weight: 650;
+    line-height: 1.35;
+    letter-spacing: -0.005em;
+    margin-block: 1.15em 0.3em;
+  }
+  .doc [data-level='1'] {
+    font-size: 1.6em;
+  }
+  .doc [data-level='2'] {
+    font-size: 1.35em;
+  }
+  .doc [data-level='3'] {
+    font-size: 1.12em;
+  }
+
+  .doc :is(ul, ol) {
+    padding-left: 1.5em;
+  }
+  .doc ul {
+    list-style: disc;
+  }
+  .doc ul ul {
+    list-style: circle;
+  }
+  .doc ol {
+    list-style: decimal;
+  }
+  .doc li {
+    margin-block: 0.18em;
+    padding-left: 0.15em;
+  }
+  .doc li::marker {
+    color: var(--fg-faint);
+  }
+  .doc li > :is(ul, ol) {
+    margin-block: 0.15em;
+  }
+  .doc ul[data-kind='checkListItem'] {
+    list-style: none;
+    padding-left: 0.1em;
+  }
+  .doc li[data-checked] {
+    position: relative;
+    padding-left: 1.65em;
+  }
+  .doc li[data-checked]::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.32em;
+    width: 0.95em;
+    height: 0.95em;
+    border: 1.5px solid var(--line-strong);
+    border-radius: 3px;
+  }
+  .doc li[data-checked='true']::before {
+    border-color: transparent;
+    background: var(--accent-solid)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E")
+      center / 85% no-repeat;
+  }
+
+  .doc :not(pre) > code,
+  .doc-editor .bn-inline-content :not(pre) > code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    background: var(--active);
+    border-radius: 4px;
+    padding: 0.12em 0.34em;
+    color: inherit;
+  }
+
+  .doc a,
+  .doc-editor .bn-inline-content a {
+    color: var(--link);
+    text-decoration: underline;
+    text-decoration-color: oklch(from var(--link) l c h / 40%);
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .doc a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .doc blockquote {
+    border-left: 3px solid var(--line-strong);
+    padding-left: 0.9em;
+    color: var(--fg-muted);
+  }
+
+  .doc hr {
+    border: 0;
+    border-top: 1px solid var(--line-strong);
+    margin-block: 1.4em;
+  }
+
+  .doc-code {
+    position: relative;
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+  }
+  .doc-code pre {
+    overflow-x: auto;
+    padding: 0.7em 0.9em;
+    font-family: var(--font-mono);
+    font-size: 0.84em;
+    line-height: 1.6;
+  }
+  .doc-code figcaption {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.55rem;
+    font-size: var(--text-2xs);
+    color: var(--fg-faint);
+  }
+
+  .doc-image img {
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--radius-md);
+  }
+  .doc-image figcaption {
+    margin-top: 0.35em;
+    font-size: 0.85em;
+    color: var(--fg-muted);
+  }
+
+  .doc-table {
+    overflow-x: auto;
+  }
+  .doc table {
+    border-collapse: collapse;
+    font-size: 0.93em;
+  }
+  .doc :is(th, td) {
+    border: 1px solid var(--line-strong);
+    padding: 0.32em 0.7em;
+    text-align: left;
+    vertical-align: top;
+  }
+  .doc th {
+    background: var(--hover);
+    font-weight: 600;
+  }
+}
+
+:root {
+  --code-bg: oklch(0.965 0.003 264);
+  --link: var(--accent);
+}
+[data-theme='dark'] {
+  --code-bg: oklch(0.168 0.006 264);
+}

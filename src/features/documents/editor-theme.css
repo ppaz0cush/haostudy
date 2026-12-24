@@ -1,0 +1,73 @@
+/*
+ * Fits BlockNote into the design system. Its shadcn skin is styled with Tailwind classes such as
+ * bg-popover, which are mapped to our tokens here; nothing else in the app uses these names.
+ */
+@source '../../../node_modules/@blocknote/shadcn/dist';
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-popover: var(--raised);
+  --color-popover-foreground: var(--fg);
+  --color-card: var(--raised);
+  --color-card-foreground: var(--fg);
+  --color-primary: var(--accent-solid);
+  --color-primary-foreground: white;
+  --color-secondary: var(--active);
+  --color-secondary-foreground: var(--fg);
+  --color-muted: var(--active);
+  --color-muted-foreground: var(--fg-muted);
+  --color-accent-foreground: var(--fg);
+  --color-destructive: var(--danger);
+  --color-border: var(--line);
+  --color-input: var(--line-strong);
+  --color-ring: var(--accent);
+}
+
+.bn-root {
+  /* In shadcn, "accent" is the background of a hovered menu item. */
+  --accent: var(--active);
+  --bn-font-family: var(--font-sans);
+  --bn-background-color-editor: transparent;
+  --bn-text-color-editor: var(--fg);
+  --bn-background-color-menu: var(--raised);
+  --bn-text-color-menu: var(--fg);
+  --bn-background-color-hovered: var(--hover);
+  --bn-text-color-hovered: var(--fg);
+  --bn-background-color-selected: var(--active);
+  --bn-text-color-selected: var(--fg);
+  --bn-border-color: var(--line-strong);
+}
+
+.doc-editor .bn-editor {
+  padding-inline: 0;
+  background: transparent;
+}
+/* Room for the block handle, which appears to the left of the text. */
+.doc-editor {
+  margin-left: -3.1rem;
+  padding-left: 3.1rem;
+}
+.doc-editor .bn-block-content {
+  padding-block: 0.17em;
+}
+.doc-editor [data-content-type='heading'][data-level='1'] {
+  --level: 1.6em;
+}
+.doc-editor [data-content-type='heading'][data-level='2'] {
+  --level: 1.35em;
+}
+.doc-editor [data-content-type='heading'][data-level='3'] {
+  --level: 1.12em;
+}
+.doc-editor [data-content-type='codeBlock'] {
+  background: var(--code-bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.doc-editor [data-content-type='codeBlock'] pre {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  line-height: 1.6;
+}
