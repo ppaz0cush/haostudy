@@ -1,0 +1,5 @@
+/* There is no setting for these. Drawing by hand and libraries from the internet are left out. */
+.excalidraw .ToolIcon:has([data-testid='toolbar-freedraw']),
+.excalidraw .default-sidebar-trigger {
+  display: none;
+}

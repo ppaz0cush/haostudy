@@ -7,6 +7,8 @@ export const UI = {
   toastDuration: 6000,
   /** Pause in typing after which an edited document is handed to the persistence queue. */
   documentSaveDelay: 350,
+  /** The same for drawings, which are larger. */
+  drawingSaveDelay: 800,
   /** Pause after the last change before a batch is written. */
   persistDelay: 250,
   saveRetry: { initialDelay: 1000, maxDelay: 30_000 },

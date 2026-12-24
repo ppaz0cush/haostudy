@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 import { redo, undo } from '@/data';
+import { DrawingHost, useOpenDrawing } from '@/features/drawings';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
 import { routes, usePeek } from '@/navigation';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
@@ -20,11 +21,12 @@ const ShortcutsDialog = lazy(() =>
 export function AppShell() {
   const dialog = useDialogs((state) => state.open);
   const closeDialog = () => useDialogs.setState({ open: null });
+  const isDrawing = useOpenDrawing((state) => state.id !== null);
   useGlobalShortcuts();
 
   return (
     <>
-      <div className="flex h-full">
+      <div className="flex h-full" inert={isDrawing}>
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <SaveErrorBar />
@@ -36,6 +38,7 @@ export function AppShell() {
           </div>
         </div>
       </div>
+      <DrawingHost />
       <OverlayHost />
       <Suspense>
         {dialog === 'palette' && <CommandPalette onClose={closeDialog} />}

@@ -4,7 +4,7 @@ import {
   referencedDrawingIds,
   type Id,
 } from '@/domain';
-import type { StorageChange, TableName } from './gateway/types';
+import type { TableName } from './gateway/types';
 import { journal, persistence } from './persistence';
 import { currentSnapshot } from './snapshot';
 import { isOnlyTab } from './tab-sync';
@@ -71,7 +71,7 @@ export async function deleteUnusedContent(
   const still = (ids: readonly Id[], confirmedIds: readonly Id[]) =>
     ids.filter((id) => confirmedIds.includes(id));
   const remove = (table: TableName, ids: readonly Id[]) =>
-    ids.map((id) => ({ table, id, value: null }) as StorageChange);
+    ids.map((id) => ({ table, id, value: null }));
   persistence.enqueue([
     ...remove('documents', still(current.documentIds, confirmed.documentIds)),
     ...remove('drawings', still(current.drawingIds, confirmed.drawingIds)),

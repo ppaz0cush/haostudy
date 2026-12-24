@@ -17,11 +17,11 @@ export function resetBrowser(): void {
   });
   const held: { name: string }[] = [];
   type Granted = (lock: object | null) => unknown;
-  const request = async (name: string, options: { ifAvailable?: boolean }, use: Granted) => {
-    if (options.ifAvailable && held.some((lock) => lock.name === name)) return use(null);
+  const request = async (name: string, options: { ifAvailable?: boolean }, callback: Granted) => {
+    if (options.ifAvailable && held.some((lock) => lock.name === name)) return callback(null);
     const lock = { name };
     held.push(lock);
-    await use(lock);
+    await callback(lock);
     held.splice(held.indexOf(lock), 1);
   };
   vi.stubGlobal('navigator', { locks: { request, query: async () => ({ held }) } });

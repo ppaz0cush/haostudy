@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
@@ -26,14 +28,65 @@ function yamlPlugin(): Plugin {
   };
 }
 
+/** Serves Excalidraw's fonts from the app itself. It would load them from the internet otherwise. */
+function excalidrawFontsPlugin(): Plugin {
+  const folder = fileURLToPath(
+    new URL('./node_modules/@excalidraw/excalidraw/dist/prod/fonts', import.meta.url),
+  );
+  const path = '/excalidraw/fonts/';
+  return {
+    name: 'haostudy:excalidraw-fonts',
+    configureServer(server) {
+      server.middlewares.use(path, (request, response, next) => {
+        const file = join(folder, decodeURIComponent(request.url?.split('?')[0] ?? ''));
+        if (!file.startsWith(folder) || !file.endsWith('.woff2')) return next();
+        try {
+          response.setHeader('Content-Type', 'font/woff2').end(readFileSync(file));
+        } catch {
+          next();
+        }
+      });
+    },
+    generateBundle() {
+      for (const file of readdirSync(folder, { recursive: true, encoding: 'utf8' })) {
+        if (!file.endsWith('.woff2')) continue;
+        const source = readFileSync(join(folder, file));
+        this.emitFile({ type: 'asset', fileName: `${path.slice(1)}${file}`, source });
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [yamlPlugin(), react(), babel({ presets: [reactCompilerPreset()] }), tailwindcss()],
+  plugins: [
+    yamlPlugin(),
+    excalidrawFontsPlugin(),
+    react(),
+    babel({ presets: [reactCompilerPreset()] }),
+    tailwindcss(),
+  ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: { port: DEV_PORT, strictPort: true },
   preview: { port: Number(process.env.PORT ?? APP_PORT), strictPort: true },
-  build: { chunkSizeWarningLimit: 1500 },
+  build: {
+    // Excalidraw's core is loaded together with the canvas only.
+    chunkSizeWarningLimit: 2000,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              // Excalidraw prepares fonts in a worker, which cannot load chunks that need the page.
+              name: 'excalidraw-worker',
+              test: /@excalidraw\/excalidraw\/dist\/prod\/chunk-(EIO257PC|ZUYEQ4TG|SRAX5OIU)\.js/,
+            },
+          ],
+        },
+      },
+    },
+  },
   test: {
     projects: [
       {

@@ -27,6 +27,7 @@ export {
   switchDrawingVersion,
   useDrawing,
 } from './drawings';
+export { isSame } from './merge';
 export { useEntities, type EntityState } from './entity-store';
 export { createIndexedDbGateway } from './gateway/indexeddb';
 export { useSimulation, withSimulation } from './gateway/simulated';

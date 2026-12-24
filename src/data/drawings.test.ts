@@ -126,17 +126,16 @@ describe('drawings', () => {
     crashed.control.fail = true;
     draw(crashed, id, content('From the crash'));
     await crashed.persistence.flush();
-    const journal = { ...localStorage };
+    const journal = Object.entries(localStorage as unknown as Record<string, string>);
     localStorage.clear();
 
     const other = await openApp(name);
-    await other.reserveDrawing(id).catch(() => null);
     const base = (await stored(other, id))!;
     const later = { ...base, content: content('Drawn since'), updatedAt: new Date().toISOString() };
     await other.gateway.applyChanges([
       { table: 'drawings', id, value: later, base, at: later.updatedAt },
     ]);
-    Object.assign(localStorage, journal);
+    for (const [key, value] of journal) localStorage.setItem(key, value);
     const next = await openApp(name);
     await next.persistence.flush();
     expect((await stored(next, id))?.content.plainText).toBe('Drawn since');
@@ -164,6 +163,16 @@ describe('drawings', () => {
     finish();
     await expect.poll(async () => (await b.reserveDrawing(id)) !== null).toBe(true);
     expect(shown(b, id)).toBe('After');
+  });
+
+  it('can be reserved by several parts of one tab at once, and again right after', async () => {
+    const app = await openApp(nextDatabase());
+    const id = app.createDrawing(content('One'));
+    const both = await Promise.all([app.reserveDrawing(id), app.reserveDrawing(id)]);
+    expect(both).not.toContain(null);
+    for (const release of both) release?.();
+    await app.persistence.flush();
+    expect(await app.reserveDrawing(id)).not.toBeNull();
   });
 
   it('keep every version when they are changed in two places anyway', async () => {

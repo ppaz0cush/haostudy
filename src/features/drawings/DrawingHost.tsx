@@ -1,0 +1,147 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { reserveDrawing, retryDrawing, useDrawing } from '@/data';
+import type { Id } from '@/domain';
+import { Button } from '@/shared/ui/Button';
+import { EmptyState, Loading } from '@/shared/ui/feedback';
+import { DrawingCanvas } from './DrawingCanvas';
+import { DrawingHeader } from './DrawingHeader';
+import { closeDrawing, useOpenDrawing } from './drawing-session';
+import type { DrawingEngine } from './engine';
+import { loadEngine } from './engines';
+import { updatePicture } from './picture';
+
+/**
+ * Shows the open drawing on top of everything. There is one for the whole app, because an editor
+ * may replace its blocks at any time, which must not close the canvas.
+ */
+export function DrawingHost() {
+  const id = useOpenDrawing((state) => state.id);
+  return id && <FullScreen key={id} id={id} />;
+}
+
+type Session =
+  | { status: 'opening' }
+  | { status: 'taken' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; engine: DrawingEngine };
+
+/** Reserves the drawing for this tab. Afterwards its picture is updated and it is given back. */
+function useSession(id: Id, format: string | null): Session {
+  const [session, setSession] = useState<Session>({ status: 'opening' });
+  useEffect(() => {
+    if (!format) return;
+    let isOpen = true;
+    let release: (() => void) | null = null;
+    const open = async (): Promise<Session> => {
+      const engine = await loadEngine(format);
+      release = await reserveDrawing(id);
+      return release ? { status: 'ready', engine } : { status: 'taken' };
+    };
+    const finish = async () => {
+      if (!release) return;
+      // The canvas is removed right after this, and still has to save what was drawn last.
+      await Promise.resolve();
+      try {
+        await updatePicture(id);
+      } catch (error) {
+        // The drawing itself is saved. Another attempt is made when it is shown.
+        console.warn(error);
+      }
+      release();
+    };
+    open()
+      .catch((error: unknown): Session => ({ status: 'error', message: messageOf(error) }))
+      .then((next) => (isOpen ? setSession(next) : finish()))
+      .catch(console.error);
+    return () => {
+      isOpen = false;
+      void finish();
+    };
+  }, [id, format]);
+  return session;
+}
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+function FullScreen({ id }: { id: Id }) {
+  const [attempt, setAttempt] = useState(0);
+  useEffect(rememberCursor, []);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal
+      aria-label="Drawing"
+      data-overlay="full"
+      className="fixed inset-0 z-30 flex flex-col bg-bg"
+    >
+      <OpenDrawing
+        key={attempt}
+        id={id}
+        onRetry={() => {
+          retryDrawing(id);
+          setAttempt(attempt + 1);
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * Returns a function that brings back the focus and the text cursor. Drawing removes the cursor,
+ * and text editors do not notice that, so nothing could be typed afterwards.
+ */
+function rememberCursor(): () => void {
+  const element = document.activeElement;
+  const selection = document.getSelection();
+  const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+  return () => {
+    // The page behind cannot take the focus until the canvas is gone.
+    setTimeout(() => {
+      if (element instanceof HTMLElement) element.focus({ preventScroll: true });
+      if (range && selection?.rangeCount === 0) selection.addRange(range);
+    });
+  };
+}
+
+function OpenDrawing({ id, onRetry }: { id: Id; onRetry: () => void }) {
+  const entry = useDrawing(id);
+  const session = useSession(id, entry.status === 'ready' ? entry.value.content.format : null);
+  const done = (
+    <Button variant="primary" onClick={closeDrawing}>
+      Done
+    </Button>
+  );
+  const problem = (title: string, description?: string) => (
+    <EmptyState
+      className="flex-1"
+      title={title}
+      description={description}
+      action={<Button onClick={onRetry}>Try again</Button>}
+    />
+  );
+  const content = (): ReactNode => {
+    if (entry.status === 'missing') return problem('This drawing is no longer stored');
+    if (entry.status === 'error') return problem('The drawing could not be opened', entry.message);
+    if (session.status === 'error') {
+      return problem('The drawing could not be opened', session.message);
+    }
+    if (session.status === 'taken') {
+      return problem(
+        'This drawing is open in another tab',
+        'Close it there first, so that the two tabs do not overwrite each other.',
+      );
+    }
+    return <Loading className="flex-1" label="Opening drawing…" />;
+  };
+
+  if (session.status === 'ready' && entry.status === 'ready') {
+    return <DrawingCanvas drawing={entry.value} engine={session.engine} actions={done} />;
+  }
+  return (
+    <>
+      <DrawingHeader>{done}</DrawingHeader>
+      {content()}
+    </>
+  );
+}

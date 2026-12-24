@@ -1,5 +1,13 @@
 import { Fragment, type ReactNode } from 'react';
-import { cellContent, inlineToText, isTable, type DocBlock, type DocInline } from '@/domain';
+import {
+  cellContent,
+  DRAWING_BLOCK,
+  inlineToText,
+  isTable,
+  type DocBlock,
+  type DocInline,
+} from '@/domain';
+import { DrawingView } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { AttachmentImage } from './AttachmentImage';
 import { CodeView } from './CodeView';
@@ -113,6 +121,19 @@ function Block({ block }: { block: DocBlock }) {
           width={typeof props.previewWidth === 'number' ? props.previewWidth : undefined}
         />
       );
+    case DRAWING_BLOCK: {
+      const caption = String(props.caption ?? '');
+      return (
+        <figure className="doc-drawing">
+          <DrawingView
+            id={String(props.drawingId ?? '')}
+            caption={caption}
+            width={typeof props.width === 'number' ? props.width : undefined}
+          />
+          {caption && <figcaption>{caption}</figcaption>}
+        </figure>
+      );
+    }
     case 'divider':
       return <hr />;
     case 'quote':

@@ -1,5 +1,5 @@
 import '@blocknote/shadcn/style.css';
-import { BlockNoteSchema, createCodeBlockSpec, type PartialBlock } from '@blocknote/core';
+import type { PartialBlock } from '@blocknote/core';
 import { SyntaxHighlightingExtension } from '@blocknote/core/extensions';
 import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
@@ -9,21 +9,11 @@ import { mergeBlocks, type DocBlock } from '@/domain';
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { useResolvedTheme } from '@/shared/preferences';
+import { BlockMenu } from './BlockMenu';
 import { useFollowLink } from './document-links';
-import { CODE_LANGUAGES, getHighlighter } from './highlight';
-
-const schema = BlockNoteSchema.create().extend({
-  blockSpecs: {
-    codeBlock: createCodeBlockSpec({
-      defaultLanguage: 'text',
-      supportedLanguages: Object.fromEntries(
-        Object.entries<{ name: string; aliases?: readonly string[] }>(CODE_LANGUAGES).map(
-          ([key, { name, aliases = [] }]) => [key, { name, aliases: [...aliases] }],
-        ),
-      ),
-    }),
-  },
-});
+import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
+import { schema } from './editor-schema';
+import { getHighlighter } from './highlight';
 
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
 
@@ -71,6 +61,8 @@ export default function BlockEditor({
         if (href) followRef.current(href, event);
       },
     },
+    pasteHandler: ({ event, editor: target, defaultPasteHandler }) =>
+      pasteDrawings(event, target) || defaultPasteHandler(),
     tables: { headers: true, cellBackgroundColor: true, cellTextColor: true, splitCells: true },
   });
 
@@ -112,8 +104,17 @@ export default function BlockEditor({
       theme={theme}
       onChange={() => save.call()}
       onBlur={() => save.flush()}
+      onKeyDownCapture={(event) => {
+        if (event.key !== 'Enter' || event.target !== editor.domElement) return;
+        if (!openSelectedDrawing(editor)) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      slashMenu={false}
       className="doc-editor"
       data-testid="document-editor"
-    />
+    >
+      <BlockMenu editor={editor} />
+    </BlockNoteView>
   );
 }

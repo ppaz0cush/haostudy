@@ -30,10 +30,7 @@ function store(
   files: readonly QueuedChange[] = [],
 ): void {
   cache.put(drawing.id, drawing);
-  persistence.enqueue([
-    ...files,
-    { table: 'drawings', id: drawing.id, value: drawing, base } as QueuedChange,
-  ]);
+  persistence.enqueue([...files, { table: 'drawings', id: drawing.id, value: drawing, base }]);
 }
 
 const addFile = (value: Attachment): QueuedChange => ({
@@ -137,8 +134,10 @@ const readNewestDrawing = async (id: Id): Promise<Drawing | undefined> =>
   (persistence.get('drawings', id)?.value as Drawing | null | undefined) ??
   (await getGateway().getContent('drawings', id));
 
-/** How the drawings were locked by this tab, which may open one again while it is still saving. */
-const locks = new Map<Id, { users: number; unlock: () => void }>();
+/** The drawings that this tab has or is asking for. Several parts of it may use one together. */
+const reserved = new Map<Id, { users: number; unlock: Promise<(() => void) | null> }>();
+/** The browser needs a moment to give back a lock. */
+const returning = new Map<Id, Promise<unknown>>();
 
 /**
  * Reserves a drawing for this tab and loads its newest version; what another tab saved last may
@@ -146,16 +145,24 @@ const locks = new Map<Id, { users: number; unlock: () => void }>();
  * it back once everything is saved.
  */
 export async function reserveDrawing(id: Id): Promise<(() => void) | null> {
-  const lock = locks.get(id) ?? (await requestLock(id));
-  if (!lock) return null;
+  const lock = reserved.get(id) ?? { users: 0, unlock: requestLock(id) };
+  reserved.set(id, lock);
   lock.users++;
+  const leave = (unlock: (() => void) | null) => {
+    if (--lock.users > 0) return;
+    reserved.delete(id);
+    unlock?.();
+  };
+  const unlock = await lock.unlock;
+  if (!unlock) {
+    leave(null);
+    return null;
+  }
   const release = async () => {
     while (persistence.get('drawings', id)) {
       if (!(await persistence.flush())) await new Promise((resolve) => setTimeout(resolve, 1000));
     }
-    if (--lock.users > 0) return;
-    locks.delete(id);
-    lock.unlock();
+    leave(unlock);
   };
   try {
     const newest = await readNewestDrawing(id);
@@ -173,16 +180,17 @@ export async function reserveDrawing(id: Id): Promise<(() => void) | null> {
   };
 }
 
-const requestLock = (id: Id) =>
-  new Promise<{ users: number; unlock: () => void } | null>((resolve, reject) => {
-    navigator.locks
-      .request(`haostudy-drawing:${id}`, { ifAvailable: true }, (granted) => {
-        if (!granted) return resolve(null);
-        return new Promise<void>((unlock) => {
-          const lock = { users: 0, unlock };
-          locks.set(id, lock);
-          resolve(lock);
-        });
+async function requestLock(id: Id): Promise<(() => void) | null> {
+  await returning.get(id);
+  return new Promise((resolve, reject) => {
+    const options = { ifAvailable: true };
+    const request = navigator.locks
+      .request(`haostudy-drawing:${id}`, options, async (granted) => {
+        if (granted) await new Promise<void>((unlock) => resolve(unlock));
+        else resolve(null);
       })
-      .catch(reject);
+      .catch(reject)
+      .finally(() => returning.delete(id));
+    returning.set(id, request);
   });
+}

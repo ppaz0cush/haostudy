@@ -9,7 +9,8 @@
  */
 const FEATURE_DEPENDENCIES = {
   topics: [],
-  documents: [],
+  drawings: [],
+  documents: ['drawings'],
   'table-views': [],
   'graph-canvas': [],
   settings: [],
@@ -29,6 +30,7 @@ const LIBRARY_OWNERS = {
   '@blocknote/': '^src/features/documents/',
   '@shikijs/': '^src/features/documents/',
   '@xyflow/react': '^src/features/(graph-canvas|boards|exploration)/',
+  '@excalidraw/': '^src/features/drawings/excalidraw/',
   '@dagrejs/dagre': '^src/features/graph-canvas/',
 };
 

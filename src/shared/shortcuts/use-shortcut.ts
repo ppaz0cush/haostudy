@@ -33,6 +33,8 @@ function keyOf(event: KeyboardEvent): string {
 function onKeyDown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.isComposing) return;
   if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
+  // Something that covers the whole app has its own keys.
+  if (document.querySelector('[data-overlay="full"]')) return;
   const key = keyOf(event);
   const sequence =
     pendingKey && event.timeStamp - pendingSince < SEQUENCE_TIMEOUT ? `${pendingKey} ${key}` : '';

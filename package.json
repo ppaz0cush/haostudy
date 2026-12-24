@@ -80,7 +80,8 @@
   "overrides": {
     "@excalidraw/excalidraw": {
       "nanoid": "3.3.18",
-      "lodash-es": "4.18.1"
+      "lodash-es": "4.18.1",
+      "katex": "0.19.1"
     }
   }
 }

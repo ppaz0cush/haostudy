@@ -155,6 +155,22 @@
     color: var(--fg-muted);
   }
 
+  .doc-drawing {
+    margin-block: 0.35em;
+  }
+  .doc-drawing figcaption,
+  .doc-drawing-caption {
+    display: block;
+    width: 100%;
+    margin-top: 0.35em;
+    font-size: 0.85em;
+    color: var(--fg-muted);
+    outline: none;
+  }
+  .doc-drawing:not(:hover, :focus-within) .doc-drawing-caption[data-empty='true'] {
+    opacity: 0;
+  }
+
   .doc-table {
     overflow-x: auto;
   }

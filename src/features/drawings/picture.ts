@@ -1,0 +1,72 @@
+import {
+  getCachedDrawing,
+  hasCurrentPreview,
+  readAttachment,
+  reserveDrawing,
+  saveDrawingPreview,
+} from '@/data';
+import type { Drawing, DrawingPreview, Id } from '@/domain';
+import { loadEngine } from './engines';
+
+async function render(drawing: Drawing): Promise<void> {
+  const { id, content } = drawing;
+  const engine = await loadEngine(content.format);
+  saveDrawingPreview(id, content, await engine.renderPicture(content, readAttachment));
+}
+
+const running = new Map<Id, Promise<void>>();
+
+/**
+ * Makes the picture of a drawing when it is missing or outdated: after drawing, and after a
+ * crash. While another tab has the drawing, that tab will do it. `isLost` says that the stored
+ * picture turned out to be unreadable.
+ */
+export function updatePicture(id: Id, { isLost = false } = {}): Promise<void> {
+  const existing = running.get(id);
+  if (existing) return existing;
+  const update = async () => {
+    const release = await reserveDrawing(id);
+    try {
+      const drawing = getCachedDrawing(id);
+      if (!release || !drawing || drawing.content.scene === null) return;
+      if (isLost || !hasCurrentPreview(drawing)) await render(drawing);
+    } finally {
+      release?.();
+    }
+  };
+  const promise = update().finally(() => running.delete(id));
+  running.set(id, promise);
+  return promise;
+}
+
+const urls = new Map<string, Promise<string>>();
+
+/** Pictures never change, so each one is prepared once per theme. */
+export function pictureUrl(
+  { attachmentId }: DrawingPreview,
+  theme: 'light' | 'dark',
+): Promise<string> {
+  const key = `${attachmentId} ${theme}`;
+  const existing = urls.get(key);
+  if (existing) return existing;
+  const loading = readAttachment(attachmentId)
+    .then((blob) => blob.text())
+    .then((svg) => {
+      const themed = theme === 'dark' ? darken(svg) : svg;
+      return URL.createObjectURL(new Blob([themed], { type: 'image/svg+xml' }));
+    });
+  urls.set(key, loading);
+  loading.catch(() => urls.delete(key));
+  return loading;
+}
+
+const INVERT = 'invert(93%) hue-rotate(180deg)';
+/** Undoes the above, so that photos and screenshots keep their colors. */
+const RESTORE = 'invert(100%) hue-rotate(180deg) saturate(1.25)';
+
+function darken(svg: string): string {
+  const picture = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  picture.documentElement.setAttribute('filter', INVERT);
+  for (const image of picture.querySelectorAll('image')) image.setAttribute('filter', RESTORE);
+  return new XMLSerializer().serializeToString(picture);
+}
