@@ -100,6 +100,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
         documentId: content?.doc ? addDocument(`doc_${key}`, content.doc, dates) : null,
         archivedAt: isArchived ? dates.updatedAt : null,
         ...dates,
+        datesSetAt: null,
       };
     }),
   );
@@ -135,6 +136,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
         reviewCount: reviews.length,
         archivedAt: random.chance(0.015) ? dates.updatedAt : null,
         ...dates,
+        datesSetAt: null,
       });
     });
   }
@@ -146,6 +148,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
     topicIds: board.topics.map(topicId),
     hiddenRelationshipIds: [],
     ...history(200),
+    datesSetAt: null,
   }));
 
   return {

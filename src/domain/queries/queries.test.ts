@@ -183,6 +183,7 @@ describe('practice', () => {
     lastReviewedAt: null,
     reviewCount: 0,
     archivedAt: null,
+    datesSetAt: null,
     createdAt: '',
     updatedAt: '',
     ...extra,

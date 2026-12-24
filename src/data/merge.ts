@@ -26,8 +26,7 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
     // It was created by this change, or deleted elsewhere. Deletions win, except over content.
     return value && (!base || isContentTable(table)) ? value : null;
   }
-  const storedAt = 'updatedAt' in stored ? stored.updatedAt : '';
-  const isNewer = change.at >= storedAt;
+  const isNewer = change.at >= changedAt(stored);
   if (!value) return isNewer ? null : stored;
   // The stored version is an earlier state of this very change, and nothing else.
   if (change.sent?.includes(fingerprint(stored))) return value;
@@ -52,6 +51,13 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
     Object.assign(merged, mergeReviews(base as Question, value, stored as Question));
   }
   return isSame(merged, mine) ? value : (merged as unknown as Row);
+}
+
+/** When a record was really changed last, even if the user chose another date for it. */
+function changedAt(record: Row): string {
+  const updatedAt = 'updatedAt' in record ? record.updatedAt : '';
+  const datesSetAt = ('datesSetAt' in record && record.datesSetAt) || '';
+  return updatedAt > datesSetAt ? updatedAt : datesSetAt;
 }
 
 function mergeDocuments(

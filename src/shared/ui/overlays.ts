@@ -52,7 +52,12 @@ export function openPopover(
   useOverlays.setState({ popover: { anchor, render, ...options, key: ++nextKey }, menu: null });
 }
 
-export const closeOverlays = (): void => useOverlays.setState({ menu: null, popover: null });
+/** Closes one overlay, but not another one that its last click has opened. */
+export const closeOverlay = (key: number): void =>
+  useOverlays.setState(({ menu, popover }) => ({
+    menu: menu?.key === key ? null : menu,
+    popover: popover?.key === key ? null : popover,
+  }));
 
 export function confirm(request: Omit<ConfirmRequest, 'resolve'>): Promise<boolean> {
   return new Promise((resolve) => {

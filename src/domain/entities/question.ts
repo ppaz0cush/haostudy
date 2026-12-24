@@ -1,4 +1,4 @@
-import type { Archivable, Id, IsoDateTime, Priority, Timestamps } from './common';
+import type { Archivable, EditableTimestamps, Id, IsoDateTime, Priority } from './common';
 
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
@@ -7,7 +7,7 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
 export const CONFIDENCE_LEVELS = [1, 2, 3, 4, 5] as const;
 export type Confidence = (typeof CONFIDENCE_LEVELS)[number];
 
-export interface Question extends Timestamps, Archivable {
+export interface Question extends EditableTimestamps, Archivable {
   id: Id;
   title: string;
   answerDocumentId: Id | null;

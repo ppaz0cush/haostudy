@@ -10,6 +10,7 @@ Concepts: the table, the side panel, the full page, and everything for creating 
 | Side panel, full page             | `ConceptPanel.tsx`, `ConceptPage.tsx`                                  |
 | Quick creation with suggestions   | `ConceptQuickAdd.tsx` (also used by boards)                            |
 | Connections                       | `ConnectionList.tsx`, `ConnectionPicker.tsx`, `connection-actions.tsx` |
+| Created and modified, editable    | `record-dates.tsx` (also used by questions and boards)                 |
 | Wording and colors of properties  | `labels.ts`                                                            |
 
 - `ConceptQuickAdd` prevents accidental duplicates: an existing concept with the same name is preselected.

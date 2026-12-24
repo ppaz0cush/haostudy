@@ -7,6 +7,7 @@ import {
   deleteConcepts,
   deleteRelationships,
   ensureFallbackRelationshipType,
+  setDates,
   updateBoardNodes,
   updateConcepts,
 } from '@/domain';
@@ -131,6 +132,34 @@ describe('undo and redo', () => {
     transact({ label: 'Delete' }, (tx) => deleteConcepts(tx, [a.id]));
     undoDisconnect();
     expect(state().relationships.size).toBe(0);
+  });
+
+  it('brings back the dates from before they were set by hand, unless edited since', () => {
+    const created = addConcept('Redis');
+    const chosen = { createdAt: '2020-01-01T00:00:00.000Z', updatedAt: '2020-02-01T00:00:00.000Z' };
+    const setByHand = () => {
+      transact({ label: 'Change dates', restoresDates: true }, (tx) =>
+        setDates(tx, 'concepts', created.id, chosen),
+      );
+      return undoHandle();
+    };
+    setByHand();
+    expect(concept(created.id)).toMatchObject(chosen);
+    undo();
+    expect(concept(created.id)).toMatchObject({
+      createdAt: created.createdAt,
+      updatedAt: created.updatedAt,
+    });
+    // For the storage this is a new change, whatever the dates say.
+    expect(concept(created.id)?.datesSetAt).not.toBeNull();
+    redo();
+    expect(concept(created.id)).toMatchObject(chosen);
+
+    const undoDates = setByHand();
+    rename(created.id, 'Edited');
+    const edited = concept(created.id)!;
+    undoDates();
+    expect(concept(created.id)?.updatedAt).toBe(edited.updatedAt);
   });
 
   it('merges a continuous interaction into one step', () => {

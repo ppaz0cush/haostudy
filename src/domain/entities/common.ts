@@ -8,6 +8,18 @@ export interface Timestamps {
   updatedAt: IsoDateTime;
 }
 
+/** For records whose dates the user can correct. */
+export interface EditableTimestamps extends Timestamps {
+  /**
+   * When the dates were last set by hand; null when never. `updatedAt` may lie in the past then,
+   * so saving needs this to tell which of two versions is newer.
+   */
+  datesSetAt: IsoDateTime | null;
+}
+
+/** What an ordinary edit cannot change. */
+export type ManagedFields = 'id' | keyof EditableTimestamps;
+
 export interface Archivable {
   archivedAt: IsoDateTime | null;
 }

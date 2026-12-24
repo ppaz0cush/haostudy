@@ -1,8 +1,15 @@
-import { DEFAULT_NODE_SIZE, MIN_NODE_SIZE, type Board, type BoardNode, type Id } from '../entities';
+import {
+  DEFAULT_NODE_SIZE,
+  MIN_NODE_SIZE,
+  type Board,
+  type BoardNode,
+  type Id,
+  type ManagedFields,
+} from '../entities';
 import { createId, nowIso } from '../ids';
 import type { Tx } from '../transaction';
 
-export type BoardPatch = Partial<Omit<Board, 'id' | 'createdAt' | 'updatedAt'>>;
+export type BoardPatch = Partial<Omit<Board, ManagedFields>>;
 
 /** Creates a board, optionally with concepts that are placed on it right away. */
 export function createBoard(
@@ -20,6 +27,7 @@ export function createBoard(
     id: createId('brd'),
     createdAt: now,
     updatedAt: now,
+    datesSetAt: null,
   };
   tx.put('boards', board);
   for (const [conceptId, placement] of concepts) {

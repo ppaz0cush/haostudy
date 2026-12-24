@@ -1,12 +1,11 @@
-import type { Concept, Id } from '../entities';
+import type { Concept, Id, ManagedFields } from '../entities';
 import { createId, nowIso } from '../ids';
 import type { Tx } from '../transaction';
 import { deleteRelationships } from './relationships';
 
-export type ConceptDraft = Pick<Concept, 'title'> &
-  Partial<Omit<Concept, 'id' | 'title' | 'createdAt' | 'updatedAt'>>;
+export type ConceptDraft = Pick<Concept, 'title'> & Partial<Omit<Concept, ManagedFields | 'title'>>;
 
-export type ConceptPatch = Partial<Omit<Concept, 'id' | 'createdAt' | 'updatedAt'>>;
+export type ConceptPatch = Partial<Omit<Concept, ManagedFields>>;
 
 export function createConcept(tx: Tx, draft: ConceptDraft): Concept {
   const now = nowIso();
@@ -23,6 +22,7 @@ export function createConcept(tx: Tx, draft: ConceptDraft): Concept {
     id: createId('cpt'),
     createdAt: now,
     updatedAt: now,
+    datesSetAt: null,
   };
   tx.put('concepts', concept);
   return concept;

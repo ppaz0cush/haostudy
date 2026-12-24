@@ -1,4 +1,4 @@
-import type { Archivable, Id, Priority, Timestamps } from './common';
+import type { Archivable, EditableTimestamps, Id, Priority } from './common';
 
 export const CONCEPT_STATUSES = ['not-started', 'learning', 'needs-review', 'solid'] as const;
 export type ConceptStatus = (typeof CONCEPT_STATUSES)[number];
@@ -13,7 +13,7 @@ export interface ExternalReference {
  * A globally identifiable piece of knowledge. It exists independently of boards, and every
  * board, relationship and question refers to this one record.
  */
-export interface Concept extends Timestamps, Archivable {
+export interface Concept extends EditableTimestamps, Archivable {
   id: Id;
   title: string;
   description: string;

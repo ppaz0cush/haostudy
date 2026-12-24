@@ -1,10 +1,10 @@
-import { CircleDashed, Clock, Flag, Link2, Tags } from 'lucide-react';
+import { CircleDashed, Flag, Link2, Tags } from 'lucide-react';
 import type { Concept } from '@/domain';
 import { TopicTags } from '@/features/topics';
-import { formatDateTime, formatRelative } from '@/shared/lib/format';
 import { Property, ValueButton } from '@/shared/ui/Property';
 import { PriorityBadge, StatusBadge } from './badges';
 import { conceptActions } from './concept-actions';
+import { DateProperties } from './record-dates';
 import { ReferenceList } from './ReferenceList';
 
 export function ConceptProperties({ concept }: { concept: Concept }) {
@@ -39,11 +39,7 @@ export function ConceptProperties({ concept }: { concept: Concept }) {
       <Property icon={Link2} label="References">
         <ReferenceList concept={concept} />
       </Property>
-      <Property icon={Clock} label="Modified">
-        <span title={`Created ${formatDateTime(concept.createdAt)}`} className="text-fg-muted">
-          {formatRelative(concept.updatedAt)}
-        </span>
-      </Property>
+      <DateProperties collection="concepts" record={concept} />
     </div>
   );
 }

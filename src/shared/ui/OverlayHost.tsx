@@ -4,7 +4,7 @@ import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { anchorToVirtual } from './menu-types';
 import { MENU_POPUP, MenuEntries } from './MenuEntries';
-import { closeOverlays, useOverlays } from './overlays';
+import { closeOverlay, useOverlays } from './overlays';
 
 /** Renders the shared menu, popover and confirmation. Mounted once, next to the app. */
 export function OverlayHost() {
@@ -16,7 +16,7 @@ export function OverlayHost() {
           key={menu.key}
           open
           modal={false}
-          onOpenChange={(open) => !open && closeOverlays()}
+          onOpenChange={(open) => !open && closeOverlay(menu.key)}
         >
           <Menu.Portal>
             <Menu.Positioner
@@ -26,7 +26,12 @@ export function OverlayHost() {
               sideOffset={menu.anchor instanceof Element ? 4 : 0}
               className="z-50"
             >
-              <Menu.Popup data-overlay className={MENU_POPUP}>
+              <Menu.Popup
+                data-overlay
+                // A popover opened from the menu has taken the focus already.
+                finalFocus={() => useOverlays.getState().popover === null}
+                className={MENU_POPUP}
+              >
                 <MenuEntries entries={menu.entries} />
               </Menu.Popup>
             </Menu.Positioner>
@@ -34,7 +39,11 @@ export function OverlayHost() {
         </Menu.Root>
       )}
       {popover && (
-        <Popover.Root key={popover.key} open onOpenChange={(open) => !open && closeOverlays()}>
+        <Popover.Root
+          key={popover.key}
+          open
+          onOpenChange={(open) => !open && closeOverlay(popover.key)}
+        >
           <Popover.Portal>
             <Popover.Positioner
               anchor={anchorToVirtual(popover.anchor)}
@@ -47,7 +56,7 @@ export function OverlayHost() {
                 data-overlay
                 className="max-h-(--available-height) overflow-hidden rounded-lg bg-raised shadow-popup outline-none"
               >
-                {popover.render(closeOverlays)}
+                {popover.render(() => closeOverlay(popover.key))}
               </Popover.Popup>
             </Popover.Positioner>
           </Popover.Portal>

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { replaceEntities, useEntities } from '@/data/entity-store';
 import { emptySnapshot } from '@/data/snapshot';
 import { transact } from '@/data/transactions';
@@ -23,8 +23,10 @@ import {
   removeNodesFromBoard,
   removeReview,
   reverseRelationship,
+  setDates,
   setRelationshipsHidden,
   updateBoardNodes,
+  updateConcepts,
   updateTopic,
   type Tx,
 } from '..';
@@ -140,6 +142,44 @@ describe('relationships', () => {
     run((tx) => deleteRelationshipType(tx, FALLBACK_RELATIONSHIP_TYPE_ID));
     expect(state().relationships.get(relationship.id)?.typeId).toBe(FALLBACK_RELATIONSHIP_TYPE_ID);
     expect(state().relationshipTypes.size).toBe(1);
+  });
+});
+
+describe('dates set by hand', () => {
+  const dates = (id: string) => {
+    const { createdAt, updatedAt } = state().concepts.get(id)!;
+    return { createdAt, updatedAt };
+  };
+  const NOW = '2026-06-10T10:05:30.000Z';
+  beforeEach(() => void vi.useFakeTimers({ now: new Date(NOW) }));
+  afterEach(() => void vi.useRealTimers());
+
+  it('last until the next edit', () => {
+    const { redis } = createSample();
+    const chosen = { createdAt: '2020-01-01T08:00:00.000Z', updatedAt: '2021-01-01T08:00:00.000Z' };
+    expect(run((tx) => setDates(tx, 'concepts', redis.id, chosen))).toBe(true);
+    expect(dates(redis.id)).toEqual(chosen);
+    run((tx) => updateConcepts(tx, [redis.id], { title: 'Redis 8' }));
+    expect(dates(redis.id)).toEqual({ ...chosen, updatedAt: NOW });
+  });
+
+  it('are refused when they are in the future, reversed or no dates', () => {
+    const { redis } = createSample();
+    for (const patch of [
+      { updatedAt: '2026-06-10T10:06:00.000Z' },
+      { updatedAt: '2026-06-10T10:04:00.000Z' },
+      { createdAt: '' },
+    ]) {
+      expect(run((tx) => setDates(tx, 'concepts', redis.id, patch))).toBe(false);
+    }
+    expect(dates(redis.id)).toEqual({ createdAt: NOW, updatedAt: NOW });
+  });
+
+  it('may lie in the same minute, because seconds cannot be chosen', () => {
+    const { redis } = createSample();
+    const updatedAt = '2026-06-10T10:05:00.000Z';
+    expect(run((tx) => setDates(tx, 'concepts', redis.id, { updatedAt }))).toBe(true);
+    expect(dates(redis.id)).toEqual({ createdAt: NOW, updatedAt: NOW });
   });
 });
 

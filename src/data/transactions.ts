@@ -20,6 +20,7 @@ interface HistoryEntry {
   label: string;
   changes: readonly EntityChange[];
   mergeKey?: string;
+  restoresDates?: boolean;
   at: number;
 }
 
@@ -48,6 +49,8 @@ export interface TransactOptions {
   mergeKey?: string;
   /** Set to false for bookkeeping that is not an action of its own. */
   undoable?: boolean;
+  /** The dates are what the user changed. Undoing anything else is a modification of its own. */
+  restoresDates?: boolean;
 }
 
 /** The scope for actions that are undone from their toast instead of by keyboard. */
@@ -66,7 +69,7 @@ export function transact<T>(options: TransactOptions, operation: (tx: Tx) => T):
   publish(changes);
   if (options.undoable === false) return result;
 
-  const { label, scope = APP_SCOPE, mergeKey } = options;
+  const { label, scope = APP_SCOPE, mergeKey, restoresDates } = options;
   const { undo } = stacksOf(scope);
   const last = undo.at(-1);
   const now = Date.now();
@@ -74,7 +77,11 @@ export function transact<T>(options: TransactOptions, operation: (tx: Tx) => T):
     const merged = { ...last, changes: mergeChanges(last.changes, changes), at: now };
     setStacks(scope, [...undo.slice(0, -1), merged], []);
   } else {
-    setStacks(scope, [...undo, { id: nextEntryId++, label, changes, mergeKey, at: now }], []);
+    setStacks(
+      scope,
+      [...undo, { id: nextEntryId++, label, changes, mergeKey, restoresDates, at: now }],
+      [],
+    );
   }
   return result;
 }
@@ -123,7 +130,7 @@ function revert(entry: HistoryEntry): EntityChange[] {
     } else if (!after) {
       if (!current && canExist(tx, collection, before)) tx.put(collection, before);
     } else if (current) {
-      tx.update(collection, id, revertedFields(before, after, current));
+      tx.update(collection, id, revertedFields(before, after, current, entry.restoresDates));
     }
   }
   return tx.changes();
@@ -136,11 +143,13 @@ function revertedFields<T extends Collections[CollectionName]>(
   before: T,
   after: T,
   current: T,
+  restoresDates = false,
 ): Partial<T> {
   const patch: Partial<T> = {};
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof T>) {
     if (before[key] === after[key]) continue;
-    if (key === 'updatedAt') Object.assign(patch, { updatedAt: nowIso() });
+    if (key === 'datesSetAt') Object.assign(patch, { datesSetAt: nowIso() });
+    else if (key === 'updatedAt' && !restoresDates) Object.assign(patch, { updatedAt: nowIso() });
     else if (current[key] === after[key]) patch[key] = before[key];
     else if (isIdList(before[key]) && isIdList(after[key]) && isIdList(current[key])) {
       patch[key] = revertedIds(before[key], after[key], current[key]) as T[keyof T];

@@ -1,4 +1,4 @@
-import type { ColorName, Id, Timestamps } from './common';
+import type { ColorName, EditableTimestamps, Id, Timestamps } from './common';
 
 export const NODE_SHAPES = [
   'rounded',
@@ -11,7 +11,7 @@ export const NODE_SHAPES = [
 export type NodeShape = (typeof NODE_SHAPES)[number];
 
 /** A manually arranged view of selected concepts. */
-export interface Board extends Timestamps {
+export interface Board extends EditableTimestamps {
   id: Id;
   name: string;
   description: string;

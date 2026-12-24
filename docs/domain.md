@@ -52,4 +52,6 @@ to several topics.
 
 **Ids** have a readable prefix (`cpt_`, `qst_`, `brd_`, …) and never change. They are part of URLs.
 
-**Dates** are ISO strings in UTC. They sort correctly as text.
+**Dates** are ISO strings in UTC. They sort correctly as text. Created and modified can be corrected by hand for concepts,
+questions and boards (`setDates`), but not into the future, and not modified before created. The next edit sets modified to
+now again. `datesSetAt` notes when that was done, because saving must know which version is really newer (`data/merge.ts`).

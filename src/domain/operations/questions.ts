@@ -1,8 +1,8 @@
-import type { Confidence, Id, Question, QuestionReview } from '../entities';
+import type { Confidence, Id, ManagedFields, Question, QuestionReview } from '../entities';
 import { createId, nowIso } from '../ids';
 import type { Tx } from '../transaction';
 
-export type QuestionPatch = Partial<Omit<Question, 'id' | 'createdAt' | 'updatedAt'>>;
+export type QuestionPatch = Partial<Omit<Question, ManagedFields>>;
 export type QuestionDraft = Pick<Question, 'title'> & QuestionPatch;
 
 export function createQuestion(tx: Tx, draft: QuestionDraft): Question {
@@ -22,6 +22,7 @@ export function createQuestion(tx: Tx, draft: QuestionDraft): Question {
     id: createId('qst'),
     createdAt: now,
     updatedAt: now,
+    datesSetAt: null,
   };
   tx.put('questions', question);
   return question;

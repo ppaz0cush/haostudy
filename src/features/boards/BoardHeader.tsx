@@ -1,4 +1,5 @@
 import {
+  CalendarClock,
   Ellipsis,
   Hand,
   MousePointer2,
@@ -15,6 +16,7 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { boardScope, redo, undo, useEntities, useHistory } from '@/data';
 import type { Board, Id } from '@/domain';
+import { openDatesEditor } from '@/features/knowledge';
 import { openTopicPicker, TopicTags } from '@/features/topics';
 import { routes } from '@/navigation';
 import { plural } from '@/shared/lib/format';
@@ -140,6 +142,11 @@ export function BoardHeader({
                       live(useEntities, (state) => state.boards.get(board.id)?.topicIds ?? NONE),
                       (topicIds) => boardActions.update(board.id, { topicIds }, 'Set board topics'),
                     ),
+                },
+                {
+                  label: 'Change dates…',
+                  icon: CalendarClock,
+                  onSelect: () => openDatesEditor(anchor, 'boards', board.id),
                 },
                 {
                   label: 'Duplicate board',

@@ -6,7 +6,13 @@ import {
   type Question,
   type QuestionView,
 } from '@/domain';
-import { choiceOf, choiceRank, PRIORITY_CHOICES, PriorityBadge } from '@/features/knowledge';
+import {
+  choiceOf,
+  choiceRank,
+  dateColumns,
+  PRIORITY_CHOICES,
+  PriorityBadge,
+} from '@/features/knowledge';
 import { createTableViewStore } from '@/features/table-views';
 import { TopicTags } from '@/features/topics';
 import { PeekLink } from '@/navigation';
@@ -162,22 +168,7 @@ export function useQuestionColumns({
       render: (question) =>
         question.reviewCount > 0 ? question.reviewCount : <span className="text-fg-faint">–</span>,
     },
-    {
-      id: 'updated',
-      header: 'Modified',
-      width: 96,
-      descendingFirst: true,
-      compare: (a, b) => a.updatedAt.localeCompare(b.updatedAt),
-      render: (question) => date(question.updatedAt),
-    },
-    {
-      id: 'created',
-      header: 'Created',
-      width: 96,
-      descendingFirst: true,
-      compare: (a, b) => a.createdAt.localeCompare(b.createdAt),
-      render: (question) => date(question.createdAt),
-    },
+    ...dateColumns<Question>('questions'),
   ];
 }
 

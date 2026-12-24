@@ -48,6 +48,22 @@ describe('merging an unsaved change with a stored version', () => {
     expect(merge(deletion, base)).toBeNull();
   });
 
+  it('goes by when the dates were set by hand, not by the date that was chosen', () => {
+    const stored = {
+      ...base,
+      title: 'Newer',
+      updatedAt: '2020-05-05T00:00:00.000Z',
+      datesSetAt: LATE,
+    };
+    const deletion = { table: 'concepts', id: '1', value: null, base, at: EARLY } as UnsavedChange;
+    expect(merge(local({ title: 'Older' }, EARLY), stored)?.title).toBe('Newer');
+    expect(merge(deletion, stored)).toBe(stored);
+    expect(merge(local({ description: 'Mine' }, EARLY), stored)).toMatchObject({
+      description: 'Mine',
+      updatedAt: stored.updatedAt,
+    });
+  });
+
   it('counts reviews from both sides and trusts the latest one', () => {
     // Reviews are not edits, so `updatedAt` says nothing about their order.
     const question = { ...base, confidence: 3, reviewCount: 2, lastReviewedAt: '2026-01-01' };

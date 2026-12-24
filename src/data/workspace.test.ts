@@ -125,6 +125,29 @@ describe('schema evolution', () => {
     ]);
   });
 
+  it('adds the note about dates set by hand to databases, backups and journals', async () => {
+    const tab = await openTab();
+    const { migrateRecord, migrateSnapshot } = await import('./migrations');
+    const migrations = MIGRATIONS.filter(({ version }) => version < 3);
+    const old = { id: 'a', title: 'Years of knowledge' } as never;
+    const name = nextDatabase();
+    const before = tab.createIndexedDbGateway({ name, migrations });
+    await before.replaceAll(
+      tab.emptySnapshot({ concepts: [old], questions: [old], boards: [old] }),
+    );
+    const upgraded = { id: 'a', title: 'Years of knowledge', datesSetAt: null };
+    const { collections } = (await tab.createIndexedDbGateway({ name }).loadWorkspace())!;
+    for (const table of ['concepts', 'questions', 'boards'] as const) {
+      expect(collections[table]).toEqual([upgraded]);
+      expect(migrateRecord(table, old, 1)).toEqual(upgraded);
+    }
+    const backup = migrateSnapshot(tab.emptySnapshot({ concepts: [old] }), 1);
+    expect(backup.collections.concepts).toEqual([upgraded]);
+    // A new record can end up in data that was put aside by an older version.
+    const recent = { id: 'a', datesSetAt: '2026-01-01T00:00:00.000Z' };
+    expect(migrateRecord('concepts', recent, 1)).toEqual(recent);
+  });
+
   it('upgrades backups with the same migration', async () => {
     const tab = await openTab();
     const { migrateSnapshot } = await import('./migrations');

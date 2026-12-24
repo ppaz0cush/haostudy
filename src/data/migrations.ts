@@ -13,12 +13,12 @@ export interface Migration {
   tables: Partial<Record<TableName, (record: any) => unknown>>;
 }
 
+/** Keeps a value that is there: data put aside by an older version can contain newer records. */
+const addDatesSetAt = (record: object) => ({ datesSetAt: null, ...record });
+
 /**
  * Append-only. Each entry upgrades both the browser database and backup files, so data written
  * by any earlier version stays readable. Version 1 is the initial schema.
- *
- * Example: { version: 2, description: 'Concepts have aliases',
- *            tables: { concepts: (concept) => ({ ...concept, aliases: [] }) } }
  */
 export const MIGRATIONS: readonly Migration[] = [
   {
@@ -26,6 +26,11 @@ export const MIGRATIONS: readonly Migration[] = [
     description: 'Documents can contain drawings, which are stored on their own',
     newTables: ['drawings'],
     tables: {},
+  },
+  {
+    version: 3,
+    description: 'Concepts, questions and boards note when their dates were set by hand',
+    tables: { concepts: addDatesSetAt, questions: addDatesSetAt, boards: addDatesSetAt },
   },
 ];
 

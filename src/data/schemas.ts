@@ -22,6 +22,7 @@ const id = z.string().min(1);
 const ids = z.array(id);
 const date = z.iso.datetime();
 const timestamps = { createdAt: date, updatedAt: date };
+const editableTimestamps = { ...timestamps, datesSetAt: date.nullable() };
 const archivable = { archivedAt: date.nullable() };
 
 const layout = z.object({
@@ -53,7 +54,7 @@ export const COLLECTION_SCHEMAS = {
     references: z.array(z.object({ id, title: z.string(), url: z.string() })),
     documentId: id.nullable(),
     ...archivable,
-    ...timestamps,
+    ...editableTimestamps,
   }),
   relationshipTypes: z.object({
     id,
@@ -80,7 +81,7 @@ export const COLLECTION_SCHEMAS = {
     description: z.string(),
     topicIds: ids,
     hiddenRelationshipIds: ids,
-    ...timestamps,
+    ...editableTimestamps,
   }),
   boardNodes: z.object({
     id,
@@ -106,7 +107,7 @@ export const COLLECTION_SCHEMAS = {
     lastReviewedAt: date.nullable(),
     reviewCount: z.number(),
     ...archivable,
-    ...timestamps,
+    ...editableTimestamps,
   }),
   questionReviews: z.object({
     id,

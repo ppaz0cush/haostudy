@@ -86,3 +86,22 @@ The app SHALL leave archived concepts out of tables, search, suggestions and exp
 
 - **WHEN** the user deletes a concept and chooses Undo
 - **THEN** the concept returns with its document, connections and board positions
+
+### Requirement: Correcting dates
+
+The app SHALL let the user change when a concept, question or board was created and modified, from its properties, the tables and the board's menu.
+
+#### Scenario: Until the next edit
+
+- **WHEN** the user sets the modification date and edits the item later
+- **THEN** the creation date stays as chosen, and the modification date becomes the time of the edit
+
+#### Scenario: Impossible dates
+
+- **WHEN** a date lies in the future, or the item would be modified before it was created
+- **THEN** the reason is shown and nothing can be saved
+
+#### Scenario: Undo
+
+- **WHEN** the user chooses Undo after changing dates
+- **THEN** the previous dates return, unless the item was edited in the meantime

@@ -1,12 +1,21 @@
-import { CopyPlus, ExternalLink, Pencil, Plus, Tags, Trash2, Workflow } from 'lucide-react';
+import {
+  CalendarClock,
+  CopyPlus,
+  ExternalLink,
+  Pencil,
+  Plus,
+  Tags,
+  Trash2,
+  Workflow,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { selectNodesByBoard, useEntities } from '@/data';
 import { containsWords, queryWords, type Board, type Id } from '@/domain';
+import { dateColumns, openDatesEditor } from '@/features/knowledge';
 import { openTopicPicker, TopicTags } from '@/features/topics';
 import { routes } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
-import { formatDateTime, formatRelative } from '@/shared/lib/format';
 import { live } from '@/shared/lib/live';
 import { createPersistedStore } from '@/shared/lib/persisted-store';
 import { Button } from '@/shared/ui/Button';
@@ -82,14 +91,14 @@ export function BoardsPage() {
     {
       id: 'description',
       header: 'Description',
-      width: 380,
+      width: 320,
       grow: true,
       render: (board) => <span className="truncate text-fg-muted">{board.description}</span>,
     },
     {
       id: 'topics',
       header: 'Topics',
-      width: 280,
+      width: 240,
       render: (board) => <TopicTags ids={board.topicIds} />,
       edit: (board, anchor) => chooseTopics(anchor, board.id),
     },
@@ -102,18 +111,7 @@ export function BoardsPage() {
       compare: (a, b) => nodeCount(a) - nodeCount(b),
       render: nodeCount,
     },
-    {
-      id: 'updated',
-      header: 'Modified',
-      width: 100,
-      descendingFirst: true,
-      compare: (a, b) => a.updatedAt.localeCompare(b.updatedAt),
-      render: (board) => (
-        <span title={formatDateTime(board.updatedAt)} className="text-fg-muted">
-          {formatRelative(board.updatedAt)}
-        </span>
-      ),
-    },
+    ...dateColumns<Board>('boards'),
   ];
 
   const words = queryWords(query);
@@ -175,6 +173,11 @@ export function BoardsPage() {
                   onSelect: () => setRenamingId(board.id),
                 },
                 { label: 'Topics…', icon: Tags, onSelect: () => chooseTopics(anchor, board.id) },
+                {
+                  label: 'Change dates…',
+                  icon: CalendarClock,
+                  onSelect: () => openDatesEditor(anchor, 'boards', board.id),
+                },
                 {
                   label: 'Duplicate',
                   icon: CopyPlus,

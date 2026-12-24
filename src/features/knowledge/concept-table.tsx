@@ -9,12 +9,12 @@ import { EMPTY_CONCEPT_FILTER, type Concept, type ConceptView, type Id } from '@
 import { createTableViewStore } from '@/features/table-views';
 import { TopicTags } from '@/features/topics';
 import { PeekLink } from '@/navigation';
-import { formatDateTime, formatRelative } from '@/shared/lib/format';
 import type { DataTableColumn, TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { PriorityBadge, StatusBadge } from './badges';
 import { conceptActions } from './concept-actions';
 import { choiceOf, choiceRank, PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
+import { dateColumns } from './record-dates';
 
 export const conceptTableView = createTableViewStore<ConceptView>(
   'concepts',
@@ -149,30 +149,7 @@ export function useConceptColumns({
       compare: (a, b) => boardCount(a) - boardCount(b),
       render: (concept) => count(boardCount(concept)),
     },
-    {
-      id: 'updated',
-      header: 'Modified',
-      width: 96,
-      descendingFirst: true,
-      compare: (a, b) => a.updatedAt.localeCompare(b.updatedAt),
-      render: (concept) => (
-        <span title={formatDateTime(concept.updatedAt)} className="text-fg-muted">
-          {formatRelative(concept.updatedAt)}
-        </span>
-      ),
-    },
-    {
-      id: 'created',
-      header: 'Created',
-      width: 96,
-      descendingFirst: true,
-      compare: (a, b) => a.createdAt.localeCompare(b.createdAt),
-      render: (concept) => (
-        <span title={formatDateTime(concept.createdAt)} className="text-fg-muted">
-          {formatRelative(concept.createdAt)}
-        </span>
-      ),
-    },
+    ...dateColumns<Concept>('concepts'),
   ];
 }
 

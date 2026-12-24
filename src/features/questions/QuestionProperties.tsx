@@ -1,6 +1,6 @@
 import { CalendarClock, Flag, Gauge, SignalHigh, Tags } from 'lucide-react';
 import { confidenceLabel, type Question } from '@/domain';
-import { PriorityBadge } from '@/features/knowledge';
+import { DateProperties, PriorityBadge } from '@/features/knowledge';
 import { TopicTags } from '@/features/topics';
 import { formatDateTime, formatRelative, plural } from '@/shared/lib/format';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
@@ -56,6 +56,7 @@ export function QuestionProperties({ question }: { question: Question }) {
           <span className="text-fg-faint">Never</span>
         )}
       </Property>
+      <DateProperties collection="questions" record={question} />
     </div>
   );
 }

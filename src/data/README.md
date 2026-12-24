@@ -36,6 +36,8 @@ from `index.ts` only.
 - A workspace has an id. After it was replaced, tabs that still show the old one cannot write any more; what they
   had not saved is added to the previous workspace, which can be brought back. Messages between tabs carry the id, too.
 - The journal is only forgotten once its changes are stored. What fits to no workspace stays in it.
+- `updatedAt` is what the user sees and may have been set by hand. When something was really changed is the later of
+  `updatedAt` and `datesSetAt`.
 - Recognize a stored version by its `fingerprint`, not by `updatedAt`: a merged record can carry the same time.
 - Queue a drawing and its new files in one call, so that none is stored without the other. Only one tab changes a drawing at
   a time (`reserveDrawing`).
