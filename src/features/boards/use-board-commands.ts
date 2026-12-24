@@ -107,14 +107,10 @@ export function useBoardCommands({
       showConceptTab('questions');
       peek.open({ type: 'concept', id });
     },
-    addQuestion: (conceptId) => {
-      const concept = useEntities.getState().concepts.get(conceptId);
-      if (concept) {
-        openNewQuestionFor(concept, elementOf(conceptId), (id) =>
-          peek.open({ type: 'question', id }),
-        );
-      }
-    },
+    addQuestion: (conceptId) =>
+      openNewQuestionFor(conceptId, elementOf(conceptId), (id) =>
+        peek.open({ type: 'question', id }),
+      ),
     rename: setRenamingId,
     connect: (conceptId) =>
       openConnectionPicker(elementOf(conceptId), {

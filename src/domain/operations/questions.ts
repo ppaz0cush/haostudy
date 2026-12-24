@@ -1,4 +1,4 @@
-import type { Confidence, Id, Question } from '../entities';
+import type { Confidence, Id, Question, QuestionReview } from '../entities';
 import { createId, nowIso } from '../ids';
 import type { Tx } from '../transaction';
 
@@ -64,4 +64,17 @@ export function recordReview(tx: Tx, id: Id, confidence: Confidence): void {
     lastReviewedAt: now,
     reviewCount: question.reviewCount + 1,
   });
+}
+
+/** Changes the rating of the latest review, for example after pressing the wrong key. */
+export function correctReview(tx: Tx, id: Id, confidence: Confidence): void {
+  let latest: QuestionReview | undefined;
+  for (const review of tx.list('questionReviews')) {
+    if (review.questionId === id && (!latest || review.reviewedAt > latest.reviewedAt)) {
+      latest = review;
+    }
+  }
+  if (!latest) return;
+  tx.update('questionReviews', latest.id, { confidence });
+  tx.update('questions', id, { confidence });
 }

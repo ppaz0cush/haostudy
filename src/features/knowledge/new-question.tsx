@@ -1,0 +1,67 @@
+import { transact, useEntities } from '@/data';
+import { createQuestion, type Id } from '@/domain';
+import { Input } from '@/shared/ui/Input';
+import type { PopupAnchor } from '@/shared/ui/menu-types';
+import { openPopover } from '@/shared/ui/overlays';
+
+interface NewQuestionOptions {
+  topicIds?: readonly Id[];
+  conceptIds?: readonly Id[];
+  /** Where to ask for the wording. Defaults to the top of the window. */
+  anchor?: PopupAnchor;
+  placeholder?: string;
+  /** Shows the created question. */
+  open: (id: Id) => void;
+}
+
+/**
+ * Quick capture of an interview question: wording, Enter, done. It is part of the knowledge
+ * feature because questions are created from concepts and boards as well.
+ */
+export function openNewQuestion({
+  topicIds = [],
+  conceptIds = [],
+  anchor = { x: window.innerWidth / 2 - 240, y: window.innerHeight * 0.16 },
+  placeholder = 'New interview question',
+  open,
+}: NewQuestionOptions): void {
+  openPopover(anchor, (close) => (
+    <form
+      className="w-120 p-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const title = String(new FormData(event.currentTarget).get('title')).trim();
+        if (!title) return;
+        const { topics } = useEntities.getState();
+        const question = transact({ label: 'Add question' }, (tx) =>
+          createQuestion(tx, {
+            title,
+            conceptIds,
+            topicIds: topicIds.filter((id) => topics.has(id)),
+          }),
+        );
+        close();
+        open(question.id);
+      }}
+    >
+      <Input name="title" aria-label="Question" autoFocus placeholder={placeholder} />
+    </form>
+  ));
+}
+
+/** Adds a question about a concept, in the concept's topics. */
+export function openNewQuestionFor(
+  conceptId: Id,
+  anchor: PopupAnchor,
+  open: (questionId: Id) => void,
+): void {
+  const concept = useEntities.getState().concepts.get(conceptId);
+  if (!concept) return;
+  openNewQuestion({
+    anchor,
+    open,
+    conceptIds: [conceptId],
+    topicIds: concept.topicIds,
+    placeholder: `Interview question about ${concept.title}`,
+  });
+}

@@ -6,7 +6,10 @@ interface Binding {
   inInputs: boolean;
 }
 
-/** The binding registered last wins, so an open dialog or panel overrides the page below it. */
+/**
+ * The binding registered last wins, so an open dialog or panel overrides the page below it.
+ * App-wide shortcuts are fallbacks: they never win over something more specific.
+ */
 const bindings: Binding[] = [];
 const SEQUENCE_TIMEOUT = 900;
 let pendingKey = '';
@@ -58,6 +61,12 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 }
 
+interface ShortcutOptions {
+  enabled?: boolean;
+  inInputs?: boolean;
+  isFallback?: boolean;
+}
+
 /**
  * Runs `handler` when the shortcut is pressed. Ignored while typing unless `inInputs` is set.
  * Pass keys from SHORTCUTS so that the help dialog stays complete.
@@ -65,7 +74,7 @@ function onKeyDown(event: KeyboardEvent): void {
 export function useShortcut(
   keys: string | readonly string[],
   handler: (event: KeyboardEvent) => void,
-  { enabled = true, inInputs = false }: { enabled?: boolean; inInputs?: boolean } = {},
+  { enabled = true, inInputs = false, isFallback = false }: ShortcutOptions = {},
 ): void {
   const onTrigger = useEffectEvent(handler);
   const joined = typeof keys === 'string' ? keys : keys.join('|');
@@ -77,10 +86,11 @@ export function useShortcut(
       inInputs,
     };
     if (bindings.length === 0) window.addEventListener('keydown', onKeyDown);
-    bindings.push(binding);
+    if (isFallback) bindings.unshift(binding);
+    else bindings.push(binding);
     return () => {
       bindings.splice(bindings.indexOf(binding), 1);
       if (bindings.length === 0) window.removeEventListener('keydown', onKeyDown);
     };
-  }, [joined, enabled, inInputs]);
+  }, [joined, enabled, inInputs, isFallback]);
 }

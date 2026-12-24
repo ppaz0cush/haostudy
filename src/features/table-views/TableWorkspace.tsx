@@ -1,0 +1,159 @@
+import { Plus, type LucideIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import type { Id } from '@/domain';
+import { setPeekList, usePeek, type PeekTarget } from '@/navigation';
+import { plural } from '@/shared/lib/format';
+import { Button } from '@/shared/ui/Button';
+import {
+  arrangeRows,
+  DataTable,
+  type DataTableColumn,
+  type TableGrouping,
+} from '@/shared/ui/data-table';
+import { EmptyState } from '@/shared/ui/feedback';
+import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
+import { SelectionBar } from '@/shared/ui/SelectionBar';
+import type { TableView } from './use-table-view';
+import { ViewOptions } from './ViewOptions';
+import { ViewTabs } from './ViewTabs';
+
+interface TableWorkspaceProps<T extends { id: Id }, F> {
+  /** What a row is, which is also what the side panel opens. */
+  noun: PeekTarget['type'];
+  icon: LucideIcon;
+  view: TableView<F>;
+  rows: readonly T[];
+  columns: readonly DataTableColumn<T>[];
+  groupings: readonly TableGrouping<T>[];
+  filters: ReactNode;
+  /** Replaces the filters while rows are selected. */
+  renderBulkActions: (ids: readonly Id[]) => ReactNode;
+  getMenu: (rows: readonly T[], anchor: PopupAnchor) => MenuEntry[];
+  /** Single keys that act on the active row, for example `{ p: choosePriority }`. */
+  rowKeys: Record<string, (row: T, cell: (columnId: string) => HTMLElement) => void>;
+  onCreate: () => void;
+  /** More buttons next to "New". `orderedIds` are the visible rows from top to bottom. */
+  renderActions?: (orderedIds: readonly Id[]) => ReactNode;
+  /** The table is part of another page: saved views are left out. */
+  embedded?: boolean;
+}
+
+const NONE: ReadonlySet<string> = new Set();
+const capitalize = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+
+/**
+ * A complete table page: saved views, filters, bulk actions, grouping and the side panel.
+ * Features supply their columns, filters and actions.
+ */
+export function TableWorkspace<T extends { id: Id }, F>({
+  noun,
+  icon,
+  view,
+  rows,
+  columns,
+  groupings,
+  filters,
+  renderBulkActions,
+  getMenu,
+  rowKeys,
+  onCreate,
+  renderActions,
+  embedded,
+}: TableWorkspaceProps<T, F>) {
+  const { target, open } = usePeek();
+  const [selection, setSelection] = useState(NONE);
+  const [collapsed, setCollapsed] = useState(NONE);
+  const { layout, setLayout, isFiltered, clearFilter } = view;
+  const arranged = arrangeRows(rows, columns, layout, groupings, collapsed);
+  const selected = rows.filter((row) => selection.has(row.id)).map((row) => row.id);
+
+  /** Lets the side panel step through the rows in their visible order. */
+  const rememberOrder = () => setPeekList(noun, arranged.orderedIds);
+
+  const createButton = (
+    <Button size="sm" variant="primary" icon={Plus} onClick={onCreate}>
+      New {noun}
+    </Button>
+  );
+  const toolbar = (
+    <>
+      <span className="text-xs text-fg-faint">{plural(rows.length, noun)}</span>
+      <ViewOptions
+        columns={columns}
+        groupings={groupings}
+        layout={view.liveLayout}
+        onLayoutChange={setLayout}
+      />
+      {renderActions?.(arranged.orderedIds)}
+      {createButton}
+    </>
+  );
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {!embedded && (
+        <ViewTabs view={view} allLabel={`All ${plural(2, noun).slice(2)}`} actions={toolbar} />
+      )}
+      {selected.length > 0 ? (
+        <SelectionBar label={plural(selected.length, noun)} onClear={() => setSelection(NONE)}>
+          {renderBulkActions(selected)}
+        </SelectionBar>
+      ) : (
+        <div className="flex shrink-0 items-start gap-3 px-3 py-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            {filters}
+            {isFiltered && (
+              <Button size="sm" variant="ghost" onClick={clearFilter}>
+                Clear filters
+              </Button>
+            )}
+          </div>
+          {embedded && <div className="flex h-7 items-center gap-1.5">{toolbar}</div>}
+        </div>
+      )}
+      {/* Links in cells open the panel themselves, so note the order before they do. */}
+      <div className="contents" onClickCapture={rememberOrder}>
+        <DataTable<T>
+          label={`${capitalize(noun)}s`}
+          rows={arranged}
+          columns={columns}
+          layout={layout}
+          onLayoutChange={setLayout}
+          openId={target?.type === noun ? target.id : null}
+          onOpen={(row) => {
+            rememberOrder();
+            open({ type: noun, id: row.id });
+          }}
+          selection={selection}
+          onSelectionChange={setSelection}
+          onToggleGroup={(key) =>
+            setCollapsed((current) => {
+              const next = new Set(current);
+              if (!next.delete(key)) next.add(key);
+              return next;
+            })
+          }
+          getMenu={getMenu}
+          onRowKey={(event, row, cell) => {
+            if (event.ctrlKey || event.metaKey || event.altKey) return;
+            const action = rowKeys[event.key];
+            if (!action) return;
+            event.preventDefault();
+            action(row, cell);
+          }}
+          scrollKey={view.name}
+          empty={
+            <EmptyState
+              icon={icon}
+              title={isFiltered ? `No ${noun} matches these filters` : `No ${noun}s yet`}
+              action={
+                isFiltered ? <Button onClick={clearFilter}>Clear filters</Button> : createButton
+              }
+              className="py-20"
+            />
+          }
+        />
+      </div>
+    </div>
+  );
+}

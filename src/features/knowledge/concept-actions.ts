@@ -121,7 +121,8 @@ const priorityEntries = (ids: readonly Id[], current?: Concept['priority']): Men
   }));
 
 interface ConceptMenuOptions {
-  open: (id: Id) => void;
+  /** Left out where the concept is open already. */
+  open?: (id: Id) => void;
   navigate: (path: string) => void;
   /** Where popovers opened from the menu are attached. */
   anchor: PopupAnchor;
@@ -142,7 +143,16 @@ export function conceptMenu(
   return [
     ...(single
       ? ([
-          { label: 'Open', icon: PanelRight, shortcut: 'enter', onSelect: () => open(first.id) },
+          ...(open
+            ? [
+                {
+                  label: 'Open',
+                  icon: PanelRight,
+                  shortcut: 'enter',
+                  onSelect: () => open(first.id),
+                },
+              ]
+            : []),
           {
             label: 'Open in new tab',
             icon: ExternalLink,

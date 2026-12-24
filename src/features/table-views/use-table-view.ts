@@ -8,6 +8,7 @@ import {
   type SavedView,
   type TableLayout,
 } from '@/domain';
+import { live, type Live } from '@/shared/lib/live';
 import { createPersistedStore } from '@/shared/lib/persisted-store';
 import { DEFAULT_TABLE_LAYOUT } from '@/shared/ui/data-table';
 import { toast } from '@/shared/ui/toast';
@@ -21,22 +22,25 @@ interface WorkingView<F> {
 
 /**
  * What the user currently sees in a table. It is kept across navigation and restarts, and is
- * independent of the saved view it started from until the user updates that view.
+ * independent of the saved view it started from until the user updates that view. Pass a `name`
+ * when the same kind of rows is shown in a second place with its own filters.
  */
 export function createTableViewStore<V extends SavedView>(
   scope: V['scope'],
   filter: V['filter'],
   layout: Partial<TableLayout> = {},
+  name: string = scope,
 ) {
   const initial: WorkingView<V['filter']> = {
     viewId: null,
     filter,
     layout: { ...DEFAULT_TABLE_LAYOUT, ...layout },
   };
-  return { scope, initial, store: createPersistedStore(`table-${scope}`, initial) };
+  return { name, scope, initial, store: createPersistedStore(`table-${name}`, initial) };
 }
 
 type TableViewStore<F> = {
+  name: string;
   scope: SavedView['scope'];
   initial: WorkingView<F>;
   store: ReturnType<typeof createPersistedStore<WorkingView<F>>>;
@@ -45,6 +49,7 @@ type TableViewStore<F> = {
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function useTableView<F extends { archived: boolean }>({
+  name,
   scope,
   initial,
   store,
@@ -62,8 +67,13 @@ export function useTableView<F extends { archived: boolean }>({
   const nameOf = (id: Id) => views.find((view) => view.id === id)?.name ?? '';
 
   return {
+    name,
     filter,
     layout,
+    /** For popovers, which stay open while the values change. */
+    liveFilter: <K extends keyof F>(key: K) =>
+      live(store, (state) => state.filter[key] ?? initial.filter[key]),
+    liveLayout: live(store, (state) => state.layout),
     setFilter: (patch: Partial<F>) => store.setState({ filter: { ...filter, ...patch } }),
     setLayout: (patch: Partial<TableLayout>) =>
       store.setState((state) => ({ layout: { ...state.layout, ...patch } })),
@@ -78,9 +88,9 @@ export function useTableView<F extends { archived: boolean }>({
       const view = views.find((candidate) => candidate.id === id) ?? initial;
       store.setState({ viewId: id, filter: view.filter, layout: view.layout });
     },
-    saveAs: (name: string) => {
-      const view = transact({ label: `Save view “${name}”` }, (tx) =>
-        createSavedView(tx, { scope, name, filter, layout } as unknown as Parameters<
+    saveAs: (viewName: string) => {
+      const view = transact({ label: `Save view “${viewName}”` }, (tx) =>
+        createSavedView(tx, { scope, name: viewName, filter, layout } as unknown as Parameters<
           typeof createSavedView
         >[1]),
       );
@@ -96,20 +106,21 @@ export function useTableView<F extends { archived: boolean }>({
         action: { label: 'Undo', onClick: undoHandle() },
       });
     },
-    renameView: (id: Id, name: string) =>
-      transact({ label: 'Rename view' }, (tx) => updateSavedView(tx, id, { name })),
+    renameView: (id: Id, viewName: string) =>
+      transact({ label: 'Rename view' }, (tx) => updateSavedView(tx, id, { name: viewName })),
     deleteView: (id: Id) => {
-      const name = nameOf(id);
+      const title = `Deleted view “${nameOf(id)}”`;
       transact({ label: 'Delete view' }, (tx) => deleteSavedView(tx, id));
-      toast({ title: `Deleted view “${name}”`, action: { label: 'Undo', onClick: undoHandle() } });
+      toast({ title, action: { label: 'Undo', onClick: undoHandle() } });
     },
   };
 }
 
 export type TableView<F> = Omit<
   ReturnType<typeof useTableView<{ archived: boolean }>>,
-  'filter' | 'setFilter'
+  'filter' | 'setFilter' | 'liveFilter'
 > & {
   filter: F;
   setFilter: (patch: Partial<F>) => void;
+  liveFilter: <K extends keyof F>(key: K) => Live<F[K]>;
 };

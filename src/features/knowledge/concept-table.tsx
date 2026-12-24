@@ -20,9 +20,21 @@ export const conceptTableView = createTableViewStore<ConceptView>(
   'concepts',
   EMPTY_CONCEPT_FILTER,
   {
-    sorting: [{ id: 'updated', desc: true }],
+    // Not by modification date: rows would jump away while their properties are edited.
+    sorting: [{ id: 'title', desc: false }],
     hiddenColumns: ['description', 'created'],
   },
+);
+
+/** The concepts of one topic, on its page. */
+export const topicConceptTableView = createTableViewStore<ConceptView>(
+  'concepts',
+  EMPTY_CONCEPT_FILTER,
+  {
+    sorting: [{ id: 'title', desc: false }],
+    hiddenColumns: ['topics', 'created', 'updated'],
+  },
+  'topic-concepts',
 );
 
 const count = (value: number) => (value > 0 ? value : <span className="text-fg-faint">–</span>);

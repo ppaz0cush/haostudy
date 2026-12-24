@@ -1,33 +1,26 @@
-import { Archive, CircleDashed, FileText, Flag, Tags, Unplug } from 'lucide-react';
+import { Archive, CircleDashed, FileText, Flag, Unplug } from 'lucide-react';
 import { useRef } from 'react';
-import { useEntities } from '@/data';
 import type { ConceptFilter } from '@/domain';
-
-import { openTopicPicker } from '@/features/topics';
-import { live } from '@/shared/lib/live';
+import type { TableView } from '@/features/table-views';
+import { TopicFilter } from '@/features/topics';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
-import { Button } from '@/shared/ui/Button';
 import { FilterButton, openChoiceFilter } from '@/shared/ui/FilterButton';
 import { SearchInput } from '@/shared/ui/Input';
-import { choiceOf, PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
-import { conceptTableView } from './concept-table';
+import { choiceLabels, PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
 
 interface ConceptFiltersProps {
-  filter: ConceptFilter;
-  setFilter: (patch: Partial<ConceptFilter>) => void;
-  isFiltered: boolean;
-  onClear: () => void;
+  view: Pick<TableView<ConceptFilter>, 'filter' | 'setFilter' | 'liveFilter'>;
+  /** False when the table shows a single topic anyway. */
+  withTopic: boolean;
 }
 
-const { store } = conceptTableView;
-
-export function ConceptFilters({ filter, setFilter, isFiltered, onClear }: ConceptFiltersProps) {
-  const topics = useEntities((state) => state.topics);
+export function ConceptFilters({ view, withTopic }: ConceptFiltersProps) {
+  const { filter, setFilter, liveFilter } = view;
   const search = useRef<HTMLInputElement>(null);
   useShortcut(SHORTCUTS.tableFilter.keys, () => search.current?.select());
 
   return (
-    <div className="@container flex shrink-0 items-center gap-1.5 px-3 py-2">
+    <>
       <SearchInput
         ref={search}
         value={filter.text}
@@ -36,30 +29,19 @@ export function ConceptFilters({ filter, setFilter, isFiltered, onClear }: Conce
         aria-label="Filter concepts"
         className="w-64 min-w-32"
       />
-      <FilterButton
-        icon={Tags}
-        label="Topic"
-        summary={filter.topicIds.map((id) => topics.get(id)?.name ?? 'Deleted topic').join(', ')}
-        onOpen={(anchor) =>
-          openTopicPicker(
-            anchor,
-            live(store, (state) => state.filter.topicIds),
-            (topicIds) => setFilter({ topicIds }),
-            { canCreate: false },
-          )
-        }
-        onClear={() => setFilter({ topicIds: [] })}
-      />
+      {withTopic && (
+        <TopicFilter
+          value={liveFilter('topicIds')}
+          onChange={(topicIds) => setFilter({ topicIds })}
+        />
+      )}
       <FilterButton
         icon={CircleDashed}
         label="Status"
-        summary={filter.statuses.map((value) => choiceOf(STATUS_CHOICES, value).label).join(', ')}
+        summary={choiceLabels(STATUS_CHOICES, filter.statuses)}
         onOpen={(anchor) =>
-          openChoiceFilter(
-            anchor,
-            STATUS_CHOICES,
-            live(store, (state) => state.filter.statuses),
-            (statuses) => setFilter({ statuses }),
+          openChoiceFilter(anchor, STATUS_CHOICES, liveFilter('statuses'), (statuses) =>
+            setFilter({ statuses }),
           )
         }
         onClear={() => setFilter({ statuses: [] })}
@@ -67,15 +49,10 @@ export function ConceptFilters({ filter, setFilter, isFiltered, onClear }: Conce
       <FilterButton
         icon={Flag}
         label="Priority"
-        summary={filter.priorities
-          .map((value) => choiceOf(PRIORITY_CHOICES, value).label)
-          .join(', ')}
+        summary={choiceLabels(PRIORITY_CHOICES, filter.priorities)}
         onOpen={(anchor) =>
-          openChoiceFilter(
-            anchor,
-            PRIORITY_CHOICES,
-            live(store, (state) => state.filter.priorities),
-            (priorities) => setFilter({ priorities }),
+          openChoiceFilter(anchor, PRIORITY_CHOICES, liveFilter('priorities'), (priorities) =>
+            setFilter({ priorities }),
           )
         }
         onClear={() => setFilter({ priorities: [] })}
@@ -107,11 +84,6 @@ export function ConceptFilters({ filter, setFilter, isFiltered, onClear }: Conce
         onOpen={() => setFilter({ archived: !filter.archived })}
         onClear={() => setFilter({ archived: false })}
       />
-      {isFiltered && (
-        <Button size="sm" variant="ghost" onClick={onClear}>
-          Clear filters
-        </Button>
-      )}
-    </div>
+    </>
   );
 }

@@ -1,0 +1,63 @@
+import { Plus, X } from 'lucide-react';
+import { useEntities } from '@/data';
+import type { Question } from '@/domain';
+import { StatusBadge } from '@/features/knowledge';
+import { PeekLink, setPeekList } from '@/navigation';
+import { Button, IconButton } from '@/shared/ui/Button';
+import { questionActions } from './question-actions';
+
+/** The concepts a question is about, for looking up what was missing in the answer. */
+export function RelatedKnowledge({ question }: { question: Question }) {
+  const concepts = useEntities((state) => state.concepts);
+  const related = question.conceptIds.flatMap((id) => concepts.get(id) ?? []);
+  return (
+    <div>
+      {related.length > 0 && (
+        <ul className="mb-1">
+          {related.map((concept) => (
+            <li
+              key={concept.id}
+              className="group -mx-1.5 flex items-start gap-2 rounded-md px-1.5 py-1 hover:bg-hover"
+            >
+              <div className="min-w-0 flex-1">
+                <PeekLink
+                  item={{ type: 'concept', id: concept.id }}
+                  onClick={() => setPeekList('concept', question.conceptIds)}
+                  className="font-medium"
+                >
+                  {concept.title}
+                </PeekLink>
+                {concept.description && (
+                  <p className="line-clamp-2 text-xs text-fg-muted">{concept.description}</p>
+                )}
+              </div>
+              <StatusBadge status={concept.status} />
+              <IconButton
+                icon={X}
+                size="sm"
+                label={`Unlink ${concept.title}`}
+                onClick={() =>
+                  questionActions.update(
+                    [question.id],
+                    { conceptIds: question.conceptIds.filter((id) => id !== concept.id) },
+                    'Unlink knowledge',
+                  )
+                }
+                className="-mt-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button
+        size="sm"
+        variant="ghost"
+        icon={Plus}
+        className="-ml-1.5"
+        onClick={(event) => questionActions.chooseConcepts(event.currentTarget, [question.id])}
+      >
+        {related.length > 0 ? 'Edit related knowledge' : 'Link knowledge'}
+      </Button>
+    </div>
+  );
+}

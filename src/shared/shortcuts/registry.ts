@@ -11,6 +11,8 @@ export const SHORTCUTS = {
   help: { keys: 'shift+?', label: 'Keyboard shortcuts', group: 'General' },
   newConcept: { keys: 'c', label: 'New concept', group: 'General' },
   newQuestion: { keys: 'q', label: 'New question', group: 'General' },
+  undo: { keys: 'mod+z', label: 'Undo', group: 'General' },
+  redo: { keys: 'mod+shift+z', label: 'Redo', group: 'General' },
   toggleSidebar: { keys: 'mod+\\', label: 'Toggle sidebar', group: 'General' },
   closePanel: { keys: 'escape', label: 'Close panel or selection', group: 'General' },
   previousItem: { keys: 'alt+arrowup', label: 'Previous item in panel', group: 'General' },
@@ -31,8 +33,6 @@ export const SHORTCUTS = {
   tablePriority: { keys: 'p', label: 'Set priority', group: 'Tables' },
   tableTopics: { keys: 't', label: 'Set topics', group: 'Tables' },
 
-  undo: { keys: 'mod+z', label: 'Undo', group: 'Boards' },
-  redo: { keys: 'mod+shift+z', label: 'Redo', group: 'Boards' },
   boardAdd: { keys: 'n', label: 'Add concept', group: 'Boards' },
   boardFind: { keys: 'mod+f', label: 'Find on board', group: 'Boards' },
   boardFit: { keys: 'shift+1', label: 'Fit to screen', group: 'Boards' },

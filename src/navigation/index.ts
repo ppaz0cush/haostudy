@@ -6,6 +6,7 @@ export {
   type PeekTarget,
   type PeekType,
 } from './peek';
+export { BackButton } from './BackButton';
 export { PeekLink } from './PeekLink';
 export {
   routes,

@@ -1,0 +1,96 @@
+import { Eye, EyeOff } from 'lucide-react';
+import { useState } from 'react';
+import { transact, undoHandle } from '@/data';
+import { confidenceLabel, updateQuestions, type Confidence, type Question } from '@/domain';
+import { EditableDocument } from '@/features/documents';
+import { formatShortcut, SHORTCUTS, useShortcut } from '@/shared/shortcuts';
+import { Button } from '@/shared/ui/Button';
+import { Kbd } from '@/shared/ui/Kbd';
+import { toast } from '@/shared/ui/toast';
+import { questionActions } from './question-actions';
+import { RecallRating } from './RecallRating';
+
+const TOUCH_INTERVAL = 60_000;
+
+/** The stored answer, edited in place. It comes into existence with the first thing written. */
+export function AnswerEditor({ question }: { question: Question }) {
+  return (
+    <EditableDocument
+      key={question.id}
+      documentId={question.answerDocumentId}
+      onCreate={(answerDocumentId) =>
+        transact({ label: 'Write answer', undoable: false }, (tx) =>
+          updateQuestions(tx, [question.id], { answerDocumentId }),
+        )
+      }
+      onEdited={() => {
+        if (Date.now() - Date.parse(question.updatedAt) < TOUCH_INTERVAL) return;
+        transact({ label: 'Edit answer', undoable: false }, (tx) =>
+          updateQuestions(tx, [question.id], {}),
+        );
+      }}
+      placeholder="Write the answer you want to give in an interview"
+    />
+  );
+}
+
+/**
+ * Keeps the answer hidden until it is asked for, then lets the reader rate their recall.
+ * Give it a `key` with the question's id: every question starts hidden again.
+ */
+export function AnswerSection({ question }: { question: Question }) {
+  // Without an answer there is nothing to hide, only something to write.
+  const [revealed, setRevealed] = useState(question.answerDocumentId === null);
+  const [rating, setRating] = useState<Confidence | null>(null);
+  useShortcut(SHORTCUTS.reveal.keys, () => setRevealed(true), { enabled: !revealed });
+
+  const rate = (confidence: Confidence) => {
+    questionActions.rate(question.id, confidence, rating !== null);
+    setRating(confidence);
+    const undo = undoHandle();
+    toast({
+      title: `Recall rated “${confidenceLabel(confidence)}”`,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          undo();
+          setRating(rating);
+        },
+      },
+    });
+  };
+
+  if (!revealed) {
+    return (
+      <button
+        type="button"
+        onClick={() => setRevealed(true)}
+        className="flex h-28 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong text-fg-muted hover:border-accent hover:bg-hover hover:text-fg"
+      >
+        <span className="flex items-center gap-2 font-medium">
+          <Eye size={15} aria-hidden />
+          Reveal answer
+          <Kbd>{formatShortcut(SHORTCUTS.reveal.keys)}</Kbd>
+        </span>
+        <span className="text-xs text-fg-faint">Answer it yourself first</span>
+      </button>
+    );
+  }
+  return (
+    <div>
+      <div className="mb-1 flex h-6 items-center justify-between">
+        <h3 className="font-semibold">Answer</h3>
+        {question.answerDocumentId && (
+          <Button size="sm" variant="ghost" icon={EyeOff} onClick={() => setRevealed(false)}>
+            Hide
+          </Button>
+        )}
+      </div>
+      <AnswerEditor question={question} />
+      <div className="mt-5">
+        <p className="mb-1.5 text-fg-muted">How well did you recall it?</p>
+        <RecallRating value={rating} onRate={rate} />
+      </div>
+    </div>
+  );
+}

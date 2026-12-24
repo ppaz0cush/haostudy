@@ -18,5 +18,12 @@ export const PRIORITY_CHOICES: readonly Choice<Priority>[] = [
 export const choiceOf = <T>(choices: readonly Choice<T>[], value: T): Choice<T> =>
   choices.find((choice) => choice.value === value) ?? choices[0]!;
 
+/** The chosen values in words, e.g. for a filter button. */
+export const choiceLabels = <T>(choices: readonly Choice<T>[], values: readonly T[]): string =>
+  choices
+    .filter(({ value }) => values.includes(value))
+    .map(({ label }) => label)
+    .join(', ');
+
 export const choiceRank = <T>(choices: readonly Choice<T>[], value: T): number =>
   choices.findIndex((choice) => choice.value === value);

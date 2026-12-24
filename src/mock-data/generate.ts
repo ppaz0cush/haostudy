@@ -88,7 +88,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
       return {
         id: conceptId(key),
         title,
-        description: content?.description ?? '',
+        description: plain(content?.description ?? ''),
         topicIds: [topic, ...extraTopics].map(topicId),
         status: content?.status ?? 'not-started',
         priority: content?.priority ?? 'medium',
@@ -121,7 +121,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
       questionReviews.push(...reviews);
       questions.push({
         id,
-        title: source.q,
+        title: plain(source.q),
         answerDocumentId: source.answer
           ? addDocument(`doc_answer-${key}`, source.answer, dates)
           : null,
@@ -300,4 +300,9 @@ function createSavedViews(createdAt: string): SavedView[] {
       ...dates,
     },
   ];
+}
+
+/** Titles and descriptions are plain text; only documents can show inline code. */
+function plain(text: string): string {
+  return text.replaceAll('`', '');
 }

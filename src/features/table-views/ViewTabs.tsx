@@ -8,7 +8,7 @@ import type { TableView } from './use-table-view';
 
 interface ViewTabsProps {
   view: Pick<
-    TableView<unknown>,
+    TableView<object>,
     | 'views'
     | 'activeViewId'
     | 'isModified'

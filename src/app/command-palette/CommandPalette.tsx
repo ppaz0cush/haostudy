@@ -19,7 +19,7 @@ import { useDeferredValue, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { selectTopics, useEntities } from '@/data';
 import { rankByText, type ColorName } from '@/domain';
-import { openNewConcept } from '@/features/knowledge';
+import { openNewConcept, openNewQuestion } from '@/features/knowledge';
 import { peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { useCommandRegistry, type Command } from '@/shared/lib/commands';
@@ -240,6 +240,13 @@ function useGeneralCommands(): Command[] {
       icon: Plus,
       shortcut: SHORTCUTS.newConcept.keys,
       run: () => openNewConcept({ open: (id) => open({ type: 'concept', id }) }),
+    },
+    {
+      id: 'new-question',
+      label: 'New question',
+      icon: Plus,
+      shortcut: SHORTCUTS.newQuestion.keys,
+      run: () => openNewQuestion({ open: (id) => open({ type: 'question', id }) }),
     },
     {
       id: 'go-knowledge',

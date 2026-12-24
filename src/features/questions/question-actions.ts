@@ -1,0 +1,272 @@
+import {
+  Archive,
+  ArchiveRestore,
+  Copy,
+  ExternalLink,
+  Flag,
+  Gauge,
+  Lightbulb,
+  PanelRight,
+  Pencil,
+  SignalHigh,
+  Tags,
+  Trash2,
+} from 'lucide-react';
+import { transact, undoHandle, useEntities } from '@/data';
+import {
+  correctReview,
+  deleteQuestions,
+  recordReview,
+  setQuestionsArchived,
+  updateQuestions,
+  type Confidence,
+  type Id,
+  type Question,
+  type QuestionPatch,
+} from '@/domain';
+import { openConceptPicker, PRIORITY_CHOICES } from '@/features/knowledge';
+import { openTopicPicker } from '@/features/topics';
+import { routes } from '@/navigation';
+import { plural } from '@/shared/lib/format';
+import { live, type Live } from '@/shared/lib/live';
+import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
+import { openMenu } from '@/shared/ui/overlays';
+import type { Choice } from '@/shared/ui/Property';
+import { toast } from '@/shared/ui/toast';
+import { DIFFICULTY_CHOICES, RATING_CHOICES } from './labels';
+
+const NONE: readonly Id[] = [];
+const UNDO = 'Undo';
+
+/** All changes to questions made from the interface, with their wording and undo. */
+export const questionActions = {
+  update(ids: readonly Id[], patch: QuestionPatch, label: string): void {
+    transact({ label }, (tx) => updateQuestions(tx, ids, patch));
+    if (ids.length > 1) {
+      toast({
+        title: `${label} for ${plural(ids.length, 'question')}`,
+        action: { label: UNDO, onClick: undoHandle() },
+      });
+    }
+  },
+
+  setArchived(ids: readonly Id[], archived: boolean): void {
+    transact({ label: archived ? 'Archive' : 'Restore' }, (tx) =>
+      setQuestionsArchived(tx, ids, archived),
+    );
+    toast({
+      title: `${archived ? 'Archived' : 'Restored'} ${plural(ids.length, 'question')}`,
+      action: { label: UNDO, onClick: undoHandle() },
+    });
+  },
+
+  remove(ids: readonly Id[]): void {
+    transact({ label: 'Delete question' }, (tx) => deleteQuestions(tx, ids));
+    toast({
+      title: `Deleted ${plural(ids.length, 'question')}`,
+      description: 'The related knowledge was kept.',
+      action: { label: UNDO, onClick: undoHandle() },
+    });
+  },
+
+  /** Records how well the answer was recalled. Rating again right away corrects that review. */
+  rate(id: Id, confidence: Confidence, isCorrection: boolean): void {
+    transact({ label: 'Rate recall' }, (tx) =>
+      isCorrection ? correctReview(tx, id, confidence) : recordReview(tx, id, confidence),
+    );
+  },
+
+  choosePriority: (anchor: PopupAnchor, ids: readonly Id[], current?: Question['priority']): void =>
+    openMenu(anchor, priorityEntries(ids, current)),
+
+  chooseDifficulty: (
+    anchor: PopupAnchor,
+    ids: readonly Id[],
+    current?: Question['difficulty'],
+  ): void => openMenu(anchor, difficultyEntries(ids, current)),
+
+  chooseConfidence: (
+    anchor: PopupAnchor,
+    ids: readonly Id[],
+    current?: Question['confidence'],
+  ): void => openMenu(anchor, confidenceEntries(ids, current)),
+
+  chooseTopics: (anchor: PopupAnchor, ids: readonly Id[]): void =>
+    chooseLinks('topicIds', anchor, ids),
+
+  chooseConcepts: (anchor: PopupAnchor, ids: readonly Id[]): void =>
+    chooseLinks('conceptIds', anchor, ids),
+};
+
+const LINKS = {
+  topicIds: { one: 'Set topics', many: 'Add topic' },
+  conceptIds: { one: 'Set related knowledge', many: 'Add related knowledge' },
+} as const;
+
+/** Edits the links of one question. With several questions, the chosen links are added to all. */
+function chooseLinks(key: keyof typeof LINKS, anchor: PopupAnchor, ids: readonly Id[]): void {
+  const { one, many } = LINKS[key];
+  const [id] = ids;
+  const open = (value: Live<readonly Id[]>, onChange: (next: Id[]) => void) => {
+    if (key === 'topicIds') return openTopicPicker(anchor, value, onChange);
+    // Knowledge that is created on the way belongs to the topics of the question.
+    const { topicIds } = useEntities.getState().questions.get(id ?? '') ?? {};
+    openConceptPicker(anchor, value, onChange, { topicIds });
+  };
+  if (ids.length === 1 && id) {
+    open(
+      live(useEntities, (state) => state.questions.get(id)?.[key] ?? NONE),
+      (next) => questionActions.update([id], { [key]: next }, one),
+    );
+    return;
+  }
+  open({ get: () => NONE, subscribe: () => () => {} }, (added) => {
+    transact({ label: many }, (tx) => {
+      for (const questionId of ids) {
+        const current = tx.get('questions', questionId)?.[key] ?? NONE;
+        updateQuestions(tx, [questionId], { [key]: [...new Set([...current, ...added])] });
+      }
+    });
+    toast({
+      title: `${many} for ${plural(ids.length, 'question')}`,
+      action: { label: UNDO, onClick: undoHandle() },
+    });
+  });
+}
+
+const entries = <T>(
+  choices: readonly Choice<T>[],
+  current: T | undefined,
+  onSelect: (value: T) => void,
+): MenuEntry[] =>
+  choices.map(({ value, label, tone }) => ({
+    label,
+    tone,
+    checked: value === current,
+    onSelect: () => onSelect(value),
+  }));
+
+const priorityEntries = (ids: readonly Id[], current?: Question['priority']) =>
+  entries(PRIORITY_CHOICES, current, (priority) =>
+    questionActions.update(ids, { priority }, 'Set priority'),
+  );
+
+const difficultyEntries = (ids: readonly Id[], current?: Question['difficulty']) =>
+  entries(DIFFICULTY_CHOICES, current, (difficulty) =>
+    questionActions.update(ids, { difficulty }, 'Set difficulty'),
+  );
+
+/** Sets the value by hand. Rating a recall after revealing the answer is a review instead. */
+const confidenceEntries = (ids: readonly Id[], current?: Question['confidence']) =>
+  entries(RATING_CHOICES, current === undefined ? undefined : (current ?? 0), (value) =>
+    questionActions.update(
+      ids,
+      { confidence: value === 0 ? null : (value satisfies Confidence) },
+      'Set confidence',
+    ),
+  );
+
+interface QuestionMenuOptions {
+  /** Left out where the question is open already. */
+  open?: (id: Id) => void;
+  anchor: PopupAnchor;
+  rename?: (id: Id) => void;
+}
+
+/** Context menu for one or several questions. */
+export function questionMenu(
+  questions: readonly Question[],
+  { open, anchor, rename }: QuestionMenuOptions,
+): MenuEntry[] {
+  const [first] = questions;
+  if (!first) return [];
+  const ids = questions.map((question) => question.id);
+  const single = questions.length === 1;
+  const archived = questions.every((question) => question.archivedAt !== null);
+  return [
+    ...(single
+      ? ([
+          ...(open
+            ? [
+                {
+                  label: 'Open',
+                  icon: PanelRight,
+                  shortcut: 'enter',
+                  onSelect: () => open(first.id),
+                },
+              ]
+            : []),
+          {
+            label: 'Open in new tab',
+            icon: ExternalLink,
+            onSelect: () => window.open(routes.question(first.id), '_blank'),
+          },
+          ...(rename
+            ? [
+                {
+                  label: 'Edit wording',
+                  icon: Pencil,
+                  shortcut: 'f2',
+                  onSelect: () => rename(first.id),
+                },
+              ]
+            : []),
+          {
+            label: 'Copy link',
+            icon: Copy,
+            onSelect: () =>
+              void navigator.clipboard.writeText(
+                window.location.origin + routes.question(first.id),
+              ),
+          },
+          { type: 'separator' },
+        ] satisfies MenuEntry[])
+      : ([{ type: 'label', label: plural(questions.length, 'question') }] satisfies MenuEntry[])),
+    {
+      type: 'submenu',
+      label: 'Priority',
+      icon: Flag,
+      items: priorityEntries(ids, single ? first.priority : undefined),
+    },
+    {
+      type: 'submenu',
+      label: 'Difficulty',
+      icon: Gauge,
+      items: difficultyEntries(ids, single ? first.difficulty : undefined),
+    },
+    {
+      type: 'submenu',
+      label: 'Confidence',
+      icon: SignalHigh,
+      items: confidenceEntries(ids, single ? first.confidence : undefined),
+    },
+    {
+      label: single ? 'Topics…' : 'Add topics…',
+      icon: Tags,
+      onSelect: () => questionActions.chooseTopics(anchor, ids),
+    },
+    {
+      label: single ? 'Related knowledge…' : 'Add related knowledge…',
+      icon: Lightbulb,
+      onSelect: () => questionActions.chooseConcepts(anchor, ids),
+    },
+    { type: 'separator' },
+    archived
+      ? {
+          label: 'Restore',
+          icon: ArchiveRestore,
+          onSelect: () => questionActions.setArchived(ids, false),
+        }
+      : {
+          label: 'Archive',
+          icon: Archive,
+          onSelect: () => questionActions.setArchived(ids, true),
+        },
+    {
+      label: 'Delete',
+      icon: Trash2,
+      danger: true,
+      onSelect: () => questionActions.remove(ids),
+    },
+  ];
+}

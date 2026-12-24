@@ -1,0 +1,65 @@
+import { FileQuestion } from 'lucide-react';
+import { useQuestion } from '@/data';
+import type { Id, Question } from '@/domain';
+import { cn } from '@/shared/lib/cn';
+import { ArchivedBanner } from '@/shared/ui/ArchivedBanner';
+import { DetailSection } from '@/shared/ui/DetailPage';
+import { EmptyState } from '@/shared/ui/feedback';
+import { InlineEdit } from '@/shared/ui/InlineEdit';
+import { AnswerSection } from './AnswerSection';
+import { questionActions } from './question-actions';
+import { QuestionProperties } from './QuestionProperties';
+import { RelatedKnowledge } from './RelatedKnowledge';
+import { ReviewHistory } from './ReviewHistory';
+
+/** A question in the side panel. */
+export function QuestionPanel({ questionId }: { questionId: Id }) {
+  const question = useQuestion(questionId);
+  if (!question) return <MissingQuestion />;
+  return (
+    <div className="px-5 pb-16">
+      <QuestionHeading question={question} />
+      <div className="mt-2.5 mb-4">
+        <QuestionProperties question={question} />
+      </div>
+      <AnswerSection key={question.id} question={question} />
+      <DetailSection title="Related knowledge">
+        <RelatedKnowledge question={question} />
+      </DetailSection>
+      <DetailSection title="Reviews">
+        <ReviewHistory questionId={question.id} />
+      </DetailSection>
+    </div>
+  );
+}
+
+export function QuestionHeading({ question, large }: { question: Question; large?: boolean }) {
+  return (
+    <div>
+      {question.archivedAt && (
+        <ArchivedBanner
+          noun="question"
+          onRestore={() => questionActions.setArchived([question.id], false)}
+        />
+      )}
+      <InlineEdit
+        label="Question"
+        value={question.title}
+        multiline
+        required
+        onCommit={(title) => questionActions.update([question.id], { title }, 'Edit question')}
+        className={cn('leading-snug font-semibold', large ? 'text-2xl' : 'text-xl')}
+      />
+    </div>
+  );
+}
+
+export function MissingQuestion() {
+  return (
+    <EmptyState
+      icon={FileQuestion}
+      title="This question no longer exists"
+      description="It was deleted, or the link belongs to different data."
+    />
+  );
+}

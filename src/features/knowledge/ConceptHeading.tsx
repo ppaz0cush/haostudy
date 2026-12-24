@@ -1,7 +1,6 @@
-import { ArchiveRestore } from 'lucide-react';
 import type { Concept } from '@/domain';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/Button';
+import { ArchivedBanner } from '@/shared/ui/ArchivedBanner';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { conceptActions } from './concept-actions';
 
@@ -10,16 +9,10 @@ export function ConceptHeading({ concept, large }: { concept: Concept; large?: b
   return (
     <div>
       {concept.archivedAt && (
-        <div className="mb-2 flex items-center gap-2 rounded-md bg-hover px-2.5 py-1 text-fg-muted">
-          <span className="flex-1">This concept is archived.</span>
-          <Button
-            size="sm"
-            icon={ArchiveRestore}
-            onClick={() => conceptActions.setArchived([concept.id], false)}
-          >
-            Restore
-          </Button>
-        </div>
+        <ArchivedBanner
+          noun="concept"
+          onRestore={() => conceptActions.setArchived([concept.id], false)}
+        />
       )}
       <InlineEdit
         label="Title"

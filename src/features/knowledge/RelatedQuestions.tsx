@@ -1,45 +1,13 @@
 import { EyeOff, Plus } from 'lucide-react';
-import { selectQuestionsByConcept, transact, useEntities } from '@/data';
-import { confidenceLabel, createQuestion, type Concept, type Question } from '@/domain';
+import { selectQuestionsByConcept, useEntities } from '@/data';
+import { confidenceLabel, type Concept, type Question } from '@/domain';
 import { PeekLink, setPeekList, usePeek } from '@/navigation';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/feedback';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
-import { Input } from '@/shared/ui/Input';
-import { openPopover } from '@/shared/ui/overlays';
-import type { PopupAnchor } from '@/shared/ui/menu-types';
+import { openNewQuestionFor } from './new-question';
 
 const NONE: readonly Question[] = [];
-
-/** Asks for the wording and links the new question to the concept and its topics. */
-export function openNewQuestionFor(
-  concept: Concept,
-  anchor: PopupAnchor,
-  open: (questionId: string) => void,
-): void {
-  openPopover(anchor, (close) => (
-    <form
-      className="w-96 p-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const title = String(new FormData(event.currentTarget).get('title')).trim();
-        if (!title) return;
-        const question = transact({ label: 'Add question' }, (tx) =>
-          createQuestion(tx, { title, conceptIds: [concept.id], topicIds: concept.topicIds }),
-        );
-        close();
-        open(question.id);
-      }}
-    >
-      <Input
-        name="title"
-        aria-label="Question"
-        autoFocus
-        placeholder={`Interview question about ${concept.title}`}
-      />
-    </form>
-  ));
-}
 
 export function RelatedQuestions({ concept }: { concept: Concept }) {
   const questions = useEntities(selectQuestionsByConcept).get(concept.id) ?? NONE;
@@ -52,7 +20,9 @@ export function RelatedQuestions({ concept }: { concept: Concept }) {
         icon={Plus}
         className="mb-2"
         onClick={(event) =>
-          openNewQuestionFor(concept, event.currentTarget, (id) => open({ type: 'question', id }))
+          openNewQuestionFor(concept.id, event.currentTarget, (id) =>
+            open({ type: 'question', id }),
+          )
         }
       >
         Add question

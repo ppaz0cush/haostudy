@@ -1,1 +1,9 @@
-export { QuestionPanel } from './stub';
+export { AnswerEditor } from './AnswerSection';
+export { CONFIDENCE_CHOICES, RATING_CHOICES } from './labels';
+export { startPractice, usePracticeSession, type PracticeSession } from './practice-session';
+export { questionActions } from './question-actions';
+export { DifficultyBadge } from './question-table';
+export { QuestionPanel } from './QuestionPanel';
+export { QuestionTable } from './QuestionTable';
+export { RecallRating } from './RecallRating';
+export { RelatedKnowledge } from './RelatedKnowledge';
