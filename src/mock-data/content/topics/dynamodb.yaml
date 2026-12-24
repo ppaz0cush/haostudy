@@ -1,0 +1,601 @@
+fundamentals:
+  - dynamodb
+  - dynamodb-partition-key
+  - dynamodb-sort-key
+  - dynamodb-gsi
+  - dynamodb-read-consistency
+  - dynamodb-query-vs-scan
+concepts:
+  dynamodb:
+    description: Amazon DynamoDB is a managed key-value and document database that partitions items by key and scales with provisioned or on-demand capacity.
+    status: solid
+    priority: high
+    doc: |
+      DynamoDB stores items in tables and locates them through a partition key. The partition key is an access and capacity unit, not merely an identifier in a schema.
+
+      ```text
+      table: orders
+      primary key: (customer_id, order_id)
+      partition: customer_id
+      sort: order_id
+      ```
+
+      | Operation | Requirement |
+      | --- | --- |
+      | GetItem | full primary key |
+      | Query | partition key plus optional sort range |
+      | Scan | entire table or index |
+      | BatchGet | keys across partitions |
+
+      1. List access patterns before schema.
+      2. Choose a high-cardinality partition key.
+      3. Add indexes only for real query shapes.
+      4. Model hot partitions and item size.
+      5. Exercise limits and throttling.
+
+      - [ ] Keep item size under limits.
+      - [ ] Measure consumed capacity.
+      - [ ] Avoid a scan in request paths.
+      - [ ] Test retries and exponential backoff.
+
+      A DynamoDB table is not a SQL table with free joins or ad-hoc aggregation. Precompute the access shape or duplicate a normalized value into a denormalized item.
+  dynamodb-partition-key:
+    description: The partition key determines DynamoDB storage placement and contributes to key uniqueness and throughput distribution.
+    status: solid
+    priority: high
+    doc: |
+      ## Partition-key design
+
+      The partition key determines storage placement and is the required lookup key for a Query. It is also a traffic distribution mechanism: popular values concentrate work on physical partitions.
+
+      ```text
+      PK=tenant#42, SK=order#2026-12-24#001
+      PK=tenant#42, SK=order#2026-12-24#002
+      ```
+
+      A key with two orders for the same tenant is safe for uniqueness but may still be a hot partition if the tenant performs most writes.
+
+      1. Enumerate read and write access patterns.
+      2. Choose a high-cardinality key.
+      3. Add suffixes or write shards when a high-volume entity remains hot.
+      4. Aggregate shards only in application read code.
+
+      | Pattern | Risk |
+      | --- | --- |
+      | user ID | large tenant or celebrity user |
+      | date only | partition becomes a daily hot spot |
+      | fixed status | tiny key cardinality |
+      | random UUID | strong distribution, weak range locality |
+
+      - [ ] Measure consumed capacity by partition.
+      - [ ] Preserve sort-key query shape.
+      - [ ] Use adaptive capacity only as defense, not design.
+      - [ ] Test a hot key in a production-shaped load.
+
+      > The physical key is an architectural choice because it determines which records can be queried together and which write path can become a bottleneck.
+  dynamodb-sort-key:
+    description: The sort key orders items with the same partition key and enables range predicates and hierarchical composite keys.
+    status: solid
+    priority: high
+    doc: |
+      ## Sorted items within a partition
+
+      The sort key orders items that share a partition key. It can support a prefix hierarchy and range queries in one partition.
+
+      ```text
+      PK=ACCOUNT#42
+      SK=PROFILE
+      SK=ORDER#2026-12-24#001
+      SK=ORDER#2026-12-24#002
+      SK=SESSION#A
+      ```
+
+      Query can filter between prefixes or use a sort-key condition. A partition key alone returns every item type stored under that key.
+
+      | Sort key pattern | Access |
+      | --- | --- |
+      | timestamp | latest or range |
+      | entity prefix | many types |
+      | hierarchy | nested aggregate |
+      | random suffix | avoid monotonic hotness |
+
+      - [ ] Keep sort names stable.
+      - [ ] Add a border character for prefix matching.
+      - [ ] Use `begins_with` for entity families.
+      - [ ] Test pagination across hot partitions.
+
+      Sort-key ordering is local to the partition. It does not create a global timestamp order across all users.
+  dynamodb-gsi:
+    description: A global secondary index changes the partition and sort keys for an alternate query pattern and is eventually consistent.
+    status: learning
+    priority: high
+    doc: |
+      ## Alternate access paths
+
+      A GSI copies projected attributes into a new partition and sort key layout. It is global in the sense that it spans the table and is not limited to one base partition.
+
+      ```text
+      table: PK=orderId, SK=meta
+      GSI:   PK=status, SK=createdAt
+      ```
+
+      The GSI query can find open orders but may lag the base table. The projection must contain every attribute needed for a coverable read.
+
+      1. Design the alternate partition and sort keys.
+      2. Choose projected attributes.
+      3. Measure GSI capacity separately.
+      4. Decide whether eventual consistency is acceptable.
+
+      - [ ] Avoid sparse GSI keys that concentrate traffic.
+      - [ ] Update GSI attributes in the base item.
+      - [ ] Handle throttling independently.
+      - [ ] Monitor backfill and index health.
+
+      | GSI design | Trade-off |
+      | --- | --- |
+      | status index | low cardinality hotness |
+      | email index | alternate lookup |
+      | createdAt index | time ranges |
+      | projected fields | storage and read cost |
+  dynamodb-lsi:
+    description: A local secondary index uses the table partition key with a different sort key and shares table throughput and partition scope.
+    status: learning
+    priority: medium
+  dynamodb-single-table:
+    description: Single-table design stores several entity types with overloaded keys and indexes to serve patterns without joins.
+    status: learning
+    priority: high
+    doc: |
+      ## Single-table access modelling
+
+      Single-table design uses partition and sort key prefixes to store many entity types in one table. A partition can contain a customer, profile, orders, and metadata for efficient query paths.
+
+      ```text
+      PK=CUSTOMER#42  SK=PROFILE
+      PK=CUSTOMER#42  SK=ORDER#2026-001
+      PK=CUSTOMER#42  SK=ORDER#2026-002
+      ```
+
+      The primary benefit is avoiding joins at the application boundary. The cost is overloading key names, item shapes, and query conditions.
+
+      1. Record each access pattern.
+      2. Assign entity and relationship prefixes.
+      3. Add GSIs for the remaining patterns.
+      4. Keep serializers explicit.
+
+      - [ ] Validate key uniqueness.
+      - [ ] Avoid a fixed partition for every entity.
+      - [ ] Use type-discriminating prefixes.
+      - [ ] Backfill and migrations as explicit scripts.
+
+      > A single table is a deliberate denormalized storage model, not merely multiple entities placed into one JSON container.
+  dynamodb-capacity-modes:
+    description: On-demand mode bills for consumed request units while provisioned mode sets capacity with optional autoscaling.
+    status: learning
+    priority: medium
+  dynamodb-hot-partition:
+    description: A hot partition receives disproportionate request or write traffic and can throttle despite unused table-wide capacity.
+    status: learning
+    priority: high
+  dynamodb-adaptive-capacity:
+    description: Adaptive capacity allows DynamoDB to borrow partition capacity and reduce throttling for uneven access while not removing key skew.
+    status: learning
+    priority: low
+  dynamodb-read-consistency:
+    description: DynamoDB reads are eventually consistent by default and can request a strongly consistent view of the primary index.
+    status: learning
+    priority: high
+    doc: |
+      ## Reading the latest item
+
+      An eventually consistent read may reflect a recently committed write but does not guarantee it on every read. DynamoDB can return stale replicas for a bounded replication interval.
+
+      ```text
+      write item at region A
+      eventually consistent read -> possibly old copy
+      strongly consistent read -> primary copy
+      ```
+
+      A strongly consistent read is available for table and local secondary index operations. Global secondary index reads remain eventually consistent.
+
+      | Mode | Guaranteed view |
+      | --- | --- |
+      | eventual | latest value may lag |
+      | strong | latest acknowledged primary write |
+      | GSI | index copy may lag |
+
+      1. Identify reads that decide correctness.
+      2. Use strong reads for authorization or inventory.
+      3. Add TTL or version checks for stale writes.
+      4. Route cross-region reads deliberately.
+
+      - [ ] Measure p99 read latency.
+      - [ ] Do not assume GSI strong consistency.
+      - [ ] Reconcile duplicate or stale stream events.
+      - [ ] Test a write followed immediately by a read.
+
+      > Consistency is selected at the read, but global-table replicas and index copies introduce separate propagation boundaries.
+  dynamodb-conditional-writes:
+    description: Conditional writes apply an update or delete only when a condition matches the current item version or attributes.
+    status: solid
+    priority: high
+  dynamodb-transactions:
+    description: DynamoDB transactions coordinate multiple all-or-nothing item operations and consume additional read and write capacity.
+    status: learning
+    priority: high
+    doc: |
+      ## Atomic item operations
+
+      DynamoDB transactions can update, delete, or put several items as one all-or-nothing operation. The API validates conditions and makes the transaction visible together.
+
+      ```text
+      TransactWrite:
+        condition inventory SKU-42 > 0
+        decrement inventory
+        insert order
+        insert ledger
+      ```
+
+      Transactions add latency and consumed capacity. They also work only within the service-supported operation and region constraints.
+
+      | Property | DynamoDB transaction |
+      | --- | --- |
+      | visibility | all items commit together |
+      | isolation | read and conditional semantics |
+      | cost | more RCU/WCU |
+      | external systems | not a distributed transaction |
+
+      - [ ] Keep item count small.
+      - [ ] Use unique or conditional keys.
+      - [ ] Retry transaction conflicts with backoff.
+      - [ ] Put business invariants in conditions.
+
+      Idempotency remains necessary for application retries after a timeout or lost acknowledgement.
+  dynamodb-streams:
+    description: DynamoDB Streams publishes item modification records in key order for a table for consumers, analytics, or materialization.
+    status: learning
+    priority: medium
+  dynamodb-ttl:
+    description: DynamoDB TTL stores an expiration timestamp and asynchronously removes eligible items without a charged write.
+    status: learning
+    priority: medium
+  dynamodb-dax:
+    description: DynamoDB DAX is an in-memory cache for DynamoDB reads that reduces latency for compatible item and query patterns.
+    status: learning
+    priority: medium
+  dynamodb-global-tables:
+    description: DynamoDB global tables replicate items across selected regions with eventual consistency and conflict resolution rules.
+    status: learning
+    priority: high
+  dynamodb-query-vs-scan:
+    description: Query uses a table or index partition and sort keys, while Scan reads the table or index broadly and filters after access.
+    status: solid
+    priority: high
+    doc: |
+      ## Targeted reads versus full walks
+
+      Query locates a table or index partition key and can apply a sort-key range. Scan walks matching table or index items and applies filter expressions after read capacity is consumed.
+
+      ```text
+      Query:
+      PK=customer#42
+      SK BETWEEN order#2026-01 and order#2026-12
+
+      Scan:
+      visit every partition
+      filter status = OPEN
+      ```
+
+      A Scan can return multiple pages and consume capacity for records removed by filter expressions. Parallel scan can increase throughput but also load.
+
+      | Operation | Unit of access |
+      | --- | --- |
+      | Query | partition plus sort range |
+      | GetItem | exact primary key |
+      | Scan | entire table or index |
+      | GSI Query | alternate partition and sort |
+
+      1. Design a key for the request.
+      2. Paginate with `LastEvaluatedKey`.
+      3. Avoid scans in latency-critical APIs.
+      4. Measure consumed capacity, not returned size.
+
+      - [ ] Use `Limit` for page size.
+      - [ ] Retry incomplete scan pages.
+      - [ ] Add a GSI for repeated filtered scans.
+      - [ ] Preserve partition distribution.
+
+      > The important distinction is which physical items DynamoDB must read before it can evaluate a filter.
+questions:
+  - q: Why can a customer ID be a bad DynamoDB partition key?
+    concepts: [dynamodb-partition-key, dynamodb-hot-partition]
+    difficulty: medium
+    priority: high
+    answer: |
+      A customer ID may concentrate every order or session from a large tenant onto the same partition. Partition throughput is then uneven even if the table has a large set of tenants.
+
+      Measure request volume and choose a key that distributes a hot access pattern.
+  - q: How does a sort key extend a partition key's uniqueness?
+    concepts: [dynamodb-sort-key, dynamodb-partition-key]
+    difficulty: easy
+    priority: high
+    answer: |
+      The partition key identifies a storage and item group, while the sort key distinguishes items inside that group. The full primary key is `(partition key, sort key)`, so two items can share a partition key but not a sort key.
+
+      A table with no sort key uses only the partition key for uniqueness.
+  - q: What can a Query do that a Scan cannot do efficiently?
+    concepts: [dynamodb-query-vs-scan, dynamodb-partition-key]
+    difficulty: medium
+    priority: high
+    answer: |
+      Query reads a known partition key and can optionally apply a sort-key range. Scan may read every table or index partition and consume capacity before a filter is applied.
+
+      Query is the efficient API for key-addressable access patterns.
+  - q: Why is a GSI asynchronously consistent?
+    concepts: [dynamodb-gsi, dynamodb-read-consistency]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A GSI copies a base-table projection and is updated by DynamoDB asynchronously. There can therefore be a replication window in which the base item is new and the GSI does not yet show it.
+
+      A GSI read cannot request strong consistency from the base table.
+  - q: Which item changes require a GSI partition key update?
+    concepts: [dynamodb-gsi, dynamodb-conditional-writes]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Changing a GSI partition-key attribute requires DynamoDB to place the copied index item under a new key. A sort-key or projected value change also affects the GSI copy.
+
+      Use a condition or transaction when the base item and GSI index must agree atomically.
+  - q: How does an LSI differ from a GSI?
+    concepts: [dynamodb-lsi, dynamodb-gsi]
+    difficulty: easy
+    priority: medium
+    answer: |
+      An LSI shares the base table partition key but provides a different sort key within that partition. A GSI has its own partition and sort key and can span the table.
+
+      LSI availability is decided at table creation and shares some table throughput behavior.
+  - q: Why can single-table design reduce joins?
+    concepts: [dynamodb-single-table, dynamodb-sort-key]
+    difficulty: medium
+    priority: high
+    answer: |
+      Entities and relationships sharing a partition key can be queried with sort-key prefixes in one request. The application receives related items without joining separate DynamoDB tables.
+
+      It also overloads key semantics and requires careful entity serialization.
+  - q: Which access patterns justify overloaded sort-key prefixes?
+    concepts: [dynamodb-single-table, dynamodb-sort-key]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A sort-key prefix is justified when one partition must retrieve a hierarchy or related entity family, such as profile, orders, and sessions. `begins_with` can then select the correct family.
+
+      Define a stable naming convention for every item type.
+  - q: How does on-demand capacity differ from provisioned capacity during a burst?
+    concepts: [dynamodb-capacity-modes, dynamodb-hot-partition]
+    difficulty: medium
+    priority: medium
+    answer: |
+      On-demand adjusts consumed request units per access pattern and is billed by usage. Provisioned capacity sets read and write units, with autoscaling or manual adjustment.
+
+      Neither mode fixes a hot partition by itself.
+  - q: Why can adaptive capacity hide but not fix a skewed key?
+    concepts: [dynamodb-adaptive-capacity, dynamodb-hot-partition]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Adaptive capacity can allow a partition with sudden demand to use spare table capacity. It cannot create more than the hot key's throughput requirement or distribute that key's traffic.
+
+      Fix the partition design or write-shard the hot key for durable relief.
+  - q: When is strongly consistent read necessary in DynamoDB?
+    concepts: [dynamodb-read-consistency, dynamodb-conditional-writes]
+    difficulty: medium
+    priority: high
+    answer: |
+      Use strongly consistent reads when a write's latest value must be observed immediately after acknowledgement on the primary index. It is also useful for authorization or inventory decisions that cannot tolerate a stale copy.
+
+      Not every read needs it, and GSI reads remain eventually consistent.
+  - q: How does a conditional expression prevent an overwritten update?
+    concepts: [dynamodb-conditional-writes, optimistic-locking]
+    difficulty: medium
+    priority: high
+    answer: |
+      A condition compares current item attributes before the update. DynamoDB rejects the write with no change if the version or value no longer matches.
+
+      The caller can retry after reloading and recomputing the result.
+  - q: Which operations can DynamoDB transactions coordinate?
+    concepts: [dynamodb-transactions, dynamodb-conditional-writes]
+    difficulty: medium
+    priority: high
+    answer: |
+      `TransactWriteItems` coordinates puts, deletes, updates, and conditional checks across supported items. `TransactGetItems` provides transactional reads.
+
+      External services are not included in that transaction, and retries must remain idempotent after an ambiguous acknowledgement. The API helps local item invariants; it does not replace an outbox or cross-service protocol.
+  - q: Why is DynamoDB transaction cost higher than separate writes?
+    concepts: [dynamodb-transactions, dynamodb-capacity-modes]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Transactions perform checks and coordinate multiple item operations, so they consume additional read and write capacity. The extra cost is the atomicity and validation work across items.
+
+      Aggregate only the items that need one commit boundary.
+  - q: How can DynamoDB Streams build a materialized search index?
+    concepts: [dynamodb-streams, dynamodb-gsi]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A stream consumer reads item modifications and updates an external search document or cache. It must track stream position and apply changes idempotently.
+
+      A GSI is cheaper when DynamoDB can index the key directly.
+  - q: Why can TTL entries remain for hours after their timestamp?
+    concepts: [dynamodb-ttl, dynamodb-read-consistency]
+    difficulty: medium
+    priority: medium
+    answer: |
+      TTL deletion is asynchronous. An expired item may remain readable until DynamoDB removes it.
+
+      Applications should filter the expiration attribute or add it to the read condition rather than relying on deletion time.
+  - q: Which TTL timestamp should be stored for user sessions?
+    concepts: [dynamodb-ttl, dynamodb-conditional-writes]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Store an absolute Unix expiration timestamp in seconds. Renewal updates that attribute, and reads compare it to the current time.
+
+      TTL is cleanup, not an immediate session authorization check.
+  - q: When should DAX not be used?
+    concepts: [dynamodb-dax, dynamodb-read-consistency]
+    difficulty: medium
+    priority: medium
+    answer: |
+      DAX is not suitable for strongly consistent reads, write-heavy primary-key bypass, or data that has no repeated item read benefit. It is also another cache to invalidate and monitor.
+
+      It works best for read-heavy item and query patterns.
+  - q: How does DAX handle a strongly consistent read?
+    concepts: [dynamodb-dax, dynamodb-read-consistency]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A strongly consistent read bypasses DAX and goes to DynamoDB. DAX cannot provide stronger consistency than the base table.
+
+      Use caching only for the eventual-consistency read path.
+  - q: What conflict can occur in DynamoDB global tables?
+    concepts: [dynamodb-global-tables, dynamodb-read-consistency]
+    difficulty: hard
+    priority: high
+    answer: |
+      Two regions can write the same item before replication merges the changes. Global tables apply a defined conflict resolution, often by later write, but application semantics may require a version or region-specific key.
+
+      Test concurrent writes to the same item.
+  - q: Which item pattern does a global-table region need to avoid?
+    concepts: [dynamodb-global-tables, dynamodb-transactions]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Avoid modeling a region as the sole owner of one global item while also relying on a cross-region transaction. Transactions do not span every global-table region in the same way.
+
+      Partition ownership or generate region-specific items for specialized writes.
+  - q: Why does filtering a DynamoDB Scan still consume read capacity?
+    concepts: [dynamodb-query-vs-scan, dynamodb-gsi]
+    difficulty: medium
+    priority: high
+    answer: |
+      DynamoDB must read items before it evaluates the filter expression. Consumed capacity is based on the bytes read, not the number of records returned.
+
+      Add a GSI or key predicate for a repeated filtered pattern.
+  - q: How would pagination differ between Query and Scan?
+    concepts: [dynamodb-query-vs-scan, dynamodb-partition-key]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Both use `LastEvaluatedKey` to continue after a page, but Query resumes within a selected partition and sort range. Scan resumes across partitions or index blocks.
+
+      Store the continuation key only for the original operation.
+  - q: Why should the application not assume a BatchGet preserves item order?
+    concepts: [dynamodb-partition-key, dynamodb-query-vs-scan]
+    difficulty: medium
+    priority: medium
+    answer: |
+      `BatchGetItem` returns the requested items according to service batching and can include unprocessed keys. It does not guarantee input order.
+
+      Map results by primary key and retry unprocessed keys.
+  - q: How do sort-key begins-with queries reduce a partition result set?
+    concepts: [dynamodb-sort-key, dynamodb-query-vs-scan]
+    difficulty: medium
+    priority: medium
+    answer: |
+      `begins_with` removes items outside a sort-key prefix after DynamoDB locates the partition. It can select `ORDER#` or `SESSION#` families efficiently.
+
+      It does not search across different partition keys.
+  - q: A table has 100 partitions but one key receives all writes. What happens?
+    concepts: [dynamodb-hot-partition, dynamodb-partition-key]
+    difficulty: medium
+    priority: high
+    answer: |
+      The popular partition can throttle before the table's aggregate capacity is consumed. Adaptive capacity may borrow spare capacity, but distribution remains poor.
+
+      Add a write shard or change the key to spread traffic.
+  - q: How would write sharding distribute a daily counter?
+    concepts: [dynamodb-hot-partition, dynamodb-partition-key]
+    difficulty: hard
+    priority: high
+    answer: |
+      Split the counter among several partition suffixes such as `counter#0` through `counter#7`, distributing writes. A read aggregates the shards to calculate the current total.
+
+      The aggregation and rollover period must be explicit.
+  - q: Why might a DynamoDB stream consumer process one item twice?
+    concepts: [dynamodb-streams, dynamodb-transactions]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A stream consumer can fail after applying a downstream effect but before checkpointing. The same item image is delivered again.
+
+      Store the stream sequence number or item version and apply effects idempotently.
+  - q: How does DynamoDB enforce uniqueness for an alternate key?
+    concepts: [dynamodb-gsi, dynamodb-conditional-writes]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A GSI does not by itself give alternate-key uniqueness. Two items can contain the same GSI key depending on projection and key rules.
+
+      Enforce uniqueness with a second item or conditional write on a dedicated key table.
+  - q: What should be done when an item exceeds 400 KB?
+    concepts: [dynamodb-partition-key, dynamodb-single-table]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Split the item into several related records or store large payloads in object storage and keep a reference in DynamoDB. A single-table design should not hide unbounded item growth.
+
+      Aggregate only attributes needed for frequent queries.
+  - q: How can a single-table design become hard to operate?
+    concepts: [dynamodb-single-table, dynamodb-gsi]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Overloaded entities can make schema changes, migrations, and access-pattern reviews difficult. Key prefixes and item shapes become implicit contracts across services.
+
+      Document entity formats and validate them in application or export tooling.
+  - q: Why might provisioned capacity autoscaling remain cold during a burst?
+    concepts: [dynamodb-capacity-modes, dynamodb-hot-partition]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Autoscaling reacts to table utilization and may not eliminate a sudden partition skew immediately. It can also be constrained by maximum settings.
+
+      Load-test burst behavior and prewarm capacity or change the partition key.
+  - q: Which consistency mode should a second-region read use after a write?
+    concepts: [dynamodb-global-tables, dynamodb-read-consistency]
+    difficulty: hard
+    priority: high
+    answer: |
+      A cross-region read may remain eventually consistent until replication completes. Strong consistency is only a local primary-index guarantee and does not wait for another region.
+
+      Route to the writer region or store a version and wait for a replication marker.
+  - q: How do transactions improve an inventory update and order record?
+    concepts: [dynamodb-transactions, dynamodb-conditional-writes]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A transaction can decrement inventory only if it has stock and insert the order under one commit. Both item changes become visible together.
+
+      It may not span a payment service, which still needs idempotency.
+  - q: Why is a TTL cleanup not an immediate delete guarantee?
+    concepts: [dynamodb-ttl, dynamodb-query-vs-scan]
+    difficulty: medium
+    priority: medium
+    answer: |
+      TTL deletion is asynchronous and can leave expired items readable until the cleanup process removes them. A filter or application check must enforce expiration.
+
+      Query can also return expired items when the key is known.
+  - q: What GSI projection is needed for a coverable read?
+    concepts: [dynamodb-gsi, dynamodb-query-vs-scan]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Project the partition key, sort key, and every selected attribute used without fetching the base item. `ALL` simplifies reads but increases index storage.
+
+      Measure the cost of projection and frequent writes.
+  - q: How would a global table remain safe for counters?
+    concepts: [dynamodb-global-tables, dynamodb-transactions]
+    difficulty: hard
+    priority: medium

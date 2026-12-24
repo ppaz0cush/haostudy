@@ -1,0 +1,602 @@
+fundamentals:
+  - postgresql
+  - postgres-mvcc
+  - postgres-vacuum
+  - postgres-explain
+  - postgres-streaming-replication
+  - pgbouncer
+concepts:
+  postgresql:
+    description: PostgreSQL is an MVCC relational database with rich indexes, SQL types, transactions, extensions, and durability controls.
+    status: solid
+    priority: high
+    doc: |
+      PostgreSQL combines relational SQL with flexible data types and an extensible catalog. A primary key, foreign keys, constraints, and transactions establish local invariants while indexes and query planning determine read cost.
+
+      ```sql
+      SELECT id, status, balance
+      FROM account
+      WHERE tenant_id = 42
+        AND status = 'ACTIVE'
+      ORDER BY id DESC
+      LIMIT 20;
+      ```
+
+      ## Start with the data contract
+
+      - [ ] Define the primary and foreign keys.
+      - [ ] Make every write path obey the same constraints.
+      - [ ] Use explicit transaction boundaries.
+      - [ ] Capture slow statements and plan regressions.
+
+      PostgreSQL's MVCC model keeps old row versions for concurrent readers. The autovacuum process eventually removes versions that no transaction can see.
+
+      | Tool | Typical use |
+      | --- | --- |
+      | `EXPLAIN (ANALYZE, BUFFERS)` | actual read cost |
+      | `pg_stat_statements` | aggregate query patterns |
+      | `pg_stat_replication` | streaming lag |
+      | `VACUUM` | dead tuple and visibility maintenance |
+
+      Extensions such as pgvector and advanced index types should be measured for the same workload. Adding a feature is not a substitute for cardinality and write-cost analysis.
+
+      > PostgreSQL becomes predictable through constraints, current statistics, measured plans, and maintenance routines, not only through SQL syntax.
+  postgres-mvcc:
+    description: PostgreSQL MVCC gives each transaction a snapshot and stores row versions until active transactions no longer need them.
+    status: solid
+    priority: high
+    doc: |
+      ## How snapshots and row versions interact
+
+      PostgreSQL keeps a row version for a table update instead of changing the row in place. Each tuple carries transaction metadata, and a transaction snapshot decides which versions it can observe.
+
+      ```sql
+      BEGIN;
+      SELECT xmin, xmax, balance
+      FROM account
+      WHERE id = 42;
+
+      UPDATE account
+      SET balance = balance - 25
+      WHERE id = 42;
+      COMMIT;
+      ```
+
+      The old version remains until no transaction needs it and vacuum can remove it. A long-running transaction may therefore block dead tuple cleanup across a table.
+
+      ## Visibility at statement and transaction boundaries
+
+      Under READ COMMITTED, each statement obtains a new snapshot. Under REPEATABLE READ or SERIALIZABLE, the transaction uses a stable view of committed rows. An isolation level does not eliminate all application decisions about read-modify-write conflicts.
+
+      ```text
+      transaction A: snapshot 100
+      row version: xmin=101, xmax=0
+      transaction B started later
+
+      A does not see row version 101
+      A sees an older committed xmin version
+      ```
+
+      PostgreSQL has no in-place update at the tuple level. An update creates a new tuple and marks the old one as replaced. Hot updates can avoid index entry changes when the updated values do not affect indexed columns and page space remains.
+
+      | Mechanism | Effect |
+      | --- | --- |
+      | xmin/xmax | creation and expiration transaction |
+      | transaction snapshot | which versions are visible |
+      | dead tuple | superseded version awaiting cleanup |
+      | HOT update | new tuple stays near old tuple |
+
+      ## Bloat, locks, and cleanup
+
+      High update rates generate dead tuples quickly. Vacuum reclaims line pointers and removes old versions, while long transactions and replication slots can retain the horizon needed for cleanup.
+
+      1. Find transactions that have been open longest.
+      2. Check dead tuple counts and autovacuum frequency.
+      3. Tune vacuum thresholds for the table update pattern.
+      4. Avoid open transactions around batch operations.
+      5. Monitor bloat and index reuse, not only table size.
+
+      ### Read-modify-write conflicts
+
+      MVCC gives readers a consistent view, but two transactions can read the same version and write separate updates. PostgreSQL does not automatically serialize every business invariant. Use row locks for short critical sections or a conditional update for optimistic detection.
+
+      ```sql
+      UPDATE account
+      SET balance = balance - 25,
+          version = version + 1
+      WHERE id = 42
+        AND version = 7
+      RETURNING version;
+      ```
+
+      A zero-row result is a conflict signal. Retry only if the application can safely recompute the new balance.
+
+      - [ ] Measure transaction age.
+      - [ ] Monitor autovacuum throughput.
+      - [ ] Keep external calls outside transactions.
+      - [ ] Lock only the shortest necessary row set.
+      - [ ] Test serialization failures under REPEATABLE READ.
+
+      ## Replication visibility
+
+      A standby can serve a snapshot generated by the primary's transaction state. Long-running queries can hold relevant row versions in ways that affect vacuum and conflict with hot standby cleanup. The exact behavior differs by engine configuration and workload.
+
+      | Choice | Trade-off |
+      | --- | --- |
+      | short transactions | fewer locks and smaller retained state |
+      | index-heavy update | higher MVCC tuple write cost |
+      | frequent vacuum | less bloat, more I/O |
+      | conservative vacuum | lower I/O, potentially more bloat |
+
+      A senior answer should not describe MVCC as merely \"versioning rows.\" It is a coordination system where snapshots, transaction age, cleanup, bloat, and conflicts interact.
+
+      > MVCC gives readers a stable view without blocking every writer, but it moves storage reclamation and transaction-age management into the operational design.
+  postgres-vacuum:
+    description: VACUUM removes dead tuple versions and updates visibility metadata, while autovacuum schedules that maintenance continuously.
+    status: solid
+    priority: high
+    doc: |
+      ## Vacuum is transaction maintenance
+
+      PostgreSQL updates create old tuple versions. VACUUM marks dead line pointers reusable and records visibility information; it does not normally compact the table like a one-pass rewrite.
+
+      ```sql
+      SELECT relname, n_dead_tup, last_vacuum, last_autovacuum
+      FROM pg_stat_user_tables
+      WHERE n_dead_tup > 10000;
+
+      VACUUM (VERBOSE, ANALYZE) account;
+      ```
+
+      `VACUUM FULL` rewrites the table and requires extra disk and stronger locking. Ordinary vacuum is incremental and intended for routine operation.
+
+      1. Observe dead tuples and transaction age.
+      2. Check autovacuum thresholds and worker count.
+      3. Distinguish VACUUM from ANALYZE.
+      4. Test table and index maintenance under real update volume.
+
+      - [ ] Alert on dead tuple growth.
+      - [ ] Alert on transaction wraparound risk.
+      - [ ] Use appropriate per-table thresholds.
+      - [ ] Avoid fixed vacuum schedules for variable workloads.
+
+      Long transactions and inactive replication slots can prevent tuple cleanup. A slot that is never advanced can retain more old row state and block wraparound recovery.
+  postgres-wraparound:
+    description: Transaction ID wraparound is prevented by sufficiently frequent vacuuming of old tuple and relation metadata.
+    status: needs-review
+    priority: high
+  postgres-explain:
+    description: EXPLAIN ANALYZE runs a query and reports actual plan nodes, timing, rows, and buffer activity for tuning.
+    status: solid
+    priority: high
+    doc: |
+      ## Plans are hypotheses
+
+      `EXPLAIN` shows the optimizer's estimated plan. `EXPLAIN (ANALYZE, BUFFERS)` executes it and compares estimated rows, actual rows, timing, and buffer reads.
+
+      ```sql
+      EXPLAIN (ANALYZE, BUFFERS)
+      SELECT o.id, o.status
+      FROM orders o
+      JOIN customer c ON c.id = o.customer_id
+      WHERE c.tenant_id = 42
+        AND o.created_at >= now() - interval '7 days';
+      ```
+
+      | Signal | Question |
+      | --- | --- |
+      | estimated vs actual rows | are statistics selective enough? |
+      | nested loop count | is the repeated side expensive? |
+      | spill or sort temp | did memory fit the operation? |
+      | heap reads | could the query be covered? |
+      | sequential scan | is the scan appropriate for selectivity? |
+
+      1. Capture the parameter shape.
+      2. Confirm statistics and recent analyze runs.
+      3. Read node order from inputs to output.
+      4. Apply the smallest index or rewrite.
+      5. Re-run under a safe or test workload.
+
+      A sequential scan is not automatically bad. It can be cheaper than random index reads for a low-selectivity predicate.
+  postgres-gin-index:
+    description: A GIN index stores many terms per row and accelerates containment and full-text queries with more write and storage cost.
+    status: learning
+    priority: medium
+  postgres-brin-index:
+    description: A BRIN index summarizes value ranges across table blocks and is useful for naturally ordered, append-heavy data.
+    status: learning
+    priority: medium
+  postgres-partial-index:
+    description: A partial index contains only rows matching a predicate and can reduce index size for a stable hot subset.
+    status: learning
+    priority: medium
+  postgres-jsonb:
+    description: JSONB stores decomposed JSON in a binary format that supports containment, key extraction, and GIN-backed search.
+    status: learning
+    priority: medium
+  postgres-partitioning:
+    description: Table partitioning divides rows across child tables for pruning and lifecycle operations while presenting one logical parent.
+    status: learning
+    priority: high
+  postgres-streaming-replication:
+    description: Streaming replication sends WAL records from primary to standby in near real time for failover and read scaling.
+    status: solid
+    priority: high
+    doc: |
+      ## WAL shipping by stream
+
+      Streaming replication sends write-ahead log records to standby servers and reports their replay position. A standby can become a promoted primary or serve reads that tolerate its lag.
+
+      ```text
+      primary WAL -> network -> standby receives -> standby replays
+                         \
+                          -> synchronous acknowledgement
+      ```
+
+      Asynchronous replication acknowledges the primary write before replay. Synchronous replication waits for a configured standby, improving durability while increasing commit latency.
+
+      | Measurement | Meaning |
+      | --- | --- |
+      | receive LSN | WAL has reached standby |
+      | replay LSN | standby has applied WAL |
+      | replay lag | time or bytes behind primary |
+      | slots | retained WAL until consumers advance |
+
+      1. Decide whether reads require the latest commit.
+      2. Configure one or more standby failure domains.
+      3. Monitor receive and replay positions separately.
+      4. Test promotion and fencing.
+
+      - [ ] Keep enough WAL for planned and unplanned downtime.
+      - [ ] Alert on slot retention growth.
+      - [ ] Use a promotion or switchover runbook.
+      - [ ] Verify application retries against the new primary.
+
+      A standby is not a backup for logical deletion or data corruption. It repeats committed changes and needs separate point-in-time recovery copies.
+  postgres-logical-replication:
+    description: Logical replication streams row-level changes filtered by publications and subscriptions for selective migrations or data products.
+    status: learning
+    priority: medium
+  pgbouncer:
+    description: PgBouncer multiplexes application connections into a smaller PostgreSQL backend pool through transaction or session pooling.
+    status: learning
+    priority: high
+    doc: |
+      ## Connection pooling with PgBouncer
+
+      PostgreSQL creates a server process for each backend connection. PgBouncer keeps that number below a safe limit while applications borrow shared client connections.
+
+      ```ini
+      [databases]
+      app = host=127.0.0.1 dbname=app
+
+      [pgbouncer]
+      pool_mode=transaction
+      max_client_conn=1000
+      default_pool_size=40
+      ```
+
+      | Mode | Session feature |
+      | --- | --- |
+      | session | backend stays assigned |
+      | transaction | backend changes between transactions |
+      | statement | no transactions or prepared statement behavior |
+
+      Transaction pooling cannot guarantee that session settings, advisory locks, temporary tables, or prepared state persist across a checkout. Session pooling is compatible but consumes more server connections.
+
+      1. Measure application connection count.
+      2. Choose a pool mode for actual SQL behavior.
+      3. Set an application and PgBouncer timeout.
+      4. Monitor waiting clients and PostgreSQL backends.
+
+      - [ ] Test `SET` and `LISTEN` behavior.
+      - [ ] Keep transaction boundaries explicit.
+      - [ ] Separate administrative connections.
+      - [ ] Alert on pool wait and server saturation.
+
+      A pool larger than the database can safely execute is not a fix. Oversubscription can move a bottleneck from connect cost to lock and CPU contention.
+  postgres-advisory-locks:
+    description: PostgreSQL advisory locks coordinate application-specific resources in or across database sessions without defining a table lock.
+    status: learning
+    priority: medium
+  postgres-cte:
+    description: A common table expression names a WITH query and may be inlined or materialized depending on PostgreSQL version and shape.
+    status: learning
+    priority: medium
+  postgres-window-functions:
+    description: Window functions compute values across ordered or partitioned rows while preserving the original output rows.
+    status: learning
+    priority: medium
+  postgres-row-level-security:
+    description: Row-level security adds tenant or role predicates to table access so direct and application queries receive only permitted rows.
+    status: learning
+    priority: high
+  pgvector:
+    description: pgvector stores and searches vector embeddings in PostgreSQL using supported approximate or exact distance operations.
+    status: learning
+    priority: medium
+  postgres-full-text-search:
+    description: PostgreSQL full-text search parses text into tsvector and tsquery values and ranks or filters matches with text configuration.
+    status: learning
+    priority: medium
+questions:
+  - q: Why does a PostgreSQL UPDATE create a dead tuple before VACUUM runs?
+    concepts: [postgres-mvcc, postgres-vacuum]
+    difficulty: medium
+    priority: high
+    answer: |
+      MVCC replaces a tuple instead of changing it in place, so the old tuple remains as a version until transactions no longer need it. VACUUM marks that version reusable and updates visibility metadata.
+  - q: 'Which EXPLAIN value is more useful for a suspected wrong cardinality estimate: estimated rows or actual rows?'
+    concepts: [postgres-explain, postgres-mvcc]
+    difficulty: medium
+    priority: high
+    answer: |
+      Actual rows from `EXPLAIN (ANALYZE)` expose the optimizer's cardinality miss for each plan node. Compare estimated and actual rows to see whether stale statistics or a parameter-sensitive predicate caused the poor plan.
+  - q: How would a long-running transaction increase table bloat?
+    concepts: [postgres-mvcc, postgres-vacuum]
+    difficulty: medium
+    priority: high
+    answer: |
+      The transaction retains the oldest snapshot needed for visibility, so dead tuple versions created after that snapshot may not be reclaimed. VACUUM continues to process tables, but it cannot remove versions that the transaction might still read.
+
+      Watch transaction age and cancel or review work that stays idle in a transaction.
+  - q: When does VACUUM FULL help and why is it risky?
+    concepts: [postgres-vacuum, postgres-wraparound]
+    difficulty: medium
+    priority: medium
+    answer: |
+      VACUUM FULL helps when severe bloat requires a rewritten compact table rather than incremental line-pointer reuse. It rewrites heap and indexes and acquires restrictive locks.
+
+      Use it during maintenance or move the table with a concurrent rebuild pattern. For ordinary update churn, tune normal vacuum and autovacuum.
+  - q: Why can a normal GIN index be slow to update?
+    concepts: [postgres-gin-index, postgres-jsonb]
+    difficulty: medium
+    priority: medium
+    answer: |
+      GIN indexes extract many terms from one JSON or text value and update multiple index entries for that row. Frequent updates create pending entries that are merged in batches.
+
+      Tune pending-list and work memory settings for a write-heavy workload, and remove JSON keys that do not need full containment queries.
+  - q: Which data shape fits a BRIN index well?
+    concepts: [postgres-brin-index, postgres-partitioning]
+    difficulty: easy
+    priority: medium
+    answer: |
+      BRIN works best for append-heavy columns that correlate with physical table order, such as timestamps or sequential IDs. It stores summaries for ranges of heap blocks, so it has much less storage than a detailed B-tree.
+
+      It is weak when values are randomly scattered.
+  - q: How would a partial index reduce storage for a status query?
+    concepts: [postgres-partial-index, postgres-explain]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A partial index stores only rows satisfying its predicate, such as `WHERE status = 'OPEN'`. It avoids indexing completed or historical rows that the query never searches.
+
+      The query must include the same predicate for the planner to consider the index.
+  - q: Why might JSONB be slower than a normalized foreign key for cross-row reports?
+    concepts: [postgres-jsonb, relational-model]
+    difficulty: medium
+    priority: medium
+    answer: |
+      JSONB extraction can prevent efficient typed joins and aggregate values that are stored in separate columns. Containment indexes help matching, but they do not replace relational predicates across many rows.
+
+      Normalize stable fields that are filtered or joined often. Keep genuine optional payload in JSONB.
+  - q: How would partition pruning fail after a timestamp expression is wrapped in a function?
+    concepts: [postgres-partitioning, postgres-explain]
+    difficulty: hard
+    priority: high
+    answer: |
+      Wrapping a partition key in a function can hide the original range comparison from partition pruning. The optimizer cannot prove that only one monthly or yearly partition can contain the result.
+
+      Compare the raw column against a computed start and end timestamp. Confirm pruning in `EXPLAIN` for the parameter shape.
+  - q: Which partition key is safe for a rolling events table?
+    concepts: [postgres-partitioning, postgres-wraparound]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A time key is practical when events arrive chronologically and old partitions can be detached. The key should match common range queries and retention operations.
+
+      Define future partition coverage and test the first write after a boundary. Dropping a partition is faster than deleting individual rows.
+  - q: How does streaming replication differ from logical replication?
+    concepts: [postgres-streaming-replication, postgres-logical-replication]
+    difficulty: medium
+    priority: high
+    answer: |
+      Streaming replication copies physical WAL changes to a compatible standby. Logical replication publishes row changes from selected tables or publications to a subscriber.
+
+      Physical replication is suited to failover and exact copies. Logical replication supports selective targets, migrations, and different table layouts.
+  - q: A standby falls behind during an analytics query. What PostgreSQL features interact?
+    concepts: [postgres-streaming-replication, postgres-mvcc]
+    difficulty: hard
+    priority: high
+    answer: |
+      A standby replay can encounter a snapshot held by a long query, and MVCC must retain row versions needed for that snapshot. WAL replay, tuple cleanup, and hot standby conflict handling therefore interact.
+
+      Use shorter reporting transactions or routed read replicas, and monitor replay lag and conflict counts.
+  - q: Which PgBouncer mode prevents session-level `SET` values from leaking?
+    concepts: [pgbouncer, postgres-advisory-locks]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Transaction pooling is not a promise that session settings are preserved. It can assign a backend for each transaction and a later transaction may receive a different backend.
+
+      Session pooling preserves backend state but consumes more server connections. Put application settings in connection startup or explicit transaction parameters.
+  - q: Why can a 1000-client application need only 40 PostgreSQL backends?
+    concepts: [pgbouncer, postgresql]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Most client connections may wait or execute short statements, so the application pool can multiplex a few hundred backend slots. PgBouncer borrows a backend only while work is in progress.
+
+      The 40-server limit must fit PostgreSQL CPU, lock, and I/O capacity.
+  - q: How would advisory locks coordinate two workers without a shared table row?
+    concepts: [postgres-advisory-locks, postgresql]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Both workers acquire the same 32-bit or 64-bit advisory key through a PostgreSQL session or transaction. The database grants one session exclusive access or permits a shared mode.
+
+      The application must define lock scope and timeout. A session lock can outlive the intended job if the connection is reused.
+  - q: What happens to a session advisory lock after the owning connection closes?
+    concepts: [postgres-advisory-locks, pgbouncer]
+    difficulty: medium
+    priority: high
+    answer: |
+      PostgreSQL releases a session-level advisory lock when the owning backend session ends. With PgBouncer, a pooled client disconnect can differ from a PostgreSQL session close.
+
+      Use transaction-level advisory locks for short work or an explicit pool mode that matches session semantics.
+  - q: When should a CTE be materialized deliberately?
+    concepts: [postgres-cte, postgres-explain]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Materialize a CTE when a reusable expensive result is referenced multiple times and recalculation would dominate. PostgreSQL may materialize or inline according to version and query shape.
+
+      Confirm the plan and buffer reads before relying on a hint or rewrite.
+  - q: How do window functions differ from `GROUP BY`?
+    concepts: [postgres-window-functions, postgres-cte]
+    difficulty: easy
+    priority: medium
+    answer: |
+      `GROUP BY` collapses input rows into aggregate groups. A window function computes an aggregate or rank while preserving each input row.
+
+      It uses a partition and optional ordering definition such as `PARTITION BY customer_id ORDER BY created_at`.
+  - q: Which query correctly ranks orders within each customer?
+    concepts: [postgres-window-functions, postgres-partitioning]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Use `ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at DESC, id DESC)`. The partition resets ranking per customer while the original rows remain in the result.
+
+      Partitioning the table does not replace partitioning in the window clause.
+  - q: How would row-level security prevent an SQL injection from changing tenants?
+    concepts: [postgres-row-level-security, sql-injection]
+    difficulty: hard
+    priority: high
+    answer: |
+      RLS policy predicates are applied at relation access, so a connection-scoped tenant setting must be bound and validated before SQL. Parameterized SQL prevents injection; RLS prevents a successfully authenticated session from reading or updating another tenant.
+
+      Test both direct and prepared statements and keep privileged roles outside application policies.
+  - q: Why can a superuser bypass row-level security?
+    concepts: [postgres-row-level-security, postgresql]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Superusers can bypass row-level policy by default unless a policy explicitly grants no bypass mechanism. Bypass is a powerful administrative escape for maintenance and migration.
+
+      Use RLS with an application role rather than the database superuser for tenant traffic.
+  - q: When is exact pgvector search preferable to an approximate index?
+    concepts: [pgvector, postgres-gin-index]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Exact search is preferable for small candidate sets, strict recall requirements, or when index build time and approximation parameters are uncertain. It scans vectors and computes the distance precisely.
+
+      Approximate indexes scale well but require recall and build-time testing.
+  - q: How would PostgreSQL full-text search handle inflected words differently from `LIKE`?
+    concepts: [postgres-full-text-search, postgres-gin-index]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Full-text search parses configured text into lexemes, applies language stemming and stop-word rules, and compares a `tsquery`. It can find grammatical variants that a literal `LIKE` pattern misses.
+
+      GIN provides fast lookup over a `tsvector` index.
+  - q: Which text configuration controls language stemming?
+    concepts: [postgres-full-text-search, postgresql]
+    difficulty: easy
+    priority: low
+    answer: |
+      PostgreSQL text-search configuration selects dictionaries and parsers used to turn text into lexemes. English, French, and other configurations have different stems and stop words.
+
+      Store the configuration explicitly because language defaults affect index and query consistency.
+  - q: Why can an increase in dead tuples outpace ordinary vacuum?
+    concepts: [postgres-vacuum, postgres-mvcc]
+    difficulty: medium
+    priority: high
+    answer: |
+      Update volume may exceed the vacuum worker's I/O and tuple-processing rate. A table threshold can also remain below the amount of dead state because autovacuum has not yet reached it.
+
+      Tune per-table thresholds and monitor worker throughput and table dead counts.
+  - q: What should trigger an emergency wraparound analysis?
+    concepts: [postgres-wraparound, postgres-vacuum]
+    difficulty: hard
+    priority: high
+    answer: |
+      A database should alert well before it reaches the transaction-ID wraparound warning age. Long-lived transactions, inactive slots, or vacuum failures that raise age are emergency signals.
+
+      Stop low-value work, advance slots safely, vacuum affected databases, and follow the engine's maintenance runbook.
+  - q: How would you test a plan with realistic parameter selectivity?
+    concepts: [postgres-explain, database-index]
+    difficulty: medium
+    priority: high
+    answer: |
+      Run `EXPLAIN (ANALYZE, BUFFERS)` with values that match tenant or date distributions in production. Also test the parameters the generic prepared statement will use.
+
+      Compare actual rows and execution time across representative low-, medium-, and high-selectivity cases.
+  - q: Why can an index reduce throughput during high-volume inserts?
+    concepts: [database-index, postgres-mvcc]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Every inserted tuple may require updates to every secondary index, increasing I/O and lock and cache work. MVCC and index versions also add maintenance.
+
+      Keep only predicates that serve measured queries and batch or partition if the write shape is known.
+  - q: Which replication mode is better for a two-column reporting warehouse?
+    concepts: [postgres-logical-replication, postgres-streaming-replication]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Logical replication is more flexible if a reporting copy needs only selected tables or transformed columns. Streaming replication creates a full physical copy.
+
+      Logical subscribers need conflict handling and schema management.
+  - q: How do you verify that a standby can serve a read at a known LSN?
+    concepts: [postgres-streaming-replication, postgres-mvcc]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Compare the standby's replay location or a read barrier with the primary's commit position. A known event marker written at the primary can prove that the standby replayed beyond it.
+
+      Test using a unique ID in a table and route the read after observing the position.
+  - q: Why can transaction pooling break a prepared transaction?
+    concepts: [pgbouncer, two-phase-locking]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Transaction pooling can change the PostgreSQL backend between transactions or while prepared transaction state is not active on the client. Session-level state may belong to a backend that is no longer assigned.
+
+      Keep prepared transactions and two-phase work in session-pool routing or a dedicated pool.
+  - q: How would a rolling partition migration avoid downtime?
+    concepts: [postgres-partitioning, postgres-streaming-replication]
+    difficulty: hard
+    priority: medium
+  - q: What should be done when a CTE contains an expensive function used twice?
+    concepts: [postgres-cte, postgres-explain]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Confirm whether PostgreSQL inlines or materializes the CTE and whether function volatility is repeatable. `EXPLAIN` reveals the actual plan, but a function with side effects needs an explicit call boundary.
+
+      Compute the result once in a dedicated query or materialized CTE when reuse is safe.
+  - q: Why can window functions read a large sort even with an index?
+    concepts: [postgres-window-functions, postgres-explain]
+    difficulty: medium
+    priority: medium
+  - q: How can pgvector filtering interact with approximate nearest-neighbor indexes?
+    concepts: [pgvector, postgres-partial-index]
+    difficulty: hard
+    priority: medium
+  - q: What should change in a PostgreSQL backup after logical replication is enabled?
+    concepts: [postgres-logical-replication, postgres-streaming-replication]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Logical replication is no longer part of a crash-only backup. The backup must still capture PostgreSQL data and local slot or publication state needed for recovery.
+
+      Restore a physical base backup and WAL before deciding whether to replay subscribers. Logical state may require separate reinitialization.
+  - q: How would you determine whether an order table needs partitioning or only a composite index?
+    concepts: [postgres-partitioning, composite-index]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Choose a composite index when queries can be satisfied by a selective key set and the table remains manageable. Choose partitioning when retention, bulk moves, or range pruning operate at a table-sized unit.
+
+      Measure bloat, scan volume, and time-based deletion. Partitioning adds routing and maintenance complexity even with a suitable index.

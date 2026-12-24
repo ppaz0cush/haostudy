@@ -1,0 +1,565 @@
+fundamentals:
+  - rest
+  - http-methods
+  - http-status-codes
+  - idempotency-key
+  - cursor-pagination
+  - openapi
+concepts:
+  api-versioning:
+    description: API versioning gives callers a compatibility boundary for changing paths, representations, or behavior.
+    status: learning
+    priority: medium
+  offset-pagination:
+    description: Offset pagination uses page size and an item offset but becomes inconsistent and expensive for mutable or deep collections.
+    status: learning
+    priority: medium
+  graphql:
+    description: GraphQL exposes a typed query graph in which each client selects fields but must still control cost and authorization.
+    status: learning
+    priority: medium
+  grpc:
+    description: gRPC is an HTTP/2 RPC protocol using Protocol Buffers, typed contracts, streaming, and generated clients.
+    status: learning
+    priority: medium
+  protocol-buffers:
+    description: Protocol Buffers serialize strongly typed binary messages with field numbers and compatibility rules.
+    status: learning
+    priority: medium
+  webhooks:
+    description: Webhooks send signed event HTTP callbacks to a configured receiver that should acknowledge and process them idempotently.
+    status: learning
+    priority: medium
+  hateoas:
+    description: HATEOAS gives a client hypermedia links for permitted next actions instead of requiring it to construct every URL.
+    status: not-started
+    priority: low
+  long-polling:
+    description: Long polling holds an HTTP request until state changes or timeout, polling again after a response.
+    status: learning
+    priority: low
+  server-sent-events:
+    description: Server-Sent Events streams a UTF-8 text event channel from server to browser over HTTP.
+    status: learning
+    priority: medium
+  websockets:
+    description: WebSockets provide a persistent bidirectional full-duplex connection after an HTTP upgrade.
+    status: learning
+    priority: medium
+  etag:
+    description: An ETag is a representation validator that lets a client test whether a cached or conditional HTTP representation changed.
+    status: learning
+    priority: medium
+  rest:
+    description: REST is a resource-oriented architecture whose HTTP representations and method semantics make services stateless and cache-aware.
+    status: solid
+    priority: high
+    doc: |
+      ## REST resource behavior
+
+      A REST API represents resources and relationships through URLs and HTTP representations. It does not require every JSON object to be a verb or every endpoint to return 200.
+
+      ```http
+      GET /orders/42
+      Accept: application/json
+
+      HTTP/1.1 200 OK
+      ETag: "order-42-v3"
+      Content-Type: application/json
+      ```
+
+      | Method | Typical semantics |
+      | --- | --- |
+      | GET | read, safe and cacheable |
+      | POST | create or command |
+      | PUT | replace a known representation |
+      | PATCH | partial update |
+      | DELETE | remove or initiate removal |
+
+      1. Name resources, not implementation actions.
+      2. Choose status codes for the result.
+      3. Add pagination and filtering contracts.
+      4. Make retries safe or idempotent.
+      5. Publish representations and errors.
+
+      - [ ] Keep authorization resource-specific.
+      - [ ] Set cache and conditional request behavior.
+      - [ ] Preserve stable API versions.
+      - [ ] Document partial failures.
+
+      > REST is an architectural style; a JSON endpoint over HTTP can be remote procedure call style if it ignores resource state and HTTP semantics.
+  http-methods:
+    description: HTTP methods declare operation semantics; safe methods should not change state and idempotent methods should tolerate repetition.
+    status: solid
+    priority: high
+    doc: |
+      ## Method semantics
+
+      GET and HEAD are safe; PUT and DELETE are idempotent because repeating the operation should leave the same resource state. POST is commonly used for commands or creation and is not inherently idempotent.
+
+      ```http
+      PUT /orders/42
+      If-Match: "order-42-v2"
+
+      PATCH /orders/42
+      Content-Type: application/merge-patch+json
+
+      POST /orders/42/cancel
+      Idempotency-Key: cancel-2026-001
+      ```
+
+      | Property | Methods |
+      | --- | --- |
+      | safe | GET, HEAD, OPTIONS |
+      | idempotent | PUT, DELETE, plus safe methods |
+      | cacheable | GET in normal use |
+      | state-changing | POST, PUT, PATCH, DELETE |
+
+      1. Reuse a representation for PUT.
+      2. Use PATCH for a defined partial state.
+      3. Use POST for commands that need an idempotency key.
+      4. Return a representation or redirect when useful.
+
+      - [ ] Never make GET update a database.
+      - [ ] Return conflicts for stale replacements.
+      - [ ] Define DELETE after repeated calls.
+      - [ ] Document retries and idempotency scope.
+  http-status-codes:
+    description: HTTP status codes communicate outcome classes, redirection, client mistakes, and server failures.
+    status: solid
+    priority: high
+    doc: |
+      ## Status as protocol outcome
+
+      Status codes communicate category and allow clients to choose retry, redirect, authentication, validation, or server-failure behavior. The representation carries details.
+
+      ```http
+      200 OK
+      201 Created
+      202 Accepted
+      400 Bad Request
+      409 Conflict
+      429 Too Many Requests
+      503 Service Unavailable
+      ```
+
+      | 2xx/4xx/5xx | Meaning |
+      | --- | --- |
+      | `202` | accepted asynchronously |
+      | `400` | representation or parameter invalid |
+      | `409` | current resource state conflicts |
+      | `429` | caller is rate limited |
+      | `503` | server unavailable temporarily |
+
+      1. Match status to outcome.
+      2. Define retryable headers.
+      3. Add a machine-readable error code.
+      4. Keep payload fields consistent.
+
+      - [ ] Do not return 200 for every application error.
+      - [ ] Document 429 retry hints.
+      - [ ] Use 404 only for the visibility policy.
+      - [ ] Add trace or request identifiers.
+
+      Status codes are part of the contract and should remain stable across minor payload changes.
+  idempotency-key:
+    description: An idempotency key identifies a logical write across retries and prevents duplicate state changes after ambiguous responses.
+    status: learning
+    priority: high
+    doc: |
+      ## Repeating a write safely
+
+      An idempotency key lets the server return the original outcome for a repeated request after a timeout or lost response.
+
+      ```text
+      POST /payments
+      Idempotency-Key: pay-2026-42
+
+      first attempt: payment created
+      timeout
+      retry: lookup pay-2026-42
+             return original result
+      ```
+
+      1. Generate a stable key from the logical operation.
+      2. Store key, request fingerprint, result, and expiry.
+      3. Reject a reused key with a different payload.
+      4. Return the original status and representation.
+
+      | Failure | Safe action |
+      | --- | --- |
+      | timeout before commit | retry same key |
+      | timeout after commit | return stored result |
+      | replay changed payload | reject conflict |
+      | expired key | new operation only |
+
+      - [ ] Scope keys to principal and operation.
+      - [ ] Define retention length.
+      - [ ] Lock against concurrent duplicate requests.
+      - [ ] Never reuse an order key for another order.
+
+      An idempotency key protects repeated API requests, not every downstream side effect. The server should still use transactions or outboxes where they span external systems.
+  cursor-pagination:
+    description: Cursor pagination returns opaque continuation values and avoids offset instability as data changes.
+    status: learning
+    priority: high
+    doc: |
+      ## Stable continuation
+
+      A cursor encodes a continuation position that should remain opaque to the caller. It can include a sort key and a stable item identity.
+
+      ```json
+      {
+        "items": ["order-42", "order-43"],
+        "next": "eyJzb3J0IjoiMjAyNi0xMi0yNCIsImlkIjo0M30="
+      }
+      ```
+
+      1. Sort by a stable unique key.
+      2. Encode the final position in the cursor.
+      3. Return a bounded page size.
+      4. Reject invalid or expired cursors.
+
+      | Concern | Cursor behavior |
+      | --- | --- |
+      | insert | original order remains |
+      | delete | position may advance |
+      | offset | not exposed |
+      | cache | cursor and filters are keyed together |
+
+      - [ ] Keep cursor values opaque.
+      - [ ] Bind cursor to filters and sort order.
+      - [ ] Add a maximum page size.
+      - [ ] Document duplicate or missing rows during mutation.
+
+      Cursors reduce deep-offset instability but may not provide a globally consistent snapshot.
+  openapi:
+    description: OpenAPI describes HTTP routes, parameters, representations, security schemes, and expected responses in a machine-readable contract.
+    status: learning
+    priority: high
+    doc: |
+      ## Machine-readable API contract
+
+      OpenAPI declares paths, operations, parameters, request bodies, responses, and reusable schemas. It can generate documentation, validation, mocks, and clients.
+
+      ```yaml
+      /orders/{id}:
+        get:
+          parameters:
+            - name: id
+              in: path
+              required: true
+              schema: { type: string }
+          responses:
+            "200":
+              description: Order found
+            "404":
+              description: Order missing
+      ```
+
+      | Section | Purpose |
+      | --- | --- |
+      | components | reusable schemas and security |
+      | parameters | query, header, and path inputs |
+      | responses | status-specific representation |
+      | security | auth requirement |
+
+      - [ ] Keep generated code compatible with deployed versions.
+      - [ ] Define error representation.
+      - [ ] Validate examples and server URLs.
+      - [ ] Test contract against real traffic.
+
+      An accurate contract is useful for change review. A generated client does not remove runtime validation, retry policy, or deprecation planning.
+questions:
+  - q: Why should GET never update an API resource?
+    concepts: [http-methods, rest]
+    difficulty: easy
+    priority: high
+    answer: |
+      GET is a safe method, so caches and callers may repeat it without expecting state change. Updating state from GET breaks HTTP semantics and can make caching and crawlers dangerous.
+
+      Use POST or a method whose state-changing contract is explicit.
+  - q: Why can POST accept the same body twice and create duplicates?
+    concepts: [http-methods, idempotency-key]
+    difficulty: medium
+    priority: high
+    answer: |
+      POST has no general resource replacement semantics, so the server commonly creates a new resource for each accepted request. A timeout or browser retry may therefore send it twice.
+
+      An idempotency key should detect duplicate logical requests and return the original result.
+  - q: How would an idempotency key handle a network timeout after commit?
+    concepts: [idempotency-key, http-status-codes]
+    difficulty: medium
+    priority: high
+    answer: |
+      The server finds the stored key and original request fingerprint, then returns the saved outcome instead of creating another order or payment. The retry can receive the same status and representation.
+
+      The key must remain outside the HTTP cache and include the principal and operation scope.
+  - q: When should an API return 202 instead of 201?
+    concepts: [http-status-codes, rest]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Use 201 when the resource exists and the Location or representation can be returned synchronously. Use 202 when the service accepted work that will complete later.
+
+      The 202 representation should provide a job URL or status contract.
+  - q: Which status distinguishes a stale update from a validation error?
+    concepts: [http-status-codes, http-methods]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A validation error is normally `400` or `422`, while a stale conditional update is `409 Conflict` or `412 Precondition Failed`. The status tells the client whether to repair input or reload state.
+
+      The response should include the conflicting version or a safe next link.
+  - q: How does cursor pagination avoid an offset gap after a new row appears?
+    concepts: [cursor-pagination, offset-pagination]
+    difficulty: medium
+    priority: high
+    answer: |
+      A cursor begins after a stable sort position, such as `(created_at, id)`, so a newly inserted row before that position may not shift the next page. It is not a guarantee of a snapshot.
+
+      Deletes, concurrent updates, or cursor filter changes still need a defined contract.
+  - q: Why can offset pagination become slow near deep pages?
+    concepts: [offset-pagination, cursor-pagination]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A database may still scan or sort rows before the offset, so page 1000 reads much more than page 1. Mutable data can also return duplicates or missing records.
+
+      Cursors or keyset predicates are usually faster for deep ordered reads.
+  - q: How would GraphQL protect a field that should be tenant-specific?
+    concepts: [graphql, rest]
+    difficulty: hard
+    priority: high
+    answer: |
+      Resolve the field using an authenticated tenant context and authorize both the field and the parent object. It is not enough to expose a tenant ID argument.
+
+      Test nested resolvers, batch loaders, and cached fragments for cross-tenant leakage.
+  - q: Which GraphQL problem requires query cost analysis?
+    concepts: [graphql, rate-limiting]
+    difficulty: hard
+    priority: high
+    answer: |
+      Deep nested lists or repeated fields can amplify database and resolver work beyond a shallow request limit. Query cost analysis estimates depth, breadth, and field type complexity.
+
+      Combine limits with per-operation timeout and concurrency controls.
+  - q: How do gRPC and REST differ for a streaming workload?
+    concepts: [grpc, rest]
+    difficulty: medium
+    priority: medium
+    answer: |
+      gRPC has typed bidirectional and server-streaming RPC methods over HTTP/2. REST can stream with chunked responses or Server-Sent Events but lacks gRPC's generated method contracts.
+
+      Choose by client ecosystem, proxy support, and binary payload needs.
+  - q: Why do Protocol Buffer field numbers require compatibility discipline?
+    concepts: [protocol-buffers, api-versioning]
+    difficulty: medium
+    priority: high
+    answer: |
+      Field numbers identify encoded values on the wire. Reusing or changing one makes old and new binaries interpret data as different types.
+
+      Add new fields and reserve removed numbers so old payloads remain decodable.
+  - q: How would a webhook receiver prove a callback is authentic?
+    concepts: [webhooks, authentication]
+    difficulty: medium
+    priority: high
+    answer: |
+      Verify a signature over the raw body with the provider secret and enforce timestamp tolerance. Parsing or reserializing JSON before verification can invalidate the signature.
+
+      Store the provider ID and reject replayed event IDs.
+  - q: Why should webhook delivery use idempotency keys or event IDs?
+    concepts: [webhooks, idempotency-key]
+    difficulty: medium
+    priority: high
+    answer: |
+      Providers retry after timeout, connection loss, or transient 5xx responses. The same event can therefore arrive more than once.
+
+      Store the event ID and apply downstream writes only once.
+  - q: How can OpenAPI detect a breaking response schema change?
+    concepts: [openapi, api-versioning]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Contract diffing can detect removed fields, required new fields, type changes, and narrower response values. The diff should be reviewed against runtime examples and generated client tests.
+
+      Semantic compatibility can still require a deployment migration.
+  - q: Which API style is best for a stateful browser chat stream?
+    concepts: [websockets, server-sent-events]
+    difficulty: medium
+    priority: medium
+    answer: |
+      WebSockets are better when the browser sends frequent bidirectional chat frames. Server-Sent Events fit server-to-browser event streams with separate HTTP requests for sends.
+
+      Both need reconnect, auth, and ordering decisions.
+  - q: Why are Server-Sent Events unsuitable for a browser upload?
+    concepts: [server-sent-events, websockets]
+    difficulty: easy
+    priority: medium
+    answer: |
+      SSE is one-way server-to-client text streaming after an HTTP response. It does not provide a general browser upload or bidirectional message channel.
+
+      Use POST, WebSocket, or another upload protocol.
+  - q: How should a long poll return if no state changed before timeout?
+    concepts: [long-polling, http-status-codes]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Return a normal no-content or acknowledged timeout status and a reconnect hint. The client should immediately retry with the same cursor or sequence token.
+
+      The server timeout must be shorter than the edge and proxy timeouts.
+  - q: What can an ETag validate before replacing a resource?
+    concepts: [etag, http-methods]
+    difficulty: medium
+    priority: medium
+    answer: |
+      An ETag identifies a representation version. `If-Match` rejects a PUT or DELETE that does not match the latest validator.
+
+      It prevents lost updates between read and replace.
+  - q: How should API versioning handle a removed field?
+    concepts: [api-versioning, openapi]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Keep the field in an old version or explicitly deprecate and remove it in a new version. Generated clients and unknown-field behavior should be tested.
+
+      Removal is a breaking change even if server code still stores the value.
+  - q: Why can URL versioning be easier for cache and routing?
+    concepts: [api-versioning, rest]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A version in the URL separates caches and routes by representation. It is visible to gateways and documentation, but it can multiply endpoint and client maintenance.
+
+      Header or media-type versioning can avoid URL churn but has more negotiation complexity.
+  - q: When should an API expose a 409 conflict?
+    concepts: [http-status-codes, etag]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Use 409 when the current resource state prevents the requested operation, such as a stale version or a competing mutation. It differs from invalid input and from server outage.
+
+      Include a stable conflict code and re-fetch guidance.
+  - q: How would 429 include an actionable retry hint?
+    concepts: [http-status-codes, rate-limiting]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Return `Retry-After` or a reset timestamp and indicate remaining quota when safe. The client can sleep or route the request to a lower-priority queue.
+
+      Jitter retries so many callers do not wake together.
+  - q: Why is 404 safer than 403 for one sensitive resource?
+    concepts: [http-status-codes, authorization]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A 404 hides the existence of a resource from an unauthorized caller, while a 403 confirms that it exists. The authorization decision must happen consistently before data is included.
+
+      Some APIs prefer 403 for explicit permission denial.
+  - q: How can PUT differ from PATCH for partial data loss?
+    concepts: [http-methods, rest]
+    difficulty: medium
+    priority: medium
+    answer: |
+      PUT replaces the known representation, so omitted fields may be reset or rejected. PATCH applies a documented partial change and should preserve unspecified fields.
+
+      The server must define its PATCH media type and merge semantics.
+  - q: Why should DELETE remain idempotent but not necessarily cacheable?
+    concepts: [http-methods, http-status-codes]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Repeating DELETE on an already deleted resource should leave the resource absent, although the response may differ. HTTP caches generally do not treat DELETE responses as reusable content.
+
+      The API can return 404 or 204 consistently by design.
+  - q: Which cursor field should never be exposed as a database offset?
+    concepts: [cursor-pagination, offset-pagination]
+    difficulty: medium
+    priority: medium
+    answer: |
+      An opaque cursor should not reveal a raw row offset or internal sort key that callers can manipulate. It can contain signed or encoded continuation state.
+
+      Server validation prevents arbitrary position jumps.
+  - q: How would a cursor preserve filters across next-page requests?
+    concepts: [cursor-pagination, api-versioning]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Encode or validate the filter and sort parameters with the cursor. A next request that changes filters should start a new cursor.
+
+      Signed continuation state can detect incompatible parameters.
+  - q: Why can GraphQL expose a denser request fan-out than REST?
+    concepts: [graphql, rest]
+    difficulty: hard
+    priority: medium
+    answer: |
+      One GraphQL request can traverse nested fields and multiple resolvers, creating a fan-out of database or service calls. REST endpoints return a fixed representation and fan-out shape.
+
+      Query cost, depth, and batch loading are required controls.
+  - q: How would gRPC deadlines improve downstream latency control?
+    concepts: [grpc, retry-backoff]
+    difficulty: medium
+    priority: high
+    answer: |
+      A deadline propagates the remaining request budget to downstream calls. A later RPC can stop work instead of consuming capacity after the caller has timed out.
+
+      Retries must respect the original deadline and idempotency.
+  - q: Why should protobuf unknown fields be retained in an upgrade?
+    concepts: [protocol-buffers, api-versioning]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Unknown fields may be known to a newer producer or a future version. Retaining them when a message is parsed and rewritten prevents accidental loss.
+
+      Removal still requires a schema compatibility review.
+  - q: How would a webhook retry back off after 5xx responses?
+    concepts: [webhooks, retry-backoff]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Use exponential delay with jitter and a maximum attempt count. A repeated 5xx should not create a synchronized retry wave.
+
+      After terminal failure, preserve the event for operator replay.
+  - q: Which OpenAPI field controls whether a bearer token is required?
+    concepts: [openapi, oauth2]
+    difficulty: easy
+    priority: medium
+    answer: |
+      The operation or global `security` declaration references an OAuth or bearer security scheme. It is not enough to document a header in parameters.
+
+      Runtime middleware must still enforce the scheme.
+  - q: Why should HATEOAS links be used instead of hardcoded action URLs?
+    concepts: [hateoas, rest]
+    difficulty: medium
+    priority: low
+    answer: |
+      Hypermedia links expose the next actions allowed for a resource state. Hardcoded URLs can remain valid while a workflow state forbids the action.
+
+      Clients still need a stable media type and link relation.
+  - q: How would SSE reconnect without replaying duplicate events?
+    concepts: [server-sent-events, idempotency-key]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Send a unique event ID and use the browser's `Last-Event-ID` on reconnect. The server should resume after that ID and expose idempotent handling to the client.
+
+      The stream must retain replay history or a replacement snapshot.
+  - q: When are WebSockets better than repeated long polling?
+    concepts: [websockets, long-polling]
+    difficulty: medium
+    priority: medium
+    answer: |
+      WebSockets are better when both sides need frequent bidirectional updates and connection setup dominates. Long polling is simpler for low-frequency server-to-browser state changes.
+
+      WebSockets add reconnect, heartbeat, and proxy lifecycle concerns.
+  - q: How would If-Match reject an overwriting update?
+    concepts: [etag, http-methods]
+    difficulty: medium
+    priority: high
+    answer: |
+      `If-Match` compares the request validator with the current resource representation. A mismatch returns `412` or `409`, so the client reloads and retries only if the operation is safe.
+
+      It protects lost updates on conditional PUT or PATCH.
+  - q: Why can a webhook receiver respond 2xx before side effects finish?
+    concepts: [webhooks, http-status-codes]
+    difficulty: hard
+    priority: medium

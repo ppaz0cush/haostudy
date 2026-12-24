@@ -1,0 +1,532 @@
+fundamentals:
+  - aws-ec2
+  - aws-s3
+  - aws-lambda
+  - aws-vpc
+  - aws-iam
+  - aws-rds
+concepts:
+  aws-ec2:
+    description: Amazon EC2 provides resizable virtual machines with instance, network, storage, placement, and scaling choices.
+    status: solid
+    priority: high
+    doc: |
+      EC2 is infrastructure as managed virtual machines. An instance owns the OS, application process, root or attached storage, network interface, and instance-role credentials.
+
+      ```text
+      instance type -> CPU/memory/network profile
+      security group -> inbound and outbound network policy
+      IMDS -> instance metadata and temporary role credentials
+      AMI -> boot image
+      ```
+
+      | Choice | Trade-off |
+      | --- | --- |
+      | general purpose | balanced CPU and memory |
+      | compute/memory | workload-specific ratio |
+      | spot | lower cost, interruption |
+      | on-demand | no interruption commitment |
+
+      - [ ] Use instance roles instead of embedded keys.
+      - [ ] Automate replacement from launch configuration.
+      - [ ] Separate state from ephemeral storage.
+      - [ ] Spread capacity across failure domains.
+
+      EC2 is appropriate when the application requires OS control or unsupported runtime behavior. Managed container and serverless options remove host operations but add their own constraints.
+  aws-s3:
+    description: Amazon S3 stores objects by key in buckets and provides durability, versioning, lifecycle, encryption, and event integration.
+    status: solid
+    priority: high
+    doc: |
+      S3 is an object store keyed by bucket and object name. Prefixes can organize access and lifecycle rules, but they are not directories with independent filesystem semantics.
+
+      ```text
+      s3://orders-prod/invoices/2026/12/24/invoice-42.pdf
+      bucket -> orders-prod
+      key -> invoices/2026/12/24/invoice-42.pdf
+      ```
+
+      1. Decide encryption and key ownership.
+      2. Define public, private, and presigned access.
+      3. Enable versioning for destructive-object protection.
+      4. Add lifecycle rules for cost.
+      5. React to change events only with idempotent consumers.
+
+      | Feature | Use |
+      | --- | --- |
+      | versioning | recover overwritten objects |
+      | lifecycle | transition or expire objects |
+      | replication | cross-region copy |
+      | event bridge | trigger downstream processing |
+
+      - [ ] Block public access unless required.
+      - [ ] Use multipart for large uploads.
+      - [ ] Avoid a sequential key for write hotspots.
+      - [ ] Encrypt sensitive objects and audit access.
+
+      S3 is a data plane, not a database. It lacks transactions across objects and cannot replace relational queries or atomic item updates.
+  aws-lambda:
+    description: AWS Lambda runs functions on managed infrastructure with event triggers, a billed duration, and a short execution lifespan.
+    status: solid
+    priority: high
+    doc: |
+      ## Managed event execution
+
+      Lambda loads code into an execution environment and invokes it for an event. Billing and scaling are tied to concurrent executions and duration.
+
+      ```text
+      event source -> Lambda invoke -> function -> downstream service
+                     |
+                     +-- retry according to source semantics
+      ```
+
+      1. Design the handler as an idempotent unit.
+      2. Set timeout below upstream request budgets.
+      3. Give the task role least-privilege IAM.
+      4. Configure concurrency and reserved capacity.
+      5. Send failures to a DLQ or on-failure destination.
+
+      | Concern | Check |
+      | --- | --- |
+      | cold start | package and runtime initialization |
+      | timeout | downstream retry and commit state |
+      | concurrency | downstream capacity |
+      | memory | CPU and billed duration |
+
+      - [ ] Keep environment variables non-secret.
+      - [ ] Use tracing and structured logs.
+      - [ ] Test duplicate events.
+      - [ ] Bound retries and payload size.
+
+      Lambda is serverless from the host perspective, but state, networking, IAM, and downstream failure handling remain application architecture.
+  aws-sqs:
+    description: Amazon SQS provides managed queues with at-least-once delivery, redrive, visibility timeout, and server-side scaling.
+    status: learning
+    priority: high
+  aws-sns:
+    description: Amazon SNS delivers published notifications to multiple subscribed endpoints using managed fan-out.
+    status: learning
+    priority: medium
+  aws-kinesis:
+    description: Amazon Kinesis ingests ordered shard data for stream consumers and retention-based replay.
+    status: learning
+    priority: medium
+  aws-rds:
+    description: Amazon RDS manages relational database engines, backups, storage, patches, replicas, and failover.
+    status: solid
+    priority: high
+    doc: |
+      ## Managed relational database
+
+      RDS automates engine patches, backups, storage management, snapshots, and optional Multi-AZ replication. It does not remove SQL schema, query, and capacity design.
+
+      ```text
+      primary -> synchronous standby (Multi-AZ)
+      primary -> asynchronous read replicas
+      automated backup -> point-in-time recovery
+      ```
+
+      | Feature | Failure protected |
+      | --- | --- |
+      | Multi-AZ | instance or AZ disruption |
+      | read replica | read capacity, but stale copies |
+      | snapshot | logical or storage rollback |
+      | PITR | point-in-time recovery |
+
+      1. Size CPU, memory, I/O, and connections.
+      2. Configure parameter and maintenance windows.
+      3. Test failover and DNS behavior.
+      4. Restore backups into a test environment.
+
+      - [ ] Use IAM or secret rotation.
+      - [ ] Monitor replica lag.
+      - [ ] Use connection pooling.
+      - [ ] Confirm backup retention.
+
+      Read replicas improve read scale but are not the same as a synchronous Multi-AZ standby.
+  aws-aurora:
+    description: Amazon Aurora is a managed relational database with replicated storage and reader scaling for supported engines.
+    status: learning
+    priority: medium
+  aws-iam:
+    description: AWS IAM defines identities and policies that authorize actions on resources using explicit and contextual conditions.
+    status: solid
+    priority: high
+    doc: |
+      ## Identity and permission
+
+      IAM evaluates identities, policies, resource policies, and permission boundaries. A role grants temporary credentials to a trusted principal; a resource policy can permit access from another identity or service.
+
+      ```json
+      {
+        "Effect": "Allow",
+        "Action": ["s3:GetObject"],
+        "Resource": "arn:aws:s3:::orders-prod/*",
+        "Condition": {"StringEquals": {"s3:prefix": "invoices/"}}
+      }
+      ```
+
+      1. Start with no permissions.
+      2. Add only required actions.
+      3. Scope to exact resources.
+      4. Use conditions for tenant or source context.
+      5. Test with an explicit CloudTrail or policy review.
+
+      | Principal | Credential |
+      | --- | --- |
+      | human | federated or temporary sign-in |
+      | EC2 | instance role |
+      | ECS task | task role |
+      | Lambda | execution role |
+
+      - [ ] Separate deployment and runtime roles.
+      - [ ] Remove embedded access keys.
+      - [ ] Add resource tags and conditions.
+      - [ ] Alert on privilege changes.
+
+      > IAM is the application authorization plane, but application row or tenant authorization still needs explicit code and data checks.
+  aws-vpc:
+    description: An Amazon VPC provides isolated IP networks, subnets, routing, gateways, endpoints, and security controls.
+    status: solid
+    priority: high
+    doc: |
+      ## Network boundaries
+
+      A VPC defines private and public address space, subnets, route tables, gateways, and security policy. Public exposure is a routing and security decision, not a default of AWS resource placement.
+
+      ```text
+      public subnet -> internet gateway -> internet
+      private subnet -> NAT gateway -> internet
+      private endpoint -> AWS service
+      ```
+
+      | Control | Scope |
+      | --- | --- |
+      | route table | subnet IP paths |
+      | security group | instance or ENI state |
+      | network ACL | subnet packet rules |
+      | endpoint | AWS service private path |
+
+      - [ ] Separate public, private, and data subnets.
+      - [ ] Restrict security-group sources.
+      - [ ] Use endpoints where private traffic is required.
+      - [ ] Log rejected and accepted flows if needed.
+
+      NAT is a managed route with cost and availability constraints. Where possible, private endpoints avoid public internet and NAT for AWS service traffic.
+  aws-cloudwatch:
+    description: Amazon CloudWatch collects metrics, logs, alarms, dashboards, and operational events for AWS resources.
+    status: learning
+    priority: medium
+  aws-ecs-fargate:
+    description: ECS on Fargate runs containers without managing EC2 hosts while using task definitions and AWS networking.
+    status: learning
+    priority: medium
+  aws-api-gateway:
+    description: Amazon API Gateway publishes, secures, throttles, and transforms HTTP or WebSocket API requests.
+    status: learning
+    priority: high
+  aws-step-functions:
+    description: AWS Step Functions orchestrates state machines with retries, branches, task coordination, and execution history.
+    status: learning
+    priority: medium
+  aws-eventbridge:
+    description: Amazon EventBridge routes events through rules to targets and supports schedules and partner event sources.
+    status: learning
+    priority: medium
+  aws-lambda-cold-start:
+    description: A Lambda cold start adds runtime initialization and package setup latency when a new execution environment is created.
+    status: learning
+    priority: medium
+  aws-elb:
+    description: Elastic Load Balancing distributes traffic across targets and health checks for application or network availability.
+    status: learning
+    priority: medium
+  aws-elasticache:
+    description: Amazon ElastiCache provides managed Redis or Memcached-compatible caching deployments.
+    status: learning
+    priority: medium
+questions:
+  - q: Why should an EC2 workload use an instance role instead of embedded keys?
+    concepts: [aws-ec2, aws-iam]
+    difficulty: easy
+    priority: high
+    answer: |
+      An instance role provides temporary credentials through instance metadata and IAM. Embedded keys become image, shell, or repository secrets that require rotation.
+
+      Scope the role to exact actions and resources.
+  - q: What can an S3 key prefix support and what cannot it promise?
+    concepts: [aws-s3, aws-vpc]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A key prefix organizes object names for listing, lifecycle rules, IAM conditions, and multipart workflows. It does not create a directory or guarantee a directory-style transaction.
+
+      Aggregate objects under a stable prefix for operations that need policy or lifecycle scope.
+  - q: Why can Lambda cold start change API tail latency?
+    concepts: [aws-lambda-cold-start, aws-lambda]
+    difficulty: medium
+    priority: high
+    answer: |
+      A cold start initializes the execution environment and runtime before the handler runs. That setup can dominate p99 latency for low-volume or recently deployed functions.
+
+      Smaller packages, faster initialization, and provisioned concurrency can reduce but not erase it.
+  - q: How does SQS visibility timeout protect a message?
+    concepts: [aws-sqs, aws-lambda]
+    difficulty: medium
+    priority: high
+    answer: |
+      After delivery, SQS hides the message for the visibility timeout so another consumer should not receive it concurrently. The consumer must process and delete it before the timeout.
+
+      A successful downstream commit followed by a deletion timeout can cause duplicate redelivery.
+  - q: When should SNS use separate SQS subscriptions?
+    concepts: [aws-sns, aws-sqs]
+    difficulty: medium
+    priority: medium
+    answer: |
+      An SNS topic can fan out to separate SQS queues, letting each subscriber retain, retry, and scale independently. Direct HTTP endpoints are suitable only when delivery semantics permit synchronous loss.
+
+      Queue buffering protects slow or failed consumers.
+  - q: How do Kinesis shards determine consumer capacity?
+    concepts: [aws-kinesis, aws-lambda]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Kinesis ordering and read capacity are partitioned by shard. A consumer can process in parallel across shards but cannot split every hot shard beyond its supported iterator model.
+
+      Choose a partition key that avoids one shard carrying most records.
+  - q: What is the RDS recovery difference between read replicas and backups?
+    concepts: [aws-rds, database-replication]
+    difficulty: medium
+    priority: high
+    answer: |
+      A read replica follows replication and can lag or repeat logical mistakes from the primary. A backup or point-in-time recovery copies state and can restore to an earlier time.
+
+      Both serve different disaster recovery needs.
+  - q: Why might Aurora readers improve reads without removing storage bottlenecks?
+    concepts: [aws-aurora, aws-rds]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Aurora readers add read endpoints and replicas, but a write-heavy workload still converges on primary storage and transaction capacity. A read replica can lag or serve a stale snapshot.
+
+      Test write, locking, and storage I/O limits separately.
+  - q: How does least-privilege IAM differ from deny-by-default?
+    concepts: [aws-iam, aws-s3]
+    difficulty: medium
+    priority: high
+    answer: |
+      Least privilege grants the minimum needed actions and resources for a principal. Deny-by-default is the baseline that also makes every exception explicit.
+
+      Both require policy review and temporary break-glass paths.
+  - q: Why should private subnets use endpoints for S3 traffic?
+    concepts: [aws-vpc, aws-s3]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A private S3 endpoint keeps AWS traffic out of the public internet and NAT gateway. It can also add IAM and endpoint policy controls.
+
+      Verify route tables and DNS rather than assuming private IP reachability.
+  - q: Which CloudWatch signal reveals a slow Lambda cold start?
+    concepts: [aws-cloudwatch, aws-lambda-cold-start]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Duration, Init Duration, and invocation errors can reveal cold initialization. Compare p99 and cold-invocation tags or startup logs.
+
+      Aggregate metrics alone can hide the tail distribution.
+  - q: How does Fargate reduce ECS host operations?
+    concepts: [aws-ecs-fargate, aws-ec2]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Fargate runs ECS tasks without a customer-managed EC2 cluster for hosts. AWS handles the host lifecycle, while the task still needs CPU, memory, network, IAM, and container configuration.
+
+      It does not remove application or OS-level container image concerns.
+  - q: What responsibility remains in Fargate for container security?
+    concepts: [aws-ecs-fargate, aws-iam]
+    difficulty: medium
+    priority: high
+    answer: |
+      The application team still owns image vulnerabilities, task IAM, secrets, network security groups, logging, and dependency updates. Fargate removes host provisioning rather than application responsibility.
+
+      Use task roles for separate service permissions.
+  - q: Why can API Gateway throttling protect a downstream service?
+    concepts: [aws-api-gateway, aws-lambda]
+    difficulty: medium
+    priority: medium
+    answer: |
+      API Gateway can limit burst and steady request rates before every request reaches Lambda or another backend. It absorbs excess traffic as rejected or queued capacity according to configuration.
+
+      Throttling should be paired with application retry and backoff.
+  - q: Which state machine pattern is better for a payment saga?
+    concepts: [aws-step-functions, saga-pattern]
+    difficulty: hard
+    priority: high
+    answer: |
+      A Step Functions state machine can orchestrate charge, reserve, fulfill, and compensate transitions with explicit retries and history. It is suitable when one execution owns the saga.
+
+      Each service should expose idempotent operations and compensation.
+  - q: How does EventBridge differ from a direct SNS fan-out?
+    concepts: [aws-eventbridge, aws-sns]
+    difficulty: medium
+    priority: medium
+    answer: |
+      EventBridge routes event schemas and scheduled or partner events to targets through rules. SNS is a publish-subscribe notification service with managed endpoint fan-out.
+
+      EventBridge can filter and schedule; SNS is simpler for durable topic subscriptions.
+  - q: How would a warm pool reduce Lambda cold starts?
+    concepts: [aws-lambda-cold-start, aws-lambda]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A warm pool or provisioned concurrency keeps execution environments initialized. Invocations can avoid runtime initialization but still incur package and application startup work.
+
+      Prewarming is cost-sensitive and not useful for every sporadic workload.
+  - q: Which ELB health check should stop routing to an unhealthy app?
+    concepts: [aws-elb, k8s-probes]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Use a health-check endpoint that verifies required application dependencies or a lightweight readiness state. A liveness-only response can keep routing to a process that cannot serve requests.
+
+      Deregistration delay also needs a bounded value for in-flight traffic.
+  - q: When should ElastiCache sit outside the database transaction boundary?
+    concepts: [aws-elasticache, cache-aside]
+    difficulty: medium
+    priority: high
+    answer: |
+      Cache writes are normally outside the database transaction because the cache is derived state. The database commit should be authoritative, and the cache should be filled or invalidated afterward.
+
+      Publishing cache writes before commit can expose uncommitted data.
+  - q: How would EC2 autoscaling respond to CPU without hiding hot keys?
+    concepts: [aws-ec2, aws-elb]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Autoscaling adds instances when CPU or a metric threshold rises. It does not distribute a hot cache key or database partition by itself.
+
+      Add key and downstream saturation metrics before scaling the host fleet.
+  - q: Why can S3 object versioning increase storage cost?
+    concepts: [aws-s3, aws-cloudwatch]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Every overwrite or delete marker can retain another object version and consume billable storage. Lifecycle rules must expire or transition old versions.
+
+      CloudWatch metrics help detect growth, but lifecycle configuration controls cost.
+  - q: How do SQS and SNS differ for durability?
+    concepts: [aws-sqs, aws-sns]
+    difficulty: medium
+    priority: high
+    answer: |
+      SQS stores messages in queues for competing or independent consumers and supports redrive and acknowledgement. SNS fan-out delivers to subscriptions and does not provide a single durable queue for every subscriber.
+
+      SNS-to-SQS combines notification fan-out with queue durability.
+  - q: Which Kinesis key preserves per-user ordering?
+    concepts: [aws-kinesis, kafka-partition-key]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A stable user or entity ID used as the partition key keeps that entity's records on one shard. Records on different shards have no total ordering guarantee.
+
+      Avoid a random key for sequence-sensitive user events.
+  - q: How would RDS Multi-AZ improve availability?
+    concepts: [aws-rds, database-replication]
+    difficulty: medium
+    priority: high
+    answer: |
+      Multi-AZ maintains a synchronous standby and promotes it during a primary instance or AZ failure. DNS and application retries must tolerate the failover interval.
+
+      It is not a read-scaling topology for every replica read.
+  - q: Why is an RDS read replica not a synchronous backup?
+    concepts: [aws-rds, aws-aurora]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A read replica follows asynchronous or engine-specific replication and can lag or copy a bad committed write. A backup or point-in-time recovery restores a selected historical state.
+
+      Replica failover and recovery are separate safeguards.
+  - q: Which IAM condition should limit S3 access to a source bucket?
+    concepts: [aws-iam, aws-s3]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Use an ARN resource condition on the exact source bucket and prefix, plus a service or source-account condition where appropriate. A wildcard resource can grant unintended object access.
+
+      Test with an explicit deny and a least-privilege role.
+  - q: How does a private subnet route to internet APIs?
+    concepts: [aws-vpc, aws-api-gateway]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A private subnet uses a NAT gateway for IPv4 internet route or an AWS endpoint if the target is an AWS service. API calls still need security-group and DNS access.
+
+      NAT adds cost and an external failure domain.
+  - q: Why can CloudWatch metric delay hide an application incident?
+    concepts: [aws-cloudwatch, observability]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Metrics are aggregated and delivered on an interval, so an alarm can lag the request or process failure. Logs and traces may show the incident sooner.
+
+      Correlate high-resolution metrics, events, and request traces.
+  - q: How would ECS task IAM differ from EC2 instance IAM?
+    concepts: [aws-ecs-fargate, aws-iam]
+    difficulty: medium
+    priority: medium
+    answer: |
+      ECS task roles give each task identity only the permissions for its workload. An EC2 instance role grants permissions to every process that obtains instance credentials.
+
+      Use task roles for container isolation.
+  - q: Which API Gateway auth model fits a third-party API?
+    concepts: [aws-api-gateway, oauth2]
+    difficulty: hard
+    priority: high
+    answer: |
+      OAuth 2.0 or OpenID Connect can identify third-party users or clients without sharing passwords. Mutual TLS or API keys may serve machine-to-machine or complementary authorization needs.
+
+      API Gateway authorization must be bound to downstream tenant and role checks.
+  - q: How would Step Functions retry a transient Lambda timeout?
+    concepts: [aws-step-functions, aws-lambda]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Configure a retry for timeout or throttling with capped exponential backoff and a terminal catch state. The task should be idempotent because retries can repeat work.
+
+      Store an execution or task ID for deduplication.
+  - q: Why should EventBridge rules use narrowly matched event patterns?
+    concepts: [aws-eventbridge, aws-sns]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Broad patterns invoke targets for unrelated events and increase cost and downstream load. Match required source, detail type, and stable fields.
+
+      Keep event schemas versioned and test pattern changes.
+  - q: How would ELB health check a stateful service after startup?
+    concepts: [aws-elb, aws-ecs-fargate]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The readiness endpoint should verify startup without requiring new traffic to mutate state. An unhealthy dependency can make the task unready if the service cannot serve requests.
+
+      Deregister only after in-flight traffic drain behavior is configured.
+  - q: Which ElastiCache eviction behavior protects a source database?
+    concepts: [aws-elasticache, cache-stampede]
+    difficulty: hard
+    priority: medium
+  - q: How would S3 event delivery duplicate an object-processing task?
+    concepts: [aws-s3, aws-lambda]
+    difficulty: medium
+    priority: high
+  - q: Which Kinesis retention choice supports replay after a failure?
+    concepts: [aws-kinesis, aws-sqs]
+    difficulty: medium
+    priority: medium
+  - q: Why can a public ELB route to unhealthy targets only when health checks fail?
+    concepts: [aws-elb, aws-vpc]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Health checks determine target registration, but stale DNS or in-flight connections can briefly continue to reach a target after it is marked unhealthy. A connection drain and DNS TTL reduce that window.
+
+      Verify the actual target health and deregistration state, not only load-balancer status.
