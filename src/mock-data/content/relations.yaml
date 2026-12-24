@@ -71,7 +71,6 @@ redis: |
   redis-transactions > depends-on > redis-hash-tags | in a cluster
   redis-lua-scripting > enables > redis-rate-limiter, redis-distributed-lock
   redis-lua-scripting > solves > race-condition | check and set in one step
-  redis-lua-scripting > causes > redis-hot-keys | long scripts block
   redis-functions > alternative-to > redis-lua-scripting
   redis-key-expiration > enables > caching, redis-session-store, cache-invalidation
   redis-key-expiration > contrasts-with > redis-eviction-policies
@@ -84,9 +83,9 @@ redis: |
   redis-memory-optimization > solves > redis-big-keys
   redis-internal-encodings > uses > skip-list
   redis-internal-encodings > related > linked-list
-  redis-big-keys > causes > latency-vs-throughput, redis-slowlog
+  redis-big-keys > causes > latency-vs-throughput
   redis-big-keys > contrasts-with > redis-hot-keys
-  redis-hot-keys > related > dynamodb-hot-partition, cache-stampede
+  redis-hot-keys > related > dynamodb-hot-partition
   redis-client-side-caching > solves > redis-hot-keys
   redis-client-side-caching > implements > multi-level-cache
   redis-client-side-caching > depends-on > cache-invalidation
@@ -121,7 +120,7 @@ redis: |
   redis-hash-tags > causes > redis-hot-keys | when too coarse
   redis-hash-tags > enables > redis-lua-scripting
   redis-distributed-lock > implements > distributed-lock
-  redis-distributed-lock > uses > redis-key-expiration, redis-strings | SET NX PX
+  redis-distributed-lock > uses > redis-key-expiration, redis-strings
   redis-distributed-lock > depends-on > fencing-token | for correctness
   redis-distributed-lock > solves > cache-stampede
   redis-distributed-lock > alternative-to > postgres-advisory-locks, etcd
@@ -141,6 +140,41 @@ redis: |
   aws-elasticache > implements > redis | managed service
   aws-elasticache > implements > memcached
   aws-elasticache > uses > redis-cluster, redis-failover
+  redis-slowlog > solves > redis-big-keys
+  redis-lua-scripting > related > redis-slowlog | long scripts block everyone
+  redis-geospatial > alternative-to > postgres-gin-index
+  redis-geospatial > related > redis-strings
+  redis-functions > depends-on > redis-replication | replicated with the data
+  redis-functions > related > redis-cluster
+  redis-bitmaps > solves > redis-memory-optimization
+  redis-bitmaps > related > redis-sets
+  redis-keyspace-notifications > alternative-to > dynamodb-streams
+  redis-hyperloglog > solves > redis-memory-optimization
+  redis-streams > enables > event-driven-architecture
+  redis-streams > uses > redis-internal-encodings
+  redis-stream-consumer-groups > enables > horizontal-scaling
+  redis-stream-consumer-groups > solves > dead-letter-queue | XAUTOCLAIM finds stuck messages
+  redis-hashes > contrasts-with > postgres-jsonb
+  redis-lists > uses > redis-internal-encodings
+  redis-sorted-sets > enables > notification-system-design | delayed jobs by timestamp
+  redis-single-threaded > contrasts-with > java-synchronized, thread-pool
+  redis-event-loop > solves > context-switch
+  redis-transactions > enables > redis-distributed-lock
+  redis-hot-keys > causes > percentile-latency
+  redis-client-side-caching > uses > redis-pubsub
+  redis-rdb > causes > paging | copy-on-write after fork
+  redis-aof > contrasts-with > kafka
+  redis-aof > solves > fault-tolerance
+  redis-sentinel > solves > single-point-of-failure
+  redis-cluster > contrasts-with > redis-transactions
+  redis-cluster > solves > vertical-scaling
+  redis-distributed-lock > solves > race-condition
+  redlock > solves > redis-failover | a lock lost with one primary
+  redlock > causes > split-brain
+  redis-rate-limiter > depends-on > redis-key-expiration
+  redis-rate-limiter > alternative-to > aws-api-gateway
+  redis-session-store > alternative-to > jwt
+  redis-session-store > uses > redis-strings
 
 caching: |
   cache-aside > is-a > caching
@@ -167,7 +201,6 @@ caching: |
   write-through-cache > contrasts-with > write-behind-cache | consistency vs write latency
   write-through-cache > alternative-to > cache-aside
   write-through-cache > related > dynamodb-dax
-  write-behind-cache > causes > at-least-once-delivery | possible data loss
   write-behind-cache > uses > message-queue
   write-behind-cache > related > write-ahead-log, backpressure
   cache-invalidation > related > change-data-capture, etag
@@ -178,7 +211,6 @@ caching: |
   cache-stampede > depends-on > redis-key-expiration
   cache-penetration > contrasts-with > cache-stampede
   bloom-filter > solves > cache-penetration
-  cache-avalanche > causes > single-point-of-failure
   cache-avalanche > related > circuit-breaker, bulkhead
   lru-eviction > uses > linked-list, hash-table
   lru-eviction > alternative-to > lfu-eviction
@@ -199,6 +231,21 @@ caching: |
   semantic-cache > contrasts-with > cache-aside | similarity instead of exact key
   semantic-cache > solves > llm | cost and latency
   service-worker > implements > http-caching
+  cache-aside > solves > scalability
+  cache-aside > depends-on > cache-hit-ratio
+  read-through-cache > solves > cache-stampede
+  read-through-cache > alternative-to > write-behind-cache
+  write-through-cache > solves > cache-invalidation
+  write-behind-cache > solves > latency-vs-throughput
+  write-behind-cache > causes > eventual-consistency
+  cache-invalidation > causes > race-condition | stale value written after the delete
+  cache-invalidation > part-of > http-caching
+  cache-stampede > causes > connection-pooling
+  cache-penetration > causes > latency-vs-throughput
+  cache-penetration > related > owasp-top-10 | random keys as an attack
+  multi-level-cache > causes > cache-invalidation
+  multi-level-cache > solves > redis-hot-keys
+  http-caching > contrasts-with > redis-key-expiration
 
 kafka: |
   kafka-broker > part-of > kafka
@@ -214,7 +261,7 @@ kafka: |
   kafka > alternative-to > rabbitmq, aws-kinesis
   kafka > uses > zero-copy, page-cache
   kafka > enables > event-sourcing, change-data-capture
-  kafka > contrasts-with > aws-sqs, database-replication
+  kafka > contrasts-with > aws-sqs
   kafka > related > write-ahead-log, scalability
   kafka-broker > uses > kafka-replication, file-descriptor
   kafka-broker > related > k8s-statefulset, page-cache
@@ -224,8 +271,6 @@ kafka: |
   kafka-partition > implements > data-partitioning
   kafka-partition > depends-on > kafka-partition-key
   kafka-partition > related > database-sharding
-  kafka-partition-key > uses > hash-table | hash of the key
-  kafka-partition-key > causes > dynamodb-hot-partition | same skew problem
   kafka-partition-key > solves > race-condition | per-key ordering
   kafka-partition-key > related > dynamodb-partition-key, consistent-hashing
   kafka-offset > enables > at-least-once-delivery, kafka-consumer-lag
@@ -251,7 +296,7 @@ kafka: |
   kafka-consumer-group > uses > kafka-rebalancing
   kafka-consumer-group > enables > horizontal-scaling
   kafka-consumer-group > contrasts-with > rabbitmq-queue
-  kafka-rebalancing > causes > kafka-consumer-lag, jvm-stop-the-world | processing pauses
+  kafka-rebalancing > causes > kafka-consumer-lag, jvm-stop-the-world
   kafka-rebalancing > depends-on > leader-election
   kafka-rebalancing > related > k8s-rolling-update
   kafka-replication > uses > kafka-isr
@@ -279,6 +324,29 @@ kafka: |
   spring-kafka > uses > kafka-consumer-group, kafka-transactions, dead-letter-queue
   spring-kafka > part-of > spring
   spring-kafka > implements > kafka
+  kafka-partition-key > related > dynamodb-hot-partition | same skew problem
+  kafka-broker > implements > fault-tolerance
+  kafka-topic > contrasts-with > redis-pubsub
+  kafka-partition > causes > file-descriptor | many partitions need many
+  kafka-partition > contrasts-with > rabbitmq-queue
+  kafka-producer > solves > backpressure
+  kafka-producer > enables > event-driven-architecture
+  kafka-acks > contrasts-with > latency-vs-throughput
+  kafka-consumer-group > alternative-to > rabbitmq-fanout-exchange
+  kafka-consumer-group > related > leader-election
+  kafka-rebalancing > contrasts-with > consistent-hashing
+  kafka-rebalancing > solves > fault-tolerance
+  kafka-replication > alternative-to > raft
+  kafka-isr > implements > high-availability
+  kafka-log-compaction > implements > cqrs
+  kafka-log-compaction > contrasts-with > redis-key-expiration
+  kafka-retention > enables > event-sourcing
+  kafka-retention > contrasts-with > rabbitmq-acknowledgements
+  kafka-connect > alternative-to > spring-kafka
+  kafka-streams > uses > kafka-partition-key
+  kafka-kraft > solves > single-point-of-failure
+  kafka-exactly-once > depends-on > idempotency
+  kafka-transactions > contrasts-with > acid
 
 rabbitmq: |
   rabbitmq > implements > amqp, message-queue
@@ -309,7 +377,6 @@ rabbitmq: |
   rabbitmq-queue > implements > producer-consumer
   rabbitmq-binding > part-of > rabbitmq-queue
   rabbitmq-acknowledgements > implements > at-least-once-delivery
-  rabbitmq-acknowledgements > causes > idempotency | consumers must tolerate redelivery
   rabbitmq-acknowledgements > contrasts-with > rabbitmq-publisher-confirms
   rabbitmq-acknowledgements > related > aws-sqs
   rabbitmq-prefetch > implements > backpressure
@@ -328,6 +395,18 @@ rabbitmq: |
   rabbitmq-delayed-messages > related > notification-system-design, saga-pattern
   rabbitmq-delayed-messages > uses > rabbitmq-queue
   dead-letter-queue > part-of > message-queue
+  rabbitmq-acknowledgements > depends-on > idempotency | redelivery must be harmless
+  rabbitmq > solves > coupling-cohesion
+  rabbitmq > uses > tcp
+  rabbitmq-direct-exchange > implements > message-queue
+  rabbitmq-binding > enables > event-driven-architecture
+  rabbitmq-binding > contrasts-with > kafka-partition-key
+  rabbitmq-queue > contrasts-with > redis-lists
+  rabbitmq-prefetch > solves > load-balancing | fair dispatch
+  rabbitmq-dead-letter-exchange > solves > at-least-once-delivery | poison messages
+  rabbitmq-publisher-confirms > contrasts-with > two-phase-commit
+  rabbitmq-quorum-queues > alternative-to > kafka-replication
+  rabbitmq-delayed-messages > alternative-to > aws-eventbridge
 
 dynamodb: |
   dynamodb-partition-key > part-of > dynamodb
@@ -341,7 +420,6 @@ dynamodb: |
   dynamodb-dax > enables > dynamodb | microsecond reads
   dynamodb > uses > consistent-hashing, dynamodb-capacity-modes, quorum
   dynamodb > alternative-to > postgresql, aws-aurora
-  dynamodb > is-a > sql-vs-nosql
   dynamodb > enables > aws-lambda | no connections to pool
   dynamodb > contrasts-with > relational-model, normalization
   dynamodb > implements > horizontal-scaling
@@ -378,13 +456,29 @@ dynamodb: |
   dynamodb-streams > related > aws-kinesis, cqrs
   dynamodb-ttl > uses > dynamodb-streams | archive on expiry
   dynamodb-ttl > related > kafka-log-compaction
-  dynamodb-dax > implements > write-through-cache, read-through-cache
   dynamodb-dax > alternative-to > aws-elasticache
   dynamodb-global-tables > causes > crdt | conflicts resolved by last writer
   dynamodb-global-tables > enables > high-availability
   dynamodb-global-tables > related > database-replication, clock-skew
   dynamodb-query-vs-scan > depends-on > dynamodb-partition-key
   dynamodb-query-vs-scan > related > query-execution-plan, database-index
+  dynamodb > related > sql-vs-nosql
+  dynamodb > solves > scalability
+  dynamodb > causes > denormalization
+  dynamodb-partition-key > contrasts-with > b-tree-index
+  dynamodb-sort-key > solves > join-algorithms
+  dynamodb-gsi > solves > dynamodb-query-vs-scan
+  dynamodb-single-table > solves > hibernate-n-plus-one
+  dynamodb-single-table > causes > technical-debt | hard to evolve access patterns
+  dynamodb-hot-partition > causes > percentile-latency
+  dynamodb-adaptive-capacity > related > k8s-hpa
+  dynamodb-conditional-writes > solves > race-condition
+  dynamodb-transactions > contrasts-with > saga-pattern
+  dynamodb-transactions > solves > write-skew
+  dynamodb-ttl > contrasts-with > postgres-partitioning
+  dynamodb-streams > contrasts-with > kafka
+  dynamodb-dax > causes > eventual-consistency
+  dynamodb-global-tables > contrasts-with > postgres-streaming-replication
 
 java: |
   java-generics > part-of > java
@@ -447,7 +541,7 @@ java: |
   java-nio > enables > spring-webflux, zero-copy
   java-nio > implements > blocking-vs-nonblocking-io
   java-nio > related > socket, file-descriptor
-  java-try-with-resources > solves > jvm-memory-leak, connection-pooling | connections returned reliably
+  java-try-with-resources > solves > jvm-memory-leak, connection-pooling
   java-try-with-resources > part-of > java
   java-try-with-resources > related > file-descriptor
   java-virtual-threads > is-a > thread
@@ -457,6 +551,14 @@ java: |
   java-virtual-threads > contrasts-with > thread-local, java-synchronized
   java-virtual-threads > uses > fork-join-pool | carrier threads
   java-virtual-threads > related > context-switch, cpu-scheduling
+  java-hashmap > causes > race-condition
+  java-collections > uses > linked-list, heap
+  java-streams > contrasts-with > completable-future
+  java-sealed-classes > contrasts-with > java-functional-interfaces
+  java-exceptions > causes > spring-transaction-propagation | rollback rules
+  java-immutability > contrasts-with > java-synchronized
+  java-serialization > contrasts-with > java-records
+  java-nio > contrasts-with > java-virtual-threads
 
 jvm: |
   jvm-memory-areas > part-of > jvm
@@ -470,7 +572,6 @@ jvm: |
   jvm-metaspace > part-of > jvm-memory-areas
   jvm-memory-areas > related > virtual-memory, thread
   jvm-generations > enables > jvm-garbage-collection
-  jvm-generations > part-of > jvm-g1
   jvm-generations > related > caching | keep what is reused
   jvm-garbage-collection > causes > jvm-stop-the-world
   jvm-garbage-collection > uses > jvm-reference-types, graph-traversal
@@ -483,7 +584,7 @@ jvm: |
   jvm-zgc > solves > percentile-latency
   jvm-zgc > uses > virtual-memory | colored pointers
   jvm-zgc > contrasts-with > jvm-stop-the-world
-  jvm-stop-the-world > causes > percentile-latency, k8s-probes | failed health checks
+  jvm-stop-the-world > causes > percentile-latency
   jvm-stop-the-world > related > redlock | a paused holder keeps believing it owns the lock
   jvm-jit > uses > jvm-bytecode, jvm-escape-analysis, profiling
   jvm-jit > contrasts-with > jvm-native-image
@@ -492,10 +593,9 @@ jvm: |
   jvm-class-loading > causes > aws-lambda-cold-start
   jvm-class-loading > related > spring-boot, java-reflection
   jvm-bytecode > related > spring-aop, java-generics
-  jvm-escape-analysis > solves > jvm-garbage-collection | fewer heap allocations
   jvm-escape-analysis > related > java-synchronized, java-records
   jvm-metaspace > causes > jvm-memory-leak
-  jvm-memory-leak > causes > jvm-stop-the-world, k8s-resource-limits | OOM kills
+  jvm-memory-leak > causes > jvm-stop-the-world
   jvm-memory-leak > related > thread-local, hibernate-persistence-context
   jvm-flight-recorder > solves > jvm-memory-leak
   jvm-flight-recorder > implements > profiling
@@ -511,6 +611,18 @@ jvm: |
   jvm-reference-types > enables > lru-eviction | caches with soft references
   jvm-reference-types > solves > jvm-memory-leak
   jvm-reference-types > related > thread-local
+  jvm-g1 > uses > jvm-generations
+  jvm-memory-leak > related > k8s-resource-limits | ends in an OOM kill
+  jvm-escape-analysis > related > jvm-garbage-collection | fewer heap allocations
+  jvm-garbage-collection > solves > jvm-memory-leak
+  jvm-garbage-collection > causes > percentile-latency
+  jvm-zgc > alternative-to > jvm-gc-tuning
+  jvm-jit > causes > percentile-latency | cold code after deployment
+  jvm-class-loading > enables > spring-auto-configuration
+  jvm-native-image > contrasts-with > java-annotations
+  jvm-metaspace > contrasts-with > jvm-generations
+  jvm-metaspace > related > spring-aop | generated proxy classes
+  jvm-flight-recorder > alternative-to > opentelemetry
 
 spring: |
   spring-boot > uses > spring, spring-auto-configuration
@@ -555,10 +667,8 @@ spring: |
   hibernate > uses > hibernate-persistence-context, connection-pooling
   hibernate > implements > optimistic-locking
   hibernate > related > relational-model, sql-injection
-  hibernate-n-plus-one > solves > join-algorithms | fetch join replaces N queries
   hibernate-n-plus-one > related > graphql, query-execution-plan
   hibernate-n-plus-one > causes > percentile-latency
-  hibernate-persistence-context > part-of > spring-transactional
   hibernate-persistence-context > related > cache-aside, spring-data-jpa
   spring-transactional > uses > spring-aop, acid
   spring-transactional > depends-on > transaction-isolation, spring-transaction-propagation
@@ -585,9 +695,28 @@ spring: |
   spring-events > enables > modular-monolith, outbox-pattern
   spring-events > contrasts-with > kafka
   spring-events > related > domain-driven-design
-  spring-cache > implements > cache-aside
   spring-cache > uses > redis
   spring-cache > related > cache-stampede
+  hibernate-persistence-context > depends-on > spring-transactional | lives as long as the transaction
+  spring-kafka > uses > retry-backoff
+  spring-boot > implements > spring-ioc
+  spring-ioc > enables > strategy-pattern
+  spring-bean-scopes > contrasts-with > java-immutability
+  spring-webflux > causes > thread-local | context is lost between threads
+  spring-webflux > solves > thread-pool
+  spring-data-jpa > causes > hibernate-n-plus-one
+  spring-data-jpa > enables > postgresql
+  hibernate-persistence-context > causes > hibernate-n-plus-one
+  hibernate-persistence-context > implements > caching
+  spring-transactional > solves > dirty-read
+  spring-transaction-propagation > part-of > spring
+  spring-transaction-propagation > uses > connection-pooling
+  spring-security > depends-on > spring-ioc
+  spring-cloud-gateway > enables > correlation-id
+  spring-test-slices > alternative-to > end-to-end-testing
+  spring-events > alternative-to > message-queue
+  spring-cache > causes > cache-invalidation
+  spring-profiles > contrasts-with > twelve-factor-app
 
 concurrency: |
   thread > part-of > process
@@ -599,7 +728,6 @@ concurrency: |
   thread-pool > related > bulkhead, connection-pooling, backpressure
   thread-pool > contrasts-with > js-event-loop
   race-condition > related > flaky-tests, write-skew
-  race-condition > causes > java-hashmap | corrupted without synchronization
   mutex > solves > race-condition
   mutex > causes > deadlock
   mutex > contrasts-with > semaphore, compare-and-swap
@@ -639,7 +767,7 @@ concurrency: |
   concurrent-hashmap > implements > hash-table
   concurrent-hashmap > related > cache-stampede
   completable-future > uses > fork-join-pool
-  completable-future > related > js-event-loop, api-gateway | parallel calls
+  completable-future > related > js-event-loop, api-gateway
   completable-future > contrasts-with > structured-concurrency
   completable-future > solves > latency-vs-throughput
   fork-join-pool > is-a > thread-pool
@@ -650,7 +778,6 @@ concurrency: |
   producer-consumer > related > message-queue, kafka
   producer-consumer > solves > backpressure
   producer-consumer > uses > mutex
-  thread-local > causes > jvm-memory-leak
   thread-local > enables > correlation-id | logging context
   thread-local > related > thread-pool
   false-sharing > causes > latency-vs-throughput
@@ -658,6 +785,17 @@ concurrency: |
   structured-concurrency > alternative-to > thread-pool
   structured-concurrency > solves > jvm-memory-leak | no leaked threads
   structured-concurrency > related > saga-pattern
+  thread > contrasts-with > js-event-loop
+  race-condition > causes > non-repeatable-read
+  deadlock > causes > latency-vs-throughput
+  java-volatile > solves > singleton-pattern | double-checked locking
+  java-memory-model > solves > race-condition
+  read-write-lock > solves > race-condition
+  compare-and-swap > solves > deadlock | no locks to order
+  atomic-variables > alternative-to > mutex
+  concurrent-hashmap > solves > race-condition
+  completable-future > alternative-to > spring-webflux
+  thread-local > contrasts-with > java-immutability
 
 databases: |
   acid > part-of > relational-model
@@ -675,7 +813,6 @@ databases: |
   phantom-read > related > postgres-advisory-locks, two-phase-locking
   phantom-read > causes > write-skew
   write-skew > related > optimistic-locking, distributed-lock
-  database-index > solves > query-execution-plan | avoids full scans
   database-index > causes > latency-vs-throughput | slower writes
   b-tree-index > is-a > database-index
   hash-index > is-a > database-index
@@ -686,7 +823,7 @@ databases: |
   lsm-tree > enables > dynamodb
   lsm-tree > related > merge-sort
   b-tree-index > contrasts-with > hash-index, binary-search-tree
-  b-tree-index > related > red-black-tree, binary-search, page-cache
+  b-tree-index > related > binary-search, page-cache
   hash-index > implements > hash-table
   covering-index > uses > composite-index
   covering-index > solves > b-tree-index | no table lookup
@@ -696,11 +833,11 @@ databases: |
   relational-model > contrasts-with > sql-vs-nosql, postgres-jsonb
   normalization > contrasts-with > denormalization
   normalization > causes > join-algorithms
-  normalization > related > coupling-cohesion, single-point-of-failure
+  normalization > related > coupling-cohesion
   denormalization > enables > cqrs, news-feed-design
   denormalization > causes > eventual-consistency
   denormalization > related > fan-out-on-write
-  query-execution-plan > uses > join-algorithms, database-index
+  query-execution-plan > uses > join-algorithms
   query-execution-plan > related > postgres-explain, big-o
   join-algorithms > uses > hash-table, merge-sort
   join-algorithms > related > hibernate
@@ -714,18 +851,34 @@ databases: |
   pessimistic-locking > related > payment-system-design, connection-pooling
   two-phase-locking > contrasts-with > two-phase-commit, postgres-mvcc
   connection-pooling > solves > tcp-handshake | reuses connections
-  connection-pooling > depends-on > aws-rds
   database-replication > enables > read-replicas, high-availability
   database-replication > causes > eventual-consistency
   database-replication > contrasts-with > database-sharding
   database-replication > related > split-brain, consensus
   database-sharding > implements > horizontal-scaling, data-partitioning
   database-sharding > uses > consistent-hashing
-  database-sharding > causes > two-phase-commit, distributed-id-generation | no global sequence
+  database-sharding > causes > two-phase-commit, distributed-id-generation
   database-sharding > contrasts-with > postgres-partitioning
   read-replicas > solves > scalability
   read-replicas > related > cqrs, load-balancing
   read-replicas > part-of > aws-rds
+  join-algorithms > solves > hibernate-n-plus-one | one fetch join instead of N queries
+  b-tree-index > contrasts-with > red-black-tree | wide nodes suit disk pages
+  connection-pooling > related > aws-rds | limited connections
+  transaction-isolation > causes > deadlock
+  transaction-isolation > contrasts-with > latency-vs-throughput
+  phantom-read > contrasts-with > postgres-mvcc
+  database-index > enables > cursor-pagination
+  denormalization > solves > join-algorithms
+  query-execution-plan > causes > percentile-latency
+  write-ahead-log > solves > fault-tolerance
+  optimistic-locking > contrasts-with > mutex
+  pessimistic-locking > alternative-to > distributed-lock
+  two-phase-locking > implements > acid
+  connection-pooling > implements > bulkhead
+  database-replication > solves > fault-tolerance
+  database-sharding > causes > saga-pattern | cross-shard transactions
+  read-replicas > causes > eventual-consistency
 
 postgresql: |
   postgres-mvcc > part-of > postgresql
@@ -741,13 +894,10 @@ postgresql: |
   postgresql > implements > relational-model, acid
   postgresql > uses > b-tree-index, write-ahead-log
   postgresql > enables > pgvector
-  postgresql > related > aws-aurora, process | one per connection
+  postgresql > related > aws-aurora, process
   postgres-mvcc > causes > postgres-vacuum | dead tuples
-  postgres-mvcc > solves > read-write-lock | readers never block writers
   postgres-mvcc > related > copy-on-write, write-skew
   postgres-vacuum > related > jvm-gc-tuning, lsm-tree
-  postgres-vacuum > enables > covering-index
-  postgres-explain > uses > query-execution-plan
   postgres-explain > solves > hibernate-n-plus-one
   postgres-explain > related > profiling, join-algorithms
   postgres-gin-index > is-a > database-index
@@ -777,8 +927,7 @@ postgresql: |
   pgbouncer > related > reverse-proxy, sidecar-pattern
   postgres-advisory-locks > implements > distributed-lock
   postgres-advisory-locks > related > leader-election, pessimistic-locking
-  postgres-cte > related > graph-traversal, dynamic-programming | recursive queries
-  postgres-cte > alternative-to > postgres-window-functions
+  postgres-cte > related > graph-traversal, dynamic-programming
   postgres-window-functions > related > sliding-window-technique, redis-leaderboard
   postgres-row-level-security > implements > authorization
   postgres-row-level-security > related > rbac, aws-iam
@@ -787,4 +936,841 @@ postgresql: |
   pgvector > enables > rag, hybrid-search
   postgres-full-text-search > alternative-to > search-autocomplete-design
   postgres-full-text-search > related > trie, hybrid-search
+  postgres-cte > contrasts-with > postgres-window-functions
+  postgresql > contrasts-with > lsm-tree
+  postgres-explain > enables > postgres-partial-index
+  postgres-partitioning > enables > query-execution-plan
+  postgres-streaming-replication > causes > eventual-consistency
+  postgres-advisory-locks > solves > race-condition
+  postgres-row-level-security > solves > owasp-top-10
+  pgvector > alternative-to > postgres-full-text-search
+  pgbouncer > contrasts-with > spring-transactional | session features break in transaction mode
 
+distributed-systems: |
+  cap-theorem > uses > network-partition
+  cap-theorem > contrasts-with > pacelc
+  cap-theorem > related > eventual-consistency, kafka-acks
+  pacelc > related > latency-vs-throughput, quorum, dynamodb-global-tables
+  eventual-consistency > contrasts-with > strong-consistency
+  eventual-consistency > uses > gossip-protocol, merkle-tree
+  eventual-consistency > enables > high-availability, crdt
+  eventual-consistency > related > dns, saga-pattern
+  strong-consistency > depends-on > consensus
+  strong-consistency > related > linearizability, two-phase-commit
+  linearizability > contrasts-with > causal-consistency, acid
+  linearizability > depends-on > quorum
+  linearizability > related > etcd, compare-and-swap
+  causal-consistency > uses > vector-clocks, lamport-clock
+  causal-consistency > related > chat-system-design, eventual-consistency
+  consensus > enables > leader-election, distributed-lock
+  consensus > solves > split-brain
+  consensus > contrasts-with > two-phase-commit
+  raft > implements > consensus
+  paxos > implements > consensus
+  raft > alternative-to > paxos
+  raft > uses > leader-election, quorum
+  raft > related > etcd, kafka-isr
+  paxos > uses > quorum
+  paxos > related > lamport-clock, two-phase-commit
+  leader-election > depends-on > quorum
+  leader-election > solves > single-point-of-failure
+  leader-election > causes > split-brain | when a stale leader keeps running
+  leader-election > uses > fencing-token
+  leader-election > related > k8s-operator, k8s-control-plane
+  quorum > solves > split-brain, network-partition
+  quorum > enables > strong-consistency
+  consistent-hashing > uses > hash-table
+  consistent-hashing > enables > cdn, horizontal-scaling
+  consistent-hashing > related > load-balancing, service-discovery
+  consistent-hashing > implements > data-partitioning
+  vector-clocks > contrasts-with > lamport-clock
+  vector-clocks > solves > clock-skew
+  vector-clocks > related > crdt, optimistic-locking
+  lamport-clock > solves > clock-skew
+  lamport-clock > related > distributed-id-generation
+  gossip-protocol > enables > service-discovery
+  gossip-protocol > contrasts-with > consensus
+  gossip-protocol > related > graph-traversal, udp
+  two-phase-commit > causes > deadlock | participants block while in doubt
+  two-phase-commit > contrasts-with > saga-pattern
+  two-phase-commit > implements > acid
+  two-phase-commit > related > database-per-service, single-point-of-failure
+  network-partition > causes > split-brain
+  network-partition > related > retry-backoff, chaos-engineering, circuit-breaker
+  fencing-token > solves > split-brain, jvm-stop-the-world
+  fencing-token > part-of > distributed-lock
+  fencing-token > related > etcd, optimistic-locking
+  distributed-lock > solves > race-condition
+  distributed-lock > depends-on > leader-election, clock-skew
+  distributed-lock > related > idempotency, semaphore
+  idempotency > solves > at-least-once-delivery, retry-backoff
+  idempotency > enables > exactly-once-delivery
+  idempotency > related > http-methods, outbox-pattern, webhooks
+  exactly-once-delivery > depends-on > at-least-once-delivery
+  exactly-once-delivery > related > outbox-pattern, two-phase-commit
+  at-least-once-delivery > related > aws-sqs, webhooks, dead-letter-queue
+  crdt > alternative-to > consensus
+  crdt > related > chat-system-design, event-sourcing
+  clock-skew > related > distributed-tracing, distributed-id-generation
+  merkle-tree > uses > hash-table
+  merkle-tree > related > docker-image-layers, etag
+  backpressure > solves > cache-avalanche
+  backpressure > related > tcp-congestion-control, load-balancing, bulkhead
+  backpressure > enables > fault-tolerance
+  clock-skew > related > jwt | tokens rejected as not yet valid
+  cap-theorem > related > strong-consistency, high-availability
+  eventual-consistency > causes > race-condition
+  strong-consistency > causes > latency-vs-throughput
+  linearizability > solves > race-condition
+  consensus > causes > latency-vs-throughput
+  raft > contrasts-with > gossip-protocol
+  raft > solves > split-brain
+  paxos > solves > fault-tolerance
+  quorum > causes > latency-vs-throughput
+  vector-clocks > contrasts-with > strong-consistency
+  gossip-protocol > solves > single-point-of-failure
+  network-partition > causes > eventual-consistency
+  fencing-token > solves > clock-skew
+  distributed-lock > causes > deadlock
+  at-least-once-delivery > uses > retry-backoff
+  at-least-once-delivery > causes > payment-system-design | duplicate charges
+  crdt > solves > network-partition
+  crdt > contrasts-with > strong-consistency
+  merkle-tree > enables > dynamodb
+  backpressure > alternative-to > rate-limiting
+
+system-design: |
+  horizontal-scaling > implements > scalability
+  vertical-scaling > implements > scalability
+  horizontal-scaling > contrasts-with > vertical-scaling
+  horizontal-scaling > uses > load-balancing
+  horizontal-scaling > related > twelve-factor-app, k8s-hpa
+  scalability > related > capacity-estimation, latency-vs-throughput, load-testing
+  scalability > depends-on > data-partitioning
+  vertical-scaling > causes > single-point-of-failure
+  vertical-scaling > related > aws-ec2, jvm-gc-tuning, monolith
+  load-balancing > enables > high-availability, k8s-service
+  load-balancing > solves > single-point-of-failure
+  load-balancing > uses > k8s-probes | health checks
+  load-balancing > related > reverse-proxy, dns, latency-vs-throughput
+  token-bucket > implements > rate-limiting
+  leaky-bucket > implements > rate-limiting
+  sliding-window > implements > rate-limiting
+  fixed-window-counter > implements > rate-limiting
+  rate-limiting > part-of > api-gateway
+  rate-limiting > uses > http-status-codes | 429 with Retry-After
+  rate-limiting > related > circuit-breaker
+  rate-limiting > alternative-to > bulkhead
+  token-bucket > contrasts-with > leaky-bucket | allows bursts
+  token-bucket > related > aws-api-gateway
+  leaky-bucket > related > message-queue, tcp-congestion-control
+  leaky-bucket > contrasts-with > sliding-window
+  sliding-window > alternative-to > fixed-window-counter
+  sliding-window > related > sliding-window-technique, metrics
+  sliding-window > contrasts-with > token-bucket
+  fixed-window-counter > causes > redis-hot-keys
+  fixed-window-counter > contrasts-with > token-bucket
+  capacity-estimation > related > latency-vs-throughput, load-testing, database-sharding
+  capacity-estimation > enables > url-shortener-design, news-feed-design
+  high-availability > depends-on > fault-tolerance
+  high-availability > related > slo-sli-sla, k8s-deployment, aws-rds
+  high-availability > solves > single-point-of-failure
+  fault-tolerance > uses > circuit-breaker, retry-backoff, bulkhead
+  fault-tolerance > related > chaos-engineering, saga-pattern
+  single-point-of-failure > related > monolith, api-gateway, nat
+  cdn > solves > latency-vs-throughput
+  cdn > uses > reverse-proxy, dns
+  cdn > related > aws-s3, core-web-vitals, code-splitting
+  latency-vs-throughput > related > percentile-latency, continuous-batching, http-2
+  bloom-filter > uses > hash-table
+  bloom-filter > related > redis-sets
+  distributed-id-generation > part-of > url-shortener-design
+  distributed-id-generation > enables > cursor-pagination, chat-system-design
+  distributed-id-generation > related > b-tree-index | random ids fragment the index
+  data-partitioning > related > bounded-context
+  fan-out-on-write > part-of > news-feed-design
+  fan-out-on-write > uses > message-queue
+  fan-out-on-write > related > cqrs, notification-system-design
+  fan-out-on-write > causes > redis-hot-keys | celebrity accounts
+  url-shortener-design > uses > cache-aside, http-status-codes, bloom-filter
+  url-shortener-design > related > dynamodb, consistent-hashing
+  news-feed-design > uses > redis-sorted-sets, cursor-pagination, cdn
+  news-feed-design > related > graph-traversal
+  chat-system-design > uses > websockets, message-queue, kafka-partition-key
+  chat-system-design > related > long-polling, service-discovery
+  notification-system-design > uses > aws-sns, idempotency, rate-limiting
+  notification-system-design > uses > dead-letter-queue, retry-backoff
+  search-autocomplete-design > uses > trie, redis-sorted-sets, cdn
+  search-autocomplete-design > related > percentile-latency, heap
+  payment-system-design > uses > idempotency-key, saga-pattern, outbox-pattern
+  payment-system-design > depends-on > exactly-once-delivery, strong-consistency
+  payment-system-design > related > webhooks, event-sourcing
+  rate-limiting > enables > fault-tolerance
+  rate-limiting > solves > cache-penetration
+  horizontal-scaling > causes > distributed-lock
+  load-balancing > enables > k8s-rolling-update
+  token-bucket > uses > redis-lua-scripting
+  sliding-window > uses > redis-lua-scripting
+  fault-tolerance > uses > dead-letter-queue
+  cdn > implements > caching
+  data-partitioning > contrasts-with > database-replication
+  url-shortener-design > uses > redis, cdn
+  news-feed-design > uses > cache-aside
+  chat-system-design > uses > redis-streams
+  search-autocomplete-design > uses > cache-aside
+  notification-system-design > uses > message-queue
+
+microservices: |
+  microservices > contrasts-with > monolith
+  microservices > uses > api-gateway, service-discovery, database-per-service
+  microservices > causes > distributed-tracing, eventual-consistency
+  microservices > depends-on > bounded-context
+  microservices > related > container, contract-testing, scalability
+  modular-monolith > alternative-to > microservices
+  modular-monolith > is-a > monolith
+  modular-monolith > uses > bounded-context
+  modular-monolith > related > hexagonal-architecture, coupling-cohesion
+  monolith > related > technical-debt
+  strangler-fig > solves > monolith
+  strangler-fig > uses > api-gateway, adapter-pattern
+  strangler-fig > related > refactoring, change-data-capture
+  saga-pattern > solves > database-per-service | consistency without 2PC
+  saga-pattern > uses > choreography-vs-orchestration, idempotency
+  saga-pattern > related > aws-step-functions
+  outbox-pattern > solves > two-phase-commit | dual writes
+  outbox-pattern > uses > change-data-capture, at-least-once-delivery
+  outbox-pattern > enables > event-driven-architecture
+  circuit-breaker > related > bulkhead, k8s-probes, service-mesh
+  circuit-breaker > contrasts-with > retry-backoff
+  bulkhead > related > k8s-resource-limits
+  retry-backoff > related > tcp-congestion-control, aws-sqs
+  api-gateway > implements > reverse-proxy
+  api-gateway > uses > authentication, jwt, load-balancing
+  api-gateway > related > graphql, k8s-ingress, tls
+  service-discovery > uses > dns, etcd
+  service-discovery > part-of > service-mesh
+  service-discovery > related > k8s-service, load-balancing
+  service-mesh > uses > sidecar-pattern, mtls
+  service-mesh > enables > distributed-tracing, retry-backoff
+  service-mesh > related > k8s-ingress, observability
+  sidecar-pattern > implements > decorator-pattern
+  sidecar-pattern > related > k8s-pod, structured-logging
+  event-driven-architecture > uses > message-queue, choreography-vs-orchestration
+  event-driven-architecture > causes > eventual-consistency
+  event-driven-architecture > enables > cqrs, aws-eventbridge
+  event-driven-architecture > related > observer-pattern, coupling-cohesion
+  cqrs > uses > event-sourcing
+  cqrs > causes > eventual-consistency
+  cqrs > related > domain-driven-design
+  event-sourcing > uses > aggregate
+  event-sourcing > related > react-state-management, structured-logging
+  event-sourcing > contrasts-with > normalization
+  database-per-service > causes > eventual-consistency
+  database-per-service > related > bounded-context, coupling-cohesion
+  database-per-service > contrasts-with > relational-model
+  choreography-vs-orchestration > related > aws-step-functions, coupling-cohesion, distributed-tracing
+  change-data-capture > enables > cqrs, search-autocomplete-design
+  dead-letter-queue > solves > retry-backoff | poison messages
+  dead-letter-queue > related > aws-sqs, metrics
+  message-queue > solves > coupling-cohesion
+  message-queue > enables > backpressure, saga-pattern
+  message-queue > related > aws-sqs, load-balancing
+  microservices > enables > horizontal-scaling
+  microservices > causes > network-partition
+  monolith > contrasts-with > database-per-service
+  saga-pattern > alternative-to > acid
+  bulkhead > solves > cache-stampede
+  api-gateway > solves > cors
+  service-discovery > solves > horizontal-scaling
+  service-mesh > alternative-to > api-gateway
+  sidecar-pattern > enables > mtls
+  cqrs > contrasts-with > relational-model
+  event-sourcing > causes > api-versioning
+  change-data-capture > alternative-to > event-sourcing
+
+api-design: |
+  rest > uses > http-methods, http-status-codes, http-1-1
+  rest > alternative-to > graphql, grpc
+  rest > related > openapi, api-versioning, etag
+  http-methods > related > idempotency-key, csrf
+  http-methods > part-of > http-1-1
+  http-status-codes > part-of > http-1-1
+  http-status-codes > related > retry-backoff, golden-signals
+  idempotency-key > implements > idempotency
+  idempotency-key > solves > retry-backoff | duplicate payments
+  idempotency-key > uses > redis-strings
+  idempotency-key > related > exactly-once-delivery
+  api-versioning > related > graphql, protocol-buffers, contract-testing
+  api-versioning > solves > coupling-cohesion
+  cursor-pagination > alternative-to > offset-pagination
+  cursor-pagination > uses > b-tree-index
+  cursor-pagination > related > graphql
+  offset-pagination > causes > query-execution-plan | scans all skipped rows
+  offset-pagination > related > phantom-read
+  graphql > contrasts-with > http-caching, grpc
+  graphql > related > typescript
+  grpc > uses > protocol-buffers, http-2
+  grpc > enables > service-mesh
+  grpc > related > load-balancing, contract-testing, tls
+  protocol-buffers > alternative-to > openapi
+  protocol-buffers > related > kafka-producer
+  webhooks > contrasts-with > long-polling
+  webhooks > uses > retry-backoff, http-methods
+  webhooks > related > ssrf, event-driven-architecture
+  openapi > enables > contract-testing
+  openapi > related > typescript, function-calling
+  long-polling > alternative-to > websockets, server-sent-events
+  long-polling > uses > keep-alive
+  long-polling > related > aws-sqs
+  server-sent-events > alternative-to > websockets
+  server-sent-events > uses > http-2
+  server-sent-events > enables > llm | streaming tokens
+  server-sent-events > related > notification-system-design
+  websockets > uses > tcp, http-1-1
+  websockets > related > load-balancing, redis-pubsub, backpressure
+  etag > solves > race-condition | lost updates
+  etag > related > cdn, http-methods
+  rest > contrasts-with > webhooks
+  http-methods > enables > http-caching
+  http-status-codes > enables > circuit-breaker
+  cursor-pagination > solves > phantom-read
+  offset-pagination > contrasts-with > b-tree-index
+  grpc > solves > latency-vs-throughput
+  grpc > alternative-to > webhooks
+  protocol-buffers > solves > contract-testing
+  long-polling > causes > thread-pool
+
+networking: |
+  tcp > part-of > osi-model
+  udp > part-of > osi-model
+  tls > part-of > osi-model
+  osi-model > related > reverse-proxy, load-balancing
+  tcp > contrasts-with > udp
+  tcp > uses > tcp-handshake, tcp-congestion-control
+  tcp > causes > head-of-line-blocking
+  tcp > enables > http-1-1, http-2
+  tcp > related > socket, keep-alive
+  udp > enables > http-3, dns
+  udp > related > metrics
+  tcp-handshake > related > tls, latency-vs-throughput, socket
+  tcp-handshake > causes > aws-lambda-cold-start
+  tcp-congestion-control > related > latency-vs-throughput, http-3
+  http-2 > solves > head-of-line-blocking | at the HTTP level only
+  http-2 > alternative-to > http-1-1
+  http-2 > related > code-splitting, tls
+  http-3 > solves > head-of-line-blocking, tcp-handshake
+  http-3 > alternative-to > http-2
+  http-3 > uses > tls
+  http-1-1 > uses > keep-alive
+  tls > uses > encryption-types
+  tls > enables > mtls
+  tls > related > reverse-proxy, authentication
+  dns > enables > k8s-service
+  dns > uses > caching
+  dns > related > anycast, single-point-of-failure
+  nat > related > aws-vpc, socket, tcp
+  nat > contrasts-with > reverse-proxy
+  reverse-proxy > enables > http-caching
+  reverse-proxy > related > k8s-ingress, aws-elb, cors
+  keep-alive > solves > tcp-handshake
+  keep-alive > related > connection-pooling, websockets
+  head-of-line-blocking > causes > percentile-latency
+  head-of-line-blocking > related > kafka-partition, thread-pool
+  socket > uses > file-descriptor
+  socket > related > ipc, connection-pooling
+  anycast > solves > latency-vs-throughput
+  anycast > related > load-balancing, high-availability
+  tcp > implements > backpressure
+  udp > solves > head-of-line-blocking
+  http-1-1 > contrasts-with > http-3
+  tls > solves > owasp-top-10
+  tls > causes > latency-vs-throughput
+  keep-alive > causes > file-descriptor
+  head-of-line-blocking > causes > latency-vs-throughput
+  socket > enables > websockets
+
+operating-systems: |
+  process-vs-thread > related > process, thread, web-worker
+  process-vs-thread > enables > thread-pool
+  process-vs-thread > uses > virtual-memory
+  process > uses > virtual-memory, file-descriptor
+  process > related > container, ipc
+  context-switch > part-of > cpu-scheduling
+  context-switch > causes > latency-vs-throughput
+  context-switch > related > system-call, blocking-vs-nonblocking-io
+  virtual-memory > uses > paging
+  virtual-memory > enables > memory-mapped-file, copy-on-write
+  paging > causes > percentile-latency
+  paging > related > page-cache, k8s-resource-limits
+  page-cache > solves > latency-vs-throughput
+  page-cache > enables > zero-copy
+  page-cache > related > memory-mapped-file, postgresql
+  cpu-scheduling > related > k8s-scheduler, k8s-resource-limits, js-event-loop
+  cpu-scheduling > causes > livelock
+  system-call > enables > io-multiplexing
+  system-call > part-of > process
+  system-call > related > zero-copy, container
+  io-multiplexing > solves > blocking-vs-nonblocking-io
+  io-multiplexing > uses > file-descriptor, socket
+  io-multiplexing > enables > js-event-loop, reverse-proxy
+  file-descriptor > related > connection-pooling
+  copy-on-write > related > docker-image-layers, java-immutability
+  copy-on-write > solves > process | cheap fork
+  ipc > related > message-queue, service-mesh, web-worker
+  ipc > contrasts-with > thread
+  memory-mapped-file > related > zero-copy, lsm-tree
+  zero-copy > solves > context-switch
+  zero-copy > related > cdn
+  blocking-vs-nonblocking-io > related > thread-pool, grpc
+  paging > causes > latency-vs-throughput
+  page-cache > alternative-to > redis
+  io-multiplexing > solves > context-switch
+  io-multiplexing > enables > websockets
+
+kubernetes: |
+  k8s-pod > part-of > kubernetes
+  k8s-deployment > part-of > kubernetes
+  k8s-service > part-of > kubernetes
+  k8s-ingress > part-of > kubernetes
+  k8s-statefulset > part-of > kubernetes
+  k8s-daemonset > part-of > kubernetes
+  k8s-control-plane > part-of > kubernetes
+  k8s-hpa > part-of > kubernetes
+  k8s-configmap-secret > part-of > kubernetes
+  k8s-persistent-volume > part-of > kubernetes
+  k8s-operator > enables > kubernetes
+  kubernetes > uses > container
+  kubernetes > alternative-to > aws-ecs-fargate
+  kubernetes > enables > microservices, horizontal-scaling, high-availability
+  kubernetes > related > helm, service-mesh
+  container > uses > docker-image-layers, copy-on-write
+  container > related > twelve-factor-app, testcontainers, aws-ec2
+  docker-image-layers > related > caching, jvm-native-image
+  docker-image-layers > enables > k8s-rolling-update
+  k8s-pod > uses > container, k8s-probes, k8s-resource-limits
+  k8s-pod > related > process
+  k8s-deployment > uses > k8s-rolling-update, k8s-pod
+  k8s-deployment > contrasts-with > k8s-statefulset
+  k8s-deployment > related > k8s-hpa
+  k8s-service > uses > k8s-pod
+  k8s-ingress > uses > k8s-service, tls
+  k8s-ingress > alternative-to > aws-elb
+  k8s-configmap-secret > implements > twelve-factor-app
+  k8s-configmap-secret > related > secrets-management
+  k8s-statefulset > uses > k8s-persistent-volume, k8s-pod
+  k8s-statefulset > enables > postgresql, redis-cluster
+  k8s-statefulset > related > leader-election
+  k8s-daemonset > enables > structured-logging, prometheus
+  k8s-daemonset > contrasts-with > k8s-deployment, sidecar-pattern
+  k8s-hpa > uses > metrics
+  k8s-hpa > related > aws-lambda, load-testing
+  k8s-probes > solves > fault-tolerance
+  k8s-probes > causes > cache-avalanche | restart storms
+  k8s-probes > related > k8s-rolling-update
+  k8s-scheduler > part-of > k8s-control-plane
+  k8s-scheduler > uses > k8s-resource-limits
+  k8s-scheduler > related > heap, greedy-algorithm, load-balancing
+  k8s-control-plane > uses > etcd
+  k8s-control-plane > related > observer-pattern, high-availability
+  etcd > uses > quorum
+  etcd > implements > strong-consistency
+  etcd > related > split-brain
+  k8s-rolling-update > related > api-versioning, error-budget, strangler-fig
+  k8s-rolling-update > solves > high-availability
+  helm > enables > k8s-deployment, k8s-configmap-secret
+  helm > related > factory-pattern, k8s-operator
+  k8s-operator > uses > k8s-control-plane
+  k8s-operator > enables > redis-sentinel, postgres-streaming-replication
+  k8s-resource-limits > causes > percentile-latency
+  k8s-persistent-volume > related > aws-ec2, acid
+  k8s-probes > related > jvm-stop-the-world | long pauses fail them
+  k8s-ingress > uses > load-balancing
+  k8s-statefulset > enables > kafka
+  k8s-hpa > solves > capacity-estimation
+  k8s-hpa > causes > connection-pooling
+  k8s-probes > enables > high-availability
+  k8s-scheduler > implements > bulkhead
+  etcd > alternative-to > postgres-advisory-locks
+  k8s-persistent-volume > enables > postgresql
+
+aws: |
+  aws-ec2 > enables > aws-ecs-fargate
+  aws-ec2 > uses > aws-vpc, aws-iam
+  aws-ec2 > contrasts-with > aws-lambda
+  aws-ec2 > related > horizontal-scaling, aws-elb
+  aws-s3 > uses > aws-iam
+  aws-s3 > enables > aws-eventbridge
+  aws-s3 > related > eventual-consistency, aws-lambda
+  aws-lambda > causes > aws-lambda-cold-start
+  aws-lambda > uses > aws-iam, aws-cloudwatch
+  aws-lambda > alternative-to > aws-ecs-fargate
+  aws-lambda > related > event-driven-architecture
+  aws-sqs > enables > aws-lambda
+  aws-sqs > contrasts-with > aws-sns, aws-kinesis
+  aws-sqs > related > backpressure, k8s-hpa
+  aws-sns > implements > observer-pattern
+  aws-sns > enables > fan-out-on-write
+  aws-sns > alternative-to > aws-eventbridge
+  aws-kinesis > related > kafka-consumer-lag, data-partitioning, metrics
+  aws-kinesis > enables > aws-lambda
+  aws-rds > enables > postgresql
+  aws-rds > uses > aws-vpc, database-replication
+  aws-rds > alternative-to > aws-aurora
+  aws-rds > related > aws-cloudwatch
+  aws-aurora > implements > relational-model
+  aws-aurora > uses > quorum
+  aws-aurora > related > write-ahead-log, high-availability
+  aws-iam > implements > authorization, rbac
+  aws-iam > related > secrets-management, oauth2
+  aws-vpc > uses > dns
+  aws-vpc > related > reverse-proxy, aws-elb, ssrf
+  aws-cloudwatch > implements > observability
+  aws-cloudwatch > related > metrics, structured-logging, prometheus
+  aws-ecs-fargate > uses > container, aws-vpc
+  aws-ecs-fargate > related > k8s-deployment, aws-elb
+  aws-api-gateway > implements > api-gateway
+  aws-api-gateway > enables > aws-lambda
+  aws-api-gateway > uses > rate-limiting, jwt
+  aws-api-gateway > related > websockets
+  aws-step-functions > uses > aws-lambda, retry-backoff
+  aws-step-functions > related > ai-agent
+  aws-eventbridge > enables > aws-lambda, aws-step-functions
+  aws-eventbridge > related > kafka-schema-registry
+  aws-lambda-cold-start > causes > percentile-latency
+  aws-lambda-cold-start > related > caching, spring-boot
+  aws-elb > implements > load-balancing
+  aws-elb > uses > tls
+  aws-elasticache > related > aws-rds, aws-vpc
+  aws-aurora > uses > read-replicas | replicas share storage
+  aws-ec2 > alternative-to > kubernetes
+  aws-s3 > alternative-to > k8s-persistent-volume
+  aws-lambda > solves > capacity-estimation
+  aws-lambda > uses > container
+  aws-kinesis > uses > dynamodb-partition-key
+  aws-aurora > solves > database-replication
+  aws-cloudwatch > enables > k8s-hpa
+  aws-ecs-fargate > solves > aws-lambda-cold-start
+  aws-eventbridge > contrasts-with > kafka
+  aws-elb > enables > high-availability
+  aws-elb > contrasts-with > api-gateway
+
+observability: |
+  structured-logging > part-of > observability
+  metrics > part-of > observability
+  distributed-tracing > part-of > observability
+  profiling > part-of > observability
+  opentelemetry > implements > observability
+  opentelemetry > enables > distributed-tracing, metrics, structured-logging
+  opentelemetry > related > spring-actuator, sidecar-pattern, llm-evaluation
+  observability > solves > microservices | finding faults across services
+  observability > related > chaos-engineering, slo-sli-sla
+  structured-logging > uses > correlation-id
+  structured-logging > related > owasp-top-10, grafana
+  metrics > contrasts-with > structured-logging
+  metrics > enables > golden-signals, slo-sli-sla
+  distributed-tracing > uses > correlation-id
+  distributed-tracing > solves > latency-vs-throughput
+  distributed-tracing > related > grpc, hibernate-n-plus-one
+  prometheus > implements > metrics
+  prometheus > enables > grafana, k8s-hpa
+  prometheus > related > golden-signals, service-discovery
+  grafana > related > percentile-latency, aws-cloudwatch, metrics
+  golden-signals > uses > percentile-latency
+  golden-signals > enables > slo-sli-sla
+  golden-signals > related > load-testing
+  slo-sli-sla > enables > error-budget
+  slo-sli-sla > uses > percentile-latency
+  slo-sli-sla > related > fault-tolerance
+  error-budget > related > chaos-engineering, technical-debt, k8s-deployment
+  correlation-id > related > api-gateway, message-queue
+  percentile-latency > related > load-testing, core-web-vitals
+  percentile-latency > contrasts-with > big-o
+  profiling > solves > jvm-memory-leak
+  profiling > related > browser-rendering, load-testing
+  metrics > solves > capacity-estimation
+  distributed-tracing > contrasts-with > profiling
+  prometheus > contrasts-with > opentelemetry
+  grafana > uses > opentelemetry
+  error-budget > contrasts-with > high-availability
+  correlation-id > enables > observability
+  percentile-latency > part-of > metrics
+
+security: |
+  authentication > enables > authorization
+  authentication > uses > password-hashing, session-vs-token
+  authentication > part-of > owasp-top-10
+  authorization > part-of > owasp-top-10
+  authorization > related > api-gateway, function-calling
+  rbac > is-a > authorization
+  rbac > related > domain-driven-design
+  oauth2 > implements > authorization
+  oauth2 > uses > pkce, jwt
+  oauth2 > related > mcp, api-gateway
+  openid-connect > implements > authentication
+  openid-connect > uses > oauth2, jwt
+  openid-connect > related > spring-security, aws-iam
+  jwt > uses > encryption-types
+  jwt > related > xss
+  session-vs-token > related > csrf, cors, horizontal-scaling
+  password-hashing > contrasts-with > encryption-types
+  password-hashing > related > hash-table, sql-injection
+  csrf > part-of > owasp-top-10
+  csrf > contrasts-with > xss
+  csrf > related > cors
+  xss > part-of > owasp-top-10
+  xss > related > react, browser-rendering
+  sql-injection > part-of > owasp-top-10
+  sql-injection > related > prompt-injection, spring-data-jpa
+  cors > related > http-methods
+  cors > contrasts-with > ssrf
+  encryption-types > enables > mtls, secrets-management
+  secrets-management > related > twelve-factor-app, aws-rds
+  secrets-management > solves > owasp-top-10
+  ssrf > part-of > owasp-top-10
+  ssrf > related > aws-iam, ai-agent
+  mtls > implements > authentication
+  mtls > related > grpc
+  pkce > related > openid-connect, csrf
+  jwt > related > session-vs-token | hard to revoke
+  oauth2 > solves > password-hashing
+  openid-connect > contrasts-with > session-vs-token
+  jwt > enables > horizontal-scaling
+  rbac > part-of > kubernetes
+  mtls > alternative-to > jwt
+  pkce > uses > encryption-types
+
+testing: |
+  unit-testing > part-of > test-pyramid
+  integration-testing > part-of > test-pyramid
+  end-to-end-testing > part-of > test-pyramid
+  unit-testing > uses > test-doubles
+  unit-testing > contrasts-with > integration-testing
+  unit-testing > related > solid, tdd
+  integration-testing > uses > testcontainers
+  integration-testing > related > acid, contract-testing
+  end-to-end-testing > causes > flaky-tests
+  end-to-end-testing > contrasts-with > contract-testing
+  end-to-end-testing > related > core-web-vitals, load-testing
+  test-pyramid > related > technical-debt, code-coverage
+  test-doubles > related > adapter-pattern, hexagonal-architecture
+  test-doubles > alternative-to > testcontainers
+  tdd > enables > refactoring
+  tdd > related > code-coverage, technical-debt, hexagonal-architecture
+  contract-testing > related > bounded-context
+  property-based-testing > alternative-to > unit-testing
+  property-based-testing > solves > code-coverage | finds cases nobody listed
+  property-based-testing > related > linearizability, llm-evaluation
+  testcontainers > uses > postgresql, kafka
+  testcontainers > solves > flaky-tests
+  load-testing > related > jvm-gc-tuning
+  chaos-engineering > uses > kubernetes
+  chaos-engineering > related > circuit-breaker, single-point-of-failure
+  mutation-testing > solves > code-coverage
+  mutation-testing > related > unit-testing, tdd, jvm-bytecode
+  flaky-tests > related > clock-skew, k8s-resource-limits
+  code-coverage > related > unit-testing, technical-debt
+  end-to-end-testing > uses > testcontainers
+  property-based-testing > solves > race-condition
+  testcontainers > uses > docker-image-layers
+  flaky-tests > causes > technical-debt
+  mutation-testing > contrasts-with > property-based-testing
+
+algorithms: |
+  big-o > related > latency-vs-throughput, dynamic-programming
+  big-o > contrasts-with > amortized-analysis
+  amortized-analysis > related > hash-table, lsm-tree
+  hash-table > related > two-pointers, dynamic-programming, react-memoization
+  hash-table > alternative-to > binary-search-tree
+  hash-table > contrasts-with > trie
+  linked-list > related > skip-list, two-pointers
+  linked-list > contrasts-with > page-cache | poor locality
+  red-black-tree > is-a > binary-search-tree
+  red-black-tree > alternative-to > skip-list
+  red-black-tree > related > cpu-scheduling, io-multiplexing
+  binary-search-tree > uses > binary-search
+  binary-search-tree > related > heap, graph-traversal
+  heap > enables > dijkstra
+  heap > related > merge-sort, continuous-batching, greedy-algorithm
+  trie > related > graph-traversal, tokenization
+  graph-traversal > enables > topological-sort, dijkstra
+  graph-traversal > related > backtracking, spring-ioc
+  graph-traversal > uses > hash-table
+  dijkstra > is-a > greedy-algorithm
+  dijkstra > related > dynamic-programming, tcp
+  topological-sort > related > spring-bean-lifecycle, dynamic-programming, k8s-operator
+  dynamic-programming > contrasts-with > greedy-algorithm, backtracking
+  dynamic-programming > uses > caching | memoization
+  dynamic-programming > related > join-algorithms | join order search
+  binary-search > related > two-pointers
+  binary-search > enables > lsm-tree
+  two-pointers > enables > sliding-window-technique
+  two-pointers > related > merge-sort, quick-sort
+  sliding-window-technique > uses > hash-table
+  sliding-window-technique > related > tcp-congestion-control
+  skip-list > contrasts-with > b-tree-index
+  skip-list > enables > hnsw
+  quick-sort > alternative-to > merge-sort
+  quick-sort > related > big-o, page-cache
+  merge-sort > enables > java-collections | TimSort
+  backtracking > related > chain-of-thought
+  greedy-algorithm > related > load-balancing
+  greedy-algorithm > alternative-to > backtracking
+
+ai-engineering: |
+  llm > uses > transformer, tokenization, context-window
+  llm > causes > hallucination
+  llm > enables > rag, ai-agent, function-calling
+  llm > related > sampling-temperature, quantization
+  transformer > uses > attention
+  transformer > enables > embeddings, kv-cache
+  transformer > related > hnsw
+  attention > causes > context-window | cost grows with length
+  attention > related > big-o, embeddings
+  tokenization > related > context-window, chunking, prompt-engineering
+  context-window > related > rag, ai-agent, capacity-estimation
+  context-window > causes > chunking
+  prompt-engineering > uses > few-shot-prompting, chain-of-thought, structured-output
+  prompt-engineering > alternative-to > fine-tuning
+  prompt-engineering > related > llm-evaluation, guardrails
+  few-shot-prompting > contrasts-with > fine-tuning
+  few-shot-prompting > related > structured-output
+  chain-of-thought > solves > hallucination
+  chain-of-thought > causes > latency-vs-throughput
+  chain-of-thought > related > ai-agent, dynamic-programming
+  rag > uses > embeddings, vector-database, chunking, reranking
+  rag > solves > hallucination
+  rag > alternative-to > fine-tuning
+  rag > related > hybrid-search, search-autocomplete-design, caching
+  embeddings > enables > vector-database, hybrid-search
+  embeddings > related > lora, tokenization
+  vector-database > uses > hnsw
+  vector-database > related > database-index, sql-vs-nosql
+  vector-database > alternative-to > postgres-gin-index
+  chunking > enables > reranking
+  chunking > related > data-partitioning
+  hybrid-search > uses > reranking
+  hybrid-search > related > postgres-gin-index
+  reranking > causes > percentile-latency
+  reranking > related > heap, llm-evaluation
+  hnsw > contrasts-with > b-tree-index
+  hnsw > related > graph-traversal, quantization
+  semantic-cache > related > cache-hit-ratio, hallucination
+  function-calling > uses > structured-output
+  function-calling > enables > ai-agent, mcp
+  function-calling > related > rest, idempotency
+  ai-agent > uses > mcp
+  ai-agent > causes > prompt-injection
+  ai-agent > related > circuit-breaker, saga-pattern
+  mcp > related > openapi, adapter-pattern, authorization
+  fine-tuning > uses > lora
+  fine-tuning > related > llm-evaluation, structured-output
+  lora > related > quantization, adapter-pattern
+  quantization > solves > latency-vs-throughput
+  quantization > related > kv-cache
+  kv-cache > is-a > caching
+  kv-cache > enables > continuous-batching
+  kv-cache > related > context-window, lru-eviction, paging
+  continuous-batching > related > cpu-scheduling, backpressure, k8s-hpa
+  hallucination > related > guardrails, sampling-temperature
+  llm-evaluation > solves > hallucination
+  llm-evaluation > related > flaky-tests, code-coverage, golden-signals
+  guardrails > solves > prompt-injection
+  guardrails > related > owasp-top-10, structured-output
+  prompt-injection > related > xss, csrf
+  sampling-temperature > related > flaky-tests, prompt-engineering
+  structured-output > related > typescript, protocol-buffers
+  quantization > depends-on > llm-evaluation | quality must be measured again
+  llm > uses > embeddings
+  context-window > causes > latency-vs-throughput
+  prompt-engineering > solves > hallucination
+  few-shot-prompting > uses > context-window
+  chain-of-thought > uses > context-window
+  rag > causes > percentile-latency
+  rag > uses > semantic-cache
+  chunking > causes > hallucination
+  hnsw > solves > latency-vs-throughput
+  function-calling > causes > ssrf
+  ai-agent > uses > prompt-engineering
+  mcp > alternative-to > graphql
+  kv-cache > solves > attention
+
+frontend: |
+  react > uses > react-reconciliation, react-hooks
+  react-server-components > part-of > react
+  react-memoization > part-of > react
+  react > related > observer-pattern, typescript, composition-over-inheritance
+  react-reconciliation > related > browser-rendering, big-o, graph-traversal
+  react-reconciliation > contrasts-with > react-memoization
+  react-hooks > enables > react-state-management, react-memoization
+  react-hooks > related > composition-over-inheritance, java-lambda
+  react-server-components > uses > code-splitting
+  react-server-components > solves > hydration
+  react-server-components > related > server-sent-events, caching
+  react-memoization > solves > browser-rendering
+  react-memoization > related > cache-hit-ratio
+  react-state-management > related > indexeddb, cqrs, singleton-pattern
+  react-state-management > part-of > react
+  typescript > uses > typescript-structural-typing
+  typescript > related > contract-testing
+  typescript-structural-typing > related > adapter-pattern, java-functional-interfaces
+  typescript-structural-typing > solves > coupling-cohesion
+  js-event-loop > enables > blocking-vs-nonblocking-io
+  js-event-loop > contrasts-with > web-worker
+  js-event-loop > related > react, core-web-vitals
+  browser-rendering > related > core-web-vitals, code-splitting
+  browser-rendering > depends-on > http-2
+  code-splitting > solves > core-web-vitals
+  code-splitting > related > jvm-class-loading, http-caching
+  hydration > causes > core-web-vitals
+  hydration > related > js-event-loop, react-reconciliation
+  indexeddb > related > b-tree-index, optimistic-locking, web-worker
+  indexeddb > enables > service-worker
+  web-worker > related > thread, producer-consumer
+  service-worker > implements > reverse-proxy
+  service-worker > related > cache-invalidation, web-worker
+  react-memoization > implements > caching
+  web-worker > solves > browser-rendering
+  service-worker > enables > eventual-consistency
+
+software-design: |
+  solid > enables > coupling-cohesion, refactoring
+  solid > related > strategy-pattern, microservices
+  coupling-cohesion > causes > technical-debt
+  coupling-cohesion > related > bounded-context
+  strategy-pattern > implements > composition-over-inheritance
+  strategy-pattern > related > spring-di, factory-pattern, lru-eviction
+  factory-pattern > contrasts-with > builder-pattern
+  factory-pattern > related > singleton-pattern
+  observer-pattern > causes > jvm-memory-leak | forgotten listeners
+  observer-pattern > related > webhooks, react-state-management
+  decorator-pattern > contrasts-with > adapter-pattern
+  decorator-pattern > implements > composition-over-inheritance
+  decorator-pattern > related > java-nio, spring-cache
+  adapter-pattern > part-of > hexagonal-architecture
+  adapter-pattern > related > bounded-context | anti-corruption layer
+  singleton-pattern > causes > coupling-cohesion
+  singleton-pattern > contrasts-with > spring-di
+  singleton-pattern > related > unit-testing
+  builder-pattern > implements > java-immutability
+  builder-pattern > related > test-doubles
+  domain-driven-design > uses > bounded-context, aggregate
+  domain-driven-design > enables > modular-monolith
+  domain-driven-design > related > event-driven-architecture, relational-model
+  bounded-context > related > api-versioning
+  aggregate > related > acid, optimistic-locking, normalization
+  aggregate > uses > spring-events
+  hexagonal-architecture > implements > solid
+  hexagonal-architecture > enables > unit-testing
+  hexagonal-architecture > related > domain-driven-design, bounded-context
+  composition-over-inheritance > related > java-sealed-classes, solid
+  technical-debt > related > microservices
+  refactoring > solves > technical-debt
+  refactoring > uses > unit-testing
+  refactoring > related > monolith, strategy-pattern
+  twelve-factor-app > related > structured-logging, k8s-deployment, microservices
+  solid > solves > technical-debt
+  coupling-cohesion > enables > refactoring
+  domain-driven-design > solves > coupling-cohesion
+  bounded-context > solves > monolith
+  hexagonal-architecture > solves > coupling-cohesion
+  composition-over-inheritance > solves > coupling-cohesion

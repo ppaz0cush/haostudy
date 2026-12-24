@@ -1,0 +1,236 @@
+# Each group is drawn as a cluster around its first concept.
+- key: redis-overview
+  name: Redis Overview
+  description: What Redis is made of, from data structures to clustering.
+  topics: [redis]
+  groups:
+    - { color: red, concepts: [redis, redis-strings, redis-hashes, redis-lists, redis-sets, redis-sorted-sets, redis-streams, redis-pubsub] }
+    - { color: purple, concepts: [redis-internal-encodings, redis-bitmaps, redis-hyperloglog, redis-geospatial, skip-list, redis-memory-optimization] }
+    - { color: blue, concepts: [redis-single-threaded, redis-event-loop, io-multiplexing, redis-pipelining, redis-transactions, redis-lua-scripting, redis-functions] }
+    - { color: amber, concepts: [redis-key-expiration, redis-eviction-policies, lru-eviction, lfu-eviction, redis-keyspace-notifications, redis-session-store] }
+    - { color: teal, concepts: [redis-hybrid-persistence, redis-rdb, redis-aof, copy-on-write] }
+    - { color: green, concepts: [redis-cluster, redis-hash-slots, redis-hash-tags, redis-replication, redis-sentinel, redis-failover] }
+    - { color: gray, concepts: [memcached, dynamodb, caching, aws-elasticache, valkey] }
+
+- key: redis-persistence-ha
+  name: Redis Persistence & High Availability
+  description: How data survives restarts and how the service survives failures.
+  topics: [redis, distributed-systems]
+  groups:
+    - { color: red, concepts: [redis-hybrid-persistence, redis-rdb, redis-aof, copy-on-write, write-ahead-log, page-cache, acid] }
+    - { color: green, concepts: [redis-sentinel, redis-failover, quorum, leader-election, split-brain, fencing-token, single-point-of-failure] }
+    - { color: blue, concepts: [redis-replication, eventual-consistency, read-replicas, database-replication, network-partition] }
+    - { color: purple, concepts: [redis-cluster, redis-hash-slots, gossip-protocol, consistent-hashing, high-availability] }
+
+- key: redis-in-practice
+  name: Redis in Practice
+  description: Typical production uses, the pattern behind each, and what can go wrong.
+  topics: [redis, caching, system-design]
+  groups:
+    - { color: red, concepts: [redis, latency-vs-throughput, redis-pipelining, redis-lua-scripting] }
+    - { color: blue, concepts: [cache-aside, cache-stampede, cache-penetration, cache-avalanche, cache-invalidation, bloom-filter, spring-cache] }
+    - { color: amber, concepts: [rate-limiting, redis-rate-limiter, token-bucket, sliding-window, fixed-window-counter, api-gateway] }
+    - { color: purple, concepts: [redis-distributed-lock, redlock, fencing-token, distributed-lock, clock-skew, idempotency] }
+    - { color: green, concepts: [redis-leaderboard, redis-sorted-sets, redis-session-store, session-vs-token, horizontal-scaling] }
+    - { color: orange, concepts: [redis-hot-keys, redis-big-keys, redis-slowlog, redis-client-side-caching, percentile-latency] }
+
+- key: kafka-fundamentals
+  name: Kafka Fundamentals
+  description: The log, who writes to it, who reads from it, and what guarantees hold.
+  topics: [kafka]
+  groups:
+    - { concepts: [kafka, kafka-broker, kafka-topic, kafka-connect, kafka-streams, kafka-schema-registry, kafka-kraft] }
+    - { color: teal, concepts: [kafka-partition, kafka-partition-key, kafka-offset, kafka-retention, kafka-log-compaction, kafka-tiered-storage] }
+    - { color: blue, concepts: [kafka-producer, kafka-acks, kafka-idempotent-producer, kafka-transactions, kafka-exactly-once] }
+    - { color: green, concepts: [kafka-consumer-group, kafka-consumer, kafka-rebalancing, kafka-consumer-lag, at-least-once-delivery] }
+    - { color: orange, concepts: [kafka-replication, kafka-isr, leader-election, page-cache, zero-copy] }
+
+- key: messaging-compared
+  name: Messaging Systems Compared
+  description: Log or queue? Kafka, RabbitMQ, Redis Streams and the AWS services side by side.
+  topics: [kafka, rabbitmq, aws, microservices]
+  groups:
+    - { color: gray, concepts: [message-queue, producer-consumer, backpressure, dead-letter-queue, idempotency, event-driven-architecture] }
+    - { color: blue, concepts: [kafka, kafka-partition, kafka-consumer-group, kafka-offset, kafka-retention, kafka-acks] }
+    - { color: orange, concepts: [rabbitmq, rabbitmq-exchange, rabbitmq-queue, rabbitmq-acknowledgements, rabbitmq-prefetch, rabbitmq-dead-letter-exchange, rabbitmq-quorum-queues, amqp] }
+    - { color: amber, concepts: [aws-sqs, aws-sns, aws-kinesis, aws-eventbridge, aws-lambda] }
+    - { color: red, concepts: [redis-streams, redis-stream-consumer-groups, redis-pubsub, redis-lists] }
+    - { color: purple, concepts: [at-least-once-delivery, exactly-once-delivery, outbox-pattern, kafka-exactly-once, retry-backoff, rabbitmq-publisher-confirms] }
+
+- key: java-core
+  name: Java Core
+  description: Language features that come up in almost every interview.
+  topics: [java]
+  groups:
+    - { color: amber, concepts: [java, java-generics, java-annotations, java-reflection, java-exceptions, java-try-with-resources, java-modules] }
+    - { color: blue, concepts: [java-collections, java-hashmap, java-equals-hashcode, concurrent-hashmap, hash-table, red-black-tree] }
+    - { color: purple, concepts: [java-lambda, java-functional-interfaces, java-streams, java-optional, strategy-pattern] }
+    - { color: green, concepts: [java-records, java-sealed-classes, java-pattern-matching, java-immutability, java-string-pool, builder-pattern] }
+    - { color: teal, concepts: [java-nio, java-virtual-threads, java-serialization, io-multiplexing, thread-pool] }
+
+- key: jvm-and-gc
+  name: JVM & Garbage Collection
+  description: Where objects live, how they are collected and how to diagnose trouble.
+  topics: [jvm]
+  groups:
+    - { color: orange, concepts: [jvm, jvm-memory-areas, jvm-class-loading, jvm-bytecode, jvm-jit, jvm-native-image, jvm-escape-analysis] }
+    - { color: red, concepts: [jvm-garbage-collection, jvm-generations, jvm-g1, jvm-zgc, jvm-stop-the-world, jvm-gc-tuning] }
+    - { color: purple, concepts: [jvm-memory-leak, jvm-metaspace, jvm-reference-types, thread-local, jvm-flight-recorder] }
+    - { color: blue, concepts: [percentile-latency, k8s-resource-limits, k8s-probes, profiling, aws-lambda-cold-start, virtual-memory] }
+
+- key: java-concurrency
+  name: Java Concurrency
+  description: Visibility, atomicity, coordination, and the newer alternatives to shared state.
+  topics: [concurrency, java]
+  groups:
+    - { color: purple, concepts: [race-condition, java-memory-model, happens-before, java-volatile, java-synchronized, atomic-variables] }
+    - { color: red, concepts: [deadlock, livelock, mutex, reentrant-lock, read-write-lock, semaphore] }
+    - { color: blue, concepts: [thread-pool, thread, producer-consumer, countdown-latch, fork-join-pool, completable-future, thread-local] }
+    - { color: green, concepts: [java-virtual-threads, structured-concurrency, context-switch, blocking-vs-nonblocking-io, js-event-loop] }
+    - { color: amber, concepts: [compare-and-swap, concurrent-hashmap, false-sharing, optimistic-locking, java-immutability] }
+    - { color: gray, shape: rectangle, concepts: [process-vs-thread, process, cpu-scheduling, virtual-memory, ipc] }
+
+- key: spring-backend
+  name: Spring Backend
+  description: How a typical Spring Boot service is put together.
+  topics: [spring, java]
+  groups:
+    - { color: green, concepts: [spring-boot, spring, spring-auto-configuration, spring-configuration-properties, spring-profiles, spring-actuator] }
+    - { color: teal, concepts: [spring-ioc, spring-di, spring-bean-lifecycle, spring-bean-scopes, spring-aop, spring-events, singleton-pattern] }
+    - { color: blue, concepts: [spring-mvc, rest, spring-webflux, spring-security, jwt, spring-cloud-gateway, http-status-codes] }
+    - { color: orange, concepts: [spring-data-jpa, hibernate, hibernate-persistence-context, hibernate-n-plus-one, connection-pooling, postgresql] }
+    - { color: purple, concepts: [spring-transactional, spring-transaction-propagation, transaction-isolation, acid, optimistic-locking, outbox-pattern] }
+    - { color: red, concepts: [spring-cache, cache-aside, redis, spring-kafka, kafka, dead-letter-queue] }
+
+- key: transactions
+  name: Transactions & Isolation
+  description: The anomalies, the levels that prevent them and the mechanisms underneath.
+  topics: [databases, postgresql]
+  groups:
+    - { color: blue, concepts: [transaction-isolation, dirty-read, non-repeatable-read, phantom-read, write-skew, acid] }
+    - { color: purple, concepts: [postgres-mvcc, postgres-vacuum, postgres-wraparound, copy-on-write, write-ahead-log] }
+    - { color: red, concepts: [two-phase-locking, pessimistic-locking, optimistic-locking, deadlock, postgres-advisory-locks, etag] }
+    - { color: green, concepts: [spring-transactional, spring-transaction-propagation, hibernate-persistence-context, connection-pooling] }
+    - { color: orange, concepts: [two-phase-commit, saga-pattern, outbox-pattern, idempotency, dynamodb-transactions] }
+
+- key: indexing
+  name: Indexing & Query Performance
+  description: Which index for which query, and how to find out what the planner does.
+  topics: [databases, postgresql]
+  groups:
+    - { color: blue, concepts: [database-index, b-tree-index, hash-index, composite-index, covering-index, postgres-partial-index, postgres-gin-index, postgres-brin-index] }
+    - { color: orange, concepts: [query-execution-plan, postgres-explain, join-algorithms, hibernate-n-plus-one, offset-pagination, cursor-pagination] }
+    - { color: teal, concepts: [lsm-tree, bloom-filter, write-ahead-log, skip-list, binary-search] }
+    - { color: purple, concepts: [postgres-jsonb, postgres-full-text-search, pgvector, hnsw] }
+    - { color: green, concepts: [dynamodb-gsi, dynamodb-lsi, dynamodb-query-vs-scan, dynamodb-sort-key, denormalization] }
+
+- key: consensus
+  name: Consensus & Coordination
+  description: Agreeing on one leader, one order and one owner.
+  topics: [distributed-systems]
+  groups:
+    - { color: teal, concepts: [consensus, raft, paxos, quorum, leader-election, linearizability] }
+    - { color: red, concepts: [split-brain, network-partition, fencing-token, clock-skew, single-point-of-failure] }
+    - { color: purple, concepts: [distributed-lock, redis-distributed-lock, redlock, postgres-advisory-locks, etcd] }
+    - { color: blue, concepts: [gossip-protocol, service-discovery, merkle-tree, consistent-hashing] }
+    - { color: orange, concepts: [kafka-kraft, kafka-isr, rabbitmq-quorum-queues, redis-sentinel, k8s-control-plane, two-phase-commit] }
+
+- key: consistency
+  name: Consistency Models
+  description: What a reader may see, and what it costs to promise more.
+  topics: [distributed-systems, databases]
+  groups:
+    - { color: blue, concepts: [cap-theorem, pacelc, network-partition, high-availability, latency-vs-throughput] }
+    - { color: teal, concepts: [strong-consistency, linearizability, consensus, quorum, acid] }
+    - { color: green, concepts: [eventual-consistency, read-replicas, crdt, merkle-tree, gossip-protocol, caching] }
+    - { color: purple, concepts: [causal-consistency, vector-clocks, lamport-clock, happens-before] }
+    - { color: orange, concepts: [dynamodb-read-consistency, kafka-acks, database-replication, dns] }
+
+- key: system-design-blocks
+  name: System Design Building Blocks
+  description: The pieces that most interview designs are assembled from.
+  topics: [system-design]
+  groups:
+    - { color: pink, concepts: [scalability, horizontal-scaling, vertical-scaling, capacity-estimation, latency-vs-throughput, percentile-latency] }
+    - { color: blue, concepts: [load-balancing, api-gateway, reverse-proxy, cdn, dns, service-discovery, websockets] }
+    - { color: amber, concepts: [rate-limiting, token-bucket, leaky-bucket, sliding-window, fixed-window-counter, redis-rate-limiter] }
+    - { color: red, concepts: [caching, cache-aside, redis, cache-invalidation, cache-stampede, http-caching, multi-level-cache] }
+    - { color: indigo, concepts: [data-partitioning, database-sharding, consistent-hashing, database-replication, read-replicas, denormalization, sql-vs-nosql] }
+    - { color: green, concepts: [high-availability, fault-tolerance, single-point-of-failure, circuit-breaker, retry-backoff, leader-election] }
+    - { color: orange, concepts: [message-queue, kafka, backpressure, idempotency, event-driven-architecture, fan-out-on-write] }
+    - { color: purple, shape: rectangle, concepts: [url-shortener-design, distributed-id-generation, bloom-filter, news-feed-design, chat-system-design, notification-system-design, search-autocomplete-design] }
+    - { color: gray, shape: rectangle, concepts: [payment-system-design, idempotency-key, saga-pattern, exactly-once-delivery, outbox-pattern, webhooks, cursor-pagination, trie] }
+
+- key: api-gateway
+  name: API Gateway & Rate Limiting
+  description: The front door of a system and how it protects what is behind it.
+  topics: [api-design, system-design, microservices]
+  groups:
+    - { color: blue, concepts: [api-gateway, reverse-proxy, load-balancing, service-discovery, aws-api-gateway, spring-cloud-gateway, k8s-ingress] }
+    - { color: amber, concepts: [rate-limiting, token-bucket, leaky-bucket, sliding-window, fixed-window-counter, redis-rate-limiter, redis] }
+    - { color: red, concepts: [authentication, jwt, oauth2, cors, tls] }
+    - { color: green, concepts: [circuit-breaker, retry-backoff, backpressure, http-status-codes] }
+    - { color: purple, concepts: [cdn, http-caching, percentile-latency, correlation-id] }
+
+- key: resilience
+  name: Microservices Resilience
+  description: Keeping one failing service from taking the others with it.
+  topics: [microservices, distributed-systems]
+  groups:
+    - { color: teal, concepts: [microservices, monolith, modular-monolith, bounded-context, database-per-service, api-gateway, strangler-fig] }
+    - { color: red, concepts: [circuit-breaker, bulkhead, retry-backoff, fault-tolerance, backpressure, rate-limiting] }
+    - { color: orange, concepts: [saga-pattern, choreography-vs-orchestration, outbox-pattern, change-data-capture, idempotency, two-phase-commit] }
+    - { color: purple, concepts: [event-driven-architecture, cqrs, event-sourcing, message-queue, dead-letter-queue, eventual-consistency] }
+    - { color: blue, concepts: [service-mesh, sidecar-pattern, mtls, service-discovery, distributed-tracing, correlation-id] }
+    - { color: green, concepts: [observability, slo-sli-sla, error-budget, chaos-engineering, golden-signals] }
+
+- key: kubernetes-platform
+  name: Kubernetes Platform
+  description: From container image to a scaled and observable workload.
+  topics: [kubernetes, observability]
+  groups:
+    - { color: blue, concepts: [kubernetes, k8s-control-plane, etcd, k8s-scheduler, k8s-operator, helm] }
+    - { color: teal, concepts: [k8s-pod, k8s-deployment, k8s-statefulset, k8s-daemonset, k8s-rolling-update, k8s-persistent-volume] }
+    - { color: gray, concepts: [container, docker-image-layers, process, aws-ecs-fargate, twelve-factor-app] }
+    - { color: green, concepts: [k8s-service, k8s-ingress, service-discovery, load-balancing, dns] }
+    - { color: orange, concepts: [k8s-resource-limits, k8s-hpa, k8s-probes, metrics, prometheus, grafana] }
+    - { color: purple, concepts: [k8s-configmap-secret, secrets-management, sidecar-pattern, service-mesh] }
+
+- key: rag-and-agents
+  name: RAG & AI Agents
+  description: Building reliable applications on top of language models.
+  topics: [ai-engineering]
+  groups:
+    - { color: purple, concepts: [llm, transformer, attention, tokenization, context-window, sampling-temperature, hallucination] }
+    - { color: blue, concepts: [rag, chunking, embeddings, vector-database, hybrid-search, reranking, hnsw, pgvector] }
+    - { color: green, concepts: [ai-agent, function-calling, mcp, structured-output, chain-of-thought, prompt-engineering, few-shot-prompting] }
+    - { color: red, concepts: [prompt-injection, guardrails, llm-evaluation, authorization, ssrf] }
+    - { color: orange, concepts: [fine-tuning, lora, quantization, kv-cache, continuous-batching, semantic-cache, redis] }
+
+- key: security-identity
+  name: Identity & Web Security
+  description: Who are you, what may you do, and what attackers try.
+  topics: [security]
+  groups:
+    - { color: red, concepts: [authentication, session-vs-token, jwt, password-hashing, redis-session-store, openid-connect] }
+    - { color: orange, concepts: [authorization, oauth2, pkce, rbac, aws-iam, postgres-row-level-security] }
+    - { color: purple, concepts: [owasp-top-10, xss, csrf, sql-injection, ssrf, cors, prompt-injection] }
+    - { color: blue, concepts: [tls, encryption-types, mtls, secrets-management] }
+    - { color: green, concepts: [spring-security, api-gateway, rate-limiting, structured-logging, twelve-factor-app] }
+
+- key: interview-big-picture
+  name: Interview Big Picture
+  description: One hundred concepts across all topics, for a last look before an interview.
+  topics: [system-design, distributed-systems, databases, java, redis, kafka]
+  groups:
+    - { color: red, concepts: [redis, redis-cluster, redis-sentinel, redis-sorted-sets, redis-aof, redis-rdb, redis-eviction-policies, redis-distributed-lock, redis-single-threaded] }
+    - { color: blue, concepts: [kafka, kafka-partition, kafka-consumer-group, kafka-exactly-once, kafka-isr, rabbitmq, message-queue, dead-letter-queue, idempotency] }
+    - { color: indigo, concepts: [database-index, b-tree-index, transaction-isolation, acid, postgres-mvcc, database-sharding, read-replicas, connection-pooling, query-execution-plan] }
+    - { color: teal, concepts: [cap-theorem, eventual-consistency, consensus, raft, leader-election, quorum, consistent-hashing, split-brain, distributed-lock] }
+    - { color: amber, concepts: [java, java-hashmap, java-streams, jvm-garbage-collection, jvm-memory-areas, java-virtual-threads, java-memory-model, thread-pool, deadlock] }
+    - { color: green, concepts: [spring-boot, spring-di, spring-transactional, spring-aop, hibernate-n-plus-one, spring-security, spring-mvc, jwt, oauth2] }
+    - { color: pink, concepts: [scalability, load-balancing, rate-limiting, token-bucket, caching, cache-aside, cache-stampede, cdn, api-gateway] }
+    - { color: orange, concepts: [microservices, saga-pattern, outbox-pattern, circuit-breaker, event-driven-architecture, cqrs, distributed-tracing, slo-sli-sla, retry-backoff] }
+    - { color: gray, concepts: [tcp, tls, http-2, dns, websockets, rest, grpc, io-multiplexing, process-vs-thread] }
+    - { color: purple, concepts: [llm, rag, embeddings, vector-database, ai-agent, prompt-injection, kubernetes, k8s-pod, container] }
+    - { color: gray, shape: rectangle, concepts: [solid, domain-driven-design, hexagonal-architecture, unit-testing, integration-testing, dynamodb, aws-lambda, aws-sqs, big-o, hash-table] }
