@@ -2,6 +2,7 @@ import { Download, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   bringBackPreviousWorkspace,
+  canCleanUp,
   createBackup,
   deleteUnusedContent,
   emptySnapshot,
@@ -50,7 +51,17 @@ function StorageSettings() {
     void navigator.storage?.estimate?.().then((estimate) => setUsage(estimate.usage));
   }, []);
 
+  const explainRefusal = () =>
+    toast({
+      title: 'Not possible at the moment',
+      description: 'Close all other HaoStudy tabs, reload this one, and try again.',
+    });
+
   const cleanUp = async () => {
+    if (!(await canCleanUp())) {
+      explainRefusal();
+      return;
+    }
     const unused = await findUnusedContent();
     const { documentIds, attachmentIds } = unused;
     if (documentIds.length + attachmentIds.length === 0) {
@@ -64,7 +75,9 @@ function StorageSettings() {
       confirmLabel: 'Delete them',
       danger: true,
     });
-    if (confirmed && (await deleteUnusedContent(unused))) toast({ title: 'Cleaned up' });
+    if (!confirmed) return;
+    if (await deleteUnusedContent(unused)) toast({ title: 'Cleaned up' });
+    else explainRefusal();
   };
 
   return (

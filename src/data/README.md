@@ -32,8 +32,11 @@ from `index.ts` only.
 - Never write a record without its `base`, and never compare versions outside of the transaction. That is how
   changes of another tab get lost.
 - A workspace has an id. After it was replaced, tabs that still show the old one cannot write any more; what they
-  had not saved is added to the previous workspace, which can be brought back.
-- Deleting a concept keeps its document, so that undo stays simple. `cleanup.ts` removes it later.
+  had not saved is added to the previous workspace, which can be brought back. Messages between tabs carry the id, too.
+- The journal is only forgotten once its changes are stored. What fits to no workspace stays in it.
+- Recognize a stored version by its `fingerprint`, not by `updatedAt`: a merged record can carry the same time.
+- Deleting a concept keeps its document, so that undo stays simple. `cleanup.ts` removes it later, and only when no other
+  tab is open (`TAB_LOCK`), because that tab could still undo the deletion.
 - Changing a stored type needs a migration. Follow `.agents/skills/change-data-model`.
 
 Tests: `tabs.test.ts` (several tabs, closing, replacing), `workspace.test.ts` (restart, backup, upgrade),

@@ -6,6 +6,7 @@ import {
   type StorageChange,
   type UnsavedChange,
 } from '../gateway/types';
+import { fingerprint } from '../merge';
 
 export interface SaveStatus {
   phase: 'saved' | 'pending' | 'saving' | 'error';
@@ -46,17 +47,20 @@ export interface PersistenceQueue {
 export type QueuedChange = StorageChange & Partial<Omit<UnsavedChange, keyof StorageChange>>;
 
 const keyOf = ({ table, id }: { table: string; id: string }) => `${table}:${id}`;
-const MAX_SUPERSEDED = 200;
+const MAX_SENT = 50;
 
-/**
- * A newer version of an unsaved change. It is still based on what was stored before the older
- * one, and knows about it, because the older one may reach the storage without this tab learning.
- */
-function supersede(older: UnsavedChange, newer: UnsavedChange): UnsavedChange {
-  const version = older.value && 'updatedAt' in older.value ? [older.value.updatedAt] : [];
-  const supersedes = [...(older.supersedes ?? []), ...version].slice(-MAX_SUPERSEDED);
-  return { ...newer, base: older.base, supersedes };
-}
+/** A newer version of an unsaved change is still based on what was stored before the older one. */
+const supersede = (older: UnsavedChange, newer: UnsavedChange): UnsavedChange => ({
+  ...newer,
+  base: older.base,
+  sent: older.sent,
+});
+
+/** Notes that this version may reach the storage without this tab learning about it. */
+const markSent = (change: UnsavedChange): UnsavedChange =>
+  change.value
+    ? { ...change, sent: [...(change.sent ?? []), fingerprint(change.value)].slice(-MAX_SENT) }
+    : change;
 
 /**
  * Write-behind queue. Only the newest version of each record is kept, so dragging or typing
@@ -107,10 +111,10 @@ export function createPersistenceQueue({
   };
 
   const run = async (): Promise<boolean> => {
-    inFlight = waiting;
+    const batch = [...waiting.values()];
+    inFlight = new Map([...waiting].map(([key, change]) => [key, markSent(change)]));
     waiting = new Map();
     publish({ phase: 'saving' });
-    const batch = [...inFlight.values()];
     let saved: SavedBatch;
     try {
       saved = await save(batch);

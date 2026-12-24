@@ -1,6 +1,6 @@
 export { addAttachment, resolveAttachmentUrl } from './attachments';
 export { createBackup, readBackup } from './backup';
-export { deleteUnusedContent, findUnusedContent, type UnusedContent } from './cleanup';
+export { canCleanUp, deleteUnusedContent, findUnusedContent, type UnusedContent } from './cleanup';
 export {
   createDocument,
   getCachedDocument,

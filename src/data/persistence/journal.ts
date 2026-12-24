@@ -7,7 +7,7 @@ let ownWorkspaceId = '';
 
 interface Entry {
   version: number;
-  workspaceId: string;
+  workspaceId?: string;
   entries: UnsavedChange[];
 }
 
@@ -63,11 +63,19 @@ export const journal = {
           value: entry.value && migrateRecord(entry.table, entry.value, version),
           base: entry.base && migrateRecord(entry.table, entry.base, version),
         })) as UnsavedChange[];
-        return [{ key, workspaceId, changes }];
+        // The first version did not note the workspace, and only knew one.
+        return [{ key, workspaceId: workspaceId ?? ownWorkspaceId, changes }];
       } catch {
         return [];
       }
     });
+  },
+
+  /** Whether another tab left changes to the current workspace. */
+  hasLeftovers(): boolean {
+    return this.readAll().some(
+      ({ key, workspaceId }) => key !== ownKey && workspaceId === ownWorkspaceId,
+    );
   },
 
   forget(contents: readonly JournalContent[]): void {

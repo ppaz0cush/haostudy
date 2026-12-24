@@ -44,6 +44,15 @@ The app SHALL show changes from one tab in all others and SHALL combine changes 
 - **THEN** both tabs show the text from both
 - **AND** if both changed the same paragraph, both versions of it are kept
 
+### Requirement: Cleaning up is safe
+
+The app SHALL delete unused documents and files only on request, and only while nothing can bring back their owners.
+
+#### Scenario: Another tab is open
+
+- **WHEN** the user asks to clean up while another tab is open
+- **THEN** nothing is deleted and the app asks to close the other tabs
+
 ### Requirement: Backup and restore
 
 The app SHALL export the complete workspace into one file and restore files from this and earlier versions after validating them.

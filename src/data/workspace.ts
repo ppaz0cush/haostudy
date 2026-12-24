@@ -1,6 +1,16 @@
 import { create } from 'zustand';
-import { ensureFallbackRelationshipType, type Id, type IsoDateTime } from '@/domain';
-import { createRecordingTx, replaceEntities, useEntities } from './entity-store';
+import {
+  ensureFallbackRelationshipType,
+  summarizeReviews,
+  type Id,
+  type IsoDateTime,
+} from '@/domain';
+import {
+  applyEntityChanges,
+  createRecordingTx,
+  replaceEntities,
+  useEntities,
+} from './entity-store';
 import type {
   DataGateway,
   StorageChange,
@@ -50,7 +60,7 @@ export async function startWorkspace({
   await recoverUnsavedChanges();
   const onReplaced = () => void leaveReplacedWorkspace();
   onWorkspaceReplaced(onReplaced);
-  tabs.start({ loadedRevision: stored.revision, onReplaced });
+  tabs.start({ workspaceId, loadedRevision: stored.revision, onReplaced });
   secureChangesWhenLeaving();
 }
 
@@ -78,8 +88,9 @@ async function recoverUnsavedChanges(): Promise<void> {
   const isCurrent = (content: { workspaceId: string }) => content.workspaceId === workspaceId;
   for (const outdated of contents.filter((content) => !isCurrent(content))) {
     try {
-      await getGateway().amendPrevious(outdated.workspaceId, outdated.changes);
-      journal.forget([outdated]);
+      const { workspaceId: id, changes } = outdated;
+      // Otherwise it stays, in case that data is brought back.
+      if (await getGateway().amendPrevious(id, changes)) journal.forget([outdated]);
     } catch {
       // Not worth refusing to start; the next start tries again.
     }
@@ -107,14 +118,31 @@ async function recoverUnsavedChanges(): Promise<void> {
       useEntities.setState({ [change.table]: entities });
     }
   }
+  recountReviews(changes);
   // The old copies must stay until there is another one.
-  if (persistence.secure()) journal.forget(recovered);
+  const isStored = () => changes.every(({ table, id }) => !persistence.get(table, id));
+  if (persistence.secure() || isStored()) journal.forget(recovered);
   else {
     const stop = onChangesSaved(() => {
+      if (!isStored()) return;
       journal.forget(recovered);
       stop();
     });
   }
+}
+
+/** A review that had been stored before it was recovered must not count twice. */
+function recountReviews(recovered: readonly UnsavedChange[]): void {
+  const tx = createRecordingTx();
+  for (const { table, id } of recovered) if (table === 'questions') summarizeReviews(tx, id);
+  const changes = tx.changes().filter(({ before, after }) => !isSame(before, after));
+  applyEntityChanges(changes);
+  persistence.enqueue(
+    changes.map(
+      ({ collection, id, before, after }) =>
+        ({ table: collection, id, value: after ?? null, base: before }) as UnsavedChange,
+    ),
+  );
 }
 
 function secureChangesWhenLeaving(): void {
@@ -141,17 +169,18 @@ export const replaceWorkspace = (snapshot: WorkspaceSnapshot): Promise<void> =>
 export const bringBackPreviousWorkspace = (): Promise<void> =>
   exchangeWorkspace(() => getGateway().restorePrevious());
 
-async function exchangeWorkspace(exchange: () => Promise<void>): Promise<void> {
+async function exchangeWorkspace(exchange: () => Promise<string>): Promise<void> {
   await persistence.pause();
   // If this tab dies half-way, the next start knows which data these changes belong to.
   persistence.secure();
+  let currentId: string;
   try {
-    await exchange();
+    currentId = await exchange();
   } catch (error) {
     persistence.resume();
     throw error;
   }
-  announceReplacement();
+  announceReplacement(currentId);
   await leaveReplacedWorkspace();
 }
 
@@ -159,12 +188,14 @@ async function exchangeWorkspace(exchange: () => Promise<void>): Promise<void> {
 async function leaveReplacedWorkspace(): Promise<void> {
   await persistence.pause();
   try {
-    await getGateway().amendPrevious(workspaceId, persistence.pending());
-    persistence.discard();
+    if (await getGateway().amendPrevious(workspaceId, persistence.pending())) {
+      persistence.discard();
+    }
   } catch {
-    // The journal keeps them, together with the workspace they belong to.
-    persistence.secure();
+    // Treated like changes that belong nowhere at the moment.
   }
+  // The journal keeps what is left, together with the workspace it belongs to.
+  persistence.secure();
   reload();
 }
 

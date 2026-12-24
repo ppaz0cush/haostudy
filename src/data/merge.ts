@@ -18,8 +18,8 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
   const storedAt = 'updatedAt' in stored ? stored.updatedAt : '';
   const isNewer = change.at >= storedAt;
   if (!value) return isNewer ? null : stored;
-  // The stored version is an earlier state of this very change.
-  if (change.supersedes?.includes(storedAt)) return value;
+  // The stored version is an earlier state of this very change, and nothing else.
+  if (change.sent?.includes(fingerprint(stored))) return value;
   if (table === 'documents') {
     return mergeDocuments(base as RichDocument | undefined, value, stored as RichDocument);
   }
@@ -64,6 +64,18 @@ function mergeReviews(base: Question, mine: Question, theirs: Question): Partial
     lastReviewedAt: latest.lastReviewedAt,
     reviewCount: theirs.reviewCount + mine.reviewCount - base.reviewCount,
   };
+}
+
+/** Identifies the content of a record. A timestamp would not: merging can keep it. */
+export function fingerprint(record: object): string {
+  const text = JSON.stringify(record);
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    a = Math.imul(a ^ code, 2654435761);
+    b = Math.imul(b ^ code, 1597334677);
+  }
+  return [text.length, a >>> 0, b >>> 0].map((part) => part.toString(36)).join('-');
 }
 
 export const isSame = (a: unknown, b: unknown): boolean =>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { markdownToBlocks, type RichDocument } from '@/domain';
 import type { UnsavedChange } from './gateway/types';
-import { resolveChange } from './merge';
+import { fingerprint, resolveChange } from './merge';
 
 const EARLY = '2026-01-01T10:00:00.000Z';
 const LATE = '2026-01-01T12:00:00.000Z';
@@ -86,7 +86,12 @@ describe('merging documents', () => {
     // The page was closed while the first version was being saved.
     const newest = document('Hello world', LATE);
     const stored = document('Hello', EARLY);
-    expect(resolveChange(change(newest, { supersedes: [EARLY] }), stored)).toBe(newest);
+    const sent = [fingerprint(stored)];
+    expect(resolveChange(change(newest, { sent }), stored)).toBe(newest);
+    // The same time does not mean the same content.
+    const combined = document('Hello\n\nFrom another tab', EARLY);
+    const merged = resolveChange(change(newest, { sent }), combined) as RichDocument;
+    expect(merged.plainText).toContain('From another tab');
   });
 
   it('never drops text because the document is missing', () => {

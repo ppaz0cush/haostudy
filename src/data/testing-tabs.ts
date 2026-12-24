@@ -15,6 +15,12 @@ export function resetBrowser(): void {
     location: { reload: () => {} },
     localStorage,
   });
+  const held: { name: string }[] = [];
+  const request = (name: string) => {
+    held.push({ name });
+    return new Promise(() => {});
+  };
+  vi.stubGlobal('navigator', { locks: { request, query: async () => ({ held }) } });
 }
 
 /** A freshly opened tab: new module state, same browser storage. */
@@ -31,10 +37,10 @@ export async function openTab() {
 }
 
 /** Opens the app in a tab. `control` breaks or delays its writes. */
-export async function openApp(name: string) {
+export async function openApp(name: string, { fail = false } = {}) {
   const tab = await openTab();
   const stored = tab.createIndexedDbGateway({ name });
-  const control = { fail: false, gate: null as Promise<void> | null };
+  const control = { fail, gate: null as Promise<void> | null };
   const gateway: DataGateway = {
     ...stored,
     applyChanges: async (changes) => {

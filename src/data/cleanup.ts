@@ -1,7 +1,7 @@
 import { referencedAttachmentIds, type Id } from '@/domain';
-import { persistence } from './persistence';
+import { journal, persistence } from './persistence';
 import { currentSnapshot } from './snapshot';
-import { forgetHistoryInOtherTabs } from './tab-sync';
+import { isOnlyTab } from './tab-sync';
 import { clearHistory } from './transactions';
 
 export interface UnusedContent {
@@ -11,8 +11,6 @@ export interface UnusedContent {
 
 /** Content this new may belong to something that another tab has not saved yet. */
 const GRACE_PERIOD = 60 * 60_000;
-/** Enough for other tabs to forget their history and to save what they have. */
-const SETTLE_TIME = 600;
 
 /**
  * Finds documents and files that nothing refers to any more. They remain when a concept or
@@ -43,16 +41,22 @@ export async function findUnusedContent(now: number = Date.now()): Promise<Unuse
 }
 
 /**
- * Deletes unused content for good. Undo could bring back its owners, so the history of all tabs
- * ends here, and only what is still unused afterwards is deleted.
+ * Another tab could bring back the owner of a document, by undoing or by saving late. So could
+ * changes that a closed tab left in the journal, until the next start has recovered them.
+ */
+export const canCleanUp = async (): Promise<boolean> =>
+  (await persistence.flush()) && !journal.hasLeftovers() && (await isOnlyTab());
+
+/**
+ * Deletes unused content for good, except for what is used again since it was confirmed. Undo
+ * could bring back its owners, so the history ends here. Returns false when it was not possible.
  */
 export async function deleteUnusedContent(
   confirmed: UnusedContent,
   now?: number,
 ): Promise<boolean> {
+  if (!(await canCleanUp())) return false;
   clearHistory();
-  forgetHistoryInOtherTabs();
-  await new Promise((resolve) => setTimeout(resolve, SETTLE_TIME));
   const current = await findUnusedContent(now);
   const still = (ids: readonly Id[], confirmedIds: readonly Id[]) =>
     ids.filter((id) => confirmedIds.includes(id));

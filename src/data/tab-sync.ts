@@ -4,9 +4,11 @@ import { applyEntityChanges, type EntityChange } from './entity-store';
 import type { SavedBatch, StorageChange, UnsavedChange } from './gateway/types';
 import { isSame, resolveChange } from './merge';
 import { onChangesSaved, persistence } from './persistence';
-import { clearHistory } from './transactions';
 
-type Message = ({ type: 'saved' } & SavedBatch) | { type: 'replaced' } | { type: 'forget-history' };
+type Message = { workspaceId: string } & (({ type: 'saved' } & SavedBatch) | { type: 'replaced' });
+
+/** Held by every open tab. Unlike messages, it also tells about tabs that the browser froze. */
+const TAB_LOCK = 'haostudy-tab';
 
 const isCollection = (table: string): table is CollectionName =>
   (COLLECTION_NAMES as readonly string[]).includes(table);
@@ -30,38 +32,41 @@ function takeNewer({ revision, changes }: SavedBatch): StorageChange[] {
  * the workspace is still loading.
  */
 export function openTabChannel(): {
-  start: (options: { loadedRevision: number; onReplaced: () => void }) => void;
+  start: (options: { workspaceId: string; loadedRevision: number; onReplaced: () => void }) => void;
 } {
   channel = new BroadcastChannel('haostudy');
+  void navigator.locks.request(TAB_LOCK, { mode: 'shared' }, () => new Promise(() => {}));
   const early: Message[] = [];
   let handle = (message: Message): void => void early.push(message);
   channel.onmessage = ({ data }: MessageEvent<Message>) => handle(data);
 
   return {
-    start({ loadedRevision, onReplaced }) {
+    start({ workspaceId, loadedRevision, onReplaced }) {
       handle = (message) => {
-        if (message.type === 'replaced') onReplaced();
-        else if (message.type === 'forget-history') {
-          clearHistory();
-          void persistence.flush();
-        } else if (message.revision > loadedRevision) applyRemoteChanges(message);
+        const isOurs = message.workspaceId === workspaceId;
+        if (message.type === 'replaced') {
+          // A tab that was opened in between shows the new data already.
+          if (!isOurs) onReplaced();
+        } else if (isOurs && message.revision > loadedRevision) applyRemoteChanges(message);
       };
       early.splice(0).forEach(handle);
       onChangesSaved((saved, sent) => {
         adoptMergedRecords(saved, sent);
         const changes = saved.changes.filter((change) => change.table !== 'attachments');
-        channel?.postMessage({ type: 'saved', ...saved, changes } satisfies Message);
+        channel?.postMessage({ type: 'saved', workspaceId, ...saved, changes } satisfies Message);
       });
     },
   };
 }
 
-export const announceReplacement = (): void =>
-  channel?.postMessage({ type: 'replaced' } satisfies Message);
+/** Tells other tabs that the workspace with this id is the current one now. */
+export const announceReplacement = (workspaceId: string): void =>
+  channel?.postMessage({ type: 'replaced', workspaceId } satisfies Message);
 
-/** Undo in another tab must not bring back something whose content is about to be deleted. */
-export const forgetHistoryInOtherTabs = (): void =>
-  channel?.postMessage({ type: 'forget-history' } satisfies Message);
+export async function isOnlyTab(): Promise<boolean> {
+  const { held = [] } = await navigator.locks.query();
+  return held.filter(({ name }) => name === TAB_LOCK).length <= 1;
+}
 
 /** Shows what other tabs saved. A record with unsaved changes here is merged and saved again. */
 export function applyRemoteChanges(saved: SavedBatch): void {

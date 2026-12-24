@@ -26,8 +26,8 @@ export type UnsavedChange = StorageChange & {
   at: IsoDateTime;
   /** The record that was changed; undefined when the change created it. */
   base?: object | undefined;
-  /** `updatedAt` of earlier versions of this change, which may have been stored already. */
-  supersedes?: readonly IsoDateTime[] | undefined;
+  /** Fingerprints of versions of this change that were sent before and may be stored already. */
+  sent?: readonly string[] | undefined;
 };
 
 export type WorkspaceCollections = { [K in CollectionName]: Collections[K][] };
@@ -79,10 +79,16 @@ export interface DataGateway {
   getAttachment(id: Id): Promise<Attachment | undefined>;
   /** The complete workspace including documents and files, for backups. */
   exportAll(): Promise<WorkspaceSnapshot>;
-  /** Replaces everything. What was stored becomes the previous workspace, in one step. */
-  replaceAll(snapshot: WorkspaceSnapshot): Promise<void>;
-  /** Exchanges the current and the previous workspace, in one step. */
-  restorePrevious(): Promise<void>;
-  /** Adds late changes to the previous workspace, if it still is the one they were made in. */
-  amendPrevious(workspaceId: string, changes: readonly UnsavedChange[]): Promise<void>;
+  /**
+   * Replaces everything and returns the id of the new workspace. What was stored becomes the
+   * previous workspace, in one step.
+   */
+  replaceAll(snapshot: WorkspaceSnapshot): Promise<string>;
+  /** Exchanges the current and the previous workspace, in one step. Both keep their id. */
+  restorePrevious(): Promise<string>;
+  /**
+   * Adds late changes to the previous workspace. Returns false, and stores nothing, when that is
+   * not the workspace they were made in.
+   */
+  amendPrevious(workspaceId: string, changes: readonly UnsavedChange[]): Promise<boolean>;
 }

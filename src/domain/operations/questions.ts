@@ -50,6 +50,16 @@ const reviewsOf = (tx: Tx, questionId: Id): QuestionReview[] =>
     .filter((review) => review.questionId === questionId)
     .toSorted((a, b) => a.reviewedAt.localeCompare(b.reviewedAt));
 
+/** Derives the number and the date of reviews from the reviews that exist. */
+export function summarizeReviews(tx: Tx, questionId: Id): void {
+  if (!tx.get('questions', questionId)) return;
+  const reviews = reviewsOf(tx, questionId);
+  tx.update('questions', questionId, {
+    reviewCount: reviews.length,
+    lastReviewedAt: reviews.at(-1)?.reviewedAt ?? null,
+  });
+}
+
 /**
  * Records one recall attempt. This is not an edit, so `updatedAt` stays unchanged and
  * "recently modified" keeps meaning that the content changed.
@@ -65,11 +75,8 @@ export function recordReview(tx: Tx, questionId: Id, confidence: Confidence): Id
     previousConfidence: question.confidence,
   };
   tx.put('questionReviews', review);
-  tx.update('questions', questionId, {
-    confidence,
-    lastReviewedAt: review.reviewedAt,
-    reviewCount: reviewsOf(tx, questionId).length,
-  });
+  tx.update('questions', questionId, { confidence });
+  summarizeReviews(tx, questionId);
   return review.id;
 }
 
@@ -93,10 +100,8 @@ export function removeReview(tx: Tx, reviewId: Id): void {
   if (!review) return;
   const wasLatest = reviewsOf(tx, review.questionId).at(-1)?.id === reviewId;
   tx.remove('questionReviews', reviewId);
-  const remaining = reviewsOf(tx, review.questionId);
-  tx.update('questions', review.questionId, {
-    reviewCount: remaining.length,
-    lastReviewedAt: remaining.at(-1)?.reviewedAt ?? null,
-    ...(wasLatest ? { confidence: review.previousConfidence } : {}),
-  });
+  if (wasLatest) {
+    tx.update('questions', review.questionId, { confidence: review.previousConfidence });
+  }
+  summarizeReviews(tx, review.questionId);
 }

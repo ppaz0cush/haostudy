@@ -28,6 +28,8 @@ interface Meta {
   workspace: { id: string; replacedAt: IsoDateTime | null };
   revision: { value: number };
   previous: { id: string; schemaVersion: number; snapshot: WorkspaceSnapshot };
+  /** Written by the first version, whose workspaces had no id. */
+  initialized: object;
 }
 
 function openDatabase(name: string, migrations: readonly Migration[]): Dexie {
@@ -69,7 +71,10 @@ export function createIndexedDbGateway({
     db.close();
     onOutdated?.();
   });
-  /** The workspace this tab works with; writes to any other one are refused. */
+  /**
+   * The workspace this tab has loaded; writes to any other one are refused. Replacing it does not
+   * change this, because what this tab has in memory still belongs to the old one.
+   */
   let openedId: string | null = null;
 
   const table = (tableName: TableName) => db.table<Row, string>(tableName);
@@ -94,14 +99,17 @@ export function createIndexedDbGateway({
       documents: await table('documents').toArray(),
       attachments: await table('attachments').toArray(),
     }) as WorkspaceSnapshot;
-  const writeSnapshot = async (snapshot: WorkspaceSnapshot, replacedAt: IsoDateTime | null) => {
+  const writeSnapshot = async (
+    id: string,
+    snapshot: WorkspaceSnapshot,
+    replacedAt: IsoDateTime | null,
+  ) => {
     const rows = { ...snapshot.collections, ...snapshot } as unknown as Record<TableName, Row[]>;
     for (const tableName of TABLES) {
       await table(tableName).clear();
       await table(tableName).bulkPut(rows[tableName]);
     }
-    openedId = crypto.randomUUID();
-    await writeMeta('workspace', { id: openedId, replacedAt });
+    await writeMeta('workspace', { id, replacedAt });
   };
   const keepAsPrevious = async (id: string) =>
     writeMeta('previous', {
@@ -125,7 +133,10 @@ export function createIndexedDbGateway({
 
     initialize: (snapshot) =>
       db.transaction('rw', everything, async () => {
-        if (!(await readMeta('workspace'))) await writeSnapshot(snapshot, null);
+        if (await readMeta('workspace')) return;
+        const id = crypto.randomUUID();
+        if (await readMeta('initialized')) await writeMeta('workspace', { id, replacedAt: null });
+        else await writeSnapshot(id, snapshot, null);
       }),
 
     applyChanges: (changes) =>
@@ -164,7 +175,9 @@ export function createIndexedDbGateway({
       db.transaction('rw', everything, async () => {
         const workspace = await readMeta('workspace');
         if (workspace) await keepAsPrevious(workspace.id);
-        await writeSnapshot(snapshot, workspace ? nowIso() : null);
+        const id = crypto.randomUUID();
+        await writeSnapshot(id, snapshot, workspace ? nowIso() : null);
+        return id;
       }),
 
     restorePrevious: () =>
@@ -174,15 +187,17 @@ export function createIndexedDbGateway({
         if (!workspace || !previous) throw new Error('There is no previous data');
         await keepAsPrevious(workspace.id);
         await writeSnapshot(
+          previous.id,
           migrateSnapshot(previous.snapshot, previous.schemaVersion, migrations),
           nowIso(),
         );
+        return previous.id;
       }),
 
     amendPrevious: (workspaceId, changes) =>
       db.transaction('rw', ['meta'], async () => {
         const previous = await readMeta('previous');
-        if (previous?.id !== workspaceId) return;
+        if (previous?.id !== workspaceId) return false;
         const { collections, ...content } = previous.snapshot;
         const rows = { ...collections, ...content } as unknown as Record<TableName, Row[]>;
         for (const [tableName, group] of groupByTable(changes)) {
@@ -200,6 +215,7 @@ export function createIndexedDbGateway({
           ...previous,
           snapshot: snapshot as unknown as WorkspaceSnapshot,
         });
+        return true;
       }),
   };
 }

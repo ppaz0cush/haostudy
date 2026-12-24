@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceReplacedError, type StorageChange, type UnsavedChange } from '../gateway/types';
+import { fingerprint } from '../merge';
 import { createPersistenceQueue } from './queue';
 
 const change = (id: string, title: string): StorageChange =>
@@ -116,12 +117,13 @@ describe('persistence queue', () => {
     const version = (title: string, updatedAt: string) => ({ id: '1', title, updatedAt });
     const enqueue = (value: object, base: object) =>
       queue.enqueue([{ table: 'concepts', id: '1', value, base } as never]);
-    enqueue(version('first', '10:00'), version('stored', '09:00'));
+    const first = version('first', '10:00');
+    enqueue(first, version('stored', '09:00'));
     const flushing = queue.flush();
     enqueue(version('second', '10:01'), version('first', '10:00'));
     // If the page closes now, nobody can tell whether the first version was stored.
     expect(queue.pending()).toMatchObject([
-      { value: { title: 'second' }, base: { title: 'stored' }, supersedes: ['10:00'] },
+      { value: { title: 'second' }, base: { title: 'stored' }, sent: [fingerprint(first)] },
     ]);
     open();
     await flushing;

@@ -107,6 +107,24 @@ describe('schema evolution', () => {
     ]);
   });
 
+  it('adopts a database from before workspaces had an id', async () => {
+    const name = nextDatabase();
+    const { Dexie } = await import('dexie');
+    const db = new Dexie(name);
+    const tables = Object.keys((await openTab()).emptySnapshot().collections);
+    db.version(1).stores({
+      ...Object.fromEntries([...tables, 'documents', 'attachments'].map((table) => [table, 'id'])),
+      meta: 'key',
+    });
+    await db.table('concepts').put({ id: 'a', title: 'Years of knowledge' });
+    await db.table('meta').put({ key: 'initialized', at: '' });
+    db.close();
+    const app = await openApp(name);
+    expect([...app.useEntities.getState().concepts.values()]).toMatchObject([
+      { title: 'Years of knowledge' },
+    ]);
+  });
+
   it('upgrades backups with the same migration', async () => {
     const tab = await openTab();
     const { migrateSnapshot } = await import('./migrations');
@@ -205,7 +223,7 @@ describe('replacing and cleaning up', () => {
     const later = Date.now() + 2 * 60 * 60_000;
     const unused = await tab.findUnusedContent(later);
     expect(unused).toEqual({ documentIds: ['doc_unused'], attachmentIds: ['att_unused'] });
-    await tab.deleteUnusedContent(unused, later);
+    expect(await tab.deleteUnusedContent(unused, later)).toBe(true);
     expect(await gateway.getDocument('doc_unused')).toBeUndefined();
     expect(await gateway.getDocument('doc_used')).toBeDefined();
   });

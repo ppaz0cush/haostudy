@@ -22,4 +22,5 @@ browser asks before leaving while an image is unsaved.
 
 **Lessons.** The first version merged changes when a message from another tab arrived. A review showed several
 sequences in which two tabs could overwrite each other between message and write. Merging therefore happens inside the
-write transaction, and messages only refresh what is shown.
+write transaction, and messages only refresh what is shown. A second review found that waiting a fixed time for
+other tabs, and comparing timestamps to recognize a version, both fail in rare cases. Use locks and fingerprints.

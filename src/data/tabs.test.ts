@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  createQuestion,
   deleteConcepts,
   markdownToBlocks,
+  recordReview,
   updateConcepts,
   type Concept,
   type ConceptPatch,
@@ -24,6 +26,7 @@ const shown = (app: App, { id }: Concept) => app.useEntities.getState().concepts
 const stored = async (app: App, { id }: Concept) =>
   (await app.gateway.loadWorkspace())?.collections.concepts.find((concept) => concept.id === id);
 const messagesArrive = () => new Promise((resolve) => setTimeout(resolve, 30));
+const journals = () => Object.entries(localStorage as unknown as Record<string, string>);
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 /** Two tabs that show the same concept, and the name of their database. */
@@ -171,6 +174,66 @@ describe('replacing all data while another tab is open', () => {
   });
 });
 
+describe('changes that no longer fit to the data in the database', () => {
+  it('survive messages about the new data that arrive before the replacement is known', async () => {
+    const { name, a, b, redis } = await openTwoTabs();
+    b.control.fail = true;
+    edit(b, redis, { title: 'Draft' });
+    await tick();
+    const backup = a.emptySnapshot({ concepts: [redis] });
+    await a.gateway.replaceAll(backup);
+    const c = await openApp(name);
+    edit(c, redis, { title: 'Later title' });
+    await c.persistence.flush();
+    await messagesArrive();
+    expect(b.persistence.pending()).toMatchObject([{ value: { title: 'Draft' } }]);
+    expect(shown(b, redis)?.title).toBe('Draft');
+  });
+
+  it('stay in the journal when their data is neither the current nor the previous one', async () => {
+    const { name, a, b } = await openTwoTabs();
+    b.control.fail = true;
+    b.addConcept('From long ago');
+    await b.persistence.flush();
+    await a.gateway.replaceAll(a.emptySnapshot());
+    await a.gateway.replaceAll(a.emptySnapshot());
+    await openApp(name);
+    expect(JSON.stringify(journals())).toContain('From long ago');
+  });
+
+  it('are recovered when their data was replaced and brought back in the meantime', async () => {
+    const { name, a, b, redis } = await openTwoTabs();
+    b.control.fail = true;
+    edit(b, redis, { description: 'Draft' });
+    await b.persistence.flush();
+    await a.gateway.replaceAll(a.emptySnapshot());
+    await a.gateway.restorePrevious();
+    const next = await openApp(name);
+    expect(shown(next, redis)?.description).toBe('Draft');
+  });
+
+  it('are saved after a replacement has failed', async () => {
+    const { a, redis } = await openTwoTabs();
+    a.control.fail = true;
+    edit(a, redis, { title: 'Draft' });
+    await a.persistence.flush();
+    a.control.fail = false;
+    // Replacing fails at its last step, after the new data has been written.
+    const original = IDBObjectStore.prototype.put;
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+      this: IDBObjectStore,
+      record: { key?: string },
+    ) {
+      if (record.key === 'workspace') throw new Error('disk full');
+      return original.call(this, record);
+    });
+    await expect(a.replaceWorkspace(a.emptySnapshot())).rejects.toThrow();
+    put.mockRestore();
+    expect(await a.persistence.flush()).toBe(true);
+    expect((await stored(a, redis))?.title).toBe('Draft');
+  });
+});
+
 describe('closing a tab', () => {
   it('during a save loses neither the change being saved nor the one after it', async () => {
     const { name, a, redis } = await openTwoTabs();
@@ -208,10 +271,85 @@ describe('closing a tab', () => {
     expect((await stored(next, redis))?.title).toBe('Redis 8');
     setItem.mockRestore();
   });
+
+  it('keeps the recovery copy until every recovered change is stored', async () => {
+    const { name, a, redis } = await openTwoTabs();
+    a.control.fail = true;
+    edit(a, redis, { title: 'Redis 8' });
+    a.saveDocument('doc_1', markdownToBlocks('Unsaved note'));
+    await a.persistence.flush();
+    const copies = () => Object.keys(localStorage).filter((key) => key.includes('unsaved'));
+
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota exceeded');
+    });
+    const next = await openApp(name, { fail: true });
+    const [concept, document] = next.persistence.pending();
+    expect(document?.table).toBe('documents');
+    // Only the first change makes it into the database.
+    next.persistence.drop('documents', 'doc_1');
+    next.control.fail = false;
+    const flushing = next.persistence.flush();
+    next.persistence.enqueue([document!]);
+    await flushing;
+    expect((await stored(next, redis))?.title).toBe(
+      (concept?.value as unknown as Concept | undefined)?.title,
+    );
+    expect(copies()).toHaveLength(1);
+    await next.persistence.flush();
+    expect(copies()).toEqual([]);
+    setItem.mockRestore();
+  });
+
+  it('keeps text of another tab that a save had already combined with its own', async () => {
+    const { name, a, b } = await openTwoTabs();
+    a.saveDocument('doc_1', markdownToBlocks('One\n\nTwo'));
+    await a.persistence.flush();
+    await b.loadDocument('doc_1');
+    a.control.gate = new Promise((resolve) => setTimeout(resolve, 20));
+    b.saveDocument('doc_1', markdownToBlocks('One\n\nTwo from B'));
+    await tick();
+    a.saveDocument('doc_1', markdownToBlocks('One from A\n\nTwo'));
+    const flushing = a.persistence.flush();
+    a.saveDocument('doc_1', markdownToBlocks('One from A, longer\n\nTwo'));
+    await b.persistence.flush();
+    // The page closes here: its journal does not know what the running save has stored.
+    a.persistence.secure();
+    const journaled = journals();
+    await flushing;
+    for (const [key, value] of journaled) localStorage.setItem(key, value);
+
+    const next = await openApp(name);
+    await next.loadDocument('doc_1');
+    const text = next.getCachedDocument('doc_1')?.plainText;
+    expect(text).toContain('Two from B');
+    expect(text).toContain('One from A, longer');
+  });
+
+  it('does not count a review twice that was stored before the journal was cleared', async () => {
+    const { name, a } = await openTwoTabs();
+    const question = a.transact({ label: 'Add' }, (tx) => createQuestion(tx, { title: 'Why?' }));
+    await a.persistence.flush();
+    const current = (app: App) => app.useEntities.getState().questions.get(question.id);
+    a.transact({ label: 'Rate' }, (tx) => recordReview(tx, question.id, 2));
+    a.persistence.secure();
+    const journaled = journals();
+    await a.persistence.flush();
+    const b = await openApp(name);
+    b.transact({ label: 'Rate' }, (tx) => recordReview(tx, question.id, 4));
+    await b.persistence.flush();
+    for (const [key, value] of journaled) localStorage.setItem(key, value);
+
+    const next = await openApp(name);
+    expect(current(next)).toMatchObject({ reviewCount: 2, confidence: 4 });
+    await next.persistence.flush();
+    const saved = (await next.gateway.loadWorkspace())?.collections.questions;
+    expect(saved).toMatchObject([{ reviewCount: 2, confidence: 4 }]);
+  });
 });
 
-describe('cleaning up while another tab is open', () => {
-  it('does not delete what the other tab could still bring back', async () => {
+describe('cleaning up', () => {
+  it('is refused while another tab could still bring back the owner of a document', async () => {
     const { a, b, redis } = await openTwoTabs();
     a.saveDocument('doc_1', markdownToBlocks('Important'));
     edit(a, redis, { documentId: 'doc_1' });
@@ -224,12 +362,22 @@ describe('cleaning up while another tab is open', () => {
     const later = Date.now() + 2 * 60 * 60_000;
     const unused = await a.findUnusedContent(later);
     expect(unused.documentIds).toEqual(['doc_1']);
-    // The user hesitates in the dialog and undoes the deletion in the other tab first.
+    b.control.fail = true;
     b.undo();
-    await a.deleteUnusedContent(unused, later);
+    await b.persistence.flush();
+    expect(await a.deleteUnusedContent(unused, later)).toBe(false);
     expect(await a.gateway.getDocument('doc_1')).toBeDefined();
+  });
 
-    // Afterwards nothing in the other tab can restore an owner whose document is gone.
-    expect(b.undo()).toBeNull();
+  it('is refused while a closed tab has left changes that are not recovered yet', async () => {
+    const { a, b } = await openTwoTabs();
+    b.control.fail = true;
+    b.addConcept('Not saved yet');
+    await b.persistence.flush();
+    vi.stubGlobal('navigator', {
+      locks: { query: async () => ({ held: [{ name: 'haostudy-tab' }] }) },
+    });
+    const nothing = { documentIds: [], attachmentIds: [] };
+    expect(await a.deleteUnusedContent(nothing)).toBe(false);
   });
 });
