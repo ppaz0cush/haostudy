@@ -44,7 +44,7 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
 
 - **All metadata is in memory** (concepts, relationships, boards, questions). A personal workspace is a few
   thousand small records, so search, filters and graph traversal run locally and synchronously.
-- **Documents and attachments load on demand** and are cached (`data/documents.ts`).
+- **Documents, drawings and attachments load on demand** and are cached (`data/content-cache.ts`).
 - **Writes are optimistic.** `transact` applies a domain operation atomically, notes which records changed, and
   returns immediately. Saving happens afterwards, coalesced per record, in one atomic batch.
 - **Undo is generic.** It reverses the changed fields of the changed records, so every operation gets undo for
@@ -74,6 +74,7 @@ version; `data/merge.ts` contains the rules. Open points for that phase are list
 
 - React Compiler memoizes components. Write plain code; do not add `memo` or `useMemo` by habit.
 - Tables are virtualized. Menus and cell editors are one shared instance opened at a position, not one per row.
-- Canvas and editor are separate chunks, fetched ahead of time when the browser is idle.
+- Canvas and editor are separate chunks, fetched ahead of time when the browser is idle. Excalidraw (2 MB) is only
+  fetched when a drawing is opened.
 - Dragging and typing update local state. The store is written when the interaction ends or pauses.
 - `npm run test:perf` measures the targets; results are in [testing.md](testing.md).

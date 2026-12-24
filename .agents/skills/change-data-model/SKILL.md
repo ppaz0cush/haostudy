@@ -20,7 +20,12 @@ The user has years of data in the old shape. Reading it must never fail or lose 
 7. **Documentation.** `docs/domain.md` when a rule changes.
 
 A **new kind of record** additionally needs: `COLLECTION_NAMES` and `Collections` in `src/domain/transaction.ts`, its schema, and a
-check in `domain/queries/integrity.ts` if it refers to other records. The IndexedDB table is created by the migration's version.
+check in `domain/queries/integrity.ts` if it refers to other records. Its table is created by `newTables` in the migration; never
+change `INITIAL_TABLES`.
+
+**Content that is loaded on demand** (like documents and drawings) goes into `CONTENT_TABLES` in `src/data/gateway/types.ts` instead.
+Casts hide some places from the compiler, so follow `drawings` through `src/data`: snapshot, backup, migrations, merge, tab-sync,
+cleanup.
 
 Saved filters are data as well. A new filter property only needs its empty value, because missing ones are filled in when a view is read.
 

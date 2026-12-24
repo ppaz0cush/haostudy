@@ -65,7 +65,9 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 
 function FullScreen({ id }: { id: Id }) {
   const [attempt, setAttempt] = useState(0);
-  useEffect(rememberCursor, []);
+  // While rendering, because the canvas and its buttons take the focus as soon as they appear.
+  const [restoreCursor] = useState(rememberCursor);
+  useEffect(() => restoreCursor, [restoreCursor]);
 
   return (
     <div
@@ -108,7 +110,8 @@ function OpenDrawing({ id, onRetry }: { id: Id; onRetry: () => void }) {
   const entry = useDrawing(id);
   const session = useSession(id, entry.status === 'ready' ? entry.value.content.format : null);
   const done = (
-    <Button variant="primary" onClick={closeDrawing}>
+    // The canvas takes the focus itself. Everywhere else, Enter and Esc close.
+    <Button variant="primary" autoFocus onClick={closeDrawing}>
       Done
     </Button>
   );
@@ -139,9 +142,15 @@ function OpenDrawing({ id, onRetry }: { id: Id; onRetry: () => void }) {
     return <DrawingCanvas drawing={entry.value} engine={session.engine} actions={done} />;
   }
   return (
-    <>
+    <div
+      role="presentation"
+      className="flex flex-1 flex-col"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') closeDrawing();
+      }}
+    >
       <DrawingHeader>{done}</DrawingHeader>
       {content()}
-    </>
+    </div>
   );
 }

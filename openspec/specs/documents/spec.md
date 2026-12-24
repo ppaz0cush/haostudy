@@ -46,3 +46,56 @@ The app SHALL show documents in reading contexts, such as fundamentals and pract
 
 - **WHEN** the fundamentals of a topic are opened
 - **THEN** all of their documents are readable as one continuous text
+
+### Requirement: Drawings
+
+The app SHALL let the user draw boxes, arrows, lines and text, and place images, on a canvas that belongs to the document, and SHALL show the result as a picture within the text.
+
+#### Scenario: Insert a drawing
+
+- **WHEN** the user chooses "Drawing" in the block menu
+- **THEN** an empty canvas covers the app, without a tool for drawing by hand
+- **AND** after closing it with "Done" or Esc, the picture is in the text and writing continues below it
+
+#### Scenario: Change a drawing
+
+- **WHEN** the user clicks on a picture, in the editor or while reading
+- **THEN** the canvas opens with everything as it was left
+
+#### Scenario: Themes
+
+- **WHEN** the theme is changed
+- **THEN** the picture follows it, and images in it keep their colors
+
+#### Scenario: Delete and undo
+
+- **WHEN** a drawing is deleted from the text and the deletion is undone
+- **THEN** the drawing is back
+
+#### Scenario: Unknown format
+
+- **WHEN** a drawing was made with something this version cannot open
+- **THEN** its picture is still shown, and opening it explains the reason without changing it
+
+### Requirement: Copying drawings
+
+The app SHALL copy a drawing as a whole, and SHALL make every copy independent.
+
+#### Scenario: Duplicate
+
+- **WHEN** the user duplicates a drawing, or copies it and pastes it into any document
+- **THEN** changing or deleting one of the two does not affect the other
+
+#### Scenario: Copy elements
+
+- **WHEN** elements are copied on one canvas and pasted on another
+- **THEN** they are added there, including connections and images
+
+### Requirement: Drawings stay on the computer
+
+The app SHALL NOT request anything from other servers for drawing.
+
+#### Scenario: Offline
+
+- **WHEN** a drawing is opened without a network connection
+- **THEN** all tools and fonts are available

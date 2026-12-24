@@ -224,7 +224,8 @@ test.describe('drawings', () => {
     await expect(open(other, 'First')).toBeVisible();
     await open(other, 'First').click();
     await expect(other.getByText('This drawing is open in another tab')).toBeVisible();
-    await other.getByRole('button', { name: 'Done' }).click();
+    await other.keyboard.press('Escape');
+    await expect(canvas(other)).toHaveCount(0);
     await editor.locator('.bn-block-outer').last().click();
     await other.keyboard.type('Written meanwhile');
     await waitUntilSaved(other);

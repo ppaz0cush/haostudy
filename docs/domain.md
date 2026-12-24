@@ -31,7 +31,12 @@ exists; when another kind is deleted, its relationships become "related to".
 | Delete a topic      | Deletes the label. Everything filed under it stays                                 |
 | Delete a board      | Deletes its nodes. Concepts and relationships stay                                 |
 
-Documents of deleted owners remain until the user cleans up in Settings, which keeps undo simple.
+Documents of deleted owners remain until the user cleans up in Settings, which keeps undo simple. The same holds for drawings
+whose block was deleted.
+
+**Drawings** belong to the documents that show them. Copying or pasting a drawing creates an independent one. Its images are
+shared, because files never change. When a drawing was changed in two places at the same time, both versions are kept until
+the user has chosen.
 
 **Recall.** Confidence goes from 1 (blank) to 5 (fluent); null means not rated. Rating a recall appends a
 `QuestionReview` and updates the question. It is not an edit: `updatedAt` stays, so "recently modified" means the

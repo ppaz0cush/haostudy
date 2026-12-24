@@ -9,9 +9,11 @@ _Empty until the user has given feedback._
 ## Later, when the need is confirmed
 
 - **Backend.** REST gateway, sign-in, sync across devices. To decide then: conflict handling per field or by
-  revision, batch ids for safe retries, storage for images, full-text search on the server.
+  revision, batch ids for safe retries, storage for images, full-text search on the server. The user plans to use
+  Cloudflare's free tier: records in D1 (at most 2 MB each), files in R2.
 - **Automatic backups** to a file or cloud folder chosen by the user, as long as there is no server.
-- **Full-text search** in documents. `RichDocument.plainText` exists for this purpose.
+- **Full-text search** in documents and drawings. Both have a `plainText` for this purpose.
+- **Diagrams from text** (Mermaid) as another kind of block, when drawing them is too slow.
 - **Spaced repetition.** Suggest due questions from the review history (`QuestionReview`), which is recorded already.
 - **Interview simulation.** Timed sessions with follow-up questions, based on the practice session.
 - **AI assistance.** Suggest connections, missing concepts and questions. The user reviews every suggestion.

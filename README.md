@@ -21,6 +21,7 @@ with an empty workspace, or restore a backup, under Settings, Data and backup.
 
 - `Ctrl K` finds everything. `?` lists all shortcuts. `C` creates a concept, `Q` a question.
 - Open the topic **Redis** in the sidebar for the complete example: fundamentals, boards, questions, practice.
+- Type `/` in a document for headings, tables, code, and drawings.
 - On a board, double-click to add a concept, drag from a dot at its edge to connect it, right-click for more.
 
 ## Development

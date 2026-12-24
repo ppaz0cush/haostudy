@@ -44,9 +44,19 @@ The app SHALL show changes from one tab in all others and SHALL combine changes 
 - **THEN** both tabs show the text from both
 - **AND** if both changed the same paragraph, both versions of it are kept
 
+#### Scenario: Two tabs open one drawing
+
+- **WHEN** a drawing is opened while another tab has it open
+- **THEN** the second tab says so and does not change it
+
+#### Scenario: A drawing was changed in two places
+
+- **WHEN** two versions of a drawing exist, for example after a crash
+- **THEN** both are kept, and the user can look at both before deleting one
+
 ### Requirement: Cleaning up is safe
 
-The app SHALL delete unused documents and files only on request, and only while nothing can bring back their owners.
+The app SHALL delete unused documents, drawings and files only on request, and only while nothing can bring back their owners.
 
 #### Scenario: Another tab is open
 

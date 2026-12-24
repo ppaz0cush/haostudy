@@ -23,6 +23,12 @@ development has not started and needs the user's go-ahead.
 What each part does is specified in `openspec/specs`. All checks, end-to-end scenarios and performance targets pass
 (see [testing.md](testing.md)).
 
+## Added since
+
+- Drawings inside documents and answers, with Excalidraw (2026-12-24, [decision](decisions/0007-drawings.md)). This is schema
+  version 2. Do not go back to an older build afterwards: it opens the data, but its backups leave drawings out, and its
+  clean-up deletes their images.
+
 ## Now
 
 Waiting for feedback from real use. Turn each piece of feedback into an entry under "Next" in
@@ -34,6 +40,7 @@ Waiting for feedback from real use. Turn each piece of feedback into an entry un
 - Search covers titles and descriptions, not the text of documents. The plain text is stored already.
 - The layout is made for a desktop window. It adapts down to about 1,000 pixels; phones are not supported.
 - Undo history ends when the app is closed.
+- The text inside of drawings is stored (`plainText`) but not searched yet, and there is no list of all drawings.
 - The demo content for topics other than Redis was written by a smaller model and only spot-checked. Do not
   learn from it without verifying.
 
