@@ -26,8 +26,9 @@ _Empty until the user has given feedback._
 ## Technical debt
 
 - `Question.difficulty` is stored, but not shown since schema version 5. Remove it with the next migration, unless the user misses it.
-- Three scenarios fail now and then when all of them run at once, and pass alone: undo on boards (two) and "keep pasted images"
-  in drawings, which waits for the focus to return. Seen on 2026-12-25, also with the build before that day.
+- Some tests do not depend on the code alone. Seen on 2026-12-25, also with the build before that day:
+  - Two scenarios for undo on boards, and `tabs.test.ts` with its real delay of 250 ms, fail now and then on a busy machine.
+  - "Keep pasted images" in drawings waits for the focus to return. It fails when it runs alone, and usually passes with the others.
 - `useBoardGraph` rebuilds all nodes when any concept changes. Unnoticeable with 100 nodes; look here first if boards
   with several hundred become slow.
 - `document.css` and `editor-theme.css` describe the same typography twice, because the editor's markup differs.
