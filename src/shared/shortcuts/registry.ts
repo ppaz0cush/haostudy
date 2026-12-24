@@ -41,6 +41,9 @@ export const SHORTCUTS = {
   boardRemove: { keys: 'delete', label: 'Remove from board', group: 'Boards' },
   boardConnect: { keys: 'r', label: 'Connect to another concept', group: 'Boards' },
   boardFocus: { keys: 'f', label: 'Highlight connections', group: 'Boards' },
+  boardAddConnected: { keys: 'tab', label: 'Add connected concept', group: 'Boards' },
+  boardHand: { keys: 'h', label: 'Drag moves the canvas', group: 'Boards' },
+  boardSelect: { keys: 'v', label: 'Drag selects', group: 'Boards' },
   boardExplore: { keys: 'e', label: 'Explore selected concept', group: 'Boards' },
 
   reveal: { keys: 'space', label: 'Reveal answer', group: 'Practice' },
@@ -56,6 +59,7 @@ const KEY_LABELS: Record<string, string> = {
   alt: isMac ? '⌥' : 'Alt',
   escape: 'Esc',
   enter: 'Enter',
+  tab: 'Tab',
   delete: 'Del',
   space: 'Space',
   arrowup: '↑',
@@ -67,5 +71,5 @@ export const formatShortcut = (keys: string): string =>
   keys
     .replace('shift+?', '?')
     .split(/[+ ]/)
-    .map((key) => KEY_LABELS[key] ?? (key.length === 1 ? key.toUpperCase() : key))
+    .map((key) => KEY_LABELS[key] ?? (/^(.|f\d+)$/.test(key) ? key.toUpperCase() : key))
     .join(' ');

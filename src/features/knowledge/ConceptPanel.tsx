@@ -24,6 +24,9 @@ const useConceptPanel = createPersistedStore<{ tab: PanelTab }>('concept-panel',
   tab: 'document',
 });
 
+/** Chooses what the panel shows for the concept that is opened next. */
+export const showConceptTab = (tab: PanelTab): void => useConceptPanel.setState({ tab });
+
 /** A concept in the side panel. */
 export function ConceptPanel({ conceptId }: { conceptId: Id }) {
   const concept = useConcept(conceptId);

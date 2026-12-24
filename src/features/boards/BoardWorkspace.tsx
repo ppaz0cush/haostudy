@@ -1,0 +1,378 @@
+import { ReactFlowProvider, useReactFlow, type FinalConnectionState } from '@xyflow/react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { boardScope, useEntities } from '@/data';
+import type { Board, Id } from '@/domain';
+import {
+  CanvasActionsContext,
+  FIT_VIEW,
+  GraphCanvas,
+  ZoomControls,
+  type ConceptNode,
+  type RelationshipEdge,
+} from '@/features/graph-canvas';
+import {
+  conceptActions,
+  ConceptQuickAdd,
+  connectionTypeMenu,
+  editConnectionLabel,
+  useLastConnection,
+} from '@/features/knowledge';
+import { createPersistedStore } from '@/shared/lib/persisted-store';
+import { usePreferences } from '@/shared/preferences';
+import { openMenu } from '@/shared/ui/overlays';
+import { edgeMenu, nodeMenu, paneMenu, selectionMenu, suggestionMenu } from './board-menus';
+import { ALL, type BoardView, type Suggestion } from './board-view';
+import { BoardHeader } from './BoardHeader';
+import { BoardSearch } from './BoardSearch';
+import { isSuggestionNode, useBoardGraph } from './use-board-graph';
+import { useBoardCommands, type AddRequest } from './use-board-commands';
+import { useCanvasState } from './use-board-nodes';
+import { useBoardShortcuts } from './use-board-shortcuts';
+import { ViewBar } from './ViewBar';
+
+const QUICK_ADD_WIDTH = 288;
+
+/** Each board resumes at the position and zoom it was left at. */
+const useViewports = createPersistedStore<{
+  byBoard: Record<Id, { x: number; y: number; zoom: number }>;
+}>('board-viewports', { byBoard: {} });
+
+interface BoardWorkspaceProps {
+  board: Board;
+  /** Concept to select and center, e.g. when coming from its detail panel. */
+  focusConceptId?: Id | null;
+  /** Leaves out the header when the board is part of another page. */
+  embedded?: boolean;
+}
+
+/** A board with its toolbar. Give it a `key` with the board's id. */
+export function BoardWorkspace(props: BoardWorkspaceProps) {
+  return (
+    <ReactFlowProvider>
+      <Workspace {...props} />
+    </ReactFlowProvider>
+  );
+}
+
+function Workspace({ board, focusConceptId, embedded }: BoardWorkspaceProps) {
+  const flow = useReactFlow<ConceptNode, RelationshipEdge>();
+  const container = useRef<HTMLDivElement>(null);
+  const tool = usePreferences((state) => state.boardTool);
+  const [view, setView] = useState<BoardView>(ALL);
+  const [suggestions, setSuggestions] = useState<readonly Suggestion[]>([]);
+  const [selectedKey, setSelectedKey] = useState('');
+  const [selectedEdgeId, setSelectedEdgeId] = useState<Id | null>(null);
+  const [renamingId, setRenamingId] = useState<Id | null>(null);
+  const [adding, setAdding] = useState<(AddRequest & { left: number; top: number }) | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [savedViewport] = useState(() => useViewports.getState().byBoard[board.id]);
+
+  const selectedConceptIds = useMemo(
+    () => new Set(selectedKey.split(' ').filter(Boolean)),
+    [selectedKey],
+  );
+  const graph = useBoardGraph(board, view, suggestions, selectedConceptIds);
+  const canvas = useCanvasState(graph);
+  const { nodes, select } = canvas;
+  const nextKey = nodes
+    .filter((node) => node.selected)
+    .map((node) => node.data.conceptId)
+    .join(' ');
+  if (nextKey !== selectedKey) setSelectedKey(nextKey);
+
+  /** Opens the name field at the place where the new node will appear, inside the canvas. */
+  const startAdding = (request: AddRequest | null) => {
+    if (!request) return setAdding(null);
+    const { left, top, width, height } = container.current!.getBoundingClientRect();
+    const position = flow.flowToScreenPosition(request.center);
+    setAdding({
+      ...request,
+      left: Math.max(8, Math.min(position.x - left - 60, width - QUICK_ADD_WIDTH - 8)),
+      top: Math.max(8, Math.min(position.y - top - 18, height - 120)),
+    });
+  };
+
+  const commands = useBoardCommands({
+    board,
+    view,
+    setView,
+    suggestions,
+    setSuggestions,
+    select,
+    setRenamingId,
+    setAdding: startAdding,
+  });
+  const { actions } = commands;
+  const isTemporary = view.kind !== 'all' || suggestions.length > 0;
+  const clearSelection = () => {
+    select([]);
+    setSelectedEdgeId(null);
+  };
+  const canvasCenter = () => {
+    const { left, top, width, height } = container.current!.getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2 };
+  };
+
+  useBoardShortcuts({
+    board,
+    commands,
+    nodes,
+    selectedEdgeId,
+    canvasCenter,
+    onFind: () => setSearching(true),
+    isTemporary,
+    clearSelection,
+  });
+
+  const revealFocus = useEffectEvent((conceptId: Id) => {
+    const node = nodes.find((candidate) => candidate.data.conceptId === conceptId);
+    if (node) commands.reveal(node.id);
+  });
+  useEffect(() => {
+    if (ready && focusConceptId) revealFocus(focusConceptId);
+  }, [ready, focusConceptId]);
+
+  const conceptOf = (nodeId: string) => nodes.find((node) => node.id === nodeId)?.data.conceptId;
+  const storedNode = (nodeId: string) => useEntities.getState().boardNodes.get(nodeId);
+
+  const onDragStop = (moved: readonly ConceptNode[]) => {
+    const own = moved.filter((node) => !isSuggestionNode(node.id));
+    const changed = own.filter((node) => {
+      const stored = storedNode(node.id);
+      return stored && (stored.x !== node.position.x || stored.y !== node.position.y);
+    });
+    actions.update(
+      changed.map((node) => ({
+        id: node.id,
+        x: Math.round(node.position.x),
+        y: Math.round(node.position.y),
+      })),
+      changed.length === 1 ? 'Move concept' : 'Move concepts',
+    );
+    // Moving a suggestion means that it is wanted: it becomes part of the board.
+    const adopted = moved.filter((node) => isSuggestionNode(node.id));
+    if (adopted.length === 0) return;
+    const adoptedIds = new Set(adopted.map((node) => node.data.conceptId));
+    const placed = actions.place(
+      adopted.map((node) => ({
+        conceptId: node.data.conceptId,
+        center: {
+          x: node.position.x + (node.width ?? 0) / 2,
+          y: node.position.y + (node.height ?? 0) / 2,
+        },
+      })),
+    );
+    setSuggestions(suggestions.filter(({ conceptId }) => !adoptedIds.has(conceptId)));
+    select(placed);
+  };
+
+  /** Dropping a connection on a concept connects it; on empty space it asks for a new one. */
+  const onConnectEnd = (event: MouseEvent | TouchEvent, state: FinalConnectionState) => {
+    const source = state.fromNode && conceptOf(state.fromNode.id);
+    if (!source || !('clientX' in event) || !state.to) return;
+    const { typeId } = useLastConnection.getState();
+    const targetId = state.toNode && conceptOf(state.toNode.id);
+    if (targetId) {
+      if (targetId === source) return;
+      const relationshipId = actions.connect(source, targetId, typeId);
+      if (!relationshipId) return;
+      setSelectedEdgeId(relationshipId);
+      // The usual type is applied already; the menu offers to change it right away.
+      const point = { x: event.clientX, y: event.clientY };
+      openMenu(point, connectionTypeMenu(relationshipId, boardScope(board.id)));
+      return;
+    }
+    const from = flow.flowToScreenPosition(state.from ?? { x: 0, y: 0 });
+    const distance = Math.hypot(event.clientX - from.x, event.clientY - from.y);
+    if (distance > 30) startAdding({ center: state.to, connectFrom: source });
+  };
+
+  const finishAdding = (
+    add: (request: AddRequest, typeId: Id | undefined) => readonly (Id | null)[],
+  ) => {
+    if (!adding) return;
+    const typeId = adding.connectFrom ? useLastConnection.getState().typeId : undefined;
+    const added = add(adding, typeId).filter((id) => id !== null);
+    setAdding(null);
+    select(added);
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {!embedded && (
+        <BoardHeader
+          board={board}
+          conceptCount={graph.nodes.length - suggestions.length}
+          connectionCount={graph.edges.length}
+          commands={commands}
+          onAdd={() => commands.addConceptAt(canvasCenter())}
+          onFind={() => setSearching(true)}
+        />
+      )}
+      <div
+        ref={container}
+        className="relative min-h-0 flex-1"
+        onDoubleClick={(event) => {
+          if ((event.target as Element).classList.contains('react-flow__pane')) {
+            commands.addConceptAt({ x: event.clientX, y: event.clientY });
+          }
+        }}
+      >
+        <CanvasActionsContext
+          value={{
+            renamingId,
+            onRename: (nodeId, title) => {
+              const conceptId = conceptOf(nodeId);
+              if (conceptId) conceptActions.update([conceptId], { title }, 'Rename concept');
+            },
+            onRenameEnd: () => setRenamingId(null),
+            onResizeEnd: (nodeId, box) =>
+              actions.update(
+                [
+                  {
+                    id: nodeId,
+                    x: Math.round(box.x),
+                    y: Math.round(box.y),
+                    width: Math.round(box.width),
+                    height: Math.round(box.height),
+                  },
+                ],
+                'Resize concept',
+              ),
+            onExpand: commands.expand,
+            onKeep: (conceptId) => commands.keepSuggestions([conceptId]),
+          }}
+        >
+          <GraphCanvas
+            tool={tool}
+            nodes={nodes}
+            edges={canvas.edges.map((edge) =>
+              edge.id === selectedEdgeId ? { ...edge, selected: true } : edge,
+            )}
+            onNodesChange={canvas.onNodesChange}
+            defaultViewport={savedViewport}
+            fitView={!savedViewport}
+            fitViewOptions={FIT_VIEW}
+            onInit={() => setReady(true)}
+            onMoveStart={(event) => event && setAdding(null)}
+            onMoveEnd={(_, viewport) => {
+              if (isTemporary) return;
+              useViewports.setState(({ byBoard }) => ({
+                byBoard: { ...byBoard, [board.id]: viewport },
+              }));
+            }}
+            onPaneClick={() => {
+              setAdding(null);
+              setSelectedEdgeId(null);
+            }}
+            onNodeClick={() => setSelectedEdgeId(null)}
+            onNodeDoubleClick={(_, node) => {
+              if (renamingId !== node.id) commands.open(node.data.conceptId);
+            }}
+            onNodeDragStop={(_, __, moved) => onDragStop(moved)}
+            onSelectionDragStop={(_, moved) => onDragStop(moved)}
+            onConnectEnd={onConnectEnd}
+            connectOnClick={false}
+            onEdgeClick={(_, edge) => {
+              select([]);
+              setSelectedEdgeId(edge.id);
+            }}
+            onEdgeDoubleClick={(event, edge) =>
+              editConnectionLabel(
+                edge.id,
+                { x: event.clientX, y: event.clientY },
+                boardScope(board.id),
+              )
+            }
+            onNodeContextMenu={(event, node) => {
+              event.preventDefault();
+              const point = { x: event.clientX, y: event.clientY };
+              const selected = nodes.filter(
+                ({ selected: isSelected, id }) => isSelected && !isSuggestionNode(id),
+              );
+              const stored = storedNode(node.id);
+              if (node.selected && selected.length > 1) {
+                openMenu(
+                  point,
+                  selectionMenu(
+                    selected.flatMap(({ id }) => storedNode(id) ?? []),
+                    commands,
+                  ),
+                );
+              } else if (stored) {
+                select([node.id]);
+                openMenu(point, nodeMenu(stored, commands));
+              } else {
+                const all = suggestions.map(({ conceptId }) => conceptId);
+                openMenu(point, suggestionMenu(node.data.conceptId, all, commands));
+              }
+            }}
+            onSelectionContextMenu={(event, selected) => {
+              event.preventDefault();
+              const stored = selected.flatMap(({ id }) => storedNode(id) ?? []);
+              openMenu({ x: event.clientX, y: event.clientY }, selectionMenu(stored, commands));
+            }}
+            onPaneContextMenu={(event) => {
+              event.preventDefault();
+              const point = { x: event.clientX, y: event.clientY };
+              openMenu(point, paneMenu(board, point, commands));
+            }}
+            onEdgeContextMenu={(event, edge) => {
+              event.preventDefault();
+              setSelectedEdgeId(edge.id);
+              const point = { x: event.clientX, y: event.clientY };
+              openMenu(point, edgeMenu(board.id, edge.id, point));
+            }}
+          >
+            <ZoomControls />
+          </GraphCanvas>
+        </CanvasActionsContext>
+        <ViewBar
+          view={view}
+          shownCount={graph.shownCount}
+          suggestionCount={suggestions.length}
+          onChange={setView}
+          onExplore={commands.explore}
+          onKeepAll={() => commands.keepSuggestions(suggestions.map(({ conceptId }) => conceptId))}
+          onClear={commands.clearView}
+        />
+        {searching && (
+          <BoardSearch nodes={nodes} onShow={commands.reveal} onClose={() => setSearching(false)} />
+        )}
+        {adding && (
+          <div className="absolute z-20" style={{ left: adding.left, top: adding.top }}>
+            <ConceptQuickAdd
+              placeholder={adding.connectFrom ? 'Connected concept' : 'Concept name'}
+              getHint={(concept) =>
+                nodes.some((node) => node.data.conceptId === concept.id)
+                  ? 'on this board'
+                  : undefined
+              }
+              onCancel={() => setAdding(null)}
+              onPick={(concept) =>
+                finishAdding(({ center, connectFrom }, typeId) =>
+                  actions.place([{ conceptId: concept.id, center }], connectFrom, typeId),
+                )
+              }
+              onCreate={(title) =>
+                finishAdding(({ center, connectFrom }, typeId) => [
+                  actions.create(title, center, connectFrom, typeId),
+                ])
+              }
+            />
+          </div>
+        )}
+        {graph.nodes.length === 0 && !adding && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <p className="text-center text-fg-faint">
+              Double-click anywhere to add a concept.
+              <br />
+              Existing concepts are suggested while you type.
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

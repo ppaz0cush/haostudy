@@ -1,1 +1,2 @@
-export * from './stub';
+export { BoardPage } from './BoardPage';
+export { BoardsPage } from './BoardsPage';

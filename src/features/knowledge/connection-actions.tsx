@@ -13,6 +13,7 @@ import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu, openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { Input } from '@/shared/ui/Input';
+import { useLastConnection } from './last-connection';
 
 /** How a connection reads from one side, e.g. "uses" or "used by". */
 export function connectionPhrase(
@@ -23,6 +24,23 @@ export function connectionPhrase(
   if (relationship.label && outgoing) return relationship.label;
   if (!type) return 'related to';
   return outgoing || !relationship.directed ? type.name : type.inverseName;
+}
+
+/** The kinds of connection to choose from; the current one is checked. */
+export function connectionTypeMenu(id: Id, scope?: string): MenuEntry[] {
+  const state = useEntities.getState();
+  const current = state.relationships.get(id)?.typeId;
+  return selectRelationshipTypes(state).map((type) => ({
+    label: type.name,
+    tone: type.color,
+    checked: type.id === current,
+    onSelect: () => {
+      useLastConnection.setState({ typeId: type.id, outgoing: true });
+      transact({ label: 'Change connection type', scope }, (tx) =>
+        changeRelationshipType(tx, id, type.id),
+      );
+    },
+  }));
 }
 
 /** Changes to one connection, shared by the detail panel and boards. `scope` selects the undo stack. */
@@ -41,13 +59,7 @@ export function connectionMenu(
       type: 'submenu',
       label: 'Type',
       icon: Shapes,
-      items: selectRelationshipTypes(state).map((type) => ({
-        label: type.name,
-        tone: type.color,
-        checked: type.id === relationship.typeId,
-        onSelect: () =>
-          run('Change connection type', (tx) => changeRelationshipType(tx, id, type.id)),
-      })),
+      items: connectionTypeMenu(id, scope),
     },
     {
       label: 'Edit label…',

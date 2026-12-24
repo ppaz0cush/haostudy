@@ -7,16 +7,10 @@ import {
   type Id,
   type Tx,
 } from '@/domain';
-import { createPersistedStore } from '@/shared/lib/persisted-store';
 import { openPopover } from '@/shared/ui/overlays';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { ConceptQuickAdd } from './ConceptQuickAdd';
-
-/** The kind of connection used last; the next one usually is of the same kind. */
-export const useLastConnection = createPersistedStore('last-connection', {
-  typeId: FALLBACK_RELATIONSHIP_TYPE_ID,
-  outgoing: true,
-});
+import { useLastConnection } from './last-connection';
 
 interface ConnectionPickerProps {
   conceptId: Id;

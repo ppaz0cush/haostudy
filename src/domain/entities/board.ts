@@ -37,5 +37,11 @@ export interface BoardNode extends Timestamps {
   color: ColorName | null;
 }
 
-export const DEFAULT_NODE_SIZE = { width: 168, height: 48 } as const;
+export const DEFAULT_NODE_SIZE = { width: 160, height: 42 } as const;
+/** Wide enough for the title on one line, within reason. */
+export const suggestNodeSize = (title: string): { width: number; height: number } => ({
+  width: Math.min(230, Math.max(104, Math.round((title.length * 7.3 + 36) / 4) * 4)),
+  height: 42,
+});
+
 export const MIN_NODE_SIZE = { width: 72, height: 32 } as const;

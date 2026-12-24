@@ -1,0 +1,138 @@
+import { redo, transact, undo, undoHandle, boardScope } from '@/data';
+import { deleteRelationships, type Board, type Id } from '@/domain';
+import type { ConceptNode } from '@/features/graph-canvas';
+import { setPreferences } from '@/shared/preferences';
+import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
+import { toast } from '@/shared/ui/toast';
+import { isSuggestionNode } from './use-board-graph';
+import type { useBoardCommands } from './use-board-commands';
+
+interface ShortcutOptions {
+  board: Board;
+  commands: ReturnType<typeof useBoardCommands>;
+  nodes: readonly ConceptNode[];
+  selectedEdgeId: Id | null;
+  canvasCenter: () => { x: number; y: number };
+  onFind: () => void;
+  /** Whether Escape has something to clear on the canvas. */
+  isTemporary: boolean;
+  clearSelection: () => void;
+}
+
+const NUDGES: Record<string, [number, number]> = {
+  arrowleft: [-1, 0],
+  arrowright: [1, 0],
+  arrowup: [0, -1],
+  arrowdown: [0, 1],
+};
+
+export function useBoardShortcuts({
+  board,
+  commands,
+  nodes,
+  selectedEdgeId,
+  canvasCenter,
+  onFind,
+  isTemporary,
+  clearSelection,
+}: ShortcutOptions): void {
+  const scope = boardScope(board.id);
+  const selected = nodes.filter((node) => node.selected);
+  const [first] = selected;
+  const single = selected.length === 1 && first ? first : null;
+  const onBoard = selected.filter((node) => !isSuggestionNode(node.id));
+
+  useShortcut(SHORTCUTS.undo.keys, () => undo(scope));
+  useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => redo(scope));
+  useShortcut(SHORTCUTS.boardAdd.keys, () => commands.addConceptAt(canvasCenter()));
+  useShortcut(SHORTCUTS.boardFind.keys, onFind, { inInputs: true });
+  useShortcut(SHORTCUTS.boardFit.keys, commands.fit);
+  useShortcut(SHORTCUTS.boardSelectAll.keys, commands.selectAll);
+  useShortcut(SHORTCUTS.boardHand.keys, () => setPreferences({ boardTool: 'hand' }));
+  useShortcut(SHORTCUTS.boardSelect.keys, () => setPreferences({ boardTool: 'select' }));
+
+  const withSingle = (run: (node: ConceptNode) => void) => () => single && run(single);
+  const enabled = single !== null;
+  useShortcut(
+    SHORTCUTS.tableOpen.keys,
+    withSingle((node) => commands.open(node.data.conceptId)),
+    { enabled },
+  );
+  useShortcut(
+    SHORTCUTS.boardRename.keys,
+    withSingle((node) => commands.rename(node.id)),
+    { enabled },
+  );
+  useShortcut(
+    SHORTCUTS.boardConnect.keys,
+    withSingle((node) => commands.connect(node.data.conceptId)),
+    { enabled },
+  );
+  useShortcut(
+    SHORTCUTS.boardAddConnected.keys,
+    withSingle((node) => commands.addConnected(node.data.conceptId)),
+    { enabled },
+  );
+  useShortcut(
+    SHORTCUTS.boardExplore.keys,
+    withSingle((node) => commands.explore(node.data.conceptId)),
+    { enabled },
+  );
+  useShortcut(
+    SHORTCUTS.boardFocus.keys,
+    () =>
+      commands.focus(
+        selected.map((node) => node.data.conceptId),
+        1,
+      ),
+    { enabled: selected.length > 0 },
+  );
+
+  useShortcut(
+    [SHORTCUTS.boardRemove.keys, 'backspace'],
+    () => {
+      if (selected.length > 0) {
+        const suggested = selected.filter((node) => isSuggestionNode(node.id));
+        commands.dismissSuggestions(suggested.map((node) => node.data.conceptId));
+        commands.remove(onBoard.map((node) => node.id));
+      } else if (selectedEdgeId) {
+        transact({ label: 'Delete connection', scope }, (tx) =>
+          deleteRelationships(tx, [selectedEdgeId]),
+        );
+        toast({
+          title: 'Connection deleted',
+          action: { label: 'Undo', onClick: undoHandle(scope) },
+        });
+      }
+    },
+    { enabled: selected.length > 0 || selectedEdgeId !== null },
+  );
+
+  const nudge = (event: KeyboardEvent) => {
+    const [x, y] = NUDGES[event.key.toLowerCase()]!;
+    const distance = event.shiftKey ? 40 : 8;
+    commands.actions.update(
+      onBoard.map((node) => ({
+        id: node.id,
+        x: Math.round(node.position.x) + x * distance,
+        y: Math.round(node.position.y) + y * distance,
+      })),
+      'Move concepts',
+      'nudge',
+    );
+  };
+  useShortcut(
+    Object.keys(NUDGES).flatMap((key) => [key, `shift+${key}`]),
+    nudge,
+    { enabled: onBoard.length > 0 },
+  );
+
+  useShortcut(
+    SHORTCUTS.closePanel.keys,
+    () => {
+      if (isTemporary) commands.clearView();
+      else clearSelection();
+    },
+    { enabled: isTemporary || selected.length > 0 || selectedEdgeId !== null },
+  );
+}

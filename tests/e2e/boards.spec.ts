@@ -1,0 +1,209 @@
+import {
+  centerOf,
+  drag,
+  emptySpot,
+  expect,
+  node,
+  nodeNamed,
+  openBoard,
+  positionOnBoard,
+  reload,
+  test,
+} from './fixtures';
+
+test.describe('boards', () => {
+  test('creating a concept takes a double-click, a name and Enter', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const spot = await emptySpot(page);
+    await page.mouse.dblclick(spot.x, spot.y);
+    await page.keyboard.type('Redis Vector Sets');
+    await page.keyboard.press('Enter');
+    await expect(nodeNamed(page, 'Redis Vector Sets')).toBeVisible();
+
+    await reload(page);
+    await expect(nodeNamed(page, 'Redis Vector Sets')).toBeVisible();
+    // It is a real concept in the board's topic, not just a drawing.
+    await page.goto('/knowledge');
+    await page.getByLabel('Filter concepts').fill('redis vector sets');
+    await expect(page.getByRole('row', { name: /Redis Vector Sets/ })).toContainText('Redis');
+  });
+
+  test('suggests an existing concept instead of creating a duplicate', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const spot = await emptySpot(page);
+    await page.mouse.dblclick(spot.x, spot.y);
+    await page.keyboard.type('rate limiting');
+    await expect(page.getByRole('option', { selected: true })).toContainText('Rate Limiting');
+    await expect(page.getByRole('option', { name: /Create another/ })).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(node(page, 'rate-limiting')).toBeVisible();
+  });
+
+  test('moved nodes keep their position, independently of other boards', async ({ page }) => {
+    await openBoard(page, 'redis-in-practice');
+    const elsewhere = await positionOnBoard(node(page, 'rate-limiting'));
+    await openBoard(page, 'system-design-blocks');
+    const target = node(page, 'rate-limiting');
+    const before = await positionOnBoard(target);
+    const start = await centerOf(target);
+    await drag(page, start, { x: start.x + 60, y: start.y + 50 });
+    const moved = await positionOnBoard(target);
+    expect(moved).not.toBe(before);
+
+    await reload(page);
+    await expect(target).toBeVisible();
+    expect(await positionOnBoard(target)).toBe(moved);
+    await openBoard(page, 'redis-in-practice');
+    expect(await positionOnBoard(node(page, 'rate-limiting'))).toBe(elsewhere);
+  });
+
+  test('undo and redo cover moving and removing', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const target = node(page, 'redis-pubsub');
+    const before = await positionOnBoard(target);
+    const start = await centerOf(target);
+    await drag(page, start, { x: start.x - 20, y: start.y + 70 });
+    const moved = await positionOnBoard(target);
+    expect(moved).not.toBe(before);
+    await page.keyboard.press('Delete');
+    await expect(target).toHaveCount(0);
+    await page.keyboard.press('Control+z');
+    await expect(target).toBeVisible();
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => positionOnBoard(target)).toBe(before);
+    await page.keyboard.press('Control+Shift+z');
+    await expect.poll(() => positionOnBoard(target)).toBe(moved);
+  });
+
+  test('removing a node keeps the concept and its document', async ({ page }) => {
+    await openBoard(page, 'redis-in-practice');
+    await node(page, 'rate-limiting').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Remove from board' }).click();
+    await expect(node(page, 'rate-limiting')).toHaveCount(0);
+    await reload(page);
+    await expect(node(page, 'redis')).toBeVisible();
+    await expect(node(page, 'rate-limiting')).toHaveCount(0);
+
+    await openBoard(page, 'api-gateway');
+    await expect(node(page, 'rate-limiting')).toBeVisible();
+    await page.goto('/concepts/cpt_rate-limiting');
+    await expect(page.getByTestId('document-editor')).toContainText('A limit is a policy');
+  });
+
+  test('dragging between nodes connects them and offers the kind of connection', async ({
+    page,
+  }) => {
+    await openBoard(page, 'redis-overview');
+    const source = node(page, 'valkey');
+    await source.hover();
+    const box = (await source.boundingBox())!;
+    const target = await centerOf(node(page, 'redis-hash-tags'));
+    await drag(page, { x: box.x + box.width / 2, y: box.y - 1 }, target);
+    await page.getByRole('menuitem', { name: 'alternative to' }).click();
+
+    await reload(page);
+    await node(page, 'valkey').dblclick();
+    const panel = page.getByRole('complementary', { name: 'Concept' });
+    await panel.getByRole('tab', { name: 'Connections 1' }).click();
+    await expect(panel.getByRole('heading', { name: 'alternative to' })).toBeVisible();
+    await expect(panel.getByRole('link', { name: 'Hash Tags' })).toBeVisible();
+  });
+
+  test('dropping a connection on empty space creates a connected concept', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const source = node(page, 'valkey');
+    await source.hover();
+    const box = (await source.boundingBox())!;
+    await drag(
+      page,
+      { x: box.x + box.width / 2, y: box.y + box.height + 1 },
+      await emptySpot(page),
+    );
+    await page.keyboard.type('Redis License Change');
+    await page.keyboard.press('Enter');
+    await expect(nodeNamed(page, 'Redis License Change')).toBeVisible();
+    await expect(page.locator('.react-flow__edge.selected, .relationship-strong')).toHaveCount(1);
+  });
+
+  test('renaming on one board renames the concept everywhere', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    await node(page, 'redis-pubsub').click();
+    await page.keyboard.press('F2');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('Publish/Subscribe');
+    await page.keyboard.press('Enter');
+    await expect(node(page, 'redis-pubsub')).toContainText('Publish/Subscribe');
+    await openBoard(page, 'messaging-compared');
+    await expect(node(page, 'redis-pubsub')).toContainText('Publish/Subscribe');
+  });
+
+  test('focus, hide and expand are temporary and restore the layout', async ({ page }) => {
+    await openBoard(page, 'redis-in-practice');
+    const total = await page.locator('.react-flow__node').count();
+    const target = node(page, 'rate-limiting');
+    const before = await positionOnBoard(target);
+
+    await target.click();
+    await page.keyboard.press('f');
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Around Rate Limiting' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Hide others' }).click();
+    expect(await page.locator('.react-flow__node').count()).toBeLessThan(total);
+    await page.getByRole('button', { name: 'Back to board' }).click();
+    await expect(page.locator('.react-flow__node')).toHaveCount(total);
+
+    await target.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Expand connections' }).click();
+    await expect.poll(() => page.locator('.react-flow__node').count()).toBeGreaterThan(total);
+    await page.getByRole('button', { name: 'Back to board' }).click();
+    await expect(page.locator('.react-flow__node')).toHaveCount(total);
+    await expect.poll(() => positionOnBoard(target)).toBe(before);
+  });
+
+  test('a suggestion can be kept on the board', async ({ page }) => {
+    await openBoard(page, 'redis-in-practice');
+    await node(page, 'rate-limiting').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Expand connections' }).click();
+    const suggestion = node(page, 'leaky-bucket');
+    await suggestion.hover();
+    await suggestion.getByRole('button', { name: 'Keep on this board' }).click();
+    await page.getByRole('button', { name: 'Back to board' }).click();
+    await reload(page);
+    await expect(node(page, 'leaky-bucket')).toBeVisible();
+  });
+
+  test('finding a concept centers and selects it', async ({ page }) => {
+    await openBoard(page, 'interview-big-picture');
+    await page.keyboard.press('Control+f');
+    await page.keyboard.type('websock');
+    await page.keyboard.press('Enter');
+    const canvas = (await page.locator('.react-flow').boundingBox())!;
+    await expect
+      .poll(async () =>
+        Math.abs((await centerOf(node(page, 'websockets'))).x - (canvas.x + canvas.width / 2)),
+      )
+      .toBeLessThan(12);
+  });
+
+  test('the view of each board is remembered', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    await page.mouse.move(700, 500);
+    await page.mouse.wheel(0, -400);
+    await page.waitForTimeout(400);
+    const before = await centerOf(node(page, 'redis'));
+    await page.getByRole('link', { name: 'Questions', exact: true }).click();
+    await page.getByRole('link', { name: 'Redis Overview' }).click();
+    await expect.poll(async () => (await centerOf(node(page, 'redis'))).x).toBeCloseTo(before.x, 0);
+  });
+
+  test('deleting a board keeps its concepts and can be undone', async ({ page }) => {
+    await openBoard(page, 'java-core');
+    await page.getByRole('button', { name: 'Board actions' }).click();
+    await page.getByRole('menuitem', { name: 'Delete board' }).click();
+    await expect(page).toHaveURL(/\/boards$/);
+    await expect(page.getByRole('row', { name: /Java Core/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(page.getByRole('row', { name: /Java Core/ })).toContainText('29');
+  });
+});

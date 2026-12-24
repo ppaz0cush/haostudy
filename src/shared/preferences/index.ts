@@ -11,6 +11,8 @@ export interface Preferences {
   boardGrid: boolean;
   boardSnap: boolean;
   boardMinimap: boolean;
+  boardLabels: 'auto' | 'always';
+  boardTool: 'hand' | 'select';
   newNodeShape: NodeShape;
   explorationDepth: number;
 }
@@ -24,6 +26,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   boardGrid: true,
   boardSnap: false,
   boardMinimap: false,
+  boardLabels: 'auto',
+  boardTool: 'hand',
   newNodeShape: 'rounded',
   explorationDepth: 1,
 };

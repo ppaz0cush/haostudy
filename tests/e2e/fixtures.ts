@@ -1,0 +1,77 @@
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
+
+/**
+ * Every test starts in a fresh browser profile, so the app creates the demo workspace anew.
+ * A test fails when the page logs an error, unless it opts out with `allowErrors`.
+ */
+export const test = base.extend<{ allowErrors: RegExp[]; failOnErrors: void }>({
+  allowErrors: [[], { option: true }],
+  failOnErrors: [
+    async ({ page, allowErrors }, use) => {
+      const errors: string[] = [];
+      const record = (text: string) => {
+        if (!allowErrors.some((pattern) => pattern.test(text))) errors.push(text);
+      };
+      page.on('pageerror', (error) => record(String(error.stack ?? error)));
+      page.on('console', (message) => {
+        if (message.type() === 'error') record(message.text());
+      });
+      await use();
+      expect(errors, 'errors in the browser console').toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+export { expect };
+
+export const node = (page: Page, conceptKey: string): Locator =>
+  page.getByTestId(`node-cpt_${conceptKey}`);
+
+export const nodeNamed = (page: Page, title: string): Locator =>
+  page.locator('.react-flow__node', { hasText: title }).first();
+
+/** The app saves in the background; this waits until everything has reached the database. */
+export async function waitUntilSaved(page: Page): Promise<void> {
+  await expect(page.locator('[data-phase]')).toHaveAttribute('data-phase', 'saved');
+}
+
+export async function reload(page: Page): Promise<void> {
+  await waitUntilSaved(page);
+  await page.reload();
+}
+
+export async function openBoard(page: Page, key: string): Promise<void> {
+  await page.goto(`/boards/brd_${key}`);
+  await expect(page.locator('.react-flow__node').first()).toBeVisible();
+}
+
+export async function centerOf(locator: Locator): Promise<{ x: number; y: number }> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('Element is not visible');
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Where a node is on the board itself, independent of zoom and scrolling. */
+export const positionOnBoard = (locator: Locator): Promise<string> =>
+  locator.evaluate((element) => element.closest<HTMLElement>('.react-flow__node')!.style.transform);
+
+/** Drags in several steps, like a hand does. */
+export async function drag(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 6 });
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.mouse.up();
+}
+
+/** A spot of the canvas without nodes. */
+export async function emptySpot(page: Page): Promise<{ x: number; y: number }> {
+  const canvas = await page.locator('.react-flow').boundingBox();
+  if (!canvas) throw new Error('There is no canvas');
+  return { x: canvas.x + canvas.width * 0.55, y: canvas.y + canvas.height - 40 };
+}

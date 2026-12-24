@@ -1,3 +1,4 @@
+import { separateBoxes, suggestNodeSize } from '@/domain';
 import type { BoardContent } from './content-types';
 import type { Random } from './random';
 
@@ -11,8 +12,8 @@ export interface PlacedNode {
   isHub: boolean;
 }
 
-const RING = { x: 235, y: 132 };
-const CLUSTER_GAP = { x: 120, y: 100 };
+const RING = { x: 178, y: 98 };
+const CLUSTER = { width: 560, height: 318 };
 
 /**
  * Imitates a board someone arranged by hand: one cluster per group with the central concept in
@@ -24,18 +25,17 @@ export function layoutBoard(
   random: Random,
 ): PlacedNode[] {
   const columns = Math.max(1, Math.round(Math.sqrt(groups.length * 1.1)));
-  const clusterWidth = 2 * RING.x + 190 + CLUSTER_GAP.x;
-  const clusterHeight = 2 * RING.y + 60 + CLUSTER_GAP.y;
-  return groups.flatMap(({ concepts }, group) => {
+  const nodes = groups.flatMap(({ concepts }, group) => {
     const column = group % columns;
     const row = Math.floor(group / columns);
-    const centerX = column * clusterWidth + (row % 2) * 70;
-    const centerY = row * clusterHeight + (column % 2) * 46;
+    const centerX = column * CLUSTER.width + (row % 2) * 60;
+    const centerY = row * CLUSTER.height + (column % 2) * 36;
     const members = concepts.length - 1;
     return concepts.map((concept, index) => {
       const isHub = index === 0;
-      const width = Math.min(210, Math.max(116, Math.round(titleOf(concept).length * 7.4 + 34)));
-      const height = isHub ? 54 : 42;
+      const size = suggestNodeSize(titleOf(concept));
+      const width = Math.min(200, size.width) + (isHub ? 14 : 0);
+      const height = isHub ? 52 : size.height;
       const angle = ((index - 1) / members) * 2 * Math.PI - Math.PI / 2 + (group % 3) * 0.2;
       // Large groups need a wider ring to keep their nodes apart.
       const stretch = members > 8 ? members / 8 : 1;
@@ -43,13 +43,15 @@ export function layoutBoard(
       const y = isHub ? 0 : Math.sin(angle) * RING.y * stretch + random.int(-8, 8);
       return {
         concept,
-        x: Math.round(centerX + x - width / 2),
-        y: Math.round(centerY + y - height / 2),
-        width: isHub ? width + 14 : width,
+        x: centerX + x - width / 2,
+        y: centerY + y - height / 2,
+        width,
         height,
         group,
         isHub,
       };
     });
   });
+  const boxes = separateBoxes(nodes);
+  return nodes.map((node, index) => ({ ...node, ...boxes[index]! }));
 }
