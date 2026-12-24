@@ -1,0 +1,551 @@
+fundamentals: [tcp, tcp-congestion-control, http-1-1, http-2, tls, dns]
+concepts:
+  osi-model:
+    description: The OSI model separates network communication into seven reference layers, while real protocols often place or combine responsibilities differently.
+    status: learning
+    priority: low
+  tcp:
+    description: TCP provides ordered, reliable byte streams between endpoints using sequence numbers, acknowledgements, retransmission and flow control.
+    status: solid
+    priority: high
+    links:
+      - title: RFC 9293 TCP
+        url: https://www.rfc-editor.org/rfc/rfc9293.html
+    doc: |
+      TCP turns an IP packet stream into a byte stream with sequence numbers and acknowledgements. It detects loss,
+      retransmits data, preserves receiver-controlled flow control and orders bytes. It does not preserve application
+      message boundaries.
+
+      ## Reliability mechanisms
+
+      | Mechanism | Responsibility |
+      | --- | --- |
+      | Sequence number | Identify bytes in the stream |
+      | ACK | Report received sequence position |
+      | Retransmission | Recover lost segments |
+      | Window | Limit receiver and congestion pressure |
+      | Checksum | Detect corruption in delivery |
+      | MSS | Bound segment payload size |
+
+      Each side maintains send and receive sequence state. A slow receiver advertises a smaller window; a congested
+      network reduces the congestion window. Receiver flow control and network congestion are therefore distinct
+      limits that can produce the same end-to-end delay symptom.
+
+      ```text
+      application write
+          -> socket send buffer
+          -> TCP segments
+          -> ACK and sequence state
+          -> ordered socket read
+      ```
+
+      A sender may retransmit a segment before an application reports failure. A packet capture can show duplicate
+      ACKs, fast recovery or retransmission timeout. Packet loss and application data loss are also different:
+      an HTTP server may receive the full request while a response is lost.
+
+      ## Connection diagnosis
+
+      - [ ] Capture socket state and retransmission counters.
+      - [ ] Separate receiver window from congestion window.
+      - [ ] Verify keep-alive is not confused with application health.
+      - [ ] Inspect MTU and fragmentation assumptions.
+      - [ ] Correlate SYN, ACK and payload timestamps.
+
+      TCP cannot guarantee that a remote process committed application work. It guarantees ordered delivery of bytes
+      while the connection remains valid. Timeouts, connection close, process crashes and retries still require
+      idempotency and an application acknowledgement.
+
+      > A TCP success means bytes crossed the stream, not that the receiver applied the resulting operation.
+  udp:
+    description: UDP provides a best-effort datagram service with source and destination ports but no built-in delivery, ordering or congestion guarantees.
+    status: solid
+    priority: medium
+  tcp-handshake:
+    description: The TCP three-way handshake establishes synchronized sequence state through SYN, SYN-ACK and ACK before application data normally starts.
+    status: solid
+    priority: high
+  tcp-congestion-control:
+    description: TCP congestion control adapts its sending window with slow start and loss or ECN feedback to approximate fair use of bottleneck capacity.
+    status: needs-review
+    priority: high
+    doc: |
+      Congestion control protects a network path by limiting bytes in flight. TCP slow start increases the congestion
+      window quickly after connection start or recovery. Loss or ECN marks cause the sender to reduce or manage its
+      window and enter recovery.
+
+      ## Common state transitions
+
+      | State | Behavior |
+      | --- | --- |
+      | Slow start | Exponential window growth until threshold or loss |
+      | Congestion avoidance | Linear window growth while no strong congestion signal |
+      | Fast recovery | Reduce and recover after duplicate ACKs |
+      | Retransmission timeout | Reset or sharply reduce sending state |
+
+      A connection can be limited by congestion, receiver window or application write scheduling. RTT and in-flight
+      bytes determine throughput, but packet loss is not always the same as application failure.
+
+      ```text
+      cwnd = congestion window
+      rwnd = receiver advertised window
+      in-flight = unacknowledged bytes
+      effective limit = min(cwnd, rwnd, application queue)
+      ```
+
+      BBR and Reno/CUBIC are different congestion-control algorithms with different measurement and fairness
+      strategies. Kernel, OS and JDK stack settings can expose or change behavior, so the application should not claim
+      a universal throughput formula.
+
+      ## Diagnostic checklist
+
+      - [ ] Measure RTT and RTT variation.
+      - [ ] Count retransmission and duplicate ACK events.
+      - [ ] Compare client and server congestion windows.
+      - [ ] Identify bottleneck bandwidth and queue depth.
+      - [ ] Separate network loss from application backpressure.
+
+      Increasing application concurrency does not necessarily increase useful throughput. It can add in-flight
+      requests, queues and retransmission pressure. Bound concurrency and retry traffic; keep a jittered retry budget
+      and a request deadline.
+  http-1-1:
+    description: HTTP/1.1 is a text-request protocol with persistent connections, chunking and per-message headers that can block behind slow responses.
+    status: solid
+    priority: high
+    doc: |
+      HTTP/1.1 sends a request line, headers and optional body over a persistent connection. The response parser
+      uses `Content-Length` or chunked transfer encoding to find the message boundary. Pipelining never became a
+      universal browser feature because earlier responses and network failures complicate ordering.
+
+      ```http
+      POST /orders HTTP/1.1
+      Host: api.example
+      Content-Type: application/json
+      Content-Length: 32
+
+      {"item":"A1","quantity":2}
+      ```
+
+      A client normally opens multiple connections because HTTP/1.1 cannot freely interleave complete responses.
+      Persistent connections reduce TCP setup but create pool and stale-connection behavior. Headers repeat on every
+      request, so large cookies or authorization fields increase bytes.
+
+      | Concern | HTTP/1.1 consequence |
+      | --- | --- |
+      | Reuse | One connection per active response |
+      | Framing | Length or chunked body |
+      | Ordering | Hol blocking across a response |
+      | Headers | Repeated per request |
+
+      - [ ] Content length or transfer encoding is valid.
+      - [ ] Connection pool limits match backend capacity.
+      - [ ] Retry is safe after a reused connection closes.
+      - [ ] Headers are bounded and normalized.
+      - [ ] Keep-alive timeout has margin.
+  http-2:
+    description: HTTP/2 multiplexes binary streams over one TLS connection and compresses header fields, but can retain head-of-line constraints below the stream layer.
+    status: learning
+    priority: high
+    doc: |
+      HTTP/2 introduces binary framing, stream identifiers, header compression and multiplexed request/response
+      streams over a single TCP connection. A client can open several streams and prioritize or cancel them.
+
+      ```text
+      stream 7 HEADERS
+      stream 9 HEADERS
+      stream 7 DATA
+      stream 9 DATA
+      ```
+
+      Multiplexing reduces connection setup and repeated headers, but HPACK state depends on ordered header blocks.
+      TCP loss can still delay every stream if a segment prevents later bytes from being delivered. Server push
+      requires cache and resource policy because clients and intermediaries decide whether it is useful.
+
+      - [ ] Stream count and concurrency are bounded.
+      - [ ] Header and body limits are enforced.
+      - [ ] TCP loss is measured alongside stream latency.
+      - [ ] Client cancellation closes upstream work.
+      - [ ] TLS remains consistent across intermediaries.
+
+      HTTP/2 is not a guarantee of faster application work. Compression can amplify CPU, and one slow or large stream
+      can consume connection flow-control credit. Backpressure should propagate upstream rather than relying on
+      hidden proxy buffers.
+  http-3:
+    description: HTTP/3 runs HTTP semantics over QUIC and UDP, removing TCP stream head-of-line blocking but relying on congestion and migration behavior in QUIC.
+    status: learning
+    priority: medium
+  tls:
+    description: TLS authenticates peers and encrypts and authenticates application bytes, deriving a fresh session key while validating certificates and endpoint identity.
+    status: solid
+    priority: high
+    doc: |
+      TLS validates a certificate chain and endpoint identity, exchanges or derives session keys and authenticates
+      application records. Server-only TLS proves the server; mutual TLS proves both transport peers. It does not
+      authorize a specific user or action.
+
+      ## Handshake checklist
+
+      1. Establish TCP reachability.
+      2. Negotiate protocol and cipher suites.
+      3. Exchange and verify certificates.
+      4. Derive or confirm session keys.
+      5. Authenticate application records.
+
+      ```text
+      certificate -> hostname/SAN -> trust chain -> session key
+      ```
+
+      Certificate validation should follow hostname and trust policy. A valid certificate for `api.example` does
+      not authorize `admin.example`; a service mesh identity is distinct from an application principal. Sessions and
+      resumption may reduce handshake cost but remain bound to security policy.
+
+      - [ ] Certificates have monitored expiry.
+      - [ ] Private keys are in a secret store.
+      - [ ] SAN and hostname match the target.
+      - [ ] mTLS trust scope is minimal.
+      - [ ] Cipher or protocol downgrade is rejected.
+
+      TLS handshake latency adds to connection setup. Pool reuse hides it but requires idle timeout and stale
+      connection handling. Packet encryption does not hide endpoint DNS or routing metadata at every network layer.
+  dns:
+    description: DNS maps names to records through hierarchy and caching, making TTL, resolver behavior and record type essential to service discovery and failover.
+    status: solid
+    priority: high
+    doc: |
+      DNS is a hierarchical lookup system with authoritative servers and recursive resolvers. Responses include a TTL,
+      record type and answer data. A service library must handle cache, timeout and answer semantics rather than
+      assuming one address or immediate failover.
+
+      ## Record types
+
+      | Record | Purpose |
+      | --- | --- |
+      | A | IPv4 address |
+      | AAAA | IPv6 address |
+      | CNAME | Alias to another name |
+      | NS | Authoritative server |
+      | SRV | Host and port for a service |
+      | TXT | Arbitrary signed or operational data |
+
+      ```text
+      app -> recursive resolver -> cache or authoritative chain
+      app <- A/AAAA + TTL
+      ```
+
+      NXDOMAIN and NODATA are different cache outcomes. TTL and negative caching determine how long a wrong or absent
+      answer survives. Multiple A/AAAA records may require client rotation or health-aware selection.
+
+      - [ ] Resolver timeout is separate from connection timeout.
+      - [ ] DNS failures have bounded retries.
+      - [ ] Address families match network policy.
+      - [ ] Health checks remove failed origins.
+      - [ ] TTL change is tested through caches.
+
+      DNS cannot guarantee route or service health. It may resolve to an address that is reachable but already
+      unhealthy. Combine name resolution with connection retries and circuit or load-balancing policy.
+  subnetting:
+    description: IP addressing and subnetting divide address space through prefix length and routing tables to decide whether traffic remains local or uses a gateway.
+    status: learning
+    priority: low
+  nat:
+    description: Network address translation rewrites IP and often port fields so private address space can communicate across another address scope.
+    status: learning
+    priority: medium
+  reverse-proxy:
+    description: A reverse proxy accepts client traffic, applies routing and policy, and forwards requests to backend services while presenting one external endpoint.
+    status: solid
+    priority: high
+  keep-alive:
+    description: Persistent connections reuse a TCP or HTTP connection, reducing handshake and setup cost while requiring reuse limits and idle cleanup.
+    status: learning
+    priority: medium
+  head-of-line-blocking:
+    description: Head-of-line blocking delays later data behind an unavailable earlier unit, at TCP, HTTP/2 or application stream boundaries with different mechanisms.
+    status: needs-review
+    priority: medium
+  socket:
+    description: A socket is an OS endpoint for network I/O, addressed by protocol and local or remote endpoint and exposed through read, write and readiness operations.
+    status: solid
+    priority: medium
+  anycast:
+    description: Anycast announces the same IP prefix from multiple locations so routers direct a packet to a topologically nearby or policy-preferred origin.
+    status: learning
+    priority: low
+questions:
+  - q: Why does TCP preserve byte order but not an application message boundary?
+    concepts: [tcp]
+    difficulty: easy
+    priority: high
+    answer: |
+      TCP numbers bytes and delivers them ordered to a socket. It does not retain the producer's write boundaries,
+      so one `write` can become several segments or several writes can be read together. An application protocol needs
+      framing with length, delimiter or content format.
+  - q: How does the three-way handshake differ from application authentication?
+    concepts: [tcp-handshake, tls]
+    difficulty: medium
+    priority: high
+    answer: |
+      The handshake synchronizes TCP sequence state and proves reachability between endpoints. It does not verify the
+      peer's identity or application authorization. TLS performs certificate and key exchange for secure identity,
+      encryption and integrity; application authentication then decides which principal may call an operation.
+  - q: A SYN packet arrives repeatedly. What counters indicate SYN flood or reachability loss?
+    concepts: [tcp-handshake, socket]
+    difficulty: hard
+    priority: medium
+    answer: |
+      SYN retransmissions, SYN-SENT or SYN-RECV growth and accept backlog fullness separate reachability loss from
+      SYN pressure. Packet counters also show whether SYN-ACK left and ACK returned. SYN cookies or backlog tuning
+      can mitigate flood but do not prove a backend is healthy.
+  - q: Why can TCP throughput remain low despite no packet loss?
+    concepts: [tcp, tcp-congestion-control]
+    difficulty: hard
+    priority: high
+    answer: |
+      Throughput can be limited by RTT, receiver window, congestion window, bandwidth, socket buffers or application
+      reads. A small window over a long RTT limits bytes in flight. Instrument retransmits, RTT and window values;
+      increasing concurrency can only help if those bounds or application scheduling are the bottleneck.
+  - q: How does a receiver window differ from a congestion window?
+    concepts: [tcp, tcp-congestion-control]
+    difficulty: medium
+    priority: high
+    answer: |
+      The receiver window is advertised capacity in the socket receive buffer. The congestion window is sender
+      policy derived from path congestion. The sender uses the smaller of them. A shrinking window field can indicate
+      application consumption, while loss or ECN changes congestion state.
+  - q: Which TCP ACK behavior indicates selective retransmission or duplicate delivery?
+    concepts: [tcp]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Duplicate ACKs with repeated sequence positions indicate missing or out-of-order segments. SACK blocks identify
+      ranges already received. A retransmission timeout is slower and resets the recovery decision. Duplicate data
+      at application level is not implied; capture sequence ranges.
+  - q: Why does retrying every lost TCP request not imply duplicate application work?
+    concepts: [tcp, tcp-handshake]
+    difficulty: medium
+    priority: high
+    answer: |
+      TCP retransmission repeats an identical byte sequence within the connection. It does not know whether the
+      application committed a request after receiving it. Application retries create a new operation and can duplicate
+      effects unless a request is idempotent or carries an idempotency key.
+  - q: How can slow-start create a burst on a newly established connection?
+    concepts: [tcp-congestion-control]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Slow start doubles the congestion window as acknowledgements arrive, so bytes are sent in increasing bursts.
+      The growth stops at a threshold or congestion signal. A burst may fill a queue despite low average throughput;
+      application pacing can shape the burst separately from TCP recovery.
+  - q: Why can CUBIC and BBR report different RTT and loss behavior?
+    concepts: [tcp-congestion-control]
+    difficulty: hard
+    priority: medium
+    answer: |
+      CUBIC reacts primarily to congestion-window and loss history, while BBR estimates bandwidth and minimum RTT
+      and controls pacing. Loss samples, queueing and RTT variation therefore affect them differently. Kernel support
+      and fairness require testing on the real path.
+  - q: What packet evidence proves an ECN congestion mark was seen?
+    concepts: [tcp-congestion-control]
+    difficulty: hard
+    priority: low
+    answer: |
+      ECN-CE markings in IP headers and the corresponding congestion-experienced response in transport packets are
+      evidence. The sender must also expose congestion control reaction. Capture on a path; ACK or packet loss can
+      be unrelated if routers do not preserve ECN.
+  - q: Why can UDP be preferable for live telemetry?
+    concepts: [udp]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Live samples can tolerate a lost datagram and do not need ordered retransmission. UDP avoids TCP queueing that
+      could delay fresh values behind old ones. The application still needs bounded payload, loss reporting and
+      congestion-aware send rate.
+  - q: How does a UDP application implement reliability without retransmitting stale data?
+    concepts: [udp]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Add sequence numbers, acknowledgement and deadline-aware retransmission for critical packets. Reject old
+      sequences and only retransmit while the operation remains useful. Bounded retries, jitter and congestion
+      feedback prevent stale traffic from amplifying loss.
+  - q: What HTTP/1.1 feature allowed connection reuse before HTTP/2?
+    concepts: [http-1-1, keep-alive]
+    difficulty: easy
+    priority: medium
+    answer: |
+      HTTP/1.1 persistent connections kept a TCP connection open after a response. `Content-Length` or chunked transfer
+      framing let the parser know where each response ends. The client could reuse the connection for another request.
+  - q: Why can HTTP/1.1 wait behind a slow response even with pipelining?
+    concepts: [http-1-1, head-of-line-blocking]
+    difficulty: medium
+    priority: high
+    answer: |
+      Pipelined responses are ordered on the connection. A slow earlier response prevents later bytes from being
+      processed as complete responses, and an intervening broken response can prevent progress. HTTP/2 and HTTP/3
+      add stream multiplexing with different transport constraints.
+  - q: How does HTTP/2 multiplex streams across one TCP connection?
+    concepts: [http-2]
+    difficulty: easy
+    priority: high
+    answer: |
+      HTTP/2 frames carry stream IDs, so interleaved frames belong to separate logical requests. Header compression
+      and stream-level flow control manage the connection. A server can respond concurrently, but streams still share
+      one ordered TCP byte stream.
+  - q: Why can HTTP/2 retain head-of-line blocking in the transport?
+    concepts: [http-2, head-of-line-blocking, tcp]
+    difficulty: medium
+    priority: high
+    answer: |
+      HTTP/2 streams share a TCP connection whose bytes must arrive ordered. Loss of a TCP segment delays every stream
+      until retransmission and reordering complete. Stream cancellation does not remove that segment cost.
+  - q: How does HTTP/3 avoid TCP stream head-of-line blocking?
+    concepts: [http-3, head-of-line-blocking]
+    difficulty: medium
+    priority: medium
+  - q: Why can HTTP/3 perform poorly on a UDP-filtering network?
+    concepts: [http-3, udp]
+    difficulty: medium
+    priority: medium
+    answer: |
+      HTTP/3 uses QUIC over UDP. A firewall or middlebox that permits only TCP or UDP only for known ports can drop
+      QUIC packets, forcing retry or fallback depending on client policy. DNS and application logs should distinguish
+      QUIC failure from a slow endpoint.
+  - q: What does TLS authenticate and what does it not authenticate?
+    concepts: [tls]
+    difficulty: medium
+    priority: high
+    answer: |
+      TLS authenticates the configured server identity by certificate chain and protects transport data with integrity
+      and encryption. It does not prove an application user is authorized or that the server data is semantically
+      correct. mTLS additionally authenticates the client.
+  - q: Why can certificate validation pass but the application still call the wrong service?
+    concepts: [tls, dns]
+    difficulty: hard
+    priority: high
+    answer: |
+      A valid certificate proves identity for the reached hostname, not that DNS, routing or load balancing selected
+      the intended tenant or backend. DNS rebinding, wrong endpoint configuration or shared certificates can lead to
+      a valid but wrong target. Validate target identity and routing.
+  - q: How does mutual TLS differ from server-only TLS?
+    concepts: [tls]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Server-only TLS proves the server to the client. Mutual TLS also asks the client to present a certificate,
+      creating authenticated two-way transport. It does not replace application authorization or per-user credentials.
+  - q: Why can a TLS handshake latency spike be mistaken for application latency?
+    concepts: [tls, tcp-handshake]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Connection establishment adds TCP and TLS round trips before the first application request. Measuring only
+      end-to-end request time includes those costs. Reuse and connection-pool metrics show whether handshake setup,
+      queueing or backend execution caused the spike.
+  - q: How do DNS TTL and negative caching affect an outage failover?
+    concepts: [dns]
+    difficulty: medium
+    priority: high
+    answer: |
+      TTL controls resolver caching; negative TTL caches NXDOMAIN or no-record responses. During failover, clients
+      and resolvers may retain old or absent answers until expiration. Use low TTL cautiously and test resolver,
+      app and health-check behavior.
+  - q: Why can resolving one hostname produce different addresses across regions?
+    concepts: [dns, anycast]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Authoritative DNS or resolvers can use geography, health and client-aware record selection. Anycast routing
+      may also send different networks to different origins for the same address. Latency or health varies with
+      resolver location and route state.
+  - q: How should a service handle a DNS NXDOMAIN for a transient dependency?
+    concepts: [dns]
+    difficulty: medium
+    priority: medium
+    answer: |
+      NXDOMAIN means the name does not exist for the resolver. Negative caching and TTL determine retry timing.
+      A transient dependency should back off and fail safely rather than repeatedly resolve. Distinguish permanent
+      configuration error from temporary DNS infrastructure.
+  - q: How does NAT break end-to-end reachability?
+    concepts: [nat]
+    difficulty: medium
+    priority: medium
+    answer: |
+      NAT rewrites private addresses and ports, so a public peer cannot send directly to the original private endpoint.
+      It also changes endpoint state and requires mappings or timers. Outbound NAT connections can work while inbound
+      initiation remains blocked.
+  - q: Why can NAT allow outbound traffic but prevent a peer from initiating inbound traffic?
+    concepts: [nat]
+    difficulty: easy
+    priority: medium
+    answer: |
+      An outbound packet creates a NAT mapping that knows the destination. Packets arriving in the reverse direction
+      can follow that mapping; unrelated inbound packets have no state or public forwarding rule. Expose services
+      through a load balancer or configured forwarding.
+  - q: How does a reverse proxy differ from a forward proxy?
+    concepts: [reverse-proxy]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A forward proxy represents and routes clients toward many external destinations. A reverse proxy represents
+      backend services to clients and routes to known upstreams. Both inspect or transform traffic, but ownership
+      and trust boundaries differ.
+  - q: Which headers must a reverse proxy set or preserve for a correct backend URL?
+    concepts: [reverse-proxy]
+    difficulty: hard
+    priority: high
+    answer: |
+      Preserve or reconstruct `Host`, original scheme, forwarded host and client IP using standardized forwarding
+      headers. Strip untrusted forwarding values at an ingress boundary. The backend needs a trusted origin and port;
+      logging and redirect generation use the same scheme contract.
+  - q: Why can connection reuse increase pool latency during partial backend failure?
+    concepts: [keep-alive, reverse-proxy]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A pool may keep requests on reused connections to a failing backend while other healthy connections idle.
+      Health state, stale connections and retry policy determine whether a request is resent. Set retry limits,
+      connection TTL and backend health removal.
+  - q: How should idle HTTP connections be expired without breaking request reuse?
+    concepts: [keep-alive]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Set idle timeout shorter than upstream server or NAT idle eviction, with margin. Track active requests and
+      close only idle connections. Clients should retry safely if a server closes a race-prone reused connection.
+  - q: Which socket events reveal a blocked accept or backlog saturation?
+    concepts: [socket, tcp]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A full accept queue appears in SYN retransmission, accept queue overflow counters or a client connection timeout.
+      The listening socket may show established connections that never reach application reads. Capture queue length,
+      backlog settings and application accept rate.
+  - q: Why can a closed socket port still appear in TIME_WAIT?
+    concepts: [socket, tcp]
+    difficulty: medium
+    priority: medium
+    answer: |
+      TIME_WAIT retains the closed connection tuple for the MSL to prevent delayed packets and old sequence values
+      from affecting a future connection. It is normal for a server or client that actively closed many sockets.
+      Increasing reuse settings must preserve sequence safety.
+  - q: How does IP subnetting determine whether a packet uses a gateway?
+    concepts: [subnetting]
+    difficulty: easy
+    priority: low
+    answer: |
+      The host compares destination IP and its local prefix length. A destination within the subnet is sent directly;
+      one outside uses the configured gateway route. Routing tables then determine the next hop for that gateway.
+  - q: What routing condition makes an anycast answer inconsistent across clients?
+    concepts: [anycast, dns]
+    difficulty: hard
+    priority: low
+    answer: |
+      Anycast routes each network toward a preferred origin. Different route views, health withdrawal or resolver
+      paths can select different origins. Application state must be replicated or stateless across those origins.
+  - q: How should packet loss be distinguished from a slow application read loop?
+    concepts: [socket, tcp]
+    difficulty: hard
+    priority: medium
+  - q: Why can TCP report established while the remote HTTP application is not ready?
+    concepts: [tcp, keep-alive]
+    difficulty: medium
+    priority: medium

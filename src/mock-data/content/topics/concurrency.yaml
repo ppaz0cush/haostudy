@@ -1,0 +1,768 @@
+fundamentals:
+  [
+    thread,
+    race-condition,
+    java-synchronized,
+    java-memory-model,
+    reentrant-lock,
+    completable-future,
+    deadlock,
+  ]
+concepts:
+  thread:
+    description: A thread is an independently scheduled execution context that shares process memory but has private call stack and control state.
+    status: solid
+    priority: high
+    doc: |
+      A Java thread represents work that can execute concurrently with other threads in the same process. Threads share
+      heap objects and most process resources while retaining a stack, program counter, scheduler state, and local
+      execution context. Their shared heap is both the source of efficient communication and the source of data races.
+
+      ## Platform threads and virtual threads
+
+      Platform threads map to operating-system scheduling and carry substantial stack and kernel resources. Virtual
+      threads are scheduled by the JDK and mounted on platform carriers while executing.
+
+      ```java
+      Thread thread = Thread.ofPlatform()
+          .name("price-loader")
+          .start(() -> loadPrices());
+
+      thread.join();
+      ```
+
+      The sample is appropriate for a bounded platform worker. A virtual thread is usually created from an executor
+      for many independent blocking tasks. Thread identity is not a concurrency limit; throughput is controlled by CPU
+      and the slowest dependency.
+
+      ## Lifecycle and coordination
+
+      A thread may be new, runnable, blocked, waiting, timed waiting or terminated. Blocking on I/O differs from waiting
+      for a monitor, even though thread dumps may show both as waiting states. `join` waits for completion, while
+      `InterruptException` or `Thread.interrupt` supports cooperative cancellation.
+
+      - [ ] Task has a bounded timeout
+      - [ ] Interruptible blocking code is understood
+      - [ ] Shared state is accessed under a synchronization rule
+      - [ ] Executor owns shutdown
+      - [ ] Thread name identifies workload
+
+      Threads should be created through executors rather than ad hoc at normal application boundaries. The executor
+      should define queueing and maximum in-flight work; otherwise a burst of threads becomes an unbounded queue or
+      a platform resource explosion.
+
+      ## Debugging
+
+      Start with the slow resource. A CPU profile identifies compute or JIT issues, while thread dumps reveal locks,
+      waits, and blocked executors. Correlate one request with its task and downstream call so that thread lifetime
+      can be interpreted through the application state machine.
+  thread-pool:
+    description: A thread pool reuses worker threads for bounded concurrent tasks while a queue absorbs work until a worker or policy can accept it.
+    status: solid
+    priority: high
+  race-condition:
+    description: A race condition occurs when correctness depends on the relative timing of operations, particularly writes or checks to shared state.
+    status: solid
+    priority: high
+    doc: |
+      A race is present when multiple threads can perform conflicting operations without an ordering that establishes
+      one correct result. The conflict is usually a read-modify-write or a check followed by a write. Both operations
+      may be thread-safe individually while the combined invariant remains unsafe.
+
+      ```java
+      synchronized (inventory) {
+          if (inventory.available > 0) {
+              inventory.available--;
+          }
+      }
+      ```
+
+      The lock encloses both the check and update. Replacing it with separate calls to check and decrement allows two
+      threads to observe the last item and both commit one unit. The fix must cover the smallest invariant, not merely
+      protect a logging or setter method.
+
+      ## Detection checklist
+
+      - [ ] Identify fields read and written by more than one thread.
+      - [ ] Define the compound invariant between those fields.
+      - [ ] Choose one lock, atomic operation or immutable snapshot.
+      - [ ] Ensure every reader and writer uses the same rule.
+      - [ ] Exercise failure, cancellation and retry interleavings.
+
+      A `volatile` field can provide visibility for an independent state, but it is not a compound transaction.
+      Atomic variables are suitable for counters or version updates with compare-and-set. Locks are easier when several
+      fields change together. The selected primitive must be documented as the ownership rule for the shared state.
+
+      Race reproduction is timing-sensitive. Thread dumps, stress tests and application invariants are stronger evidence
+      than repeating one program. Run under several CPU counts and scheduling loads, because a bug that appears rarely
+      in development can become common under server traffic.
+  deadlock:
+    description: Deadlock is circular waiting among threads where every participant holds a resource needed by another and no one can proceed.
+    status: solid
+    priority: high
+    doc: |
+      Deadlock requires mutual exclusion, hold-and-wait, no preemption, and circular wait. In a lock cycle, thread A
+      owns monitor 1 and waits for monitor 2 while thread B owns monitor 2 and waits for monitor 1. Neither can
+      release the resource needed by the other.
+
+      ## Lock-order example
+
+      1. Thread A locks account 100, then account 200.
+      2. Thread B locks account 200, then account 100.
+      3. A waits for 200; B waits for 100.
+      4. No operation completes or releases first.
+
+      Fix the design so all threads acquire the same ordered set. A sorted account ID or a single service lock can
+      enforce the order. Timed or interruptible locks allow a participant to abandon and retry, while reducing lock
+      scope removes resources held during external I/O.
+
+      ```java
+      if (first.tryLock(1, TimeUnit.SECONDS)) {
+          try {
+              if (second.tryLock(1, TimeUnit.SECONDS)) {
+                  try {
+                      transfer();
+                  } finally {
+                      second.unlock();
+                  }
+              }
+          } finally {
+              first.unlock();
+          }
+      }
+      ```
+
+      The code still needs a retry or busy policy. It is not enough to catch timeout and immediately repeat with no
+      backoff, because retrying can livelock.
+
+      - [ ] Lock order is documented.
+      - [ ] External I/O is outside lock scope.
+      - [ ] Timed waits have a deadline.
+      - [ ] Cancellation releases all acquired locks.
+      - [ ] Thread dumps are reviewed in the failing environment.
+
+      Deadlocks often hide in callback or observer code. A synchronized method can call an unrelated listener that
+      acquires another monitor, creating an indirect cycle. Keep locks on internal state and publish events after
+      releasing them.
+    links:
+      - title: java.util.concurrent Package
+        url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/package-summary.html
+  livelock:
+    description: Livelock and starvation keep tasks active or eligible but prevent useful progress through repeated response or scheduler unfairness.
+    status: learning
+    priority: medium
+  mutex:
+    description: A mutex provides exclusive ownership of a critical section, ensuring only one thread executes a protected operation at a time.
+    status: solid
+    priority: medium
+  semaphore:
+    description: A semaphore controls access through permit count, making it useful for bounded pools and call admission rather than owner-only sections.
+    status: learning
+    priority: medium
+  java-volatile:
+    description: volatile makes field reads and writes use memory-model visibility rules and prevents ordinary operation reordering across that field.
+    status: solid
+    priority: high
+  java-memory-model:
+    description: The Java Memory Model defines which writes are visible to reads and which reordering is legal under synchronization and volatile operations.
+    status: needs-review
+    priority: high
+    doc: |
+      The Java Memory Model specifies observable behavior for reads and writes, not only how a JVM happens to execute
+      on one CPU. A data race is the combination of conflicting accesses that are not ordered by happens-before.
+      Race-free programs have stronger visibility and ordering guarantees.
+
+      ## Happens-before mechanisms
+
+      | Action | Ordering effect |
+      | --- | --- |
+      | Unlock before later lock | Lock-protected state becomes visible |
+      | Thread start | Starting thread actions before the new thread |
+      | Thread completion join | Child actions before join returns |
+      | volatile write/read | Write and preceding actions before reading thread |
+      | Final field | Safe publication under construction rules |
+
+      The model allows reorderings when the program cannot observe a prohibited difference. It is unsafe to infer
+      visibility from code layout or a short test loop.
+
+      ```java
+      final class Snapshot {
+          private final int sequence;
+          private final String payload;
+
+          Snapshot(int sequence, String payload) {
+              this.sequence = sequence;
+              this.payload = payload;
+          }
+      }
+      ```
+
+      Final fields permit safe publication of a fully constructed object if construction does not leak `this`.
+      A non-final field that another thread reads after seeing the object without synchronization may observe stale
+      or reordered state.
+
+      ## Design rules
+
+      - [ ] Publish mutable state under one synchronization rule.
+      - [ ] Do not use volatile as a batch operation lock.
+      - [ ] Make immutable snapshots for cross-thread reads.
+      - [ ] Use concurrent containers for well-defined operations.
+      - [ ] Test with stress, JFR and thread dumps, not timing alone.
+
+      `volatile` is suitable for a single independent flag or sequence whose updates do not depend on the previous
+      value. `AtomicInteger.compareAndSet` is better for read-modify-write. `synchronized` protects a group of fields
+      and compound invariants.
+
+      Reordering can make two independent assignments appear visible in a different order. An application-level sequence
+      number is not therefore a barrier unless it is volatile, atomically protected, or published through the memory
+      model. The correct fix is an explicit happens-before edge, not a delay or another thread sleep.
+  happens-before:
+    description: Happens-before defines visibility and ordering relationships that prevent later actions from observing memory state in a conflicting order.
+    status: needs-review
+    priority: high
+  java-synchronized:
+    description: synchronized acquires a monitor and establishes mutual exclusion plus visibility for the protected critical section.
+    status: solid
+    priority: high
+    doc: |
+      `synchronized` can guard a method or block. It uses an object monitor, makes the critical section exclusive,
+      and establishes a memory visibility edge when one thread unlocks and another locks the same monitor.
+
+      ```java
+      synchronized (ledger) {
+          if (ledger.balance >= amount) {
+              ledger.balance -= amount;
+          }
+      }
+      ```
+
+      The sample protects both the check and update. Synchronizing only `balance` assignment would leave no invariant
+      for the pair of balance and overdraft behavior. The monitor must be private and stable; public `String` or
+      `Integer` objects can create unintended lock sharing.
+
+      ## Lock use
+
+      | Situation | Better primitive |
+      | --- | --- |
+      | Several fields change together | synchronized or ReentrantLock |
+      | Independent counter | AtomicLong |
+      | Timeout or interrupt | ReentrantLock |
+      | Concurrent read, exclusive write | ReentrantReadWriteLock |
+      | Stateless I/O admission | Semaphore |
+
+      `synchronized` is reentrant, but reentrancy is not the same as a long transaction. Keep external calls, logging
+      callbacks and I/O outside the section. Holding a lock while waiting for a dependency amplifies latency and can
+      create lock-order cycles.
+
+      Thread dumps show owner and waiting threads, making monitor deadlocks diagnosable. Refactor first if one section
+      has many responsibilities. A lock named after the protected data, such as `ledgerMonitor`, is clearer than
+      synchronizing on `this` or a utility object.
+  reentrant-lock:
+    description: ReentrantLock provides explicit locking with try-lock, timed acquisition, interruptible waiting and optional fairness.
+    status: learning
+    priority: high
+    doc: |
+      `ReentrantLock` is an explicit monitor-like primitive. It is reentrant, so a thread may acquire the same lock
+      multiple times while balancing every `lock` with `unlock`. The explicit API also supports `tryLock`,
+      timed waiting and interruptible acquisition.
+
+      ```java
+      Lock lock = new ReentrantLock();
+
+      if (lock.tryLock(50, TimeUnit.MILLISECONDS)) {
+          try {
+              updateState();
+          } finally {
+              lock.unlock();
+          }
+      }
+      ```
+
+      The timeout and failure branch must be part of the caller's deadline budget. A timeout should not silently retry
+      an operation that is not safe to repeat. `unlock` belongs in `finally`, even when the update throws.
+
+      ## Lock trade-offs
+
+      1. Use `lockInterruptibly` when cancellation should stop waiting.
+      2. Use `tryLock` when busy state is recoverable.
+      3. Do not hold the lock during unbounded network I/O.
+      4. Use one lock order across cooperating components.
+      5. Prefer an immutable snapshot or atomic operation for independent values.
+
+      Fairness can reduce barging but adds scheduling cost. It is not a guarantee of application-level fairness, because
+      queuing and task arrival still vary. Measure contention before enabling it.
+
+      ReentrantLock is useful when synchronized cannot express a timeout or interrupt. It is less concise for a
+      normal short critical section. It is not a replacement for bounded concurrency or downstream backpressure.
+  read-write-lock:
+    description: ReadWriteLock permits concurrent readers while one writer holds exclusive access, trading lock state and complexity for read-heavy workloads.
+    status: learning
+    priority: medium
+  compare-and-swap:
+    description: Compare-and-swap atomically updates a memory location only if it still contains an expected value, enabling lock-free read-modify-write loops.
+    status: needs-review
+    priority: high
+  atomic-variables:
+    description: Atomic variables expose atomic updates and volatile visibility for counters and other independent shared values.
+    status: solid
+    priority: medium
+  concurrent-hashmap:
+    description: ConcurrentHashMap permits concurrent access and atomic operations for individual keys but does not make separate operations on one map a transaction.
+    status: solid
+    priority: high
+  completable-future:
+    description: CompletableFuture represents an asynchronous result and composes dependent transformations, recovery and fan-out without blocking the caller by default.
+    status: learning
+    priority: high
+    doc: |
+      `CompletableFuture` represents a result that may be incomplete. `thenApply` maps a result, `thenCompose` flattens
+      a nested future, and `handle` or `exceptionally` can define recovery. The stages can run on a supplied executor
+      or inherit an execution context depending on the API variant.
+
+      ```java
+      CompletableFuture<User> user =
+          CompletableFuture.supplyAsync(() -> users.find(id), executor);
+
+      CompletableFuture<List<Order>> orders =
+          user.thenCompose(u -> fetchOrders(u, executor));
+
+      CompletableFuture<String> view =
+          orders.handle((list, error) ->
+              error == null ? render(list) : "orders unavailable");
+      ```
+
+      Asynchronous APIs do not remove backpressure. A call that creates millions of futures still has millions of tasks
+      and downstream requests. Use bounded executors, semaphores or structured scopes to limit in-flight work.
+
+      ## Composition choices
+
+      | Need | Stage |
+      | --- | --- |
+      | Pure mapping | `thenApply` |
+      | Asynchronous mapping | `thenCompose` |
+      | Independent pair | `thenCombine` |
+      | Wait for all | `allOf` |
+      | Fallback | `exceptionally` |
+      | Observe value and error | `handle` |
+
+      Canceling a future is cooperative. An I/O client must receive interruption or a timeout to stop the underlying
+      operation. Calling `join` or `get` does not cancel it.
+
+      Configure executor threads for the workload. CPU tasks belong in a parallel pool; blocking calls belong in
+      virtual-thread or bounded I/O executors. The common pool is shared with library and framework work and should
+      not become the hidden repository for slow blocking calls.
+
+      > A future is a control-flow object, not a guarantee that the dependency is healthy.
+  fork-join-pool:
+    description: ForkJoinPool divides tasks into smaller subtasks and uses work stealing to balance CPU-bound parallelism across workers.
+    status: learning
+    priority: medium
+  countdown-latch:
+    description: CountDownLatch lets tasks wait until a count reaches zero; CyclicBarrier makes a group of tasks rendezvous at the same iteration.
+    status: learning
+    priority: medium
+  producer-consumer:
+    description: Producer-consumer separates work creation from execution through a bounded or unbounded queue whose capacity controls backpressure.
+    status: solid
+    priority: high
+  thread-local:
+    description: ThreadLocal stores separate values per thread, which is useful for scoped context but risky for pools and large mutable values.
+    status: learning
+    priority: medium
+  false-sharing:
+    description: False sharing occurs when threads repeatedly modify independent fields that occupy the same cache line, causing cache coherence traffic.
+    status: needs-review
+    priority: low
+  structured-concurrency:
+    description: Structured concurrency starts related concurrent tasks in a scope and waits for, cancels or reports them according to the parent task lifetime.
+    status: needs-review
+    priority: medium
+questions:
+  - q: Why can a counter incremented by two threads lose updates?
+    concepts: [race-condition, atomic-variables]
+    difficulty: easy
+    priority: high
+    answer: |
+      `count++` is not one indivisible operation. It reads the value, adds one, and writes it back. Two threads can
+      both read 10, each write 11, leaving one lost increment instead of 12.
+  - q: Which Java primitive makes a state flag visible across threads?
+    concepts: [java-volatile, java-memory-model]
+    difficulty: easy
+    priority: medium
+    answer: |
+      `volatile` gives a read/write visibility guarantee and prevents ordinary operation reorderings across that
+      field. A thread that reads a volatile value also observes writes ordered before the latest volatile write.
+      This suits a single independent flag or status publication.
+
+      It does not make two steps atomic. Incrementing a volatile counter still separates read, add, and write, so two
+      threads can lose updates. Use `AtomicInteger` or a lock for read-modify-write invariants.
+  - q: Why can a volatile flag fail to protect a compound counter update?
+    concepts: [java-volatile, atomic-variables]
+    difficulty: medium
+    priority: high
+    answer: |
+      Volatility orders individual field accesses but does not combine them into a transaction. Two threads can read
+      the same volatile counter, add one, and write the same result. No write is lost due to visibility, but an update
+      can be lost due to race.
+
+      An atomic variable makes compare-and-set or increment operation atomic. A lock protects several fields and
+      compound checks. Choose based on the invariant: one independent value or several fields under one rule.
+  - q: What four conditions produce deadlock?
+    concepts: [deadlock, mutex]
+    difficulty: easy
+    priority: high
+    answer: |
+      Deadlock requires mutual exclusion, hold-and-wait, no preemption, and circular wait. A thread owns a resource
+      while waiting for another, and the owner waits for a resource held by the first thread. Breaking any condition
+      prevents that deadlock class.
+
+      The strongest practical fixes are consistent lock order, scoped try-locks, and bounded cancellation. Replacing
+      every lock with synchronization is not enough; it removes visibility of the cycle but preserves the same ordering
+      problem. Thread dumps and lock traces reveal owner chains.
+  - q: How would you fix a deadlock caused by inconsistent lock order?
+    concepts: [deadlock, reentrant-lock]
+    difficulty: medium
+    priority: high
+    answer: |
+      Establish one global or subsystem lock order and route every operation through it. If two locks are always acquired
+      in the same order, a cycle between those participants is impossible. Add a timed or interruptible acquisition
+      while converting code so blocked work can abandon and retry.
+
+      Reducing scope also helps. Acquire only the locks needed for the invariant, never call external I/O or callbacks
+      while holding them. Tests should use multiple tasks and a timeout rather than assuming sequential execution.
+  - q: A thread holds a lock while waiting for work. How can this become starvation?
+    concepts: [livelock, reentrant-lock]
+    difficulty: hard
+    priority: medium
+  - q: What is the difference between livelock and deadlock?
+    concepts: [livelock, deadlock]
+    difficulty: easy
+    priority: medium
+    answer: |
+      In deadlock, participants are blocked and make no execution progress. In livelock, they continue running and
+      repeatedly respond to one another without advancing useful work. Both can prevent completion, but their thread
+      states and remedies differ.
+
+      Livelock appears in retry loops, backoff clashes, or two tasks yielding around the same resource. Deadlock appears
+      as a wait cycle for monitors or locks. Thread dumps distinguish blocked waiters from active retry loops.
+  - q: Why might adding synchronized to every method not fix a race?
+    concepts: [java-synchronized, race-condition]
+    difficulty: medium
+    priority: high
+    answer: |
+      Synchronizing methods protects only operations that use the same monitor. A compound sequence across separate
+      method calls can still interleave between them. Two threads can each pass validation and then update a shared
+      balance because no lock encloses the whole invariant.
+
+      The fix is to define and lock the complete critical section, or use a concurrency primitive whose compound
+      operation is atomic. Every shared field must have one publication and synchronization rule. Method-level
+      synchronization can also create false bottlenecks without fixing external state.
+  - q: Which lock primitive offers timed acquisition and interruption?
+    concepts: [reentrant-lock]
+    difficulty: easy
+    priority: medium
+    answer: |
+      `ReentrantLock.tryLock(timeout, unit)` waits for a bounded time and can respond to interruption.
+      `lockInterruptibly()` waits without a timeout but allows cancellation. `lock()` offers neither.
+
+      Timed acquisition prevents an operation from waiting forever for a monitor. The timeout budget should include
+      queueing and downstream work; catching interruption should restore the interrupt flag or stop cooperative work
+      rather than silently continue.
+  - q: When is tryLock preferable to blocking lock acquisition?
+    concepts: [reentrant-lock, deadlock]
+    difficulty: medium
+    priority: medium
+    answer: |
+      `tryLock` is preferable when a task can fail, retry, or skip work instead of waiting for a critical section.
+      It is useful for cache refresh, one-shot jobs, and bounded request budgets where blocking would exceed a deadline.
+
+      A failed `tryLock` should not be followed by an indefinite retry loop. Record contention, back off, or return a
+      busy response. The caller must also ensure that holding the lock for I/O or callback work does not create a
+      bottleneck or deadlock.
+  - q: How does ReentrantLock differ in reentrancy from synchronized?
+    concepts: [reentrant-lock, java-synchronized]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Both primitives are reentrant: the same thread can acquire the lock recursively and must release or exit the
+      corresponding nesting depth before another thread owns it. Synchronized uses implicit monitor entry and exit;
+      `ReentrantLock` uses explicit `lock`, `unlock`, and usually `try/finally`.
+
+      The explicit lock supports timed and interruptible acquisition and `tryLock` without a language construct. Both
+      establish mutual exclusion and memory visibility. `unlock` must be unconditional in `finally`, and it is a
+      programming error to call `unlock` more or fewer times than lock acquisition.
+  - q: Why can read-write locking reduce throughput at high write rates?
+    concepts: [read-write-lock]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Read locks permit concurrent readers, but a writer needs exclusive access and may wait for all active readers to
+      finish. At high write rates, reader and writer fairness can create repeated handoffs or writer starvation.
+
+      Read-write locks add state and lock acquisition cost. They help only when reads dominate and the critical section
+      is expensive. A short immutable snapshot can be cheaper than coordinating readers and writers.
+  - q: How does compare-and-swap implement a retry loop?
+    concepts: [compare-and-swap, atomic-variables]
+    difficulty: medium
+    priority: high
+    answer: |
+      A CAS operation reads the current value, computes a next value, and atomically replaces the old value only if it
+      still matches the expected one. On mismatch, the operation retries with a fresh read.
+
+      The loop makes read-modify-write atomic without a lock. Bounded retries are required for high contention, and
+      context-specific invariants must be verified inside the update. CAS does not solve the ABA problem for reused
+      references.
+  - q: An ABA problem changes a value away and back. Which state is now unsafe?
+    concepts: [compare-and-swap]
+    difficulty: hard
+    priority: high
+  - q: What is atomic about ConcurrentHashMap.compute?
+    concepts: [concurrent-hashmap]
+    difficulty: medium
+    priority: high
+    answer: |
+      `compute` performs lookup, remapping and insertion or removal for one key in a synchronized bin operation.
+      The function is invoked while the implementation coordinates concurrent updates to that key, so another update
+      will start from the computed state or be ordered consistently.
+
+      The remapping function must be short and must not mutate the map or call external I/O. It is not a transaction
+      across keys. Separate `compute` calls on different keys can overlap, and compound domain invariants need an
+      explicit lock or higher-level state model.
+  - q: Why does ConcurrentHashMap not make get followed by put an atomic transaction?
+    concepts: [concurrent-hashmap]
+    difficulty: medium
+    priority: medium
+    answer: |
+      `get` and `put` are separate operations. Another thread can update the value between them. `putIfAbsent`,
+      `compute`, or `merge` is atomic for a single key because it combines lookup and mutation.
+
+      Cross-key invariants cannot be protected by one atomic key operation. Use a lock, a versioned immutable aggregate,
+      or a database transaction depending on durability and scope. Concurrent containers eliminate many common races
+      but do not infer application invariants.
+  - q: How would you compose two unrelated service calls without blocking a request thread?
+    concepts: [completable-future]
+    difficulty: medium
+    priority: high
+    answer: |
+      Start two asynchronous calls that return `CompletableFuture` values, then combine them with `thenCombine`,
+      `allOf`, or a structured task scope. Each future owns a separate call but the parent retains a deadline and
+      cancellation rule.
+
+      Do not call `.join()` on every future in a request executor; joining can block or hide which stage failed.
+      Use `exceptionally` or `handle` for expected recovery and preserve cancellation. Aggregate the response only after
+      each required branch succeeds or the policy is allowed to degrade.
+  - q: Which CompletableFuture method recovers after an exception?
+    concepts: [completable-future]
+    difficulty: easy
+    priority: medium
+    answer: |
+      `exceptionally` receives the exception and returns a fallback value. `handle` receives both value and exception
+      and can transform either result. `whenComplete` observes state but should not replace the result silently.
+
+      The recovery stage runs only if the previous stage is exceptional. Place recovery close to the dependency that
+      can fail, and record the original cause. A fallback that hides a required invariant can return invalid data,
+      even though the future has completed normally.
+  - q: How do thenApply and thenCompose differ?
+    concepts: [completable-future]
+    difficulty: medium
+    priority: medium
+    answer: |
+      `thenApply` accepts a function that returns a plain value and wraps it in the resulting future.
+      `thenCompose` accepts a function that already returns a `CompletableFuture` and flattens it into one stage.
+
+      Using `thenApply` with a future-valued function creates a nested future that blocks or returns incorrectly.
+      Keep transformations and I/O stages separate: a pure mapping is `thenApply`; an asynchronous call is
+      `thenCompose`. Each stage inherits the predecessor's exception unless recovered.
+  - q: Why is a blocking `.get()` in every CompletableFuture stage a poor design?
+    concepts: [completable-future, producer-consumer]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Blocking `.get()` waits for the future and discards much of the asynchronous composition benefit. Calling it
+      inside an executor task can occupy workers or hold a connection while awaiting an unrelated future.
+
+      Aggregate futures through `allOf`, `thenCombine`, or a structured scope, and wait once at the outer boundary
+      with a deadline. Recover or cancel stages before that wait. Blocking is not forbidden, but it should represent
+      a real result boundary rather than a stage in the chain.
+  - q: How does work stealing balance recursive CPU tasks?
+    concepts: [fork-join-pool]
+    difficulty: medium
+    priority: medium
+    answer: |
+      ForkJoinPool workers maintain deques of tasks. When a worker has no work, it steals from the tail of another
+      worker's deque. Recursive tasks can split CPU work and let idle workers help busy workers.
+
+      Subtasks should be large enough to offset split and steal overhead. The pool works best for CPU-bound divide-and-
+      conquer work. Blocking I/O is not a good local task because it leaves workers waiting instead of stealing useful
+      CPU work.
+  - q: Why should ForkJoinPool not execute slow database calls recursively?
+    concepts: [fork-join-pool, thread-pool]
+    difficulty: hard
+    priority: medium
+    answer: |
+      ForkJoinPool is sized for CPU parallelism and assumes tasks complete in relatively short compute bursts.
+      Recursive database calls block pool workers, increase connection waits, and can starve the common pool used by
+      unrelated application code.
+
+      Use a dedicated executor or virtual threads for blocking I/O, with bounded database connections. Measure
+      downstream capacity and retain one admission policy. Recursive decomposition should remain a CPU-bound choice;
+      I/O latency belongs in a dependency-aware executor.
+  - q: What does CountDownLatch count and can it be reset?
+    concepts: [countdown-latch]
+    difficulty: easy
+    priority: medium
+    answer: |
+      CountDownLatch waits for a count to reach zero. Threads call `countDown` to decrement it, and tasks waiting on
+      `await` are released together. It cannot be reused after reaching zero.
+
+      It is useful for a one-time startup barrier or waiting for worker completion. For repeated rounds, CyclicBarrier
+      or an explicit phase object is more appropriate. The waiting side should have a timeout or cancellation rule.
+  - q: When is CyclicBarrier a better model than a latch?
+    concepts: [countdown-latch]
+    difficulty: medium
+    priority: medium
+    answer: |
+      CyclicBarrier is a rendezvous for the same set of threads across repeated phases. Every participant waits at
+      the barrier and all proceed after the count is reached. The barrier can reset for the next iteration.
+
+      A latch is better for a one-way event such as four workers finishing or a service becoming ready. A barrier
+      should include broken state and timeout handling, because a late or failed participant can strand the round.
+  - q: How does a bounded queue apply backpressure in producer-consumer code?
+    concepts: [producer-consumer, semaphore]
+    difficulty: medium
+    priority: high
+    answer: |
+      A bounded queue accepts only a fixed number of waiting items. When full, producers block, apply a timeout, or
+      reject work according to policy. The consumer determines throughput and downstream capacity instead of letting
+      producers allocate an unbounded backlog.
+
+      Backpressure is effective only if it reaches the caller. Internal queue timeouts should map to metrics and
+      retry policy. If producers always discard, the system may lose data; if they keep retrying, it can amplify load.
+  - q: Why can an unbounded BlockingQueue hide memory growth?
+    concepts: [producer-consumer]
+    difficulty: medium
+    priority: medium
+    answer: |
+      An unbounded queue does not block producers when consumers fall behind. Items retain payload, task state, and
+      references until a worker consumes them. Heap grows while the application appears to accept work normally.
+
+      A bounded queue makes saturation visible and gives the producer a defined policy. Monitor queue depth and oldest
+      item age, and reject or spool work based on durability needs. Unbounded memory is not free capacity.
+  - q: What happens to a virtual thread that uses mutable ThreadLocal values?
+    concepts: [thread-local, thread]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The virtual thread sees a private ThreadLocal value until it changes or is removed. Virtual threads are numerous,
+      so mutable context objects can create large memory and cleanup costs even though they are isolated.
+
+      Executor or servlet pools may reuse a platform thread and leave stale ThreadLocal values on virtual-thread
+      transitions. Use scoped values or explicit context passing for application state, and always remove mutable
+      ThreadLocal values in a `finally` block.
+  - q: How should ThreadLocal values be cleaned up in a servlet or task pool?
+    concepts: [thread-local]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Set the value at the start of the task or request and call `remove()` in a `finally` block. Removal prevents a
+      pooled platform thread or later virtual task from inheriting the previous request context.
+
+      Avoid storing large graphs or secrets for longer than the scoped operation. Framework-provided context propagation
+      is preferable if it defines cleanup and nested scopes. Logging the wrong tenant or account is a correctness
+      failure, not only a cleanup leak.
+  - q: Why can adjacent counters cause cache-line traffic?
+    concepts: [false-sharing, atomic-variables]
+    difficulty: hard
+    priority: low
+    answer: |
+      Multiple fields can occupy the same cache line. When threads update different counters on that line, cache
+      coherence invalidates the whole line after every write, even though the fields are logically independent.
+
+      The result is repeated cache ownership transfer and less throughput. High-level atomics may hide the hardware
+      layout, so profiling and JMH-style measurements are needed. Copy on shared line is not a normal Java semantic
+      guarantee; padding or data layout is platform-sensitive.
+  - q: How does padding or aggregation reduce false sharing?
+    concepts: [false-sharing]
+    difficulty: hard
+    priority: low
+    answer: |
+      Padding separates frequently written fields onto different cache lines. Aggregating updates into one owner
+      thread or striped counter also reduces cross-line writes.
+
+      Padding should be used only after profiling shows a cache-coherence problem. It wastes memory and can alter object
+      layout. Striped counters or thread-owned accumulators with final aggregation are often clearer and reduce contention
+      than scattered `@Contended` fields.
+  - q: What lifetime guarantees does structured concurrency add?
+    concepts: [structured-concurrency, completable-future]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Structured concurrency makes child tasks outlive the scope that started them. The scope joins children and
+      applies a policy for success or failure before the parent continues. This prevents detached tasks from surviving
+      a caller's deadline or losing request context.
+
+      The parent owns failure handling and cancellation. It may wait for all tasks or stop on the first failure,
+      according to the chosen scope policy. Java feature availability differs across JDK releases, so deployment tests
+      must match the exact JDK.
+  - q: How should a child task be cancelled when a sibling fails?
+    concepts: [structured-concurrency]
+    difficulty: medium
+    priority: high
+    answer: |
+      The structured scope should mark the failure and request interruption or cancellation of sibling tasks.
+      Sibling code must react to interruption or a shared cancellation state and release resources rather than ignore
+      the signal.
+
+      Blocking I/O should have a real deadline or interruptible client. Cancellation is cooperative: it can stop a
+      waiting task but cannot terminate a CPU loop or force a network peer response. Record partial results and avoid
+      starting unrelated work after the parent has failed.
+  - q: How does happens-before relate a final field to safe publication?
+    concepts: [happens-before, java-memory-model]
+    difficulty: hard
+    priority: high
+    answer: |
+      A final field set in a constructor is safely visible to readers that observe the object through a correctly
+      synchronized publication. The object construction and publication establish an ordering that prevents normal
+      reads from seeing an uninitialized final field.
+
+      Safe publication includes a lock unlock/lock chain, a volatile reference, thread start, or another
+      happens-before mechanism. Exposing `this` from the constructor can publish an incomplete object and breaks the
+      assumption. Non-final fields still require a synchronization rule.
+  - q: A test sees the wrong value once but not repeatedly. Why is a test not proof of memory safety?
+    concepts: [race-condition, java-memory-model]
+    difficulty: medium
+    priority: high
+    answer: |
+      A single run may execute on one scheduler and CPU with a favorable memory ordering. It can miss a stale read or
+      lost update that appears under more interleaving.
+
+      The Java Memory Model determines legal behavior independently of one test machine. Use synchronization,
+      atomic operations, or final immutable publication to establish a formal happens-before edge. Stress tests help
+      uncover failures but cannot prove that a data race is absent.
+  - q: Which synchronization primitive protects an invariant across several fields?
+    concepts: [java-synchronized, race-condition]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A monitor acquired with `synchronized` can protect several fields because one lock encloses reads and writes
+      for the complete invariant. An explicit `ReentrantLock` can serve the same role when timed or interruptible
+      acquisition is needed.
+
+      All readers and writers must use the same monitor. Protecting only the write leaves other threads free to observe
+      intermediate state. Keep the critical section short and avoid callbacks or I/O under the lock.
+  - q: How should a timeout affect lock acquisition under cancellation?
+    concepts: [reentrant-lock, thread]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A timeout should stop lock waiting before the request deadline expires and return a defined retry or failure
+      result. `tryLock(timeout, unit)` is bounded and interruptible. It leaves the resource for a later task rather than
+      holding it indefinitely.
+
+      Cancellation should restore or propagate interruption, release every lock already acquired, and prevent work from
+      continuing after the deadline. The lock timeout is only one budget component; downstream I/O needs a matching
+      deadline.
+  - q: Why can Semaphore limit calls without protecting shared state?
+    concepts: [semaphore, mutex]
+    difficulty: medium
+    priority: medium

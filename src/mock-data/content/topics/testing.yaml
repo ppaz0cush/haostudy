@@ -1,0 +1,472 @@
+fundamentals:
+  [unit-testing, integration-testing, test-pyramid, test-doubles, testcontainers, flaky-tests]
+concepts:
+  unit-testing:
+    description: Unit tests verify a small piece of behavior with controlled dependencies and usually give the fastest feedback on local correctness.
+    status: solid
+    priority: high
+    doc: |
+      Unit tests exercise one behavior with controlled collaborators. They should use real domain logic and replace
+      external I/O only when the boundary is slow or unavailable. A unit test proves a local contract, not database
+      protocol or deployment behavior.
+
+      ## Structure
+
+      1. Arrange domain state and dependencies.
+      2. Act through the public behavior.
+      3. Assert the observable result.
+      4. Verify an interaction only when collaboration is the behavior.
+
+      - [ ] Test name describes behavior.
+      - [ ] Clock and random values are controlled.
+      - [ ] Assertions cover the result.
+      - [ ] Doubles replace external boundaries.
+      - [ ] Test is independent of execution order.
+
+      Run unit tests under a meaningful failure budget. A test that only checks internal method calls is brittle:
+      assert returned state or domain events instead. Use one clear setup, one action and one outcome where possible.
+      Parameterized tests are useful when the behavior is the same across boundary values.
+
+      Unit test time should come from injected clocks or controllable schedulers, not `Thread.sleep`. A test also
+      needs to prove the branch or invariant that could break; name it after the scenario, not after the method.
+  integration-testing:
+    description: Integration tests exercise real boundaries between modules or external systems and catch mismatched contracts and configuration.
+    status: solid
+    priority: high
+    doc: |
+      Integration tests verify interactions between modules or with a real database, broker or HTTP service. They catch
+      SQL dialect, serialization, lifecycle and configuration mismatches that isolated tests cannot.
+
+      ```text
+      application -> real database
+                   -> real message broker
+                   -> HTTP contract
+      ```
+
+      Use a disposable environment and seed only required state. Container startup, migrations and network retries
+      belong in fixture setup, not in the assertion.
+
+      - [ ] Boundary version matches production.
+      - [ ] Test state is isolated.
+      - [ ] Timeouts and retries are explicit.
+      - [ ] External data has no secrets.
+      - [ ] Failure cleanup is automatic.
+
+      Integration fixture setup is infrastructure, not application behavior. Seed the minimum state, start migrations
+      before assertions and isolate databases or schemas by test. Assert the externally observable record, message or
+      HTTP response rather than implementation SQL.
+
+      A transaction rollback alone does not prove that a broker, cache or HTTP boundary is compatible. Run that boundary
+      with a real protocol implementation and version. Treat startup failure as setup failure, not a delayed test bug.
+  end-to-end-testing:
+    description: End-to-end tests validate a user-visible workflow across applications and infrastructure, trading broad coverage for slower and more fragile setup.
+    status: learning
+    priority: medium
+  test-pyramid:
+    description: The test pyramid favors fast isolated checks at the base and narrower, slower integration and end-to-end coverage above them.
+    status: learning
+    priority: medium
+    doc: |
+      The pyramid is a feedback and cost model, not a fixed percentage. Unit tests give fast local feedback,
+      integration tests cover boundaries and end-to-end tests validate critical user workflows.
+
+      | Level | Primary failure |
+      | --- | --- |
+      | Unit | Local behavior |
+      | Integration | Interface and configuration |
+      | E2E | User-visible workflow |
+      | Production | Real environment and data |
+
+      Favor many narrow tests at the lowest level that genuinely proves the behavior. If a unit test requires extensive
+      mocking, its boundary may need an integration test. An end-to-end suite should cover critical business flows,
+      not every method.
+
+      - [ ] Feedback is fast.
+      - [ ] Integration cost is justified.
+      - [ ] E2E scope is critical.
+      - [ ] Retries do not hide defects.
+  test-doubles:
+    description: Test doubles replace collaborators to isolate behavior, with mocks, stubs, fakes and spies differing in verification and implementation.
+    status: solid
+    priority: high
+    doc: |
+      A stub supplies values; a fake implements a lightweight behavior; a spy observes calls; a mock verifies
+      interactions. The correct double depends on whether behavior or collaboration is under test.
+
+      ```text
+      stub -> fixed answer
+      fake -> usable small implementation
+      spy -> observes calls
+      mock -> verifies expected interactions
+      ```
+
+      Prefer state assertions for domain results. Verify interactions when the collaboration is the behavior, such as
+      publishing an event or calling an external API. Excessive mock setup obscures contracts and can freeze implementation
+      details.
+
+      - [ ] Double implements the real contract.
+      - [ ] Stub does not perform domain logic.
+      - [ ] Interaction checks are few.
+      - [ ] Unexpected calls fail.
+      - [ ] Real boundary test exists.
+  tdd:
+    description: Test-driven development writes a failing behavior check before implementation and uses the red-green-refactor loop to shape design.
+    status: learning
+    priority: medium
+  contract-testing:
+    description: Contract tests verify producer and consumer expectations independently of one full end-to-end deployment.
+    status: learning
+    priority: medium
+  property-based-testing:
+    description: Property-based tests generate many inputs and verify invariants that should hold for all of them.
+    status: learning
+    priority: medium
+  testcontainers:
+    description: Testcontainers starts disposable real dependencies in containers and gives integration tests versioned, reproducible infrastructure.
+    status: learning
+    priority: high
+    doc: |
+      Testcontainers creates real database or broker containers for integration tests. It removes local installation
+      assumptions and lets tests pin service versions. Docker or a compatible runtime must be available in CI.
+
+      ```java
+      PostgreSQLContainer<?> postgres =
+          new PostgreSQLContainer<>("postgres:16");
+      postgres.start();
+      ```
+
+      Start containers once per suite or class when isolation permits. Reuse can improve speed but leave schema and
+      data cleanup explicit. Container startup, migration and network readiness belong in setup and timeout policy.
+
+      - [ ] Runtime is available.
+      - [ ] Image version is pinned.
+      - [ ] Database schema is migrated.
+      - [ ] State is cleaned.
+      - [ ] Startup and connection timeouts exist.
+
+      Container reuse is useful when startup is expensive, but a reusable database still needs clean schema and state.
+      Persisting test data between runs can turn a passing test into an accidental fixture dependency.
+
+      In CI, constrain container memory and parallelism to avoid host-resource races. Keep image pull logs and startup
+      metrics; a database test that waits for a hidden health check is a slow setup rather than a slow assertion.
+  load-testing:
+    description: Load testing applies controlled concurrent demand to measure latency, throughput and resource limits under realistic workload shape.
+    status: learning
+    priority: high
+  chaos-engineering:
+    description: Chaos engineering introduces bounded failures in controlled environments to verify resilience assumptions and recovery behavior.
+    status: learning
+    priority: medium
+  mutation-testing:
+    description: Mutation testing changes source slightly and checks whether tests detect each mutant, exposing weak assertions and uncovered logic.
+    status: needs-review
+    priority: low
+  flaky-tests:
+    description: Flaky tests pass or fail without an intentional code change, usually because of timing, shared state or nondeterministic dependencies.
+    status: learning
+    priority: high
+    doc: |
+      Flakiness is nondeterministic behavior in test setup or assertion timing. Common causes include sleeps,
+      unbounded async completion, shared ports or databases, clock dependence and dependency startup race.
+
+      ## Isolation checks
+
+      - [ ] Test does not depend on execution order.
+      - [ ] Async work has a condition or deadline.
+      - [ ] Clock and random values are controlled.
+      - [ ] Resource cleanup is automatic.
+      - [ ] CI retries do not hide first failure.
+
+      First reproduce the failure repeatedly and capture setup, container, scheduler and network evidence. Then wait
+      for a state instead of a fixed sleep. Quarantine only as a documented temporary measure, with an owner and
+      removal date.
+
+      ```text
+      failure -> isolate -> condition -> deadline -> fix root cause
+      ```
+
+      Retries can hide production race or resource leakage. A test that fails under CPU pressure is evidence of timing
+      assumptions, not an excuse to increase only retry count.
+  code-coverage:
+    description: Code coverage measures lines or branches executed by tests but does not prove assertion strength or behavior correctness.
+    status: learning
+    priority: medium
+  snapshot-testing:
+    description: Snapshot tests store rendered or serialized output and fail on change, which requires deliberate review of visual or structural differences.
+    status: learning
+    priority: low
+questions:
+  - q: Why can unit tests pass while production integration fails?
+    concepts: [unit-testing, integration-testing]
+    difficulty: easy
+    priority: high
+    answer: |
+      Unit tests replace external collaborators and therefore do not execute SQL dialect, HTTP serialization,
+      authentication or configuration. A mocked method can agree on an in-memory signature while the real service
+      expects a different query or timeout. Integration tests exercise those boundaries with real protocols.
+  - q: How does a unit test isolate nondeterministic time?
+    concepts: [unit-testing]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Inject a `Clock`, scheduler or time provider instead of calling wall-clock APIs directly. The test supplies an
+      exact instant and advances virtual time for deadlines. Avoid fixed sleeps and assert behavior at observable state
+      or scheduled-action boundaries.
+  - q: What contract can an integration test catch that mocks miss?
+    concepts: [integration-testing, test-doubles]
+    difficulty: medium
+    priority: high
+    answer: |
+      An integration test can catch schema mismatch, serialization rules, authentication, pagination and transaction
+      behavior. A mock may accept a method call that the real database rejects or whose HTTP response differs. Use a
+      real protocol implementation for a focused boundary contract.
+  - q: Why should integration tests use the real database protocol?
+    concepts: [integration-testing, testcontainers]
+    difficulty: medium
+    priority: high
+    answer: |
+      The real JDBC or native protocol detects dialect, migration, lock and data-type behavior that an embedded
+      substitute may not reproduce. Testcontainers can run the production-compatible database version and schema.
+      Assertions should cover observable records or failures, not container internals.
+  - q: How would you test a UI workflow across API and database boundaries?
+    concepts: [end-to-end-testing]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Seed a disposable database, start the real application and dependencies, and drive only the user-visible workflow
+      through a browser or API client. Assert UI state plus the committed record or emitted event. Keep setup
+      deterministic and isolate test accounts.
+  - q: Why can an end-to-end suite become a retry-and-rerun bottleneck?
+    concepts: [end-to-end-testing, flaky-tests]
+    difficulty: medium
+    priority: medium
+    answer: |
+      E2E tests include browser, network, service and database state. One shared environment or timing assumption can
+      fail many cases. Retrying masks the location and delays diagnosis. Isolation, readiness checks and targeted
+      integration tests reduce the suite's expensive core.
+  - q: How should the test pyramid guide a CI suite?
+    concepts: [test-pyramid]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Run fast unit tests on every change, then targeted integrations and a small set of critical end-to-end tests.
+      The pyramid guides feedback: local behavior should fail quickly; expensive boundaries run when needed. It is not
+      a mandate for fixed percentages.
+  - q: Why is an inverted test pyramid risky?
+    concepts: [test-pyramid]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A suite dominated by slow UI or system tests gives feedback late and fails without identifying whether the bug
+      is local or cross-system. Maintenance, environment flakiness and startup cost rise. Preserve a large fast
+      unit base and narrow the slowest level.
+  - q: How does a stub differ from a mock?
+    concepts: [test-doubles]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A stub provides canned values or behavior for a dependency. A mock also defines expected interactions and fails
+      if they differ. Stubs suit state setup; mocks suit collaboration contracts. Fakes implement realistic behavior
+      in memory.
+  - q: When is a fake better than mocking every repository method?
+    concepts: [test-doubles]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A fake is better when the test exercises multiple repository operations and needs consistent in-memory state.
+      It reduces method-by-method setup and validates behavior across calls. It must implement only the relevant
+      contract and remain distinguishable from the production repository.
+  - q: Why can a mock assert implementation rather than behavior?
+    concepts: [test-doubles]
+    difficulty: medium
+    priority: high
+    answer: |
+      A strict call-count or exact argument test verifies how collaborators were invoked, not whether the user-visible
+      result is correct. Refactoring implementation can break it even though behavior is unchanged. Verify interactions
+      only at meaningful domain boundaries.
+  - q: How does TDD influence API design before implementation?
+    concepts: [tdd]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A failing test expresses the caller's desired behavior and forces a public method or result to exist. It can
+      expose awkward arguments or unclear errors before implementation. Refactor after the test passes to keep API
+      and domain names meaningful.
+  - q: Why can test-first code still become overcoupled?
+    concepts: [tdd]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A test can specify private methods, exact call sequences or implementation classes instead of observable
+      behavior. It may make the design pass but freeze that structure. Assert state or domain outcomes and refactor
+      collaborators while retaining tests.
+  - q: How do contract tests catch producer and consumer drift?
+    concepts: [contract-testing]
+    difficulty: medium
+    priority: high
+    answer: |
+      Contract tests capture fields, types and semantics that producer and consumer agree to share. The consumer can
+      replay its side while the producer verifies compatibility. Changes to names or required values fail before a
+      full deployment.
+  - q: Why can a contract pass while full end-to-end behavior fails?
+    concepts: [contract-testing, end-to-end-testing]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A contract proves message shape or request compatibility, not authentication, routing, timing or database state.
+      A correct payload can still reach the wrong tenant or fail in workflow logic. Add narrow E2E tests for critical
+      user outcomes.
+  - q: What invariant would you test with property-based testing for sorting?
+    concepts: [property-based-testing]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A sorted list should contain every input element once, preserve no random duplicate loss and have every adjacent
+      pair ordered according to the comparator. Generate varied lists and verify length, membership and order.
+  - q: How should a property test use shrinking?
+    concepts: [property-based-testing]
+    difficulty: medium
+    priority: medium
+    answer: |
+      After a generated case fails, shrinking removes inputs or simplifies values until the smallest reproducing case
+      remains. This makes the counterexample readable and keeps it in the test seed. Assert against a second
+      implementation or explicit invariant.
+  - q: Why can random generation miss a rare application state?
+    concepts: [property-based-testing]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A uniform generator may never reach a rare boundary or domain combination. Seed a generator with meaningful
+      edge values, state transitions and bounded combinations. Property tests complement, not replace, examples for
+      known incidents.
+  - q: How would Testcontainers replace an embedded database?
+    concepts: [testcontainers]
+    difficulty: medium
+    priority: high
+    answer: |
+      Replace the embedded engine with a container started from the production database image and version. Run the
+      real migrations, configure a unique schema or database and connect through the normal JDBC URL. Clean state
+      and container lifecycle in fixtures.
+  - q: Why can Testcontainers tests fail only in constrained CI?
+    concepts: [testcontainers]
+    difficulty: medium
+    priority: medium
+    answer: |
+      CI can have lower memory, no Docker socket, slower image pulls or restricted cgroups. Containers may start but
+      lack CPU or disk for migrations. Limit parallelism and capture startup and runtime logs.
+  - q: How should container reuse differ in local and CI runs?
+    concepts: [testcontainers]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Local reuse can speed repeated runs if a clean database schema and state are guaranteed. CI should favor
+      disposable containers for isolation, unless a warmed shared runner has strong cleanup. Never let one test rely
+      on rows left by another.
+  - q: Which load metric distinguishes throughput from latency?
+    concepts: [load-testing]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Throughput is work completed per time, such as requests or transactions per second. Latency is time per operation,
+      reported by mean or percentile. Both are required because a low-latency system can have low throughput.
+  - q: How would you design a ramp test instead of a constant request flood?
+    concepts: [load-testing]
+    difficulty: medium
+    priority: high
+    answer: |
+      Start at a baseline, increase concurrent users or request rate in steps and hold each step long enough for
+      warmup and tail behavior. Record saturation, throughput and latency. Stop at a resource limit or a user-impact
+      threshold rather than an arbitrary constant.
+  - q: Why can average throughput hide a queue or tail failure?
+    concepts: [load-testing, percentile-latency]
+    difficulty: medium
+    priority: high
+    answer: |
+      Average throughput can remain stable while some requests queue or fail at the tail. Report p95/p99 latency,
+      error rate and queue depth alongside total throughput. A single slow dependency can affect few requests but
+      severe user workflows.
+  - q: How should a load test include downstream dependency limits?
+    concepts: [load-testing]
+    difficulty: hard
+    priority: high
+    answer: |
+      Define database pool, connection, worker and remote-service capacity and include them in the workload. Measure
+      dependency saturation and backpressure rather than increasing application threads alone. A test passes only
+      within realistic limits and bounded retries.
+  - q: How can chaos testing verify timeout and fallback behavior?
+    concepts: [chaos-engineering]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Inject latency or failure at a dependency, keep the test blast radius bounded and verify timeout, retry and
+      fallback outcomes. Assert that in-flight work is canceled or isolated and that partial response state is visible.
+  - q: Why should chaos start in a production-like environment?
+    concepts: [chaos-engineering]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Production-like infrastructure has real DNS, network, scheduling and dependency behavior that local mocks omit.
+      Start with noncritical traffic and a stop condition, then expand only after backup and rollback are proven.
+  - q: How does mutation testing find weak assertions?
+    concepts: [mutation-testing]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Mutation tools change operators or values into likely bugs and run the tests. If tests pass on the mutant, the
+      assertion or path did not detect that change. Mutants expose missing branches and weak output checks.
+  - q: Why can 100% line coverage coexist with weak behavior?
+    concepts: [code-coverage, mutation-testing]
+    difficulty: medium
+    priority: high
+    answer: |
+      Line coverage proves execution, not that assertions validate correct output or state. All lines can run while
+      edge conditions, return values or interactions remain wrong. Mutation and behavior tests strengthen coverage.
+  - q: What test double should verify a collaboration call?
+    concepts: [test-doubles]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A mock or spy can verify that a collaboration received a call, such as publishing an event. Assert only the
+      domain relevant arguments and outcome. Use a fake or stub when the call's result is the behavior under test.
+  - q: How would you isolate a flaky timing test?
+    concepts: [flaky-tests]
+    difficulty: medium
+    priority: high
+    answer: |
+      Replace wall-clock sleeps with an injected clock or wait for an observable condition with a deadline. Remove
+      shared ports or state and ensure async work completes or is canceled. Reproduce under parallel CI load.
+  - q: Why can retries hide rather than fix flakiness?
+    concepts: [flaky-tests]
+    difficulty: medium
+    priority: high
+    answer: |
+      Retrying executes the flaky test again and can make it pass by chance. It hides timing, shared-state and
+      environment failures in CI logs and cost. Fix the wait or isolation, then keep a small retry policy only for
+      genuine external failure.
+  - q: How should a snapshot test handle intentional UI changes?
+    concepts: [snapshot-testing]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Review the new snapshot as a human-visible diff and update it only when the product change is intentional.
+      Remove unrelated dynamic fields from the snapshot input. Keep visual review separate from snapshot approval.
+  - q: Why can snapshot approval become a rubber stamp?
+    concepts: [snapshot-testing]
+    difficulty: medium
+    priority: low
+  - q: What coverage metric is branch coverage missing about assertions?
+    concepts: [code-coverage]
+    difficulty: medium
+    priority: medium
+  - q: How should test data avoid production credentials?
+    concepts: [integration-testing]
+    difficulty: easy
+    priority: medium
+  - q: Which test evidence proves that a retry policy is bounded?
+    concepts: [integration-testing, flaky-tests]
+    difficulty: hard
+    priority: high
+    answer: |
+      A bounded retry test observes a finite attempt count, deadline and backoff, then asserts terminal failure or
+      fallback. Inject a dependency that always fails and verify no second retry after the deadline. Metrics and logs
+      should expose attempt count and the final outcome.

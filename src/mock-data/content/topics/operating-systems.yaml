@@ -1,0 +1,478 @@
+fundamentals: [process, cpu-scheduling, virtual-memory, paging, system-call, io-multiplexing]
+concepts:
+  process:
+    description: A process is an isolated execution environment with address space, kernel state and resources managed by the operating system.
+    status: solid
+    priority: high
+    doc: |
+      A process combines an address space, threads, open resources and kernel bookkeeping. The OS schedules threads
+      rather than whole processes in modern kernels. Isolation prevents ordinary memory writes from corrupting another
+      process, but it does not prevent resource contention or shared IPC.
+
+      ## Process boundaries
+
+      | Resource | Scope |
+      | --- | --- |
+      | Virtual memory | Process |
+      | File descriptors | Process |
+      | Threads | Process |
+      | Kernel sockets | Process and namespace |
+      | CPU time | Scheduler |
+
+      ```bash
+      ps -o pid,stat,%cpu,%mem,comm -p 1234
+      cat /proc/1234/status
+      ```
+
+      - [ ] Address-space isolation is understood.
+      - [ ] File descriptors are closed.
+      - [ ] CPU and memory limits are visible.
+      - [ ] Signals and shutdown are handled.
+      - [ ] Child processes have owners.
+  process-vs-thread:
+    description: Processes isolate address spaces; threads share process memory while retaining separate scheduling, stack and register state.
+    status: solid
+    priority: high
+  context-switch:
+    description: Context switching saves and restores execution state between runnable units and may invalidate scheduling, cache and TLB locality.
+    status: learning
+    priority: medium
+  virtual-memory:
+    description: Virtual memory gives processes address spaces mapped to physical memory and files through page tables and hardware translation.
+    status: solid
+    priority: high
+    doc: |
+      Virtual memory maps process addresses to physical frames or file-backed pages. Page tables and the TLB provide
+      address translation and protection. Anonymous heap, shared memory and memory-mapped files have different backing
+      and fault behavior.
+
+      | State | Meaning |
+      | --- | --- |
+      | Resident | Page is in physical memory |
+      | Shared | Page backed by shared mapping |
+      | Anonymous | Page not file-backed |
+      | Swappable | Page may be written to swap |
+
+      ```bash
+      cat /proc/1234/smaps_rollup
+      vmstat 1
+      ```
+
+      Virtual allocation is not physical use. Large `mmap` ranges can remain zero until touched. RSS, PSS and page
+      faults distinguish virtual reservation from resident and shared memory.
+
+      - [ ] Address reservation is distinguished from resident pages.
+      - [ ] Swap policy is documented.
+      - [ ] TLB misses are interpreted with CPU profiling.
+      - [ ] Mapping lifetime is owned.
+  paging:
+    description: Paging divides virtual and physical memory into pages, allowing demand loading and page faults while maintaining address protection.
+    status: learning
+    priority: medium
+    doc: |
+      Paging divides address space into fixed-size pages and maps them to physical frames. A page fault occurs when
+      address translation needs a mapping, file page or zero-filled page. Minor faults find a page already in memory;
+      major faults require disk-backed I/O.
+
+      ```text
+      virtual address -> page table/TLB -> physical frame
+                              |-> page fault
+      ```
+
+      1. Translate the virtual page.
+      2. Detect a present or protection error.
+      3. Resolve file or zero-page backing.
+      4. Update page tables and TLB.
+      5. Resume the faulting instruction.
+
+      Major faults indicate disk or page-cache misses, while minor faults indicate allocation or mapping work.
+      Page fault counts alone do not prove latency. Correlate fault timing with disk I/O and process scheduling.
+
+      - [ ] Minor and major faults are separate.
+      - [ ] Working set is measured.
+      - [ ] Swap or cache pressure is visible.
+      - [ ] Page size and huge pages are intentional.
+  page-cache:
+    description: The page cache retains file-backed pages in memory and coordinates normal read/write I/O with disk-backed file state.
+    status: solid
+    priority: medium
+  cpu-scheduling:
+    description: CPU scheduling chooses runnable threads or processes for execution, balancing latency, throughput, fairness and affinity.
+    status: learning
+    priority: medium
+    doc: |
+      The scheduler chooses among runnable tasks under fairness, priority and CPU affinity constraints. A
+      latency-sensitive interactive task competes with CPU-bound work. Time slice, run queue and wakeup policy affect
+      response more than a single thread-count setting.
+
+      ## Scheduling signals
+
+      - Run queue length
+      - CPU steal time
+      - Voluntary context switches
+      - Involuntary preemption
+      - Nice or cgroup CPU weight
+
+      ```text
+      runnable -> running -> waiting/wakeup -> runnable
+      ```
+
+      Increasing threads does not increase CPU throughput after runnable work exceeds cores. It can increase lock,
+      cache and context-switch overhead. Containers also impose cgroup quotas that a process-level CPU metric may
+      hide.
+
+      - [ ] CPU limit matches workload.
+      - [ ] Run queue is measured.
+      - [ ] Affinity is intentional.
+      - [ ] Scheduling latency is traced.
+  system-call:
+    description: A system call crosses the user-kernel boundary to request a privileged OS service with controlled parameters and return state.
+    status: solid
+    priority: high
+    doc: |
+      A system call enters kernel mode through a trusted ABI such as `read`, `write`, `send`, `accept` or `mmap`.
+      The kernel validates pointers and descriptors, performs or queues work, and returns an errno or result.
+
+      ```text
+      user function -> syscall ABI -> kernel validation
+                    -> resource operation -> return
+      ```
+
+      | Call | Typical work |
+      | --- | --- |
+      | open | Resolve and create an open-file description |
+      | read | Copy or wait for file bytes |
+      | mmap | Map backing pages |
+      | futex | Wait or wake thread state |
+
+      The boundary costs CPU and can block the calling thread. `strace` or eBPF summaries reveal frequency and latency.
+      EINTR means the call was interrupted and may be retryable after checking the operation.
+
+      - [ ] Return values and errno are checked.
+      - [ ] EINTR and EAGAIN differ.
+      - [ ] Pointer and descriptor inputs are valid.
+      - [ ] High-frequency calls are profiled.
+  io-multiplexing:
+    description: I/O multiplexing readiness monitors many file descriptors and wakes application code only when one or more descriptors are usable.
+    status: learning
+    priority: high
+    doc: |
+      `epoll`, `poll` and `select` monitor file descriptor readiness. An event loop asks which descriptors are readable,
+      writable or failed, then performs bounded operations. The readiness API does not transfer the data itself.
+
+      ```text
+      epoll wait -> ready fd set -> application read/write
+      ```
+
+      Edge-triggered mode requires draining a descriptor until `EAGAIN`; level-triggered mode reports readiness while
+      a condition remains. Nonblocking descriptors prevent a ready event from blocking the whole loop.
+
+      - [ ] Read and write loops drain or stop at EAGAIN.
+      - [ ] Descriptor lifetime is safe.
+      - [ ] Expired tasks use timers.
+      - [ ] Slow callbacks do not run in the event loop.
+
+      Multiplexing reduces one thread per socket. It is effective for many waiting connections, but CPU-heavy callbacks
+      or blocking library calls still stall readiness. Bound queue and buffer growth per connection.
+  file-descriptor:
+    description: A file descriptor is a process-local integer referring to an open file, socket, pipe or device in the kernel.
+    status: solid
+    priority: medium
+  copy-on-write:
+    description: Copy-on-write shares physical pages between processes and duplicates only modified pages, supporting efficient fork and snapshot behavior.
+    status: learning
+    priority: medium
+  ipc:
+    description: Inter-process communication transfers data or signals between processes through pipes, sockets, shared memory or synchronization primitives.
+    status: learning
+    priority: medium
+  memory-mapped-file:
+    description: Memory-mapped files expose file-backed pages in an address range, letting reads and writes use virtual memory faults and the page cache.
+    status: learning
+    priority: low
+  unix-signals:
+    description: Unix signals notify processes or threads of asynchronous events and can invoke handlers or cause termination.
+    status: learning
+    priority: low
+  zero-copy:
+    description: Zero-copy I/O avoids redundant application buffer copies by transferring data through kernel or hardware-assisted descriptors.
+    status: learning
+    priority: medium
+  blocking-vs-nonblocking-io:
+    description: Blocking I/O waits until readiness or transfer can proceed, while nonblocking I/O returns immediately and reports readiness or temporary no-data.
+    status: learning
+    priority: medium
+questions:
+  - q: Why does a process have isolation even though threads in it share memory?
+    concepts: [process, process-vs-thread]
+    difficulty: easy
+    priority: high
+    answer: |
+      Each process has separate page tables and kernel resource namespaces. Threads inside the process share virtual
+      address mappings and heap, but each has registers and a stack. A thread can corrupt process data while still
+      being unable to address another process directly.
+  - q: How would a forked process leak memory through copy-on-write assumptions?
+    concepts: [copy-on-write, process]
+    difficulty: hard
+    priority: medium
+  - q: What state is saved during a context switch?
+    concepts: [context-switch]
+    difficulty: easy
+    priority: medium
+    answer: |
+      The kernel saves the running thread's registers, program counter, stack state and scheduling metadata. It
+      restores the next thread's state. Page tables may change for process switches, and TLB/cache locality can be
+      affected.
+  - q: Why can frequent context switches lower throughput?
+    concepts: [context-switch, cpu-scheduling]
+    difficulty: medium
+    priority: high
+    answer: |
+      Context switches consume kernel time and reduce cache and TLB locality. The old thread's writable data and
+      instruction working set may leave cache before resume. A healthy scheduler balances preemption and locality;
+      thread thrashing is not useful concurrency.
+  - q: How do virtual addresses become physical addresses?
+    concepts: [virtual-memory, paging]
+    difficulty: medium
+    priority: high
+    answer: |
+      The CPU extracts a page number from the virtual address and consults page tables or the TLB. A valid mapping
+      supplies a physical frame; a missing or protected mapping raises a fault or protection exception. The offset
+      within the page is preserved.
+  - q: What happens during a major versus minor page fault?
+    concepts: [paging, page-cache]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A minor fault maps a page already present in memory or a cache. A major fault waits for disk-backed page data.
+      The page table and TLB are updated after resolution. Major faults correlate with I/O latency, while minor faults
+      indicate mapping or demand-loading cost.
+  - q: Why can a process have allocated virtual memory but little physical memory use?
+    concepts: [virtual-memory, paging]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Virtual allocation reserves address ranges. Physical frames are committed when pages are touched or backing data
+      is loaded. A large sparse array or `mmap` can have virtual size while resident memory remains small.
+  - q: How does the page cache reduce repeated file reads?
+    concepts: [page-cache, memory-mapped-file]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The page cache retains file-backed pages after a read or write. A later read or mapping can find resident
+      pages without disk I/O. Memory pressure can evict pages, and writes require synchronization semantics for
+      durability.
+  - q: What scheduler goals conflict with one another?
+    concepts: [cpu-scheduling]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Fairness, latency and throughput compete. A strict fair quantum can increase context switches, while long quanta
+      improve cache locality and delay interactive wakeups. Priority can improve a task but risk starvation.
+  - q: Why can a CPU-bound process starve an interactive process?
+    concepts: [cpu-scheduling]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A long-running task can consume runnable capacity or receive scheduling priority. Interactive work can remain
+      queued without enough timely wakeups. Cgroups, nice values and run queues should be observed before tuning
+      affinity or priority.
+  - q: How should CPU affinity be changed in a container?
+    concepts: [cpu-scheduling, process]
+    difficulty: hard
+    priority: low
+  - q: Why is a system call slower than a normal function call?
+    concepts: [system-call]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A system call enters kernel mode, validates state and performs privileged work. Mode switching, ABI checks and
+      possible scheduling or I/O delay add cost. Hot path APIs and buffers can reduce but not eliminate the boundary.
+  - q: How can epoll monitor thousands of sockets with few threads?
+    concepts: [io-multiplexing, file-descriptor]
+    difficulty: medium
+    priority: high
+    answer: |
+      `epoll_wait` reports ready descriptors to a bounded event loop. The loop performs reads or writes on those
+      sockets and leaves waiting sockets in the kernel. Nonblocking I/O and per-connection state avoid one thread per
+      socket.
+  - q: What readiness level does epoll notify on edge-triggered mode?
+    concepts: [io-multiplexing]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Edge-triggered epoll reports a transition to readiness, not continued readiness. Application code must drain
+      or fill the descriptor until `EAGAIN`; otherwise later data can remain unobserved. Level-triggered mode repeats
+      the ready signal while the condition remains.
+  - q: Why can a nonblocking socket return EAGAIN?
+    concepts: [blocking-vs-nonblocking-io, socket]
+    difficulty: easy
+    priority: medium
+    answer: |
+      `EAGAIN` says the operation cannot proceed now without blocking. A read has no currently available data or a
+      write has no buffer capacity. The event loop should wait for readiness and retry, not close or spin continuously.
+  - q: How should a single-threaded server react to EAGAIN repeatedly?
+    concepts: [blocking-vs-nonblocking-io, io-multiplexing]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Stop the current operation and wait for a readiness event or timer instead of busy polling. Preserve partial
+      buffer state and resume later. If no event can occur, the server should diagnose descriptor or backpressure state.
+  - q: Which resources does a file descriptor represent?
+    concepts: [file-descriptor]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A descriptor refers to an open-file description such as a regular file, socket, pipe or device. The integer is
+      process-local and indexes the process table. Closing or duplicating descriptors changes the kernel reference,
+      not necessarily the underlying object.
+  - q: Why can a process hit EMFILE while memory remains available?
+    concepts: [file-descriptor]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The process or OS has exhausted descriptor limits even when heap memory is free. Open sockets, files and pipes
+      can each consume one. Raise limits only after finding and closing descriptor leaks.
+  - q: How does fork share physical pages safely?
+    concepts: [copy-on-write, process]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Fork shares physical pages initially and marks them copy-on-write. When either process writes, the kernel
+      duplicates only the affected page. Executables and unchanged libraries remain shared until modified.
+  - q: Why can copy-on-write still create memory pressure after fork?
+    concepts: [copy-on-write, virtual-memory]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Any write by either process splits a shared page. A busy child or parent that touches many pages duplicates
+      each frame rather than sharing it. Large heap writes after fork can therefore double resident memory quickly.
+  - q: How does shared memory differ from a pipe?
+    concepts: [ipc]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Shared memory maps the same physical pages into multiple processes, avoiding copy for every data exchange.
+      Readers and writers need synchronization. Pipes provide ordered byte streams and kernel-buffering semantics,
+      with producer and consumer endpoint ownership.
+  - q: Why can a pipe backpressure a producer?
+    concepts: [ipc, blocking-vs-nonblocking-io]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A bounded pipe or socket buffer stops accepting bytes when full. A blocking producer waits; a nonblocking
+      producer receives EAGAIN. Backpressure prevents memory-free producer work from outpacing the consumer.
+  - q: How does memory mapping interact with page faults?
+    concepts: [memory-mapped-file, paging]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Access to a mapped page triggers a minor or major fault if the page is not resident or mapped. The kernel loads
+      file-backed data or creates an anonymous zero page. Subsequent access uses the TLB until mapping or protection
+      changes.
+  - q: Why can a memory-mapped file write remain absent until msync or eviction?
+    concepts: [memory-mapped-file, page-cache]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Mapping writes dirty page-cache pages in memory. They are not necessarily flushed to disk immediately. `msync`
+      requests synchronization and can provide persistence guarantees, while eviction or dirty writeback eventually
+      performs storage I/O.
+  - q: How should SIGTERM differ from SIGKILL?
+    concepts: [unix-signals]
+    difficulty: easy
+    priority: medium
+    answer: |
+      SIGTERM requests graceful termination and can be caught to close resources and finish work. SIGKILL cannot be
+      caught and removes the process immediately. Supervisors should allow grace time, then use SIGKILL as a final
+      bounded fallback.
+  - q: Why can Unix signal handling interrupt a system call?
+    concepts: [unix-signals, system-call]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Signals can wake a blocking kernel call or invoke a handler before it resumes. Some calls return EINTR and must
+      be retried; others are automatically restarted by signal flags. Application code should define operation
+      progress and cancellation explicitly.
+  - q: How does sendfile reduce application copies?
+    concepts: [zero-copy, file-descriptor]
+    difficulty: medium
+    priority: medium
+    answer: |
+      `sendfile` transfers bytes from a file descriptor through the kernel to a socket without copying each buffer
+      through application user space. DMA or socket plumbing can further avoid host copies. Kernel and network
+      features determine the real benefit.
+  - q: Why is DMA not enough to describe all zero-copy benefits?
+    concepts: [zero-copy]
+    difficulty: hard
+    priority: low
+    answer: |
+      DMA removes a CPU copy but protocol segmentation, page pinning and socket operation can still cost CPU or memory.
+      Zero-copy requires compatible descriptors and kernel support. It is effective for large transfers, not every
+      small or transformed payload.
+  - q: How does blocking I/O differ from asynchronous I/O?
+    concepts: [blocking-vs-nonblocking-io]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Blocking I/O waits inside a call until it progresses. Asynchronous I/O submits work and later reports
+      completion or readiness. Nonblocking I/O returns immediately but is a polling or readiness model, not complete
+      asynchronous completion.
+  - q: What work remains in user space when a thread blocks on read?
+    concepts: [system-call, process-vs-thread]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The thread stops executing application code and waits in kernel or socket state. Stack and thread metadata
+      remain allocated. Other threads can run, and virtual memory or process resources remain shared. The kernel
+      must still copy data into the user buffer.
+  - q: Why can a thread dump show blocked and waiting states differently?
+    concepts: [process-vs-thread, context-switch]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Blocked means waiting to acquire a monitor or resource. Waiting means awaiting notification or a timed
+      condition. Both reflect scheduler state, but lock owner and stack evidence distinguish the resource cycle.
+  - q: How does TLB state affect virtual-address translation cost?
+    concepts: [virtual-memory, context-switch]
+    difficulty: hard
+    priority: medium
+    answer: |
+      The TLB caches recent virtual-to-physical mappings. A hit avoids page-table walks; a miss or process switch
+      can add memory reads and invalidation work. Page-table locality and CPU affinity influence the miss cost.
+  - q: Which page replacement policy would favor a recently used file page?
+    concepts: [page-cache, paging]
+    difficulty: medium
+    priority: low
+    answer: |
+      An LRU-like policy retains recently used file pages and evicts older entries when memory pressure rises.
+      Active/inactive lists and dirty or access frequencies refine that model. The policy can vary by kernel and
+      workload; it is not an application cache guarantee.
+  - q: How should a process close descriptors after exec?
+    concepts: [file-descriptor, system-call]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Mark descriptors close-on-exec when they must not reach the new program, or explicitly close them after a
+      fork before exec. This prevents accidental inheritance of sockets or secrets. Pipe and socket ownership should
+      also be closed in the unused parent or child endpoint.
+  - q: Why can process isolation still share kernel resources?
+    concepts: [process, ipc]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Processes can share pipes, sockets, shared memory and filesystem state while retaining separate address spaces.
+      Isolation protects memory but not all OS resources or namespace visibility. Resource limits and permissions
+      determine which IPC remains available.
+  - q: How can one process observe another through shared memory?
+    concepts: [ipc, virtual-memory]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Multiple processes map the same physical shared-memory object into separate virtual address ranges. They observe
+      changes made through that mapping, with synchronization for atomicity. The OS still protects access by permissions
+      and namespace configuration.
+  - q: Which system metric proves a process is swapping rather than only paging?
+    concepts: [paging, virtual-memory]
+    difficulty: hard
+    priority: medium

@@ -1,0 +1,761 @@
+fundamentals:
+  [spring-boot, spring-ioc, spring-mvc, spring-data-jpa, spring-transactional, spring-test-slices]
+concepts:
+  spring:
+    description: The Spring Framework provides dependency injection, declarative infrastructure integration and application lifecycle abstractions across Java environments.
+    status: solid
+    priority: high
+  spring-boot:
+    description: Spring Boot adds opinionated dependency, configuration and server setup that can start an application with externalized defaults and embedded infrastructure.
+    status: solid
+    priority: high
+    links:
+      - title: Spring Boot Reference Documentation
+        url: https://docs.spring.io/spring-boot/
+    doc: |
+      Spring Boot is a convention and assembly layer around Spring Framework. It supplies dependency starters,
+      `@EnableAutoConfiguration` behavior, embedded server setup, externalized configuration and Actuator support.
+      A production application should understand the auto-configurations it inherits rather than treating Boot as magic.
+
+      ## Startup layers
+
+      1. Build environment-specific properties and environment variables.
+      2. Import `spring.factories` or `AutoConfiguration.imports` metadata.
+      3. Evaluate `@Conditional` annotations against beans and properties.
+      4. Create infrastructure such as a web server or `DataSource`.
+      5. Run bean lifecycle callbacks and application runners.
+
+      ```java
+      @SpringBootApplication
+      public class InvoicesApplication {
+          public static void main(String[] args) {
+              SpringApplication.run(InvoicesApplication.class, args);
+          }
+      }
+      ```
+
+      `@SpringBootApplication` combines configuration, component scanning and auto-configuration. Component scanning
+      starts from the package of that class, so placing it outside feature packages can create surprising discovery or
+      miss valid components.
+
+      ## Auto-configuration evidence
+
+      Use `AutoConfiguration.imports`, bean definitions and condition reports to understand startup. `spring-boot:
+      run` and the Actuator conditions endpoint expose reasons that configurations matched or backed off.
+
+      | Observation | Meaning |
+      | --- | --- |
+      | Two DataSource beans | Boot backs off its JDBC default |
+      | Server not starting | Web application type or dependency may differ |
+      | Property ignored | Prefix or binding type is wrong |
+      | Bean missing | Component scan or condition did not match |
+      | Config imported too late | Ordering or `@ConfigurationProperties` timing |
+
+      External configuration should use typed `@ConfigurationProperties` classes where validation and IDE discovery
+      matter. Environment variables need relaxed-binding awareness: `MY_SERVICE_TIMEOUT` maps to `my.service.timeout`,
+      while nested and collection syntax still needs exact property design.
+
+      ## Production startup
+
+      - [ ] Actuator exposure is allowlisted.
+      - [ ] Configuration properties fail fast on invalid values.
+      - [ ] Secrets are mounted or injected, not placed in source.
+      - [ ] The health endpoint checks dependencies without creating tight coupling.
+      - [ ] Startup logs show active profiles and condition results.
+
+      Boot supports executable jars and container layers. A container should receive only JDK requirements and secrets;
+      the image should not depend on mutable host state. Health and readiness are distinct: liveness says the process
+      can recover or should restart, while readiness says traffic should be delayed or stopped.
+
+      ## Troubleshooting
+
+      Start by enabling one condition report and comparing bean creation with the expected dependency graph. A startup
+      failure can originate before a bean is registered, during proxy setup, or in an application runner after server
+      creation. Record the first failure rather than only the last exception.
+
+      If configuration works locally but fails in a container, compare environment variables, mounted files, profiles,
+      ports and DNS. Do not solve an infrastructure mismatch only by adding a profile that hardcodes secrets. The
+      application contract should remain visible in code and deployment configuration.
+
+      A Boot upgrade can change dependency versions, server defaults, property binding and auto-configuration modules.
+      Upgrade through a dependency lock or BOM, run test slices, and inspect condition reports. Pinning a framework
+      version is a compatibility decision, not a way to avoid understanding migrations.
+  spring-di:
+    description: Dependency injection supplies collaborators from outside a class, making dependencies explicit and allowing an application to assemble replaceable implementations.
+    status: solid
+    priority: high
+  spring-ioc:
+    description: Spring's Inversion of Control container creates, configures, orders and destroys beans according to metadata and dependency relationships.
+    status: solid
+    priority: high
+    doc: |
+      The IoC container owns object construction and dependency resolution. Beans are registered as definitions, then
+      instantiated with constructor arguments, factory methods or configuration callbacks. The container resolves
+      dependencies by type, qualifier, name and bean condition.
+
+      ## Constructor injection
+
+      ```java
+      @Service
+      public class PaymentService {
+          private final InvoicePort invoices;
+          private final Clock clock;
+
+          public PaymentService(InvoicePort invoices, Clock clock) {
+              this.invoices = invoices;
+              this.clock = clock;
+          }
+      }
+      ```
+
+      Constructor injection makes required dependencies visible and prevents a partially initialized object. Setter
+      injection is for optional dependencies or frameworks that require mutable setup. Field injection hides graph size
+      and is harder to test outside the container.
+
+      ## Resolution
+
+      - One bean of a required type: inject directly.
+      - Multiple candidates: use `@Primary`, `@Qualifier`, or an explicit collection.
+      - Conditional bean: evaluate properties and class presence before registration.
+      - Circular constructor graph: redesign or defer one dependency.
+      - Prototype into singleton: use a provider or instance factory.
+
+      `@Bean` methods belong in `@Configuration` classes. A Spring proxy can alter which bean method instance is
+      returned, while `lite` configuration does not enforce all proxy behaviors. Keep configuration descriptive and
+      avoid runtime service lookup.
+
+      | Concern | Mechanism |
+      | --- | --- |
+      | Required dependency | Constructor parameter |
+      | Candidate choice | Qualifier or primary |
+      | Configuration | `@ConfigurationProperties` |
+      | Multiple implementations | Collection or strategy map |
+      | Lifecycle cleanup | `@PreDestroy` or `DisposableBean` |
+
+      A correct application context should fail startup on ambiguous or missing required beans. Lazy initialization
+      may hide a graph problem until a request, so use refresh or integration tests for production bean boundaries.
+  spring-bean-lifecycle:
+    description: Bean lifecycle spans definition, instantiation, dependency injection, initialization callbacks and destruction in the Spring container.
+    status: learning
+    priority: medium
+  spring-bean-scopes:
+    description: Bean scopes define a dependency's lifetime and visibility, from singleton application state to request, session or custom scoped proxies.
+    status: learning
+    priority: medium
+  spring-auto-configuration:
+    description: Auto-configuration supplies conditional bean definitions from classpath, property and existing-bean state during Spring Boot startup.
+    status: solid
+    priority: high
+  spring-mvc:
+    description: Spring MVC binds HTTP requests through handler mappings and method arguments, executes controllers and serializes explicit view or response results.
+    status: solid
+    priority: high
+    doc: |
+      Spring MVC processes an HTTP request through `DispatcherServlet`, finds a handler, adapts arguments and invokes
+      a controller method. `@RestController` methods commonly return a response object that an `HttpMessageConverter`
+      serializes according to content negotiation.
+
+      ```java
+      @GetMapping("/orders/{id}")
+      ResponseEntity<OrderResponse> get(
+          @PathVariable long id,
+          @RequestHeader("traceparent") String traceparent) {
+          return ResponseEntity.of(orderService.find(id));
+      }
+      ```
+
+      `ResponseEntity` makes status and headers explicit. `Optional` can represent absence, but the controller should
+      return `404` only for the domain resource contract. Malformed input belongs in validation or a `ProblemDetail`
+      response rather than a generic `500`.
+
+      ## Boundaries
+
+      - [ ] Validate request DTOs at the controller boundary.
+      - [ ] Use domain exceptions with a mapped status.
+      - [ ] Propagate correlation IDs and trace context.
+      - [ ] Enforce authentication before service work.
+      - [ ] Set timeout and retry policy outside the controller.
+
+      Filters run around the servlet chain and are suited for request correlation or security. HandlerInterceptors
+      participate in controller dispatch and can perform pre/post handling. MVC exception resolvers map application
+      failures without exposing stack traces or internal values.
+
+      Spring MVC uses servlet threads for blocking I/O. A slow JDBC or HTTP call occupies that worker for the duration
+      of the wait. Virtual threads or reactive WebFlux are separate architectural choices, not automatic fixes for an
+      unbounded downstream dependency.
+
+      HTTP status and response semantics should be consistent: `400` for invalid input, `404` for an absent required
+      resource, `409` for conflicting state, `429` for admission rejection, and `503` only for a temporary service
+      inability. Idempotency keys and retry behavior belong in API design, not hidden controller code.
+  spring-webflux:
+    description: Spring WebFlux uses a nonblocking request stack and reactive publishers to compose I/O while supporting fewer threads for concurrent waiting operations.
+    status: learning
+    priority: medium
+  spring-data-jpa:
+    description: Spring Data JPA generates repository implementations and bridges entity mappings, transactions and persistence operations into Spring applications.
+    status: solid
+    priority: high
+    doc: |
+      Spring Data JPA creates repository implementations from interfaces and derives queries from method names or
+      explicit `@Query` annotations. It also integrates JPA transactions and entity lookup with Spring's application
+      context.
+
+      ```java
+      interface InvoiceRepository extends JpaRepository<Invoice, Long> {
+          Optional<Invoice> findByNumber(String number);
+
+          @Query("select i from Invoice i where i.status = :status")
+          List<Invoice> findOpen(@Param("status") Status status);
+      }
+      ```
+
+      Derived queries are convenient for narrow predicates, but they can hide joins or unsupported name parsing.
+      Explicit JPQL or SQL makes the result and fetch behavior visible. Pagination should return `Page` or `Slice`
+      only after the query's count and ordering semantics are understood.
+
+      ## Repository boundaries
+
+      - [ ] Methods express a domain query, not every entity setter.
+      - [ ] Pagination uses an explicit sort.
+      - [ ] Lazy entities are mapped to DTOs in the transaction.
+      - [ ] Native SQL is isolated and migration-tested.
+      - [ ] Lock and isolation behavior is documented.
+
+      Repository calls without `@Transactional` may run in a transaction if the interface inherits Spring Data's
+      repository proxy behavior. Multi-repository use cases belong in a service transaction that defines the domain
+      invariant. A repository should not send events or call HTTP services.
+
+      Spring Data JPA is an abstraction over JPA; it does not remove SQL, database locking or persistence context
+      behavior. A missing entity by ID and an invalid database state remain domain decisions. Integration tests with
+      the production dialect catch mapping and query behavior that an isolated unit test cannot.
+  hibernate:
+    description: Hibernate implements JPA mapping and persistence context behavior, including entity state, proxies, SQL generation and flush coordination.
+    status: learning
+    priority: medium
+  hibernate-n-plus-one:
+    description: The N+1 problem occurs when loading one aggregate with N lazy children causes one parent query followed by N child queries.
+    status: needs-review
+    priority: high
+  hibernate-persistence-context:
+    description: A persistence context is the first-level entity cache that tracks managed entities and coordinates change detection and flush behavior.
+    status: learning
+    priority: medium
+  spring-transactional:
+    description: '@Transactional applies proxy or aspect-managed transaction boundaries, committing successful work and rolling back selected exceptions.'
+    status: solid
+    priority: high
+    doc: |
+      `@Transactional` starts or joins a transaction according to propagation and isolation settings. The annotation is
+      usually implemented through an AOP proxy or aspect, so self-invocation can bypass interception. The same
+      package of entity state and SQL writes is not automatically atomic for every external side effect.
+
+      ```java
+      @Transactional
+      public void approve(ApprovalCommand command) {
+          Approval approval = approvals.findById(command.id()).orElseThrow();
+          approval.approve(command.operator());
+          events.afterCommit(() -> notifier.send(approval));
+      }
+      ```
+
+      The transaction commits only after the method exits successfully. A checked exception does not roll back by
+      default; configure `rollbackFor` when a recoverable application exception represents an invalid transaction.
+      Publishing an outbox row through the same transaction is safer than sending before commit.
+
+      ## Propagation decisions
+
+      | Propagation | Behavior |
+      | --- | --- |
+      | REQUIRED | Join or create a transaction |
+      | REQUIRES_NEW | Suspend and create an independent transaction |
+      | SUPPORTS | Join if present, otherwise run nontransactionally |
+      | MANDATORY | Require an existing transaction |
+      | NOT_SUPPORTED | Suspend an existing transaction |
+      | NEVER | Reject an existing transaction |
+      | NESTED | Savepoint within an existing transaction |
+
+      Mark the service boundary rather than a repository or public utility. A transaction may hold database connections
+      and locks while code executes, so keep I/O, user callbacks and slow serialization outside it.
+
+      In Spring AOP, the caller invoking `this.otherTransactionalMethod()` bypasses proxy interception. Move the operation
+      to another bean or inject a proxy boundary. Verify rollback behavior with integration tests rather than only unit
+      tests that call method bodies.
+
+      - [ ] Rollback policy covers domain exceptions.
+      - [ ] External messaging uses outbox or transaction boundary.
+      - [ ] Read-only optimization is used only when writes are absent.
+      - [ ] Isolation and lock behavior match the data invariant.
+      - [ ] Self-invocation is checked.
+  spring-transaction-propagation:
+    description: Transaction propagation chooses whether a method joins, suspends or creates a transaction when a caller already has one.
+    status: learning
+    priority: high
+  spring-aop:
+    description: Spring AOP applies cross-cutting concerns through proxies or aspects at configured join points and has limits around self-invocation.
+    status: learning
+    priority: medium
+  spring-security:
+    description: Spring Security coordinates authentication, authorization, session or token handling, and protection filters around application resources.
+    status: learning
+    priority: high
+  spring-actuator:
+    description: Spring Boot Actuator exposes operational health, metrics, configuration and diagnostics endpoints for service management.
+    status: learning
+    priority: medium
+  spring-configuration-properties:
+    description: Configuration properties bind external key-value configuration into validated typed Java objects with IDE and startup support.
+    status: solid
+    priority: medium
+  spring-profiles:
+    description: Spring profiles select bean definitions and property sources for a named environment but should not replace explicit configuration.
+    status: learning
+    priority: low
+  spring-cloud-gateway:
+    description: Spring Cloud Gateway is a reactive reverse proxy that routes and filters requests through dynamic route definitions.
+    status: needs-review
+    priority: medium
+  spring-test-slices:
+    description: Spring test slices start a narrow application context for MVC, JPA or JSON concerns instead of loading every bean.
+    status: learning
+    priority: medium
+    doc: |
+      Test slices select a relevant subset of Spring infrastructure and reduce startup cost. `@WebMvcTest` loads MVC
+      controllers and web components, `@DataJpaTest` configures JPA repositories and a test database, and
+      `@JsonTest` focuses on serialization. The exact slice still depends on the application dependencies.
+
+      ```java
+      @WebMvcTest(InvoiceController.class)
+      class InvoiceControllerTest {
+          @MockBean
+          InvoiceService service;
+
+          @Autowired
+          MockMvc mvc;
+      }
+      ```
+
+      Boot 3.4 and later has replaced or deprecated several test utilities as dependency versions evolve. Use the
+      version-matched annotations and avoid copy-pasting imports across Boot releases.
+
+      ## Scope boundaries
+
+      | Slice | Verifies | Usually mock |
+      | --- | --- | --- |
+      | Web MVC | Routing, validation, serialization | Domain services |
+      | JPA | Mapping, queries, transactions | External HTTP |
+      | JSON | Codec shape | Services |
+      | Spring Boot | Conditions and properties | Expensive dependencies |
+
+      A slice test proves local framework configuration, not an end-to-end database or network contract. Follow it with
+      `@SpringBootTest`, Testcontainers or contract tests where external behavior is essential.
+
+      - [ ] Test class uses one slice.
+      - [ ] Mocks replace only omitted boundaries.
+      - [ ] Security filters match the real application.
+      - [ ] Database version matches production for JPA behavior.
+      - [ ] Full context startup is covered separately.
+
+      Slices can hide a missing bean or configuration import. A green slice does not prove that another controller or
+      repository can coexist in the application context. Run one representative full-context startup in CI to catch
+      bean ambiguity and condition ordering.
+  spring-events:
+    description: Application events decouple Spring bean communication within one application while synchronous publication preserves the caller's transaction timing.
+    status: learning
+    priority: medium
+  spring-kafka:
+    description: Spring for Apache Kafka configures producers and listeners with Kafka template, listener containers, serialization and acknowledgement support.
+    status: learning
+    priority: medium
+  spring-cache:
+    description: The Spring Cache Abstraction adds annotations around cache providers while leaving cache key, eviction and consistency policy to configuration.
+    status: learning
+    priority: medium
+questions:
+  - q: How does Spring constructor injection expose dependency mistakes at startup?
+    concepts: [spring-di, spring-ioc]
+    difficulty: easy
+    priority: high
+    answer: |
+      Constructor parameters make required collaborators visible and give the container one place to resolve the
+      complete bean graph. Missing or ambiguous candidates cause context startup to fail instead of allowing a
+      null field until a request arrives.
+
+      The container reports candidate beans and injection points, so the team can add a qualifier, remove an extra
+      implementation or register the missing dependency. Constructor injection also allows unit tests to supply real
+      doubles without a running Spring context.
+  - q: Why can field injection hide an oversized service dependency graph?
+    concepts: [spring-di]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Field injection places dependencies at declarations without making construction input explicit. A service can
+      quietly accumulate many fields and continue compiling, while unit tests need reflection or Spring setup.
+
+      Constructor injection reveals the dependency count in the signature and encourages smaller collaborators.
+      Field injection is not functionally incorrect, but it weakens compile-time API design and makes circular
+      dependencies easier to discover late.
+  - q: How does @Primary differ from @Qualifier?
+    concepts: [spring-di]
+    difficulty: easy
+    priority: medium
+    answer: |
+      `@Primary` is a default candidate for type injection. If several beans exist and no qualifier is specified,
+      Spring selects the primary bean. `@Qualifier` explicitly names or categorizes the desired bean at the injection
+      point.
+
+      Qualifiers are more precise for domain alternatives such as regional payment gateways. Primary is useful for a
+      stable default but can surprise an application that later adds another implementation. Qualifier and type
+      together describe the intended role better than bean names alone.
+  - q: When should a prototype bean use an ObjectProvider or factory?
+    concepts: [spring-bean-scopes, spring-ioc]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A singleton that needs a prototype must obtain a fresh instance through an injected `ObjectProvider`, an
+      `ObjectFactory`, or an application factory method. Injecting the prototype directly creates a singleton-held
+      prototype and defeats per-use lifecycle.
+
+      The provider keeps lookup at the boundary that needs the new state. It can also resolve optional or dynamic
+      implementations. Avoid a provider for everything; constructor-injecting required collaborators is simpler.
+  - q: How do bean lifecycle callbacks differ from constructors?
+    concepts: [spring-bean-lifecycle]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Constructors establish Java object invariants before Spring injects dependencies. Lifecycle callbacks run after
+      dependency wiring or through container phases, so they can validate the assembled bean or start resources.
+
+      `@PostConstruct` and initialization methods should not perform a long external operation without an explicit
+      startup policy. `@PreDestroy` or `DisposableBean` releases owned resources. Constructor exceptions fail
+      initialization; lifecycle callbacks should also provide an exact cleanup path.
+  - q: Why can component scanning miss a service placed outside the application package?
+    concepts: [spring-boot, spring-ioc]
+    difficulty: easy
+    priority: medium
+    answer: |
+      `@SpringBootApplication` also enables component scanning at the package of the annotated application class.
+      A bean in a sibling or parent package may be outside that base package and will not be discovered.
+
+      Package the application around feature boundaries or set `basePackageClasses` or `scanBasePackages` explicitly.
+      An explicit scan should be narrow and intentional. Relying on a broad parent package can register unrelated
+      demo or test components.
+  - q: How does Boot decide not to create a DataSource auto-configured bean?
+    concepts: [spring-auto-configuration, spring-data-jpa]
+    difficulty: medium
+    priority: high
+    answer: |
+      Boot evaluates JDBC and JPA conditions such as a `DataSource` implementation, existing bean and
+      `spring.datasource` configuration. If a user-defined `DataSource` is present, the auto-configured default backs
+      off so Boot does not replace the application choice.
+
+      The conditions report names matching and unmatched configurations. A missing JDBC driver or a custom
+      `DataSource` can therefore explain why JPA has no repository infrastructure. Compare the report with classpath
+      dependencies rather than adding duplicate beans.
+  - q: What can an actuator conditions report reveal about startup?
+    concepts: [spring-actuator, spring-auto-configuration]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The conditions endpoint reports positive matches, negative conditions and exclusions for auto-configurations.
+      It shows whether a property, class or existing bean prevented a bean from being created.
+
+      Use it to diagnose why a default exists or is absent. In production, expose only controlled diagnostics,
+      because condition reports can reveal dependencies and environment names. They complement logs and startup
+      failure reports rather than replacing source and dependency inspection.
+  - q: Why can a property exist but not bind into a ConfigurationProperties class?
+    concepts: [spring-configuration-properties]
+    difficulty: medium
+    priority: high
+    answer: |
+      Binding requires a matching prefix, property name and Java type. A typo, wrong nesting, missing
+      `@ConfigurationProperties`, or a type conversion failure prevents binding even if the environment contains the
+      key.
+
+      Enable validation and bind collections or durations using recognized formats. Relaxed binding differs between
+      environment names and property files, so test the exact runtime source. Boot's metadata and binding diagnostics
+      identify unknown or invalid values.
+  - q: How should secrets differ from ordinary Spring configuration?
+    concepts: [spring-configuration-properties]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Ordinary configuration may be a public, validated property such as timeout or endpoint name. Secrets should be
+      injected from a secret manager or mounted encrypted source and excluded from source control and condition reports.
+
+      A configuration properties class can hold secret fields, but logging and actuator exposure must still exclude
+      them. Rotation should be supported when possible. Secret access belongs at infrastructure boundaries, not in
+      profiles or example properties.
+  - q: What is the difference between liveness and readiness in a Boot application?
+    concepts: [spring-actuator, spring-boot]
+    difficulty: medium
+    priority: high
+    answer: |
+      Liveness asks whether the process is running in a state that should be restarted or allowed to recover.
+      Readiness asks whether the process can accept traffic now. A database outage can make readiness false without
+      making liveness false.
+
+      Health indicators should distinguish infrastructure degradation from process health. Do not aggregate every
+      dependency into liveness; a slow external service should often remove readiness, keep logs and metrics, and
+      allow retries without restarting the JVM.
+  - q: Why should MVC controllers not begin a database transaction for every request?
+    concepts: [spring-mvc, spring-transactional]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A controller can begin a transaction but the service owns domain consistency and repository operations.
+      Holding a database transaction through argument resolution or response rendering adds connection and lock time
+      to unrelated HTTP work.
+
+      Put `@Transactional` on a service method with one complete use case. It should not wrap network callbacks or
+      response serialization. Read-only transactions can be suitable for a data read, but controller boundaries remain
+      separate from persistence boundaries.
+  - q: How should a JPA lazy-loading exception be separated from an HTTP 500?
+    concepts: [spring-mvc, hibernate-persistence-context]
+    difficulty: medium
+    priority: high
+    answer: |
+      A lazy association loaded after the persistence context closes raises a session or LazyInitializationException.
+      The HTTP layer should prevent that by defining a transactional service result or an explicit fetch method.
+
+      The boundary should return DTO or projection data before the transaction ends. Returning an entity with an
+      unresolved proxy is not sufficient; serialization can trigger lazy queries. Map a genuine data failure to a
+      404 or 503 according to domain meaning, not a generic 500.
+  - q: When is ResponseEntity preferable to returning a DTO directly?
+    concepts: [spring-mvc]
+    difficulty: easy
+    priority: medium
+    answer: |
+      `ResponseEntity` is preferable when status, headers, cache policy or conditional response are part of the
+      controller contract. It makes `202`, `304`, `404`, and `Location` explicit in the code.
+
+      A DTO is useful for a normal success. It can still be wrapped by conventions or exception mapping. The choice
+      should reflect stable API semantics, not whether the method is verbose.
+  - q: How does WebFlux differ from MVC with respect to blocking JDBC calls?
+    concepts: [spring-webflux, spring-mvc]
+    difficulty: medium
+    priority: high
+    answer: |
+      MVC normally executes a blocking request on servlet threads, while WebFlux uses reactive event-loop and
+      scheduled operations. Blocking JDBC on an event-loop can occupy event-loop threads and stop unrelated work.
+
+      WebFlux needs an R2DBC or delegated blocking executor if JDBC is unavoidable. The larger design still needs
+      bounded connection, timeout and retry policies. Reactive code does not make a database faster or remove
+      downstream capacity limits.
+  - q: Why can reactive code become a slower callback chain without backpressure?
+    concepts: [spring-webflux]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Reactive types compose asynchronous stages, but composition alone does not limit subscriptions or downstream
+      work. A producer can emit faster than the consumer processes, while each stage allocates tasks or buffers.
+
+      Backpressure requires demand-aware publishers and bounded downstream clients. It should propagate a slow
+      consumer into queue depth or admission policy rather than converting it into an unbounded buffer.
+  - q: What role does the Hibernate persistence context play during a transaction?
+    concepts: [hibernate-persistence-context, spring-transactional]
+    difficulty: medium
+    priority: high
+    answer: |
+      The persistence context is the first-level entity cache and state tracker for the transaction. It reuses
+      managed entity instances, tracks dirty fields, coordinates flush and resolves identity for a load.
+
+      The context is not a global cache. Entities become detached after session or transaction scope, and lazy
+      associations can require an active context. Transaction boundaries and query plans therefore determine data
+      visibility and stale entity behavior.
+  - q: Why can an entity remain stale after an external database update?
+    concepts: [hibernate-persistence-context]
+    difficulty: medium
+    priority: medium
+    answer: |
+      An entity loaded into a persistence context can remain an object with old field values even if another process
+      changes the database. Hibernate does not continuously poll external updates. A later query may return the
+      managed instance from first-level cache.
+
+      Use a transaction refresh, an explicit new context, or optimistic version checks. External updates need event
+      propagation or cache invalidation if application state must remain coherent. Staleness is a cache consistency
+      policy, not a JPA surprise.
+  - q: How would you fix an N+1 query without using one universal fetch join?
+    concepts: [hibernate-n-plus-one]
+    difficulty: hard
+    priority: high
+    answer: |
+      Use a fetch join or entity graph only for the owner query that needs the association. For a collection across
+      a large page, batch fetching or a separate two-query query can avoid repeated lazy loads.
+
+      A projection with explicit columns is often more efficient when the UI does not need entities. Avoid a single
+      global join that adds every relation to every repository method. Measure SQL count and result size for list,
+      detail and export workloads.
+  - q: Which Spring transaction propagation joins an existing transaction?
+    concepts: [spring-transaction-propagation]
+    difficulty: easy
+    priority: medium
+    answer: |
+      `REQUIRED` joins an existing transaction and creates one if none exists. `SUPPORTS` joins only when present and
+      otherwise executes nontransactionally.
+
+      REQUIRED is the usual default for a use-case method that reads and writes a consistent set of data. MANDATORY
+      rejects call paths that lack an outer transaction, while REQUIRES_NEW suspends and creates a separate scope.
+  - q: Why would REQUIRES_NEW create a separate transaction?
+    concepts: [spring-transaction-propagation]
+    difficulty: medium
+    priority: high
+    answer: |
+      `REQUIRES_NEW` suspends the caller's transaction and begins an independent one. This is useful for audit or
+      operational records that should persist even if the outer use case rolls back.
+
+      It also creates two database transactions and does not protect cross-record invariants. The independent commit
+      can expose partial state. Use it only for a deliberate compensating or audit boundary, not to escape a rollback
+      due to poor exception handling.
+  - q: Why does checked exception rollback differ between default and rollbackFor?
+    concepts: [spring-transactional]
+    difficulty: medium
+    priority: high
+    answer: |
+      Spring rolls back runtime exceptions and `Error` by default. Checked exceptions do not roll back unless
+      `rollbackFor` includes the type or inheritance. This distinction lets a method declare a recoverable checked
+      failure without undoing all work.
+
+      The application must define domain meaning. If a checked exception represents an invalid state, add
+      `rollbackFor`. If it represents a recoverable branch and committed partial work is valid, preserve the default.
+      Tests should verify both transaction and exception behavior.
+  - q: How can a method bypass @Transactional by calling this.method()?
+    concepts: [spring-transactional, spring-aop]
+    difficulty: medium
+    priority: high
+    answer: |
+      A call through `this` stays inside the same bean and bypasses the proxy or aspect that wraps public bean calls.
+      The inner method is invoked directly, so `@Transactional` may never begin or join a transaction.
+
+      Move the inner operation to another Spring bean, expose an injected proxy, or use AspectJ weaving if the
+      architecture requires method-local interception. Integration tests should verify a transaction and rollback,
+      not only call the method in isolation.
+  - q: Why should a transaction not send an external webhook before commit?
+    concepts: [spring-transactional]
+    difficulty: medium
+    priority: high
+    answer: |
+      The transaction can roll back after the webhook is sent, leaving another system with an event that the database
+      never committed. The external call can also block while holding locks or connections.
+
+      Commit or publish an outbox record in the same transaction. A relay sends the outbox after commit and retries
+      delivery. Consumers receive idempotency keys because at-least-once delivery can repeat.
+  - q: How does a transactional outbox improve messaging delivery?
+    concepts: [spring-transactional, spring-events]
+    difficulty: hard
+    priority: high
+    answer: |
+      The outbox stores an event in the same database transaction as the business row. Commit makes both durable
+      atomically. A relay reads unpublished rows and sends them, marking or deleting them after broker confirmation.
+
+      If delivery fails or repeats, the outbox remains available. Consumers must deduplicate by event ID because
+      network acknowledgement can fail after publication. The outbox does not provide exactly-once across the database
+      and broker; it provides reliable eventual publication.
+  - q: Which proxy concern makes AOP self-invocation surprising?
+    concepts: [spring-aop]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Spring AOP usually intercepts calls that enter a proxied bean from outside. A method call through `this` is a
+      direct Java call and does not pass through the proxy, so advice such as security or transactions can be skipped.
+
+      Move the advised operation to another bean or test the caller and method together. AspectJ weaving can cover
+      direct calls, but it changes build and runtime complexity. Advice should not be the only form of domain
+      authorization or invariant enforcement.
+  - q: How should an application secure actuator endpoints?
+    concepts: [spring-actuator, spring-security]
+    difficulty: medium
+    priority: high
+    answer: |
+      Keep health and required liveness endpoints limited to public information. Protect configuration, environment,
+      heap, thread and conditions endpoints with Spring Security and a management network policy.
+
+      Credentials and roles should match the operator boundary, not ordinary application users. Avoid exposing secrets
+      or environment variables in health details. Actuator endpoints are operational APIs and deserve separate
+      authentication, TLS and access logging.
+  - q: What authentication and authorization checks belong in Spring Security?
+    concepts: [spring-security]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Authentication establishes identity and credentials. Authorization decides whether that identity may access a
+      resource or method. Spring Security filters and method annotations can enforce both at the web and service
+      boundaries.
+
+      Authentication results should not grant arbitrary domain actions. Service code should also verify tenant and
+      ownership for sensitive entities. Central policies reduce duplication, but object-level checks remain necessary
+      when a record belongs to a specific account.
+  - q: How should profiles select environment behavior without storing secrets?
+    concepts: [spring-profiles, spring-configuration-properties]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Profiles can select a bean or property set for development, test or production. Keep secrets in environment
+      variables or a secret manager and let profiles control non-secret ports, endpoints and feature behavior.
+
+      Profiles should not become a separate application implementation. A configuration properties class can validate
+      values across profiles. Missing production secret configuration should fail startup, not fall back to a sample
+      credential.
+  - q: How can Gateway filters enforce route-specific authentication?
+    concepts: [spring-cloud-gateway, spring-security]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Gateway routes can apply security filters or route predicates that require an authenticated user and expected
+      scope before forwarding. Filters should validate tokens, normalize identity headers and reject missing or
+      conflicting credentials.
+
+      Backend services must not trust a forwarded identity header alone. The gateway and service need a mutually
+      authenticated channel or signed context. Route policies should remain bounded and observable with trace IDs.
+  - q: Why should a WebMvcTest not prove the full application context works?
+    concepts: [spring-test-slices]
+    difficulty: easy
+    priority: medium
+    answer: |
+      `@WebMvcTest` loads MVC components and mocks omitted services. It verifies routing, validation and serialization
+      but does not prove that JPA, security, Kafka or service beans coexist correctly in a full context.
+
+      Run one representative `@SpringBootTest` or packaged startup test for bean registration and conditions. Add
+      integration or contract tests for external behavior. A slice and full-context test answer different questions.
+  - q: How does @DataJpaTest differ from a real database integration test?
+    concepts: [spring-test-slices, spring-data-jpa]
+    difficulty: medium
+    priority: medium
+    answer: |
+      `@DataJpaTest` loads JPA repositories and a test persistence setup, often an embedded database. It verifies
+      mappings, derived queries and transaction behavior in a narrow context.
+
+      It may not match the production database version or dialect. Testcontainers or a controlled integration database
+      catches vendor SQL, locking, migration and schema behavior. Use both levels and keep the slow test narrowly
+      tied to a real external contract.
+  - q: How would you test a Kafka listener with Spring for Apache Kafka?
+    concepts: [spring-kafka]
+    difficulty: hard
+    priority: high
+  - q: What happens if a Spring cache annotation hides stale domain state?
+    concepts: [spring-cache]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A cache hit returns the prior value without running the method. If the domain changes and eviction or invalidation
+      is not triggered, stale reads persist until expiry or manual removal.
+
+      Use a key that identifies immutable or versioned data, and evict on write at the application or outbox boundary.
+      Cache misses and stampedes also need policies. A cache is not a database consistency mechanism.
+  - q: How should an application event communicate failure to commit?
+    concepts: [spring-events, spring-transactional]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Use `@TransactionalEventListener(phase = AFTER_COMMIT)` for side effects that must occur only after database
+      commit. An event published before commit can be observed and send external work that is later rolled back.
+
+      After-commit delivery is not durable. Record an outbox event if the side effect must survive process restart.
+      A synchronous listener can still block the commit phase, so separate durable publication from slow delivery.
+  - q: Why can auto-configured beans make two classpath versions difficult to diagnose?
+    concepts: [spring-boot, spring-auto-configuration]
+    difficulty: hard
+    priority: medium
+  - q: How would you upgrade Spring Boot without changing runtime behavior accidentally?
+    concepts: [spring-boot, spring-test-slices]
+    difficulty: hard
+    priority: high

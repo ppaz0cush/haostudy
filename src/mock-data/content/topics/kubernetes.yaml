@@ -1,0 +1,531 @@
+fundamentals: [kubernetes, k8s-pod, k8s-deployment, k8s-service, k8s-scheduler, k8s-resource-limits]
+concepts:
+  container:
+    description: Containers isolate process resources with namespaces and control groups while sharing the host kernel and packaged filesystem layers.
+    status: solid
+    priority: high
+  docker-image-layers:
+    description: Container image layers are content-addressed filesystem diffs that caches and reuse while a final writable container layer records runtime changes.
+    status: learning
+    priority: medium
+  kubernetes:
+    description: Kubernetes is a declarative workload control plane that continuously reconciles Pods and infrastructure objects toward observed desired state.
+    status: solid
+    priority: high
+    doc: |
+      Kubernetes separates desired state from current state. Controllers watch API objects, compare state and issue
+      changes until convergence or until a retry or external dependency prevents progress.
+
+      ```yaml
+      apiVersion: apps/v1
+      kind: Deployment
+      spec:
+        replicas: 3
+        selector:
+          matchLabels: {app: payments}
+        template:
+          metadata:
+            labels: {app: payments}
+          spec:
+            containers:
+              - name: app
+                image: payments:1.4.2
+      ```
+
+      The API server stores objects; controllers implement behavior; kubelet runs node-local container lifecycle;
+      the scheduler selects nodes. `kubectl apply` is a client merge, not an immediate guarantee that workloads are
+      healthy.
+
+      ## Control loop
+
+      1. Record desired object.
+      2. Watch observe current state.
+      3. Reconcile differences.
+      4. Retry with backoff.
+      5. Report status and conditions.
+
+      - [ ] Desired state is declarative.
+      - [ ] Status conditions explain failure.
+      - [ ] Reconcile operations are idempotent.
+      - [ ] Workloads have readiness and resource policy.
+      - [ ] Access is least-privilege.
+
+      Kubernetes does not promise an instant or globally atomic deployment. Controllers can observe stale data,
+      conflict with immutable fields or be blocked by capacity and admission. Operators need events, conditions and
+      rollout status.
+  k8s-pod:
+    description: A Pod is Kubernetes' smallest schedulable unit, sharing network namespace and storage for one or more tightly coupled containers.
+    status: solid
+    priority: high
+    doc: |
+      Pods group containers that share network and selected storage. Containers in a Pod share a loopback interface and
+      can communicate by localhost, but process isolation remains. One Pod IP is usually shared across the Pod.
+
+      ```yaml
+      spec:
+        containers:
+          - name: app
+            image: app:1.0
+          - name: sidecar
+            image: proxy:1.0
+      ```
+
+      Pods are disposable. A Deployment replaces Pod IPs and does not preserve local disk. Init containers finish
+      before app containers start, while sidecars share the Pod lifecycle and network.
+
+      - [ ] Containers share one network namespace.
+      - [ ] Ephemeral storage is not durable.
+      - [ ] Readiness and liveness are separate.
+      - [ ] Container ports are declared intentionally.
+      - [ ] Pod identity does not replace Service discovery.
+  k8s-deployment:
+    description: A Deployment manages ReplicaSets and rolling Pod replacement while preserving a stable declarative intent for stateless replicas.
+    status: solid
+    priority: high
+    doc: |
+      A Deployment reconciles Pods through ReplicaSets. Updating the Pod template creates a new ReplicaSet and gradually
+      scales it while the old one drains. It suits stateless workloads that tolerate replacement.
+
+      ```yaml
+      spec:
+        replicas: 3
+        strategy:
+          rollingUpdate:
+            maxUnavailable: 1
+            maxSurge: 1
+      ```
+
+      `maxUnavailable` controls allowed below-replicas availability, and `maxSurge` adds temporary capacity.
+      Readiness gates traffic; `progressDeadlineSeconds` determines stalled rollout detection.
+
+      | State | Meaning |
+      | --- | --- |
+      | Available | Ready replicas meet threshold |
+      | Updated | Template matches new ReplicaSet |
+      | Progressing | Replacement is advancing |
+      | Failed | Rollout exceeded deadline |
+
+      Rollouts are observable through conditions and revision history. A `kubectl rollout status` success means the
+      ReplicaSet reached availability, not that application metrics or external migrations are healthy. Keep old
+      revisions only for rollback evidence and enforce image immutability.
+  k8s-service:
+    description: A Kubernetes Service exposes stable virtual IP and DNS to a selected set of backend Pods through cluster networking and endpoints.
+    status: solid
+    priority: high
+    doc: |
+      A Service selects Pods by labels and provides stable DNS and virtual networking while Endpoints or EndpointSlices
+      track ready backend addresses. Cluster traffic is load-balanced by kube-proxy or an implementation dataplane.
+
+      ```text
+      client -> payments.default.svc -> Service VIP -> Pod endpoints
+      ```
+
+      A ClusterIP is stable relative to Pod churn. A headless Service has no cluster VIP and returns endpoint DNS,
+      useful for StatefulSet peer discovery. ExternalName defines a DNS alias rather than an endpoint proxy.
+
+      - [ ] Selector matches Pod labels.
+      - [ ] Readiness removes bad endpoints.
+      - [ ] Session affinity is intentional.
+      - [ ] Port names and target ports match.
+      - [ ] External traffic policy is reviewed.
+
+      DNS and virtual IP behavior are separate from application-level retries. A ready endpoint can become unhealthy
+      immediately after selection, so clients need bounded timeouts and safe retry policy. EndpointSlices improve
+      distribution for large Services but do not guarantee endpoint ordering.
+  k8s-ingress:
+    description: Ingress exposes HTTP routes from a cluster to Services through an implementation-specific controller and ingress class.
+    status: learning
+    priority: medium
+  k8s-configmap-secret:
+    description: ConfigMaps store non-secret configuration and Secrets store sensitive or opaque data, both injected through environment or mounted volumes.
+    status: learning
+    priority: medium
+  k8s-statefulset:
+    description: A StatefulSet gives selected Pods stable identities and ordered lifecycle while PersistentVolumeClaims retain their storage.
+    status: learning
+    priority: medium
+  k8s-daemonset:
+    description: A DaemonSet places a Pod copy on eligible nodes for node-local agents, logging or networking services.
+    status: learning
+    priority: medium
+  k8s-hpa:
+    description: The Horizontal Pod Autoscaler changes replica count from metrics while respecting minimum, maximum and stabilization policy.
+    status: learning
+    priority: high
+  k8s-probes:
+    description: Liveness, readiness and startup probes separate process restart, traffic admission and delayed initialization at the container level.
+    status: solid
+    priority: high
+    doc: |
+      Startup probes allow slow initialization before liveness or readiness starts. Liveness asks whether the container
+      should restart; readiness asks whether it should receive traffic. A probe should test process-local recovery,
+      not a whole cluster dependency.
+
+      ```yaml
+      startupProbe:
+        httpGet: {path: /health/startup, port: 8080}
+        failureThreshold: 30
+        periodSeconds: 10
+      readinessProbe:
+        httpGet: {path: /health/ready, port: 8080}
+      ```
+
+      A database outage should remove readiness but should not terminate every Pod as liveness. Probe endpoints should
+      be cheap and not acquire locks or perform heavy I/O.
+
+      - [ ] Initial delay is replaced by startup probe.
+      - [ ] Failure threshold is stable.
+      - [ ] Readiness and dependency state are separate.
+      - [ ] HTTP probe can reach the port.
+      - [ ] Probe side effects are bounded.
+  k8s-scheduler:
+    description: The Kubernetes scheduler assigns unscheduled Pods to nodes using predicates, priorities, affinity, topology and available resources.
+    status: learning
+    priority: high
+    doc: |
+      The scheduler filters nodes that cannot meet Pod requirements, then scores eligible nodes. Requests affect
+      scheduling; limits do not reserve capacity by themselves. Affinity, taints, topology and volumes add constraints.
+
+      ## Scheduling stages
+
+      1. Filter by taints, resources and selectors.
+      2. Apply pod and node affinity.
+      3. Score topology and spread.
+      4. Bind the Pod to a node.
+      5. Kubelet starts containers.
+
+      Pending events explain unschedulable reasons such as `Insufficient cpu`, mismatched affinity or volume
+      binding. Scheduler success does not prove an image is pullable or a container is healthy.
+
+      - [ ] Requests match workload usage.
+      - [ ] Node pools have capacity.
+      - [ ] Taints have matching tolerations.
+      - [ ] Topology spread matches failure domains.
+      - [ ] PVC constraints are visible.
+  k8s-control-plane:
+    description: The control plane stores desired objects and runs reconciliation components while worker nodes execute workloads.
+    status: learning
+    priority: medium
+  etcd:
+    description: etcd is a strongly consistent key-value store used by Kubernetes to preserve cluster state and provide watchable object changes.
+    status: learning
+    priority: medium
+  k8s-rolling-update:
+    description: A rolling update replaces old Pods in waves while availability and surge limits decide when old replicas may terminate.
+    status: solid
+    priority: high
+  helm:
+    description: Helm templates and versions Kubernetes manifests as charts, managing release state and upgrades through values and hooks.
+    status: learning
+    priority: medium
+  k8s-operator:
+    description: An operator is a controller that uses custom resources to automate domain-specific deployment and lifecycle reconciliation.
+    status: learning
+    priority: medium
+  k8s-resource-limits:
+    description: Resource requests reserve scheduler capacity, while limits cap container resource use and differ for CPU throttling and memory OOM.
+    status: solid
+    priority: high
+    doc: |
+      Requests determine how much CPU and memory the scheduler accounts for a Pod. Limits constrain container runtime
+      use. CPU is compressible and is throttled; memory is noncompressible and exceeding limits can trigger process
+      termination or container OOM.
+
+      ```yaml
+      resources:
+        requests: {cpu: "250m", memory: "256Mi"}
+        limits: {cpu: "1", memory: "512Mi"}
+      ```
+
+      | Setting | Scheduler | Runtime |
+      | --- | --- | --- |
+      | Request | Reserved capacity | Minor direct effect |
+      | CPU limit | Not by itself | Throttling |
+      | Memory limit | Limits placement accounting | OOM risk |
+
+      Quality-of-service classes depend on request and limit combinations. Burstable Pods can be evicted before
+      Guaranteed Pods under node pressure.
+
+      - [ ] Heap and native memory fit container limit.
+      - [ ] CPU throttle and OOM are monitored.
+      - [ ] Requests reflect steady load.
+      - [ ] Limits leave autoscaling headroom.
+      - [ ] JVM flags use container-aware settings.
+  k8s-persistent-volume:
+    description: PersistentVolumes provide cluster storage backed by provisioners, bound to claims and consumed according to access and reclaim policy.
+    status: learning
+    priority: medium
+questions:
+  - q: Why can a container image run consistently while host kernels still differ?
+    concepts: [container, kubernetes]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Containers package filesystem and libraries but share the host kernel. Kernel ABI, cgroups, seccomp and
+      filesystem capabilities can differ even when an image is identical. Kubernetes workload behavior therefore needs
+      node OS compatibility, not just a portable image.
+  - q: How do copy-on-write image layers affect container startup and disk use?
+    concepts: [docker-image-layers, container]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Shared image layers are reused by containers until runtime writes create a writable layer. Startup can avoid
+      copying unchanged files, while writes allocate storage and remain local to that container. Image pull and local
+      cache eviction still affect startup.
+  - q: Why can Kubernetes reconcile an object repeatedly without application success?
+    concepts: [kubernetes]
+    difficulty: medium
+    priority: high
+    answer: |
+      Reconciliation proves that an object matches a controller state, not that application behavior is correct.
+      Image pull, readiness, dependencies or external resources can remain failed while replicas exist. Events and
+      conditions reveal stalled or health-blocked state.
+  - q: What can an init container do that a regular Pod container cannot?
+    concepts: [k8s-pod]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Init containers run sequentially and must succeed before app containers start. They prepare files, wait for
+      dependencies or migrate data. They are not suitable for a continuously running sidecar and have separate
+      restart and status semantics.
+  - q: How does a sidecar differ from a Pod sharing process namespace?
+    concepts: [k8s-pod, container]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A sidecar shares the Pod network and lifecycle but remains a separate container image and process. Sharing the
+      process namespace allows one container to inspect process IDs of another. It does not create direct memory
+      sharing or remove container security boundaries.
+  - q: Why can Pod IP reuse make a Service endpoint stale?
+    concepts: [k8s-service, k8s-pod]
+    difficulty: medium
+    priority: high
+    answer: |
+      Endpoint controllers remove terminated Pods and add ready replacements, but propagation is asynchronous.
+      A stale kube-proxy or DNS result can briefly retain an old Pod IP. Application retries and readiness should
+      tolerate endpoint churn.
+  - q: How does a ClusterIP differ from a headless Service?
+    concepts: [k8s-service]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A ClusterIP gives the Service a virtual cluster address and load-balances among ready endpoints. A headless
+      Service has no cluster VIP and normally returns Pod endpoint DNS. Stateful peers use headless discovery when
+      direct Pod identity matters.
+  - q: Why can a Deployment roll back a ReplicaSet but not external state?
+    concepts: [k8s-deployment, k8s-rolling-update]
+    difficulty: medium
+    priority: high
+    answer: |
+      Deployment rollback restores Pod template and ReplicaSet state. Database migrations, queues or third-party
+      writes remain outside Kubernetes. Backward compatibility and migration rollback policy must handle external
+      state before a workload version is reversed.
+  - q: What availability behavior does maxUnavailable define?
+    concepts: [k8s-rolling-update]
+    difficulty: medium
+    priority: medium
+    answer: |
+      `maxUnavailable` is the maximum replicas allowed below the desired count during a rollout. It does not guarantee
+      readiness because new Pods can be counted only after a successful probe. Combine it with max surge and PDB for
+      availability.
+  - q: How should readiness prevent traffic from reaching an initializing Pod?
+    concepts: [k8s-probes]
+    difficulty: easy
+    priority: high
+    answer: |
+      A readiness probe reports not ready until initialization completes. The Pod remains running but is removed from
+      Service endpoints. Startup probes may delay liveness and readiness during a separate initialization window.
+  - q: Why can liveness restart a healthy Pod after a transient lock delay?
+    concepts: [k8s-probes]
+    difficulty: medium
+    priority: high
+    answer: |
+      Liveness is a restart signal, not dependency health. A probe that waits on a lock or external service can fail
+      during temporary contention. The restart may hide the symptom or reset state, so liveness should test local
+      process responsiveness.
+  - q: What is the difference between startup and readiness probes?
+    concepts: [k8s-probes]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Startup probe delays liveness and other probes until the app finishes a slow start. Readiness probe controls
+      traffic admission continuously. A container can be ready, then become unready, without restarting.
+  - q: How does the scheduler treat CPU requests differently from limits?
+    concepts: [k8s-scheduler, k8s-resource-limits]
+    difficulty: medium
+    priority: high
+    answer: |
+      CPU requests reserve schedulable capacity on a node and affect placement. CPU limits constrain runtime usage and
+      can throttle the container. A Pod can fit because of requests while a limit later restricts its throughput.
+  - q: Why can a Pod remain Pending despite one idle-looking node?
+    concepts: [k8s-scheduler]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Idle CPU or memory may not satisfy taints, affinity, topology, image architecture or volume constraints.
+      Requests may exceed allocatable resources after existing Pods consume capacity. Scheduler events name the
+      specific filter or bind failure.
+  - q: How do node affinity and pod anti-affinity change placement?
+    concepts: [k8s-scheduler]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Node affinity requires or prefers node labels. Pod anti-affinity avoids placing selected Pods together across
+      domains. Soft preferences can fail, while hard rules can leave Pods Pending without matching topology.
+  - q: Why can HPA scale replicas while latency remains high?
+    concepts: [k8s-hpa]
+    difficulty: hard
+    priority: high
+    answer: |
+      HPA reacts to a metric lag and scales replicas, but bottlenecks can remain in the database, downstream service
+      or CPU saturation. Replica count does not remove queueing or lock contention. Verify metric target and
+      dependency capacity.
+  - q: Which metric lag makes HPA oscillate or scale slowly?
+    concepts: [k8s-hpa]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Horizontal autoscaling uses periodic metrics and stabilization windows, while Pods need startup time. HPA can
+      overshoot if metric sampling and Pod readiness lag. Scale-down delay and cooldown reduce oscillation.
+  - q: How does a StatefulSet preserve identity across rescheduling?
+    concepts: [k8s-statefulset]
+    difficulty: medium
+    priority: medium
+    answer: |
+      StatefulSet assigns stable ordinal names and DNS, with PVCs retained for each Pod identity. A replacement Pod
+      can mount the same claim. Storage, zone and identity do not guarantee data consistency or leader election.
+  - q: When is a DaemonSet preferable to a Deployment?
+    concepts: [k8s-daemonset]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A DaemonSet fits a node-local agent that should run on eligible nodes, such as logging or networking services.
+      A Deployment fits service replicas whose count is independent of nodes. Node taints and selectors control
+      DaemonSet placement.
+  - q: How should Secrets be mounted and rotated?
+    concepts: [k8s-configmap-secret]
+    difficulty: medium
+    priority: high
+    answer: |
+      Mount Secrets through an external secret provider or Kubernetes volume and restrict RBAC. Rotation requires
+      application reload or a process restart; plain volume updates do not guarantee in-memory key replacement.
+      Audit access and avoid environment logs.
+  - q: Why can a ConfigMap update not restart an application?
+    concepts: [k8s-configmap-secret]
+    difficulty: easy
+    priority: medium
+    answer: |
+      ConfigMap updates do not recreate Pods or rebind environment variables. Volume-mounted keys may update, while
+      environment values remain fixed. The application must watch files or be restarted through a rollout.
+  - q: What failure occurs if Ingress exposes no matching TLS Secret?
+    concepts: [k8s-ingress, k8s-configmap-secret]
+    difficulty: medium
+    priority: medium
+    answer: |
+      TLS termination cannot configure the referenced certificate and key, so HTTPS route setup fails or falls back
+      to controller defaults. HTTP routing may remain unchanged. Validate namespace, secret type and controller
+      class.
+  - q: How does an Ingress controller differ from a Service?
+    concepts: [k8s-ingress, k8s-service]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A Service provides stable cluster endpoints and transport routing. An Ingress controller translates HTTP route
+      rules into proxy configuration to Services. It is not a built-in dataplane by itself.
+  - q: Which control-plane component stores Deployment desired state?
+    concepts: [k8s-control-plane, etcd]
+    difficulty: easy
+    priority: medium
+    answer: |
+      The API server validates and persists Deployment objects in etcd. Controllers read or watch that state and
+      create ReplicaSets and Pods. Scheduler and kubelet then act on the resulting objects.
+  - q: Why can etcd latency stop cluster reconciliation?
+    concepts: [etcd, k8s-control-plane]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Controllers and the API server depend on durable writes and watches. Slow etcd, quorum loss or disk latency
+      can delay reads, updates and leases. The cluster can become stale or unavailable even if Pods continue briefly.
+  - q: How do Helm upgrades differ from kubectl apply?
+    concepts: [helm]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Helm adds rendered templates, release history and upgrade hooks to manifest application. `kubectl apply` submits
+      resources directly and relies on the user's last-applied or server-side merge state. Helm rollback uses release
+      state and can remove managed resources.
+  - q: Why can a Helm hook run after resources are not yet ready?
+    concepts: [helm]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A Helm hook is ordered relative to manifest creation, not application readiness. It can complete before Deployments
+      become available or migrations finish. Hooks need explicit health waits or release-time job conditions.
+  - q: What custom resource state should an Operator reconcile?
+    concepts: [k8s-operator]
+    difficulty: medium
+    priority: medium
+    answer: |
+      An Operator watches custom-resource desired state and reconciles dependent resources, status and errors.
+      The controller should be idempotent and handle partial creation, retries and version migrations.
+  - q: How should an Operator handle drift and delete events?
+    concepts: [k8s-operator]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A reconcile loop compares owned resources with desired state and recreates or updates drift. Finalizers run
+      cleanup before an object is deleted. The operator should respect external deletion and avoid orphaned resources.
+  - q: Why can memory limits produce a restart without CPU throttling?
+    concepts: [k8s-resource-limits]
+    difficulty: medium
+    priority: high
+    answer: |
+      Memory is not compressible like CPU. A container exceeding its memory limit can be OOM-killed without significant
+      CPU throttling. Heap growth or native memory should be measured before raising or lowering memory limits.
+  - q: How does a CPU limit differ from a CPU request?
+    concepts: [k8s-resource-limits, k8s-scheduler]
+    difficulty: medium
+    priority: high
+    answer: |
+      A request reserves schedulable CPU and informs placement. A limit caps runnable CPU and causes throttling.
+      A Pod can be schedulable with low requests but unable to sustain workload throughput under a low limit.
+  - q: How does PVC binding differ from Pod scheduling?
+    concepts: [k8s-persistent-volume, k8s-scheduler]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Scheduler placement considers volume constraints and provisioning, but binding occurs through the storage
+      subsystem. A Pod can be assigned while the PVC remains Pending or is blocked by topology. Volume binding
+      informs the final node choice.
+  - q: Why can a volume mount remain Pending after the Pod is assigned?
+    concepts: [k8s-persistent-volume]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Provisioning, attachment or mount can fail after scheduling. Storage class, zone, access mode or secret
+      configuration can block the volume. Pod events and CSI logs identify the failed stage.
+  - q: Which access mode fits a database with one writer?
+    concepts: [k8s-persistent-volume, k8s-statefulset]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A single-writer StatefulSet usually uses a unique RWO or storage-specific class with one attached Pod. Shared
+      read-write-many storage can add coordination and performance cost and is not a database consistency feature.
+  - q: Why can container image size affect rollout time?
+    concepts: [docker-image-layers]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Pulling many uncached or large layers increases node startup and Pod rollout time. Shared layers reduce bytes
+      but each registry and runtime cache differs. Image size should be measured alongside startup and decompression.
+  - q: How does a distroless image improve a container security boundary?
+    concepts: [container]
+    difficulty: medium
+    priority: low
+    answer: |
+      A distroless image removes shells, package tools and libraries not needed at runtime, reducing executable
+      paths and known vulnerable packages. It does not fix application vulnerabilities or host kernel isolation.
+  - q: Why can Kubernetes DNS remain usable while a Service has no ready endpoints?
+    concepts: [k8s-service, k8s-pod]
+    difficulty: medium
+    priority: medium

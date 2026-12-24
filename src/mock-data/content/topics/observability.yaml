@@ -1,0 +1,431 @@
+fundamentals:
+  [observability, structured-logging, metrics, distributed-tracing, slo-sli-sla, percentile-latency]
+concepts:
+  observability:
+    description: Observability connects logs, metrics and traces to explain a system's runtime state and lets operators form evidence-based hypotheses.
+    status: solid
+    priority: high
+    doc: |
+      Observability is the ability to answer new questions from runtime evidence. Logs record events, metrics show
+      trends and traces connect work across boundaries. One telemetry type rarely explains saturation, I/O, lock and
+      downstream failure alone.
+
+      ## Investigation path
+
+      1. Establish scope and service version.
+      2. Compare traffic and error signals.
+      3. Inspect saturation and tail latency.
+      4. Correlate trace or request IDs.
+      5. Use profiles or logs for root evidence.
+
+      | Signal | Question |
+      | --- | --- |
+      | Log | Which event and state occurred? |
+      | Metric | How often or how large? |
+      | Trace | Which dependency added latency? |
+      | Profile | Which code consumed resources? |
+
+      The strongest incident review starts with telemetry that explains user impact, then narrows by service and
+      resource evidence. Every dashboard, log field and trace view should have an owner and a deletion or retention rule.
+  structured-logging:
+    description: Structured logs emit named fields and stable event types, making aggregation, correlation and sensitive-data handling reliable.
+    status: solid
+    priority: high
+    doc: |
+      A structured log encodes event type and fields as JSON or key-value pairs. Named fields allow queries for
+      tenant, status, trace ID and duration without parsing free text.
+
+      ```json
+      {"event":"payment_failed","trace_id":"a1","status":502,"duration_ms":420}
+      ```
+
+      Keep high-cardinality IDs searchable but do not log secrets or full payload bodies. Define field names and
+      units consistently. Log sampling should preserve error and unique request events, not silently drop all context.
+
+      - [ ] Event names are stable.
+      - [ ] IDs and units are documented.
+      - [ ] Sensitive fields are excluded.
+      - [ ] Sampling retains failures.
+      - [ ] PII policy is enforced.
+
+      A human-readable message belongs at the end of the event, not as the only searchable representation.
+      Consistency across services makes cross-system incident queries possible and prevents teams from inventing
+      separate field names for the same meaning.
+  metrics:
+    description: Metrics are time-series measurements that expose counters, gauges and histograms for trend detection and alerting.
+    status: solid
+    priority: high
+    doc: |
+      Metrics aggregate observations into counters, gauges and histograms. A counter is monotonic; a gauge can rise
+      or fall; a histogram retains bucket counts for quantile and rate analysis.
+
+      | Type | Example | Question |
+      | --- | --- | --- |
+      | Counter | requests_total | How fast did work occur? |
+      | Gauge | in_use_connections | What is the current value? |
+      | Histogram | response_seconds | Where is latency distributed? |
+
+      Labels are dimensions. Too many label values become cardinality pressure and increase storage cost. Use stable
+      low-cardinality values such status class and route, not request IDs or user IDs.
+
+      - [ ] Units are in metric names.
+      - [ ] Label cardinality is bounded.
+      - [ ] Counter and gauge semantics are clear.
+      - [ ] Scrape interval matches alert speed.
+      - [ ] Histograms cover tail needs.
+  distributed-tracing:
+    description: Distributed tracing carries context across service boundaries and records spans with timing and outcome relationships.
+    status: learning
+    priority: high
+    doc: |
+      A trace represents one distributed workflow. Spans describe operations and carry parent relationships,
+      timestamps, status and attributes. Trace context propagates a trace ID and sampling decision across HTTP,
+      messaging or RPC boundaries.
+
+      ```text
+      HTTP request span
+        -> database span
+        -> outbound RPC span
+      ```
+
+      Sampling reduces volume but can hide rare failures. Head-based sampling decides at ingress; tail-based sampling
+      keeps traces after observing outcome. Context propagation must survive queue and worker boundaries.
+
+      - [ ] Trace context is propagated.
+      - [ ] Span status uses outcome semantics.
+      - [ ] Sampling protects volume.
+      - [ ] Errors retain exception data safely.
+      - [ ] Service clocks are correlated.
+
+      A trace is not a complete dependency map. Missing spans can hide a queue or network boundary. Link it with
+      metrics and logs using request or trace IDs, and keep resource attribution in the relevant service span.
+  opentelemetry:
+    description: OpenTelemetry standardizes telemetry collection, propagation and export for traces, metrics and logs across runtimes.
+    status: learning
+    priority: high
+  prometheus:
+    description: Prometheus pulls and stores time series, evaluates PromQL and can trigger alert rules from observed metric state.
+    status: learning
+    priority: medium
+  grafana:
+    description: Grafana visualizes, correlates and alerts on telemetry sources without itself being the system's canonical storage.
+    status: learning
+    priority: medium
+  golden-signals:
+    description: The four golden signals are latency, traffic, errors and saturation, a compact set for detecting service degradation.
+    status: solid
+    priority: high
+  slo-sli-sla:
+    description: An SLI measures service behavior, an SLO defines the target, and an SLA is an external contractual commitment with consequences.
+    status: solid
+    priority: high
+    doc: |
+      An SLI is a measured ratio or distribution, such as successful responses divided by valid requests. An SLO
+      sets the target over a window. An SLA adds contractual consequences and often has looser terms.
+
+      ```text
+      SLI: good responses / valid requests
+      SLO: 99.9% good in 30 days
+      SLA: contractual 99.5%, with remedies
+      ```
+
+      Define success before implementation: valid request, measured dependency, latency threshold and exclusion rule.
+      A dashboard is not an SLO unless the objective and measurement are documented.
+
+      - [ ] SLI source is documented.
+      - [ ] Window and burn rate are known.
+      - [ ] Error budget owner is defined.
+      - [ ] Exclusions are narrow.
+      - [ ] SLA does not become the engineering target.
+
+      Alerting on error-budget burn catches rapid and sustained misses sooner than waiting for the monthly objective.
+  error-budget:
+    description: An error budget is the allowed SLO miss remaining in a period and is used to balance reliability work against feature velocity.
+    status: learning
+    priority: medium
+  correlation-id:
+    description: A correlation ID joins logs and events for one request or workflow without exposing an internal trace to every system.
+    status: solid
+    priority: medium
+  alert-fatigue:
+    description: Alert fatigue occurs when frequent or low-value pages train operators to ignore alerts and increases incident response cost.
+    status: learning
+    priority: medium
+  percentile-latency:
+    description: Percentile latency summarizes tail behavior by identifying the response time below which a proportion of requests fall.
+    status: solid
+    priority: high
+    doc: |
+      A percentile is a threshold: p95 means 95% of selected observations fall below that value. Tails expose rare
+      queueing and dependency failures that averages hide. p99 is sensitive to small sample volume and window choice.
+
+      Histograms estimate percentiles from buckets, while summaries precompute values in a process. Aggregating
+      precomputed percentiles across instances can be misleading.
+
+      | Metric | Interpretation |
+      | --- | --- |
+      | Mean | Arithmetic average |
+      | Median | 50th percentile |
+      | p95 | 5% exceed threshold |
+      | p99 | 1% exceed threshold |
+
+      - [ ] Request class is identified.
+      - [ ] Window and sample count are known.
+      - [ ] Buckets cover the SLO.
+      - [ ] Tail is linked to traces.
+      - [ ] Errors are separated or counted.
+  profiling:
+    description: Profiling samples CPU, allocation or lock activity to identify code and ownership behind resource consumption.
+    status: learning
+    priority: medium
+questions:
+  - q: Why can a request with many successful responses still indicate poor observability?
+    concepts: [observability]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Success counts do not explain why a failure occurred or which dependency degraded. Without logs, traces or
+      resource metrics, operators cannot distinguish normal variance from a hidden retry or tail spike.
+  - q: What three telemetry types should explain a distributed failure?
+    concepts: [observability, opentelemetry]
+    difficulty: medium
+    priority: high
+    answer: |
+      Logs explain discrete events and state, metrics show rate and saturation trends, and traces show which service
+      or span added delay. Profiles can supplement resource evidence. Correlation IDs connect these sources.
+  - q: How does structured logging improve search compared with printf text?
+    concepts: [structured-logging]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Named fields allow exact queries by event, status or trace ID instead of parsing arbitrary text. Schema
+      evolution and redaction are easier. Free text remains useful for human detail but should not carry primary facts.
+  - q: Which fields should every application log include for correlation?
+    concepts: [structured-logging, correlation-id]
+    difficulty: medium
+    priority: high
+    answer: |
+      Include timestamp, service, environment, log level, event type, trace or correlation ID and relevant status or
+      latency. IDs should propagate consistently. Avoid payload bodies, secrets and unstable user identifiers.
+  - q: Why should secrets be excluded from structured log fields?
+    concepts: [structured-logging]
+    difficulty: easy
+    priority: high
+    answer: |
+      Logs are widely replicated and often readable to operators who should not see credentials. Redacting at emission
+      prevents copies in storage and downstream tools. Secrets should come from short-lived secret providers.
+  - q: How does a counter differ from a gauge?
+    concepts: [metrics]
+    difficulty: easy
+    priority: high
+    answer: |
+      A counter is cumulative and normally monotonic, such as requests or errors. A gauge is a current value that
+      may rise or fall, such as queue depth. Reset detection matters for counters.
+  - q: Which metric data type supports latency distribution analysis?
+    concepts: [metrics, percentile-latency]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A histogram records observations into buckets and supports estimated quantiles and sums. Native percentiles
+      can use summaries or vendor distributions. Buckets must cover the service SLO.
+  - q: Why can a zero counter value hide missing scrape coverage?
+    concepts: [metrics, prometheus]
+    difficulty: hard
+    priority: medium
+    answer: |
+      A missing scrape and a legitimate zero can produce similar empty or zero views. Scrape targets, `up`, duration
+      and no-data alerts distinguish collection failure. Prometheus missing series should not be treated as success.
+  - q: How does a Prometheus scrape differ from push-based telemetry?
+    concepts: [prometheus]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Prometheus pulls a target endpoint and records observed timestamps. Push systems send telemetry to a collector.
+      Scrape needs reachable targets and discovery; push needs authentication and backpressure from the collector.
+  - q: What does PromQL aggregation lose when it drops labels?
+    concepts: [prometheus]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Aggregation discards label dimensions and may merge tenants, routes or regions. It can hide where a spike
+      occurred and cardinality remains in source series. Store the labels needed for operations.
+  - q: How can Grafana correlate a metric spike with a trace?
+    concepts: [grafana, distributed-tracing]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A dashboard timestamp link queries trace data for the same service and interval, using exemplars or correlation
+      IDs. The link should preserve the metric labels that identify the failing route or instance.
+  - q: Why should dashboards distinguish service health from infrastructure health?
+    concepts: [grafana, golden-signals]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Healthy hosts can serve poor application behavior, and healthy application errors can originate in infrastructure.
+      Separate service latency and errors from CPU, memory and network so operators avoid changing the wrong layer.
+  - q: What is one distributed trace span?
+    concepts: [distributed-tracing]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A span is one named operation within a trace, with start time, duration, parent span and status. It can represent
+      an HTTP server call, database query or queue send.
+  - q: How does trace context propagate across an HTTP call?
+    concepts: [distributed-tracing, opentelemetry]
+    difficulty: medium
+    priority: high
+    answer: |
+      HTTP headers carry trace and parent identifiers plus sampling state. The receiver extracts them and creates a
+      child span. B3 or W3C formats must agree across services.
+  - q: Why can 100% sampling be operationally dangerous?
+    concepts: [distributed-tracing]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Full sampling raises network, storage and exporter load and can create backpressure at peak traffic. Tail
+      sampling or adaptive rates retain useful traces while controlling cost.
+  - q: How does OpenTelemetry separate API, SDK and exporter?
+    concepts: [opentelemetry]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The API defines instrumentation calls, the SDK implements sampling and processors, and exporters send data.
+      Applications depend on APIs while deployment config controls SDK and exporter behavior.
+  - q: Why can logs and traces disagree on one request?
+    concepts: [correlation-id, distributed-tracing]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Sampling, propagation loss or log timestamps can exclude one side of the request. The log may belong to a retry
+      or worker rather than the original span. Validate IDs and service clock before attribution.
+  - q: Which golden signal is violated by 2-second response time on a 100-ms target?
+    concepts: [golden-signals, percentile-latency]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Latency is violated if enough requests exceed the 100-ms target. The relevant percentile and request count
+      determine severity. Traffic, errors and saturation should be inspected together.
+  - q: How should saturation combine CPU and queue depth?
+    concepts: [golden-signals]
+    difficulty: medium
+    priority: medium
+    answer: |
+      CPU saturation identifies compute pressure, while queue depth indicates work waiting for workers or dependencies.
+      Both should map to capacity limits and correlate with latency. Neither is a complete saturation metric alone.
+  - q: What traffic metric should distinguish load from success?
+    concepts: [golden-signals, metrics]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Request rate is traffic; successful response count or ratio is outcome. Track both with status and route labels.
+      Rising traffic may be healthy while success falls due to overload.
+  - q: What is an SLI for availability?
+    concepts: [slo-sli-sla]
+    difficulty: easy
+    priority: high
+    answer: |
+      Availability can be good responses divided by valid requests, excluding explicitly invalid or known non-service
+      traffic. Define success status and measurement window before setting the objective.
+  - q: How can an SLO differ from an SLA?
+    concepts: [slo-sli-sla]
+    difficulty: easy
+    priority: high
+    answer: |
+      An SLO is an internal or product reliability target. An SLA is a contractual commitment with reporting and
+      remedy terms. Engineering usually uses a stricter SLO than the external SLA.
+  - q: Why can 99.9% availability allow 43.8 minutes in one 30-day month?
+    concepts: [slo-sli-sla, error-budget]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A 30-day window has 43,200 minutes. 0.1% of that is 43.2 minutes. The exact 43.8-minute figure for an average
+      month makes the budget concrete; availability calculators also depend on whether a 30.44-day month is used.
+  - q: How should an error budget pause feature releases?
+    concepts: [error-budget]
+    difficulty: medium
+    priority: high
+    answer: |
+      When the budget burn exceeds policy, the team delays optional feature work and restores reliability. The policy
+      should define burn thresholds, owner and exception process; the budget is a decision tool.
+  - q: Which event consumes the error budget?
+    concepts: [error-budget, slo-sli-sla]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Any event counted as bad by the SLI consumes budget. Scheduled downtime, invalid requests and exclusions
+      depend on the objective. The budget measures SLO miss, not every incident notification.
+  - q: Why is a UUID correlation ID not secretless?
+    concepts: [correlation-id]
+    difficulty: medium
+    priority: low
+  - q: How should alert routing differ for page and ticket signals?
+    concepts: [alert-fatigue]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Pages should require actionable human response and require clear owner and runbook. Tickets can collect trends
+      or low-confidence warnings. Routing everything as urgent erodes response quality.
+  - q: Why can more alerts reduce incident response quality?
+    concepts: [alert-fatigue]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Low-signal pages increase context switching and train operators to ignore alerts. Deduplicate, require
+      dependency scope and tune thresholds so each page represents a likely user impact.
+  - q: What can a p99 latency hide in a system with 100 requests?
+    concepts: [percentile-latency]
+    difficulty: medium
+    priority: high
+    answer: |
+      p99 represents roughly the highest or second-highest interval with only 100 observations. It is unstable and
+      may hide one extreme request. Combine sample count, histogram buckets and trace or event analysis.
+  - q: How should p95 latency differ from average latency?
+    concepts: [percentile-latency]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Average is total latency divided by count and can hide a tail. p95 identifies latency below which 95% of
+      observations fall. Both are useful, but p95 better describes tail impact.
+  - q: Why can a histogram with wide buckets mislead tail analysis?
+    concepts: [percentile-latency, metrics]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Wide buckets cannot distinguish values inside the bucket. p99 may be estimated across a broad interval and
+      miss the true SLO crossing. Use dense buckets around the target.
+  - q: How does continuous profiling differ from a request trace?
+    concepts: [profiling, distributed-tracing]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A trace follows request work across services. Continuous profiling samples CPU or allocation over time and
+      identifies code ownership. It adds resource context but does not show a request dependency path.
+  - q: Which profile identifies hot CPU methods in production?
+    concepts: [profiling]
+    difficulty: easy
+    priority: medium
+    answer: |
+      A CPU profile sampled over representative workload reports methods and stacks consuming execution time.
+      Low-overhead continuous profiles preserve workload context, while a short intensive profile can expose a hotspot.
+  - q: Why can a memory profile show allocations not retained?
+    concepts: [profiling]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Allocation profiles measure creation rate, while heap or live-object profiles measure retained objects.
+      Temporary allocation may create GC pressure without a memory leak. Use both to explain heap and pause behavior.
+  - q: How should a profile be sampled to control overhead?
+    concepts: [profiling]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Use a low sampling rate and bounded retention, then increase only for a focused investigation. Profiling
+      should cover representative workload and remove sensitive stack or process data.
+  - q: Which golden signal should correlate with queue saturation?
+    concepts: [golden-signals]
+    difficulty: medium
+    priority: medium
+  - q: How would you determine whether an alert's SLO is actually user-visible?
+    concepts: [slo-sli-sla, alert-fatigue]
+    difficulty: hard
+    priority: high
