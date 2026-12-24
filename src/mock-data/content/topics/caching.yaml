@@ -1,0 +1,512 @@
+fundamentals:
+  - caching
+  - cache-aside
+  - cache-invalidation
+  - cache-stampede
+  - lru-eviction
+  - http-caching
+concepts:
+  caching:
+    description: Caching keeps a temporary copy of data near the caller to reduce latency and repeated work while accepting staleness.
+    status: solid
+    priority: high
+    doc: |
+      ## Cache as derived state
+
+      A cache is a performance optimization, not the source of truth. It stores a copy that can be rebuilt or discarded. The application must still produce correct behavior when that copy is stale, missing, or unavailable.
+
+      ```text
+      request -> cache lookup
+                 hit -> return copy
+                 miss -> source -> fill -> return
+      ```
+
+      A cache changes the read path, so its hit rate, fill cost, expiration, and invalidation behavior belong in design reviews.
+
+      | Property | Question |
+      | --- | --- |
+      | freshness | how old may the value be? |
+      | authority | which system is the source of truth? |
+      | cardinality | how many keys can exist? |
+      | fallback | what happens when cache is down? |
+
+      - [ ] Define the source of truth.
+      - [ ] Set TTL and size limits.
+      - [ ] Protect misses from stampedes.
+      - [ ] Observe hit ratio and fill latency.
+
+      > A cache is correct only when stale data is within the application's allowed freshness window.
+  read-through-cache:
+    description: A read-through cache hides source loading behind the cache API and fills misses before returning the value.
+    status: learning
+    priority: medium
+  write-through-cache:
+    description: Write-through updates the source and cache before acknowledging a write, preserving synchronized cache visibility.
+    status: learning
+    priority: medium
+  write-behind-cache:
+    description: Write-behind acknowledges quickly and later writes the cache's changed data to the source, accepting replay and loss risks.
+    status: learning
+    priority: medium
+  cache-aside:
+    description: Cache-aside loads source data only after a cache miss and leaves the application responsible for invalidation.
+    status: solid
+    priority: high
+    doc: |
+      ## Cache-aside flow
+
+      The application owns the cache read and fill. On a hit it returns the cached value. On a miss it loads the database, writes the value with TTL, and returns it.
+
+      ```python
+      value = cache.get(key)
+      if value is None:
+          value = database.find(order_id)
+          if value is not None:
+              cache.set(key, value, ex=300)
+      return value
+      ```
+
+      Writes are the hard boundary. Delete or update the key after the database commit. Deleting is often safer than writing the cache before the commit because it avoids publishing uncommitted state.
+
+      1. Read from cache.
+      2. On miss, load the source.
+      3. Add TTL and jitter.
+      4. Return the source value.
+      5. Invalidate after a successful write.
+
+      - [ ] Handle cache outage as a source fallback.
+      - [ ] Prevent a popular miss from becoming a stampede.
+      - [ ] Use a stale-while-revalidate policy if allowed.
+      - [ ] Monitor source load separately from hit ratio.
+
+      | Failure | Safe response |
+      | --- | --- |
+      | cache unavailable | load source with timeout |
+      | source unavailable | serve stale only if policy allows |
+      | concurrent write | invalidate after commit |
+      | missing key | short negative TTL or no negative cache |
+  cache-invalidation:
+    description: Cache invalidation removes stale copies after data changes and is a consistency control for derived cache state.
+    status: solid
+    priority: high
+    doc: |
+      ## Invalidating correctly
+
+      Invalidation is best modeled as an event after an authoritative write. A delete is easier to reason about than updating many dependent representations.
+
+      ```text
+      BEGIN database transaction
+      update account
+      COMMIT
+      DELETE account:42
+      ```
+
+      Publishing invalidation before commit can allow a reader to refill old data. Publishing after commit can leave a window where readers still see old data until invalidation completes.
+
+      - [ ] Use a cache generation or version if invalidation may arrive late.
+      - [ ] Set TTL as a recovery bound.
+      - [ ] Retry invalidation with an event or outbox.
+      - [ ] Test ordering across replicas.
+
+      A CDN, browser, service cache, and database cache may need separate invalidation events. One key delete rarely invalidates every representation of a changed entity.
+
+      > Invalidation is a consistency protocol, so the source commit, cache fill, and event delivery order must be explicit.
+  cache-stampede:
+    description: A cache stampede occurs when many callers reload the same expired key and overwhelm the source.
+    status: learning
+    priority: high
+    doc: |
+      ## Controlling stampedes
+
+      A stampede is most severe on a popular key whose TTL expires during peak traffic. A cache failure can turn every miss into source traffic.
+
+      ```text
+      100 requests -> cache miss
+                    -> 100 database reads
+                    -> 100 cache writes
+      ```
+
+      1. Add a random TTL jitter.
+      2. Permit one refresh through locking or a lease.
+      3. Serve stale data while revalidating.
+      4. Limit source concurrency.
+
+      Negative caching can reduce requests for nonexistent keys, but it must use a short TTL so newly created records appear quickly.
+
+      | Mitigation | Cost |
+      | --- | --- |
+      | request coalescing | coordination and complexity |
+      | stale-if-error | bounded stale data |
+      | jitter | slightly less synchronized expiry |
+      | negative TTL | stale absence |
+
+      - [ ] Size the source fallback.
+      - [ ] Prefer fail-open only for allowed stale reads.
+      - [ ] Measure miss concurrency.
+      - [ ] Expire hot keys asynchronously.
+  cache-penetration:
+    description: Cache penetration sends repeated misses for nonexistent keys to the source and can amplify invalid traffic.
+    status: learning
+    priority: medium
+  cache-avalanche:
+    description: Cache avalanche is simultaneous cache expiry or restart that redirects a large population back to the source.
+    status: learning
+    priority: medium
+  lru-eviction:
+    description: LRU eviction chooses recently used state as the cache retention signal and is sensitive to scan and one-pass traffic.
+    status: solid
+    priority: medium
+    doc: |
+      ## Recency-based eviction
+
+      LRU maintains a use order and removes the key that has not been touched for the longest time. It performs well for workloads with a compact, recently active working set.
+
+      ```text
+      recent -> A, B, C
+      touch A -> B, C, A
+      add D with capacity 3 -> evict B
+      ```
+
+      An LRU policy is not a popularity oracle. A large scan can promote many objects once and push out a repeatedly used item.
+
+      | Workload | LRU behavior |
+      | --- | --- |
+      | repeated working set | good retention |
+      | random one-pass reads | churn |
+      | scan followed by hot reads | possible thrashing |
+      | mixed object sizes | larger entries may dominate |
+
+      1. Measure memory and key size.
+      2. Track hit ratio by key class.
+      3. Add scan resistance if needed.
+      4. Consider segmented or LFU policies.
+
+      - [ ] Define cache memory headroom.
+      - [ ] Observe eviction and insertion rates.
+      - [ ] Protect hot keys from full scans.
+      - [ ] Test policy change under production-shaped traffic.
+
+      > LRU improves recency, not frequency or value: a cache of articles needs a policy matched to how articles are reopened.
+  lfu-eviction:
+    description: LFU eviction retains frequently requested values and usually needs a bounded frequency or aging mechanism.
+    status: learning
+    priority: medium
+  cache-hit-ratio:
+    description: Hit ratio indicates lookup success but must be read with miss latency, source cost, and stale-read tolerance.
+    status: learning
+    priority: medium
+  multi-level-cache:
+    description: Multi-level caching combines local speed with shared capacity but requires invalidation and cold-start rules across levels.
+    status: learning
+    priority: medium
+  http-caching:
+    description: HTTP caching stores representations according to cache-control, validation, and shared-versus-private cache rules.
+    status: learning
+    priority: medium
+    doc: |
+      ## HTTP representation caching
+
+      HTTP caches store responses according to `Cache-Control`, `Expires`, validators, and whether the cache is shared or private.
+
+      ```http
+      Cache-Control: public, max-age=60, stale-while-revalidate=30
+      ETag: "post-42-v3"
+      ```
+
+      A browser or CDN can revalidate with `If-None-Match`. A `304` avoids repeating the representation while confirming that the ETag still matches.
+
+      | Directive | Meaning |
+      | --- | --- |
+      | `no-store` | do not retain the response |
+      | `private` | browser cache only |
+      | `s-maxage` | shared cache lifetime |
+      | `must-revalidate` | do not serve stale after expiry |
+
+      Personal data should not become a shared cache entry. Authenticate and vary responses by headers or keys when output differs by principal or locale. Purge entries on authorization or representation changes when caches are shared.
+  memcached:
+    description: Memcached provides a distributed volatile key-value cache with simple objects and no built-in persistence or replication.
+    status: learning
+    priority: low
+questions:
+  - q: Why is cache invalidation harder than cache filling?
+    concepts: [cache-invalidation, cache-aside]
+    difficulty: medium
+    priority: high
+    answer: |
+      Filling occurs at one read path, while invalidation must cover every writer, representation, and cache level affected by a change. Events can arrive late or after a newer fill, so delete or version ordering matters.
+  - q: What is the safest cache write after a database commit?
+    concepts: [cache-aside, cache-invalidation]
+    difficulty: medium
+    priority: high
+    answer: |
+      Delete or invalidate the key after the database transaction commits. A stale cache fill is less dangerous than publishing uncommitted data that the database later rolls back.
+
+      The next read may repopulate, while a distributed invalidation event or short TTL recovers if the delete arrives late.
+  - q: How does write-through differ from write-behind?
+    concepts: [write-through-cache, write-behind-cache]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Write-through updates the source and cache before acknowledging success, keeping both copies coordinated. Write-behind acknowledges the cache mutation and schedules a later source write.
+
+      Write-through adds source latency; write-behind improves writes but can lose an acknowledged update if the queue or cache fails.
+  - q: Why can write-behind lose acknowledged updates?
+    concepts: [write-behind-cache, write-ahead-log]
+    difficulty: hard
+    priority: high
+    answer: |
+      The cache acknowledges the write before the source transaction is durable, so a cache crash or unsent queue can remove the only copy. A write-ahead log or source outbox gives replay protection.
+
+      Write-behind is therefore suitable for expendable state or rebuildable projections, not an authoritative ledger.
+  - q: A hot key expires and 500 misses reach PostgreSQL. Which pattern failed?
+    concepts: [cache-stampede, cache-aside]
+    difficulty: medium
+    priority: high
+    answer: |
+      A cache stampede occurred because many callers observed the same miss and all refreshed PostgreSQL. Jittered TTL, request coalescing, a lock or lease, and stale-while-revalidate can reduce concurrent reloads.
+
+      The source should also have a bounded query budget so cache recovery cannot overload it.
+  - q: How would request coalescing prevent a cache stampede?
+    concepts: [cache-stampede, cache-aside]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Coalescing allows one caller to refresh a key while other callers wait or receive a shared in-flight result. This replaces hundreds of source queries with one fill.
+
+      The waiting request needs a timeout and fallback, and the fill must have an owner-independent lease or lock.
+  - q: Why is a 100 percent cache hit ratio not necessarily a success?
+    concepts: [cache-hit-ratio, caching]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A cache can hit stale or irrelevant entries, while a low miss rate may hide high source cost or cache misses that only occur during expensive events. Hit ratio excludes correctness and latency.
+
+      Compare it with miss latency, source load, freshness, and value of the cached request.
+  - q: How would negative caching help an endpoint for deleted IDs?
+    concepts: [cache-penetration, cache-aside]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Cache the not-found result for a short TTL so repeated deleted or invalid IDs do not query the source. Use a special state and a timestamp rather than storing an application null as an ordinary value.
+
+      A short TTL ensures a later-created record can become visible.
+  - q: Why should negative cache entries expire quickly?
+    concepts: [cache-penetration, cache-invalidation]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A negative entry can become stale when the missing record is created or restored. A brief TTL limits the recovery window while still absorbing repeated probes.
+
+      Invalidation on successful creation is faster but should cover caches in multiple layers.
+  - q: When does adding a local cache increase inconsistency?
+    concepts: [multi-level-cache, cache-invalidation]
+    difficulty: hard
+    priority: high
+    answer: |
+      A local cache increases inconsistency when invalidations arrive late or miss isolated instances. One node may continue serving an old value after another instance has filled a new one.
+
+      Use TTL as a freshness bound and a generation or version check if invalidation propagation is unreliable.
+  - q: Which cache eviction policy suits a small set of frequently replayed objects?
+    concepts: [lfu-eviction, lru-eviction]
+    difficulty: medium
+    priority: medium
+    answer: |
+      LFU is often better when a stable popular set matters more than last-touch recency. It retains objects that are repeatedly used even if a recent scan occurred.
+
+      Verify frequency aging so one old burst does not permanently dominate the cache.
+  - q: Why can an LRU cache thrash after a full-table scan?
+    concepts: [lru-eviction, cache-hit-ratio]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A scan touches many entries once and can displace the small working set of repeatedly requested objects. Recent use becomes too weak a signal for those objects.
+
+      Segment cache clients or use an LFU or scan-resistant policy for the workload.
+  - q: How do max-age and stale-while-revalidate differ?
+    concepts: [http-caching, cache-aside]
+    difficulty: medium
+    priority: medium
+    answer: |
+      `max-age` defines the fully fresh lifetime of an HTTP response. `stale-while-revalidate` allows a stale response to return while a background refresh occurs within a stated window.
+
+      The first is stronger for correctness; the second improves latency when bounded stale data is allowed.
+  - q: What can an ETag validate without sending the full response?
+    concepts: [http-caching, cache-hit-ratio]
+    difficulty: easy
+    priority: medium
+    answer: |
+      An ETag lets the cache ask whether its representation is unchanged. A matching validator produces `304 Not Modified`, avoiding the response body while confirming freshness.
+
+      ETags must change when representation bytes or semantics change.
+  - q: Why must private responses not be cached by a shared CDN?
+    concepts: [http-caching, caching]
+    difficulty: medium
+    priority: high
+    answer: |
+      A shared CDN can serve one user's private representation to another principal. Authentication or role-dependent response bytes must use `private`, vary keys, or edge authorization.
+
+      Cache policy is a security boundary, not only a performance setting.
+  - q: When is Memcached preferable to Redis?
+    concepts: [memcached, redis]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Memcached is a compact choice for simple cached objects when only an in-memory key-value API, multithreaded serving, and TTL eviction are needed. Redis adds structures and durability that may be unnecessary.
+
+      Redis can also replace Memcached, so the operational team should consider existing tooling and failure modes.
+  - q: How would a cache avalanche affect database capacity?
+    concepts: [cache-avalanche, cache-stampede]
+    difficulty: medium
+    priority: high
+    answer: |
+      Simultaneous misses can send a large number of source queries at once. Database connections, CPU, and lock pressure can saturate faster than normal demand.
+
+      Jitter expiry and stagger warming or reload in bounded pools to keep the source stable.
+  - q: What TTL strategy prevents synchronized cache expiration?
+    concepts: [cache-avalanche, cache-stampede]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Add random jitter around a base TTL so entries filled together expire at different times. Large negative or positive jitter should account for expected workload and invalidation needs.
+
+      A perpetual TTL still needs eviction or refresh policy.
+  - q: How do you design a cache fallback for Redis downtime?
+    concepts: [cache-aside, redis]
+    difficulty: hard
+    priority: high
+    answer: |
+      Route reads to the source with a bounded timeout and query concurrency limit, while defining which stale responses are allowed. Do not let cache outage become an uncontrolled database outage.
+
+      Optional local stale serving should be small, authenticated, and restored after Redis health recovers.
+  - q: Why should cached values include a version or generation?
+    concepts: [cache-invalidation, cache-aside]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A version lets a reader reject an older fill when an invalidation or newer write arrives out of order. It also makes cache keys or payload metadata explicit.
+
+      Generation checks are especially useful for distributed invalidation that may duplicate or delay events.
+  - q: What happens if invalidation arrives before the database commit?
+    concepts: [cache-invalidation, write-through-cache]
+    difficulty: hard
+    priority: high
+    answer: |
+      A reader can miss the cache, read the old database state, and fill the cache after the invalidation. The old value can then remain for the TTL even though the write has committed.
+
+      Invalidate only after commit or use a generation guard and stale-fill check.
+  - q: Why is cache fill under a lock dangerous for a deadlock?
+    concepts: [cache-stampede, cache-aside]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Holding a cache or application lock while loading the source can block the same transaction or key refresh needed to release it. Source latency becomes lock latency.
+
+      Use a short lease, bounded wait, and stale or failed fallback rather than holding locks across the network call.
+  - q: How does a stale-while-revalidate policy bound user-visible freshness?
+    concepts: [http-caching, cache-stampede]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The stale window defines how old a response may be after it leaves fully fresh mode. Revalidation updates or removes the copy asynchronously.
+
+      Outside the window the cache must revalidate or reject stale data. The policy is explicit, not universal.
+  - q: Which metric reveals a cache that is serving but not useful?
+    concepts: [cache-hit-ratio, cache-hit-ratio]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Compare source load, bytes, fill latency, and downstream miss cost against hit ratio. A cache can return many hits for irrelevant or stale records without improving user latency.
+
+      Segment by key class and cardinality to find the hot and expensive misses.
+  - q: How would you cache a paginated API with mutable rows?
+    concepts: [cache-aside, http-caching]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Include an immutable page version or cursor in the key and invalidate or version dependent pages after writes. A simple offset page can shift as rows insert or delete.
+
+      Prefer cursor pagination and short TTL for mutable collections; invalidate affected list keys through an event.
+  - q: Why can a CDN cache ignore a database after its source changes?
+    concepts: [http-caching, cache-invalidation]
+    difficulty: medium
+    priority: high
+    answer: |
+      CDN freshness is independent of database commits unless an invalidation or purge reaches the edge. The response remains within `max-age` or stale policy.
+
+      Purge affected URLs or use a versioned URL and purge the old representation.
+  - q: What should a cache size limit protect first?
+    concepts: [lru-eviction, cache-hit-ratio]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The limit should protect memory and residency headroom for hot objects while allowing the allocator and process to function. It should not protect only a single numeric value.
+
+      Eviction policy, object size, fragmentation, and source fallback determine the right threshold.
+  - q: How do write-through and cache-aside differ under database failure?
+    concepts: [write-through-cache, cache-aside]
+    difficulty: medium
+    priority: high
+    answer: |
+      Write-through cannot acknowledge a write unless both source and cache succeed under its chosen contract, while cache-aside may commit the database and then invalidate asynchronously.
+
+      Cache-aside reads can fall back to the source or stale value, while write-through also has to handle cache failure during writes.
+  - q: Why might read-through not solve a stampede alone?
+    concepts: [read-through-cache, cache-stampede]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A read-through cache can centralize source loading but still allow concurrent misses until the first fill completes. Each caller may enter the loader.
+
+      Add locking, request coalescing, stale serving, or TTL jitter to bound reload concurrency.
+  - q: How would you choose between LFU and LRU for a news feed?
+    concepts: [lfu-eviction, lru-eviction]
+    difficulty: medium
+    priority: medium
+    answer: |
+      LFU may retain frequently requested articles even when users browse newer items, while LRU favors the latest working set. News feed locality may shift quickly.
+
+      Segment static articles and personalized feeds, then test hit and latency distributions.
+  - q: What test verifies that cache invalidation survives process restart?
+    concepts: [cache-invalidation, write-behind-cache]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Restart the cache and a reader after a committed write, then verify that the source fill and invalidation event produce the new value rather than a stale persisted entry.
+
+      Test duplicate, delayed, and missed invalidation events with a recovery TTL.
+  - q: Which object is safe to cache without invalidation?
+    concepts: [caching, cache-invalidation]
+    difficulty: easy
+    priority: low
+    answer: |
+      An immutable object whose identifier never changes and whose representation cannot be revised is safe. The cache may retain it for a bounded TTL or indefinitely.
+
+      Mutable entities still need invalidation or versioned keys.
+  - q: How would a cache return stale data only during a source outage?
+    concepts: [cache-aside, cache-invalidation]
+    difficulty: hard
+    priority: high
+    answer: |
+      Record a staleness limit and catch source timeout or health errors before serving stale. The stale copy should be returned only within that window and with a fallback indicator.
+
+      Normal reads should revalidate normally, because stale-if-error is an outage policy rather than permanent cache behavior.
+  - q: Why does a public cache need key or header variation?
+    concepts: [http-caching, multi-level-cache]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A public cache key or variant separates representations that differ by locale, currency, authorization, or another response-varying header. Otherwise one user or region can receive another user's view.
+
+      The cache key should include only stable variants and use private cache rules for highly personal output.
+  - q: What is the recovery bound for a cache with no TTL?
+    concepts: [cache-invalidation, cache-aside]
+    difficulty: medium
+    priority: high
+  - q: How would you monitor cache fill latency separately from cache hits?
+    concepts: [cache-hit-ratio, cache-aside]
+    difficulty: medium
+    priority: medium
+  - q: Which data should never be stored in a shared cache?
+    concepts: [http-caching, memcached]
+    difficulty: easy
+    priority: high
