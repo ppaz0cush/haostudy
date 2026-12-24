@@ -157,3 +157,12 @@
   --radius-md: 6px;
   --radius-lg: 9px;
 }
+
+@theme {
+  --animate-appear: appear 0.2s ease-out 0.25s both;
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+}

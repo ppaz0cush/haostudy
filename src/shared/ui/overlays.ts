@@ -1,0 +1,69 @@
+import type { ReactNode } from 'react';
+import { create } from 'zustand';
+import type { MenuEntry, PopupAnchor } from './menu-types';
+
+interface MenuRequest {
+  anchor: PopupAnchor;
+  entries: readonly MenuEntry[];
+}
+
+interface PopoverRequest {
+  anchor: PopupAnchor;
+  render: (close: () => void) => ReactNode;
+  side?: 'top' | 'bottom' | 'left' | 'right';
+}
+
+interface ConfirmRequest {
+  title: string;
+  description?: string;
+  confirmLabel: string;
+  danger?: boolean;
+  resolve: (confirmed: boolean) => void;
+}
+
+interface OverlayState {
+  menu: (MenuRequest & { key: number }) | null;
+  popover: (PopoverRequest & { key: number }) | null;
+  confirm: ConfirmRequest | null;
+}
+
+/**
+ * One menu, one popover and one confirmation exist for the whole app and are opened on demand.
+ * OverlayHost renders them. This keeps large tables and boards light and opening instant.
+ */
+export const useOverlays = create<OverlayState>()(() => ({
+  menu: null,
+  popover: null,
+  confirm: null,
+}));
+
+let nextKey = 0;
+
+export function openMenu(anchor: PopupAnchor, entries: readonly MenuEntry[]): void {
+  useOverlays.setState({ menu: { anchor, entries, key: ++nextKey }, popover: null });
+}
+
+/** The content should read live data itself (by id), because it stays open while data changes. */
+export function openPopover(
+  anchor: PopupAnchor,
+  render: PopoverRequest['render'],
+  options: Pick<PopoverRequest, 'side'> = {},
+): void {
+  useOverlays.setState({ popover: { anchor, render, ...options, key: ++nextKey }, menu: null });
+}
+
+export const closeOverlays = (): void => useOverlays.setState({ menu: null, popover: null });
+
+export function confirm(request: Omit<ConfirmRequest, 'resolve'>): Promise<boolean> {
+  return new Promise((resolve) => {
+    useOverlays.setState({
+      confirm: {
+        ...request,
+        resolve: (confirmed) => {
+          useOverlays.setState({ confirm: null });
+          resolve(confirmed);
+        },
+      },
+    });
+  });
+}
