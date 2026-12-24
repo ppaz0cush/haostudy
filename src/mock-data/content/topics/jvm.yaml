@@ -1,0 +1,616 @@
+fundamentals: [jvm, jvm-memory-areas, jvm-garbage-collection, jvm-g1, jvm-jit, jvm-gc-tuning]
+concepts:
+  jvm:
+    description: The JVM executes verified bytecode and manages memory, threads, class loading and runtime optimization behind the Java language abstraction.
+    status: solid
+    priority: high
+    links:
+      - title: JVM Specification
+        url: https://docs.oracle.com/javase/specs/jvms/se21/html/
+    doc: |
+      The Java Virtual Machine is not a Java interpreter only. It verifies class data, loads definitions, manages
+      threads and memory, and may compile hot bytecode to native machine code. Application semantics depend on the
+      class-file contract and Java Memory Model, while performance depends on the implementation and host OS.
+
+      ## Execution pipeline
+
+      1. `javac` translates source to stack-oriented bytecode.
+      2. Class loading resolves symbolic names and creates runtime definitions.
+      3. Verification rejects malformed operations and unsafe type transitions.
+      4. An interpreter or JIT executes bytecode and collects profile information.
+      5. GC reclaims unreachable objects and the JIT compiles hot regions.
+
+      ```text
+          source -> bytecode -> verifier -> interpreter/JIT
+                             \-> garbage collector
+      ```
+
+      The JIT and GC are runtime services, not application code. Their interactions explain why startup, warmup,
+      throughput and tail latency differ. A JIT sees the object shapes and call patterns of a running workload; GC
+      sees allocation and liveness patterns.
+
+      | Area | Typical responsibility |
+      | --- | --- |
+      | Heap | Java objects and array storage |
+      | Metaspace | Class metadata and method data |
+      | Thread stacks | Local frames and native call state |
+      | JIT code cache | Compiled machine code |
+      | Native memory | Libraries, buffers and runtime structures |
+
+      - [ ] Record JDK and GC collector versions.
+      - [ ] Separate heap pressure from native-memory pressure.
+      - [ ] Capture JFR or thread samples before changing flags.
+      - [ ] Measure warmup and steady state separately.
+      - [ ] Verify container memory limits match JVM settings.
+
+      Container and OS limits often determine behavior before heap settings do. If a process is killed with only 70%
+      heap use, native memory, thread stacks, GC overhead or code cache may consume the remaining budget. The JVM
+      reports multiple resource pools rather than one "memory" number.
+
+      A diagnostic investigation begins with a symptom: CPU burn, pause, OOM, thread exhaustion or startup delay.
+      Reproduce with realistic load, collect JFR or GC logs, then correlate allocation, live heap, pause, and
+      downstream latency. Changing a flag before identifying the resource is speculation.
+
+      ## Interview reasoning
+
+      A strong JVM answer distinguishes correctness from performance. It names the memory area involved, the
+      collection or compilation mechanism, the evidence used to diagnose it, and the operational rollback. It does
+      not claim that a larger heap always improves latency or that Java objects live only in the heap.
+  jvm-memory-areas:
+    description: JVM memory areas separate heap objects, class metadata, thread stacks and native runtime allocations, so diagnosis must identify the pool that actually grew.
+    status: solid
+    priority: high
+    doc: |
+      Heap, thread stacks, metaspace, compiled code and native buffers are distinct resources. A container OOM can
+      occur while the heap remains below `-Xmx`, because the remaining process budget has been consumed elsewhere.
+      Every field in `jcmd VM.native_memory summary` or a native memory report must be interpreted with the OS limit.
+
+      ## Resource map
+
+      | Area | Contents | Diagnostic |
+      | --- | --- | --- |
+      | Heap | Java objects and arrays | GC logs, heap histogram |
+      | Metaspace | Class metadata | Metaspace and class-loader counts |
+      | Thread stack | Frames and native stack state | Thread dump |
+      | Code cache | JIT native code | JIT and code-cache events |
+      | Direct buffers | NIO native memory | Buffer and native-memory stats |
+
+      Thread pools add stacks and task objects. `-Xss` sets stack reservation or frame capacity by platform and thread
+      type, but virtual threads use JDK-managed stacks and are different from OS platform threads.
+
+      ```bash
+      jcmd <pid> VM.native_memory summary scale=MB
+      jcmd <pid> VM.info
+      jcmd <pid> GC.heap_info
+      ```
+
+      The three commands isolate native process, VM configuration and heap state. A 2 GB heap may not produce a 2 GB
+      RSS process; the JVM reserves memory, libraries map pages, and GC arenas add overhead.
+
+      - [ ] Container memory limit is known.
+      - [ ] Heap and native settings have separate budgets.
+      - [ ] Thread count and stack size are measured.
+      - [ ] Direct-buffer limits are inspected.
+      - [ ] Code cache and metaspace growth are bounded.
+
+      Native memory leak diagnosis should compare process RSS with the native-memory breakdown. A Java heap histogram
+      cannot explain a native mapping. Conversely, heap growth cannot be solved by reducing metaspace or thread count.
+      One resource can trigger GC or OS pressure in another, so collect a timeline.
+  jvm-generations:
+    description: Generational heap design separates young objects from longer-lived regions because most objects die soon and benefit from frequent, focused collection.
+    status: learning
+    priority: medium
+  jvm-garbage-collection:
+    description: Garbage collection identifies reachable Java objects and reclaims unreachable storage while balancing pause time, throughput and heap footprint.
+    status: solid
+    priority: high
+    links:
+      - title: Java HotSpot Garbage Collection
+        url: https://docs.oracle.com/en/java/javase/21/gctuning/
+    doc: |
+      Garbage collection is triggered by allocation and reclamation needs. It starts from GC roots such as thread
+      frames and static fields, follows references, marks reachable objects and reclaims unreachable storage or
+      regions. Reference processing and finalization-related behavior can add work beyond simple reachability.
+
+      ## Collector trade-offs
+
+      | Goal | Example trade-off |
+      | --- | --- |
+      | Throughput | Longer pauses or larger heap |
+      | Low pause | More concurrent work or CPU cost |
+      | Small footprint | Higher collection frequency |
+      | Fast startup | Less warmup and profiling |
+
+      Generational collectors exploit the observation that many objects die young. A young collection is frequent and
+      low-cost; promoted objects enter older regions. A concurrent collector reduces stop-the-world work by tracing
+      with application threads, but application mutation must be coordinated.
+
+      ```bash
+      java -Xlog:gc*,gc+heap=debug:file=gc.log:time,uptime,level,tags \
+           -jar application.jar
+      ```
+
+      GC logs reveal pause count, pause duration, heap before and after collection, and allocation pressure. JDK 21
+      unified logging tags vary by collector, so use JDK-specific `java -Xlog:help` output. A p99 pause reported by
+      GC can differ from request latency because work scheduling and downstream waits also matter.
+
+      ## Diagnostic sequence
+
+      1. Confirm the collector and heap limits.
+      2. Separate allocation growth from live-set growth.
+      3. Find the longest or most frequent pauses.
+      4. Inspect heap histograms or JFR old-object samples.
+      5. Reproduce under realistic object lifetime.
+      6. Change one capacity or collector setting and compare.
+
+      Heap size is not a leak detector. A 4 GB heap can operate correctly with a 3.5 GB live set, but a cache with
+      unbounded keys can grow until the live set consumes it. GC logs plus heap histograms identify the object
+      ownership chain rather than attributing pressure to "JVM overhead".
+
+      ## Tuning caution
+
+      - [ ] Heap limits leave native memory budget.
+      - [ ] Pauses and throughput are measured with the application.
+      - [ ] GC logs cover the whole workload window.
+      - [ ] Allocation pressure is compared with live-set growth.
+      - [ ] A fix is rolled back independently of a flag change.
+
+      A larger heap may reduce collection frequency but increase pause or scan cost. A lower pause target may use
+      more CPU. The right collector depends on latency, throughput and deployment topology. No flag should be chosen
+      solely because another service "uses it".
+  jvm-g1:
+    description: G1 is a region-based, generational collector that targets pause times while balancing mixed collection work and remembered-set updates.
+    status: solid
+    priority: high
+    doc: |
+      G1 divides heap into regions and evacuates selected young and old regions. It maintains remembered sets to find
+      old-to-young references, allowing a collection to process only relevant regions rather than all heap roots.
+
+      ## Collection phases
+
+      1. Young collection moves live young objects.
+      2. Concurrent marking identifies live regions in the old generation.
+      3. Rebuild remembered sets and selected region statistics.
+      4. Mixed collection adds old regions to evacuation.
+      5. Full collection remains a fallback for evacuation or allocation failure.
+
+      ```text
+      pause target -> candidate regions -> evacuation cost -> pause
+      ```
+
+      G1 uses pause and allocation goals to choose collection work. A pause target is not a hard limit; uneven
+      live-object density, remembered-set cost, and OS scheduling can exceed it. Mixed collections reduce old-region
+      pressure but require enough free heap to evacuate selected regions.
+
+      Tuning begins with the JDK-specific logs. Compare pause count and duration, evacuation time, humongous allocation,
+      mixed-collection count, and to-space exhausted events. G1 humongous objects can occupy regions and increase old
+      heap fragmentation even if they are short-lived.
+
+      - [ ] Pause target has a production percentile.
+      - [ ] Heap has room for evacuation.
+      - [ ] Humongous allocation is investigated.
+      - [ ] Mixed GC is completing before old occupancy rises.
+      - [ ] CPU and OS stalls are separated from GC phases.
+
+      G1 is a general-purpose collector, not an automatic low-pause solution. Tuning the pause target below measured
+      platform ability can increase collection frequency and CPU. ZGC is a candidate for very large heaps or stricter
+      pause targets, but it also consumes CPU and has JDK-specific trade-offs.
+  jvm-jit:
+    description: JIT compilation turns profiled hot bytecode into optimized native code and may deoptimize when runtime assumptions change.
+    status: solid
+    priority: high
+    doc: |
+      The JVM interpreter starts execution while profiling call counts, branch paths and object types. The JIT compiles
+      hot methods or loops and emits native code under assumptions observed from the run. If an assumption becomes
+      false, the JVM deoptimizes and resumes in an interpreter or less specialized version.
+
+      ## Typical optimization stages
+
+      1. Interpreter executes cold code and collects profiles.
+      2. C1 may compile startup-heavy code quickly.
+      3. C2 or another tiered compiler emits highly optimized code.
+      4. Guards validate assumptions such as type or branch shape.
+      5. Invalid guards trigger deoptimization and recompilation.
+
+      ```java
+      static long sum(List<Integer> values) {
+          long total = 0;
+          for (Integer value : values) total += value;
+          return total;
+      }
+      ```
+
+      Autounboxing and loop behavior are ordinary bytecode semantics. The JIT can remove or specialize work while
+      preserving observable effects, but a devirtualized call is unsafe if a new implementation can replace the
+      receiver type. Warmup and deoptimization explain benchmark instability.
+
+      | Signal | Interpretation |
+      | --- | --- |
+      | Rising throughput | Hot methods compiled or warmed |
+      | Startup pauses | Compilation and class loading compete |
+      | Deoptimization spikes | Assumptions changing |
+      | Code cache pressure | Compiled native code exceeds budget |
+
+      Escape analysis is related but separate: it can allocate some objects on the stack or scalar replacement in
+      optimized code. It must preserve reference publication and synchronization semantics.
+
+      Microbenchmarks should use JMH or equivalent harnesses with forks and warmup. A `main` method loop may compile
+      differently from server traffic because class loading and branch distributions differ. Use JFR compilation
+      samples or `-XX:+PrintCompilation` only for focused diagnosis.
+
+      - [ ] Warmups match production duration.
+      - [ ] Allocation and CPU are measured together.
+      - [ ] Deoptimization is visible in JFR.
+      - [ ] Tiered compilation is not disabled casually.
+      - [ ] Native code cache limits have a margin.
+
+      JIT optimization improves throughput but uses CPU and memory. Startup tools may choose ahead-of-time compilation
+      or class-data sharing to trade peak optimization for faster startup. Neither is a reason to remove profiling
+      and benchmark evidence.
+  jvm-class-loading:
+    description: Class loading resolves symbolic names into runtime class definitions and must isolate class identity, loaders and package visibility.
+    status: solid
+    priority: medium
+  jvm-bytecode:
+    description: Bytecode is a JVM stack-oriented instruction format that carries typed operations and verification constraints between javac and the runtime.
+    status: learning
+    priority: medium
+  jvm-escape-analysis:
+    description: Escape analysis proves that an object cannot outlive a method or be observed by other threads, allowing scalar replacement or stack allocation.
+    status: needs-review
+    priority: low
+  jvm-metaspace:
+    description: Metaspace stores JVM class metadata outside the Java heap and can grow under repeated or isolated class loading.
+    status: learning
+    priority: medium
+  jvm-memory-leak:
+    description: A Java memory leak retains unreachable-by-application logic objects through long-lived references, preventing GC and eventually exhausting heap.
+    status: solid
+    priority: high
+  jvm-gc-tuning:
+    description: GC tuning adjusts collector and heap settings only after allocation, live set, pause and throughput measurements identify the bottleneck.
+    status: learning
+    priority: high
+    doc: |
+      GC tuning begins with a measurable target. A service may need p99 pause below 100 ms, a throughput threshold,
+      or bounded heap footprint. Without a target and baseline, heap flags have no success criterion.
+
+      ## Baseline workflow
+
+      1. Record JDK, collector, heap and container limits.
+      2. Capture GC logs and JFR under representative load.
+      3. Compare allocation rate with live-set growth.
+      4. Separate pauses, OS scheduling and dependency latency.
+      5. Change one setting and repeat the same workload.
+      6. Preserve rollback and container health evidence.
+
+      ```bash
+      java -Xms4g -Xmx4g -XX:+UseG1GC -Xlog:gc*=info:file=gc.log:time \
+           -jar service.jar
+      ```
+
+      Fixing `-Xms` and `-Xmx` can prevent heap resizing but does not reduce live-object size. It may make container
+      memory use predictable and expose native memory budget. Both values should leave headroom for stacks, code,
+      metaspace and direct buffers.
+
+      | Symptom | Investigate first |
+      | --- | --- |
+      | Frequent young GC | Allocation rate and object lifetime |
+      | Rising old occupancy | Live-set or cache growth |
+      | Full GC | Promotion failure or collection fallback |
+      | Pause exceeds target | Collector and host CPU or OS stalls |
+      | Heap OOM | Reachability, cache eviction and dump evidence |
+
+      Heap dump analysis shows retained objects and GC roots. A live-set object may be legitimately cached. Remove
+      it only after proving it is not owned or bounded by the application. GC is not a substitute for eviction,
+      pagination or connection limits.
+
+      - [ ] Baseline includes throughput and tail latency.
+      - [ ] Heap and native memory have independent limits.
+      - [ ] Logs remain available after restart.
+      - [ ] One flag change is tested at a time.
+      - [ ] Production traffic is compared with the benchmark.
+
+      A tuning flag can improve one percentile and worsen CPU or throughput. Collect the result across enough request
+      volume to cover warmup and steady state. The best implementation is often an allocation or cache fix, because
+      it reduces work for every collector.
+  jvm-flight-recorder:
+    description: Java Flight Recorder continuously records low-overhead runtime events for allocation, GC, locks, I/O and execution analysis.
+    status: solid
+    priority: high
+  jvm-native-image:
+    description: GraalVM native-image builds ahead-of-time native executables with reduced startup and heap characteristics at the cost of dynamic-Java reachability rules.
+    status: needs-review
+    priority: low
+  jvm-reference-types:
+    description: Strong, soft, weak and phantom references define increasingly weaker reachability and are used for caches, metadata and cleanup coordination.
+    status: learning
+    priority: medium
+  jvm-zgc:
+    description: ZGC uses concurrent tracing and relocation with a mostly short pause design, suitable for large heaps when pause targets and CPU budgets are known.
+    status: learning
+    priority: medium
+  jvm-stop-the-world:
+    description: Stop-the-world pauses suspend application threads while GC performs work that cannot safely proceed concurrently and contribute to tail latency.
+    status: solid
+    priority: high
+questions:
+  - q: Why can a heap with 70% utilization still trigger an out-of-memory kill by the container?
+    concepts: [jvm, jvm-memory-areas]
+    difficulty: medium
+    priority: high
+    answer: |
+      The container limit includes the whole JVM process, not only the Java heap. Native mappings, metaspace, thread stacks, JIT code and direct buffers can consume the remaining budget. The process can be killed even while `-Xmx` is not full. Inspect RSS, native memory tracking and container memory; then separate heap and native growth.
+  - q: How does the JVM tell a reachable object from an unreachable object?
+    concepts: [jvm-garbage-collection]
+    difficulty: easy
+    priority: high
+    answer: |
+      GC starts at roots such as thread stacks, static fields and JNI references, then follows Java references.
+      Every object in that graph remains reachable. Other objects can be reclaimed according to strong, weak, soft
+      or phantom reference rules.
+  - q: Why can a larger heap increase stop-the-world pause time?
+    concepts: [jvm-garbage-collection, jvm-stop-the-world]
+    difficulty: medium
+    priority: high
+    answer: |
+      A larger heap may contain more live objects and larger evacuation regions. A stop-the-world phase must finish
+      the required work before application threads resume. Larger heap can reduce collection frequency but make one
+      required pause or scan costlier.
+  - q: Which G1 metrics distinguish young, mixed and full collections?
+    concepts: [jvm-g1, jvm-garbage-collection]
+    difficulty: hard
+    priority: high
+    answer: |
+      GC logs classify pauses as young, mixed or full and report duration, heap before/after and phase detail.
+      Young cycles evacuate Eden and survivors; mixed cycles add selected old regions; full collection is a fallback.
+      Region and evacuation trends separate normal collection from failures.
+  - q: Why would ZGC be selected instead of G1?
+    concepts: [jvm-zgc, jvm-g1]
+    difficulty: medium
+    priority: medium
+    answer: |
+      ZGC is a candidate for very large heaps or strict pause targets because it performs tracing and relocation
+      mostly concurrently. G1 is often a stable general-purpose collector. ZGC selection should compare pause,
+      CPU, footprint and JDK-specific platform support.
+  - q: What is the difference between allocation pressure and live-set growth?
+    concepts: [jvm-garbage-collection, jvm-memory-leak]
+    difficulty: medium
+    priority: high
+    answer: |
+      Allocation pressure is the temporary-object rate that causes collection work. Live-set growth means objects
+      remain reachable after collections. High allocation causes frequent GC; growing live set indicates cache,
+      session or application retention that may be bounded or leaking.
+  - q: How can a full GC be caused by promotion without an obvious heap leak?
+    concepts: [jvm-generations, jvm-garbage-collection]
+    difficulty: hard
+    priority: high
+    answer: |
+      Objects promoted from Eden can fill old regions even if they die later. Insufficient survivor space, cache
+      lifetime or batch allocation can raise promotion pressure. G1 or another collector may trigger mixed or full GC
+      without an application object graph growing permanently.
+  - q: What happens during JIT tiered compilation?
+    concepts: [jvm-jit]
+    difficulty: medium
+    priority: high
+    answer: |
+      The JVM interprets or lightly compiles code while collecting profiles. Hot methods move to more optimized tiers,
+      and the JIT emits guarded native code. Invalid guards trigger deoptimization and recompilation under the
+      new runtime assumption.
+  - q: Why can a benchmark change after JIT warmup?
+    concepts: [jvm-jit]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Early iterations run bytecode and profile execution. Later iterations use compiled native code and may
+      eliminate or specialize work. Benchmarks should warm both code and branch distributions, then report steady
+      state separately from startup.
+  - q: How does deoptimization preserve Java semantics?
+    concepts: [jvm-jit]
+    difficulty: hard
+    priority: medium
+    answer: |
+      The JIT installs guards for assumptions such as receiver type or branch shape. When a guard fails, the JVM
+      reconstructs interpreter-visible state and resumes in a non-speculative frame. This preserves Java semantics
+      while removing the optimized assumption.
+  - q: What can JIT escape analysis eliminate in a local method?
+    concepts: [jvm-escape-analysis]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Escape analysis proves that an object cannot escape a method or be observed concurrently. The JIT may allocate
+      it on a stack frame or replace fields with scalar values. The optimization must preserve publication and
+      synchronization semantics.
+  - q: Why can a method allocation not be visible in heap profiling?
+    concepts: [jvm-escape-analysis, jvm-jit]
+    difficulty: hard
+    priority: low
+    answer: |
+      Optimized code can eliminate or scalar-replace an allocation that escaped no reference. A heap profiler sees
+      executed allocation samples and runtime object lifetime, not every source-level `new`. Warmup and deoptimization
+      change how often analysis can apply.
+  - q: How does class loading differ between application and framework class loaders?
+    concepts: [jvm-class-loading]
+    difficulty: medium
+    priority: medium
+    answer: |
+      The bootstrap loader supplies core Java classes. Application loaders find application and library classpaths,
+      while framework or container loaders add isolation and delegation rules. The same name loaded by different
+      loaders identifies different runtime classes.
+  - q: Why can a redeploy in an application server leak class metadata?
+    concepts: [jvm-class-loading, jvm-metaspace]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Old class loaders must become unreachable. Threads, static caches, JDBC drivers or framework registries can
+      retain them, keeping class metadata and application classes alive in Metaspace. Container redeploy tooling
+      should close those holders and verify loader cleanup.
+  - q: What belongs in Metaspace and what belongs in the heap?
+    concepts: [jvm-metaspace, jvm-memory-areas]
+    difficulty: easy
+    priority: medium
+    answer: |
+      Metaspace stores class metadata, methods and related VM structures outside the Java heap. Object instances,
+      arrays and their fields belong in heap generations. A class-name count may grow in metaspace even if heap
+      object count remains stable.
+  - q: How would you distinguish a native-memory leak from a Java heap leak?
+    concepts: [jvm-memory-areas, jvm-memory-leak]
+    difficulty: hard
+    priority: high
+    answer: |
+      Compare heap usage and histograms with process RSS and native-memory tracking. A heap leak leaves a growing
+      reachable object graph after GC. A native leak grows mappings or native arenas while heap remains stable.
+      Thread stacks, direct buffers and libraries are common native sources.
+  - q: Which heap histograms identify the objects retained after a GC?
+    concepts: [jvm-memory-leak]
+    difficulty: medium
+    priority: medium
+    answer: |
+      A post-GC heap histogram counts live instances by class. Heap dumping and path-to-GC-root analysis identify
+      the retainers. Compare several times to distinguish normal cache size from one object graph growing between
+      collections.
+  - q: Why can a cache increase live set without a GC bug?
+    concepts: [jvm-memory-leak, jvm-generations]
+    difficulty: medium
+    priority: high
+    answer: |
+      Cache entries remain strongly reachable and are therefore live to the GC. A bounded cache with the wrong
+      eviction key or TTL can grow indefinitely in effect. GC reports the symptom; cache policy and object lifetime
+      determine the retention design.
+  - q: How would you use JFR to investigate a latency spike?
+    concepts: [jvm-flight-recorder]
+    difficulty: medium
+    priority: high
+    answer: |
+      Record the spike window with GC, allocation, socket, monitor and thread events enabled at an appropriate
+      sample level. Correlate wall-clock time and request trace IDs. Check whether CPU, GC pauses or lock waits
+      overlap the latency, rather than treating every JVM event as the cause.
+  - q: Why might GC logs show pauses that do not match client p99?
+    concepts: [jvm-flight-recorder, jvm-stop-the-world]
+    difficulty: hard
+    priority: medium
+    answer: |
+      GC pauses apply to JVM threads and may overlap only part of client requests. Queueing, downstream I/O,
+      scheduling loss and retries also add latency. A GC pause may cause backlog that lasts beyond the pause,
+      producing a tail longer than the measured stop time.
+  - q: What should be set before enabling JFR in production?
+    concepts: [jvm-flight-recorder]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Choose a low-overhead profile, recording duration and storage budget. Secure and rotate generated recordings,
+      because they can contain stack samples and application data. Verify JDK support and retain enough event detail
+      for the intended GC, lock or I/O investigation.
+  - q: When is a native image preferable to a standard JVM?
+    concepts: [jvm-native-image]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Native image is useful for workloads needing fast startup, lower warm heap or constrained serverless execution.
+      It requires ahead-of-time reachability and reflection configuration. The standard JVM remains preferable when
+      dynamic loading and JIT peak throughput dominate.
+  - q: Why can native image build-time initialization reject reflection-heavy code?
+    concepts: [jvm-native-image, jvm-class-loading]
+    difficulty: hard
+    priority: low
+    answer: |
+      A native image closes the dynamic type graph at build time. Reflection and proxies must declare reachable types
+      and no longer depend on runtime class discovery. The build reports missing configuration or initializes
+      unsuitable state that would normally appear only at runtime.
+  - q: How does a WeakReference differ from a SoftReference?
+    concepts: [jvm-reference-types]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Weak references do not keep an object alive and can be cleared at the next relevant GC. Soft references are
+      usually retained longer and cleared under memory pressure. Both require `ReferenceQueue` or cache policy
+      handling and are not deterministic storage guarantees.
+  - q: Why can SoftReference caching behave poorly under heap pressure?
+    concepts: [jvm-reference-types, jvm-garbage-collection]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Soft reference clearing depends on collector policy and memory pressure, so cache hit behavior is not
+      predictable. The collector may spend work evaluating references while the application still cannot control
+      expiry. An explicit size and TTL cache is usually easier to operate.
+  - q: What is the purpose of a PhantomReference?
+    concepts: [jvm-reference-types]
+    difficulty: medium
+    priority: low
+    answer: |
+      Phantom references never expose the referent and signal that an object has reached the final reachable state.
+      They support cleanup coordination after GC, such as releasing native resources. `Cleaner` is generally the
+      safer application-level API.
+  - q: How would you design a GC tuning experiment?
+    concepts: [jvm-gc-tuning]
+    difficulty: hard
+    priority: high
+    answer: |
+      Keep JDK, heap, workload, container limits and warmup fixed. Capture GC logs and JFR, record throughput and
+      tail latency, and change one setting. Repeat runs until variance is understood, then evaluate rollback and
+      steady-state behavior before rollout.
+  - q: Why should GC tuning not begin with `-Xmx` alone?
+    concepts: [jvm-gc-tuning, jvm-memory-areas]
+    difficulty: medium
+    priority: high
+    answer: |
+      Heap size alone does not identify live-set, native-memory or allocation pressure. A larger heap may reduce GC
+      frequency but increase container or pause risk. Start with resource and cause evidence, then adjust a setting
+      tied to the measured bottleneck.
+  - q: What JVM evidence proves code is allocated in the young generation?
+    concepts: [jvm-generations, jvm-flight-recorder]
+    difficulty: hard
+    priority: low
+  - q: How does bytecode verification protect a JVM?
+    concepts: [jvm-bytecode, jvm]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Verification checks structural and type rules before bytecode executes. It prevents malformed stack values,
+      illegal casts and operations that can bypass runtime type safety. The JVM may also enforce access and
+      symbolic resolution during class linking.
+  - q: Why can class identity differ for the same class name in two loaders?
+    concepts: [jvm-class-loading]
+    difficulty: hard
+    priority: medium
+    answer: |
+      JVM class identity combines loader and fully qualified name. Two loaders can define separate runtime types,
+      even if bytecode is identical. Casting or sharing them requires a bridge or one visible parent class.
+  - q: What changes when ZGC reaches a 16 TB heap?
+    concepts: [jvm-zgc]
+    difficulty: hard
+    priority: low
+  - q: How do concurrent GC phases reduce stop-the-world time?
+    concepts: [jvm-g1, jvm-stop-the-world]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Concurrent marking and tracing allow application threads to run while GC scans references. The stop-the-world
+      phases are reserved for root changes, remset preparation or finalization. Mutation barriers coordinate object
+      state changes with collector work.
+  - q: Which JIT assumption would make a devirtualized call unsafe?
+    concepts: [jvm-jit]
+    difficulty: hard
+    priority: medium
+    answer: |
+      Devirtualization assumes the receiver has only the observed subtype or call target. A newly loaded subclass or
+      a changed method table would invalidate that guard. The JIT deoptimizes instead of executing the wrong implementation.
+  - q: Why can a JVM process use more memory after heap tuning?
+    concepts: [jvm-memory-areas, jvm-gc-tuning]
+    difficulty: medium
+    priority: high
+    answer: |
+      Heap tuning changes Java heap allocation and GC behavior but not native stacks, libraries or buffers. A larger
+      heap can increase RSS and leave less container budget for native memory. A lower heap can trigger more GC but
+      free resident pages.
+  - q: How should GC logs be retained for recurring incident analysis?
+    concepts: [jvm-gc-tuning, jvm-flight-recorder]
+    difficulty: medium
+    priority: medium
+    answer: |
+      Rotate logs by size or time and keep a JFR or GC window for each deployment. Correlate timestamps with container
+      restarts, JDK version and traffic. Protect retention limits and avoid logging heap contents or application payloads.
+  - q: What evidence separates a GC pause from OS scheduling loss?
+    concepts: [jvm-stop-the-world, jvm-flight-recorder]
+    difficulty: hard
+    priority: medium
