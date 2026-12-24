@@ -73,7 +73,7 @@ export function BoardHeader({
       meta={
         <span className="flex items-center gap-2">
           {!heading && (
-            <span className="flex gap-1 max-lg:hidden">
+            <span className="flex gap-1 @max-5xl:hidden">
               <TopicTags ids={board.topicIds} linked />
             </span>
           )}

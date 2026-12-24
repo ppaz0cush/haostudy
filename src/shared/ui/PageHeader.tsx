@@ -9,14 +9,16 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, meta, actions }: PageHeaderProps) {
   return (
-    <header className="flex h-11 shrink-0 items-center gap-2.5 px-4">
-      {typeof title === 'string' ? (
-        <h1 className="truncate text-lg font-semibold">{title}</h1>
-      ) : (
-        title
-      )}
-      {meta && <span className="truncate text-fg-faint">{meta}</span>}
-      {actions && <div className="ml-auto flex shrink-0 items-center gap-1.5">{actions}</div>}
+    <header className="@container shrink-0">
+      <div className="flex h-11 items-center gap-2.5 px-4">
+        {typeof title === 'string' ? (
+          <h1 className="truncate text-lg font-semibold">{title}</h1>
+        ) : (
+          title
+        )}
+        {meta && <span className="truncate text-fg-faint @max-3xl:hidden">{meta}</span>}
+        {actions && <div className="ml-auto flex shrink-0 items-center gap-1.5">{actions}</div>}
+      </div>
     </header>
   );
 }

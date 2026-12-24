@@ -51,7 +51,7 @@ export function ExplorationHeader({ concept, shown, total, url, onSave }: Explor
           {url.trail.slice(-TRAIL_LENGTH).map((id) => (
             <span
               key={id}
-              className="flex min-w-0 shrink-[3] items-center gap-1 text-fg-faint max-xl:hidden"
+              className="flex min-w-0 shrink-[3] items-center gap-1 text-fg-faint @max-6xl:hidden"
             >
               <button
                 type="button"

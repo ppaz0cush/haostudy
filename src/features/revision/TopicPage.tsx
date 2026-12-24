@@ -70,7 +70,7 @@ function Topic({ topic, tab }: { topic: Topic; tab: TopicTab }) {
             <>
               <ConfidenceBar
                 byConfidence={readiness.byConfidence}
-                className="mr-2 w-36 max-lg:hidden"
+                className="mr-2 w-36 @max-2xl:hidden"
               />
               <Button
                 size="sm"
