@@ -124,10 +124,6 @@ describe('column order', () => {
 
   it('moves past the visible neighbor, skipping hidden columns', () => {
     const layout = { ...DEFAULT_TABLE_LAYOUT, hiddenColumns: ['rank'] };
-    expect(moveColumn(columns as unknown as DataTableColumn<never>[], layout, 'name', 1)).toEqual([
-      'rank',
-      'note',
-      'name',
-    ]);
+    expect(moveColumn(columns, layout, 'name', 1)).toEqual(['rank', 'note', 'name']);
   });
 });

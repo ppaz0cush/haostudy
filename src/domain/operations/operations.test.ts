@@ -1,0 +1,164 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { replaceEntities, useEntities } from '@/data/entity-store';
+import { emptySnapshot } from '@/data/testing';
+import { transact } from '@/data/transactions';
+import {
+  addConceptToBoard,
+  changeRelationshipType,
+  createBoard,
+  createConcept,
+  createQuestion,
+  createRelationship,
+  createRelationshipType,
+  createTopic,
+  deleteBoard,
+  deleteConcepts,
+  deleteQuestions,
+  deleteRelationshipType,
+  deleteTopic,
+  ensureFallbackRelationshipType,
+  FALLBACK_RELATIONSHIP_TYPE_ID,
+  recordReview,
+  removeNodesFromBoard,
+  reverseRelationship,
+  setFundamental,
+  setRelationshipsHidden,
+  updateBoardNodes,
+  type Tx,
+} from '..';
+
+const run = <T>(operation: (tx: Tx) => T): T => transact({ label: 'test' }, operation);
+const state = () => useEntities.getState();
+
+beforeEach(() => {
+  replaceEntities(emptySnapshot().collections);
+  run(ensureFallbackRelationshipType);
+});
+
+/** Redis and Kafka, connected, on two boards, with a question and a topic. */
+const createSample = () =>
+  run((tx) => {
+    const topic = createTopic(tx, { name: 'Messaging' });
+    const redis = createConcept(tx, { title: 'Redis', topicIds: [topic.id] });
+    const kafka = createConcept(tx, { title: 'Kafka', topicIds: [topic.id] });
+    const relationship = createRelationship(tx, { sourceId: redis.id, targetId: kafka.id })!;
+    const boards = [createBoard(tx, { name: 'One' }), createBoard(tx, { name: 'Two' })] as const;
+    const nodes = boards.map((board, index) =>
+      addConceptToBoard(tx, board.id, redis.id, { x: index * 100, y: 0 }),
+    );
+    const question = createQuestion(tx, { title: 'Why?', conceptIds: [redis.id, kafka.id] });
+    setFundamental(tx, topic.id, redis.id, true);
+    return { topic, redis, kafka, relationship, boards, nodes, question };
+  });
+
+describe('shared concepts', () => {
+  it('appear on several boards with independent positions', () => {
+    const { nodes, boards } = createSample();
+    run((tx) => updateBoardNodes(tx, boards[0].id, [{ id: nodes[0]!.id, x: 500 }]));
+    expect(state().boardNodes.get(nodes[0]!.id)?.x).toBe(500);
+    expect(state().boardNodes.get(nodes[1]!.id)?.x).toBe(100);
+  });
+
+  it('get only one node per board', () => {
+    const { boards, redis, nodes } = createSample();
+    const again = run((tx) => addConceptToBoard(tx, boards[0].id, redis.id, { x: 9, y: 9 }));
+    expect(again?.id).toBe(nodes[0]!.id);
+    expect(state().boardNodes.size).toBe(2);
+  });
+
+  it('survive removal from a board and deletion of a board', () => {
+    const { boards, redis, nodes, relationship } = createSample();
+    run((tx) => removeNodesFromBoard(tx, boards[0].id, [nodes[0]!.id]));
+    run((tx) => deleteBoard(tx, boards[1].id));
+    expect(state().boardNodes.size).toBe(0);
+    expect(state().concepts.has(redis.id)).toBe(true);
+    expect(state().relationships.has(relationship.id)).toBe(true);
+  });
+
+  it('take their nodes and connections with them when deleted, but no questions or topics', () => {
+    const { redis, kafka, question, topic, boards, relationship } = createSample();
+    run((tx) => setRelationshipsHidden(tx, boards[0].id, [relationship.id], true));
+    run((tx) => deleteConcepts(tx, [redis.id]));
+    expect(state().boardNodes.size).toBe(0);
+    expect(state().relationships.size).toBe(0);
+    expect(state().boards.get(boards[0].id)?.hiddenRelationshipIds).toEqual([]);
+    expect(state().questions.get(question.id)?.conceptIds).toEqual([kafka.id]);
+    expect(state().topics.get(topic.id)?.fundamentalConceptIds).toEqual([]);
+  });
+
+  it('cannot be placed on a board that does not exist', () => {
+    const { redis } = createSample();
+    expect(run((tx) => addConceptToBoard(tx, 'brd_gone', redis.id, { x: 0, y: 0 }))).toBeNull();
+  });
+
+  it('are not moved through another board', () => {
+    const { boards, nodes } = createSample();
+    run((tx) => updateBoardNodes(tx, boards[1].id, [{ id: nodes[0]!.id, x: 999 }]));
+    expect(state().boardNodes.get(nodes[0]!.id)?.x).toBe(0);
+  });
+});
+
+describe('relationships', () => {
+  it('reject self references and return the existing duplicate', () => {
+    const { redis, kafka, relationship } = createSample();
+    expect(
+      run((tx) => createRelationship(tx, { sourceId: redis.id, targetId: redis.id })),
+    ).toBeNull();
+    // The generic type is undirected, so the opposite order is the same connection.
+    const opposite = run((tx) =>
+      createRelationship(tx, { sourceId: kafka.id, targetId: redis.id }),
+    );
+    expect(opposite?.id).toBe(relationship.id);
+  });
+
+  it('merge when reversing or retyping makes them identical to another one', () => {
+    const { redis, kafka } = createSample();
+    const uses = run((tx) => createRelationshipType(tx, { name: 'uses' }));
+    const [there, back] = run((tx) => [
+      createRelationship(tx, { sourceId: redis.id, targetId: kafka.id, typeId: uses.id })!,
+      createRelationship(tx, { sourceId: kafka.id, targetId: redis.id, typeId: uses.id })!,
+    ]);
+    run((tx) => reverseRelationship(tx, back.id));
+    expect(state().relationships.has(back.id)).toBe(false);
+    run((tx) => changeRelationshipType(tx, there.id, FALLBACK_RELATIONSHIP_TYPE_ID));
+    expect(state().relationships.size).toBe(1);
+  });
+
+  it('fall back to the generic type when their type is deleted', () => {
+    const { redis } = createSample();
+    const [type, relationship] = run((tx) => {
+      const created = createRelationshipType(tx, { name: 'uses' });
+      const other = createConcept(tx, { title: 'Lua' });
+      return [
+        created,
+        createRelationship(tx, { sourceId: redis.id, targetId: other.id, typeId: created.id })!,
+      ] as const;
+    });
+    run((tx) => deleteRelationshipType(tx, type.id));
+    run((tx) => deleteRelationshipType(tx, FALLBACK_RELATIONSHIP_TYPE_ID));
+    expect(state().relationships.get(relationship.id)?.typeId).toBe(FALLBACK_RELATIONSHIP_TYPE_ID);
+    expect(state().relationshipTypes.size).toBe(1);
+  });
+});
+
+describe('questions and topics', () => {
+  it('records reviews as history without counting them as an edit', () => {
+    const { question } = createSample();
+    run((tx) => recordReview(tx, question.id, 2));
+    run((tx) => recordReview(tx, question.id, 4));
+    const updated = state().questions.get(question.id)!;
+    expect(updated).toMatchObject({ confidence: 4, reviewCount: 2, updatedAt: question.updatedAt });
+    expect([...state().questionReviews.values()].map((r) => r.previousConfidence)).toEqual([
+      null,
+      2,
+    ]);
+    run((tx) => deleteQuestions(tx, [question.id]));
+    expect(state().questionReviews.size).toBe(0);
+  });
+
+  it('deleting a topic keeps what was filed under it', () => {
+    const { topic, redis } = createSample();
+    run((tx) => deleteTopic(tx, topic.id));
+    expect(state().concepts.get(redis.id)?.topicIds).toEqual([]);
+  });
+});

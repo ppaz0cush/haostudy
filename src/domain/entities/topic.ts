@@ -7,6 +7,6 @@ export interface Topic extends Timestamps {
   description: string;
   color: ColorName;
   /** Curated reading order for quickly revising the basics of this topic. */
-  fundamentalConceptIds: Id[];
+  fundamentalConceptIds: readonly Id[];
   order: number;
 }

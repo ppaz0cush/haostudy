@@ -1,0 +1,108 @@
+import { ensureFallbackRelationshipType, type Id } from '@/domain';
+import { receiveDocument } from './documents';
+import { createRecordingTx, replaceEntities, useEntities } from './entity-store';
+import type {
+  DataGateway,
+  StorageChange,
+  WorkspaceCollections,
+  WorkspaceSnapshot,
+} from './gateway/types';
+import { mergeWithStored } from './merge';
+import { connectGateway, getGateway, journal, persistence } from './persistence';
+import { announceReplacement, startTabSync } from './tab-sync';
+import { clearHistory } from './transactions';
+
+interface StartOptions {
+  gateway: DataGateway;
+  /** Provides the content of a workspace that is used for the first time. */
+  createInitialWorkspace: () => Promise<WorkspaceSnapshot>;
+}
+
+/** Loads everything the app needs before its first screen. */
+export async function startWorkspace({
+  gateway,
+  createInitialWorkspace,
+}: StartOptions): Promise<void> {
+  connectGateway(gateway);
+  let collections = await gateway.loadWorkspace();
+  if (!collections) {
+    const initial = await createInitialWorkspace();
+    await gateway.replaceAll(initial);
+    collections = initial.collections;
+  }
+  showWorkspace(collections);
+  await recoverUnsavedChanges();
+  startTabSync(() => void persistence.discard().then(reload));
+  secureChangesWhenLeaving();
+}
+
+function showWorkspace(collections: WorkspaceCollections): void {
+  clearHistory();
+  replaceEntities(collections);
+  const tx = createRecordingTx();
+  ensureFallbackRelationshipType(tx);
+  const changes = tx.changes();
+  if (changes.length === 0) return;
+  replaceEntities({
+    ...collections,
+    relationshipTypes: tx.list('relationshipTypes'),
+  });
+  persistence.enqueue(
+    changes.map(
+      ({ collection, id, after }) => ({ table: collection, id, value: after }) as StorageChange,
+    ),
+  );
+}
+
+/** Brings back changes that an earlier session could not save, merged with what is stored now. */
+async function recoverUnsavedChanges(): Promise<void> {
+  const leftovers = journal.readAll();
+  if (leftovers.length === 0) return;
+  for (const change of leftovers) {
+    const stored =
+      change.table === 'documents'
+        ? await getGateway().getDocument(change.id)
+        : change.table === 'attachments'
+          ? undefined
+          : useEntities.getState()[change.table].get(change.id);
+    const merged = mergeWithStored(change, stored);
+    if (!merged) continue;
+    persistence.enqueue([{ ...change, value: merged.value, base: stored } as typeof change]);
+    if (change.table === 'documents') {
+      receiveDocument(change.id, merged.value as never);
+    } else if (change.table !== 'attachments') {
+      const entities = new Map<Id, unknown>(useEntities.getState()[change.table]);
+      if (merged.value) entities.set(change.id, merged.value);
+      else entities.delete(change.id);
+      useEntities.setState({ [change.table]: entities });
+    }
+  }
+  persistence.secure();
+  journal.forgetOthers();
+}
+
+function secureChangesWhenLeaving(): void {
+  const secure = () => {
+    if (persistence.useStatus.getState().unsaved === 0) return;
+    persistence.secure();
+    void persistence.flush();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') secure();
+  });
+  window.addEventListener('pagehide', secure);
+  window.addEventListener('beforeunload', (event) => {
+    // Ask only when leaving would really lose something, e.g. an image that cannot be journaled.
+    if (!persistence.secure()) event.preventDefault();
+  });
+}
+
+/** Replaces all data (restore, reset, start empty) and restarts this and all other tabs. */
+export async function replaceWorkspace(snapshot: WorkspaceSnapshot): Promise<void> {
+  await persistence.discard();
+  await getGateway().replaceAll(snapshot);
+  announceReplacement();
+  reload();
+}
+
+const reload = () => window.location.reload();

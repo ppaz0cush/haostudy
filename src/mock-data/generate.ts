@@ -1,0 +1,303 @@
+import {
+  attachmentUrl,
+  documentToPlainText,
+  EMPTY_CONCEPT_FILTER,
+  EMPTY_QUESTION_FILTER,
+  markdownToBlocks,
+  type Attachment,
+  type Collections,
+  type Concept,
+  type Confidence,
+  type Id,
+  type Question,
+  type QuestionReview,
+  type RichDocument,
+  type SavedView,
+  type TableLayout,
+} from '@/domain';
+import { layoutBoard } from './board-layout';
+import { parseRelations } from './content-types';
+import {
+  boardContents,
+  catalog,
+  imageContents,
+  relationContents,
+  topicContents,
+} from './load-content';
+import { createRandom, type Random } from './random';
+
+export interface MockWorkspace {
+  collections: { [K in keyof Collections]: Collections[K][] };
+  documents: RichDocument[];
+  attachments: Attachment[];
+}
+
+const DAY = 86_400_000;
+
+const topicId = (key: string): Id => `top_${key}`;
+const conceptId = (key: string): Id => `cpt_${key}`;
+
+/**
+ * Builds the demo workspace from the files in content/. Ids derive from content keys, so links
+ * and tests stay valid; only dates depend on `now`.
+ */
+export function generateMockWorkspace(now: number = Date.now(), seed = 20): MockWorkspace {
+  const random = createRandom(seed);
+  const daysAgo = (days: number) => new Date(now - days * DAY).toISOString();
+  /** A record created some months ago and last touched at a later moment. */
+  const history = (maxAge = 280) => {
+    const created = random.int(12, maxAge) + random.next();
+    const updated = created * random.next() ** 1.6;
+    return { createdAt: daysAgo(created), updatedAt: daysAgo(updated) };
+  };
+
+  const documents: RichDocument[] = [];
+  const addDocument = (
+    id: Id,
+    markdown: string,
+    dates: { createdAt: string; updatedAt: string },
+  ) => {
+    const source = markdown.replace(
+      /\(asset:([\w-]+)\)/g,
+      (_, name: string) => `(${attachmentUrl(`att_${name}`)})`,
+    );
+    const blocks = markdownToBlocks(source, `${id}-`);
+    documents.push({
+      id,
+      format: 'blocks',
+      formatVersion: 1,
+      blocks,
+      plainText: documentToPlainText(blocks),
+      ...dates,
+    });
+    return id;
+  };
+
+  const boardConcepts = new Set(
+    boardContents.flatMap((board) => board.groups.flatMap((group) => group.concepts)),
+  );
+  const titles = new Map<string, string>();
+  const concepts: Concept[] = Object.entries(catalog.concepts).flatMap(([topic, entries]) =>
+    Object.entries(entries).map(([key, entry]) => {
+      const [title = key, ...extraTopics] = Array.isArray(entry) ? entry : [entry];
+      titles.set(key, title);
+      const content = topicContents[topic]?.concepts[key];
+      const dates = history();
+      const isArchived =
+        content?.priority === 'low' && !boardConcepts.has(key) && random.chance(0.12);
+      return {
+        id: conceptId(key),
+        title,
+        description: content?.description ?? '',
+        topicIds: [topic, ...extraTopics].map(topicId),
+        status: content?.status ?? 'not-started',
+        priority: content?.priority ?? 'medium',
+        references: (content?.links ?? []).map((link, index) => ({
+          id: `ref_${key}-${index}`,
+          ...link,
+        })),
+        documentId: content?.doc ? addDocument(`doc_${key}`, content.doc, dates) : null,
+        archivedAt: isArchived ? dates.updatedAt : null,
+        ...dates,
+      };
+    }),
+  );
+  const statusOf = new Map(concepts.map((concept) => [concept.id, concept.status]));
+
+  const questions: Question[] = [];
+  const questionReviews: QuestionReview[] = [];
+  for (const [topic, content] of Object.entries(topicContents)) {
+    content.questions.forEach((source, index) => {
+      const key = `${topic}-${String(index + 1).padStart(2, '0')}`;
+      const id = `qst_${key}`;
+      const dates = history();
+      const conceptIds = source.concepts.map(conceptId);
+      const reviews = createReviews(
+        id,
+        conceptIds.map((c) => statusOf.get(c)),
+        random,
+        daysAgo,
+      );
+      questionReviews.push(...reviews);
+      questions.push({
+        id,
+        title: source.q,
+        answerDocumentId: source.answer
+          ? addDocument(`doc_answer-${key}`, source.answer, dates)
+          : null,
+        topicIds: [...new Set([topic, ...(source.topics ?? [])])].map(topicId),
+        conceptIds,
+        priority: source.priority ?? 'medium',
+        difficulty: source.difficulty,
+        confidence: reviews.at(-1)?.confidence ?? null,
+        lastReviewedAt: reviews.at(-1)?.reviewedAt ?? null,
+        reviewCount: reviews.length,
+        archivedAt: random.chance(0.015) ? dates.updatedAt : null,
+        ...dates,
+      });
+    });
+  }
+
+  const boards = boardContents.map((board) => ({
+    id: `brd_${board.key}`,
+    name: board.name,
+    description: board.description,
+    topicIds: board.topics.map(topicId),
+    hiddenRelationshipIds: [],
+    ...history(200),
+  }));
+
+  return {
+    collections: {
+      topics: Object.entries(catalog.topics).map(([key, topic], order) => ({
+        id: topicId(key),
+        ...topic,
+        fundamentalConceptIds: (topicContents[key]?.fundamentals ?? []).map(conceptId),
+        order,
+        ...history(),
+      })),
+      concepts,
+      relationshipTypes: Object.entries(catalog.relationshipTypes).map(
+        ([key, { inverse, ...type }], order) => ({
+          id: `rlt_${key}`,
+          ...type,
+          inverseName: inverse,
+          order,
+          ...history(),
+        }),
+      ),
+      relationships: Object.values(relationContents)
+        .flatMap((source) => parseRelations(source).relations)
+        .map(({ source, type, target, label }) => ({
+          id: `rel_${source}--${target}`,
+          sourceId: conceptId(source),
+          targetId: conceptId(target),
+          typeId: `rlt_${type}`,
+          directed: catalog.relationshipTypes[type]?.directed ?? false,
+          label,
+          ...history(),
+        })),
+      boards,
+      boardNodes: boardContents.flatMap((board, index) =>
+        layoutBoard(board, (key) => titles.get(key) ?? key, random).map(
+          ({ concept, group, isHub, ...box }) => ({
+            id: `nod_${board.key}--${concept}`,
+            boardId: `brd_${board.key}`,
+            conceptId: conceptId(concept),
+            ...box,
+            shape: board.groups[group]?.shape ?? (isHub ? ('pill' as const) : ('rounded' as const)),
+            color: board.groups[group]?.color ?? null,
+            createdAt: boards[index]!.createdAt,
+            updatedAt: boards[index]!.updatedAt,
+          }),
+        ),
+      ),
+      questions,
+      questionReviews,
+      savedViews: createSavedViews(daysAgo(30)),
+    },
+    documents,
+    attachments: Object.entries(imageContents).map(([name, svg]) => {
+      const blob = new Blob([svg], { type: 'image/svg+xml' });
+      return {
+        id: `att_${name}`,
+        name: `${name}.svg`,
+        mimeType: blob.type,
+        size: blob.size,
+        blob,
+        createdAt: daysAgo(60),
+      };
+    }),
+  };
+}
+
+/** Recall follows how well the related concepts are known, and improves with repetition. */
+function createReviews(
+  questionId: Id,
+  statuses: (Concept['status'] | undefined)[],
+  random: Random,
+  daysAgo: (days: number) => string,
+): QuestionReview[] {
+  const level = { 'not-started': 0, 'needs-review': 2, learning: 2.6, solid: 4 };
+  const average =
+    statuses.reduce((sum, status) => sum + level[status ?? 'not-started'], 0) /
+    Math.max(1, statuses.length);
+  if (average < 1 ? random.chance(0.85) : random.chance(0.18)) return [];
+  const count = random.int(1, average > 3 ? 7 : 4);
+  let age = random.int(3, 40) + count * random.int(6, 20);
+  let previousConfidence: Confidence | null = null;
+  return Array.from({ length: count }, (_, index) => {
+    const progress = (index + 1) / count;
+    const value = Math.round(1 + (average - 0.6) * progress + (random.next() - 0.4) * 1.4);
+    const confidence = Math.max(1, Math.min(5, value)) as Confidence;
+    const review = {
+      id: `rev_${questionId.slice(4)}-${index}`,
+      questionId,
+      reviewedAt: daysAgo(age + random.next()),
+      confidence,
+      previousConfidence,
+    };
+    previousConfidence = confidence;
+    age = Math.max(0.2, age - random.int(4, 20));
+    return review;
+  });
+}
+
+function createSavedViews(createdAt: string): SavedView[] {
+  const layout: TableLayout = {
+    sorting: [],
+    hiddenColumns: [],
+    columnOrder: [],
+    columnWidths: {},
+    groupBy: null,
+  };
+  const dates = { createdAt, updatedAt: createdAt };
+  return [
+    {
+      id: 'viw_concept-gaps',
+      scope: 'concepts',
+      name: 'Priority gaps',
+      filter: {
+        ...EMPTY_CONCEPT_FILTER,
+        priorities: ['high'],
+        statuses: ['not-started', 'needs-review'],
+      },
+      layout: { ...layout, sorting: [{ id: 'status', desc: false }] },
+      order: 0,
+      ...dates,
+    },
+    {
+      id: 'viw_concepts-by-topic',
+      scope: 'concepts',
+      name: 'By topic',
+      filter: EMPTY_CONCEPT_FILTER,
+      layout: { ...layout, groupBy: 'topic' },
+      order: 1,
+      ...dates,
+    },
+    {
+      id: 'viw_weak-questions',
+      scope: 'questions',
+      name: 'Weak spots',
+      filter: { ...EMPTY_QUESTION_FILTER, priorities: ['high', 'medium'], confidences: [1, 2] },
+      layout: {
+        ...layout,
+        sorting: [
+          { id: 'confidence', desc: false },
+          { id: 'priority', desc: false },
+        ],
+      },
+      order: 0,
+      ...dates,
+    },
+    {
+      id: 'viw_redis-interview',
+      scope: 'questions',
+      name: 'Redis interview',
+      filter: { ...EMPTY_QUESTION_FILTER, topicIds: [topicId('redis')] },
+      layout: { ...layout, groupBy: 'difficulty' },
+      order: 1,
+      ...dates,
+    },
+  ];
+}

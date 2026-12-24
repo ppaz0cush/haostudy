@@ -42,6 +42,7 @@ export function deleteTopic(tx: Tx, id: Id): void {
 export function setFundamental(tx: Tx, topicId: Id, conceptId: Id, included: boolean): void {
   const topic = tx.get('topics', topicId);
   if (!topic || topic.fundamentalConceptIds.includes(conceptId) === included) return;
+  if (included && !tx.get('concepts', conceptId)) return;
   updateTopic(tx, topicId, {
     fundamentalConceptIds: included
       ? [...topic.fundamentalConceptIds, conceptId]

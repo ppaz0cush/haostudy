@@ -11,8 +11,8 @@ export interface Question extends Timestamps, Archivable {
   id: Id;
   title: string;
   answerDocumentId: Id | null;
-  topicIds: Id[];
-  conceptIds: Id[];
+  topicIds: readonly Id[];
+  conceptIds: readonly Id[];
   priority: Priority;
   difficulty: Difficulty;
   /** Null until the question is reviewed or rated for the first time. */

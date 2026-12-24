@@ -1,0 +1,40 @@
+import { createPersistedStore } from '@/shared/lib/persisted-store';
+import type { DataGateway } from './types';
+
+export interface SimulationSettings {
+  /** Added to every read and write, in milliseconds. */
+  latency: number;
+  failWrites: boolean;
+  failReads: boolean;
+}
+
+/** Development switches, changed in Settings. They survive a reload on purpose. */
+export const useSimulation = createPersistedStore<SimulationSettings>('simulation', {
+  latency: 0,
+  failWrites: false,
+  failReads: false,
+});
+
+/** Makes a gateway behave like a slow or unreliable server, to exercise loading and recovery. */
+export function withSimulation(gateway: DataGateway): DataGateway {
+  const simulate = async (kind: 'read' | 'write') => {
+    const { latency, failWrites, failReads } = useSimulation.getState();
+    if (latency > 0) await new Promise((resolve) => setTimeout(resolve, latency));
+    if (kind === 'write' ? failWrites : failReads) throw new Error(`Simulated ${kind} failure`);
+  };
+  return {
+    ...gateway,
+    applyChanges: async (changes) => {
+      await simulate('write');
+      await gateway.applyChanges(changes);
+    },
+    getDocument: async (id) => {
+      await simulate('read');
+      return gateway.getDocument(id);
+    },
+    getAttachment: async (id) => {
+      await simulate('read');
+      return gateway.getAttachment(id);
+    },
+  };
+}

@@ -157,8 +157,8 @@ export function toggleSort(
   return sorting.flatMap((entry) => (entry.id === column.id ? (next ? [next] : []) : [entry]));
 }
 
-export function moveColumn(
-  columns: readonly DataTableColumn<never>[],
+export function moveColumn<T>(
+  columns: readonly DataTableColumn<T>[],
   layout: TableLayout,
   id: string,
   offset: -1 | 1,

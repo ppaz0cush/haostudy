@@ -41,7 +41,8 @@ export function addConceptToBoard(
   boardId: Id,
   conceptId: Id,
   placement: NodePlacement,
-): BoardNode {
+): BoardNode | null {
+  if (!tx.get('boards', boardId) || !tx.get('concepts', conceptId)) return null;
   const existing = tx
     .list('boardNodes')
     .find((node) => node.boardId === boardId && node.conceptId === conceptId);
@@ -72,6 +73,7 @@ export function updateBoardNodes(tx: Tx, boardId: Id, patches: readonly NodePatc
   if (patches.length === 0) return;
   const now = nowIso();
   for (const { id, ...patch } of patches) {
+    if (tx.get('boardNodes', id)?.boardId !== boardId) continue;
     if (patch.width !== undefined) patch.width = Math.max(MIN_NODE_SIZE.width, patch.width);
     if (patch.height !== undefined) patch.height = Math.max(MIN_NODE_SIZE.height, patch.height);
     tx.update('boardNodes', id, { ...patch, updatedAt: now });
@@ -82,7 +84,9 @@ export function updateBoardNodes(tx: Tx, boardId: Id, patches: readonly NodePatc
 /** Removes the visual representation only. */
 export function removeNodesFromBoard(tx: Tx, boardId: Id, nodeIds: readonly Id[]): void {
   if (nodeIds.length === 0) return;
-  for (const id of nodeIds) tx.remove('boardNodes', id);
+  for (const id of nodeIds) {
+    if (tx.get('boardNodes', id)?.boardId === boardId) tx.remove('boardNodes', id);
+  }
   tx.update('boards', boardId, { updatedAt: nowIso() });
 }
 

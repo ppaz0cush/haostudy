@@ -61,12 +61,7 @@ export function DataTableHeader<T>({
       });
     const move = (offset: -1 | 1) =>
       onLayoutChange({
-        columnOrder: moveColumn(
-          allColumns as readonly DataTableColumn<never>[],
-          layout,
-          column.id,
-          offset,
-        ),
+        columnOrder: moveColumn(allColumns, layout, column.id, offset),
       });
     const entries: MenuEntry[] = [];
     if (column.compare) {

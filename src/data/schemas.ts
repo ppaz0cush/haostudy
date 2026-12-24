@@ -1,0 +1,166 @@
+import { z } from 'zod';
+import {
+  COLORS,
+  CONCEPT_STATUSES,
+  CONFIDENCE_LEVELS,
+  DIFFICULTIES,
+  LINE_STYLES,
+  NODE_SHAPES,
+  PRIORITIES,
+  type CollectionName,
+  type Collections,
+  type DocBlock,
+  type RichDocument,
+} from '@/domain';
+
+/**
+ * Runtime checks for data that comes from outside the app, i.e. backup files. The `satisfies`
+ * clauses make the compiler report a schema that no longer matches its entity.
+ */
+const id = z.string().min(1);
+const ids = z.array(id);
+const date = z.iso.datetime();
+const timestamps = { createdAt: date, updatedAt: date };
+const archivable = { archivedAt: date.nullable() };
+
+const layout = z.object({
+  sorting: z.array(z.object({ id: z.string(), desc: z.boolean() })),
+  hiddenColumns: z.array(z.string()),
+  columnOrder: z.array(z.string()),
+  columnWidths: z.record(z.string(), z.number()),
+  groupBy: z.string().nullable(),
+});
+const savedView = { id, name: z.string(), layout, order: z.number(), ...timestamps };
+
+export const COLLECTION_SCHEMAS = {
+  topics: z.object({
+    id,
+    name: z.string(),
+    description: z.string(),
+    color: z.enum(COLORS),
+    fundamentalConceptIds: ids,
+    order: z.number(),
+    ...timestamps,
+  }),
+  concepts: z.object({
+    id,
+    title: z.string(),
+    description: z.string(),
+    topicIds: ids,
+    status: z.enum(CONCEPT_STATUSES),
+    priority: z.enum(PRIORITIES),
+    references: z.array(z.object({ id, title: z.string(), url: z.string() })),
+    documentId: id.nullable(),
+    ...archivable,
+    ...timestamps,
+  }),
+  relationshipTypes: z.object({
+    id,
+    name: z.string(),
+    inverseName: z.string(),
+    directed: z.boolean(),
+    color: z.enum(COLORS),
+    line: z.enum(LINE_STYLES),
+    order: z.number(),
+    ...timestamps,
+  }),
+  relationships: z.object({
+    id,
+    sourceId: id,
+    targetId: id,
+    typeId: id,
+    directed: z.boolean(),
+    label: z.string(),
+    ...timestamps,
+  }),
+  boards: z.object({
+    id,
+    name: z.string(),
+    description: z.string(),
+    topicIds: ids,
+    hiddenRelationshipIds: ids,
+    ...timestamps,
+  }),
+  boardNodes: z.object({
+    id,
+    boardId: id,
+    conceptId: id,
+    x: z.number(),
+    y: z.number(),
+    width: z.number(),
+    height: z.number(),
+    shape: z.enum(NODE_SHAPES),
+    color: z.enum(COLORS).nullable(),
+    ...timestamps,
+  }),
+  questions: z.object({
+    id,
+    title: z.string(),
+    answerDocumentId: id.nullable(),
+    topicIds: ids,
+    conceptIds: ids,
+    priority: z.enum(PRIORITIES),
+    difficulty: z.enum(DIFFICULTIES),
+    confidence: z.literal(CONFIDENCE_LEVELS).nullable(),
+    lastReviewedAt: date.nullable(),
+    reviewCount: z.number(),
+    ...archivable,
+    ...timestamps,
+  }),
+  questionReviews: z.object({
+    id,
+    questionId: id,
+    reviewedAt: date,
+    confidence: z.literal(CONFIDENCE_LEVELS),
+    previousConfidence: z.literal(CONFIDENCE_LEVELS).nullable(),
+  }),
+  savedViews: z.discriminatedUnion('scope', [
+    z.object({
+      ...savedView,
+      scope: z.literal('concepts'),
+      filter: z.object({
+        text: z.string(),
+        topicIds: z.array(id),
+        statuses: z.array(z.enum(CONCEPT_STATUSES)),
+        priorities: z.array(z.enum(PRIORITIES)),
+        document: z.enum(['any', 'with', 'without']),
+        connections: z.enum(['any', 'isolated']),
+        archived: z.boolean(),
+      }),
+    }),
+    z.object({
+      ...savedView,
+      scope: z.literal('questions'),
+      filter: z.object({
+        text: z.string(),
+        topicIds: z.array(id),
+        conceptIds: z.array(id),
+        priorities: z.array(z.enum(PRIORITIES)),
+        difficulties: z.array(z.enum(DIFFICULTIES)),
+        confidences: z.array(z.literal([0, ...CONFIDENCE_LEVELS])),
+        notReviewedForDays: z.number().nullable(),
+        answer: z.enum(['any', 'with', 'without']),
+        archived: z.boolean(),
+      }),
+    }),
+  ]),
+} satisfies { [K in CollectionName]: z.ZodType<Collections[K]> };
+
+/** Blocks belong to the editor and may contain types this version does not know. */
+const block: z.ZodType<DocBlock> = z.lazy(() =>
+  z.looseObject({
+    id: z.string(),
+    type: z.string(),
+    props: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]).optional()),
+    children: z.array(block),
+  }),
+) as z.ZodType<DocBlock>;
+
+export const documentSchema = z.object({
+  id,
+  format: z.literal('blocks'),
+  formatVersion: z.literal(1),
+  blocks: z.array(block),
+  plainText: z.string(),
+  ...timestamps,
+}) satisfies z.ZodType<RichDocument>;

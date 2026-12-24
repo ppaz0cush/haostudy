@@ -17,10 +17,10 @@ export interface Concept extends Timestamps, Archivable {
   id: Id;
   title: string;
   description: string;
-  topicIds: Id[];
+  topicIds: readonly Id[];
   status: ConceptStatus;
   priority: Priority;
-  references: ExternalReference[];
+  references: readonly ExternalReference[];
   /** Null until the user first writes something. */
   documentId: Id | null;
 }

@@ -15,9 +15,9 @@ export interface Board extends Timestamps {
   id: Id;
   name: string;
   description: string;
-  topicIds: Id[];
+  topicIds: readonly Id[];
   /** Global relationships the user chose not to draw on this board. */
-  hiddenRelationshipIds: Id[];
+  hiddenRelationshipIds: readonly Id[];
 }
 
 /**

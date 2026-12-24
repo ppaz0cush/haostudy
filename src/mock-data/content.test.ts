@@ -51,7 +51,7 @@ function findBoilerplate(topic: string): string[] {
   const content = topicContents[topic]!;
   const titles = Object.keys(catalog.concepts[topic] ?? {})
     .map((key) => normalizeText(titleOf(key)))
-    .sort((a, b) => b.length - a.length);
+    .toSorted((a, b) => b.length - a.length);
   const entries: [name: string, text: string][] = [
     ...Object.entries(content.concepts ?? {}).flatMap(([key, { description, doc }]) => [
       [`${key} description`, description ?? ''] as [string, string],
@@ -114,7 +114,7 @@ function findProblems(topic: string): string[] {
     if (concept.priority && !oneOf(PRIORITIES, concept.priority))
       problems.push(`${key}: bad priority`);
     for (const link of concept.links ?? []) {
-      if (!link.title || !/^https:\/\//.test(link.url)) problems.push(`${key}: bad link`);
+      if (!link.title || !link.url.startsWith('https://')) problems.push(`${key}: bad link`);
     }
     if (concept.doc !== undefined) {
       const words = wordCount(concept.doc);
@@ -192,7 +192,7 @@ describe('demo content', () => {
       problems.push(...errors);
       for (const relation of relations) {
         const line = `${topic}: ${relation.source} > ${relation.type} > ${relation.target}`;
-        const pair = [relation.source, relation.target].sort().join(' ');
+        const pair = [relation.source, relation.target].toSorted().join(' ');
         if (seen.has(pair)) problems.push(`already connected: ${line}`);
         seen.add(pair);
         if (relation.source === relation.target) problems.push(`self relation: ${line}`);

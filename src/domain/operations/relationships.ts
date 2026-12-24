@@ -22,6 +22,34 @@ function resolveType(tx: Tx, typeId: Id | undefined): RelationshipType | undefin
   );
 }
 
+/** Another connection that says the same: same type and ends, in either order if undirected. */
+function findDuplicate(
+  tx: Tx,
+  candidate: Pick<Relationship, 'sourceId' | 'targetId' | 'typeId' | 'directed'>,
+  ignoredId?: Id,
+): Relationship | undefined {
+  const { sourceId, targetId, typeId, directed } = candidate;
+  return tx
+    .list('relationships')
+    .find(
+      (existing) =>
+        existing.id !== ignoredId &&
+        existing.typeId === typeId &&
+        ((existing.sourceId === sourceId && existing.targetId === targetId) ||
+          ((!existing.directed || !directed) &&
+            existing.sourceId === targetId &&
+            existing.targetId === sourceId)),
+    );
+}
+
+/** Applies a change, or drops the connection when the result already exists. */
+function changeOrMerge(tx: Tx, id: Id, patch: Partial<Relationship>): void {
+  const relationship = tx.get('relationships', id);
+  if (!relationship) return;
+  if (findDuplicate(tx, { ...relationship, ...patch }, id)) deleteRelationships(tx, [id]);
+  else tx.update('relationships', id, { ...patch, updatedAt: nowIso() });
+}
+
 /** Creates a connection, or returns the existing one when it would be an exact duplicate. */
 export function createRelationship(tx: Tx, draft: RelationshipDraft): Relationship | null {
   const { sourceId, targetId } = draft;
@@ -29,28 +57,19 @@ export function createRelationship(tx: Tx, draft: RelationshipDraft): Relationsh
     return null;
   }
   const type = resolveType(tx, draft.typeId);
-  const typeId = type?.id ?? FALLBACK_RELATIONSHIP_TYPE_ID;
-  const duplicate = tx
-    .list('relationships')
-    .find(
-      (existing) =>
-        existing.typeId === typeId &&
-        ((existing.sourceId === sourceId && existing.targetId === targetId) ||
-          (!existing.directed && existing.sourceId === targetId && existing.targetId === sourceId)),
-    );
-  if (duplicate) return duplicate;
-
   const now = nowIso();
   const relationship: Relationship = {
     id: createId('rel'),
     sourceId,
     targetId,
-    typeId,
+    typeId: type?.id ?? FALLBACK_RELATIONSHIP_TYPE_ID,
     directed: draft.directed ?? type?.directed ?? false,
     label: draft.label?.trim() ?? '',
     createdAt: now,
     updatedAt: now,
   };
+  const duplicate = findDuplicate(tx, relationship);
+  if (duplicate) return duplicate;
   tx.put('relationships', relationship);
   return relationship;
 }
@@ -66,22 +85,13 @@ export function updateRelationship(
 /** Changing the type also adopts that type's default direction. */
 export function changeRelationshipType(tx: Tx, id: Id, typeId: Id): void {
   const type = resolveType(tx, typeId);
-  if (!type) return;
-  tx.update('relationships', id, {
-    typeId: type.id,
-    directed: type.directed,
-    updatedAt: nowIso(),
-  });
+  if (type) changeOrMerge(tx, id, { typeId: type.id, directed: type.directed });
 }
 
 export function reverseRelationship(tx: Tx, id: Id): void {
   const relationship = tx.get('relationships', id);
   if (!relationship) return;
-  tx.update('relationships', id, {
-    sourceId: relationship.targetId,
-    targetId: relationship.sourceId,
-    updatedAt: nowIso(),
-  });
+  changeOrMerge(tx, id, { sourceId: relationship.targetId, targetId: relationship.sourceId });
 }
 
 export function deleteRelationships(tx: Tx, ids: readonly Id[]): void {
@@ -125,12 +135,29 @@ export function updateRelationshipType(tx: Tx, id: Id, patch: RelationshipTypePa
   tx.update('relationshipTypes', id, { ...patch, updatedAt: nowIso() });
 }
 
+/** The generic type must always exist; called when a workspace is loaded or imported. */
+export function ensureFallbackRelationshipType(tx: Tx): void {
+  if (tx.get('relationshipTypes', FALLBACK_RELATIONSHIP_TYPE_ID)) return;
+  const now = nowIso();
+  tx.put('relationshipTypes', {
+    id: FALLBACK_RELATIONSHIP_TYPE_ID,
+    name: 'related to',
+    inverseName: 'related to',
+    directed: false,
+    color: 'gray',
+    line: 'dotted',
+    order: 0,
+    createdAt: now,
+    updatedAt: now,
+  });
+}
+
 /** Connections of a deleted type are kept and fall back to the generic type. */
 export function deleteRelationshipType(tx: Tx, id: Id): void {
   if (id === FALLBACK_RELATIONSHIP_TYPE_ID) return;
   for (const relationship of tx.list('relationships')) {
     if (relationship.typeId === id) {
-      tx.update('relationships', relationship.id, { typeId: FALLBACK_RELATIONSHIP_TYPE_ID });
+      changeOrMerge(tx, relationship.id, { typeId: FALLBACK_RELATIONSHIP_TYPE_ID });
     }
   }
   tx.remove('relationshipTypes', id);

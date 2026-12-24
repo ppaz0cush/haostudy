@@ -1,0 +1,83 @@
+import {
+  buildAdjacency,
+  indexBy,
+  type Adjacency,
+  type BoardNode,
+  type Concept,
+  type Id,
+  type Question,
+  type QuestionReview,
+  type Topic,
+} from '@/domain';
+import { memoizeLatest } from '@/shared/lib/memoize';
+import { useEntities, type EntityState } from './entity-store';
+
+/**
+ * Derived lookups shared by all features. Each is rebuilt only when its collection changes, so
+ * components can use them freely: `useEntities(selectAdjacency)`.
+ */
+const adjacency = memoizeLatest((relationships: EntityState['relationships']) =>
+  buildAdjacency(relationships.values()),
+);
+export const selectAdjacency = (state: EntityState): Adjacency => adjacency(state.relationships);
+
+type Index<T> = ReadonlyMap<Id, readonly T[]>;
+
+const nodesByBoard = memoizeLatest((nodes: EntityState['boardNodes']) =>
+  indexBy(nodes.values(), (node) => [node.boardId]),
+);
+export const selectNodesByBoard = (state: EntityState): Index<BoardNode> =>
+  nodesByBoard(state.boardNodes);
+
+const nodesByConcept = memoizeLatest((nodes: EntityState['boardNodes']) =>
+  indexBy(nodes.values(), (node) => [node.conceptId]),
+);
+export const selectNodesByConcept = (state: EntityState): Index<BoardNode> =>
+  nodesByConcept(state.boardNodes);
+
+const questionsByConcept = memoizeLatest((questions: EntityState['questions']) =>
+  indexBy(active(questions), (question) => question.conceptIds),
+);
+/** Archived questions are left out. */
+export const selectQuestionsByConcept = (state: EntityState): Index<Question> =>
+  questionsByConcept(state.questions);
+
+const questionsByTopic = memoizeLatest((questions: EntityState['questions']) =>
+  indexBy(active(questions), (question) => question.topicIds),
+);
+/** Archived questions are left out. */
+export const selectQuestionsByTopic = (state: EntityState): Index<Question> =>
+  questionsByTopic(state.questions);
+
+const conceptsByTopic = memoizeLatest((concepts: EntityState['concepts']) =>
+  indexBy(active(concepts), (concept) => concept.topicIds),
+);
+/** Archived concepts are left out. */
+export const selectConceptsByTopic = (state: EntityState): Index<Concept> =>
+  conceptsByTopic(state.concepts);
+
+const reviewsByQuestion = memoizeLatest((reviews: EntityState['questionReviews']) =>
+  indexBy(reviews.values(), (review) => [review.questionId]),
+);
+export const selectReviewsByQuestion = (state: EntityState): Index<QuestionReview> =>
+  reviewsByQuestion(state.questionReviews);
+
+const sortedTopics = memoizeLatest((topics: EntityState['topics']) =>
+  [...topics.values()].toSorted((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
+);
+export const selectTopics = (state: EntityState): readonly Topic[] => sortedTopics(state.topics);
+
+const sortedTypes = memoizeLatest((types: EntityState['relationshipTypes']) =>
+  [...types.values()].toSorted((a, b) => a.order - b.order),
+);
+export const selectRelationshipTypes = (state: EntityState) => sortedTypes(state.relationshipTypes);
+
+function active<T extends { archivedAt: string | null }>(entities: ReadonlyMap<Id, T>): T[] {
+  return [...entities.values()].filter((entity) => entity.archivedAt === null);
+}
+
+export const useConcept = (id: Id | null | undefined): Concept | undefined =>
+  useEntities((state) => (id ? state.concepts.get(id) : undefined));
+
+export const useQuestion = (id: Id | null | undefined): Question | undefined =>
+  useEntities((state) => (id ? state.questions.get(id) : undefined));
