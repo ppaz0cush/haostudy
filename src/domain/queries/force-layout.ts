@@ -11,12 +11,23 @@ export interface LayoutNode {
   y?: number;
   /** Stays exactly where it is, so that expanding a graph does not move what is already there. */
   fixed?: boolean;
+  /** Steps from the first node. Nodes with a ring are arranged in circles around it. */
+  ring?: number;
 }
 
 export interface LayoutLink {
   source: string;
   target: string;
 }
+
+/**
+ * Screens and boxes are wider than high. The simulation works in a space that is squeezed
+ * horizontally by this factor, so its round results become wide ones.
+ */
+const ASPECT = 1.7;
+/** Free space around every box, in squeezed units. Leaves room for connections and labels. */
+const GAP = { x: 18, y: 26 };
+const LINK_LENGTH = 150;
 
 interface Body {
   id: string;
@@ -27,10 +38,9 @@ interface Body {
   vx: number;
   vy: number;
   fixed: boolean;
+  /** Preferred distance from the center; null when there are no rings. */
+  radius: number | null;
 }
-
-const GAP = { x: 26, y: 22 };
-const LINK_LENGTH = 190;
 
 /**
  * Arranges a graph by simulating springs between connected nodes and repulsion between all
@@ -63,12 +73,19 @@ export function forceLayout(
       const dy = b.y - a.y;
       const distance = Math.hypot(dx, dy) || 1;
       const crowding = Math.sqrt(Math.min(degree.get(a) ?? 1, degree.get(b) ?? 1));
-      const pull = ((distance - LINK_LENGTH) / distance) * 0.09 * heat * (1 / crowding);
-      move(a, dx * pull, dy * pull);
-      move(b, -dx * pull, -dy * pull);
+      const strength = a.radius === null ? 0.09 : 0.02;
+      const pull = ((distance - LINK_LENGTH) / distance) * strength * heat * (1 / crowding);
+      push(a, dx * pull, dy * pull);
+      push(b, -dx * pull, -dy * pull);
     }
     for (const body of bodies) {
-      move(body, -body.x * 0.004 * heat, -body.y * 0.007 * heat);
+      if (body.radius === null) {
+        push(body, -body.x * 0.006 * heat, -body.y * 0.006 * heat);
+      } else {
+        const distance = Math.hypot(body.x, body.y) || 1;
+        const pull = ((body.radius - distance) / distance) * 0.12 * heat;
+        push(body, body.x * pull, body.y * pull);
+      }
       if (!body.fixed) {
         body.x += body.vx;
         body.y += body.vy;
@@ -78,71 +95,128 @@ export function forceLayout(
     }
     if (step > iterations * 0.55) separate(bodies);
   }
-  for (let pass = 0; pass < 60 && separate(bodies); pass++);
+  for (let pass = 0; pass < 80 && separate(bodies); pass++);
   return new Map(bodies.map((body) => [body.id, toBox(body)]));
 }
 
 /** Moves overlapping boxes apart and leaves everything else where it is. */
 export function separateBoxes(boxes: readonly Box[]): Box[] {
-  const bodies = boxes.map((box, index) => ({
-    id: String(index),
-    halfWidth: box.width / 2,
-    halfHeight: box.height / 2,
-    x: box.x + box.width / 2,
-    y: box.y + box.height / 2,
-    vx: 0,
-    vy: 0,
-    fixed: false,
-  }));
+  const bodies = boxes.map((box, index) =>
+    toBody(
+      { id: String(index), width: box.width, height: box.height },
+      (box.x + box.width / 2) / ASPECT,
+      box.y + box.height / 2,
+    ),
+  );
   for (let pass = 0; pass < 200 && separate(bodies); pass++);
   return bodies.map(toBox);
 }
 
+const toBody = (node: LayoutNode, x: number, y: number, radius: number | null = null): Body => ({
+  id: node.id,
+  halfWidth: node.width / 2 / ASPECT,
+  halfHeight: node.height / 2,
+  x,
+  y,
+  vx: 0,
+  vy: 0,
+  fixed: node.fixed ?? false,
+  radius,
+});
+
 const toBox = (body: Body): Box => ({
-  x: Math.round(body.x - body.halfWidth),
+  x: Math.round((body.x - body.halfWidth) * ASPECT),
   y: Math.round(body.y - body.halfHeight),
-  width: body.halfWidth * 2,
+  width: Math.round(body.halfWidth * 2 * ASPECT),
   height: body.halfHeight * 2,
 });
 
+/** Each ring gets a band around the center that is large enough for all of its nodes. */
+function ringRadii(nodes: readonly LayoutNode[]): number[] {
+  const area: number[] = [];
+  for (const { ring, width, height } of nodes) {
+    if (ring === undefined) continue;
+    const needed = (width / ASPECT + GAP.x * 2) * (height + GAP.y * 2);
+    area[ring] = (area[ring] ?? 0) + needed;
+  }
+  const radii: number[] = [];
+  let used = 0;
+  let inner = 0;
+  for (let ring = 0; ring < area.length; ring++) {
+    used += area[ring] ?? 0;
+    const outer = Math.sqrt(used / Math.PI);
+    radii.push(ring === 0 ? 0 : Math.max((inner + outer) / 2, radii[ring - 1]! + LINK_LENGTH));
+    inner = outer;
+  }
+  return radii;
+}
+
 function placeInitially(nodes: readonly LayoutNode[], links: readonly LayoutLink[]): Body[] {
-  const placed = new Map<string, Body>();
   const neighbors = new Map<string, string[]>();
   for (const { source, target } of links) {
     neighbors.set(source, [...(neighbors.get(source) ?? []), target]);
     neighbors.set(target, [...(neighbors.get(target) ?? []), source]);
   }
+  const radii = ringRadii(nodes);
+  const angles = firstRingAngles(nodes, neighbors);
+  const placed = new Map<string, Body>();
   const childCount = new Map<string, number>();
-  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const spread = Math.PI * (3 - Math.sqrt(5)) * 0.45;
+
   nodes.forEach((node, index) => {
-    let { x, y } = node;
-    if (x === undefined || y === undefined) {
-      const parent = neighbors.get(node.id)?.find((id) => placed.has(id));
-      const origin = parent ? placed.get(parent)! : { x: 0, y: 0 };
-      const count = childCount.get(parent ?? '') ?? 0;
-      childCount.set(parent ?? '', count + 1);
-      // New nodes leave the center first, continuing in the direction of their parent.
-      const outward = origin.x || origin.y ? Math.atan2(origin.y, origin.x) : 0;
-      const angle = outward + (count % 2 ? 1 : -1) * Math.ceil(count / 2) * goldenAngle * 0.45;
-      const radius = index === 0 ? 0 : LINK_LENGTH * (0.9 + 0.12 * (count % 5));
-      x = origin.x + Math.cos(angle) * radius;
-      y = origin.y + Math.sin(angle) * radius * 0.72;
+    const radius = node.ring === undefined ? null : radii[node.ring]!;
+    if (node.x !== undefined && node.y !== undefined) {
+      placed.set(node.id, toBody(node, node.x / ASPECT, node.y, radius));
+      return;
     }
-    placed.set(node.id, {
-      id: node.id,
-      halfWidth: node.width / 2,
-      halfHeight: node.height / 2,
-      x,
-      y,
-      vx: 0,
-      vy: 0,
-      fixed: node.fixed ?? false,
-    });
+    const angle = angles.get(node.id);
+    if (angle !== undefined && radius !== null) {
+      placed.set(node.id, toBody(node, Math.cos(angle) * radius, Math.sin(angle) * radius, radius));
+      return;
+    }
+    const parent = neighbors.get(node.id)?.find((id) => placed.has(id));
+    const origin = parent ? placed.get(parent)! : { x: 0, y: 0 };
+    const count = childCount.get(parent ?? '') ?? 0;
+    childCount.set(parent ?? '', count + 1);
+    // New nodes leave the center first, continuing in the direction of their parent.
+    const outward = origin.x || origin.y ? Math.atan2(origin.y, origin.x) : 0;
+    const direction = outward + (count % 2 ? 1 : -1) * Math.ceil(count / 2) * spread;
+    const distance = index === 0 ? 0 : LINK_LENGTH * (0.9 + 0.12 * (count % 5));
+    placed.set(
+      node.id,
+      toBody(
+        node,
+        origin.x + Math.cos(direction) * distance,
+        origin.y + Math.sin(direction) * distance,
+        radius,
+      ),
+    );
   });
   return [...placed.values()];
 }
 
-const move = (body: Body, x: number, y: number) => {
+/** Spreads the first ring evenly, with connected nodes next to each other. */
+function firstRingAngles(
+  nodes: readonly LayoutNode[],
+  neighbors: ReadonlyMap<string, readonly string[]>,
+): Map<string, number> {
+  const remaining = nodes.filter((node) => node.ring === 1).map((node) => node.id);
+  const count = remaining.length;
+  const order: string[] = [];
+  while (remaining.length > 0) {
+    const recent = order.slice(-3);
+    const closeness = (id: string) =>
+      neighbors.get(id)?.filter((other) => recent.includes(other)).length ?? 0;
+    let best = 0;
+    remaining.forEach((id, index) => {
+      if (closeness(id) > closeness(remaining[best]!)) best = index;
+    });
+    order.push(...remaining.splice(best, 1));
+  }
+  return new Map(order.map((id, index) => [id, (index / count) * Math.PI * 2 - Math.PI / 2]));
+}
+
+const push = (body: Body, x: number, y: number) => {
   body.vx += x;
   body.vy += y;
 };
@@ -154,13 +228,12 @@ function repel(bodies: readonly Body[], heat: number): void {
       const b = bodies[j]!;
       if (a.fixed && b.fixed) continue;
       const dx = b.x - a.x || 0.01 * (i + 1);
-      // Boxes are wider than high, so vertical neighbors may come closer.
-      const dy = (b.y - a.y || 0.01 * (j + 1)) * 1.7;
+      const dy = b.y - a.y || 0.01 * (j + 1);
       const distanceSquared = dx * dx + dy * dy;
-      const push = Math.min(14, 7200 / distanceSquared) * heat;
       const distance = Math.sqrt(distanceSquared);
-      move(a, (-dx / distance) * push, (-dy / distance) * push * 0.75);
-      move(b, (dx / distance) * push, (dy / distance) * push * 0.75);
+      const force = Math.min(12, 6400 / distanceSquared) * heat;
+      push(a, (-dx / distance) * force, (-dy / distance) * force);
+      push(b, (dx / distance) * force, (dy / distance) * force);
     }
   }
 }

@@ -1,10 +1,10 @@
 import { X, type LucideIcon } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import type { ColorName } from '@/domain';
-import { useLive, type Live } from '@/shared/lib/live';
-import { Checkbox } from '@/shared/ui/controls';
-import { openPopover } from '@/shared/ui/overlays';
-import { Dot } from '@/shared/ui/Tag';
+import { cn } from '../lib/cn';
+import { useLive, type Live } from '../lib/live';
+import { Checkbox } from './controls';
+import { openPopover } from './overlays';
+import { Dot } from './Tag';
 
 interface FilterButtonProps {
   icon: LucideIcon;
@@ -58,26 +58,34 @@ export interface ChoiceOption<T> {
   tone?: ColorName;
 }
 
-/** Check list for a property with a few fixed values. Stays open for several choices. */
+interface ChoiceListProps<T, V> {
+  options: readonly ChoiceOption<T>[];
+  value: V;
+  onChange: (value: T[]) => void;
+}
+
+/** Opens a check list for a property with a few fixed values. It stays open for several choices. */
 export function openChoiceFilter<T extends string | number>(
   anchor: HTMLElement,
   options: readonly ChoiceOption<T>[],
   value: Live<readonly T[]>,
   onChange: (value: T[]) => void,
 ): void {
-  openPopover(anchor, () => <ChoiceList options={options} value={value} onChange={onChange} />);
+  openPopover(anchor, () => <LiveChoiceList options={options} value={value} onChange={onChange} />);
 }
 
-function ChoiceList<T extends string | number>({
+function LiveChoiceList<T extends string | number>({
+  value,
+  ...props
+}: ChoiceListProps<T, Live<readonly T[]>>) {
+  return <ChoiceList value={useLive(value)} {...props} />;
+}
+
+export function ChoiceList<T extends string | number>({
   options,
   value,
   onChange,
-}: {
-  options: readonly ChoiceOption<T>[];
-  value: Live<readonly T[]>;
-  onChange: (value: T[]) => void;
-}) {
-  const chosen = useLive(value);
+}: ChoiceListProps<T, readonly T[]>) {
   return (
     <div className="flex min-w-44 flex-col p-1">
       {options.map((option) => (
@@ -87,12 +95,10 @@ function ChoiceList<T extends string | number>({
         >
           <Checkbox
             label={option.label}
-            checked={chosen.includes(option.value)}
+            checked={value.includes(option.value)}
             onCheckedChange={(checked) =>
               onChange(
-                checked
-                  ? [...chosen, option.value]
-                  : chosen.filter((item) => item !== option.value),
+                checked ? [...value, option.value] : value.filter((item) => item !== option.value),
               )
             }
           />

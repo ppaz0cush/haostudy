@@ -13,6 +13,7 @@ export const routes = {
     const query = new URLSearchParams();
     if (options.depth) query.set('depth', String(options.depth));
     if (options.direction && options.direction !== 'any') query.set('direction', options.direction);
+    if (options.typeIds?.length) query.set('types', options.typeIds.join('.'));
     if (options.fromBoardId) query.set('from', options.fromBoardId);
     return `/explore/${conceptId}${query.size > 0 ? `?${query}` : ''}`;
   },
@@ -25,6 +26,8 @@ export const routes = {
 export interface ExploreOptions {
   depth?: number;
   direction?: Direction;
+  /** Follow only these kinds of connection. */
+  typeIds?: readonly Id[];
   /** The board to offer as the way back. */
   fromBoardId?: Id;
 }

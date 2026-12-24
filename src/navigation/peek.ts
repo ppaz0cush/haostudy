@@ -1,4 +1,4 @@
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { create } from 'zustand';
 import type { Id } from '@/domain';
 import { routes } from './routes';
@@ -26,6 +26,7 @@ export const peekHref = ({ type, id }: PeekTarget): string =>
 export function usePeek() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const { state } = useLocation() as { state: unknown };
   const target = parsePeek(params.get(PARAM));
 
   const update = (next: PeekTarget | null, replace: boolean) => {
@@ -33,7 +34,8 @@ export function usePeek() {
     if (next) query.set(PARAM, `${next.type}:${next.id}`);
     else query.delete(PARAM);
     // Keep the value readable; ":" does not need escaping in a query.
-    void navigate({ search: query.toString().replaceAll('%3A', ':') }, { replace });
+    const search = query.toString().replaceAll('%3A', ':');
+    void navigate({ search }, { replace, state });
   };
 
   return {

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { selectAdjacency, selectNodesByBoard, useEntities } from '@/data';
 import {
   buildAdjacency,
+  hiddenNeighbors,
   neighborhood,
   type Board,
   type BoardNode,
@@ -10,7 +11,6 @@ import {
 } from '@/domain';
 import {
   buildEdges,
-  countHiddenNeighbors,
   topicColor,
   type ConceptNode,
   type RelationshipEdge,
@@ -103,9 +103,9 @@ export function useBoardGraph(
           suggested: style === null,
           more:
             onlySelected && style && selectedConceptIds.has(conceptId)
-              ? countHiddenNeighbors(adjacency, concepts, conceptId, (other) =>
-                  base.nodeIds.has(other),
-                )
+              ? hiddenNeighbors(adjacency, conceptId, (other) => base.nodeIds.has(other), {
+                  isVisible: (other) => concepts.get(other)?.archivedAt === null,
+                }).size
               : null,
         },
       });
@@ -147,5 +147,5 @@ export function useBoardGraph(
 }
 
 const SUGGESTION_PREFIX = 'suggested:';
-export const suggestionNodeId = (conceptId: Id): string => SUGGESTION_PREFIX + conceptId;
+const suggestionNodeId = (conceptId: Id): string => SUGGESTION_PREFIX + conceptId;
 export const isSuggestionNode = (nodeId: string): boolean => nodeId.startsWith(SUGGESTION_PREFIX);

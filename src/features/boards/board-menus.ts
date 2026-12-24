@@ -51,7 +51,7 @@ export interface BoardCommands {
   expand: (conceptId: Id) => void;
   collapse: (conceptId: Id) => void;
   isExpanded: (conceptId: Id) => boolean;
-  hiddenNeighbors: (conceptId: Id) => number;
+  countHidden: (conceptId: Id) => number;
   keepSuggestions: (conceptIds: readonly Id[]) => void;
   dismissSuggestions: (conceptIds: readonly Id[]) => void;
   restyle: (nodeIds: readonly Id[], style: Partial<Pick<BoardNode, 'shape' | 'color'>>) => void;
@@ -75,7 +75,7 @@ const SHAPE_LABELS: Record<NodeShape, string> = {
 const capitalize = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 /** `current` is undefined when several nodes with different styles are selected. */
-export function appearanceMenu(
+function appearanceMenu(
   nodeIds: readonly Id[],
   commands: Pick<BoardCommands, 'restyle'>,
   current?: { shape?: NodeShape; color?: ColorName | null },
@@ -115,7 +115,7 @@ export function appearanceMenu(
 export function nodeMenu(node: BoardNode, commands: BoardCommands): MenuEntry[] {
   const { conceptId } = node;
   const questions = selectQuestionsByConcept(useEntities.getState()).get(conceptId)?.length ?? 0;
-  const hidden = commands.hiddenNeighbors(conceptId);
+  const hidden = commands.countHidden(conceptId);
   const expanded = commands.isExpanded(conceptId);
   return [
     {

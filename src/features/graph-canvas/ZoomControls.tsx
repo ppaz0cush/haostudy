@@ -3,8 +3,7 @@ import { Map as MapIcon, Maximize, Minus, Plus } from 'lucide-react';
 import { setPreferences, usePreferences } from '@/shared/preferences';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { IconButton } from '@/shared/ui/Button';
-
-export const FIT_VIEW = { padding: 40, maxZoom: 1.1, duration: 220 } as const;
+import { FIT_VIEW } from './fit-view';
 
 export function ZoomControls() {
   const { zoomIn, zoomOut, zoomTo, fitView } = useReactFlow();

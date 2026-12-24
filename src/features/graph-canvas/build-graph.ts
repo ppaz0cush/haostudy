@@ -1,4 +1,4 @@
-import type { Adjacency, Concept, Id, Relationship, RelationshipType, Topic } from '@/domain';
+import type { Concept, Id, Relationship, RelationshipType, Topic } from '@/domain';
 import { bendFor } from './geometry';
 import type { RelationshipEdge } from './types';
 
@@ -64,20 +64,6 @@ export function buildEdges({
       },
     };
   });
-}
-
-/** How many connected, not archived concepts are missing from the canvas. */
-export function countHiddenNeighbors(
-  adjacency: Adjacency,
-  concepts: ReadonlyMap<Id, Concept>,
-  conceptId: Id,
-  isShown: (conceptId: Id) => boolean,
-): number {
-  const hidden = new Set<Id>();
-  for (const { otherId } of adjacency.get(conceptId) ?? []) {
-    if (!isShown(otherId) && concepts.get(otherId)?.archivedAt === null) hidden.add(otherId);
-  }
-  return hidden.size;
 }
 
 /** Keeps the previous object for everything that did not change, so only real changes render. */

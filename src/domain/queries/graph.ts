@@ -52,6 +52,17 @@ export function connectionsOf(
   );
 }
 
+/** Connected concepts that are not on screen yet. */
+export function hiddenNeighbors(
+  adjacency: Adjacency,
+  id: Id,
+  isShown: (id: Id) => boolean,
+  options: TraversalOptions = {},
+): Set<Id> {
+  const hidden = connectionsOf(adjacency, id, options).filter(({ otherId }) => !isShown(otherId));
+  return new Set(hidden.map(({ otherId }) => otherId));
+}
+
 /** Breadth-first distance from the start concepts, up to `depth` hops. Starts have distance 0. */
 export function neighborhood(
   adjacency: Adjacency,
@@ -78,4 +89,68 @@ export function neighborhood(
     frontier = next;
   }
   return distance;
+}
+
+export interface ExplorationRequest extends TraversalOptions {
+  centerId: Id;
+  /** Everything within this many steps of the center is included. */
+  depth: number;
+  /** Concepts whose connections are included as well, in the order they were expanded. */
+  expandedIds?: readonly Id[];
+  /** Left out, together with everything that is only reachable through them. */
+  hiddenIds?: ReadonlySet<Id>;
+  limit?: number;
+}
+
+export interface Exploration {
+  /** Steps from the center by concept, starting with the center itself. */
+  distances: ReadonlyMap<Id, number>;
+  /** How many concepts there are without the limit. */
+  total: number;
+}
+
+/**
+ * The surroundings of a concept across all boards. When there are more concepts than `limit`,
+ * the closest ones and those with the most connections remain.
+ */
+export function exploreFrom(
+  adjacency: Adjacency,
+  {
+    centerId,
+    depth,
+    expandedIds = [],
+    hiddenIds,
+    limit = Infinity,
+    ...options
+  }: ExplorationRequest,
+): Exploration {
+  const traversal: TraversalOptions = {
+    ...options,
+    isVisible: (id) => !hiddenIds?.has(id) && (options.isVisible?.(id) ?? true),
+  };
+  const reached = neighborhood(adjacency, [centerId], depth, traversal);
+  const requested = new Set<Id>();
+  for (const id of expandedIds) {
+    const distance = reached.get(id);
+    if (distance === undefined) continue;
+    for (const { otherId } of connectionsOf(adjacency, id, traversal)) {
+      requested.add(otherId);
+      if (!reached.has(otherId)) reached.set(otherId, distance + 1);
+    }
+  }
+  if (reached.size <= limit) return { distances: reached, total: reached.size };
+
+  const ranked = [...reached].map(([id, distance]) => ({
+    id,
+    distance,
+    // What someone explicitly asked for must not be the first to disappear.
+    rank: requested.has(id) ? Math.min(distance, 1) : distance,
+    links: connectionsOf(adjacency, id, traversal).filter(({ otherId }) => reached.has(otherId))
+      .length,
+  }));
+  ranked.sort((a, b) => a.rank - b.rank || b.links - a.links);
+  return {
+    distances: new Map(ranked.slice(0, limit).map(({ id, distance }) => [id, distance])),
+    total: reached.size,
+  };
 }

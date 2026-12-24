@@ -1,1 +1,1 @@
-export * from './stub';
+export { ExplorePage } from './ExplorePage';

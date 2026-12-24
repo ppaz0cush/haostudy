@@ -2,11 +2,12 @@ import { Archive, CircleDashed, FileText, Flag, Tags, Unplug } from 'lucide-reac
 import { useRef } from 'react';
 import { useEntities } from '@/data';
 import type { ConceptFilter } from '@/domain';
-import { FilterButton, openChoiceFilter } from '@/features/table-views';
+
 import { openTopicPicker } from '@/features/topics';
 import { live } from '@/shared/lib/live';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
+import { FilterButton, openChoiceFilter } from '@/shared/ui/FilterButton';
 import { SearchInput } from '@/shared/ui/Input';
 import { choiceOf, PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
 import { conceptTableView } from './concept-table';

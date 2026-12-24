@@ -2,11 +2,19 @@ import { useReactFlow, type Viewport } from '@xyflow/react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { selectAdjacency, selectNodesByBoard, useEntities } from '@/data';
-import { forceLayout, suggestNodeSize, type Board, type BoardNode, type Id } from '@/domain';
 import {
-  countHiddenNeighbors,
+  forceLayout,
+  hiddenNeighbors,
+  suggestNodeSize,
+  type Board,
+  type BoardNode,
+  type Id,
+} from '@/domain';
+import {
+  centerOf,
   FIT_VIEW,
   layeredLayout,
+  revealBoxes,
   type ConceptNode,
   type RelationshipEdge,
 } from '@/features/graph-canvas';
@@ -23,11 +31,6 @@ export interface AddRequest {
 }
 
 const NONE: readonly BoardNode[] = [];
-
-const centerOf = (node: { x: number; y: number; width: number; height: number }) => ({
-  x: node.x + node.width / 2,
-  y: node.y + node.height / 2,
-});
 
 interface CommandOptions {
   board: Board;
@@ -63,6 +66,12 @@ export function useBoardCommands({
   const isShown = (conceptId: Id) =>
     storedNodes().some((node) => node.conceptId === conceptId) ||
     suggestions.some((suggestion) => suggestion.conceptId === conceptId);
+  const missingNeighbors = (conceptId: Id) => {
+    const state = useEntities.getState();
+    return hiddenNeighbors(selectAdjacency(state), conceptId, isShown, {
+      isVisible: (id) => state.concepts.get(id)?.archivedAt === null,
+    });
+  };
   const elementOf = (conceptId: Id) =>
     document.querySelector(`[data-testid="node-${conceptId}"]`) ?? document.body;
 
@@ -90,34 +99,6 @@ export function useBoardCommands({
       140,
     );
     return conceptIds.map((conceptId) => ({ conceptId, from, ...layout.get(conceptId)! }));
-  };
-
-  const revealBoxes = (
-    boxes: readonly { x: number; y: number; width: number; height: number }[],
-  ) => {
-    const left = Math.min(...boxes.map((box) => box.x));
-    const top = Math.min(...boxes.map((box) => box.y));
-    const right = Math.max(...boxes.map((box) => box.x + box.width));
-    const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-    const pane = document.querySelector('.react-flow')?.getBoundingClientRect();
-    if (!pane) return;
-    const from = flow.flowToScreenPosition({ x: left, y: top });
-    const to = flow.flowToScreenPosition({ x: right, y: bottom });
-    const visible =
-      from.x >= pane.left && from.y >= pane.top && to.x <= pane.right && to.y <= pane.bottom;
-    if (visible) return;
-    const bounds = { x: left, y: top, width: right - left, height: bottom - top };
-    // Never zoom in: only make room for what was added.
-    const zoom = flow.getZoom();
-    const fits = bounds.width * zoom < pane.width - 80 && bounds.height * zoom < pane.height - 80;
-    if (fits) {
-      void flow.setCenter(left + bounds.width / 2, top + bounds.height / 2, {
-        zoom,
-        duration: 220,
-      });
-    } else {
-      void flow.fitBounds(bounds, { padding: 0.12, duration: 220 });
-    }
   };
 
   const commands: BoardCommands = {
@@ -149,15 +130,11 @@ export function useBoardCommands({
       enter({ kind: 'focus', conceptIds, hops, hideOthers }, suggestions),
     explore: (conceptId) => void navigate(routes.explore(conceptId, { fromBoardId: board.id })),
     expand: (conceptId) => {
-      const state = useEntities.getState();
-      const adjacency = selectAdjacency(state);
+      const adjacency = selectAdjacency(useEntities.getState());
       const onBoard = new Set(storedNodes().map((node) => node.conceptId));
       const relevance = (id: Id) =>
         (adjacency.get(id) ?? []).filter(({ otherId }) => onBoard.has(otherId)).length;
-      const candidates = [
-        ...new Set((adjacency.get(conceptId) ?? []).map(({ otherId }) => otherId)),
-      ]
-        .filter((id) => !isShown(id) && state.concepts.get(id)?.archivedAt === null)
+      const candidates = [...missingNeighbors(conceptId)]
         .toSorted((a, b) => relevance(b) - relevance(a))
         .slice(0, MAX_SUGGESTIONS);
       if (candidates.length === 0) return;
@@ -166,15 +143,12 @@ export function useBoardCommands({
       const origin = [...storedNodes(), ...suggestions].find(
         (node) => node.conceptId === conceptId,
       );
-      revealBoxes(origin ? [origin, ...added] : added);
+      revealBoxes(flow, origin ? [origin, ...added] : added);
     },
     collapse: (conceptId) =>
       setSuggestions(suggestions.filter((suggestion) => suggestion.from !== conceptId)),
     isExpanded: (conceptId) => suggestions.some((suggestion) => suggestion.from === conceptId),
-    hiddenNeighbors: (conceptId) => {
-      const state = useEntities.getState();
-      return countHiddenNeighbors(selectAdjacency(state), state.concepts, conceptId, isShown);
-    },
+    countHidden: (conceptId) => missingNeighbors(conceptId).size,
     keepSuggestions: (conceptIds) => {
       const kept = suggestions.filter(({ conceptId }) => conceptIds.includes(conceptId));
       select(

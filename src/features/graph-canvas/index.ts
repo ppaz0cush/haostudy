@@ -1,14 +1,10 @@
-export {
-  buildEdges,
-  countHiddenNeighbors,
-  isSameEdge,
-  reuseUnchanged,
-  shallowEqual,
-  topicColor,
-} from './build-graph';
+export { buildEdges, topicColor } from './build-graph';
 export { CanvasActionsContext } from './canvas-actions';
-export type { Box, Point } from './geometry';
+export { FIT_VIEW } from './fit-view';
+export { centerOf, type Box } from './geometry';
 export { GraphCanvas } from './GraphCanvas';
 export { layeredLayout } from './layered-layout';
+export { fitBoxes, revealBoxes } from './reveal-boxes';
 export type { ConceptNode, RelationshipEdge } from './types';
-export { FIT_VIEW, ZoomControls } from './ZoomControls';
+export { useCanvasState } from './use-canvas-state';
+export { ZoomControls } from './ZoomControls';

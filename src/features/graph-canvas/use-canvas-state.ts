@@ -1,13 +1,8 @@
 import type { NodeChangeset } from '@xyflow/react';
 import { useState } from 'react';
 import type { Id } from '@/domain';
-import {
-  isSameEdge,
-  reuseUnchanged,
-  shallowEqual,
-  type ConceptNode,
-  type RelationshipEdge,
-} from '@/features/graph-canvas';
+import { isSameEdge, reuseUnchanged, shallowEqual } from './build-graph';
+import type { ConceptNode, RelationshipEdge } from './types';
 
 const isSameNode = (a: ConceptNode, b: ConceptNode): boolean =>
   a.position.x === b.position.x &&

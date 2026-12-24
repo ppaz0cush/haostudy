@@ -6,6 +6,7 @@ import {
   CanvasActionsContext,
   FIT_VIEW,
   GraphCanvas,
+  useCanvasState,
   ZoomControls,
   type ConceptNode,
   type RelationshipEdge,
@@ -26,7 +27,6 @@ import { BoardHeader } from './BoardHeader';
 import { BoardSearch } from './BoardSearch';
 import { isSuggestionNode, useBoardGraph } from './use-board-graph';
 import { useBoardCommands, type AddRequest } from './use-board-commands';
-import { useCanvasState } from './use-board-nodes';
 import { useBoardShortcuts } from './use-board-shortcuts';
 import { ViewBar } from './ViewBar';
 

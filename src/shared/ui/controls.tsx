@@ -1,9 +1,10 @@
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox';
 import { Slider as BaseSlider } from '@base-ui/react/slider';
 import { Switch as BaseSwitch } from '@base-ui/react/switch';
-import { Check, Minus } from 'lucide-react';
+import { Check, Minus, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
+import { IconButton } from './Button';
 
 interface CheckboxProps {
   label: string;
@@ -82,6 +83,44 @@ export function Slider({ label, value, onValueChange, className, ...range }: Sli
         </BaseSlider.Track>
       </BaseSlider.Control>
     </BaseSlider.Root>
+  );
+}
+
+interface StepperProps {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  format: (value: number) => string;
+  onValueChange: (value: number) => void;
+}
+
+/** Changes a small number one step at a time. */
+export function Stepper({ label, value, min, max, format, onValueChange }: StepperProps) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex shrink-0 items-center rounded-md border border-line"
+    >
+      <IconButton
+        icon={Minus}
+        size="sm"
+        label={`Fewer: ${label}`}
+        disabled={value <= min}
+        onClick={() => onValueChange(value - 1)}
+      />
+      <span className="min-w-12 text-center text-xs whitespace-nowrap text-fg-muted">
+        {format(value)}
+      </span>
+      <IconButton
+        icon={Plus}
+        size="sm"
+        label={`More: ${label}`}
+        disabled={value >= max}
+        onClick={() => onValueChange(value + 1)}
+      />
+    </div>
   );
 }
 

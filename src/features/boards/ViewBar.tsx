@@ -1,8 +1,9 @@
-import { Compass, Minus, Pin, Plus } from 'lucide-react';
+import { Compass, Pin } from 'lucide-react';
 import { useEntities } from '@/data';
 import type { Id } from '@/domain';
 import { plural } from '@/shared/lib/format';
-import { Button, IconButton } from '@/shared/ui/Button';
+import { Button } from '@/shared/ui/Button';
+import { Stepper } from '@/shared/ui/controls';
 import type { BoardView } from './board-view';
 
 interface ViewBarProps {
@@ -43,25 +44,14 @@ export function ViewBar({
           <span className="truncate">
             Around <strong className="font-semibold">{focusTitle}</strong>
           </span>
-          <span className="flex items-center rounded-md border border-line">
-            <IconButton
-              icon={Minus}
-              size="sm"
-              label="Fewer steps"
-              disabled={view.hops <= 1}
-              onClick={() => onChange({ ...view, hops: view.hops - 1 })}
-            />
-            <span className="min-w-12 text-center text-xs text-fg-muted">
-              {plural(view.hops, 'step')}
-            </span>
-            <IconButton
-              icon={Plus}
-              size="sm"
-              label="More steps"
-              disabled={view.hops >= 6}
-              onClick={() => onChange({ ...view, hops: view.hops + 1 })}
-            />
-          </span>
+          <Stepper
+            label="Steps"
+            value={view.hops}
+            min={1}
+            max={6}
+            format={(steps) => plural(steps, 'step')}
+            onValueChange={(hops) => onChange({ ...view, hops })}
+          />
         </>
       )}
       {view.kind === 'unconnected' && (
