@@ -10,6 +10,7 @@ import {
   type CollectionName,
   type Collections,
   type DocBlock,
+  type Drawing,
   type RichDocument,
 } from '@/domain';
 
@@ -164,3 +165,21 @@ export const documentSchema = z.object({
   plainText: z.string(),
   ...timestamps,
 }) satisfies z.ZodType<RichDocument>;
+
+const drawingContent = z.object({
+  format: z.string(),
+  formatVersion: z.number(),
+  scene: z.json(),
+  files: z.record(z.string(), id),
+  plainText: z.string(),
+});
+
+export const drawingSchema = z.object({
+  id,
+  content: drawingContent,
+  preview: z
+    .object({ attachmentId: id, width: z.number(), height: z.number(), contentKey: z.string() })
+    .nullable(),
+  conflicts: z.array(drawingContent),
+  ...timestamps,
+}) satisfies z.ZodType<Drawing>;

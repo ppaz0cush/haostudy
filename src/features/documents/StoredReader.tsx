@@ -21,6 +21,6 @@ export function StoredReader({ documentId, className }: { documentId: Id; classN
         />
       );
     default:
-      return <DocumentReader blocks={entry.document.blocks} className={className} />;
+      return <DocumentReader blocks={entry.value.blocks} className={className} />;
   }
 }

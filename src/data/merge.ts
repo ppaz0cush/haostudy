@@ -1,5 +1,16 @@
-import { documentToPlainText, mergeBlocks, type Question, type RichDocument } from '@/domain';
-import type { StoredRecords, TableName, UnsavedChange } from './gateway/types';
+import {
+  documentToPlainText,
+  mergeBlocks,
+  type Drawing,
+  type Question,
+  type RichDocument,
+} from '@/domain';
+import {
+  isContentTable,
+  type StoredRecords,
+  type TableName,
+  type UnsavedChange,
+} from './gateway/types';
 
 type Row = StoredRecords[TableName];
 type Fields = Record<string, unknown>;
@@ -7,13 +18,13 @@ type Fields = Record<string, unknown>;
 /**
  * What must be stored after a change that was made while the stored record may have changed, too.
  * Fields changed on one side only are taken from that side; when both changed a field, the later
- * change wins. Documents are merged block by block. Returns null when the record is gone.
+ * change wins. Documents are merged block by block, and drawings keep both versions. Returns null when the record is gone.
  */
 export function resolveChange(change: UnsavedChange, stored: Row | undefined | null): Row | null {
   const { table, value, base } = change;
   if (!stored) {
-    // It was created by this change, or deleted elsewhere. Deletions win, except over text.
-    return value && (!base || table === 'documents') ? value : null;
+    // It was created by this change, or deleted elsewhere. Deletions win, except over content.
+    return value && (!base || isContentTable(table)) ? value : null;
   }
   const storedAt = 'updatedAt' in stored ? stored.updatedAt : '';
   const isNewer = change.at >= storedAt;
@@ -22,6 +33,9 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
   if (change.sent?.includes(fingerprint(stored))) return value;
   if (table === 'documents') {
     return mergeDocuments(base as RichDocument | undefined, value, stored as RichDocument);
+  }
+  if (table === 'drawings') {
+    return mergeDrawings(base as Drawing | undefined, value, stored as Drawing, isNewer);
   }
   if (!base) return isNewer ? value : stored;
 
@@ -53,6 +67,37 @@ function mergeDocuments(
     plainText: documentToPlainText(blocks),
     updatedAt: mine.updatedAt > theirs.updatedAt ? mine.updatedAt : theirs.updatedAt,
   };
+}
+
+/** Two versions of a drawing cannot be combined, so the older one is put aside for the user. */
+function mergeDrawings(
+  base: Drawing | undefined,
+  mine: Drawing,
+  theirs: Drawing,
+  isNewer: boolean,
+): Drawing {
+  const includes = (list: readonly unknown[], item: unknown) =>
+    list.some((other) => isSame(other, item));
+  const changedHere = !isSame(mine.content, base?.content);
+  const changedThere = !isSame(theirs.content, base?.content);
+  const [winner, loser] =
+    changedHere && (!changedThere || isNewer) ? [mine, theirs] : [theirs, mine];
+  const before = base?.conflicts ?? [];
+  const candidates = [
+    ...theirs.conflicts.filter((item) => !includes(before, item) || includes(mine.conflicts, item)),
+    ...mine.conflicts.filter((item) => !includes(before, item)),
+    ...(changedHere && changedThere ? [loser.content] : []),
+  ];
+  const conflicts = candidates.filter(
+    (item, index) => !isSame(item, winner.content) && !includes(candidates.slice(0, index), item),
+  );
+  const key = fingerprint(winner.content);
+  // A picture that was replaced is deleted, so the side that made a new one goes first.
+  const sides = isSame(mine.preview, base?.preview) ? [theirs, mine] : [mine, theirs];
+  const { preview } = sides.find((side) => side.preview?.contentKey === key) ?? theirs;
+  const updatedAt = mine.updatedAt > theirs.updatedAt ? mine.updatedAt : theirs.updatedAt;
+  const merged = { ...winner, preview, conflicts, updatedAt };
+  return isSame(merged, mine) ? mine : merged;
 }
 
 /** Reviews made on both sides all count, and the latest one determines the confidence. */

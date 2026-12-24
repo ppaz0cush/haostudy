@@ -1,0 +1,188 @@
+import {
+  createId,
+  nowIso,
+  type Attachment,
+  type Drawing,
+  type DrawingContent,
+  type DrawingPreview,
+  type Id,
+} from '@/domain';
+import { createAttachment, readAttachment } from './attachments';
+import { createContentCache, type ContentEntry } from './content-cache';
+import { fingerprint, isSame } from './merge';
+import { getGateway, persistence, type QueuedChange } from './persistence';
+
+const cache = createContentCache('drawings');
+
+export const useDrawing: (id: Id | null) => ContentEntry<Drawing> = cache.use;
+export const receiveDrawing = cache.receive;
+export const getCachedDrawing = cache.get;
+export const retryDrawing = (id: Id): void => void cache.load(id);
+
+/** Whether the picture shows the drawing as it is now. */
+export const hasCurrentPreview = ({ preview, content }: Drawing): boolean =>
+  preview?.contentKey === fingerprint(content);
+
+/** A drawing and its files are always queued together, so that none is stored without the other. */
+function store(
+  drawing: Drawing,
+  base: Drawing | undefined,
+  files: readonly QueuedChange[] = [],
+): void {
+  cache.put(drawing.id, drawing);
+  persistence.enqueue([
+    ...files,
+    { table: 'drawings', id: drawing.id, value: drawing, base } as QueuedChange,
+  ]);
+}
+
+const addFile = (value: Attachment): QueuedChange => ({
+  table: 'attachments',
+  id: value.id,
+  value,
+});
+
+function create(
+  content: DrawingContent,
+  preview: DrawingPreview | null,
+  files: readonly QueuedChange[],
+): Id {
+  const id = createId('drw');
+  const now = nowIso();
+  const drawing = { id, content, preview, conflicts: [], createdAt: now, updatedAt: now };
+  store(drawing, undefined, files);
+  return id;
+}
+
+/** Store the returned id in a document only now, so that it never points at nothing. */
+export const createDrawing = (content: DrawingContent): Id => create(content, null, []);
+
+/**
+ * Updates the drawing at once and queues it for saving. `basedOn` is the content that was edited:
+ * when the drawing has got another one meanwhile, that is kept as a conflict.
+ */
+export function saveDrawing(
+  id: Id,
+  content: DrawingContent,
+  { basedOn, newFiles }: { basedOn: DrawingContent; newFiles: readonly Attachment[] },
+): void {
+  const current = cache.get(id);
+  if (!current) throw new Error('The drawing is not loaded');
+  if (isSame(current.content, content)) return;
+  const conflicts = isSame(current.content, basedOn)
+    ? current.conflicts
+    : [...current.conflicts, current.content];
+  store({ ...current, content, conflicts, updatedAt: nowIso() }, current, newFiles.map(addFile));
+}
+
+/** Replaces the picture of a drawing and deletes the one before. */
+export function saveDrawingPreview(
+  id: Id,
+  content: DrawingContent,
+  picture: { svg: string; width: number; height: number },
+): void {
+  const current = cache.get(id);
+  // The picture took a moment to make, and the drawing may have changed since.
+  if (!current || !isSame(current.content, content)) return;
+  const file = createAttachment(new Blob([picture.svg], { type: 'image/svg+xml' }), 'drawing.svg');
+  const preview = {
+    attachmentId: file.id,
+    width: picture.width,
+    height: picture.height,
+    contentKey: fingerprint(content),
+  };
+  store({ ...current, preview }, current, [
+    { ...addFile(file), isDerived: true },
+    ...(current.preview
+      ? [{ table: 'attachments' as const, id: current.preview.attachmentId, value: null }]
+      : []),
+  ]);
+}
+
+/** Exchanges the drawing with a version from elsewhere. Nothing is lost by looking at it. */
+export function switchDrawingVersion(id: Id): void {
+  const current = cache.get(id);
+  const [other, ...rest] = current?.conflicts ?? [];
+  if (!current || !other) return;
+  const updated = { content: other, conflicts: [current.content, ...rest], updatedAt: nowIso() };
+  store({ ...current, ...updated }, current);
+}
+
+export function deleteOtherDrawingVersion(id: Id): void {
+  const current = cache.get(id);
+  if (!current) return;
+  store({ ...current, conflicts: current.conflicts.slice(1), updatedAt: nowIso() }, current);
+}
+
+/**
+ * Creates an independent copy. Files are shared because they never change, except for the
+ * picture, which is deleted as soon as its drawing gets a new one.
+ */
+export async function copyDrawing(id: Id): Promise<Id> {
+  const source = await readNewestDrawing(id);
+  if (!source) throw new Error('This drawing is no longer stored');
+  const { content, preview } = source;
+  const picture =
+    preview && hasCurrentPreview(source)
+      ? await readAttachment(preview.attachmentId).catch(() => null)
+      : null;
+  if (!preview || !picture) return create(content, null, []);
+  const file = createAttachment(picture, 'drawing.svg');
+  return create(content, { ...preview, attachmentId: file.id }, [
+    { ...addFile(file), isDerived: true },
+  ]);
+}
+
+const readNewestDrawing = async (id: Id): Promise<Drawing | undefined> =>
+  (persistence.get('drawings', id)?.value as Drawing | null | undefined) ??
+  (await getGateway().getContent('drawings', id));
+
+/** How the drawings were locked by this tab, which may open one again while it is still saving. */
+const locks = new Map<Id, { users: number; unlock: () => void }>();
+
+/**
+ * Reserves a drawing for this tab and loads its newest version; what another tab saved last may
+ * not have been announced yet. Returns null when another tab has it. The returned function gives
+ * it back once everything is saved.
+ */
+export async function reserveDrawing(id: Id): Promise<(() => void) | null> {
+  const lock = locks.get(id) ?? (await requestLock(id));
+  if (!lock) return null;
+  lock.users++;
+  const release = async () => {
+    while (persistence.get('drawings', id)) {
+      if (!(await persistence.flush())) await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    if (--lock.users > 0) return;
+    locks.delete(id);
+    lock.unlock();
+  };
+  try {
+    const newest = await readNewestDrawing(id);
+    const shown = cache.get(id);
+    if (!shown) await cache.load(id);
+    else if (newest && !isSame(newest, shown)) cache.receive(id, newest);
+  } catch (error) {
+    void release();
+    throw error;
+  }
+  let isReleased = false;
+  return () => {
+    if (!isReleased) void release();
+    isReleased = true;
+  };
+}
+
+const requestLock = (id: Id) =>
+  new Promise<{ users: number; unlock: () => void } | null>((resolve, reject) => {
+    navigator.locks
+      .request(`haostudy-drawing:${id}`, { ifAvailable: true }, (granted) => {
+        if (!granted) return resolve(null);
+        return new Promise<void>((unlock) => {
+          const lock = { users: 0, unlock };
+          locks.set(id, lock);
+          resolve(lock);
+        });
+      })
+      .catch(reject);
+  });

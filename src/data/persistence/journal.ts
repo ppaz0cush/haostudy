@@ -18,10 +18,22 @@ export interface JournalContent {
   changes: UnsavedChange[];
 }
 
+function tryToStore(entries: UnsavedChange[]): boolean {
+  const content: Entry = { version: currentSchemaVersion(), workspaceId: ownWorkspaceId, entries };
+  try {
+    localStorage.setItem(ownKey, JSON.stringify(content));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Unsaved changes, kept synchronously in localStorage while they cannot be stored properly:
  * after a failed save and while the page is being hidden or closed. The next start replays them.
- * Files are too large for this and are left out; `write` reports whether everything fit.
+ * New files are too large for this and are left out. When there is not enough space, the smallest
+ * changes go first, so that a huge drawing cannot keep text from being secured. `write` reports
+ * whether everything that matters fit.
  */
 export const journal = {
   /** Names the workspace that the changes of this tab belong to. */
@@ -30,20 +42,17 @@ export const journal = {
   },
 
   write(changes: readonly UnsavedChange[]): boolean {
-    const entries = changes.filter((change) => change.table !== 'attachments');
-    try {
-      if (entries.length > 0) {
-        const content: Entry = {
-          version: currentSchemaVersion(),
-          workspaceId: ownWorkspaceId,
-          entries,
-        };
-        localStorage.setItem(ownKey, JSON.stringify(content));
-      } else localStorage.removeItem(ownKey);
-      return entries.length === changes.length;
-    } catch {
-      return false;
-    }
+    const isFile = ({ table, value }: UnsavedChange) => table === 'attachments' && value !== null;
+    const entries = changes.filter((change) => !isFile(change));
+    const isComplete = changes.every((change) => !isFile(change) || change.isDerived);
+    if (entries.length === 0) localStorage.removeItem(ownKey);
+    if (entries.length === 0 || tryToStore(entries)) return isComplete;
+    const bySize = entries
+      .map((entry) => ({ entry, size: JSON.stringify(entry).length }))
+      .toSorted((a, b) => a.size - b.size)
+      .map(({ entry }) => entry);
+    while (bySize.pop() && bySize.length > 0) if (tryToStore(bySize)) break;
+    return false;
   },
 
   clear(): void {

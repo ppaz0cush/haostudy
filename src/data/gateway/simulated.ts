@@ -28,9 +28,9 @@ export function withSimulation(gateway: DataGateway): DataGateway {
       await simulate('write');
       return gateway.applyChanges(changes);
     },
-    getDocument: async (id) => {
+    getContent: async (table, id) => {
       await simulate('read');
-      return gateway.getDocument(id);
+      return gateway.getContent(table, id);
     },
     getAttachment: async (id) => {
       await simulate('read');

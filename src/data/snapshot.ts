@@ -5,9 +5,9 @@ import { getGateway, persistence } from './persistence';
 
 /** Everything as the user sees it: what is stored plus changes that are not saved yet. */
 export async function currentSnapshot(): Promise<WorkspaceSnapshot> {
-  const { collections, documents, attachments } = await getGateway().exportAll();
+  const { collections, documents, drawings, attachments } = await getGateway().exportAll();
   const tables = Object.fromEntries(
-    Object.entries({ ...collections, documents, attachments }).map(([name, records]) => [
+    Object.entries({ ...collections, documents, drawings, attachments }).map(([name, records]) => [
       name,
       new Map<string, unknown>(records.map((record) => [record.id, record])),
     ]),
@@ -20,6 +20,7 @@ export async function currentSnapshot(): Promise<WorkspaceSnapshot> {
   }
   const {
     documents: allDocuments,
+    drawings: allDrawings,
     attachments: allAttachments,
     ...others
   } = Object.fromEntries(
@@ -28,6 +29,7 @@ export async function currentSnapshot(): Promise<WorkspaceSnapshot> {
   return {
     collections: others,
     documents: allDocuments,
+    drawings: allDrawings,
     attachments: allAttachments,
   } as unknown as WorkspaceSnapshot;
 }
@@ -43,5 +45,6 @@ export const emptySnapshot = (
     ...collections,
   },
   documents: [],
+  drawings: [],
   attachments: [],
 });

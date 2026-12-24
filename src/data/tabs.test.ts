@@ -124,7 +124,7 @@ describe('two tabs', () => {
     const documentId = start(a, 'From A', 'a');
     expect(start(b, 'From B', 'b')).toBe(documentId);
     await Promise.all([a.persistence.flush(), b.persistence.flush()]);
-    const document = await a.gateway.getDocument(documentId);
+    const document = await a.gateway.getContent('documents', documentId);
     expect(document?.plainText.split('\n').toSorted()).toEqual(['From A', 'From B']);
   });
 });
@@ -366,7 +366,7 @@ describe('cleaning up', () => {
     b.undo();
     await b.persistence.flush();
     expect(await a.deleteUnusedContent(unused, later)).toBe(false);
-    expect(await a.gateway.getDocument('doc_1')).toBeDefined();
+    expect(await a.gateway.getContent('documents', 'doc_1')).toBeDefined();
   });
 
   it('is refused while a closed tab has left changes that are not recovered yet', async () => {
@@ -377,7 +377,7 @@ describe('cleaning up', () => {
     vi.stubGlobal('navigator', {
       locks: { query: async () => ({ held: [{ name: 'haostudy-tab' }] }) },
     });
-    const nothing = { documentIds: [], attachmentIds: [] };
+    const nothing = { documentIds: [], drawingIds: [], attachmentIds: [] };
     expect(await a.deleteUnusedContent(nothing)).toBe(false);
   });
 });

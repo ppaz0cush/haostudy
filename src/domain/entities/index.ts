@@ -6,3 +6,4 @@ export * from './question';
 export * from './relationship';
 export * from './saved-view';
 export * from './topic';
+export * from './drawing';

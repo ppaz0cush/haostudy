@@ -1,3 +1,4 @@
+import { DRAWING_BLOCK, drawingIdFromUrl } from './drawings';
 import type { DocBlock, DocInline, DocTable, DocText } from '../entities/document';
 
 /**
@@ -79,7 +80,13 @@ export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
 
     const image = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(trimmed);
     if (image) {
-      add(block('image', undefined, { url: image[2] ?? '', caption: image[1] ?? '' }));
+      const [, caption = '', url = ''] = image;
+      const drawingId = drawingIdFromUrl(url);
+      add(
+        drawingId
+          ? block(DRAWING_BLOCK, undefined, { drawingId, caption })
+          : block('image', undefined, { url, caption }),
+      );
       continue;
     }
 

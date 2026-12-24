@@ -1,4 +1,5 @@
 import type { DocBlock, DocInline, DocTable, DocText } from '../entities/document';
+import { DRAWING_BLOCK, drawingUrl } from './drawings';
 import { cellContent, inlineToText, isTable } from './plain-text';
 
 /** Portable export. Formatting that Markdown cannot express (colors, sizes) is dropped. */
@@ -55,6 +56,8 @@ function writeBlock(block: DocBlock, number: number): string[] {
     }
     case 'image':
       return [`![${String(props.caption ?? props.name ?? '')}](${String(props.url ?? '')})`];
+    case DRAWING_BLOCK:
+      return [`![${String(props.caption ?? '')}](${drawingUrl(String(props.drawingId ?? ''))})`];
     case 'divider':
       return ['---'];
     case 'video':

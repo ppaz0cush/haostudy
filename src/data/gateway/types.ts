@@ -2,6 +2,7 @@ import type {
   Attachment,
   CollectionName,
   Collections,
+  Drawing,
   Id,
   IsoDateTime,
   RichDocument,
@@ -10,10 +11,18 @@ import type {
 /** Everything that is stored: metadata collections plus content that is loaded on demand. */
 export interface StoredRecords extends Collections {
   documents: RichDocument;
+  drawings: Drawing;
   attachments: Attachment;
 }
 
 export type TableName = keyof StoredRecords;
+
+/** Records that are only loaded when they are shown. Everything else is in memory. */
+export const CONTENT_TABLES = ['documents', 'drawings'] as const satisfies readonly TableName[];
+export type ContentTable = (typeof CONTENT_TABLES)[number];
+
+export const isContentTable = (table: TableName): table is ContentTable =>
+  (CONTENT_TABLES as readonly TableName[]).includes(table);
 
 /** One record as it should be, or is, stored; null when it is deleted. */
 export type StorageChange = {
@@ -28,6 +37,8 @@ export type UnsavedChange = StorageChange & {
   base?: object | undefined;
   /** Fingerprints of versions of this change that were sent before and may be stored already. */
   sent?: readonly string[] | undefined;
+  /** The value can be made again, so leaving the page without having saved it loses nothing. */
+  isDerived?: boolean | undefined;
 };
 
 export type WorkspaceCollections = { [K in CollectionName]: Collections[K][] };
@@ -35,6 +46,7 @@ export type WorkspaceCollections = { [K in CollectionName]: Collections[K][] };
 export interface WorkspaceSnapshot {
   collections: WorkspaceCollections;
   documents: RichDocument[];
+  drawings: Drawing[];
   attachments: Attachment[];
 }
 
@@ -75,7 +87,7 @@ export interface DataGateway {
    * based on is merged with `resolveChange`, in the same transaction.
    */
   applyChanges(changes: readonly UnsavedChange[]): Promise<SavedBatch>;
-  getDocument(id: Id): Promise<RichDocument | undefined>;
+  getContent<K extends ContentTable>(table: K, id: Id): Promise<StoredRecords[K] | undefined>;
   getAttachment(id: Id): Promise<Attachment | undefined>;
   /** The complete workspace including documents and files, for backups. */
   exportAll(): Promise<WorkspaceSnapshot>;

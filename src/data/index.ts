@@ -1,4 +1,9 @@
-export { addAttachment, resolveAttachmentUrl } from './attachments';
+export {
+  addAttachment,
+  createAttachment,
+  readAttachment,
+  resolveAttachmentUrl,
+} from './attachments';
 export { createBackup, readBackup } from './backup';
 export { canCleanUp, deleteUnusedContent, findUnusedContent, type UnusedContent } from './cleanup';
 export {
@@ -8,8 +13,20 @@ export {
   retryDocument,
   saveDocument,
   useDocument,
-  type DocumentEntry,
 } from './documents';
+export {
+  copyDrawing,
+  createDrawing,
+  deleteOtherDrawingVersion,
+  getCachedDrawing,
+  hasCurrentPreview,
+  reserveDrawing,
+  retryDrawing,
+  saveDrawing,
+  saveDrawingPreview,
+  switchDrawingVersion,
+  useDrawing,
+} from './drawings';
 export { useEntities, type EntityState } from './entity-store';
 export { createIndexedDbGateway } from './gateway/indexeddb';
 export { useSimulation, withSimulation } from './gateway/simulated';

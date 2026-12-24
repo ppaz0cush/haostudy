@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FALLBACK_RELATIONSHIP_TYPE_ID, markdownToBlocks, updateConcepts } from '@/domain';
 import type { DataGateway } from './gateway/types';
-import type { Migration } from './migrations';
+import { MIGRATIONS, type Migration } from './migrations';
 import { nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
 
 beforeEach(resetBrowser);
@@ -91,7 +91,7 @@ describe('workspace', () => {
 
 describe('schema evolution', () => {
   const addAliases: Migration = {
-    version: 2,
+    version: 99,
     description: 'Concepts have aliases',
     tables: { concepts: (concept: object) => ({ ...concept, aliases: [] }) },
   };
@@ -99,9 +99,9 @@ describe('schema evolution', () => {
   it('upgrades an existing database and keeps its data', async () => {
     const tab = await openTab();
     const name = nextDatabase();
-    const old = tab.createIndexedDbGateway({ name, migrations: [] });
+    const old = tab.createIndexedDbGateway({ name });
     await old.replaceAll(tab.emptySnapshot({ concepts: [{ id: 'a', title: 'Redis' } as never] }));
-    const upgraded = tab.createIndexedDbGateway({ name, migrations: [addAliases] });
+    const upgraded = tab.createIndexedDbGateway({ name, migrations: [...MIGRATIONS, addAliases] });
     expect((await upgraded.loadWorkspace())?.collections.concepts).toEqual([
       { id: 'a', title: 'Redis', aliases: [] },
     ]);
@@ -132,7 +132,7 @@ describe('schema evolution', () => {
     expect(migrateSnapshot(snapshot, 1, [addAliases]).collections.concepts).toEqual([
       { id: 'a', aliases: [] },
     ]);
-    expect(migrateSnapshot(snapshot, 2, [addAliases]).collections.concepts).toEqual([{ id: 'a' }]);
+    expect(migrateSnapshot(snapshot, 99, [addAliases]).collections.concepts).toEqual([{ id: 'a' }]);
   });
 });
 
@@ -222,9 +222,13 @@ describe('replacing and cleaning up', () => {
     expect((await tab.findUnusedContent()).documentIds).toEqual([]);
     const later = Date.now() + 2 * 60 * 60_000;
     const unused = await tab.findUnusedContent(later);
-    expect(unused).toEqual({ documentIds: ['doc_unused'], attachmentIds: ['att_unused'] });
+    expect(unused).toEqual({
+      documentIds: ['doc_unused'],
+      drawingIds: [],
+      attachmentIds: ['att_unused'],
+    });
     expect(await tab.deleteUnusedContent(unused, later)).toBe(true);
-    expect(await gateway.getDocument('doc_unused')).toBeUndefined();
-    expect(await gateway.getDocument('doc_used')).toBeDefined();
+    expect(await gateway.getContent('documents', 'doc_unused')).toBeUndefined();
+    expect(await gateway.getContent('documents', 'doc_used')).toBeDefined();
   });
 });

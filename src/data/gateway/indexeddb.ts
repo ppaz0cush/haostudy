@@ -4,11 +4,13 @@ import { resolveChange } from '../merge';
 import {
   currentSchemaVersion,
   INITIAL_SCHEMA_VERSION,
+  INITIAL_TABLES,
   migrateSnapshot,
   MIGRATIONS,
   type Migration,
 } from '../migrations';
 import {
+  CONTENT_TABLES,
   WorkspaceReplacedError,
   type DataGateway,
   type StorageChange,
@@ -19,7 +21,7 @@ import {
   type WorkspaceSnapshot,
 } from './types';
 
-const TABLES: readonly TableName[] = [...COLLECTION_NAMES, 'documents', 'attachments'];
+const TABLES: readonly TableName[] = [...COLLECTION_NAMES, ...CONTENT_TABLES, 'attachments'];
 
 type Row = StoredRecords[TableName];
 
@@ -36,20 +38,23 @@ function openDatabase(name: string, migrations: readonly Migration[]): Dexie {
   const db = new Dexie(name);
   // Metadata is filtered in memory, so records only need their primary key.
   db.version(INITIAL_SCHEMA_VERSION).stores({
-    ...Object.fromEntries(TABLES.map((table) => [table, 'id'])),
+    ...Object.fromEntries(INITIAL_TABLES.map((table) => [table, 'id'])),
     meta: 'key',
   });
-  for (const { version, tables } of migrations) {
-    db.version(version).upgrade(async (transaction) => {
-      for (const [table, upgrade] of Object.entries(tables)) {
-        await transaction
-          .table(table)
-          .toCollection()
-          .modify((record: unknown, ref: { value: unknown }) => {
-            ref.value = upgrade(record);
-          });
-      }
-    });
+  for (const { version, newTables = [], tables } of migrations) {
+    const schema = Object.fromEntries(newTables.map((table) => [table, 'id']));
+    db.version(version)
+      .stores(schema)
+      .upgrade(async (transaction) => {
+        for (const [table, upgrade] of Object.entries(tables)) {
+          await transaction
+            .table(table)
+            .toCollection()
+            .modify((record: unknown, ref: { value: unknown }) => {
+              ref.value = upgrade(record);
+            });
+        }
+      });
   }
   return db;
 }
@@ -97,6 +102,7 @@ export function createIndexedDbGateway({
     ({
       collections: await readCollections(),
       documents: await table('documents').toArray(),
+      drawings: await table('drawings').toArray(),
       attachments: await table('attachments').toArray(),
     }) as WorkspaceSnapshot;
   const writeSnapshot = async (
@@ -166,7 +172,7 @@ export function createIndexedDbGateway({
         },
       ),
 
-    getDocument: (id) => db.table<StoredRecords['documents']>('documents').get(id),
+    getContent: (tableName, id) => db.table(tableName).get(id),
     getAttachment: (id) => db.table<StoredRecords['attachments']>('attachments').get(id),
 
     exportAll: () => db.transaction('r', everything, readSnapshot),
@@ -198,7 +204,11 @@ export function createIndexedDbGateway({
       db.transaction('rw', ['meta'], async () => {
         const previous = await readMeta('previous');
         if (previous?.id !== workspaceId) return false;
-        const { collections, ...content } = previous.snapshot;
+        const { collections, ...content } = migrateSnapshot(
+          previous.snapshot,
+          previous.schemaVersion,
+          migrations,
+        );
         const rows = { ...collections, ...content } as unknown as Record<TableName, Row[]>;
         for (const [tableName, group] of groupByTable(changes)) {
           const records = new Map(rows[tableName].map((row) => [row.id, row]));
@@ -209,10 +219,11 @@ export function createIndexedDbGateway({
           }
           rows[tableName] = [...records.values()];
         }
-        const { documents, attachments, ...others } = rows;
-        const snapshot = { collections: others, documents, attachments };
+        const { documents, drawings, attachments, ...others } = rows;
+        const snapshot = { collections: others, documents, drawings, attachments };
         await writeMeta('previous', {
           ...previous,
+          schemaVersion: currentSchemaVersion(migrations),
           snapshot: snapshot as unknown as WorkspaceSnapshot,
         });
         return true;

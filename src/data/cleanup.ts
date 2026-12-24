@@ -1,4 +1,10 @@
-import { referencedAttachmentIds, type Id } from '@/domain';
+import {
+  drawingAttachmentIds,
+  referencedAttachmentIds,
+  referencedDrawingIds,
+  type Id,
+} from '@/domain';
+import type { StorageChange, TableName } from './gateway/types';
 import { journal, persistence } from './persistence';
 import { currentSnapshot } from './snapshot';
 import { isOnlyTab } from './tab-sync';
@@ -6,6 +12,7 @@ import { clearHistory } from './transactions';
 
 export interface UnusedContent {
   documentIds: readonly Id[];
+  drawingIds: readonly Id[];
   attachmentIds: readonly Id[];
 }
 
@@ -13,11 +20,11 @@ export interface UnusedContent {
 const GRACE_PERIOD = 60 * 60_000;
 
 /**
- * Finds documents and files that nothing refers to any more. They remain when a concept or
+ * Finds documents, drawings and files that nothing refers to any more. They remain when a concept or
  * question is deleted, so that deleting can be undone without copying documents around.
  */
 export async function findUnusedContent(now: number = Date.now()): Promise<UnusedContent> {
-  const { collections, documents, attachments } = await currentSnapshot();
+  const { collections, documents, drawings, attachments } = await currentSnapshot();
   const owned = new Set<Id | null>([
     ...collections.concepts.map(({ documentId }) => documentId),
     ...collections.questions.map(({ answerDocumentId }) => answerDocumentId),
@@ -27,13 +34,16 @@ export async function findUnusedContent(now: number = Date.now()): Promise<Unuse
 
   const unused = documents.filter((document) => !owned.has(document.id) && isOld(document));
   const unusedIds = new Set(unused.map(({ id }) => id));
-  const referenced = new Set(
-    documents
-      .filter(({ id }) => !unusedIds.has(id))
-      .flatMap(({ blocks }) => referencedAttachmentIds(blocks)),
-  );
+  const used = documents.filter(({ id }) => !unusedIds.has(id));
+  const shown = new Set(used.flatMap(({ blocks }) => referencedDrawingIds(blocks)));
+  const isUnused = (drawing: (typeof drawings)[number]) => !shown.has(drawing.id) && isOld(drawing);
+  const referenced = new Set([
+    ...used.flatMap(({ blocks }) => referencedAttachmentIds(blocks)),
+    ...drawings.filter((drawing) => !isUnused(drawing)).flatMap(drawingAttachmentIds),
+  ]);
   return {
     documentIds: [...unusedIds],
+    drawingIds: drawings.filter(isUnused).map(({ id }) => id),
     attachmentIds: attachments
       .filter((attachment) => !referenced.has(attachment.id) && isOld(attachment))
       .map(({ id }) => id),
@@ -60,17 +70,12 @@ export async function deleteUnusedContent(
   const current = await findUnusedContent(now);
   const still = (ids: readonly Id[], confirmedIds: readonly Id[]) =>
     ids.filter((id) => confirmedIds.includes(id));
+  const remove = (table: TableName, ids: readonly Id[]) =>
+    ids.map((id) => ({ table, id, value: null }) as StorageChange);
   persistence.enqueue([
-    ...still(current.documentIds, confirmed.documentIds).map((id) => ({
-      table: 'documents' as const,
-      id,
-      value: null,
-    })),
-    ...still(current.attachmentIds, confirmed.attachmentIds).map((id) => ({
-      table: 'attachments' as const,
-      id,
-      value: null,
-    })),
+    ...remove('documents', still(current.documentIds, confirmed.documentIds)),
+    ...remove('drawings', still(current.drawingIds, confirmed.drawingIds)),
+    ...remove('attachments', still(current.attachmentIds, confirmed.attachmentIds)),
   ]);
   return persistence.flush();
 }

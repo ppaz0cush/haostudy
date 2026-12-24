@@ -16,9 +16,13 @@ export function resetBrowser(): void {
     localStorage,
   });
   const held: { name: string }[] = [];
-  const request = (name: string) => {
-    held.push({ name });
-    return new Promise(() => {});
+  type Granted = (lock: object | null) => unknown;
+  const request = async (name: string, options: { ifAvailable?: boolean }, use: Granted) => {
+    if (options.ifAvailable && held.some((lock) => lock.name === name)) return use(null);
+    const lock = { name };
+    held.push(lock);
+    await use(lock);
+    held.splice(held.indexOf(lock), 1);
   };
   vi.stubGlobal('navigator', { locks: { request, query: async () => ({ held }) } });
 }

@@ -1,9 +1,12 @@
+import { COLLECTION_NAMES } from '@/domain';
 import type { TableName, WorkspaceSnapshot } from './gateway/types';
 
 export interface Migration {
   /** The schema version that this migration produces. */
   version: number;
   description: string;
+  /** Tables that did not exist before. They start empty. */
+  newTables?: readonly TableName[];
   /** Turns one stored record of the previous version into the new shape. */
   // Old shapes are by definition not described by the current types.
   // oxlint-disable-next-line typescript/no-explicit-any
@@ -17,9 +20,22 @@ export interface Migration {
  * Example: { version: 2, description: 'Concepts have aliases',
  *            tables: { concepts: (concept) => ({ ...concept, aliases: [] }) } }
  */
-export const MIGRATIONS: readonly Migration[] = [];
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    version: 2,
+    description: 'Documents can contain drawings, which are stored on their own',
+    newTables: ['drawings'],
+    tables: {},
+  },
+];
 
 export const INITIAL_SCHEMA_VERSION = 1;
+/** Never add to this list; a new table needs a migration. */
+export const INITIAL_TABLES: readonly TableName[] = [
+  ...COLLECTION_NAMES,
+  'documents',
+  'attachments',
+];
 
 export const currentSchemaVersion = (migrations: readonly Migration[] = MIGRATIONS): number =>
   migrations.at(-1)?.version ?? INITIAL_SCHEMA_VERSION;
@@ -41,6 +57,8 @@ export function migrateSnapshot(
   migrations: readonly Migration[] = MIGRATIONS,
 ): WorkspaceSnapshot {
   let { collections, documents, attachments } = snapshot;
+  // Snapshots from before version 2 have none.
+  let drawings = (snapshot as Partial<WorkspaceSnapshot>).drawings ?? [];
   for (const { version, tables } of migrations) {
     if (version <= fromVersion) continue;
     collections = Object.fromEntries(
@@ -50,7 +68,8 @@ export function migrateSnapshot(
       }),
     ) as typeof collections;
     if (tables.documents) documents = documents.map(tables.documents) as typeof documents;
+    if (tables.drawings) drawings = drawings.map(tables.drawings) as typeof drawings;
     if (tables.attachments) attachments = attachments.map(tables.attachments) as typeof attachments;
   }
-  return { collections, documents, attachments };
+  return { collections, documents, drawings, attachments };
 }

@@ -63,15 +63,15 @@ function StorageSettings() {
       return;
     }
     const unused = await findUnusedContent();
-    const { documentIds, attachmentIds } = unused;
-    if (documentIds.length + attachmentIds.length === 0) {
+    const { documentIds, drawingIds, attachmentIds } = unused;
+    if (documentIds.length + drawingIds.length + attachmentIds.length === 0) {
       toast({ title: 'There is nothing to clean up' });
       return;
     }
     const confirmed = await confirm({
-      title: `Delete ${plural(documentIds.length, 'unused document')} and ${plural(attachmentIds.length, 'unused file')}?`,
+      title: `Delete ${plural(documentIds.length, 'unused document')}, ${plural(drawingIds.length, 'drawing')} and ${plural(attachmentIds.length, 'file')}?`,
       description:
-        'They belonged to concepts, questions or images that were deleted. This cannot be undone.',
+        'They belonged to concepts, questions, drawings or images that were deleted. This cannot be undone.',
       confirmLabel: 'Delete them',
       danger: true,
     });
@@ -130,7 +130,7 @@ function BackupSettings() {
   return (
     <SettingGroup
       title="Backup"
-      description="One file with everything: concepts, documents, images, questions, reviews and boards."
+      description="One file with everything: concepts, documents, drawings, images, questions, reviews and boards."
     >
       <SettingRow
         label="Download a backup"

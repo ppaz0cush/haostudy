@@ -56,7 +56,7 @@ function StoredDocument({
       />
     );
   }
-  const blocks = entry.status === 'ready' ? entry.document.blocks : NO_BLOCKS;
+  const blocks = entry.status === 'ready' ? entry.value.blocks : NO_BLOCKS;
   return (
     <Suspense fallback={<DocumentReader blocks={blocks} className="doc-pending" />}>
       <BlockEditor
@@ -95,7 +95,7 @@ function NewDocument({
   return (
     <Suspense fallback={<Loading />}>
       <BlockEditor
-        initialBlocks={document?.document.blocks ?? NO_BLOCKS}
+        initialBlocks={document?.value.blocks ?? NO_BLOCKS}
         externalRevision={document?.externalRevision ?? 0}
         placeholder={placeholder}
         autoFocus={autoFocus}

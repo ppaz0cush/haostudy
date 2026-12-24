@@ -60,6 +60,13 @@ describe('markdown', () => {
     expect(again).toEqual(blocks);
   });
 
+  it('keeps drawings', () => {
+    const drawing = '![Failover](drawing:drw_1)';
+    const [block] = markdownToBlocks(drawing);
+    expect(block).toMatchObject({ type: 'drawing', props: { drawingId: 'drw_1' } });
+    expect(blocksToMarkdown([block!]).trim()).toBe(drawing);
+  });
+
   it('keeps underscores inside words and asterisks in expressions', () => {
     const [block] = markdownToBlocks('Use max_connections and 2 * 3 * 4');
     expect(block?.content).toEqual([

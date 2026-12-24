@@ -11,12 +11,13 @@ import {
   replaceEntities,
   useEntities,
 } from './entity-store';
-import type {
-  DataGateway,
-  StorageChange,
-  UnsavedChange,
-  WorkspaceCollections,
-  WorkspaceSnapshot,
+import {
+  isContentTable,
+  type DataGateway,
+  type StorageChange,
+  type UnsavedChange,
+  type WorkspaceCollections,
+  type WorkspaceSnapshot,
 } from './gateway/types';
 import { isSame, resolveChange } from './merge';
 import {
@@ -102,16 +103,16 @@ async function recoverUnsavedChanges(): Promise<void> {
     const waiting = persistence.get(change.table, change.id);
     const stored = waiting
       ? waiting.value
-      : change.table === 'documents'
-        ? await getGateway().getDocument(change.id)
+      : isContentTable(change.table)
+        ? await getGateway().getContent(change.table, change.id)
         : change.table === 'attachments'
           ? undefined
           : useEntities.getState()[change.table].get(change.id);
     const value = resolveChange(change, stored);
     if (isSame(value, stored ?? null)) continue;
     persistence.enqueue([{ ...change, value, base: stored ?? undefined } as UnsavedChange]);
-    // Documents are loaded later, and then come from the queue.
-    if (change.table !== 'documents' && change.table !== 'attachments') {
+    // Content is loaded later, and then comes from the queue.
+    if (!isContentTable(change.table) && change.table !== 'attachments') {
       const entities = new Map<Id, unknown>(useEntities.getState()[change.table]);
       if (value) entities.set(change.id, value);
       else entities.delete(change.id);

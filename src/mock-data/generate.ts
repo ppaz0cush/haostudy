@@ -29,6 +29,7 @@ import { createRandom, type Random } from './random';
 export interface MockWorkspace {
   collections: { [K in keyof Collections]: Collections[K][] };
   documents: RichDocument[];
+  drawings: never[];
   attachments: Attachment[];
 }
 
@@ -197,6 +198,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
       savedViews: createSavedViews(daysAgo(30)),
     },
     documents,
+    drawings: [],
     attachments: Object.entries(imageContents).map(([name, svg]) => {
       const blob = new Blob([svg], { type: 'image/svg+xml' });
       return {

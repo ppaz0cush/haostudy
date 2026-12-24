@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { COLLECTION_NAMES, type Attachment, type CollectionName } from '@/domain';
 import type { WorkspaceCollections, WorkspaceSnapshot } from './gateway/types';
 import { currentSchemaVersion, migrateSnapshot } from './migrations';
-import { COLLECTION_SCHEMAS, documentSchema } from './schemas';
+import { COLLECTION_SCHEMAS, documentSchema, drawingSchema } from './schemas';
 import { currentSnapshot } from './snapshot';
 
 const APP = 'haostudy';
@@ -13,6 +13,8 @@ const envelope = z.object({
   exportedAt: z.string(),
   collections: z.record(z.string(), z.array(z.looseObject({ id: z.string() }))),
   documents: z.array(z.looseObject({ id: z.string() })),
+  /** Since version 2. */
+  drawings: z.array(z.looseObject({ id: z.string() })).default([]),
   attachments: z.array(
     z.object({
       id: z.string(),
@@ -27,7 +29,7 @@ const envelope = z.object({
 
 /** One JSON file with everything, including files as base64 and changes that are not saved yet. */
 export async function createBackup(): Promise<Blob> {
-  const { collections, documents, attachments } = await currentSnapshot();
+  const { collections, documents, drawings, attachments } = await currentSnapshot();
   const files = await Promise.all(
     attachments.map(async ({ blob, ...file }) => ({ ...file, data: await toBase64(blob) })),
   );
@@ -37,6 +39,7 @@ export async function createBackup(): Promise<Blob> {
     exportedAt: new Date().toISOString(),
     collections: collections as unknown as z.input<typeof envelope>['collections'],
     documents: documents as unknown as z.input<typeof envelope>['documents'],
+    drawings: drawings as unknown as z.input<typeof envelope>['drawings'],
     attachments: files,
   };
   return new Blob([JSON.stringify(content)], { type: 'application/json' });
@@ -66,6 +69,7 @@ export async function readBackup(file: Blob): Promise<WorkspaceSnapshot> {
         ...content.collections,
       } as unknown as WorkspaceCollections,
       documents: content.documents as unknown as WorkspaceSnapshot['documents'],
+      drawings: content.drawings as unknown as WorkspaceSnapshot['drawings'],
       attachments,
     },
     content.schemaVersion,
@@ -75,6 +79,7 @@ export async function readBackup(file: Blob): Promise<WorkspaceSnapshot> {
       COLLECTION_NAMES.map((name) => [name, check(name, migrated.collections[name])]),
     ) as unknown as WorkspaceCollections,
     documents: checkAll('documents', documentSchema, migrated.documents),
+    drawings: checkAll('drawings', drawingSchema, migrated.drawings),
     attachments,
   };
 }

@@ -1,0 +1,37 @@
+import type { Id, Timestamps } from './common';
+
+export type JsonValue =
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue | undefined };
+
+/** A drawing that documents show by its id. The library that drew it is only known by `format`. */
+export interface Drawing extends Timestamps {
+  id: Id;
+  content: DrawingContent;
+  /** A picture for reading. It can always be made again from the content. */
+  preview: DrawingPreview | null;
+  /** Versions that were made elsewhere at the same time. They stay until the user has decided. */
+  conflicts: DrawingContent[];
+}
+
+/** Replaced as a whole, because its parts only fit to each other. */
+export interface DrawingContent {
+  /** Names the engine that understands `scene`. */
+  format: string;
+  /** The engine's own version of its format. */
+  formatVersion: number;
+  /** Exactly what the engine exports. Nothing outside of the engine looks into it. */
+  scene: JsonValue;
+  /** The attachment behind each of the engine's file ids. */
+  files: Record<string, Id>;
+  /** The text in the drawing. Used for descriptions and future full-text search. */
+  plainText: string;
+}
+
+export interface DrawingPreview {
+  /** An SVG made for a light background, which needs no engine to be shown. */
+  attachmentId: Id;
+  width: number;
+  height: number;
+  /** Fingerprint of the content it shows. */
+  contentKey: string;
+}

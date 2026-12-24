@@ -1,5 +1,6 @@
 import { COLLECTION_NAMES, type CollectionName } from '@/domain';
 import { receiveDocument } from './documents';
+import { receiveDrawing } from './drawings';
 import { applyEntityChanges, type EntityChange } from './entity-store';
 import type { SavedBatch, StorageChange, UnsavedChange } from './gateway/types';
 import { isSame, resolveChange } from './merge';
@@ -102,6 +103,7 @@ function show(changes: readonly StorageChange[]): void {
   const entityChanges: Pick<EntityChange, 'collection' | 'id' | 'after'>[] = [];
   for (const { table, id, value } of changes) {
     if (table === 'documents') receiveDocument(id, value);
+    else if (table === 'drawings') receiveDrawing(id, value);
     else if (isCollection(table)) {
       entityChanges.push({ collection: table, id, after: value ?? undefined } as EntityChange);
     }
