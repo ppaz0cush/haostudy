@@ -8,6 +8,7 @@ export type QuestionDraft = Pick<Question, 'title'> & QuestionPatch;
 export function createQuestion(tx: Tx, draft: QuestionDraft): Question {
   const now = nowIso();
   const question: Question = {
+    note: '',
     answerDocumentId: null,
     topicIds: [],
     conceptIds: [],

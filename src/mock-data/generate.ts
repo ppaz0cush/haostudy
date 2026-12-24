@@ -124,6 +124,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
       questions.push({
         id,
         title: plain(source.q),
+        note: '',
         answerDocumentId: source.answer
           ? addDocument(`doc_answer-${key}`, source.answer, dates)
           : null,

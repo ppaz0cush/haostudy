@@ -98,6 +98,7 @@ export const COLLECTION_SCHEMAS = {
   questions: z.object({
     id,
     title: z.string(),
+    note: z.string(),
     answerDocumentId: id.nullable(),
     topicIds: ids,
     conceptIds: ids,

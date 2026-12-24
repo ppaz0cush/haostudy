@@ -14,6 +14,7 @@ import { Button } from '@/shared/ui/Button';
 import { Kbd } from '@/shared/ui/Kbd';
 import { toast } from '@/shared/ui/toast';
 import { questionActions } from './question-actions';
+import { QuestionNote } from './QuestionNote';
 import { RecallRating } from './RecallRating';
 
 const TOUCH_INTERVAL = 60_000;
@@ -86,6 +87,7 @@ export function AnswerSection({ question }: { question: Question }) {
   }
   return (
     <div>
+      <QuestionNote question={question} />
       <div className="mb-1 flex h-6 items-center justify-between">
         <h3 className="font-semibold">Answer</h3>
         {question.answerDocumentId && (

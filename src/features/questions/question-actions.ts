@@ -52,6 +52,12 @@ export const questionActions = {
     }
   },
 
+  setNote(id: Id, note: string): void {
+    transact({ label: 'Edit note', mergeKey: `note:${id}` }, (tx) =>
+      updateQuestions(tx, [id], { note }),
+    );
+  },
+
   setArchived(ids: readonly Id[], archived: boolean): void {
     transact({ label: archived ? 'Archive' : 'Restore' }, (tx) =>
       setQuestionsArchived(tx, ids, archived),

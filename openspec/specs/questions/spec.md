@@ -8,7 +8,7 @@ A database of interview questions with rich answers, their relation to knowledge
 
 ### Requirement: Question table
 
-The app SHALL list questions with the same table features as concepts, filtered by text, topic, confidence, priority, difficulty, time since the last review, related knowledge, missing answer and archived state.
+The app SHALL list questions with the same table features as concepts, filtered by text (in the wording and the note), topic, confidence, priority, difficulty, time since the last review, related knowledge, missing answer and archived state.
 
 #### Scenario: A thousand questions
 
@@ -47,6 +47,25 @@ The app SHALL record a review with a rating from 1 (blank) to 5 (fluent) and upd
 
 - **WHEN** the user changes the confidence as a property
 - **THEN** no review is recorded
+
+### Requirement: Note
+
+The app SHALL keep one note per question for what to remember next time, such as a weak point. It is saved while typing.
+
+#### Scenario: No hints
+
+- **WHEN** a question is opened or practiced and its answer is still hidden
+- **THEN** its note is hidden as well, and appears above the answer when that is revealed
+
+#### Scenario: Before an interview
+
+- **WHEN** the user looks through the question table
+- **THEN** the notes are shown in a column and can be edited there
+
+#### Scenario: Leaving at once
+
+- **WHEN** the user closes the page or goes to another question right after typing
+- **THEN** the note is complete and belongs to the question it was written for
 
 ### Requirement: Creation from anywhere
 

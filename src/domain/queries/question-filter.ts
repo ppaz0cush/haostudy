@@ -61,7 +61,7 @@ export function filterQuestions(
       (question.answerDocumentId !== null) !== (filter.answer === 'with')
     )
       continue;
-    if (words.length > 0 && !containsWords(question.title, words)) continue;
+    if (words.length > 0 && !containsWords(`${question.title} ${question.note}`, words)) continue;
     result.push(question);
   }
   return result;

@@ -11,6 +11,7 @@ import {
   finishQuestion,
   previousQuestion,
   questionActions,
+  QuestionNote,
   RecallRating,
   RelatedKnowledge,
   type PracticeSession,
@@ -38,7 +39,7 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
   const earlier = session.results[questionId];
   const earlierReview = earlier && earlier !== 'skipped' ? earlier : null;
   const [revealed, setRevealed] = useState(earlierReview !== null);
-  const [notes, setNotes] = useState('');
+  const [attempt, setAttempt] = useState('');
   const { index, questionIds } = session;
   usePrefetchedAnswers(questionIds.slice(index, index + 2));
 
@@ -101,14 +102,14 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
               <QuestionFacts question={question} />
               <h2 className="mt-2.5 text-2xl leading-snug font-semibold">{question.title}</h2>
               {revealed ? (
-                <Answer question={question} notes={notes.trim()} />
+                <Answer question={question} attempt={attempt.trim()} />
               ) : (
                 <Textarea
-                  aria-label="Notes"
+                  aria-label="Your attempt"
                   rows={5}
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Say it out loud, or sketch your answer here. Notes are not saved."
+                  value={attempt}
+                  onChange={(event) => setAttempt(event.target.value)}
+                  placeholder="Say it out loud, or sketch your answer here. This is not saved."
                   className="mt-6 px-3 py-2.5 leading-normal"
                 />
               )}
@@ -165,17 +166,20 @@ function QuestionFacts({ question }: { question: Question }) {
   );
 }
 
-function Answer({ question, notes }: { question: Question; notes: string }) {
+function Answer({ question, attempt }: { question: Question; attempt: string }) {
   const [editing, setEditing] = useState(question.answerDocumentId === null);
   return (
     <>
-      {notes && (
-        <section aria-label="Your notes" className="mt-6 rounded-lg bg-hover px-3.5 py-2.5">
-          <h3 className="mb-0.5 text-xs font-medium text-fg-faint">Your notes</h3>
-          <p className="whitespace-pre-wrap">{notes}</p>
+      {attempt && (
+        <section aria-label="Your attempt" className="mt-6 rounded-lg bg-hover px-3.5 py-2.5">
+          <h3 className="mb-0.5 text-xs font-medium text-fg-faint">Your attempt</h3>
+          <p className="whitespace-pre-wrap">{attempt}</p>
         </section>
       )}
-      <section aria-label="Answer" className="mt-6">
+      <div className="mt-6">
+        <QuestionNote question={question} />
+      </div>
+      <section aria-label="Answer">
         <div className="mb-1 flex h-6 items-center justify-between">
           <h3 className="font-semibold">Answer</h3>
           {!editing && (

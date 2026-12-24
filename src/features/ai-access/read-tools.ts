@@ -60,7 +60,7 @@ export function getOverview(): ToolContent[] {
         relationship:
           'A connection between two concepts, of a certain kind. Reads from both sides, for example "uses" and "used by".',
         question:
-          'An interview question with an answer. Refers to the concepts it is about in conceptIds.',
+          'An interview question with an answer. Refers to the concepts it is about in conceptIds. Its note is what the user wants to remember for the next attempt, often a weak point.',
         confidence:
           'How well the user recalled an answer: 1 blank, 2 weak, 3 partial, 4 good, 5 fluent, null not rated. Below 4 needs practice.',
         board: 'Concepts arranged by hand. Each boardNode places one concept.',

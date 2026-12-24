@@ -129,6 +129,39 @@ test.describe('questions', () => {
     await expect(rows.nth(1)).not.toContainText('low');
   });
 
+  test('a note is edited in the table, found by the filter, and hidden with the answer', async ({
+    page,
+  }) => {
+    await page.getByLabel('Filter questions').fill('fan out invoices');
+    const row = grid(page).getByRole('row').nth(1);
+    await row.locator('[data-column=note]').click();
+    await page.getByRole('textbox', { name: 'Note' }).fill('Weak: bindings');
+    await page.keyboard.press('Escape');
+    await expect(row).toContainText('Weak: bindings');
+    await page.getByLabel('Filter questions').fill('weak bindings');
+    await expect.poll(() => count(page)).toBe(1);
+    await page.getByLabel('Filter questions').fill('fan out invoices');
+
+    await row.getByRole('link').click();
+    await expect(panel(page).getByRole('button', { name: /Reveal answer/ })).toBeVisible();
+    const note = panel(page).getByRole('textbox', { name: 'Note' });
+    await expect(note).toHaveCount(0);
+    await page.keyboard.press('Space');
+    await expect(note).toHaveValue('Weak: bindings');
+
+    // Leaving at once must not lose what was typed last, nor move it to another question.
+    await note.fill('Weak: routing keys');
+    await page.reload();
+    await expect(row).toContainText('Weak: routing keys');
+    await expect(panel(page).getByRole('button', { name: /Reveal answer/ })).toBeVisible();
+    await page.keyboard.press('Space');
+    await note.fill('');
+    await page.keyboard.press('Escape');
+    await expect(row).not.toContainText('Weak');
+    await page.keyboard.press('Control+z');
+    await expect(note).toHaveValue('Weak: routing keys');
+  });
+
   test('archived and deleted questions disappear and can be brought back', async ({ page }) => {
     const all = await count(page);
     await grid(page).getByRole('row').nth(1).click({ button: 'right' });

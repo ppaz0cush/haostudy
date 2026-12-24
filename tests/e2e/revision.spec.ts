@@ -68,16 +68,39 @@ test.describe('revision', () => {
     await expect(page.getByText('1 / 1')).toBeVisible();
   });
 
-  test('notes stay visible next to the answer', async ({ page }) => {
+  test('the attempt stays visible next to the answer', async ({ page }) => {
     await page.goto('/questions');
     await page.getByLabel('Filter questions').fill('fan out invoices');
     await page.getByRole('button', { name: 'Practice these' }).click();
-    await page.getByLabel('Notes').fill('topic exchange, one queue per service');
+    await page.getByLabel('Your attempt').fill('topic exchange, one queue per service');
     await page.keyboard.press('Control+Enter');
-    await expect(page.getByRole('region', { name: 'Your notes' })).toContainText('one queue');
+    await expect(page.getByRole('region', { name: 'Your attempt' })).toContainText('one queue');
     await page.getByRole('link', { name: 'Topic Exchange' }).click();
     await expect(page.getByRole('complementary', { name: 'Concept' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Your notes' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Your attempt' })).toBeVisible();
+  });
+
+  test('a note is written after revealing and shown again next time', async ({ page }) => {
+    await page.goto('/questions');
+    await page.getByLabel('Filter questions').fill('fan out invoices');
+    await page.getByRole('button', { name: 'Practice these' }).click();
+    const note = page.getByRole('textbox', { name: 'Note' });
+    await expect(page.getByRole('button', { name: 'Reveal answer' })).toBeVisible();
+    await expect(note).toHaveCount(0);
+    await page.keyboard.press('Space');
+    await note.click();
+    // Digits belong to the note while it is written, and rate again after leaving it.
+    await page.keyboard.type('Forgot 2 things:');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('queue per service');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('2');
+    await expect(page.getByRole('heading', { name: 'Session finished' })).toBeVisible();
+
+    await reload(page);
+    await page.getByRole('button', { name: 'Practice 1 again' }).click();
+    await page.keyboard.press('Space');
+    await expect(note).toHaveValue('Forgot 2 things:\nqueue per service');
   });
 
   test('a topic shows its own questions, concepts and boards', async ({ page }) => {

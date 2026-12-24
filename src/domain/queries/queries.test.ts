@@ -72,6 +72,7 @@ describe('filters', () => {
     ({
       id,
       title: id,
+      note: '',
       topicIds: [],
       conceptIds: [],
       priority: 'medium',
@@ -110,6 +111,13 @@ describe('filters', () => {
   it('treats unrated and never reviewed questions as needing review', () => {
     expect(match({ confidences: [0, 2] })).toEqual(['persistence rdb', 'partitions']);
     expect(match({ notReviewedForDays: 7 })).toEqual(['persistence aof', 'partitions']);
+  });
+
+  it('searches the note', () => {
+    const weak = question('design ticketmaster', { note: 'Forgot the flash sale' });
+    const find = (text: string) => filterQuestions([weak], { ...EMPTY_QUESTION_FILTER, text }, now);
+    expect(find('ticketmaster flash')).toEqual([weak]);
+    expect(find('kafka')).toEqual([]);
   });
 
   it('shows archived items only on request', () => {
@@ -208,6 +216,7 @@ describe('practice', () => {
   const question = (id: string, extra: Partial<Question> = {}): Question => ({
     id,
     title: id,
+    note: '',
     answerDocumentId: null,
     topicIds: ['redis'],
     conceptIds: [],

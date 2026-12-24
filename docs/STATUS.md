@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-24. Update this file at the end of every working session._
+_Last updated: 2026-12-25. Update this file at the end of every working session._
 
 **Phase:** the frontend is complete and stores everything locally. The user is evaluating it in daily use. Backend
 development has not started and needs the user's go-ahead.
@@ -30,6 +30,7 @@ What each part does is specified in `openspec/specs`. All checks, end-to-end sce
   clean-up deletes their images.
 
 - Created and modified dates can be set by hand for concepts, questions and boards (2026-12-24). This is schema version 3.
+- Questions have a note for weak points (2026-12-25). This is schema version 4.
 - A question can be shown as a graph with its concepts (2026-12-24, `/explore/<question id>`).
 - AI assistants can read everything and open pages through MCP (2026-12-24, [decision](decisions/0008-ai-access.md)). Off until it is
   switched on in Settings, AI access. Tried with Copilot CLI.

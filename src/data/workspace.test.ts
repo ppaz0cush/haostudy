@@ -135,7 +135,11 @@ describe('schema evolution', () => {
     await before.replaceAll(
       tab.emptySnapshot({ concepts: [old], questions: [old], boards: [old] }),
     );
-    const upgraded = { id: 'a', title: 'Years of knowledge', datesSetAt: null };
+    const upgraded = expect.objectContaining({
+      id: 'a',
+      title: 'Years of knowledge',
+      datesSetAt: null,
+    });
     const { collections } = (await tab.createIndexedDbGateway({ name }).loadWorkspace())!;
     for (const table of ['concepts', 'questions', 'boards'] as const) {
       expect(collections[table]).toEqual([upgraded]);
@@ -146,6 +150,24 @@ describe('schema evolution', () => {
     // A new record can end up in data that was put aside by an older version.
     const recent = { id: 'a', datesSetAt: '2026-01-01T00:00:00.000Z' };
     expect(migrateRecord('concepts', recent, 1)).toEqual(recent);
+  });
+
+  it('adds an empty note to questions in databases, backups and journals', async () => {
+    const tab = await openTab();
+    const { migrateRecord, migrateSnapshot } = await import('./migrations');
+    const old = { id: 'a', title: 'Why?', datesSetAt: null } as never;
+    const upgraded = { id: 'a', title: 'Why?', datesSetAt: null, note: '' };
+    const name = nextDatabase();
+    const migrations = MIGRATIONS.filter(({ version }) => version < 4);
+    const before = tab.createIndexedDbGateway({ name, migrations });
+    await before.replaceAll(tab.emptySnapshot({ questions: [old] }));
+    const after = await tab.createIndexedDbGateway({ name }).loadWorkspace();
+    expect(after?.collections.questions).toEqual([upgraded]);
+    const backup = migrateSnapshot(tab.emptySnapshot({ questions: [old] }), 3);
+    expect(backup.collections.questions).toEqual([upgraded]);
+    expect(migrateRecord('questions', old, 3)).toEqual(upgraded);
+    const recent = { id: 'a', note: 'Forgot the expiry' };
+    expect(migrateRecord('questions', recent, 3)).toEqual(recent);
   });
 
   it('upgrades backups with the same migration', async () => {

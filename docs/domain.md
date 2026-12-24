@@ -44,6 +44,9 @@ content. Below 4 counts as "not solid". A review can be corrected or taken back 
 touched later, because future spaced repetition depends on it. `reviewCount`, `lastReviewedAt` and `confidence` of the
 question are a summary of its reviews; confidence can also be set by hand.
 
+**Note.** One per question, for what to remember next time. Writing it is an edit, not a review. It can give hints, so it is hidden
+together with the answer, except in the table.
+
 **Practice selection** (`src/domain/queries/practice.ts`): weakest first means confidence, then priority, then the longest time
 since the last review, and random order among equals so that topics mix.
 

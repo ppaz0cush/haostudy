@@ -30,10 +30,11 @@ function allItems(): Item[] {
       documentId,
       archived: archivedAt !== null,
     })),
-    ...[...questions.values()].map(({ id, title, answerDocumentId, archivedAt }) => ({
+    ...[...questions.values()].map(({ id, title, note, answerDocumentId, archivedAt }) => ({
       type: 'question' as const,
       id,
       title,
+      description: note,
       documentId: answerDocumentId,
       archived: archivedAt !== null,
     })),

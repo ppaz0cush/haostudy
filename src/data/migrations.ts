@@ -32,6 +32,11 @@ export const MIGRATIONS: readonly Migration[] = [
     description: 'Concepts, questions and boards note when their dates were set by hand',
     tables: { concepts: addDatesSetAt, questions: addDatesSetAt, boards: addDatesSetAt },
   },
+  {
+    version: 4,
+    description: 'Questions have a note',
+    tables: { questions: (record: object) => ({ note: '', ...record }) },
+  },
 ];
 
 export const INITIAL_SCHEMA_VERSION = 1;

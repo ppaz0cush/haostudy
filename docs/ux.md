@@ -16,16 +16,17 @@ what the existing screens do.
 
 ## Patterns
 
-| Need                         | Use                                                                         |
-| ---------------------------- | --------------------------------------------------------------------------- |
-| Choose one of a few values   | `openChoices` or a menu with check marks                                    |
-| Choose from many             | `OptionPicker` in a popover: type, Enter, stays open for more               |
-| Edit text                    | `InlineEdit`: looks like text, Enter saves, Escape restores                 |
-| Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages  |
-| Actions on several           | Select with checkbox, X, Shift or Ctrl; the filter row turns into a toolbar |
-| Filter                       | `FilterButton`, always visible, so that a filter is one click away          |
-| Confirmation with a way back | `toast` with an Undo action                                                 |
-| Nothing to show              | `EmptyState` with the next sensible action                                  |
+| Need                         | Use                                                                               |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| Choose one of a few values   | `openChoices` or a menu with check marks                                          |
+| Choose from many             | `OptionPicker` in a popover: type, Enter, stays open for more                     |
+| Edit text                    | `InlineEdit`: looks like text, Enter saves, Escape restores                       |
+| Write a longer note          | `QuestionNote`: line breaks, saved while typing, Escape leaves and keeps the text |
+| Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages        |
+| Actions on several           | Select with checkbox, X, Shift or Ctrl; the filter row turns into a toolbar       |
+| Filter                       | `FilterButton`, always visible, so that a filter is one click away                |
+| Confirmation with a way back | `toast` with an Undo action                                                       |
+| Nothing to show              | `EmptyState` with the next sensible action                                        |
 
 In tables, a click on the title opens the item; a click on any other cell edits it.
 

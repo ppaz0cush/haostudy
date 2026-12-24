@@ -8,6 +8,7 @@ Interview questions with hidden answers.
 | Filters                             | `QuestionFilters.tsx`                   |
 | Changes, bulk edits, context menu   | `question-actions.ts`                   |
 | Hiding, revealing, editing, rating  | `AnswerSection.tsx`, `RecallRating.tsx` |
+| Note about weak points              | `QuestionNote.tsx`                      |
 | State of a running practice session | `practice-session.ts`                   |
 
 - _Confidence set by hand_ is an edit. _Rating a recall_ is a review: it is added to the review history,

@@ -10,6 +10,8 @@ export type Confidence = (typeof CONFIDENCE_LEVELS)[number];
 export interface Question extends EditableTimestamps, Archivable {
   id: Id;
   title: string;
+  /** What to remember for the next attempt, such as a weak point. Empty when there is none. */
+  note: string;
   answerDocumentId: Id | null;
   topicIds: readonly Id[];
   conceptIds: readonly Id[];

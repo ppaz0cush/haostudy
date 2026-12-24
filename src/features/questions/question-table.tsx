@@ -23,6 +23,7 @@ import { LevelMeter } from '@/shared/ui/LevelMeter';
 import { Tag } from '@/shared/ui/Tag';
 import { DIFFICULTY_CHOICES, RATING_CHOICES } from './labels';
 import { questionActions } from './question-actions';
+import { openNoteEditor } from './QuestionNote';
 
 export const questionTableView = createTableViewStore<QuestionView>(
   'questions',
@@ -30,7 +31,7 @@ export const questionTableView = createTableViewStore<QuestionView>(
   {
     // Not by modification date: rows would jump away while their properties are edited.
     sorting: [{ id: 'created', desc: true }],
-    hiddenColumns: ['concepts', 'updated'],
+    hiddenColumns: ['concepts', 'reviews', 'updated'],
   },
 );
 
@@ -74,7 +75,7 @@ export function useQuestionColumns({
     {
       id: 'title',
       header: 'Question',
-      width: 360,
+      width: 344,
       minWidth: 200,
       grow: true,
       hideable: false,
@@ -149,6 +150,17 @@ export function useQuestionColumns({
       ),
       edit: (question, anchor) =>
         questionActions.chooseConfidence(anchor, [question.id], question.confidence),
+    },
+    {
+      id: 'note',
+      header: 'Note',
+      width: 160,
+      render: ({ note }) => (
+        <span title={note} className="truncate text-fg-muted">
+          {note}
+        </span>
+      ),
+      edit: (question, anchor) => openNoteEditor(anchor, question.id),
     },
     {
       id: 'reviewed',

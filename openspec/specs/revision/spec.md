@@ -40,7 +40,7 @@ The app SHALL build a session from topics, a focus (not solid yet, not seen late
 
 ### Requirement: Practice
 
-The app SHALL show one question at a time, with optional notes, a hidden answer, a rating, and the related knowledge after revealing.
+The app SHALL show one question at a time, with a field for sketching an attempt that is not stored, a hidden answer, a rating, and the question's note and the related knowledge after revealing.
 
 #### Scenario: Keyboard flow
 
