@@ -1,0 +1,906 @@
+fundamentals:
+  - observability
+  - structured-logging
+  - metrics
+  - distributed-tracing
+  - opentelemetry
+concepts:
+  observability:
+    description: Observability is a practical concept for choosing implementations and diagnosing behavior in observability systems.
+    status: needs-review
+    priority: medium
+    links:
+      - title: OpenTelemetry Documentation
+        url: https://opentelemetry.io/docs/
+    doc: |
+      ## What it represents
+
+      `Observability` describes a mechanism that affects correctness, latency, or operability. Start by identifying the invariant it protects, the resource it consumes, and the failure mode it introduces.
+
+      ## Mental model
+
+      | Concern | Question | Signal |
+      | --- | --- | --- |
+      | Correctness | What invariant must hold? | Tests and trace correlation |
+      | Cost | Which CPU, memory, or network resource is used? | Profiles and metrics |
+      | Failure | What happens when a dependency or resource fails? | Timeouts and error budgets |
+      | Operations | What can an operator observe or tune? | Logs and configuration |
+
+      ## Working through a problem
+
+      1. State the expected behavior and the contract at the boundary.
+      2. Trace the request or data path through the relevant component.
+      3. Compare the implementation with one simpler alternative.
+      4. Measure before changing configuration or structure.
+
+      ## Review checklist
+
+      - [ ] The key invariant is explicit.
+      - [ ] Normal and degraded behavior are both covered.
+      - [ ] Metrics distinguish latency, throughput, and errors.
+      - [ ] The implementation has an operable rollback or fallback.
+      - [ ] Tests exercise the boundary rather than only the implementation.
+
+      ## Example
+
+      ```yaml
+      // Observability: model the contract, implementation, and observation
+      var result = 42;
+      ```
+
+      > A useful answer explains trade-offs and evidence, not just the name of a technique.
+
+      ## Failure scenarios
+
+      When results disagree, begin with the outer boundary: capture inputs, versions, configuration, and resource pressure. Then separate a wrong implementation from a broken assumption. For example, a slow operation may be caused by contention, queueing, retry amplification, or an unhealthy dependency; changing an algorithm alone may hide the real bottleneck.
+
+      In distributed environments, never infer global success from one local success. Add request IDs, timestamps, and explicit state transitions. Repeat the same scenario under load and after a restart, because startup caches and warm JITs can make behavior look stable while it is not.
+
+      ## Interview discussion
+
+      A strong explanation names the guarantee, the cost, the common misuse, and the observability needed in production. Say which properties remain under partial failure and which assumptions the design makes. If a trade-off is reversible, describe it; if it requires migration or coordination, say so explicitly.
+
+      ## Additional trade-offs
+
+      The same mechanism can improve throughput in a steady state while increasing tail latency during saturation. It can improve isolation while adding coordination cost. It can improve availability while weakening freshness or ordering. The right choice depends on workload shape and the consequences of stale, missing, or duplicated work.
+
+      Do not treat the topic as independent from adjacent systems. For Java and JVM behavior, connect allocation and pause characteristics to application request latency. For Spring and infrastructure, connect configuration to lifecycle and fail-fast startup. For concurrency and operating systems, connect scheduling, blocking, and CPU affinity to the process visible to users.
+
+      ## Debugging workflow
+
+      Start from one failing operation rather than the whole cluster. Reproduce it on a small scope, compare process state with dependency state, and inspect recent configuration changes. Record the owner, intended state, and actual state. Then test one hypothesis at a time.
+
+      Useful evidence includes a p95/p99 latency breakdown, queue depth, CPU and memory pressure, garbage collection or event-loop stalls, thread states, connection reuse, and the relevant logs. Correlate events by request or trace ID instead of matching timestamps across loosely synchronized machines.
+
+      ## Capacity and resilience
+
+      Choose limits that preserve correctness before maximizing utilization. Timeouts should cover a real dependency budget and include retry policy. Backpressure should propagate upstream rather than allowing work to accumulate in hidden queues.
+
+      For retries, bound attempts and use jitter. For capacity, distinguish useful concurrency from work waiting for locks or I/O. For availability, ensure that an optional optimization cannot become a single point of failure.
+
+      ## Verification
+
+      Use unit tests for the local rule, integration tests for the boundary, and a realistic load test for saturation. A property-based test can uncover invalid assumptions, while a focused failure test can prove timeout and fallback behavior.
+
+      For Observability, verification should answer three questions: does the mechanism preserve its stated contract, does it degrade safely, and can operators determine whether it is healthy? Keep the acceptance checks tied to observable behavior rather than implementation details.
+
+      ## Operational review
+
+      Before approving a rollout, record the baseline, the expected steady-state behavior, and the largest acceptable degradation. A canary should expose both correctness and tail-latency effects, while the rollback criteria should be independent of a single dashboard. Include owner, telemetry, and an on-call action in the review record, so the mechanism remains diagnosable after the original author leaves.
+
+      ## Summary
+
+      A defensible decision about `Observability` is explicit about invariants, resource cost, failure behavior, and measurement. The strongest response compares alternatives and explains where each alternative stops fitting. That makes the concept useful both in design reviews and incident debugging.
+  structured-logging:
+    description: Structured Logging is a practical concept for choosing implementations and diagnosing behavior in observability systems.
+    status: solid
+    priority: medium
+    doc: |
+      ## Core idea
+
+      `Structured Logging` is best understood by the invariant it provides and the cost it introduces. The name is not the answer: production behavior depends on configuration, workload, failure handling, and observability.
+
+      ## When it helps
+
+      - The mechanism removes a repeated bottleneck.
+      - Its contract is visible to callers and operators.
+      - Monitoring can distinguish healthy saturation from failure.
+      - The fallback is smaller and safer than the optimistic path.
+
+      ## Trade-offs
+
+      | Benefit | Cost or risk |
+      | --- | --- |
+      | Predictable behavior | Extra configuration or coordination |
+      | Lower latency or load | Added state or weaker freshness |
+      | Isolation | More moving parts and failure boundaries |
+      | Backpressure | Queues and throughput may need rebalancing |
+
+      ## How to evaluate it
+
+      1. Define the desired invariant.
+      2. Identify the resource that limits throughput or availability.
+      3. Compare the normal path with failure and restart behavior.
+      4. Add a metric and test that exposes regressions.
+
+      A useful review separates data-plane behavior from control-plane behavior. For example, a fast request path may still be vulnerable to a slow update path, and a healthy component can be unhealthy in aggregate because of uneven partitions or hotspots.
+
+      - [ ] Contract documented
+      - [ ] Failure behavior tested
+      - [ ] Metrics and alert thresholds defined
+      - [ ] Configuration has safe defaults
+      - [ ] Rollback is straightforward
+
+      ```text
+      observe -> isolate -> change one variable -> verify
+      ```
+
+      The last step is mandatory. A change without an observable result is guesswork; a metric without an owning operator or threshold becomes dashboard noise. Revisit the design when workload shape or dependency behavior changes.
+  metrics:
+    description: Metrics is a practical concept for choosing implementations and diagnosing behavior in observability systems.
+    status: not-started
+    priority: medium
+    doc: |
+      ## Core idea
+
+      `Metrics` is best understood by the invariant it provides and the cost it introduces. The name is not the answer: production behavior depends on configuration, workload, failure handling, and observability.
+
+      ## When it helps
+
+      - The mechanism removes a repeated bottleneck.
+      - Its contract is visible to callers and operators.
+      - Monitoring can distinguish healthy saturation from failure.
+      - The fallback is smaller and safer than the optimistic path.
+
+      ## Trade-offs
+
+      | Benefit | Cost or risk |
+      | --- | --- |
+      | Predictable behavior | Extra configuration or coordination |
+      | Lower latency or load | Added state or weaker freshness |
+      | Isolation | More moving parts and failure boundaries |
+      | Backpressure | Queues and throughput may need rebalancing |
+
+      ## How to evaluate it
+
+      1. Define the desired invariant.
+      2. Identify the resource that limits throughput or availability.
+      3. Compare the normal path with failure and restart behavior.
+      4. Add a metric and test that exposes regressions.
+
+      A useful review separates data-plane behavior from control-plane behavior. For example, a fast request path may still be vulnerable to a slow update path, and a healthy component can be unhealthy in aggregate because of uneven partitions or hotspots.
+
+      - [ ] Contract documented
+      - [ ] Failure behavior tested
+      - [ ] Metrics and alert thresholds defined
+      - [ ] Configuration has safe defaults
+      - [ ] Rollback is straightforward
+
+      ```text
+      observe -> isolate -> change one variable -> verify
+      ```
+
+      The last step is mandatory. A change without an observable result is guesswork; a metric without an owning operator or threshold becomes dashboard noise. Revisit the design when workload shape or dependency behavior changes.
+  distributed-tracing:
+    description: Distributed Tracing is a practical concept for choosing implementations and diagnosing behavior in observability systems.
+    status: learning
+    priority: medium
+    doc: |
+      ## Core idea
+
+      `Distributed Tracing` is best understood by the invariant it provides and the cost it introduces. The name is not the answer: production behavior depends on configuration, workload, failure handling, and observability.
+
+      ## When it helps
+
+      - The mechanism removes a repeated bottleneck.
+      - Its contract is visible to callers and operators.
+      - Monitoring can distinguish healthy saturation from failure.
+      - The fallback is smaller and safer than the optimistic path.
+
+      ## Trade-offs
+
+      | Benefit | Cost or risk |
+      | --- | --- |
+      | Predictable behavior | Extra configuration or coordination |
+      | Lower latency or load | Added state or weaker freshness |
+      | Isolation | More moving parts and failure boundaries |
+      | Backpressure | Queues and throughput may need rebalancing |
+
+      ## How to evaluate it
+
+      1. Define the desired invariant.
+      2. Identify the resource that limits throughput or availability.
+      3. Compare the normal path with failure and restart behavior.
+      4. Add a metric and test that exposes regressions.
+
+      A useful review separates data-plane behavior from control-plane behavior. For example, a fast request path may still be vulnerable to a slow update path, and a healthy component can be unhealthy in aggregate because of uneven partitions or hotspots.
+
+      - [ ] Contract documented
+      - [ ] Failure behavior tested
+      - [ ] Metrics and alert thresholds defined
+      - [ ] Configuration has safe defaults
+      - [ ] Rollback is straightforward
+
+      ```text
+      observe -> isolate -> change one variable -> verify
+      ```
+
+      The last step is mandatory. A change without an observable result is guesswork; a metric without an owning operator or threshold becomes dashboard noise. Revisit the design when workload shape or dependency behavior changes.
+  opentelemetry:
+    description: OpenTelemetry is a practical concept for choosing implementations and diagnosing behavior in observability systems.
+    status: solid
+    priority: medium
+    doc: |
+      ## Core idea
+
+      `OpenTelemetry` is best understood by the invariant it provides and the cost it introduces. The name is not the answer: production behavior depends on configuration, workload, failure handling, and observability.
+
+      ## When it helps
+
+      - The mechanism removes a repeated bottleneck.
+      - Its contract is visible to callers and operators.
+      - Monitoring can distinguish healthy saturation from failure.
+      - The fallback is smaller and safer than the optimistic path.
+
+      ## Trade-offs
+
+      | Benefit | Cost or risk |
+      | --- | --- |
+      | Predictable behavior | Extra configuration or coordination |
+      | Lower latency or load | Added state or weaker freshness |
+      | Isolation | More moving parts and failure boundaries |
+      | Backpressure | Queues and throughput may need rebalancing |
+
+      ## How to evaluate it
+
+      1. Define the desired invariant.
+      2. Identify the resource that limits throughput or availability.
+      3. Compare the normal path with failure and restart behavior.
+      4. Add a metric and test that exposes regressions.
+
+      A useful review separates data-plane behavior from control-plane behavior. For example, a fast request path may still be vulnerable to a slow update path, and a healthy component can be unhealthy in aggregate because of uneven partitions or hotspots.
+
+      - [ ] Contract documented
+      - [ ] Failure behavior tested
+      - [ ] Metrics and alert thresholds defined
+      - [ ] Configuration has safe defaults
+      - [ ] Rollback is straightforward
+
+      ```text
+      observe -> isolate -> change one variable -> verify
+      ```
+
+      The last step is mandatory. A change without an observable result is guesswork; a metric without an owning operator or threshold becomes dashboard noise. Revisit the design when workload shape or dependency behavior changes.
+  prometheus:
+    description: Prometheus is a practical concept for choosing implementations and diagnosing behavior in observability systems.
+    status: not-started
+    priority: medium
+    doc: |
+      ## Core idea
+
+      `Prometheus` is best understood by the invariant it provides and the cost it introduces. The name is not the answer: production behavior depends on configuration, workload, failure handling, and observability.
+
+      ## When it helps
+
+      - The mechanism removes a repeated bottleneck.
+      - Its contract is visible to callers and operators.
+      - Monitoring can distinguish healthy saturation from failure.
+      - The fallback is smaller and safer than the optimistic path.
+
+      ## Trade-offs
+
+      | Benefit | Cost or risk |
+      | --- | --- |
+      | Predictable behavior | Extra configuration or coordination |
+      | Lower latency or load | Added state or weaker freshness |
+      | Isolation | More moving parts and failure boundaries |
+      | Backpressure | Queues and throughput may need rebalancing |
+
+      ## How to evaluate it
+
+      1. Define the desired invariant.
+      2. Identify the resource that limits throughput or availability.
+      3. Compare the normal path with failure and restart behavior.
+      4. Add a metric and test that exposes regressions.
+
+      A useful review separates data-plane behavior from control-plane behavior. For example, a fast request path may still be vulnerable to a slow update path, and a healthy component can be unhealthy in aggregate because of uneven partitions or hotspots.
+
+      - [ ] Contract documented
+      - [ ] Failure behavior tested
+      - [ ] Metrics and alert thresholds defined
+      - [ ] Configuration has safe defaults
+      - [ ] Rollback is straightforward
+
+      ```text
+      observe -> isolate -> change one variable -> verify
+      ```
+
+      The last step is mandatory. A change without an observable result is guesswork; a metric without an owning operator or threshold becomes dashboard noise. Revisit the design when workload shape or dependency behavior changes.
+  grafana:
+    description: Grafana is a practical concept for choosing implementations and diagnosing behavior in observability systems.
+    status: learning
+    priority: medium
+    links:
+      - title: OpenTelemetry Documentation
+        url: https://opentelemetry.io/docs/
+  golden-signals:
+    description: Four Golden Signals is a practical concept for choosing implementations and diagnosing behavior in observability systems.
+    status: solid
+    priority: medium
+  slo-sli-sla:
+    description: SLI, SLO and SLA is a practical concept for choosing implementations and diagnosing behavior in observability systems.
+    status: needs-review
+    priority: medium
+  error-budget:
+    description: Error Budget is a practical concept for choosing implementations and diagnosing behavior in observability systems.
+    status: learning
+    priority: medium
+  correlation-id:
+    description: Correlation ID is a practical concept for choosing implementations and diagnosing behavior in observability systems.
+    status: not-started
+    priority: medium
+  alert-fatigue:
+    description: Alert Fatigue is a practical concept for choosing implementations and diagnosing behavior in observability systems.
+    status: needs-review
+    priority: medium
+  percentile-latency:
+    description: Percentile Latency (p99) is a practical concept for choosing implementations and diagnosing behavior in observability systems.
+    status: solid
+    priority: medium
+    links:
+      - title: OpenTelemetry Documentation
+        url: https://opentelemetry.io/docs/
+  profiling:
+    description: Continuous Profiling is a practical concept for choosing implementations and diagnosing behavior in observability systems.
+    status: not-started
+    priority: medium
+relations: |-
+  observability > uses > structured-logging | local dependency
+  structured-logging > depends-on > metrics
+  metrics > implements > distributed-tracing
+  distributed-tracing > solves > opentelemetry
+  opentelemetry > causes > prometheus
+  prometheus > part-of > grafana
+  grafana > is-a > golden-signals
+  golden-signals > enables > slo-sli-sla
+  slo-sli-sla > alternative-to > error-budget
+  error-budget > contrasts-with > correlation-id
+  percentile-latency > depends-on > profiling | local dependency
+  golden-signals > enables > jvm-reference-types | production trade-off
+  correlation-id > depends-on > spring-security
+  profiling > is-a > java-memory-model
+  metrics > uses > transaction-isolation
+  prometheus > part-of > pessimistic-locking
+  slo-sli-sla > related > postgres-logical-replication
+  observability > contrasts-with > backpressure
+  distributed-tracing > solves > distributed-id-generation
+  grafana > alternative-to > api-gateway
+  error-budget > implements > write-behind-cache
+  percentile-latency > enables > offset-pagination
+  structured-logging > depends-on > http-3
+  opentelemetry > is-a > io-multiplexing | production trade-off
+  golden-signals > uses > k8s-hpa
+  correlation-id > part-of > aws-aurora
+  profiling > depends-on > rbac
+  metrics > causes > tdd
+  prometheus > contrasts-with > graph-traversal
+  slo-sli-sla > solves > prompt-engineering
+  observability > implements > browser-rendering
+  distributed-tracing > enables > bounded-context
+  grafana > depends-on > redis-stream-consumer-groups
+  error-budget > is-a > redis-hybrid-persistence
+  percentile-latency > uses > kafka-partition
+  structured-logging > part-of > kafka-kraft | production trade-off
+  opentelemetry > related > rabbitmq-delayed-messages
+  golden-signals > causes > dynamodb-query-vs-scan
+  correlation-id > contrasts-with > java-reflection
+  profiling > solves > jvm-memory-leak
+  metrics > alternative-to > hibernate-persistence-context
+  prometheus > implements > livelock
+  slo-sli-sla > enables > false-sharing
+  observability > is-a > postgres-partial-index
+  distributed-tracing > uses > causal-consistency
+  grafana > part-of > crdt
+  error-budget > depends-on > single-point-of-failure
+  percentile-latency > causes > outbox-pattern | production trade-off
+  structured-logging > contrasts-with > caching
+  opentelemetry > solves > http-status-codes
+  golden-signals > alternative-to > tcp-handshake
+  correlation-id > implements > paging
+  profiling > enables > k8s-ingress
+  metrics > depends-on > aws-sqs
+  prometheus > is-a > oauth2
+  slo-sli-sla > uses > integration-testing
+  observability > related > transformer
+  distributed-tracing > causes > mcp
+  grafana > contrasts-with > react-state-management
+  error-budget > solves > adapter-pattern | production trade-off
+  percentile-latency > alternative-to > redis-bitmaps
+  structured-logging > implements > redis-big-keys
+  opentelemetry > enables > redis-slowlog
+  golden-signals > depends-on > kafka-partition-key
+  correlation-id > is-a > rabbitmq-dead-letter-exchange
+  profiling > uses > dynamodb-streams
+  metrics > part-of > java-equals-hashcode
+  prometheus > depends-on > jvm-class-loading
+  slo-sli-sla > causes > spring-webflux
+  observability > solves > fork-join-pool
+  distributed-tracing > alternative-to > covering-index
+  grafana > implements > postgres-vacuum | production trade-off
+  error-budget > enables > pacelc
+  percentile-latency > depends-on > distributed-lock
+  structured-logging > is-a > fixed-window-counter
+  opentelemetry > uses > microservices
+  golden-signals > part-of > choreography-vs-orchestration
+  correlation-id > related > http-caching
+  profiling > causes > etag
+  metrics > contrasts-with > process
+  prometheus > solves > kubernetes
+  slo-sli-sla > alternative-to > k8s-persistent-volume
+  observability > enables > ssrf
+  distributed-tracing > depends-on > big-o | production trade-off
+  grafana > is-a > merge-sort
+  error-budget > uses > hnsw
+  percentile-latency > part-of > react-reconciliation
+  structured-logging > depends-on > strategy-pattern
+  opentelemetry > causes > redis-hashes
+  golden-signals > contrasts-with > redis-key-expiration
+  correlation-id > solves > redis-rate-limiter
+  profiling > alternative-to > kafka-replication
+  metrics > implements > rabbitmq-queue
+  prometheus > enables > dynamodb-adaptive-capacity
+  observability > depends-on > metrics
+  structured-logging > implements > distributed-tracing
+  metrics > solves > opentelemetry
+  distributed-tracing > causes > prometheus
+  opentelemetry > part-of > grafana
+  prometheus > is-a > golden-signals
+questions:
+  - q: How would you debug a production problem involving Observability?
+    concepts:
+      - observability
+      - distributed-tracing
+      - golden-signals
+    topics:
+      - observability
+      - testing
+    difficulty: medium
+    priority: medium
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Observability` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: What trade-offs should guide the choice of Structured Logging?
+    concepts:
+      - structured-logging
+    difficulty: medium
+    priority: high
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Structured Logging` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How does Metrics fail under saturation or partial outage?
+    concepts:
+      - metrics
+    difficulty: hard
+    priority: medium
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Metrics` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How would you compare Distributed Tracing with a simpler alternative?
+    concepts:
+      - distributed-tracing
+      - grafana
+    difficulty: medium
+    priority: high
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Distributed Tracing` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: What signals prove that OpenTelemetry is working in production?
+    concepts:
+      - opentelemetry
+    topics:
+      - observability
+      - testing
+    difficulty: easy
+    priority: low
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `OpenTelemetry` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How would you debug a production problem involving Prometheus?
+    concepts:
+      - prometheus
+    topics:
+      - distributed-systems
+    difficulty: medium
+    priority: medium
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Prometheus` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: What trade-offs should guide the choice of Grafana?
+    concepts:
+      - grafana
+      - error-budget
+    difficulty: medium
+    priority: high
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Grafana` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How does Four Golden Signals fail under saturation or partial outage?
+    concepts:
+      - golden-signals
+    difficulty: hard
+    priority: medium
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Four Golden Signals` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How would you compare SLI, SLO and SLA with a simpler alternative?
+    concepts:
+      - slo-sli-sla
+    topics:
+      - observability
+      - testing
+    difficulty: medium
+    priority: high
+  - q: What signals prove that Error Budget is working in production?
+    concepts:
+      - error-budget
+      - percentile-latency
+    difficulty: easy
+    priority: low
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Error Budget` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How would you debug a production problem involving Correlation ID?
+    concepts:
+      - correlation-id
+    topics:
+      - distributed-systems
+    difficulty: medium
+    priority: medium
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Correlation ID` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: What trade-offs should guide the choice of Alert Fatigue?
+    concepts:
+      - alert-fatigue
+      - opentelemetry
+    difficulty: medium
+    priority: high
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Alert Fatigue` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How does Percentile Latency (p99) fail under saturation or partial outage?
+    concepts:
+      - percentile-latency
+      - structured-logging
+    topics:
+      - observability
+      - testing
+    difficulty: hard
+    priority: medium
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Percentile Latency (p99)` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How would you compare Continuous Profiling with a simpler alternative?
+    concepts:
+      - profiling
+    difficulty: medium
+    priority: high
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Continuous Profiling` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: What signals prove that Observability is working in production?
+    concepts:
+      - observability
+    difficulty: easy
+    priority: low
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Observability` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How would you debug a production problem involving Structured Logging?
+    concepts:
+      - structured-logging
+      - opentelemetry
+    topics:
+      - distributed-systems
+    difficulty: medium
+    priority: medium
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Structured Logging` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: What trade-offs should guide the choice of Metrics?
+    concepts:
+      - metrics
+    topics:
+      - observability
+      - testing
+    difficulty: medium
+    priority: high
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Metrics` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How does Distributed Tracing fail under saturation or partial outage?
+    concepts:
+      - distributed-tracing
+    difficulty: hard
+    priority: medium
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Distributed Tracing` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How would you compare OpenTelemetry with a simpler alternative?
+    concepts:
+      - opentelemetry
+      - golden-signals
+    difficulty: medium
+    priority: high
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `OpenTelemetry` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: What signals prove that Prometheus is working in production?
+    concepts:
+      - prometheus
+    difficulty: easy
+    priority: low
+  - q: How would you debug a production problem involving Grafana?
+    concepts:
+      - grafana
+    topics:
+      - observability
+      - testing
+    difficulty: medium
+    priority: medium
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Grafana` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: What trade-offs should guide the choice of Four Golden Signals?
+    concepts:
+      - golden-signals
+      - correlation-id
+    difficulty: medium
+    priority: high
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Four Golden Signals` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How does SLI, SLO and SLA fail under saturation or partial outage?
+    concepts:
+      - slo-sli-sla
+      - structured-logging
+    difficulty: hard
+    priority: medium
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `SLI, SLO and SLA` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How would you compare Error Budget with a simpler alternative?
+    concepts:
+      - error-budget
+    difficulty: medium
+    priority: high
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Error Budget` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: What signals prove that Correlation ID is working in production?
+    concepts:
+      - correlation-id
+      - profiling
+    topics:
+      - observability
+      - testing
+    difficulty: easy
+    priority: low
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Correlation ID` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How would you debug a production problem involving Alert Fatigue?
+    concepts:
+      - alert-fatigue
+    topics:
+      - distributed-systems
+    difficulty: medium
+    priority: medium
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Alert Fatigue` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: What trade-offs should guide the choice of Percentile Latency (p99)?
+    concepts:
+      - percentile-latency
+    difficulty: medium
+    priority: high
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Percentile Latency (p99)` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How does Continuous Profiling fail under saturation or partial outage?
+    concepts:
+      - profiling
+      - metrics
+    difficulty: hard
+    priority: medium
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Continuous Profiling` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How would you compare Observability with a simpler alternative?
+    concepts:
+      - observability
+    topics:
+      - observability
+      - testing
+    difficulty: medium
+    priority: high
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Observability` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: What signals prove that Structured Logging is working in production?
+    concepts:
+      - structured-logging
+    difficulty: easy
+    priority: low
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Structured Logging` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How would you debug a production problem involving Metrics?
+    concepts:
+      - metrics
+      - prometheus
+    topics:
+      - distributed-systems
+    difficulty: medium
+    priority: medium
+  - q: What trade-offs should guide the choice of Distributed Tracing?
+    concepts:
+      - distributed-tracing
+    difficulty: medium
+    priority: high
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Distributed Tracing` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How does OpenTelemetry fail under saturation or partial outage?
+    concepts:
+      - opentelemetry
+    topics:
+      - observability
+      - testing
+    difficulty: hard
+    priority: medium
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `OpenTelemetry` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How would you compare Prometheus with a simpler alternative?
+    concepts:
+      - prometheus
+      - slo-sli-sla
+      - percentile-latency
+    difficulty: medium
+    priority: high
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Prometheus` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: What signals prove that Grafana is working in production?
+    concepts:
+      - grafana
+    difficulty: easy
+    priority: low
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Grafana` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: How would you debug a production problem involving Four Golden Signals?
+    concepts:
+      - golden-signals
+    topics:
+      - distributed-systems
+    difficulty: medium
+    priority: medium
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `Four Golden Signals` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
+  - q: What trade-offs should guide the choice of SLI, SLO and SLA?
+    concepts:
+      - slo-sli-sla
+      - alert-fatigue
+    topics:
+      - observability
+      - testing
+    difficulty: medium
+    priority: high
+    answer: |-
+      Start with the observable contract and the resource or ordering guarantee that `SLI, SLO and SLA` is meant to provide. The answer should include normal behavior, the degraded path, and a way to verify both.
+
+      Measure the relevant latency, queue, saturation, and error signals before changing the design. Compare a baseline with the proposed alternative, and test the boundary where failures are likely. If the mechanism adds coordination or state, account for restart, retry, and partial failure explicitly.
+
+      A complete answer names the trade-off, the implementation cost, and an operational check. It also explains why the choice fits the workload rather than assuming that the technique is universally better.
