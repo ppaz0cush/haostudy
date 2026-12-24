@@ -1,7 +1,7 @@
 import { ArrowLeft, ChevronRight, CopyPlus, Spline } from 'lucide-react';
 import { Link } from 'react-router';
 import { selectRelationshipTypes, useEntities } from '@/data';
-import type { Concept, Direction, Id } from '@/domain';
+import type { Direction, Id } from '@/domain';
 import { routes } from '@/navigation';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
@@ -9,6 +9,7 @@ import { Segmented, Stepper } from '@/shared/ui/controls';
 import { ChoiceList, FilterButton } from '@/shared/ui/FilterButton';
 import { openPopover } from '@/shared/ui/overlays';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import type { ExplorationCenter } from './exploration-center';
 import { MAX_DEPTH, useExplorationUrl } from './use-exploration-url';
 
 const DIRECTIONS: readonly { value: Direction; label: string; title: string }[] = [
@@ -21,18 +22,21 @@ const DIRECTIONS: readonly { value: Direction; label: string; title: string }[] 
 const TRAIL_LENGTH = 3;
 
 interface ExplorationHeaderProps {
-  concept: Concept;
+  center: ExplorationCenter;
   shown: number;
   total: number;
   url: ReturnType<typeof useExplorationUrl>;
   onSave: (anchor: HTMLElement) => void;
 }
 
-export function ExplorationHeader({ concept, shown, total, url, onSave }: ExplorationHeaderProps) {
+export function ExplorationHeader({ center, shown, total, url, onSave }: ExplorationHeaderProps) {
   const concepts = useEntities((state) => state.concepts);
+  const questions = useEntities((state) => state.questions);
   const types = useEntities(selectRelationshipTypes);
   const board = useEntities((state) => state.boards.get(url.fromBoardId ?? ''));
   const { typeIds, setTypeIds } = url;
+  /** A question is on the canvas, but is not one of the concepts. */
+  const others = center.type === 'question' ? 1 : 0;
 
   return (
     <PageHeader
@@ -58,18 +62,20 @@ export function ExplorationHeader({ concept, shown, total, url, onSave }: Explor
                 className="truncate hover:text-fg"
                 onClick={() => url.exploreFrom(id)}
               >
-                {concepts.get(id)?.title}
+                {(concepts.get(id) ?? questions.get(id))?.title}
               </button>
               <ChevronRight size={12} aria-hidden className="shrink-0" />
             </span>
           ))}
-          <h1 className="truncate text-lg font-semibold">{concept.title}</h1>
+          <h1 title={center.title} className="truncate text-lg font-semibold">
+            {center.title}
+          </h1>
         </div>
       }
       meta={
         shown < total
-          ? `closest ${shown} of ${total} concepts`
-          : plural(shown - 1, 'connected concept')
+          ? `closest ${shown - others} of ${total - others} concepts`
+          : plural(shown - 1, center.type === 'question' ? 'concept' : 'connected concept')
       }
       actions={
         <>
@@ -93,7 +99,7 @@ export function ExplorationHeader({ concept, shown, total, url, onSave }: Explor
             summary={typeIds
               .flatMap((id) => types.find((type) => type.id === id)?.name ?? [])
               .join(', ')}
-            onOpen={(anchor) => openPopover(anchor, () => <KindFilter centerId={concept.id} />)}
+            onOpen={(anchor) => openPopover(anchor, () => <KindFilter centerId={center.id} />)}
             onClear={() => setTypeIds([])}
           />
           <Button

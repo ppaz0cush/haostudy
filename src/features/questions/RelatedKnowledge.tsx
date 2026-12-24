@@ -1,8 +1,9 @@
-import { Plus, X } from 'lucide-react';
+import { Plus, Workflow, X } from 'lucide-react';
+import { Link } from 'react-router';
 import { useEntities } from '@/data';
 import type { Question } from '@/domain';
 import { StatusBadge } from '@/features/knowledge';
-import { PeekLink, setPeekList } from '@/navigation';
+import { PeekLink, routes, setPeekList } from '@/navigation';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { questionActions } from './question-actions';
 
@@ -49,15 +50,26 @@ export function RelatedKnowledge({ question }: { question: Question }) {
           ))}
         </ul>
       )}
-      <Button
-        size="sm"
-        variant="ghost"
-        icon={Plus}
-        className="-ml-1.5"
-        onClick={(event) => questionActions.chooseConcepts(event.currentTarget, [question.id])}
-      >
-        {related.length > 0 ? 'Edit related knowledge' : 'Link knowledge'}
-      </Button>
+      <div className="-ml-1.5 flex items-center gap-1">
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Plus}
+          onClick={(event) => questionActions.chooseConcepts(event.currentTarget, [question.id])}
+        >
+          {related.length > 0 ? 'Edit related knowledge' : 'Link knowledge'}
+        </Button>
+        {related.length > 0 && (
+          <Link
+            to={routes.explore(question.id)}
+            title="See this question with its concepts and how they are connected"
+            className="flex h-6 items-center gap-1 rounded-md px-2 text-xs font-medium text-fg-muted hover:bg-hover hover:text-fg"
+          >
+            <Workflow size={13} aria-hidden />
+            Open graph
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

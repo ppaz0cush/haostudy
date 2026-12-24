@@ -11,6 +11,7 @@ import {
   SignalHigh,
   Tags,
   Trash2,
+  Workflow,
 } from 'lucide-react';
 import { transact, undoHandle, useEntities } from '@/data';
 import {
@@ -181,12 +182,13 @@ interface QuestionMenuOptions {
   open?: (id: Id) => void;
   anchor: PopupAnchor;
   rename?: (id: Id) => void;
+  navigate: (path: string) => void;
 }
 
 /** Context menu for one or several questions. */
 export function questionMenu(
   questions: readonly Question[],
-  { open, anchor, rename }: QuestionMenuOptions,
+  { open, anchor, rename, navigate }: QuestionMenuOptions,
 ): MenuEntry[] {
   const [first] = questions;
   if (!first) return [];
@@ -210,6 +212,11 @@ export function questionMenu(
             label: 'Open in new tab',
             icon: ExternalLink,
             onSelect: () => window.open(routes.question(first.id), '_blank'),
+          },
+          {
+            label: 'Open graph',
+            icon: Workflow,
+            onSelect: () => navigate(routes.explore(first.id)),
           },
           ...(rename
             ? [

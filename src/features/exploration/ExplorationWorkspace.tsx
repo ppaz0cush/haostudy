@@ -1,7 +1,7 @@
 import { useReactFlow } from '@xyflow/react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import type { Concept, Id } from '@/domain';
+import type { Id } from '@/domain';
 import {
   CanvasActionsContext,
   FIT_VIEW,
@@ -19,6 +19,7 @@ import {
   openConnectionPicker,
   showConceptTab,
 } from '@/features/knowledge';
+import { questionActions } from '@/features/questions';
 import { routes, usePeek } from '@/navigation';
 import { plural } from '@/shared/lib/format';
 import { usePreferences } from '@/shared/preferences';
@@ -26,20 +27,27 @@ import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import { openMenu } from '@/shared/ui/overlays';
 import { ExplorationHeader } from './ExplorationHeader';
-import { canvasMenu, conceptNodeMenu, type ExplorationCommands } from './exploration-menus';
+import type { ExplorationCenter } from './exploration-center';
+import {
+  canvasMenu,
+  conceptNodeMenu,
+  questionNodeMenu,
+  type ExplorationCommands,
+} from './exploration-menus';
 import { explorationMemory } from './exploration-memory';
 import type { Placement } from './place-concepts';
 import { openSaveMenu } from './save-as-board';
 import { TopicLegend } from './TopicLegend';
-import { useExploration } from './use-exploration';
+import { isConnection, useExploration } from './use-exploration';
 import { useExplorationUrl } from './use-exploration-url';
 
 /**
  * Discovers what is connected to a concept across all boards. Everything here is temporary:
  * expanding, hiding and moving never change a board.
  */
-export function ExplorationWorkspace({ concept }: { concept: Concept }) {
-  const centerId = concept.id;
+export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) {
+  const centerId = center.id;
+  const isQuestion = (id: Id) => center.type === 'question' && id === centerId;
   const flow = useReactFlow<ConceptNode, RelationshipEdge>();
   const navigate = useNavigate();
   const peek = usePeek();
@@ -52,7 +60,7 @@ export function ExplorationWorkspace({ concept }: { concept: Concept }) {
 
   const selectedIds = useMemo(() => new Set(selectedKey.split(' ').filter(Boolean)), [selectedKey]);
   const { nodes, edges, total, state, setState } = useExploration({
-    centerId,
+    center,
     depth: url.depth,
     direction: url.direction,
     typeIds: url.typeIds,
@@ -79,12 +87,14 @@ export function ExplorationWorkspace({ concept }: { concept: Concept }) {
   const elementOf = (conceptId: Id) =>
     document.querySelector(`[data-testid="node-${conceptId}"]`) ?? document.body;
   const commands: ExplorationCommands = {
-    open: (id) => peek.open({ type: 'concept', id }),
+    open: (id) => peek.open({ type: isQuestion(id) ? 'question' : 'concept', id }),
     openQuestions: (id) => {
       showConceptTab('questions');
       peek.open({ type: 'concept', id });
     },
-    exploreFrom: url.exploreFrom,
+    exploreFrom: (id) => {
+      if (id !== centerId) url.exploreFrom(id);
+    },
     expand: (id) => setState({ ...state, expandedIds: [...expandedIds, id] }),
     collapse: (id) =>
       setState({ ...state, expandedIds: expandedIds.filter((expanded) => expanded !== id) }),
@@ -93,7 +103,10 @@ export function ExplorationWorkspace({ concept }: { concept: Concept }) {
         ...state,
         hiddenIds: [...hiddenIds, ...ids.filter((id) => id !== centerId)],
       }),
-    connect: (conceptId) => openConnectionPicker(elementOf(conceptId), { conceptId }),
+    connect: (id) =>
+      isQuestion(id)
+        ? questionActions.chooseConcepts(elementOf(id), [id])
+        : openConnectionPicker(elementOf(id), { conceptId: id }),
     addToBoard: (id) => openBoardPicker(elementOf(id), [id]),
     showBoard: (boardId, conceptId) => void navigate(routes.board(boardId, conceptId)),
     reset: () => {
@@ -121,17 +134,12 @@ export function ExplorationWorkspace({ concept }: { concept: Concept }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ExplorationHeader
-        concept={concept}
+        center={center}
         shown={nodes.length}
         total={total}
         url={url}
         onSave={(anchor) =>
-          openSaveMenu(
-            anchor,
-            concept,
-            placement,
-            (boardId) => void navigate(routes.board(boardId)),
-          )
+          openSaveMenu(anchor, center, placement, (boardId) => void navigate(routes.board(boardId)))
         }
       />
       <div className="relative min-h-0 flex-1">
@@ -164,8 +172,13 @@ export function ExplorationWorkspace({ concept }: { concept: Concept }) {
             onNodeContextMenu={(event, node) => {
               event.preventDefault();
               canvas.select([node.id]);
+              const point = { x: event.clientX, y: event.clientY };
+              if (isQuestion(node.id)) {
+                openMenu(point, questionNodeMenu(node.id, commands));
+                return;
+              }
               openMenu(
-                { x: event.clientX, y: event.clientY },
+                point,
                 conceptNodeMenu(
                   {
                     conceptId: node.id,
@@ -179,6 +192,7 @@ export function ExplorationWorkspace({ concept }: { concept: Concept }) {
             }}
             onEdgeContextMenu={(event, edge) => {
               event.preventDefault();
+              if (!isConnection(edge.id)) return;
               const point = { x: event.clientX, y: event.clientY };
               openMenu(point, connectionMenu(edge.id, point));
             }}
@@ -207,7 +221,19 @@ export function ExplorationWorkspace({ concept }: { concept: Concept }) {
             </Button>
           </div>
         )}
-        {nodes.length === 1 && (
+        {nodes.length === 1 && center.type === 'question' && hiddenIds.length === 0 && (
+          <div className="pointer-events-none absolute inset-x-0 top-1/2 mt-16 flex flex-col items-center gap-2 text-fg-faint">
+            No knowledge is linked to this question yet.
+            <Button
+              variant="primary"
+              className="pointer-events-auto"
+              onClick={(event) => questionActions.chooseConcepts(event.currentTarget, [centerId])}
+            >
+              Link knowledge
+            </Button>
+          </div>
+        )}
+        {nodes.length === 1 && center.type === 'concept' && (
           <p className="pointer-events-none absolute inset-x-0 top-1/2 mt-14 text-center text-fg-faint">
             Nothing is connected in this way yet.
             <br />

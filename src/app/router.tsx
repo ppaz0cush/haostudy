@@ -37,7 +37,7 @@ export const router = createBrowserRouter([
       page('questions/:questionId', questions, 'QuestionPage'),
       page('boards', boards, 'BoardsPage'),
       page('boards/:boardId', boards, 'BoardPage'),
-      page('explore/:conceptId', exploration, 'ExplorePage'),
+      page('explore/:centerId', exploration, 'ExplorePage'),
       page('topics/:topicId/:tab?', revision, 'TopicPage'),
       page('revision', revision, 'RevisionPage'),
       page('revision/practice', revision, 'PracticePage'),

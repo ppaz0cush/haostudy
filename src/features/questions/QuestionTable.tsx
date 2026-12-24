@@ -79,7 +79,12 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
         </Button>
       )}
       getMenu={(menuRows, anchor) =>
-        questionMenu(menuRows, { anchor, open: openQuestion, rename: setRenamingId })
+        questionMenu(menuRows, {
+          anchor,
+          open: openQuestion,
+          rename: setRenamingId,
+          navigate: (path) => void navigate(path),
+        })
       }
       rowKeys={{
         F2: ({ id }) => setRenamingId(id),

@@ -1,5 +1,5 @@
 import { Ellipsis } from 'lucide-react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { useQuestion } from '@/data';
 import { BackButton, routes } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
@@ -16,6 +16,7 @@ import { ReviewHistory } from './ReviewHistory';
 export function QuestionPage() {
   const { questionId = '' } = useParams();
   const question = useQuestion(questionId);
+  const navigate = useNavigate();
   useDocumentTitle(question?.title);
 
   if (!question) return <MissingQuestion />;
@@ -28,7 +29,13 @@ export function QuestionPage() {
           icon={Ellipsis}
           label="Question actions"
           onClick={(event) =>
-            openMenu(event.currentTarget, questionMenu([question], { anchor: event.currentTarget }))
+            openMenu(
+              event.currentTarget,
+              questionMenu([question], {
+                anchor: event.currentTarget,
+                navigate: (path) => void navigate(path),
+              }),
+            )
           }
         />
       }

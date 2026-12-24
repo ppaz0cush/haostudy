@@ -16,6 +16,7 @@ import {
   type RelationshipEdge,
 } from '@/features/graph-canvas';
 import { usePreferences } from '@/shared/preferences';
+import { questionNode, type ExplorationCenter } from './exploration-center';
 import { explorationMemory } from './exploration-memory';
 import { placeConcepts } from './place-concepts';
 
@@ -23,8 +24,12 @@ import { placeConcepts } from './place-concepts';
 const MAX_CONCEPTS = 120;
 const LARGE_GRAPH = 40;
 
+const ATTACHED_PREFIX = 'about:';
+/** Lines from a question to its concepts are not connections between concepts. */
+export const isConnection = (edgeId: string): boolean => !edgeId.startsWith(ATTACHED_PREFIX);
+
 interface ExplorationQuery {
-  centerId: Id;
+  center: ExplorationCenter;
   depth: number;
   direction: Direction;
   typeIds: readonly Id[];
@@ -35,13 +40,14 @@ interface ExplorationQuery {
 
 /** Finds the surroundings of a concept, places them and turns them into nodes and edges. */
 export function useExploration({
-  centerId,
+  center,
   depth,
   direction,
   typeIds,
   topicId,
   selectedIds,
 }: ExplorationQuery) {
+  const { id: centerId, attachedIds } = center;
   const adjacency = useEntities(selectAdjacency);
   const concepts = useEntities((state) => state.concepts);
   const topics = useEntities((state) => state.topics);
@@ -59,6 +65,7 @@ export function useExploration({
   const found = useMemo(() => {
     const { distances, total } = exploreFrom(adjacency, {
       centerId,
+      attachedIds,
       depth,
       expandedIds,
       hiddenIds: new Set(hiddenIds),
@@ -72,8 +79,9 @@ export function useExploration({
           relationships.push(relationship);
       }
     }
-    return { distances, total, relationships };
-  }, [adjacency, centerId, depth, expandedIds, hiddenIds, traversal, typeIds]);
+    const attached = (attachedIds ?? []).filter((id) => distances.has(id));
+    return { distances, total, relationships, attached };
+  }, [adjacency, attachedIds, centerId, depth, expandedIds, hiddenIds, traversal, typeIds]);
 
   const placement = useMemo(
     () =>
@@ -82,20 +90,27 @@ export function useExploration({
           id,
           distance,
           title: concepts.get(id)?.title ?? '',
+          size: id === centerId ? center.size : undefined,
         })),
-        found.relationships.map(({ sourceId, targetId }) => ({
-          source: sourceId,
-          target: targetId,
-        })),
+        [
+          ...found.relationships.map(({ sourceId, targetId }) => ({
+            source: sourceId,
+            target: targetId,
+          })),
+          ...found.attached.map((id) => ({ source: centerId, target: id })),
+        ],
         state.placement,
       ),
-    [found, concepts, state.placement],
+    [found, concepts, state.placement, center.size, centerId],
   );
   if (placement !== state.placement) setState({ ...state, placement });
 
   const nodes = useMemo(
     () =>
       [...placement].flatMap(([id, { x, y, width, height }]): ConceptNode[] => {
+        if (id === centerId && center.type === 'question') {
+          return [questionNode(center, { x, y, width, height })];
+        }
         const concept = concepts.get(id);
         if (!concept) return [];
         return [
@@ -120,7 +135,7 @@ export function useExploration({
           },
         ];
       }),
-    [adjacency, centerId, concepts, placement, topicId, topics, traversal],
+    [adjacency, center, centerId, concepts, placement, topicId, topics, traversal],
   );
 
   const edges = useMemo((): RelationshipEdge[] => {
@@ -129,7 +144,24 @@ export function useExploration({
     /** In large graphs, connections that do not lead away from the center only add noise. */
     const isSideways = ({ sourceId, targetId }: Relationship) =>
       isLarge && found.distances.get(sourceId) === found.distances.get(targetId);
-    return buildEdges({
+    const activeIds = selectedIds.size > 0 ? selectedIds : new Set([centerId]);
+    const lines = found.attached.map((id): RelationshipEdge => ({
+      id: `${ATTACHED_PREFIX}${id}`,
+      type: 'relationship',
+      source: centerId,
+      target: id,
+      data: {
+        label: '',
+        color: 'gray',
+        line: 'dashed',
+        directed: false,
+        bend: 0,
+        dimmed: isDimmed(id),
+        active: activeIds.has(centerId) || activeIds.has(id),
+        showLabel: false,
+      },
+    }));
+    const connections = buildEdges({
       relationships: found.relationships,
       types,
       nodeIdOf: (id) => (placement.has(id) ? id : undefined),
@@ -137,9 +169,10 @@ export function useExploration({
         isDimmed(relationship.sourceId) ||
         isDimmed(relationship.targetId) ||
         isSideways(relationship),
-      activeIds: selectedIds.size > 0 ? selectedIds : new Set([centerId]),
+      activeIds,
       labels,
     });
+    return [...lines, ...connections];
   }, [centerId, concepts, found, labels, placement, selectedIds, topicId, types]);
 
   return { nodes, edges, total: found.total, state, setState };

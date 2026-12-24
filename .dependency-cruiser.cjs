@@ -17,7 +17,7 @@ const FEATURE_DEPENDENCIES = {
   knowledge: ['topics', 'documents', 'table-views'],
   questions: ['topics', 'documents', 'table-views', 'knowledge'],
   boards: ['topics', 'knowledge', 'graph-canvas'],
-  exploration: ['knowledge', 'graph-canvas'],
+  exploration: ['knowledge', 'questions', 'graph-canvas'],
   revision: ['topics', 'documents', 'knowledge', 'questions', 'boards'],
 };
 

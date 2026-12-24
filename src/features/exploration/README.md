@@ -1,8 +1,10 @@
 # exploration
 
-Finds what is connected to a concept across all boards. Nothing here is stored, except when the result is
+Finds what is connected to a concept or a question across all boards. Nothing here is stored, except when the result is
 saved as a board.
 
+- `exploration-center.ts`: what is explored. A question is drawn as a node, but is never a concept: its concepts are
+  `attachedIds`, and the lines to them are not connections. Commands that expect a concept check for it.
 - `use-exploration.ts` collects the surroundings (`exploreFrom` in the domain), places them and builds nodes.
 - `place-concepts.ts`: what is on screen stays where it is while expanding. Only when most concepts are new is
   everything arranged again, in rings by distance.

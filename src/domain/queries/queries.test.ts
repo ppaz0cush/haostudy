@@ -169,6 +169,40 @@ describe('exploreFrom', () => {
   });
 });
 
+describe('exploring from a question', () => {
+  // The question is about a and b; a leads to b and c; d points at a.
+  const adjacency = buildAdjacency([
+    relationship('a', 'b'),
+    relationship('a', 'c'),
+    relationship('d', 'a'),
+  ]);
+  const explore = (options = {}) =>
+    Object.fromEntries(
+      exploreFrom(adjacency, {
+        centerId: 'question',
+        attachedIds: ['a', 'b'],
+        depth: 1,
+        ...options,
+      }).distances,
+    );
+
+  it('starts with the concepts it is about and continues from there', () => {
+    expect(explore()).toEqual({ question: 0, a: 1, b: 1 });
+    expect(explore({ depth: 2 })).toEqual({ question: 0, a: 1, b: 1, c: 2, d: 2 });
+    expect(explore({ expandedIds: ['a'] })).toEqual({ question: 0, a: 1, b: 1, c: 2, d: 2 });
+  });
+
+  it('applies filters to connections, not to what the question is about', () => {
+    expect(explore({ depth: 2, direction: 'incoming' })).toEqual({ question: 0, a: 1, b: 1, d: 2 });
+    expect(explore({ depth: 2, typeIds: ['causes'] })).toEqual({ question: 0, a: 1, b: 1 });
+  });
+
+  it('leaves out hidden and archived concepts', () => {
+    expect(explore({ hiddenIds: new Set(['a']) })).toEqual({ question: 0, b: 1 });
+    expect(explore({ isVisible: (id: string) => id !== 'b' })).toEqual({ question: 0, a: 1 });
+  });
+});
+
 describe('practice', () => {
   const now = Date.parse('2026-06-30T00:00:00Z');
   const question = (id: string, extra: Partial<Question> = {}): Question => ({

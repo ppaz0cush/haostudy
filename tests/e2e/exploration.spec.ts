@@ -60,20 +60,72 @@ test.describe('exploration', () => {
     await page.goto('/explore/cpt_rate-limiting');
     const nodes = page.locator('.react-flow__node');
     await expect(node(page, 'token-bucket')).toBeVisible();
-    const all = await nodes.count();
     await page.getByRole('radio', { name: 'Outgoing' }).click();
     // Token Bucket implements Rate Limiting: that connection points inwards.
     await expect(node(page, 'token-bucket')).toHaveCount(0);
     await page.getByRole('radio', { name: 'Incoming' }).click();
     await expect(node(page, 'token-bucket')).toBeVisible();
 
+    const incoming = await nodes.count();
     await page.getByRole('button', { name: 'Filter by kind' }).click();
     await page.getByRole('checkbox', { name: 'implements' }).click();
     await expect(node(page, 'token-bucket')).toBeVisible();
-    await expect.poll(() => nodes.count()).toBeLessThan(all);
+    await expect.poll(() => nodes.count()).toBeLessThan(incoming);
     const narrowed = await nodes.count();
     await reload(page);
     await expect(nodes).toHaveCount(narrowed);
+  });
+
+  test('a question is shown with its concepts, which can be expanded and kept', async ({
+    page,
+  }) => {
+    await page.goto('/questions/qst_redis-01');
+    const concepts = page.getByRole('region', { name: 'Related knowledge' }).getByRole('listitem');
+    await expect(concepts.first()).toBeVisible();
+    const linked = await concepts.count();
+    await page.getByRole('link', { name: 'Open graph' }).click();
+    const nodes = page.locator('.react-flow__node');
+    const question = page.getByTestId('node-qst_redis-01');
+    await expect(question).toBeVisible();
+    await expect(nodes).toHaveCount(linked + 1);
+
+    // What a question is about does not depend on the direction of connections.
+    await page.getByRole('radio', { name: 'Incoming' }).click();
+    await expect(nodes).toHaveCount(linked + 1);
+    await page.getByRole('radio', { name: 'All' }).click();
+    await page
+      .getByTitle(/Show \d+ more/)
+      .first()
+      .click();
+    await expect.poll(() => nodes.count()).toBeGreaterThan(linked + 1);
+
+    await question.dblclick();
+    const panel = page.getByRole('complementary', { name: 'Question' });
+    await expect(panel.getByRole('button', { name: 'Reveal answer' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    const shown = await nodes.count();
+    await page.getByRole('button', { name: 'Save as board' }).click();
+    await page.getByRole('menuitem', { name: 'New board, arranged like this' }).click();
+    await expect(page).toHaveURL(/\/boards\//);
+    await expect(nodes).toHaveCount(shown - 1);
+    await page.goBack();
+    await expect(question).toBeVisible();
+  });
+
+  test('a question without knowledge offers to link some', async ({ page }) => {
+    await page.goto('/questions');
+    await page.getByRole('button', { name: 'New question' }).click();
+    await page.keyboard.type('Why is the sky blue?');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/peek=question/);
+    const id = new URL(page.url()).searchParams.get('peek')!.split(':')[1];
+    await reload(page);
+    await page.goto(`/explore/${id}`);
+    await page.getByRole('button', { name: 'Link knowledge' }).click();
+    await page.keyboard.type('token bucket');
+    await page.keyboard.press('Enter');
+    await expect(node(page, 'token-bucket')).toBeVisible();
   });
 
   test('an exploration can be kept as a new board', async ({ page }) => {

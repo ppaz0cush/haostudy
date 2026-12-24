@@ -93,6 +93,11 @@ export function neighborhood(
 
 export interface ExplorationRequest extends TraversalOptions {
   centerId: Id;
+  /**
+   * What the center refers to, when it is not a concept itself but, for example, a question. These
+   * concepts are the first step, whatever the direction and the types.
+   */
+  attachedIds?: readonly Id[];
   /** Everything within this many steps of the center is included. */
   depth: number;
   /** Concepts whose connections are included as well, in the order they were expanded. */
@@ -117,6 +122,7 @@ export function exploreFrom(
   adjacency: Adjacency,
   {
     centerId,
+    attachedIds,
     depth,
     expandedIds = [],
     hiddenIds,
@@ -128,7 +134,15 @@ export function exploreFrom(
     ...options,
     isVisible: (id) => !hiddenIds?.has(id) && (options.isVisible?.(id) ?? true),
   };
-  const reached = neighborhood(adjacency, [centerId], depth, traversal);
+  const reached = attachedIds
+    ? new Map([[centerId, 0]])
+    : neighborhood(adjacency, [centerId], depth, traversal);
+  if (attachedIds) {
+    const visible = attachedIds.filter((id) => traversal.isVisible?.(id));
+    for (const [id, distance] of neighborhood(adjacency, visible, depth - 1, traversal)) {
+      reached.set(id, distance + 1);
+    }
+  }
   const requested = new Set<Id>();
   for (const id of expandedIds) {
     const distance = reached.get(id);

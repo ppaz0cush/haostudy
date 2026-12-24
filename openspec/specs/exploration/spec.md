@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Shows how a concept is connected across all boards, step by step, without showing everything at once.
+Shows how a concept or a question is connected across all boards, step by step, without showing everything at once.
 
 ## Requirements
 
@@ -51,3 +51,27 @@ The app SHALL not change any board while exploring, and SHALL offer the way back
 
 - **WHEN** the user saves an exploration
 - **THEN** a new board contains the visible concepts in the same arrangement
+
+### Requirement: Graph of a question
+
+The app SHALL show a question together with the concepts it is about and the connections between them, and let the user explore further from there.
+
+#### Scenario: Open
+
+- **WHEN** the user chooses "Open graph" on a question
+- **THEN** the question is in the center, surrounded by all its concepts, whatever direction or kind of connection is chosen
+
+#### Scenario: One direction only
+
+- **WHEN** the user explores a concept
+- **THEN** the questions about it are not drawn
+
+#### Scenario: Answer stays hidden
+
+- **WHEN** the user opens the question from the graph
+- **THEN** its answer is hidden until it is asked for
+
+#### Scenario: Nothing linked
+
+- **WHEN** a question has no related knowledge
+- **THEN** the graph offers to link some

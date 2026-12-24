@@ -4,6 +4,7 @@ import {
   CopyPlus,
   ExternalLink,
   EyeOff,
+  Lightbulb,
   Maximize,
   Network,
   PanelRight,
@@ -118,6 +119,30 @@ export function conceptNodeMenu(
     },
   ];
 }
+
+export const questionNodeMenu = (
+  questionId: Id,
+  commands: Pick<ExplorationCommands, 'open' | 'connect'>,
+): MenuEntry[] => [
+  {
+    label: 'Open question',
+    icon: PanelRight,
+    shortcut: SHORTCUTS.tableOpen.keys,
+    onSelect: () => commands.open(questionId),
+  },
+  {
+    label: 'Open in new tab',
+    icon: ExternalLink,
+    onSelect: () => window.open(routes.question(questionId), '_blank'),
+  },
+  { type: 'separator' },
+  {
+    label: 'Related knowledge…',
+    icon: Lightbulb,
+    shortcut: SHORTCUTS.boardConnect.keys,
+    onSelect: () => commands.connect(questionId),
+  },
+];
 
 export const canvasMenu = (commands: ExplorationCommands): MenuEntry[] => [
   {

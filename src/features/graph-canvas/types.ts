@@ -3,7 +3,10 @@ import type { ColorName, Id, LineStyle, NodeShape } from '@/domain';
 
 /** What a node shows. `type` instead of `interface` because React Flow needs an index signature. */
 export type ConceptNodeData = {
+  /** The id of the question when this is one. */
   conceptId: Id;
+  /** The question an exploration starts from. */
+  isQuestion?: boolean;
   title: string;
   color: ColorName;
   shape: NodeShape;

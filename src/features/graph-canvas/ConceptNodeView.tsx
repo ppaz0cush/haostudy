@@ -1,5 +1,5 @@
 import { Handle, NodeResizer, Position, useConnectionStore, type NodeProps } from '@xyflow/react';
-import { FileText, Pin, Plus } from 'lucide-react';
+import { FileText, MessageCircleQuestion, Pin, Plus } from 'lucide-react';
 import { useContext } from 'react';
 import { MIN_NODE_SIZE } from '@/domain';
 import { cn } from '@/shared/lib/cn';
@@ -15,7 +15,7 @@ export function ConceptNodeView({ id, data, selected, isConnectable }: NodeProps
   const { renamingId, onRename, onRenameEnd, onResizeEnd, onExpand, onKeep } =
     useContext(CanvasActionsContext);
   const isConnecting = useConnectionStore((state) => state.connection.inProgress);
-  const { title, color, shape, hasDocument, dimmed, isFocus, suggested, more } = data;
+  const { isQuestion, title, color, shape, hasDocument, dimmed, isFocus, suggested, more } = data;
   const isRenaming = renamingId === id;
 
   return (
@@ -31,6 +31,9 @@ export function ConceptNodeView({ id, data, selected, isConnectable }: NodeProps
       )}
     >
       <NodeOutline shape={shape} dashed={suggested} />
+      {isQuestion && (
+        <MessageCircleQuestion size={15} aria-label="Question" className="relative mr-2 shrink-0" />
+      )}
       {isRenaming ? (
         <div className="nodrag nopan relative w-full">
           <InlineEdit
@@ -45,7 +48,12 @@ export function ConceptNodeView({ id, data, selected, isConnectable }: NodeProps
           />
         </div>
       ) : (
-        <span className="pointer-events-none relative line-clamp-3 min-w-0 text-center leading-tight font-medium break-words">
+        <span
+          className={cn(
+            'pointer-events-none relative min-w-0 leading-tight font-medium break-words',
+            isQuestion ? 'line-clamp-5' : 'line-clamp-3 text-center',
+          )}
+        >
           {title}
         </span>
       )}

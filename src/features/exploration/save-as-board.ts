@@ -1,26 +1,32 @@
 import { CopyPlus, Plus } from 'lucide-react';
 import { transact, undoHandle } from '@/data';
-import { createBoard, type Concept, type Id } from '@/domain';
+import { createBoard, type Id } from '@/domain';
 import { openBoardPicker } from '@/features/knowledge';
 import { plural } from '@/shared/lib/format';
 import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
+import type { ExplorationCenter } from './exploration-center';
 import type { Placement } from './place-concepts';
 
 /** Turns what was found into something permanent: a new board, or part of an existing one. */
 export function openSaveMenu(
   anchor: HTMLElement,
-  center: Concept,
-  placement: Placement,
+  center: ExplorationCenter,
+  everything: Placement,
   onSaved: (boardId: Id) => void,
 ): void {
+  const isQuestion = center.type === 'question';
+  const placement: Placement = isQuestion
+    ? new Map([...everything].filter(([id]) => id !== center.id))
+    : everything;
+  const name = isQuestion ? center.title : `Around ${center.title}`;
   openMenu(anchor, [
     {
       label: 'New board, arranged like this',
       icon: Plus,
       onSelect: () => {
         const board = transact({ label: 'Create board' }, (tx) =>
-          createBoard(tx, { name: `Around ${center.title}`, topicIds: center.topicIds }, placement),
+          createBoard(tx, { name, topicIds: center.topicIds }, placement),
         );
         toast({
           title: `Created “${board.name}”`,

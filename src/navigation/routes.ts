@@ -9,13 +9,14 @@ export const routes = {
   boards: '/boards',
   board: (id: Id, focusConceptId?: Id) =>
     `/boards/${id}${focusConceptId ? `?focus=${focusConceptId}` : ''}`,
-  explore: (conceptId: Id, options: ExploreOptions = {}) => {
+  /** From a concept or a question. */
+  explore: (centerId: Id, options: ExploreOptions = {}) => {
     const query = new URLSearchParams();
     if (options.depth) query.set('depth', String(options.depth));
     if (options.direction && options.direction !== 'any') query.set('direction', options.direction);
     if (options.typeIds?.length) query.set('types', options.typeIds.join('.'));
     if (options.fromBoardId) query.set('from', options.fromBoardId);
-    return `/explore/${conceptId}${query.size > 0 ? `?${query}` : ''}`;
+    return `/explore/${centerId}${query.size > 0 ? `?${query}` : ''}`;
   },
   topic: (id: Id, tab: TopicTab = 'fundamentals') => `/topics/${id}/${tab}`,
   revision: '/revision',
