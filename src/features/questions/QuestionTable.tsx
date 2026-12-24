@@ -75,7 +75,7 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
           title="Go through these questions one by one, in this order"
           onClick={() => practice(orderedIds)}
         >
-          Practice these
+          <span className="@max-xl:sr-only">Practice these</span>
         </Button>
       )}
       getMenu={(menuRows, anchor) =>

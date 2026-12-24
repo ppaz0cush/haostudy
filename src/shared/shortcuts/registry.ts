@@ -32,6 +32,8 @@ export const SHORTCUTS = {
   tableStatus: { keys: 's', label: 'Set status (concepts)', group: 'Tables' },
   tablePriority: { keys: 'p', label: 'Set priority', group: 'Tables' },
   tableTopics: { keys: 't', label: 'Set topics', group: 'Tables' },
+  tableDifficulty: { keys: 'd', label: 'Set difficulty (questions)', group: 'Tables' },
+  tableConfidence: { keys: 'r', label: 'Set confidence (questions)', group: 'Tables' },
 
   boardAdd: { keys: 'n', label: 'Add concept', group: 'Boards' },
   boardFind: { keys: 'mod+f', label: 'Find on board', group: 'Boards' },
@@ -49,7 +51,7 @@ export const SHORTCUTS = {
   reveal: { keys: 'space', label: 'Reveal answer', group: 'Practice' },
   revealWhileWriting: {
     keys: 'mod+enter',
-    label: 'Reveal answer while writing notes',
+    label: 'Reveal while writing notes',
     group: 'Practice',
   },
   rate: { keys: '1 … 5', label: 'Rate recall and continue', group: 'Practice' },
@@ -70,6 +72,7 @@ const KEY_LABELS: Record<string, string> = {
   space: 'Space',
   arrowup: '↑',
   arrowdown: '↓',
+  arrowleft: '←',
 };
 
 /** "mod+shift+z" becomes "Ctrl Shift Z". */

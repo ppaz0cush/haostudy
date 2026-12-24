@@ -71,12 +71,15 @@ export function TableWorkspace<T extends { id: Id }, F>({
 
   const createButton = (
     <Button size="sm" variant="primary" icon={Plus} onClick={onCreate}>
-      New {noun}
+      {/* Next to a wide side panel only the icon fits. */}
+      <span className="@max-xl:sr-only">New {noun}</span>
     </Button>
   );
   const toolbar = (
     <>
-      <span className="text-xs text-fg-faint">{plural(rows.length, noun)}</span>
+      <span className="text-xs whitespace-nowrap text-fg-faint @max-2xl:hidden">
+        {plural(rows.length, noun)}
+      </span>
       <ViewOptions
         columns={columns}
         groupings={groupings}
@@ -89,7 +92,7 @@ export function TableWorkspace<T extends { id: Id }, F>({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="@container flex min-h-0 flex-1 flex-col">
       {!embedded && (
         <ViewTabs view={view} allLabel={`All ${plural(2, noun).slice(2)}`} actions={toolbar} />
       )}

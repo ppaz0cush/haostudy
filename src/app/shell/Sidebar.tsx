@@ -6,6 +6,7 @@ import {
   MessageCircleQuestion,
   Moon,
   PanelLeft,
+  Plus,
   Search,
   Settings,
   Sun,
@@ -13,7 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { NavLink, useNavigate } from 'react-router';
 import { selectConceptsByTopic, selectTopics, useEntities } from '@/data';
 import { routes } from '@/navigation';
 import { UI } from '@/shared/config/ui-config';
@@ -56,6 +57,7 @@ const itemClass = ({ isActive }: { isActive: boolean }) =>
 
 export function Sidebar() {
   const { sidebarCollapsed, sidebarWidth, topicsExpanded, boardsExpanded } = useShell();
+  const navigate = useNavigate();
   const theme = useResolvedTheme();
   const themeButton = (
     <IconButton
@@ -148,6 +150,8 @@ export function Sidebar() {
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         <Section
           label="Topics"
+          addLabel="Add or edit topics"
+          onAdd={() => void navigate(routes.settings('topics'))}
           expanded={topicsExpanded}
           onToggle={() => useShell.setState({ topicsExpanded: !topicsExpanded })}
         >
@@ -155,6 +159,8 @@ export function Sidebar() {
         </Section>
         <Section
           label="Boards"
+          addLabel="Add or edit boards"
+          onAdd={() => void navigate(routes.boards)}
           expanded={boardsExpanded}
           onToggle={() => useShell.setState({ boardsExpanded: !boardsExpanded })}
         >
@@ -191,11 +197,15 @@ export function Sidebar() {
 
 function Section({
   label,
+  addLabel,
+  onAdd,
   expanded,
   onToggle,
   children,
 }: {
   label: string;
+  addLabel: string;
+  onAdd: () => void;
   expanded: boolean;
   onToggle: () => void;
   children: ReactNode;
@@ -203,15 +213,18 @@ function Section({
   const Chevron = expanded ? ChevronDown : ChevronRight;
   return (
     <section className="mt-2">
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={onToggle}
-        className="flex h-6 w-full items-center gap-1 rounded-md px-1.5 text-xs font-medium text-fg-faint hover:text-fg"
-      >
-        <Chevron size={12} aria-hidden />
-        {label}
-      </button>
+      <div className="flex items-center">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={onToggle}
+          className="flex h-6 min-w-0 flex-1 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-fg-faint hover:text-fg"
+        >
+          <Chevron size={12} aria-hidden />
+          {label}
+        </button>
+        <IconButton icon={Plus} size="sm" label={addLabel} onClick={onAdd} />
+      </div>
       {expanded && children}
     </section>
   );
