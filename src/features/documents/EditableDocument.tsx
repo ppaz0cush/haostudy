@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { createDocument, retryDocument, saveDocument, useDocument } from '@/data';
+import { createDocument, retryDocument, saveDocument, useDocument, useHistoryEpoch } from '@/data';
 import { isEmptyDocument, type DocBlock, type Id } from '@/domain';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
@@ -28,10 +28,11 @@ export function EditableDocument({ documentId, ...props }: EditableDocumentProps
   // The editor must stay mounted when its own first edit turns "no document" into a document. A
   // document that was created elsewhere is loaded like any other.
   const [ownId, setOwnId] = useState<Id | null>(null);
+  const epoch = useHistoryEpoch((state) => state.epoch);
   return documentId && documentId !== ownId ? (
-    <StoredDocument id={documentId} {...props} />
+    <StoredDocument key={epoch} id={documentId} {...props} />
   ) : (
-    <NewDocument id={ownId} onIdChange={setOwnId} {...props} />
+    <NewDocument key={epoch} id={ownId} onIdChange={setOwnId} {...props} />
   );
 }
 

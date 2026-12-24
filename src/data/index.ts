@@ -17,7 +17,7 @@ export {
 export {
   copyDrawing,
   createDrawing,
-  deleteOtherDrawingVersion,
+  deleteDrawingVersion,
   getCachedDrawing,
   hasCurrentPreview,
   reserveDrawing,
@@ -43,6 +43,7 @@ export {
   undo,
   undoHandle,
   useHistory,
+  useHistoryEpoch,
   type TransactOptions,
 } from './transactions';
 export {

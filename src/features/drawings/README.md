@@ -2,14 +2,14 @@
 
 Drawings inside documents: the picture in the text, and the canvas that covers the app while drawing.
 
-| File                                 | Responsibility                                                                  |
-| ------------------------------------ | ------------------------------------------------------------------------------- |
-| `DrawingView.tsx`                    | The picture. Works without the drawing library                                  |
-| `DrawingHost.tsx`                    | The full-screen dialog, mounted once in the app shell. Reserves the drawing     |
-| `DrawingCanvas.tsx`, `save-draft.ts` | Saving while drawing, new images, and the choice between two versions           |
-| `picture.ts`                         | Makes outdated pictures again, and adapts them to the dark theme                |
-| `engine.ts`, `engines.ts`            | What the app needs from a drawing library, and which library opens which format |
-| `excalidraw/`                        | The only folder that knows Excalidraw                                           |
+| File                                    | Responsibility                                                                  |
+| --------------------------------------- | ------------------------------------------------------------------------------- |
+| `DrawingView.tsx`                       | The picture. Works without the drawing library                                  |
+| `DrawingHost.tsx`                       | The full-screen dialog, mounted once in the app shell. Reserves the drawing     |
+| `DrawingCanvas.tsx`, `collect-files.ts` | Saving while drawing, new images, and the choice between two versions           |
+| `picture.ts`                            | Makes outdated pictures again, and adapts them to the dark theme                |
+| `engine.ts`, `engines.ts`               | What the app needs from a drawing library, and which library opens which format |
+| `excalidraw/`                           | The only folder that knows Excalidraw                                           |
 
 ## Rules
 

@@ -4,6 +4,8 @@ import {
   referencedDrawingIds,
   type Id,
 } from '@/domain';
+import { receiveDocument } from './documents';
+import { receiveDrawing } from './drawings';
 import type { TableName } from './gateway/types';
 import { journal, persistence } from './persistence';
 import { currentSnapshot } from './snapshot';
@@ -67,15 +69,23 @@ export async function deleteUnusedContent(
 ): Promise<boolean> {
   if (!(await canCleanUp())) return false;
   clearHistory();
+  // Editors hand over what was typed last while they start anew.
+  await new Promise((resolve) => setTimeout(resolve));
+  if (!(await persistence.flush())) return false;
   const current = await findUnusedContent(now);
   const still = (ids: readonly Id[], confirmedIds: readonly Id[]) =>
     ids.filter((id) => confirmedIds.includes(id));
   const remove = (table: TableName, ids: readonly Id[]) =>
     ids.map((id) => ({ table, id, value: null }));
+  const documentIds = still(current.documentIds, confirmed.documentIds);
+  const drawingIds = still(current.drawingIds, confirmed.drawingIds);
   persistence.enqueue([
-    ...remove('documents', still(current.documentIds, confirmed.documentIds)),
-    ...remove('drawings', still(current.drawingIds, confirmed.drawingIds)),
+    ...remove('documents', documentIds),
+    ...remove('drawings', drawingIds),
     ...remove('attachments', still(current.attachmentIds, confirmed.attachmentIds)),
   ]);
+  // Otherwise something deleted would look as if it was still there.
+  for (const id of documentIds) receiveDocument(id, null);
+  for (const id of drawingIds) receiveDrawing(id, null);
   return persistence.flush();
 }

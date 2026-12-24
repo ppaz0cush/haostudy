@@ -193,8 +193,13 @@ describe('drawings', () => {
     await open(next, id);
     next.switchDrawingVersion(id);
     expect(shown(next, id)).toBe('One');
-    next.deleteOtherDrawingVersion(id);
+    // Saving must not change which version is the other one.
     await next.persistence.flush();
+    const [other] = next.getCachedDrawing(id)!.conflicts;
+    expect(other?.plainText).toBe('Three');
+    next.deleteDrawingVersion(id, other!);
+    await next.persistence.flush();
+    expect(shown(next, id)).toBe('One');
     expect(await conflictsOf(next, id)).toEqual(['Two']);
   });
 
@@ -272,6 +277,7 @@ describe('drawings', () => {
     expect(await app.deleteUnusedContent(found, later)).toBe(true);
     expect(await stored(app, goneId)).toBeUndefined();
     expect(await stored(app, shownId)).toBeDefined();
+    expect(app.getCachedDrawing(goneId)).toBeUndefined();
   });
 });
 

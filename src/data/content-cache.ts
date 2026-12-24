@@ -25,6 +25,8 @@ export function createContentCache<K extends ContentTable>(table: K) {
   type Entry = ContentEntry<Value>;
 
   const useEntries = create<{ entries: ReadonlyMap<Id, Entry> }>()(() => ({ entries: new Map() }));
+  /** How many components show a record. Dropping one of those would load it again at once. */
+  const users = new Map<Id, number>();
   const peek = (id: Id) => useEntries.getState().entries.get(id);
 
   /** Stores an entry as the most recently used one and drops the least recently used. */
@@ -34,7 +36,9 @@ export function createContentCache<K extends ContentTable>(table: K) {
     entries.set(id, entry);
     for (const [oldId, old] of entries) {
       if (entries.size <= CACHE_LIMIT) break;
-      if (old.status !== 'loading' && !persistence.get(table, oldId)) entries.delete(oldId);
+      const isNeeded =
+        users.has(oldId) || old.status === 'loading' || persistence.get(table, oldId) !== undefined;
+      if (!isNeeded) entries.delete(oldId);
     }
     useEntries.setState({ entries });
   }
@@ -83,6 +87,15 @@ export function createContentCache<K extends ContentTable>(table: K) {
     use(id: Id | null): Entry {
       const entry = useEntries((state) => (id ? state.entries.get(id) : MISSING));
       const isCached = entry !== undefined;
+      useEffect(() => {
+        if (!id) return;
+        users.set(id, (users.get(id) ?? 0) + 1);
+        return () => {
+          const others = (users.get(id) ?? 1) - 1;
+          if (others > 0) users.set(id, others);
+          else users.delete(id);
+        };
+      }, [id]);
       useEffect(() => {
         if (id && !isCached) void load(id);
       }, [id, isCached]);

@@ -204,4 +204,10 @@ export function useHistory(scope: string): { undoLabel: string | null; redoLabel
   };
 }
 
-export const clearHistory = (): void => useHistoryStore.setState({ scopes: new Map() });
+/** Text editors have an undo history of their own. They start anew when this changes. */
+export const useHistoryEpoch = create<{ epoch: number }>()(() => ({ epoch: 0 }));
+
+export function clearHistory(): void {
+  useHistoryStore.setState({ scopes: new Map() });
+  useHistoryEpoch.setState(({ epoch }) => ({ epoch: epoch + 1 }));
+}

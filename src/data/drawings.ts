@@ -105,10 +105,12 @@ export function switchDrawingVersion(id: Id): void {
   store({ ...current, ...updated }, current);
 }
 
-export function deleteOtherDrawingVersion(id: Id): void {
+/** Takes the version itself, since others may have arrived while the user was asked. */
+export function deleteDrawingVersion(id: Id, version: DrawingContent): void {
   const current = cache.get(id);
   if (!current) return;
-  store({ ...current, conflicts: current.conflicts.slice(1), updatedAt: nowIso() }, current);
+  const conflicts = current.conflicts.filter((conflict) => !isSame(conflict, version));
+  store({ ...current, conflicts, updatedAt: nowIso() }, current);
 }
 
 /**

@@ -38,7 +38,7 @@ export function AppShell() {
           </div>
         </div>
       </div>
-      <DrawingHost />
+      <DrawingHost notice={<SaveErrorBar />} />
       <OverlayHost />
       <Suspense>
         {dialog === 'palette' && <CommandPalette onClose={closeDialog} />}

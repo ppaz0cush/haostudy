@@ -69,6 +69,33 @@ const storedTexts = (page: Page) =>
       }),
   );
 
+/** Brings the stored drawings into a state that otherwise takes hours or bad luck. */
+const changeStored = (page: Page, change: 'lose' | 'age') =>
+  page.evaluate(
+    (kind) =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open('haostudy');
+        request.addEventListener('success', () => {
+          const transaction = request.result.transaction('drawings', 'readwrite');
+          const drawings = transaction.objectStore('drawings');
+          if (kind === 'lose') drawings.clear();
+          else {
+            const all = drawings.getAll();
+            all.addEventListener('success', () => {
+              for (const drawing of all.result) {
+                drawings.put({ ...drawing, createdAt: '2026-01-01T00:00:00.000Z' });
+              }
+            });
+          }
+          transaction.addEventListener('complete', () => {
+            request.result.close();
+            resolve();
+          });
+        });
+      }),
+    change,
+  );
+
 test.describe('drawings', () => {
   test('are drawn from the block menu, shown in the text, and survive a reload', async ({
     page,
@@ -208,6 +235,63 @@ test.describe('drawings', () => {
     await expect(picture(editor)).toHaveCount(0);
     await page.keyboard.press('Control+z');
     await expect(open(page, 'Precious')).toBeVisible();
+  });
+
+  test('that are missing do not keep the rest of the text from being pasted', async ({ page }) => {
+    const editor = await openEditor(page);
+    await page.keyboard.type('Text about drw_abc');
+    await page.keyboard.press('Enter');
+    await insertDrawing(page);
+    await drawBox(page, 500, 'Gone');
+    await finish(page);
+    await expect(picture(editor)).toBeVisible();
+    await waitUntilSaved(page);
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Control+c');
+    await changeStored(page, 'lose');
+
+    const other = await openEditor(page, 'redis-streams');
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Control+v');
+    await expect(other).toContainText('Text about drw_abc');
+    await expect(other).toContainText('This drawing is no longer stored');
+  });
+
+  test('do not come back as empty shells after cleaning up', async ({ page }) => {
+    await openEditor(page);
+    await insertDrawing(page);
+    await drawBox(page, 500, 'Old');
+    await finish(page);
+    await expect(picture(page)).toBeVisible();
+    await waitUntilSaved(page);
+    await changeStored(page, 'age');
+    await page.goto('/settings/data?peek=concept:cpt_redis-functions');
+    const editor = page.locator('.bn-editor');
+    await expect(picture(editor)).toBeVisible();
+    await editor.locator('.bn-block-outer').last().click();
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Backspace');
+    await expect(picture(editor)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Clean up…' }).click();
+    await expect(page.getByText(/1 drawing and/)).toBeVisible();
+    await page.getByRole('button', { name: 'Delete them' }).click();
+    await expect(page.getByText('Cleaned up')).toBeVisible();
+    await editor.click();
+    await page.keyboard.press('Control+z');
+    await page.waitForTimeout(300);
+    await expect(editor.locator('.doc-drawing')).toHaveCount(0);
+  });
+
+  test('say so when they cannot be saved', async ({ page, allowErrors }) => {
+    allowErrors.push(/Simulated/);
+    await page.goto('/settings/developer');
+    await page.getByRole('switch', { name: 'Saving fails' }).click();
+    await openEditor(page);
+    await insertDrawing(page);
+    await drawBox(page, 500, 'Not saved');
+    await expect(canvas(page).getByText(/could not be saved/)).toBeVisible();
   });
 
   test('are edited in one tab at a time, and stay open when the document changes', async ({

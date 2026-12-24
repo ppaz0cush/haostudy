@@ -83,9 +83,10 @@ function mergeDrawings(
   const [winner, loser] =
     changedHere && (!changedThere || isNewer) ? [mine, theirs] : [theirs, mine];
   const before = base?.conflicts ?? [];
+  // In the order of this side, because the user may be about to decide about the first one.
   const candidates = [
-    ...theirs.conflicts.filter((item) => !includes(before, item) || includes(mine.conflicts, item)),
-    ...mine.conflicts.filter((item) => !includes(before, item)),
+    ...mine.conflicts.filter((item) => !includes(before, item) || includes(theirs.conflicts, item)),
+    ...theirs.conflicts.filter((item) => !includes(before, item)),
     ...(changedHere && changedThere ? [loser.content] : []),
   ];
   const conflicts = candidates.filter(

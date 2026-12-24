@@ -12,11 +12,12 @@ import { updatePicture } from './picture';
 
 /**
  * Shows the open drawing on top of everything. There is one for the whole app, because an editor
- * may replace its blocks at any time, which must not close the canvas.
+ * may replace its blocks at any time, which must not close the canvas. `notice` is what the app
+ * has to say while it is covered.
  */
-export function DrawingHost() {
+export function DrawingHost({ notice }: { notice: ReactNode }) {
   const id = useOpenDrawing((state) => state.id);
-  return id && <FullScreen key={id} id={id} />;
+  return id && <FullScreen key={id} id={id} notice={notice} />;
 }
 
 type Session =
@@ -63,7 +64,7 @@ function useSession(id: Id, format: string | null): Session {
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-function FullScreen({ id }: { id: Id }) {
+function FullScreen({ id, notice }: { id: Id; notice: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   // While rendering, because the canvas and its buttons take the focus as soon as they appear.
   const [restoreCursor] = useState(rememberCursor);
@@ -77,6 +78,7 @@ function FullScreen({ id }: { id: Id }) {
       data-overlay="full"
       className="fixed inset-0 z-30 flex flex-col bg-bg"
     >
+      {notice}
       <OpenDrawing
         key={attempt}
         id={id}
