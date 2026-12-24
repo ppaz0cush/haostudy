@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { COLLECTION_NAMES, type Attachment, type CollectionName } from '@/domain';
 import type { WorkspaceCollections, WorkspaceSnapshot } from './gateway/types';
 import { currentSchemaVersion, migrateSnapshot } from './migrations';
-import { getGateway, persistence } from './persistence';
 import { COLLECTION_SCHEMAS, documentSchema } from './schemas';
+import { currentSnapshot } from './snapshot';
 
 const APP = 'haostudy';
 
@@ -27,9 +27,7 @@ const envelope = z.object({
 
 /** One JSON file with everything, including files as base64 and changes that are not saved yet. */
 export async function createBackup(): Promise<Blob> {
-  const { collections, documents, attachments } = withUnsavedChanges(
-    await getGateway().exportAll(),
-  );
+  const { collections, documents, attachments } = await currentSnapshot();
   const files = await Promise.all(
     attachments.map(async ({ blob, ...file }) => ({ ...file, data: await toBase64(blob) })),
   );
@@ -42,25 +40,6 @@ export async function createBackup(): Promise<Blob> {
     attachments: files,
   };
   return new Blob([JSON.stringify(content)], { type: 'application/json' });
-}
-
-/** A backup must also be complete when saving currently fails. */
-function withUnsavedChanges(snapshot: WorkspaceSnapshot): WorkspaceSnapshot {
-  const tables: Record<string, Map<string, unknown>> = Object.fromEntries(
-    Object.entries({
-      ...snapshot.collections,
-      documents: snapshot.documents,
-      attachments: snapshot.attachments,
-    }).map(([name, records]) => [name, new Map(records.map((record) => [record.id, record]))]),
-  );
-  for (const { table, id, value } of persistence.pending()) {
-    if (value) tables[table]?.set(id, value);
-    else tables[table]?.delete(id);
-  }
-  const { documents, attachments, ...collections } = Object.fromEntries(
-    Object.entries(tables).map(([name, records]) => [name, [...records.values()]]),
-  );
-  return { collections, documents, attachments } as unknown as WorkspaceSnapshot;
 }
 
 /** Reads and checks a backup of this or any earlier version. Throws a readable error. */

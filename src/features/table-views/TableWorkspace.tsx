@@ -2,7 +2,7 @@ import { Plus, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { Id } from '@/domain';
 import { setPeekList, usePeek, type PeekTarget } from '@/navigation';
-import { plural } from '@/shared/lib/format';
+import { capitalize, plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import {
   arrangeRows,
@@ -39,7 +39,6 @@ interface TableWorkspaceProps<T extends { id: Id }, F> {
 }
 
 const NONE: ReadonlySet<string> = new Set();
-const capitalize = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 /**
  * A complete table page: saved views, filters, bulk actions, grouping and the side panel.

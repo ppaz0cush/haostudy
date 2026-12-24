@@ -1,5 +1,6 @@
 export { addAttachment, resolveAttachmentUrl } from './attachments';
 export { createBackup, readBackup } from './backup';
+export { deleteUnusedContent, findUnusedContent, type UnusedContent } from './cleanup';
 export {
   createDocument,
   getCachedDocument,
@@ -15,6 +16,7 @@ export { useSimulation, withSimulation } from './gateway/simulated';
 export type { DataGateway, WorkspaceCollections, WorkspaceSnapshot } from './gateway/types';
 export * from './indexes';
 export { persistence, useSaveStatus } from './persistence';
+export { emptySnapshot } from './snapshot';
 export {
   APP_SCOPE,
   boardScope,
@@ -25,4 +27,9 @@ export {
   useHistory,
   type TransactOptions,
 } from './transactions';
-export { replaceWorkspace, startWorkspace } from './workspace';
+export {
+  bringBackPreviousWorkspace,
+  replaceWorkspace,
+  startWorkspace,
+  useReplacedAt,
+} from './workspace';

@@ -22,7 +22,11 @@ const nextDatabase = () => `test-${++database}`;
 beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal('document', { addEventListener: () => {}, visibilityState: 'visible' });
-  vi.stubGlobal('window', { addEventListener: () => {}, location: { reload: () => {} } });
+  vi.stubGlobal('window', {
+    addEventListener: () => {},
+    location: { reload: () => {} },
+    localStorage,
+  });
 });
 
 const failingWrites = (gateway: DataGateway): DataGateway => ({
@@ -90,9 +94,10 @@ describe('workspace', () => {
     });
     expect(recovered.useEntities.getState().concepts.get(redis.id)?.title).toBe('Redis 8');
     expect(recovered.useEntities.getState().concepts.get(added.id)?.title).toBe('Valkey');
-    await recovered.persistence.flush();
+    // The recovered document is shown even before it is stored; the stored one would be older.
     await recovered.loadDocument('doc_1');
     expect(recovered.getCachedDocument('doc_1')?.plainText).toBe('Unsaved note');
+    await recovered.persistence.flush();
     expect(Object.keys(localStorage).filter((key) => key.includes('unsaved'))).toEqual([]);
   });
 
@@ -199,5 +204,64 @@ describe('changes from another tab', () => {
       { title: 'Redis 8', description: 'theirs' },
       { title: 'Kafka' },
     ]);
+  });
+});
+
+describe('replacing and cleaning up', () => {
+  it('keeps replaced data aside, including unsaved changes, and can bring it back', async () => {
+    const name = nextDatabase();
+    const open = async () => {
+      const tab = await openTab();
+      await tab.startWorkspace({
+        gateway: tab.createIndexedDbGateway({ name }),
+        previous: tab.createIndexedDbGateway({ name: `${name}-previous` }),
+        createInitialWorkspace: async () => tab.emptySnapshot(),
+      });
+      const titles = () =>
+        [...tab.useEntities.getState().concepts.values()].map((concept) => concept.title);
+      return { ...tab, titles };
+    };
+    const first = await open();
+    first.addConcept('Years of knowledge');
+    await first.replaceWorkspace(first.emptySnapshot());
+
+    const second = await open();
+    expect(second.titles()).toEqual([]);
+    expect(second.useReplacedAt.getState().at).not.toBeNull();
+    second.addConcept('Something else');
+    await second.bringBackPreviousWorkspace();
+
+    const third = await open();
+    expect(third.titles()).toEqual(['Years of knowledge']);
+    await third.bringBackPreviousWorkspace();
+    expect((await open()).titles()).toEqual(['Something else']);
+  });
+
+  it('finds and deletes only content that nothing refers to', async () => {
+    const tab = await openTab();
+    const gateway = tab.createIndexedDbGateway({ name: nextDatabase() });
+    await tab.startWorkspace({ gateway, createInitialWorkspace: async () => tab.emptySnapshot() });
+    const image = (id: string) => ({
+      id: `block-${id}`,
+      type: 'image',
+      props: { url: `attachment:${id}` },
+      children: [],
+    });
+    const createdAt = '2026-01-01T00:00:00.000Z';
+    const file = (id: string) =>
+      ({ table: 'attachments', id, value: { id, createdAt, blob: new Blob() } }) as never;
+    await gateway.applyChanges([file('att_used'), file('att_unused')]);
+    tab.saveDocument('doc_used', [image('att_used')]);
+    tab.saveDocument('doc_unused', [image('att_unused')]);
+    tab.addConcept('Redis', { documentId: 'doc_used' });
+    await tab.persistence.flush();
+
+    // Something written just now may belong to another tab's unsaved concept.
+    expect((await tab.findUnusedContent()).documentIds).toEqual([]);
+    const unused = await tab.findUnusedContent(Date.now() + 2 * 60 * 60_000);
+    expect(unused).toEqual({ documentIds: ['doc_unused'], attachmentIds: ['att_unused'] });
+    await tab.deleteUnusedContent(unused);
+    expect(await gateway.getDocument('doc_unused')).toBeUndefined();
+    expect(await gateway.getDocument('doc_used')).toBeDefined();
   });
 });

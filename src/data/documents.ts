@@ -44,6 +44,9 @@ function setEntry(id: Id, entry: DocumentEntry): void {
 export async function loadDocument(id: Id): Promise<void> {
   const existing = useDocumentCache.getState().entries.get(id);
   if (existing && existing.status !== 'error') return;
+  // A change that waits to be saved, e.g. one recovered after a crash, is newer than storage.
+  const unsaved = persistence.get('documents', id)?.value as RichDocument | null | undefined;
+  if (unsaved) return setEntry(id, { status: 'ready', document: unsaved, externalRevision: 0 });
   setEntry(id, LOADING);
   try {
     const document = await getGateway().getDocument(id);

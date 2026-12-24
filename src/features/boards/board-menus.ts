@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import { boardScope, selectQuestionsByConcept, transact, useEntities } from '@/data';
 import {
-  COLORS,
   NODE_SHAPES,
   setRelationshipsHidden,
   type Board,
@@ -34,9 +33,10 @@ import {
 } from '@/domain';
 import { conceptActions, connectionMenu } from '@/features/knowledge';
 import { routes } from '@/navigation';
-import { plural } from '@/shared/lib/format';
+import { capitalize, plural } from '@/shared/lib/format';
 import { setPreferences, usePreferences } from '@/shared/preferences';
 import { SHORTCUTS } from '@/shared/shortcuts';
+import { colorEntries } from '@/shared/ui/color-menu';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 
 /** What the menus can do; implemented by the canvas. */
@@ -63,17 +63,6 @@ export interface BoardCommands {
   fit: () => void;
 }
 
-const SHAPE_LABELS: Record<NodeShape, string> = {
-  rounded: 'Rounded',
-  rectangle: 'Rectangle',
-  pill: 'Pill',
-  ellipse: 'Ellipse',
-  diamond: 'Diamond',
-  hexagon: 'Hexagon',
-};
-
-const capitalize = (text: string) => text[0]!.toUpperCase() + text.slice(1);
-
 /** `current` is undefined when several nodes with different styles are selected. */
 function appearanceMenu(
   nodeIds: readonly Id[],
@@ -91,12 +80,7 @@ function appearanceMenu(
           checked: current?.color === null,
           onSelect: () => commands.restyle(nodeIds, { color: null }),
         },
-        ...COLORS.map((color) => ({
-          label: capitalize(color),
-          tone: color,
-          checked: current?.color === color,
-          onSelect: () => commands.restyle(nodeIds, { color }),
-        })),
+        ...colorEntries(current?.color, (color) => commands.restyle(nodeIds, { color })),
       ],
     },
     {
@@ -104,7 +88,7 @@ function appearanceMenu(
       label: 'Shape',
       icon: Shapes,
       items: NODE_SHAPES.map((shape) => ({
-        label: SHAPE_LABELS[shape],
+        label: capitalize(shape),
         checked: current?.shape === shape,
         onSelect: () => commands.restyle(nodeIds, { shape }),
       })),

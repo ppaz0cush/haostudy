@@ -11,7 +11,8 @@ import {
   updateConcepts,
 } from '@/domain';
 import { replaceEntities, useEntities } from './entity-store';
-import { addConcept, addQuestion, emptySnapshot } from './testing';
+import { emptySnapshot } from './snapshot';
+import { addConcept, addQuestion } from './testing';
 import { boardScope, clearHistory, redo, transact, undo, undoHandle } from './transactions';
 
 const state = () => useEntities.getState();

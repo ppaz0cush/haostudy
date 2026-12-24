@@ -28,3 +28,5 @@ export const formatBytes = (bytes: number): string =>
 
 export const plural = (count: number, singular: string, pluralForm = `${singular}s`): string =>
   `${count.toLocaleString('en')} ${count === 1 ? singular : pluralForm}`;
+
+export const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

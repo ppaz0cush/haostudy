@@ -1,5 +1,5 @@
-import { ensureFallbackRelationshipType, type Id } from '@/domain';
-import { receiveDocument } from './documents';
+import { ensureFallbackRelationshipType, nowIso, type Id, type IsoDateTime } from '@/domain';
+import { createPersistedStore } from '@/shared/lib/persisted-store';
 import { createRecordingTx, replaceEntities, useEntities } from './entity-store';
 import type {
   DataGateway,
@@ -9,11 +9,14 @@ import type {
 } from './gateway/types';
 import { mergeWithStored } from './merge';
 import { connectGateway, getGateway, journal, persistence } from './persistence';
+import { currentSnapshot } from './snapshot';
 import { announceReplacement, startTabSync } from './tab-sync';
 import { clearHistory } from './transactions';
 
 interface StartOptions {
   gateway: DataGateway;
+  /** Keeps the workspace that was replaced last, so that replacing can be reverted. */
+  previous?: DataGateway;
   /** Provides the content of a workspace that is used for the first time. */
   createInitialWorkspace: () => Promise<WorkspaceSnapshot>;
 }
@@ -21,9 +24,11 @@ interface StartOptions {
 /** Loads everything the app needs before its first screen. */
 export async function startWorkspace({
   gateway,
+  previous,
   createInitialWorkspace,
 }: StartOptions): Promise<void> {
   connectGateway(gateway);
+  previousGateway = previous ?? null;
   let collections = await gateway.loadWorkspace();
   if (!collections) {
     const initial = await createInitialWorkspace();
@@ -68,9 +73,7 @@ async function recoverUnsavedChanges(): Promise<void> {
     const merged = mergeWithStored(change, stored);
     if (!merged) continue;
     persistence.enqueue([{ ...change, value: merged.value, base: stored } as typeof change]);
-    if (change.table === 'documents') {
-      receiveDocument(change.id, merged.value as never);
-    } else if (change.table !== 'attachments') {
+    if (change.table !== 'documents' && change.table !== 'attachments') {
       const entities = new Map<Id, unknown>(useEntities.getState()[change.table]);
       if (merged.value) entities.set(change.id, merged.value);
       else entities.delete(change.id);
@@ -97,12 +100,30 @@ function secureChangesWhenLeaving(): void {
   });
 }
 
-/** Replaces all data (restore, reset, start empty) and restarts this and all other tabs. */
+/** When data was replaced last; null when there is nothing to go back to. */
+export const useReplacedAt = createPersistedStore<{ at: IsoDateTime | null }>('replaced-at', {
+  at: null,
+});
+let previousGateway: DataGateway | null = null;
+
+/**
+ * Replaces all data (restore, reset, start empty) and restarts this and all other tabs. The
+ * current data is kept aside until the next replacement.
+ */
 export async function replaceWorkspace(snapshot: WorkspaceSnapshot): Promise<void> {
+  if (previousGateway) {
+    await previousGateway.replaceAll(await currentSnapshot());
+    useReplacedAt.setState({ at: nowIso() });
+  }
   await persistence.discard();
   await getGateway().replaceAll(snapshot);
   announceReplacement();
   reload();
+}
+
+/** Goes back to the data from before the last replacement; the current data takes its place. */
+export async function bringBackPreviousWorkspace(): Promise<void> {
+  if (previousGateway) await replaceWorkspace(await previousGateway.exportAll());
 }
 
 const reload = () => window.location.reload();

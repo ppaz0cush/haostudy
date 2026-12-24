@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { replaceEntities, useEntities } from '@/data/entity-store';
-import { emptySnapshot } from '@/data/testing';
+import { emptySnapshot } from '@/data/snapshot';
 import { transact } from '@/data/transactions';
 import {
   addConceptToBoard,

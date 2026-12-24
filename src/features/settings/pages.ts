@@ -1,1 +1,1 @@
-export * from './stub';
+export { SettingsPage } from './SettingsPage';
