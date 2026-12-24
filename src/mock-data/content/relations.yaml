@@ -1,0 +1,790 @@
+# Every connection between concepts, grouped by the topic of the source.
+# source > type > target, target …   (a single target may be followed by "| label")
+# Each pair of concepts is connected once.
+
+redis: |
+  redis-strings > part-of > redis
+  redis-hashes > part-of > redis
+  redis-lists > part-of > redis
+  redis-sets > part-of > redis
+  redis-sorted-sets > part-of > redis
+  redis-streams > part-of > redis
+  redis-bitmaps > part-of > redis
+  redis-hyperloglog > part-of > redis
+  redis-geospatial > part-of > redis
+  redis-pubsub > part-of > redis
+  redis-lua-scripting > part-of > redis
+  redis-functions > part-of > redis
+  redis-transactions > part-of > redis
+  redis-sentinel > part-of > redis | separate monitoring process
+  redis-cluster > part-of > redis
+  redis-replication > part-of > redis
+  redis-slowlog > part-of > redis
+  redis > uses > redis-single-threaded, redis-key-expiration, redis-internal-encodings, redis-pipelining
+  redis > implements > caching
+  redis > enables > redis-leaderboard, redis-session-store, redis-rate-limiter, redis-distributed-lock
+  redis > alternative-to > memcached | richer data types
+  redis > contrasts-with > dynamodb, postgresql, hash-table
+  redis > related > sql-vs-nosql, latency-vs-throughput, hash-index
+  redis-bitmaps > is-a > redis-strings | bit operations on a string
+  redis-hyperloglog > contrasts-with > redis-sets | approximate vs exact
+  redis-hyperloglog > alternative-to > bloom-filter
+  redis-hyperloglog > related > big-o, redis-bitmaps
+  redis-geospatial > uses > redis-sorted-sets | geohash as score
+  redis-sorted-sets > uses > skip-list, hash-table
+  redis-sorted-sets > enables > redis-leaderboard, sliding-window
+  redis-sorted-sets > contrasts-with > redis-lists, heap
+  redis-hashes > uses > redis-internal-encodings
+  redis-hashes > alternative-to > redis-strings | object as fields vs JSON
+  redis-hashes > enables > redis-session-store, redis-memory-optimization
+  redis-lists > implements > producer-consumer | LPUSH and BRPOP
+  redis-lists > related > linked-list, message-queue
+  redis-sets > related > hash-table
+  redis-strings > enables > redis-rate-limiter | INCR with EXPIRE
+  redis-strings > uses > redis-internal-encodings
+  redis-streams > contrasts-with > redis-pubsub | persisted vs fire-and-forget
+  redis-streams > alternative-to > kafka, redis-lists
+  redis-streams > implements > message-queue
+  redis-streams > related > event-sourcing
+  redis-stream-consumer-groups > part-of > redis-streams
+  redis-stream-consumer-groups > related > kafka-consumer-group
+  redis-stream-consumer-groups > implements > at-least-once-delivery
+  redis-stream-consumer-groups > uses > rabbitmq-acknowledgements | same idea: XACK
+  redis-pubsub > enables > chat-system-design, redis-keyspace-notifications
+  redis-pubsub > implements > observer-pattern
+  redis-pubsub > contrasts-with > message-queue
+  redis-keyspace-notifications > related > redis-key-expiration
+  redis-keyspace-notifications > enables > cache-invalidation
+  redis-single-threaded > uses > redis-event-loop
+  redis-single-threaded > solves > race-condition | commands never interleave
+  redis-single-threaded > enables > redis-transactions, redis-lua-scripting
+  redis-single-threaded > causes > head-of-line-blocking | one slow command blocks all
+  redis-event-loop > uses > io-multiplexing
+  redis-event-loop > contrasts-with > thread-pool
+  redis-event-loop > related > js-event-loop, blocking-vs-nonblocking-io
+  redis-pipelining > solves > latency-vs-throughput | saves round trips
+  redis-pipelining > contrasts-with > redis-transactions
+  redis-pipelining > related > http-2, keep-alive
+  redis-transactions > implements > optimistic-locking | WATCH
+  redis-transactions > contrasts-with > acid | no rollback
+  redis-transactions > alternative-to > redis-lua-scripting
+  redis-transactions > depends-on > redis-hash-tags | in a cluster
+  redis-lua-scripting > enables > redis-rate-limiter, redis-distributed-lock
+  redis-lua-scripting > solves > race-condition | check and set in one step
+  redis-lua-scripting > causes > redis-hot-keys | long scripts block
+  redis-functions > alternative-to > redis-lua-scripting
+  redis-key-expiration > enables > caching, redis-session-store, cache-invalidation
+  redis-key-expiration > contrasts-with > redis-eviction-policies
+  redis-key-expiration > related > dynamodb-ttl
+  redis-key-expiration > causes > cache-avalanche | many keys expiring together
+  redis-eviction-policies > uses > lru-eviction, lfu-eviction
+  redis-eviction-policies > depends-on > redis-memory-optimization
+  redis-eviction-policies > related > cache-hit-ratio
+  redis-memory-optimization > uses > redis-internal-encodings
+  redis-memory-optimization > solves > redis-big-keys
+  redis-internal-encodings > uses > skip-list
+  redis-internal-encodings > related > linked-list
+  redis-big-keys > causes > latency-vs-throughput, redis-slowlog
+  redis-big-keys > contrasts-with > redis-hot-keys
+  redis-hot-keys > related > dynamodb-hot-partition, cache-stampede
+  redis-client-side-caching > solves > redis-hot-keys
+  redis-client-side-caching > implements > multi-level-cache
+  redis-client-side-caching > depends-on > cache-invalidation
+  redis-client-side-caching > related > http-caching
+  redis-rdb > uses > copy-on-write | fork
+  redis-rdb > contrasts-with > redis-aof
+  redis-rdb > enables > redis-replication | initial sync
+  redis-rdb > part-of > redis-hybrid-persistence
+  redis-aof > part-of > redis-hybrid-persistence
+  redis-aof > related > write-ahead-log, lsm-tree
+  redis-aof > depends-on > page-cache | fsync policy
+  redis-hybrid-persistence > part-of > redis
+  redis-hybrid-persistence > solves > acid | durability with fast restarts
+  redis-replication > is-a > database-replication
+  redis-replication > causes > eventual-consistency | asynchronous
+  redis-replication > enables > read-replicas, redis-sentinel, redis-failover
+  redis-sentinel > enables > redis-failover, high-availability
+  redis-sentinel > uses > quorum, leader-election
+  redis-sentinel > alternative-to > redis-cluster | failover without sharding
+  redis-sentinel > implements > service-discovery
+  redis-failover > causes > split-brain | without min-replicas-to-write
+  redis-failover > solves > single-point-of-failure
+  redis-failover > related > postgres-streaming-replication
+  redis-cluster > uses > redis-hash-slots, gossip-protocol, redis-replication
+  redis-cluster > implements > database-sharding
+  redis-cluster > enables > horizontal-scaling, redis-failover
+  redis-cluster > contrasts-with > consistent-hashing | fixed slots instead of a ring
+  redis-hash-slots > implements > data-partitioning
+  redis-hash-slots > alternative-to > consistent-hashing
+  redis-hash-slots > related > kafka-partition, dynamodb-partition-key
+  redis-hash-tags > uses > redis-hash-slots
+  redis-hash-tags > causes > redis-hot-keys | when too coarse
+  redis-hash-tags > enables > redis-lua-scripting
+  redis-distributed-lock > implements > distributed-lock
+  redis-distributed-lock > uses > redis-key-expiration, redis-strings | SET NX PX
+  redis-distributed-lock > depends-on > fencing-token | for correctness
+  redis-distributed-lock > solves > cache-stampede
+  redis-distributed-lock > alternative-to > postgres-advisory-locks, etcd
+  redlock > alternative-to > redis-distributed-lock
+  redlock > uses > quorum
+  redlock > depends-on > clock-skew | assumes bounded drift
+  redlock > contrasts-with > consensus, fencing-token
+  redis-rate-limiter > implements > rate-limiting, token-bucket, fixed-window-counter
+  redis-rate-limiter > uses > sliding-window
+  redis-rate-limiter > part-of > api-gateway
+  redis-session-store > related > session-vs-token, spring-security
+  redis-session-store > enables > horizontal-scaling | stateless instances
+  redis-leaderboard > related > news-feed-design, binary-search-tree
+  redis-leaderboard > depends-on > redis-key-expiration | weekly boards
+  redis-slowlog > related > percentile-latency, profiling, postgres-explain
+  redis-slowlog > solves > redis-hot-keys
+  aws-elasticache > implements > redis | managed service
+  aws-elasticache > implements > memcached
+  aws-elasticache > uses > redis-cluster, redis-failover
+
+caching: |
+  cache-aside > is-a > caching
+  read-through-cache > is-a > caching
+  write-through-cache > is-a > caching
+  write-behind-cache > is-a > caching
+  multi-level-cache > is-a > caching
+  http-caching > is-a > caching
+  cache-invalidation > part-of > caching
+  cache-hit-ratio > part-of > caching
+  lru-eviction > part-of > caching
+  lfu-eviction > part-of > caching
+  memcached > implements > caching
+  caching > solves > latency-vs-throughput
+  caching > causes > eventual-consistency | stale reads
+  caching > enables > scalability, read-replicas
+  caching > related > denormalization, page-cache
+  cache-aside > uses > redis
+  cache-aside > contrasts-with > read-through-cache | who loads the data
+  cache-aside > causes > cache-stampede, cache-penetration
+  cache-aside > depends-on > cache-invalidation
+  cache-aside > related > spring-cache
+  read-through-cache > related > dynamodb-dax, cdn
+  write-through-cache > contrasts-with > write-behind-cache | consistency vs write latency
+  write-through-cache > alternative-to > cache-aside
+  write-through-cache > related > dynamodb-dax
+  write-behind-cache > causes > at-least-once-delivery | possible data loss
+  write-behind-cache > uses > message-queue
+  write-behind-cache > related > write-ahead-log, backpressure
+  cache-invalidation > related > change-data-capture, etag
+  cache-invalidation > solves > eventual-consistency
+  cache-invalidation > uses > redis-pubsub
+  cache-stampede > causes > cache-avalanche
+  cache-stampede > related > race-condition, retry-backoff, mutex
+  cache-stampede > depends-on > redis-key-expiration
+  cache-penetration > contrasts-with > cache-stampede
+  bloom-filter > solves > cache-penetration
+  cache-avalanche > causes > single-point-of-failure
+  cache-avalanche > related > circuit-breaker, bulkhead
+  lru-eviction > uses > linked-list, hash-table
+  lru-eviction > alternative-to > lfu-eviction
+  lru-eviction > related > paging
+  lfu-eviction > uses > heap
+  cache-hit-ratio > depends-on > lru-eviction
+  cache-hit-ratio > related > metrics, golden-signals
+  multi-level-cache > uses > memcached, redis
+  multi-level-cache > related > virtual-memory
+  http-caching > uses > etag, http-status-codes
+  http-caching > part-of > http-1-1
+  http-caching > enables > cdn
+  memcached > uses > consistent-hashing, lru-eviction
+  memcached > contrasts-with > redis-single-threaded | multi-threaded
+  cdn > uses > cache-invalidation, anycast
+  semantic-cache > is-a > caching
+  semantic-cache > uses > embeddings, redis, vector-database
+  semantic-cache > contrasts-with > cache-aside | similarity instead of exact key
+  semantic-cache > solves > llm | cost and latency
+  service-worker > implements > http-caching
+
+kafka: |
+  kafka-broker > part-of > kafka
+  kafka-topic > part-of > kafka
+  kafka-producer > part-of > kafka
+  kafka-consumer > part-of > kafka
+  kafka-connect > part-of > kafka
+  kafka-streams > part-of > kafka
+  kafka-kraft > part-of > kafka
+  kafka-partition > part-of > kafka-topic
+  kafka-offset > part-of > kafka-partition
+  kafka > implements > message-queue, event-driven-architecture
+  kafka > alternative-to > rabbitmq, aws-kinesis
+  kafka > uses > zero-copy, page-cache
+  kafka > enables > event-sourcing, change-data-capture
+  kafka > contrasts-with > aws-sqs, database-replication
+  kafka > related > write-ahead-log, scalability
+  kafka-broker > uses > kafka-replication, file-descriptor
+  kafka-broker > related > k8s-statefulset, page-cache
+  kafka-topic > uses > kafka-retention, kafka-log-compaction
+  kafka-topic > related > rabbitmq-queue, redis-streams
+  kafka-partition > enables > horizontal-scaling, kafka-consumer-group
+  kafka-partition > implements > data-partitioning
+  kafka-partition > depends-on > kafka-partition-key
+  kafka-partition > related > database-sharding
+  kafka-partition-key > uses > hash-table | hash of the key
+  kafka-partition-key > causes > dynamodb-hot-partition | same skew problem
+  kafka-partition-key > solves > race-condition | per-key ordering
+  kafka-partition-key > related > dynamodb-partition-key, consistent-hashing
+  kafka-offset > enables > at-least-once-delivery, kafka-consumer-lag
+  kafka-offset > contrasts-with > rabbitmq-acknowledgements | position vs per-message
+  kafka-producer > uses > kafka-acks, kafka-partition-key, kafka-idempotent-producer
+  kafka-producer > related > producer-consumer, latency-vs-throughput
+  kafka-acks > depends-on > kafka-isr
+  kafka-acks > related > quorum, rabbitmq-publisher-confirms, dynamodb-read-consistency
+  kafka-acks > solves > fault-tolerance
+  kafka-idempotent-producer > implements > idempotency
+  kafka-idempotent-producer > enables > kafka-exactly-once
+  kafka-idempotent-producer > solves > retry-backoff | duplicates caused by retries
+  kafka-transactions > enables > kafka-exactly-once
+  kafka-transactions > uses > two-phase-commit | coordinator writes markers
+  kafka-transactions > depends-on > kafka-idempotent-producer
+  kafka-transactions > related > outbox-pattern
+  kafka-exactly-once > implements > exactly-once-delivery
+  kafka-exactly-once > contrasts-with > at-least-once-delivery
+  kafka-exactly-once > part-of > kafka-streams
+  kafka-consumer > uses > kafka-offset, long-polling
+  kafka-consumer > part-of > kafka-consumer-group
+  kafka-consumer > related > idempotency, backpressure
+  kafka-consumer-group > uses > kafka-rebalancing
+  kafka-consumer-group > enables > horizontal-scaling
+  kafka-consumer-group > contrasts-with > rabbitmq-queue
+  kafka-rebalancing > causes > kafka-consumer-lag, jvm-stop-the-world | processing pauses
+  kafka-rebalancing > depends-on > leader-election
+  kafka-rebalancing > related > k8s-rolling-update
+  kafka-replication > uses > kafka-isr
+  kafka-replication > enables > fault-tolerance, high-availability
+  kafka-replication > is-a > database-replication
+  kafka-isr > solves > split-brain
+  kafka-isr > contrasts-with > quorum | shrinking set instead of majority
+  kafka-log-compaction > alternative-to > kafka-retention
+  kafka-log-compaction > related > lsm-tree, postgres-vacuum
+  kafka-log-compaction > enables > event-sourcing, kafka-streams
+  kafka-retention > related > dynamodb-ttl
+  kafka-connect > implements > change-data-capture
+  kafka-connect > uses > kafka-schema-registry
+  kafka-connect > related > outbox-pattern, postgres-logical-replication
+  kafka-streams > uses > lsm-tree | RocksDB state stores
+  kafka-streams > related > aws-kinesis, cqrs
+  kafka-schema-registry > uses > protocol-buffers
+  kafka-schema-registry > solves > api-versioning | for events
+  kafka-schema-registry > related > contract-testing, openapi
+  kafka-kraft > uses > raft
+  kafka-kraft > enables > leader-election
+  kafka-kraft > alternative-to > etcd | metadata quorum built in
+  kafka-consumer-lag > related > metrics, prometheus, k8s-hpa
+  kafka-consumer-lag > causes > eventual-consistency
+  spring-kafka > uses > kafka-consumer-group, kafka-transactions, dead-letter-queue
+  spring-kafka > part-of > spring
+  spring-kafka > implements > kafka
+
+rabbitmq: |
+  rabbitmq > implements > amqp, message-queue
+  rabbitmq-exchange > part-of > rabbitmq
+  rabbitmq-queue > part-of > rabbitmq
+  rabbitmq-quorum-queues > part-of > rabbitmq
+  rabbitmq-streams > part-of > rabbitmq
+  rabbitmq > uses > rabbitmq-binding, rabbitmq-acknowledgements
+  rabbitmq > alternative-to > aws-sqs
+  rabbitmq > enables > event-driven-architecture, choreography-vs-orchestration
+  rabbitmq > contrasts-with > redis-pubsub
+  rabbitmq > related > backpressure
+  amqp > uses > tcp
+  amqp > contrasts-with > http-1-1, grpc
+  amqp > related > websockets
+  rabbitmq-direct-exchange > is-a > rabbitmq-exchange
+  rabbitmq-topic-exchange > is-a > rabbitmq-exchange
+  rabbitmq-fanout-exchange > is-a > rabbitmq-exchange
+  rabbitmq-dead-letter-exchange > is-a > rabbitmq-exchange
+  rabbitmq-exchange > uses > rabbitmq-binding
+  rabbitmq-exchange > contrasts-with > kafka-topic | routing before storage
+  rabbitmq-direct-exchange > contrasts-with > rabbitmq-topic-exchange
+  rabbitmq-topic-exchange > uses > trie | pattern matching
+  rabbitmq-topic-exchange > related > aws-eventbridge
+  rabbitmq-fanout-exchange > implements > observer-pattern
+  rabbitmq-fanout-exchange > related > aws-sns, redis-pubsub, fan-out-on-write
+  rabbitmq-queue > uses > rabbitmq-prefetch, rabbitmq-acknowledgements
+  rabbitmq-queue > implements > producer-consumer
+  rabbitmq-binding > part-of > rabbitmq-queue
+  rabbitmq-acknowledgements > implements > at-least-once-delivery
+  rabbitmq-acknowledgements > causes > idempotency | consumers must tolerate redelivery
+  rabbitmq-acknowledgements > contrasts-with > rabbitmq-publisher-confirms
+  rabbitmq-acknowledgements > related > aws-sqs
+  rabbitmq-prefetch > implements > backpressure
+  rabbitmq-prefetch > related > thread-pool, semaphore, latency-vs-throughput
+  rabbitmq-dead-letter-exchange > implements > dead-letter-queue
+  rabbitmq-dead-letter-exchange > enables > rabbitmq-delayed-messages, retry-backoff
+  rabbitmq-publisher-confirms > solves > fault-tolerance
+  rabbitmq-publisher-confirms > related > outbox-pattern
+  rabbitmq-publisher-confirms > depends-on > rabbitmq-quorum-queues
+  rabbitmq-quorum-queues > uses > raft, quorum
+  rabbitmq-quorum-queues > enables > high-availability
+  rabbitmq-quorum-queues > solves > split-brain
+  rabbitmq-quorum-queues > related > consensus
+  rabbitmq-streams > related > kafka, kafka-retention, redis-streams
+  rabbitmq-streams > contrasts-with > rabbitmq-queue | replayable log
+  rabbitmq-delayed-messages > related > notification-system-design, saga-pattern
+  rabbitmq-delayed-messages > uses > rabbitmq-queue
+  dead-letter-queue > part-of > message-queue
+
+dynamodb: |
+  dynamodb-partition-key > part-of > dynamodb
+  dynamodb-sort-key > part-of > dynamodb
+  dynamodb-gsi > part-of > dynamodb
+  dynamodb-lsi > part-of > dynamodb
+  dynamodb-streams > part-of > dynamodb
+  dynamodb-transactions > part-of > dynamodb
+  dynamodb-ttl > part-of > dynamodb
+  dynamodb-global-tables > part-of > dynamodb
+  dynamodb-dax > enables > dynamodb | microsecond reads
+  dynamodb > uses > consistent-hashing, dynamodb-capacity-modes, quorum
+  dynamodb > alternative-to > postgresql, aws-aurora
+  dynamodb > is-a > sql-vs-nosql
+  dynamodb > enables > aws-lambda | no connections to pool
+  dynamodb > contrasts-with > relational-model, normalization
+  dynamodb > implements > horizontal-scaling
+  dynamodb-partition-key > implements > data-partitioning
+  dynamodb-partition-key > causes > dynamodb-hot-partition
+  dynamodb-partition-key > related > database-sharding, hash-index
+  dynamodb-sort-key > enables > dynamodb-query-vs-scan, dynamodb-single-table, cursor-pagination
+  dynamodb-sort-key > related > composite-index, b-tree-index
+  dynamodb-gsi > contrasts-with > dynamodb-lsi
+  dynamodb-gsi > causes > eventual-consistency
+  dynamodb-gsi > enables > dynamodb-single-table
+  dynamodb-gsi > related > database-index, covering-index, denormalization
+  dynamodb-lsi > depends-on > dynamodb-partition-key
+  dynamodb-lsi > enables > strong-consistency
+  dynamodb-single-table > uses > denormalization, dynamodb-partition-key
+  dynamodb-single-table > contrasts-with > normalization, join-algorithms
+  dynamodb-single-table > related > aggregate
+  dynamodb-capacity-modes > related > capacity-estimation, token-bucket, rate-limiting
+  dynamodb-capacity-modes > causes > retry-backoff | throttled requests
+  dynamodb-hot-partition > causes > dynamodb-capacity-modes | throttling below the table limit
+  dynamodb-adaptive-capacity > solves > dynamodb-hot-partition
+  dynamodb-adaptive-capacity > part-of > dynamodb-capacity-modes
+  dynamodb-read-consistency > part-of > dynamodb
+  dynamodb-read-consistency > implements > strong-consistency, eventual-consistency
+  dynamodb-read-consistency > related > pacelc, cap-theorem, read-replicas
+  dynamodb-conditional-writes > implements > optimistic-locking
+  dynamodb-conditional-writes > enables > idempotency, distributed-lock
+  dynamodb-conditional-writes > related > compare-and-swap, etag
+  dynamodb-transactions > uses > dynamodb-conditional-writes, two-phase-commit
+  dynamodb-transactions > implements > acid
+  dynamodb-transactions > related > idempotency-key
+  dynamodb-streams > implements > change-data-capture
+  dynamodb-streams > enables > aws-lambda, outbox-pattern, dynamodb-global-tables
+  dynamodb-streams > related > aws-kinesis, cqrs
+  dynamodb-ttl > uses > dynamodb-streams | archive on expiry
+  dynamodb-ttl > related > kafka-log-compaction
+  dynamodb-dax > implements > write-through-cache, read-through-cache
+  dynamodb-dax > alternative-to > aws-elasticache
+  dynamodb-global-tables > causes > crdt | conflicts resolved by last writer
+  dynamodb-global-tables > enables > high-availability
+  dynamodb-global-tables > related > database-replication, clock-skew
+  dynamodb-query-vs-scan > depends-on > dynamodb-partition-key
+  dynamodb-query-vs-scan > related > query-execution-plan, database-index
+
+java: |
+  java-generics > part-of > java
+  java-collections > part-of > java
+  java-streams > part-of > java
+  java-records > part-of > java
+  java-sealed-classes > part-of > java
+  java-lambda > part-of > java
+  java-exceptions > part-of > java
+  java-annotations > part-of > java
+  java-reflection > part-of > java
+  java-nio > part-of > java
+  java-virtual-threads > part-of > java
+  java-serialization > part-of > java
+  java-optional > part-of > java
+  java > uses > jvm, java-string-pool
+  java > contrasts-with > typescript | nominal vs structural types
+  java > enables > spring
+  java-generics > enables > java-collections, java-functional-interfaces
+  java-generics > related > typescript-structural-typing, java-reflection
+  java-hashmap > part-of > java-collections
+  java-hashmap > implements > hash-table
+  java-hashmap > uses > red-black-tree, linked-list
+  java-hashmap > depends-on > java-equals-hashcode
+  java-hashmap > contrasts-with > concurrent-hashmap
+  java-hashmap > related > amortized-analysis, big-o
+  java-streams > uses > java-lambda, java-functional-interfaces, fork-join-pool
+  java-streams > related > java-optional, react-memoization
+  java-streams > alternative-to > producer-consumer | pipelines in one process
+  java-optional > solves > java-exceptions | absence without null
+  java-optional > contrasts-with > typescript
+  java-records > implements > java-immutability, java-equals-hashcode
+  java-records > enables > java-pattern-matching
+  java-records > related > aggregate, builder-pattern
+  java-sealed-classes > enables > java-pattern-matching
+  java-sealed-classes > related > strategy-pattern, domain-driven-design
+  java-pattern-matching > part-of > java
+  java-pattern-matching > alternative-to > strategy-pattern
+  java-lambda > implements > java-functional-interfaces, strategy-pattern
+  java-lambda > uses > jvm-bytecode | invokedynamic
+  java-functional-interfaces > enables > completable-future
+  java-functional-interfaces > related > solid
+  java-exceptions > related > spring-transactional, java-try-with-resources, http-status-codes
+  java-equals-hashcode > related > hibernate, java-immutability
+  java-string-pool > part-of > jvm-memory-areas
+  java-string-pool > depends-on > java-immutability
+  java-string-pool > related > jvm-memory-leak
+  java-immutability > solves > race-condition
+  java-immutability > enables > concurrent-hashmap | safe keys
+  java-immutability > related > event-sourcing, react-state-management
+  java-annotations > enables > spring-auto-configuration, spring-aop
+  java-annotations > uses > java-reflection
+  java-annotations > related > spring-transactional, openapi
+  java-reflection > enables > spring-ioc, hibernate, java-serialization
+  java-reflection > contrasts-with > jvm-native-image | needs configuration
+  java-serialization > alternative-to > protocol-buffers
+  java-serialization > causes > owasp-top-10 | insecure deserialization
+  java-serialization > related > jwt
+  java-nio > uses > io-multiplexing, memory-mapped-file
+  java-nio > enables > spring-webflux, zero-copy
+  java-nio > implements > blocking-vs-nonblocking-io
+  java-nio > related > socket, file-descriptor
+  java-try-with-resources > solves > jvm-memory-leak, connection-pooling | connections returned reliably
+  java-try-with-resources > part-of > java
+  java-try-with-resources > related > file-descriptor
+  java-virtual-threads > is-a > thread
+  java-virtual-threads > solves > blocking-vs-nonblocking-io | blocking code that scales
+  java-virtual-threads > alternative-to > thread-pool, spring-webflux, completable-future
+  java-virtual-threads > enables > structured-concurrency
+  java-virtual-threads > contrasts-with > thread-local, java-synchronized
+  java-virtual-threads > uses > fork-join-pool | carrier threads
+  java-virtual-threads > related > context-switch, cpu-scheduling
+
+jvm: |
+  jvm-memory-areas > part-of > jvm
+  jvm-garbage-collection > part-of > jvm
+  jvm-jit > part-of > jvm
+  jvm-class-loading > part-of > jvm
+  jvm > uses > jvm-bytecode
+  jvm > contrasts-with > container, react-server-components
+  jvm > related > process, java-memory-model
+  jvm-generations > part-of > jvm-memory-areas
+  jvm-metaspace > part-of > jvm-memory-areas
+  jvm-memory-areas > related > virtual-memory, thread
+  jvm-generations > enables > jvm-garbage-collection
+  jvm-generations > part-of > jvm-g1
+  jvm-generations > related > caching | keep what is reused
+  jvm-garbage-collection > causes > jvm-stop-the-world
+  jvm-garbage-collection > uses > jvm-reference-types, graph-traversal
+  jvm-garbage-collection > related > postgres-vacuum
+  jvm-g1 > implements > jvm-garbage-collection
+  jvm-zgc > implements > jvm-garbage-collection
+  jvm-g1 > alternative-to > jvm-zgc
+  jvm-g1 > solves > jvm-stop-the-world
+  jvm-g1 > uses > jvm-flight-recorder | to verify pauses
+  jvm-zgc > solves > percentile-latency
+  jvm-zgc > uses > virtual-memory | colored pointers
+  jvm-zgc > contrasts-with > jvm-stop-the-world
+  jvm-stop-the-world > causes > percentile-latency, k8s-probes | failed health checks
+  jvm-stop-the-world > related > redlock | a paused holder keeps believing it owns the lock
+  jvm-jit > uses > jvm-bytecode, jvm-escape-analysis, profiling
+  jvm-jit > contrasts-with > jvm-native-image
+  jvm-jit > related > aws-lambda-cold-start
+  jvm-class-loading > uses > jvm-metaspace, jvm-bytecode
+  jvm-class-loading > causes > aws-lambda-cold-start
+  jvm-class-loading > related > spring-boot, java-reflection
+  jvm-bytecode > related > spring-aop, java-generics
+  jvm-escape-analysis > solves > jvm-garbage-collection | fewer heap allocations
+  jvm-escape-analysis > related > java-synchronized, java-records
+  jvm-metaspace > causes > jvm-memory-leak
+  jvm-memory-leak > causes > jvm-stop-the-world, k8s-resource-limits | OOM kills
+  jvm-memory-leak > related > thread-local, hibernate-persistence-context
+  jvm-flight-recorder > solves > jvm-memory-leak
+  jvm-flight-recorder > implements > profiling
+  jvm-flight-recorder > related > observability, metrics
+  jvm-gc-tuning > uses > jvm-flight-recorder, slo-sli-sla
+  jvm-gc-tuning > solves > jvm-stop-the-world
+  jvm-gc-tuning > depends-on > jvm-generations, k8s-resource-limits
+  jvm-gc-tuning > part-of > jvm
+  jvm-native-image > solves > aws-lambda-cold-start
+  jvm-native-image > alternative-to > jvm
+  jvm-native-image > enables > aws-lambda, spring-boot
+  jvm-reference-types > part-of > jvm
+  jvm-reference-types > enables > lru-eviction | caches with soft references
+  jvm-reference-types > solves > jvm-memory-leak
+  jvm-reference-types > related > thread-local
+
+spring: |
+  spring-boot > uses > spring, spring-auto-configuration
+  spring > uses > spring-ioc, spring-aop
+  spring-mvc > part-of > spring
+  spring-webflux > part-of > spring
+  spring-events > part-of > spring
+  spring-security > part-of > spring
+  spring-data-jpa > part-of > spring
+  spring-cache > part-of > spring
+  spring-transactional > part-of > spring
+  spring > related > hexagonal-architecture, solid
+  spring-boot > enables > microservices, spring-actuator
+  spring-boot > related > twelve-factor-app, container
+  spring-boot > contrasts-with > monolith
+  spring-di > implements > solid | dependency inversion
+  spring-di > part-of > spring-ioc
+  spring-di > enables > unit-testing, test-doubles
+  spring-di > related > factory-pattern, coupling-cohesion
+  spring-ioc > uses > spring-bean-lifecycle, spring-bean-scopes
+  spring-ioc > implements > factory-pattern
+  spring-bean-scopes > related > singleton-pattern, thread-local, race-condition
+  spring-bean-lifecycle > related > spring-aop, connection-pooling
+  spring-auto-configuration > uses > spring-configuration-properties, spring-ioc
+  spring-auto-configuration > related > spring-profiles
+  spring-configuration-properties > implements > twelve-factor-app
+  spring-configuration-properties > uses > k8s-configmap-secret, secrets-management
+  spring-profiles > alternative-to > spring-configuration-properties
+  spring-profiles > related > k8s-configmap-secret
+  spring-profiles > part-of > spring
+  spring-mvc > implements > rest
+  spring-mvc > uses > thread-pool, http-methods
+  spring-mvc > contrasts-with > spring-webflux | thread per request vs event loop
+  spring-mvc > related > http-status-codes, openapi, api-versioning
+  spring-webflux > uses > backpressure, blocking-vs-nonblocking-io
+  spring-webflux > enables > server-sent-events, spring-cloud-gateway
+  spring-webflux > related > js-event-loop
+  spring-data-jpa > uses > hibernate
+  spring-data-jpa > implements > adapter-pattern | repositories
+  spring-data-jpa > related > offset-pagination, aggregate
+  hibernate > causes > hibernate-n-plus-one
+  hibernate > uses > hibernate-persistence-context, connection-pooling
+  hibernate > implements > optimistic-locking
+  hibernate > related > relational-model, sql-injection
+  hibernate-n-plus-one > solves > join-algorithms | fetch join replaces N queries
+  hibernate-n-plus-one > related > graphql, query-execution-plan
+  hibernate-n-plus-one > causes > percentile-latency
+  hibernate-persistence-context > part-of > spring-transactional
+  hibernate-persistence-context > related > cache-aside, spring-data-jpa
+  spring-transactional > uses > spring-aop, acid
+  spring-transactional > depends-on > transaction-isolation, spring-transaction-propagation
+  spring-transactional > related > outbox-pattern, connection-pooling
+  spring-transaction-propagation > related > saga-pattern, deadlock
+  spring-aop > implements > decorator-pattern
+  spring-aop > enables > spring-cache, spring-security
+  spring-aop > related > structured-logging, distributed-tracing
+  spring-security > implements > authentication, authorization, csrf
+  spring-security > uses > oauth2, jwt, password-hashing
+  spring-security > related > cors, rbac
+  spring-actuator > enables > prometheus, k8s-probes
+  spring-actuator > part-of > spring
+  spring-actuator > implements > metrics
+  spring-actuator > related > golden-signals
+  spring-cloud-gateway > implements > api-gateway
+  spring-cloud-gateway > uses > redis-rate-limiter, circuit-breaker
+  spring-cloud-gateway > alternative-to > aws-api-gateway, k8s-ingress
+  spring-test-slices > implements > integration-testing
+  spring-test-slices > uses > testcontainers, test-doubles
+  spring-test-slices > part-of > test-pyramid
+  spring-test-slices > part-of > spring
+  spring-events > implements > observer-pattern
+  spring-events > enables > modular-monolith, outbox-pattern
+  spring-events > contrasts-with > kafka
+  spring-events > related > domain-driven-design
+  spring-cache > implements > cache-aside
+  spring-cache > uses > redis
+  spring-cache > related > cache-stampede
+
+concurrency: |
+  thread > part-of > process
+  thread > causes > race-condition
+  thread > uses > cpu-scheduling, context-switch
+  thread-pool > uses > thread, producer-consumer
+  thread-pool > solves > context-switch
+  thread-pool > causes > deadlock | tasks waiting for tasks
+  thread-pool > related > bulkhead, connection-pooling, backpressure
+  thread-pool > contrasts-with > js-event-loop
+  race-condition > related > flaky-tests, write-skew
+  race-condition > causes > java-hashmap | corrupted without synchronization
+  mutex > solves > race-condition
+  mutex > causes > deadlock
+  mutex > contrasts-with > semaphore, compare-and-swap
+  mutex > related > distributed-lock, pessimistic-locking
+  deadlock > contrasts-with > livelock
+  deadlock > related > two-phase-locking, topological-sort, postgres-advisory-locks
+  livelock > related > retry-backoff, consensus, leader-election
+  livelock > contrasts-with > race-condition
+  semaphore > implements > bulkhead
+  semaphore > related > rate-limiting, connection-pooling, producer-consumer
+  java-volatile > implements > happens-before
+  java-volatile > contrasts-with > java-synchronized, atomic-variables
+  java-volatile > part-of > java-memory-model
+  java-volatile > solves > race-condition | visibility only
+  java-memory-model > uses > happens-before
+  java-memory-model > related > linearizability, jvm-memory-areas
+  java-memory-model > part-of > java
+  happens-before > related > lamport-clock, causal-consistency, vector-clocks
+  java-synchronized > implements > mutex, happens-before
+  java-synchronized > contrasts-with > reentrant-lock
+  java-synchronized > related > singleton-pattern
+  reentrant-lock > implements > mutex
+  reentrant-lock > solves > deadlock | tryLock with timeout
+  reentrant-lock > related > java-virtual-threads
+  read-write-lock > is-a > mutex
+  read-write-lock > alternative-to > reentrant-lock
+  read-write-lock > contrasts-with > postgres-mvcc | readers block writers
+  read-write-lock > related > cache-aside
+  compare-and-swap > enables > atomic-variables, concurrent-hashmap
+  compare-and-swap > alternative-to > java-synchronized
+  compare-and-swap > related > optimistic-locking, livelock
+  atomic-variables > solves > race-condition
+  atomic-variables > causes > false-sharing
+  atomic-variables > related > metrics
+  concurrent-hashmap > uses > java-synchronized, red-black-tree
+  concurrent-hashmap > part-of > java-collections
+  concurrent-hashmap > implements > hash-table
+  concurrent-hashmap > related > cache-stampede
+  completable-future > uses > fork-join-pool
+  completable-future > related > js-event-loop, api-gateway | parallel calls
+  completable-future > contrasts-with > structured-concurrency
+  completable-future > solves > latency-vs-throughput
+  fork-join-pool > is-a > thread-pool
+  fork-join-pool > related > merge-sort, backtracking
+  countdown-latch > related > unit-testing, structured-concurrency, semaphore
+  countdown-latch > solves > flaky-tests | instead of sleeping
+  countdown-latch > uses > thread
+  producer-consumer > related > message-queue, kafka
+  producer-consumer > solves > backpressure
+  producer-consumer > uses > mutex
+  thread-local > causes > jvm-memory-leak
+  thread-local > enables > correlation-id | logging context
+  thread-local > related > thread-pool
+  false-sharing > causes > latency-vs-throughput
+  false-sharing > related > cpu-scheduling, linked-list
+  structured-concurrency > alternative-to > thread-pool
+  structured-concurrency > solves > jvm-memory-leak | no leaked threads
+  structured-concurrency > related > saga-pattern
+
+databases: |
+  acid > part-of > relational-model
+  acid > contrasts-with > eventual-consistency, cap-theorem
+  acid > uses > write-ahead-log
+  acid > enables > payment-system-design
+  transaction-isolation > part-of > acid
+  transaction-isolation > solves > dirty-read, non-repeatable-read, phantom-read, write-skew
+  transaction-isolation > uses > postgres-mvcc, two-phase-locking
+  transaction-isolation > related > linearizability, race-condition
+  dirty-read > contrasts-with > non-repeatable-read
+  dirty-read > related > eventual-consistency
+  non-repeatable-read > contrasts-with > phantom-read
+  non-repeatable-read > related > optimistic-locking
+  phantom-read > related > postgres-advisory-locks, two-phase-locking
+  phantom-read > causes > write-skew
+  write-skew > related > optimistic-locking, distributed-lock
+  database-index > solves > query-execution-plan | avoids full scans
+  database-index > causes > latency-vs-throughput | slower writes
+  b-tree-index > is-a > database-index
+  hash-index > is-a > database-index
+  covering-index > is-a > database-index
+  composite-index > is-a > database-index
+  lsm-tree > alternative-to > b-tree-index | write-optimized
+  lsm-tree > uses > write-ahead-log, bloom-filter, skip-list
+  lsm-tree > enables > dynamodb
+  lsm-tree > related > merge-sort
+  b-tree-index > contrasts-with > hash-index, binary-search-tree
+  b-tree-index > related > red-black-tree, binary-search, page-cache
+  hash-index > implements > hash-table
+  covering-index > uses > composite-index
+  covering-index > solves > b-tree-index | no table lookup
+  covering-index > related > postgres-vacuum | visibility map
+  composite-index > related > postgres-partial-index, cursor-pagination
+  relational-model > uses > normalization, join-algorithms
+  relational-model > contrasts-with > sql-vs-nosql, postgres-jsonb
+  normalization > contrasts-with > denormalization
+  normalization > causes > join-algorithms
+  normalization > related > coupling-cohesion, single-point-of-failure
+  denormalization > enables > cqrs, news-feed-design
+  denormalization > causes > eventual-consistency
+  denormalization > related > fan-out-on-write
+  query-execution-plan > uses > join-algorithms, database-index
+  query-execution-plan > related > postgres-explain, big-o
+  join-algorithms > uses > hash-table, merge-sort
+  join-algorithms > related > hibernate
+  write-ahead-log > enables > postgres-streaming-replication, change-data-capture, database-replication
+  write-ahead-log > related > raft, event-sourcing
+  optimistic-locking > alternative-to > pessimistic-locking
+  optimistic-locking > solves > race-condition
+  optimistic-locking > related > etag, http-status-codes
+  pessimistic-locking > causes > deadlock
+  pessimistic-locking > uses > two-phase-locking
+  pessimistic-locking > related > payment-system-design, connection-pooling
+  two-phase-locking > contrasts-with > two-phase-commit, postgres-mvcc
+  connection-pooling > solves > tcp-handshake | reuses connections
+  connection-pooling > depends-on > aws-rds
+  database-replication > enables > read-replicas, high-availability
+  database-replication > causes > eventual-consistency
+  database-replication > contrasts-with > database-sharding
+  database-replication > related > split-brain, consensus
+  database-sharding > implements > horizontal-scaling, data-partitioning
+  database-sharding > uses > consistent-hashing
+  database-sharding > causes > two-phase-commit, distributed-id-generation | no global sequence
+  database-sharding > contrasts-with > postgres-partitioning
+  read-replicas > solves > scalability
+  read-replicas > related > cqrs, load-balancing
+  read-replicas > part-of > aws-rds
+
+postgresql: |
+  postgres-mvcc > part-of > postgresql
+  postgres-vacuum > part-of > postgresql
+  postgres-explain > part-of > postgresql
+  postgres-jsonb > part-of > postgresql
+  postgres-partitioning > part-of > postgresql
+  postgres-advisory-locks > part-of > postgresql
+  postgres-cte > part-of > postgresql
+  postgres-window-functions > part-of > postgresql
+  postgres-row-level-security > part-of > postgresql
+  postgres-full-text-search > part-of > postgresql
+  postgresql > implements > relational-model, acid
+  postgresql > uses > b-tree-index, write-ahead-log
+  postgresql > enables > pgvector
+  postgresql > related > aws-aurora, process | one per connection
+  postgres-mvcc > causes > postgres-vacuum | dead tuples
+  postgres-mvcc > solves > read-write-lock | readers never block writers
+  postgres-mvcc > related > copy-on-write, write-skew
+  postgres-vacuum > related > jvm-gc-tuning, lsm-tree
+  postgres-vacuum > enables > covering-index
+  postgres-explain > uses > query-execution-plan
+  postgres-explain > solves > hibernate-n-plus-one
+  postgres-explain > related > profiling, join-algorithms
+  postgres-gin-index > is-a > database-index
+  postgres-gin-index > enables > postgres-full-text-search, postgres-jsonb
+  postgres-gin-index > part-of > postgresql
+  postgres-gin-index > related > search-autocomplete-design
+  postgres-brin-index > is-a > database-index
+  postgres-brin-index > contrasts-with > b-tree-index, postgres-gin-index
+  postgres-brin-index > related > postgres-partitioning
+  postgres-brin-index > part-of > postgresql
+  postgres-partial-index > is-a > database-index
+  postgres-partial-index > part-of > postgresql
+  postgres-partial-index > related > outbox-pattern | index unsent rows
+  postgres-jsonb > alternative-to > dynamodb
+  postgres-jsonb > related > denormalization, sql-vs-nosql
+  postgres-partitioning > related > kafka-retention, data-partitioning
+  postgres-partitioning > solves > postgres-vacuum | drop instead of delete
+  postgres-streaming-replication > is-a > database-replication
+  postgres-streaming-replication > part-of > postgresql
+  postgres-streaming-replication > enables > read-replicas
+  postgres-streaming-replication > contrasts-with > postgres-logical-replication
+  postgres-logical-replication > enables > change-data-capture, strangler-fig
+  postgres-logical-replication > part-of > postgresql
+  postgres-logical-replication > related > k8s-rolling-update
+  pgbouncer > implements > connection-pooling
+  pgbouncer > solves > postgresql | process per connection
+  pgbouncer > related > reverse-proxy, sidecar-pattern
+  postgres-advisory-locks > implements > distributed-lock
+  postgres-advisory-locks > related > leader-election, pessimistic-locking
+  postgres-cte > related > graph-traversal, dynamic-programming | recursive queries
+  postgres-cte > alternative-to > postgres-window-functions
+  postgres-window-functions > related > sliding-window-technique, redis-leaderboard
+  postgres-row-level-security > implements > authorization
+  postgres-row-level-security > related > rbac, aws-iam
+  pgvector > implements > vector-database
+  pgvector > uses > hnsw, embeddings
+  pgvector > enables > rag, hybrid-search
+  postgres-full-text-search > alternative-to > search-autocomplete-design
+  postgres-full-text-search > related > trie, hybrid-search
+
