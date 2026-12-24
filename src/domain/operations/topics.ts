@@ -38,22 +38,3 @@ export function deleteTopic(tx: Tx, id: Id): void {
   }
   tx.remove('topics', id);
 }
-
-export function setFundamental(tx: Tx, topicId: Id, conceptId: Id, included: boolean): void {
-  const topic = tx.get('topics', topicId);
-  if (!topic || topic.fundamentalConceptIds.includes(conceptId) === included) return;
-  if (included && !tx.get('concepts', conceptId)) return;
-  updateTopic(tx, topicId, {
-    fundamentalConceptIds: included
-      ? [...topic.fundamentalConceptIds, conceptId]
-      : topic.fundamentalConceptIds.filter((id) => id !== conceptId),
-  });
-}
-
-export function moveFundamental(tx: Tx, topicId: Id, conceptId: Id, toIndex: number): void {
-  const topic = tx.get('topics', topicId);
-  if (!topic?.fundamentalConceptIds.includes(conceptId)) return;
-  const next = topic.fundamentalConceptIds.filter((id) => id !== conceptId);
-  next.splice(Math.max(0, Math.min(toIndex, next.length)), 0, conceptId);
-  updateTopic(tx, topicId, { fundamentalConceptIds: next });
-}

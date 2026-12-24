@@ -200,7 +200,8 @@ describe('changes from another tab', () => {
     expect(tab.persistence.pending()).toHaveLength(1);
 
     await tab.persistence.flush();
-    expect((await gateway.loadWorkspace())?.concepts).toMatchObject([
+    const stored = (await gateway.loadWorkspace())?.concepts ?? [];
+    expect(stored.toSorted((a, b) => b.title.localeCompare(a.title))).toMatchObject([
       { title: 'Redis 8', description: 'theirs' },
       { title: 'Kafka' },
     ]);

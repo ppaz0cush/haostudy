@@ -1,7 +1,7 @@
 import type { Confidence } from './entities';
 
 /** What each confidence level means; shown wherever recall is rated. */
-export const CONFIDENCE_LABELS: Record<Confidence, string> = {
+const CONFIDENCE_LABELS: Record<Confidence, string> = {
   1: 'Blank',
   2: 'Weak',
   3: 'Partial',

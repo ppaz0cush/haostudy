@@ -17,7 +17,7 @@ export interface Preferences {
   explorationDepth: number;
 }
 
-export const DEFAULT_PREFERENCES: Preferences = {
+const DEFAULT_PREFERENCES: Preferences = {
   theme: 'dark',
   density: 'compact',
   interfaceScale: 'default',
@@ -38,7 +38,7 @@ export const setPreferences = (patch: Partial<Preferences>): void => usePreferen
 
 const systemPrefersLight = () => window.matchMedia('(prefers-color-scheme: light)');
 
-export function resolveTheme(theme: Preferences['theme']): 'dark' | 'light' {
+function resolveTheme(theme: Preferences['theme']): 'dark' | 'light' {
   if (theme !== 'system') return theme;
   return systemPrefersLight().matches ? 'light' : 'dark';
 }

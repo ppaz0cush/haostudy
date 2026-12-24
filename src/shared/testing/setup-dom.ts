@@ -6,8 +6,8 @@ afterEach(cleanup);
 
 /** jsdom has no layout, so report a size that lets virtualized lists render rows. */
 Object.defineProperties(HTMLElement.prototype, {
-  offsetHeight: { configurable: true, get: () => 600 },
-  offsetWidth: { configurable: true, get: () => 1200 },
+  clientHeight: { configurable: true, get: () => 600 },
+  clientWidth: { configurable: true, get: () => 1200 },
 });
 
 globalThis.ResizeObserver ??= class {

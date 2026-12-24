@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router';
 import { usePeek, type PeekTarget } from '@/navigation';
 
 /** Recognizes links to this app, whether written as a path or as a copied URL. */
-export function internalPath(href: string): string | null {
+function internalPath(href: string): string | null {
   if (href.startsWith('/')) return href;
   try {
     const url = new URL(href);

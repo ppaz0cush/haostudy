@@ -35,12 +35,5 @@ export interface ExploreOptions {
 export const TOPIC_TABS = ['fundamentals', 'graph', 'questions', 'concepts'] as const;
 export type TopicTab = (typeof TOPIC_TABS)[number];
 
-export const SETTINGS_SECTIONS = [
-  'appearance',
-  'topics',
-  'relationships',
-  'data',
-  'shortcuts',
-  'developer',
-] as const;
-export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+export type SettingsSection =
+  'appearance' | 'topics' | 'relationships' | 'data' | 'shortcuts' | 'developer';

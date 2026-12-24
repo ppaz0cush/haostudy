@@ -21,9 +21,9 @@ import {
   recordReview,
   removeNodesFromBoard,
   reverseRelationship,
-  setFundamental,
   setRelationshipsHidden,
   updateBoardNodes,
+  updateTopic,
   type Tx,
 } from '..';
 
@@ -47,7 +47,7 @@ const createSample = () =>
       addConceptToBoard(tx, board.id, redis.id, { x: index * 100, y: 0 }),
     );
     const question = createQuestion(tx, { title: 'Why?', conceptIds: [redis.id, kafka.id] });
-    setFundamental(tx, topic.id, redis.id, true);
+    updateTopic(tx, topic.id, { fundamentalConceptIds: [redis.id] });
     return { topic, redis, kafka, relationship, boards, nodes, question };
   });
 

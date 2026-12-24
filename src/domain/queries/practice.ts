@@ -2,11 +2,8 @@ import { PRIORITIES, type Id, type IsoDateTime } from '../entities/common';
 import type { Confidence, Question } from '../entities/question';
 
 /** Which questions a practice session is about. */
-export const PRACTICE_FOCUSES = ['weak', 'stale', 'important', 'all'] as const;
-export type PracticeFocus = (typeof PRACTICE_FOCUSES)[number];
-
-export const PRACTICE_ORDERS = ['weakest', 'oldest', 'random'] as const;
-export type PracticeOrder = (typeof PRACTICE_ORDERS)[number];
+export type PracticeFocus = 'weak' | 'stale' | 'important' | 'all';
+export type PracticeOrder = 'weakest' | 'oldest' | 'random';
 
 export interface PracticeOptions {
   /** Empty means every topic. */
@@ -18,7 +15,7 @@ export interface PracticeOptions {
 }
 
 /** Recall below this level needs more practice. */
-export const GOOD_CONFIDENCE: Confidence = 4;
+const GOOD_CONFIDENCE: Confidence = 4;
 export const STALE_AFTER_DAYS = 14;
 
 const DAY_MS = 86_400_000;

@@ -174,5 +174,3 @@ export function createNodeActions(boardId: Id) {
     },
   };
 }
-
-export type NodeActions = ReturnType<typeof createNodeActions>;

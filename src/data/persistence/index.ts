@@ -3,7 +3,7 @@ import { journal } from './journal';
 import { createPersistenceQueue } from './queue';
 
 export type { UnsavedChange } from './journal';
-export type { QueuedChange, SaveStatus } from './queue';
+export type { QueuedChange } from './queue';
 
 let gateway: DataGateway | null = null;
 const savedListeners = new Set<(changes: readonly StorageChange[]) => void>();

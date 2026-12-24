@@ -1,6 +1,5 @@
 import {
   BookOpen,
-  Command as CommandIcon,
   GraduationCap,
   Hash,
   Keyboard,
@@ -22,7 +21,6 @@ import { rankByText, type ColorName } from '@/domain';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
 import { peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
-import { useCommandRegistry, type Command } from '@/shared/lib/commands';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
 import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
 import { Dialog } from '@/shared/ui/Dialog';
@@ -155,8 +153,7 @@ function useResults(query: string): Result[] {
   const { open } = usePeek();
   const entities = useEntities();
   const topics = selectTopics(entities);
-  const commands = useGeneralCommands();
-  const pages = useCommandRegistry((state) => state.pages);
+  const commands = useCommands();
 
   const go = (path: string) => (newTab: boolean) => {
     if (newTab) window.open(path, '_blank');
@@ -166,21 +163,11 @@ function useResults(query: string): Result[] {
     if (newTab) window.open(peekHref(target), '_blank');
     else open(target);
   };
-  const toResult =
-    (group: string) =>
-    (command: Command): Result => ({
-      ...command,
-      group,
-      icon: command.icon ?? CommandIcon,
-    });
   const topicName = (ids: readonly string[]) => entities.topics.get(ids[0] ?? '')?.name;
   const isActive = (entity: { archivedAt: string | null }) => entity.archivedAt === null;
 
-  const pageCommands = pages.flat().map(toResult('On this page'));
-  const generalCommands = commands.map(toResult('Commands'));
-  if (!query) return [...pageCommands, ...generalCommands];
+  if (!query) return commands;
 
-  const byLabel = (items: Result[]) => rankByText(items, query, (item) => item.label, LIMIT);
   return [
     ...rankByText(
       [...entities.concepts.values()].filter(isActive),
@@ -223,17 +210,16 @@ function useResults(query: string): Result[] {
       icon: MessageCircleQuestion,
       run: peek({ type: 'question', id: question.id }),
     })),
-    ...byLabel(pageCommands),
-    ...byLabel(generalCommands),
+    ...rankByText(commands, query, ({ label }) => label, LIMIT),
   ];
 }
 
-function useGeneralCommands(): Command[] {
+function useCommands(): Result[] {
   const navigate = useNavigate();
   const { open } = usePeek();
   const theme = useResolvedTheme();
   const visit = (path: string) => () => void navigate(path);
-  return [
+  const commands: Omit<Result, 'group'>[] = [
     {
       id: 'new-concept',
       label: 'New concept',
@@ -304,4 +290,5 @@ function useGeneralCommands(): Command[] {
       run: () => useDialogs.setState({ open: 'shortcuts' }),
     },
   ];
+  return commands.map((command) => ({ ...command, group: 'Commands' }));
 }

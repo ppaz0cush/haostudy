@@ -52,7 +52,7 @@ export function ConceptPanel({ conceptId }: { conceptId: Id }) {
           { value: 'questions', label: 'Questions', count: questions },
           { value: 'boards', label: 'Boards', count: boards },
         ]}
-        className="sticky top-0 z-10 mb-3 bg-bg"
+        className="sticky -top-1 z-10 mb-3 bg-bg pt-1"
       />
       {tab === 'document' && <ConceptDocument key={concept.id} concept={concept} />}
       {tab === 'connections' && <ConnectionList conceptId={concept.id} />}
