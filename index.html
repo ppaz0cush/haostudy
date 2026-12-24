@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <!-- The app has its own dark theme; this stops the Dark Reader extension from recoloring it. -->
+    <meta name="darkreader-lock" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>HaoStudy</title>
+    <script>
+      // Applies the saved theme before first paint. Keep in sync with shared/preferences.
+      try {
+        const saved = JSON.parse(localStorage.getItem('haostudy:preferences') || '{}').state || {};
+        const system = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.dataset.theme =
+          saved.theme === 'light' ? 'light' : saved.theme === 'system' ? system : 'dark';
+      } catch {
+        /* Unreadable preferences: keep the default theme. */
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

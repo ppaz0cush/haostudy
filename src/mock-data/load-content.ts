@@ -12,6 +12,15 @@ export const topicContents: Record<string, TopicContent> = byFileName(
   import.meta.glob<TopicContent>('./content/topics/*.yaml', { eager: true, import: 'default' }),
 );
 
+/** Relations by topic, written as text; see parseRelations. */
+export const relationContents: Record<string, string> =
+  Object.values(
+    import.meta.glob<Record<string, string>>('./content/relations.yaml', {
+      eager: true,
+      import: 'default',
+    }),
+  )[0] ?? {};
+
 export const boardContents: BoardContent[] =
   Object.values(
     import.meta.glob<BoardContent[]>('./content/boards.yaml', { eager: true, import: 'default' }),

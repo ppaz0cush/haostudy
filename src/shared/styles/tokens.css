@@ -1,0 +1,159 @@
+/*
+ * Design tokens: the one place to change colors, type sizes and radii.
+ * Components use the Tailwind names from @theme below (bg-panel, text-fg-muted, border-line, …).
+ */
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  --bg: oklch(0.995 0.001 264);
+  --panel: oklch(0.971 0.003 264);
+  --raised: oklch(1 0 0);
+  --hover: oklch(0.3 0.03 264 / 6%);
+  --active: oklch(0.3 0.03 264 / 11%);
+  --line: oklch(0.3 0.03 264 / 12%);
+  --line-strong: oklch(0.3 0.03 264 / 24%);
+  --fg: oklch(0.25 0.012 264);
+  --fg-muted: oklch(0.46 0.014 264);
+  --fg-faint: oklch(0.58 0.012 264);
+  --accent: oklch(0.52 0.16 253);
+  --accent-soft: oklch(0.52 0.16 253 / 12%);
+  --accent-solid: oklch(0.53 0.17 253);
+  --danger: oklch(0.53 0.19 25);
+  --danger-soft: oklch(0.53 0.19 25 / 10%);
+  --shadow: 0 0 0 1px oklch(0.3 0.03 264 / 10%), 0 6px 20px oklch(0.2 0.03 264 / 14%);
+  --scrim: oklch(0.2 0.02 264 / 28%);
+
+  --tone-solid-l: 0.62;
+  --tone-bg-l: 0.95;
+  --tone-bg-c: 0.24;
+  --tone-line-l: 0.82;
+  --tone-line-c: 0.55;
+  --tone-fg-l: 0.42;
+  --tone-fg-c: 0.8;
+}
+
+[data-theme='dark'] {
+  --bg: oklch(0.208 0.006 264);
+  --panel: oklch(0.182 0.006 264);
+  --raised: oklch(0.252 0.008 264);
+  --hover: oklch(0.95 0.01 264 / 5.5%);
+  --active: oklch(0.95 0.01 264 / 10%);
+  --line: oklch(0.95 0.01 264 / 9%);
+  --line-strong: oklch(0.95 0.01 264 / 19%);
+  --fg: oklch(0.925 0.004 264);
+  --fg-muted: oklch(0.725 0.01 264);
+  --fg-faint: oklch(0.585 0.012 264);
+  --accent: oklch(0.74 0.115 245);
+  --accent-soft: oklch(0.7 0.13 245 / 17%);
+  --accent-solid: oklch(0.55 0.15 250);
+  --danger: oklch(0.71 0.15 22);
+  --danger-soft: oklch(0.71 0.15 22 / 14%);
+  --shadow: 0 0 0 1px oklch(0.95 0.01 264 / 11%), 0 8px 24px oklch(0.05 0 0 / 50%);
+  --scrim: oklch(0.05 0 0 / 50%);
+
+  --tone-solid-l: 0.7;
+  --tone-bg-l: 0.305;
+  --tone-bg-c: 0.36;
+  --tone-line-l: 0.46;
+  --tone-line-c: 0.6;
+  --tone-fg-l: 0.86;
+  --tone-fg-c: 0.5;
+}
+
+/*
+ * Tones: named hues for topics, statuses, relationship types and board nodes.
+ * Put data-tone="blue" on an element, then style it with bg-tone-bg, text-tone-fg,
+ * border-tone-line or bg-tone-solid. Both themes derive from the hue and chroma given here.
+ */
+[data-tone] {
+  --tone-solid: oklch(var(--tone-solid-l) var(--c) var(--h));
+  --tone-bg: oklch(var(--tone-bg-l) calc(var(--c) * var(--tone-bg-c)) var(--h));
+  --tone-line: oklch(var(--tone-line-l) calc(var(--c) * var(--tone-line-c)) var(--h));
+  --tone-fg: oklch(var(--tone-fg-l) calc(var(--c) * var(--tone-fg-c)) var(--h));
+}
+[data-tone='gray'] {
+  --h: 264;
+  --c: 0.018;
+}
+[data-tone='red'] {
+  --h: 24;
+  --c: 0.165;
+}
+[data-tone='orange'] {
+  --h: 50;
+  --c: 0.145;
+}
+[data-tone='amber'] {
+  --h: 82;
+  --c: 0.13;
+}
+[data-tone='green'] {
+  --h: 150;
+  --c: 0.13;
+}
+[data-tone='teal'] {
+  --h: 192;
+  --c: 0.1;
+}
+[data-tone='blue'] {
+  --h: 244;
+  --c: 0.13;
+}
+[data-tone='indigo'] {
+  --h: 275;
+  --c: 0.14;
+}
+[data-tone='purple'] {
+  --h: 306;
+  --c: 0.15;
+}
+[data-tone='pink'] {
+  --h: 352;
+  --c: 0.15;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-active: var(--active);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-faint: var(--fg-faint);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-solid: var(--accent-solid);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-scrim: var(--scrim);
+  --color-tone-solid: var(--tone-solid);
+  --color-tone-bg: var(--tone-bg);
+  --color-tone-line: var(--tone-line);
+  --color-tone-fg: var(--tone-fg);
+  --shadow-popup: var(--shadow);
+}
+
+/* Compact type scale. text-base (13px) is the default for all interface text. */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-base: 0.8125rem;
+  --text-base--line-height: 1.25rem;
+  --text-lg: 0.9375rem;
+  --text-lg--line-height: 1.375rem;
+  --text-xl: 1.125rem;
+  --text-xl--line-height: 1.5rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.9rem;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 9px;
+}

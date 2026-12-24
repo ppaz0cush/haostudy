@@ -1,0 +1,71 @@
+export interface Shortcut {
+  /** "mod" is Ctrl on Windows and Linux, Cmd on macOS. A space separates keys pressed in turn. */
+  keys: string;
+  label: string;
+  group: 'General' | 'Go to' | 'Tables' | 'Boards' | 'Practice';
+}
+
+/** Every keyboard shortcut in the app. The help dialog lists this object. */
+export const SHORTCUTS = {
+  search: { keys: 'mod+k', label: 'Search and commands', group: 'General' },
+  help: { keys: 'shift+?', label: 'Keyboard shortcuts', group: 'General' },
+  newConcept: { keys: 'c', label: 'New concept', group: 'General' },
+  newQuestion: { keys: 'q', label: 'New question', group: 'General' },
+  toggleSidebar: { keys: 'mod+\\', label: 'Toggle sidebar', group: 'General' },
+  closePanel: { keys: 'escape', label: 'Close panel or selection', group: 'General' },
+  previousItem: { keys: 'alt+arrowup', label: 'Previous item in panel', group: 'General' },
+  nextItem: { keys: 'alt+arrowdown', label: 'Next item in panel', group: 'General' },
+  expandPanel: { keys: 'mod+shift+e', label: 'Open panel as full page', group: 'General' },
+
+  goKnowledge: { keys: 'g k', label: 'Knowledge', group: 'Go to' },
+  goQuestions: { keys: 'g q', label: 'Questions', group: 'Go to' },
+  goBoards: { keys: 'g b', label: 'Boards', group: 'Go to' },
+  goRevision: { keys: 'g r', label: 'Revision', group: 'Go to' },
+  goSettings: { keys: 'g s', label: 'Settings', group: 'Go to' },
+
+  tableFilter: { keys: '/', label: 'Focus the filter', group: 'Tables' },
+  tableOpen: { keys: 'enter', label: 'Open row', group: 'Tables' },
+  tableRename: { keys: 'f2', label: 'Edit title', group: 'Tables' },
+  tableSelect: { keys: 'x', label: 'Select row', group: 'Tables' },
+  tableStatus: { keys: 's', label: 'Set status (concepts)', group: 'Tables' },
+  tablePriority: { keys: 'p', label: 'Set priority', group: 'Tables' },
+  tableTopics: { keys: 't', label: 'Set topics', group: 'Tables' },
+
+  undo: { keys: 'mod+z', label: 'Undo', group: 'Boards' },
+  redo: { keys: 'mod+shift+z', label: 'Redo', group: 'Boards' },
+  boardAdd: { keys: 'n', label: 'Add concept', group: 'Boards' },
+  boardFind: { keys: 'mod+f', label: 'Find on board', group: 'Boards' },
+  boardFit: { keys: 'shift+1', label: 'Fit to screen', group: 'Boards' },
+  boardSelectAll: { keys: 'mod+a', label: 'Select all', group: 'Boards' },
+  boardRename: { keys: 'f2', label: 'Rename selected concept', group: 'Boards' },
+  boardRemove: { keys: 'delete', label: 'Remove from board', group: 'Boards' },
+  boardConnect: { keys: 'r', label: 'Connect to another concept', group: 'Boards' },
+  boardFocus: { keys: 'f', label: 'Highlight connections', group: 'Boards' },
+  boardExplore: { keys: 'e', label: 'Explore selected concept', group: 'Boards' },
+
+  reveal: { keys: 'space', label: 'Reveal answer', group: 'Practice' },
+  rate: { keys: '1 … 5', label: 'Rate recall and continue', group: 'Practice' },
+  skip: { keys: 's', label: 'Skip question', group: 'Practice' },
+} as const satisfies Record<string, Shortcut>;
+
+const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
+
+const KEY_LABELS: Record<string, string> = {
+  mod: isMac ? '⌘' : 'Ctrl',
+  shift: 'Shift',
+  alt: isMac ? '⌥' : 'Alt',
+  escape: 'Esc',
+  enter: 'Enter',
+  delete: 'Del',
+  space: 'Space',
+  arrowup: '↑',
+  arrowdown: '↓',
+};
+
+/** "mod+shift+z" becomes "Ctrl Shift Z". */
+export const formatShortcut = (keys: string): string =>
+  keys
+    .replace('shift+?', '?')
+    .split(/[+ ]/)
+    .map((key) => KEY_LABELS[key] ?? (key.length === 1 ? key.toUpperCase() : key))
+    .join(' ');

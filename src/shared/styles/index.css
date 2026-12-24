@@ -1,1 +1,6 @@
+@layer theme, base, xyflow, components, utilities;
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import './tokens.css';
+@import './base.css';

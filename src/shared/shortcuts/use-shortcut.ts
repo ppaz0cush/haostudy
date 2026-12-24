@@ -1,0 +1,86 @@
+import { useEffect, useEffectEvent } from 'react';
+
+interface Binding {
+  keys: string[];
+  handler: (event: KeyboardEvent) => void;
+  inInputs: boolean;
+}
+
+/** The binding registered last wins, so an open dialog or panel overrides the page below it. */
+const bindings: Binding[] = [];
+const SEQUENCE_TIMEOUT = 900;
+let pendingKey = '';
+let pendingSince = 0;
+
+const isEditable = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || target.matches('input, textarea, select'));
+
+function keyOf(event: KeyboardEvent): string {
+  const key = event.key === ' ' ? 'space' : event.key.toLowerCase();
+  const parts: string[] = [];
+  if (event.ctrlKey || event.metaKey) parts.push('mod');
+  if (event.altKey) parts.push('alt');
+  if (event.shiftKey) parts.push('shift');
+  // Shifted digits report their symbol, so use the physical key for combinations like Shift+1.
+  parts.push(/^Digit\d$/.test(event.code) ? event.code.slice(5) : key);
+  return parts.join('+');
+}
+
+function onKeyDown(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.isComposing) return;
+  if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
+  const key = keyOf(event);
+  const sequence =
+    pendingKey && event.timeStamp - pendingSince < SEQUENCE_TIMEOUT ? `${pendingKey} ${key}` : '';
+  pendingKey = '';
+  const editing = isEditable(event.target);
+  // Menus, pickers and dialogs handle their own keys.
+  const inOverlay = event.target instanceof Element && event.target.closest('[data-overlay]');
+  for (const candidate of [sequence, key]) {
+    if (!candidate) continue;
+    const binding = bindings.findLast(
+      ({ keys, inInputs }) => keys.includes(candidate) && (inInputs || (!editing && !inOverlay)),
+    );
+    if (binding) {
+      event.preventDefault();
+      binding.handler(event);
+      return;
+    }
+  }
+  if (
+    !editing &&
+    !inOverlay &&
+    bindings.some(({ keys }) => keys.some((k) => k.startsWith(`${key} `)))
+  ) {
+    pendingKey = key;
+    pendingSince = event.timeStamp;
+  }
+}
+
+/**
+ * Runs `handler` when the shortcut is pressed. Ignored while typing unless `inInputs` is set.
+ * Pass keys from SHORTCUTS so that the help dialog stays complete.
+ */
+export function useShortcut(
+  keys: string | readonly string[],
+  handler: (event: KeyboardEvent) => void,
+  { enabled = true, inInputs = false }: { enabled?: boolean; inInputs?: boolean } = {},
+): void {
+  const onTrigger = useEffectEvent(handler);
+  const joined = typeof keys === 'string' ? keys : keys.join('|');
+  useEffect(() => {
+    if (!enabled) return;
+    const binding: Binding = {
+      keys: joined.split('|'),
+      handler: (event) => onTrigger(event),
+      inInputs,
+    };
+    if (bindings.length === 0) window.addEventListener('keydown', onKeyDown);
+    bindings.push(binding);
+    return () => {
+      bindings.splice(bindings.indexOf(binding), 1);
+      if (bindings.length === 0) window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [joined, enabled, inInputs]);
+}
