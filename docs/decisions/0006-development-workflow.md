@@ -1,0 +1,32 @@
+# 0006 Specs, agent instructions, skills
+
+**Context.** Different AI agents maintain the project without shared memory. Documentation that is long or duplicated will be
+wrong soon.
+
+**Decision.** Every fact has one place:
+
+| Question                         | Place                               |
+| -------------------------------- | ----------------------------------- |
+| How do I work here?              | `AGENTS.md`                         |
+| Where are we, what is next?      | `docs/STATUS.md`, `docs/BACKLOG.md` |
+| What does the app do?            | `openspec/specs`                    |
+| How does this module work?       | its `README.md`                     |
+| Why is it like this?             | `docs/decisions`                    |
+| How do I do this recurring task? | `.agents/skills`                    |
+
+**Evaluated tools**
+
+- **OpenSpec:** adopted for the format and validation of specs. Its generated agent commands are not installed. The CLI is
+  run with a pinned version through `npx`, because as a dependency it brings packages with known vulnerabilities.
+- **AGENTS.md:** the canonical instructions. `CLAUDE.md` only points to it.
+- **Agent Skills:** four short ones for tasks that are easy to get wrong.
+- **Superpowers:** not installed. Its useful parts (test first, verify before claiming success) are rules in `AGENTS.md`; the rest
+  duplicates OpenSpec.
+- **Context7:** optional for the agent, nothing to install here. Several libraries ship their documentation in `node_modules`,
+  which always matches the installed version.
+- **Playwright Test:** regression and performance tests. For looking at the app, a short script using the same library replaces
+  the separate Playwright CLI.
+- **Git worktrees:** fine for independent work, for example content. Give each worktree its own `PORT`.
+
+**Consequences.** Documentation is part of a change, not an afterthought: behavior changes its spec, structure changes the module
+README, progress changes the status.

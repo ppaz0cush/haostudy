@@ -1,0 +1,48 @@
+# UX conventions
+
+The app is used for hours. It should feel like Excalidraw or Linear: immediate, dense, quiet. When in doubt, copy
+what the existing screens do.
+
+## Principles
+
+1. **Speed is the feature.** Feedback within a frame. No spinners for data that is in memory; loading indicators
+   appear only after a moment. Never wait for a save.
+2. **Create with a name, refine later.** No forms with required fields. Everything has a default.
+3. **Do not lose the place.** Details open beside the current page. Filters, scroll position and zoom survive.
+4. **Undo instead of asking.** Deleting is immediate and offers Undo. Only replacing the whole workspace and
+   deleting for good ask first.
+5. **Explain consequences in place.** "Removed from this board. The knowledge itself was kept."
+6. **Answers stay hidden** until the user asks. Nothing may reveal them by accident, for example a preview.
+
+## Patterns
+
+| Need                         | Use                                                                         |
+| ---------------------------- | --------------------------------------------------------------------------- |
+| Choose one of a few values   | `openChoices` or a menu with check marks                                    |
+| Choose from many             | `OptionPicker` in a popover: type, Enter, stays open for more               |
+| Edit text                    | `InlineEdit`: looks like text, Enter saves, Escape restores                 |
+| Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages  |
+| Actions on several           | Select with checkbox, X, Shift or Ctrl; the filter row turns into a toolbar |
+| Filter                       | `FilterButton`, always visible, so that a filter is one click away          |
+| Confirmation with a way back | `toast` with an Undo action                                                 |
+| Nothing to show              | `EmptyState` with the next sensible action                                  |
+
+In tables, a click on the title opens the item; a click on any other cell edits it.
+
+## Keyboard
+
+Single letters act on the active row or node, `G` followed by a letter navigates, Ctrl+K finds everything.
+`src/shared/shortcuts/registry.ts` is the complete list. New shortcuts go there first, which adds them to the help.
+
+## Look
+
+- All colors, sizes and fonts are tokens in `src/shared/styles/tokens.css`. Components never contain hex values.
+- Colored things carry meaning: topic, status, priority, kind of connection. Everything else is neutral.
+- One primary button per view. Icons support labels; icon-only buttons need a tooltip with their name.
+- Both themes matter. The user works in the dark one, and the page opts out of the Dark Reader extension.
+
+## Wording
+
+Plain English in sentence case. Say what happens to the user's knowledge, not what the system does: "Practice 12
+questions", not "Start session"; "could not be saved", not "Error 500". "Connection" is the word for a
+relationship, "solid" the word for well known.

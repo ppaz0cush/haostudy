@@ -1,0 +1,13 @@
+# graph-canvas
+
+The canvas that boards and exploration share: how concepts and connections look and how zooming feels.
+
+- `GraphCanvas` wraps React Flow with our interaction settings; `ConceptNodeView` and `RelationshipEdgeView`
+  draw. What a node can trigger is passed down through `CanvasActionsContext`.
+- `useCanvasState` gives the canvas its own copy of the nodes. Dragging changes only that copy; stored data
+  is written when the drag ends. This is what keeps 100 nodes at 60 frames per second.
+- `buildEdges` turns relationships into lines and spreads several connections between the same two concepts.
+- `geometry.ts` calculates where lines touch the shapes. `layered-layout.ts` loads dagre on demand.
+- Below 80 % zoom, labels are only drawn for the selected concept (`LABEL_ZOOM`).
+
+`forceLayout` is in `domain/queries`, because the demo content uses it as well.

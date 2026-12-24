@@ -1,0 +1,86 @@
+# Boards
+
+## Purpose
+
+Boards show concepts and their connections in an arrangement made by hand. A concept can be on many boards; each board has its own positions and appearance.
+
+## Requirements
+
+### Requirement: Adding concepts quickly
+
+The app SHALL place a concept on a board through a double-click, a name and Enter, suggesting existing concepts while typing.
+
+#### Scenario: New concept
+
+- **WHEN** the user double-clicks empty space, types a new name and presses Enter
+- **THEN** the concept is created in the board's topic and placed there
+
+#### Scenario: Concept already on the board
+
+- **WHEN** the chosen concept is on the board already
+- **THEN** it is selected and not placed twice
+
+### Requirement: Arranging
+
+The app SHALL let the user move, resize, recolor and reshape nodes, select several of them, and arrange all or the selected ones automatically. Every change SHALL be saved without further action.
+
+#### Scenario: Independent boards
+
+- **WHEN** a concept is moved on one board
+- **THEN** its position on other boards stays the same
+
+#### Scenario: View per board
+
+- **WHEN** the user leaves a board and returns
+- **THEN** zoom and position are restored
+
+### Requirement: Connecting
+
+The app SHALL connect concepts by dragging from one to another, and SHALL offer the kind of connection right after.
+
+#### Scenario: Drop on empty space
+
+- **WHEN** a connection is dropped on empty space
+- **THEN** the app asks for a concept, creates or places it there, and connects it
+
+#### Scenario: Hide on one board
+
+- **WHEN** the user hides a connection on a board
+- **THEN** it remains part of the knowledge and visible elsewhere
+
+### Requirement: Removing is not deleting
+
+The app SHALL distinguish removing a concept from a board from deleting it everywhere.
+
+#### Scenario: Remove
+
+- **WHEN** the user removes a concept from a board
+- **THEN** its knowledge, document, connections and other boards are untouched
+
+### Requirement: Temporary views
+
+The app SHALL highlight, hide and expand connections without changing the stored board.
+
+#### Scenario: Highlight
+
+- **WHEN** the user highlights the connections of a concept
+- **THEN** concepts within the chosen number of steps stand out, and the rest is dimmed or hidden
+
+#### Scenario: Expand
+
+- **WHEN** the user expands a concept
+- **THEN** connected concepts that are not on the board appear as suggestions, which can be kept or dismissed
+
+#### Scenario: Back to board
+
+- **WHEN** the user leaves the temporary view
+- **THEN** the board looks exactly as before
+
+### Requirement: Undo per board
+
+The app SHALL undo and redo changes on a board independently of other boards.
+
+#### Scenario: Undo a move
+
+- **WHEN** the user moves a concept and presses Ctrl+Z
+- **THEN** it returns to its previous position

@@ -1,0 +1,18 @@
+# domain
+
+What HaoStudy is about, in plain TypeScript: no React, no storage, no library. Everything else depends
+on this folder; it depends on nothing.
+
+| Folder        | Contains                                                                                      |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| `entities/`   | Types of everything that is stored, and the fixed vocabularies (statuses, priorities, colors) |
+| `operations/` | Every change to the data. A function `(tx, …)` that keeps related records consistent          |
+| `queries/`    | Filters, text ranking, graph traversal, layouts, practice selection. Pure functions           |
+| `document/`   | Our rich-text format: Markdown in and out, plain text, referenced files                       |
+
+`Tx` (`transaction.ts`) is the only way operations touch data. The data layer implements it, which gives
+every operation atomicity, undo and saving for free.
+
+- A rule that must always hold goes into an operation, never into a component. See `docs/domain.md`.
+- `forceLayout` and everything else here is deterministic. Pass `now` and `random` in where they matter.
+- Tests sit next to the code and run in milliseconds: `npx vitest run src/domain`.

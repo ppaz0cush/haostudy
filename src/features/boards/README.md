@@ -1,0 +1,22 @@
+# boards
+
+Boards are arrangements made by hand. A board owns positions, sizes, shapes and colors; concepts and
+connections belong to the workspace and appear on many boards.
+
+| Looking for                            | File                           |
+| -------------------------------------- | ------------------------------ |
+| Canvas events and gestures             | `BoardWorkspace.tsx`           |
+| What can be done, shared by all inputs | `use-board-commands.ts`        |
+| Context menus                          | `board-menus.ts`               |
+| Keyboard                               | `use-board-shortcuts.ts`       |
+| From data to nodes and lines           | `use-board-graph.ts`           |
+| Highlighting and suggestions           | `board-view.ts`, `ViewBar.tsx` |
+| Changes to stored data                 | `board-actions.tsx`            |
+
+- Focus, hiding and expanded suggestions are _temporary views_. They live in component state and never
+  touch the stored layout, which is what makes "Back to board" exact.
+- "Remove from board" keeps the concept. "Delete everywhere" is the only action that does not.
+- Each board has its own undo history: pass `boardScope(board.id)` to `transact`.
+- Zoom and position are remembered per board on this device only.
+
+Spec: `openspec/specs/boards`. Tests: `tests/e2e/boards.spec.ts`.

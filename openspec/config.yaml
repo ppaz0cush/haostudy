@@ -1,0 +1,12 @@
+schema: spec-driven
+
+context: |
+  Specs describe what a user can observe, not how it is implemented. Module READMEs explain the code.
+  A change to observable behavior updates its spec and an end-to-end test in the same commit.
+  Write a proposal in openspec/changes only for work that spans several sessions or needs a decision.
+
+rules:
+  proposal:
+    - Keep it under 300 words and state what is out of scope
+  tasks:
+    - Every task ends with a runnable app and passing checks

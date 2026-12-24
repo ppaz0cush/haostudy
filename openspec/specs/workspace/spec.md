@@ -1,0 +1,52 @@
+# Workspace
+
+## Purpose
+
+The frame around all capabilities: navigation, search, side panel, keyboard and appearance.
+
+## Requirements
+
+### Requirement: Search and commands
+
+The app SHALL find concepts, topics, boards and questions by title from any page and run common commands, opened with Ctrl+K.
+
+#### Scenario: Open a result
+
+- **WHEN** the user chooses a concept or question
+- **THEN** it opens in the side panel on top of the current page
+
+### Requirement: Stable addresses
+
+The app SHALL give every concept, question, board, topic tab and exploration an address that survives renaming, reloads and the back button.
+
+#### Scenario: Side panel
+
+- **WHEN** the page is reloaded with the side panel open
+- **THEN** the panel and the page behind it are restored
+
+### Requirement: Keyboard use
+
+The app SHALL offer shortcuts for frequent actions, list them in one place, and ignore them while the user is typing.
+
+#### Scenario: Help
+
+- **WHEN** the user presses the question mark key
+- **THEN** all shortcuts are listed by area
+
+### Requirement: Undo
+
+The app SHALL undo and redo the latest changes with Ctrl+Z and Ctrl+Shift+Z on every page, and SHALL offer Undo in the message after deleting something.
+
+#### Scenario: Text fields
+
+- **WHEN** the user presses Ctrl+Z inside a document
+- **THEN** only the text in that document is undone
+
+### Requirement: Appearance
+
+The app SHALL offer a dark and a light theme, dark by default, and settings for size and density.
+
+#### Scenario: Change the theme
+
+- **WHEN** the user switches the theme
+- **THEN** it applies at once everywhere, including editor and canvas, and is remembered

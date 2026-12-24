@@ -1,7 +1,8 @@
 # Architecture
 
-HaoStudy is a single-page React app. There is no server yet: all data lives in the browser's IndexedDB
-behind a small gateway that a REST API can replace later.
+HaoStudy is a single-page React app. There is no server yet: all data lives in the browser's IndexedDB behind
+a small gateway that a REST API can replace later. Why things are the way they are is recorded in
+[decisions](decisions/).
 
 ## Layers
 
@@ -15,18 +16,23 @@ domain      entities, business operations, queries, document format. Pure TypeSc
 ```
 
 A layer may only import from layers below it. `.dependency-cruiser.cjs` defines the exact rules, including
-which feature may use which other feature and which folder may import which library; `npm run boundaries`
-enforces them and `npm run boundaries:map` prints the current graph.
+which feature may use which other feature and which folder may import which library. `npm run boundaries`
+enforces them, and `npm run boundaries:map` prints the current graph.
 
-**Where does a change go?** A rule about the data ("deleting a concept keeps its questions") belongs in
-`domain/operations`. A question about the data ("concepts within two hops") belongs in `domain/queries`.
-Everything the user sees belongs to one feature. Something two features render the same way belongs in
-`shared/ui`, or in the public `index.ts` of the feature that owns it.
+**Where does a change go?**
+
+| It is about …                                                           | Then it belongs in …                        |
+| ----------------------------------------------------------------------- | ------------------------------------------- |
+| a rule that must always hold ("deleting a concept keeps its questions") | `domain/operations`                         |
+| a question about the data ("concepts within two steps")                 | `domain/queries`                            |
+| what the user sees or does                                              | one feature                                 |
+| something two features render the same way                              | `shared/ui`, or the owner's `index.ts`      |
+| colors, sizes, timings                                                  | `shared/styles/tokens.css`, `shared/config` |
 
 ## Data flow
 
 ```
-component ── transact({label, scope}, tx => domainOperation(tx, …)) ──► entity store ──► re-render
+component ── action ── transact({label, scope}, tx => domainOperation(tx, …)) ──► entity store ──► re-render
                                                    │
                                                    ├─► undo history (per scope)
                                                    └─► persistence queue ─► gateway ─► IndexedDB
@@ -36,32 +42,36 @@ component ── transact({label, scope}, tx => domainOperation(tx, …)) ──
                                                             └─► BroadcastChannel ─► other tabs
 ```
 
-- **All metadata is in memory** (concepts, relationships, boards, questions…). A personal workspace is a few
+- **All metadata is in memory** (concepts, relationships, boards, questions). A personal workspace is a few
   thousand small records, so search, filters and graph traversal run locally and synchronously.
 - **Documents and attachments load on demand** and are cached (`data/documents.ts`).
-- **Writes are optimistic.** `transact` applies a domain operation atomically, records which records changed,
-  and returns immediately. Persistence happens afterwards, coalesced per record, in one atomic batch.
+- **Writes are optimistic.** `transact` applies a domain operation atomically, notes which records changed, and
+  returns immediately. Saving happens afterwards, coalesced per record, in one atomic batch.
 - **Undo is generic.** It reverses the changed fields of the changed records, so every operation gets undo for
-  free. Each board has its own history (`board:<id>`); other actions offer Undo in their toast.
-- **A failed save never loses work.** Changes stay in memory and are retried; they are also written to a journal
-  in localStorage, which is replayed on the next start.
-- **Several tabs stay in sync.** After saving, a tab broadcasts the changed records to the others.
+  free. Fields that were changed again since then are left alone.
+- **A failed save never loses work.** Changes stay in memory and are retried. A journal in localStorage brings
+  them back after a restart, merged field by field with what is stored.
+- **Several tabs stay in sync.** After saving, a tab sends the changed records to the others.
 
-## Replacing the backend
+## View state
 
-Implement `DataGateway` (`data/gateway/types.ts`, five methods) with `fetch` and pass it to
-`startWorkspace` in `app/startup.ts`. Features, undo, retry and caching do not change.
+| State                                       | Lives in                              | Why                                    |
+| ------------------------------------------- | ------------------------------------- | -------------------------------------- |
+| Current page, side panel, exploration       | URL                                   | reload, back button, new tabs, sharing |
+| Filters, column layout, board zoom, session | `createPersistedStore` (localStorage) | belongs to this device                 |
+| Saved views                                 | workspace data                        | belongs to the user's knowledge        |
+| Highlights, suggestions, selection          | component state                       | temporary by definition                |
 
-## Changing the data model
+## Connecting a server
 
-1. Change the entity in `domain/entities` and the matching schema in `data/schemas.ts` (the compiler checks
-   that they agree).
-2. Add a migration in `data/migrations.ts`. The same function upgrades IndexedDB and old backup files.
-3. Add a test with a record in the old shape.
+Implement `DataGateway` (`data/gateway/types.ts`, six methods) with `fetch` and pass it to `startWorkspace` in
+`app/startup.ts`. Features, undo, retry and caching do not change. Open points for that phase are listed in
+[BACKLOG.md](BACKLOG.md).
 
-## Performance choices
+## Performance
 
-- React Compiler memoizes components; write plain code and do not add `memo`/`useMemo` by habit.
+- React Compiler memoizes components. Write plain code; do not add `memo` or `useMemo` by habit.
 - Tables are virtualized. Menus and cell editors are one shared instance opened at a position, not one per row.
-- The board (React Flow) and editor (BlockNote) are separate chunks, prefetched when the browser is idle.
-- Dragging and typing update local state; the store is written when the interaction ends or pauses.
+- Canvas and editor are separate chunks, fetched ahead of time when the browser is idle.
+- Dragging and typing update local state. The store is written when the interaction ends or pauses.
+- `npm run test:perf` measures the targets; results are in [testing.md](testing.md).

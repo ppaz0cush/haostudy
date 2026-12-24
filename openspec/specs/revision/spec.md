@@ -1,0 +1,62 @@
+# Revision
+
+## Purpose
+
+Prepares for an interview: read the basics of a topic, then practice its questions, without opening every concept in a graph.
+
+## Requirements
+
+### Requirement: Topic page
+
+The app SHALL show fundamentals, boards, questions and concepts of a topic on one page.
+
+#### Scenario: Topic without a board
+
+- **WHEN** a topic has no board
+- **THEN** the app offers to create one from its concepts, arranged by their connections
+
+### Requirement: Fundamentals
+
+The app SHALL present chosen concepts of a topic as one continuous text in an order the user decides, with their status visible and editable.
+
+#### Scenario: Reorder
+
+- **WHEN** the user moves an entry in the outline
+- **THEN** the text follows, and the order is kept
+
+### Requirement: Session selection
+
+The app SHALL build a session from topics, a focus (not solid yet, not seen lately, high priority, everything), an order and a number of questions, and state beforehand how many questions match.
+
+#### Scenario: Not solid yet, weakest first
+
+- **WHEN** the user starts a session with these choices
+- **THEN** unrated questions come first, then those with the lowest confidence
+
+#### Scenario: From a table
+
+- **WHEN** the user chooses "Practice these" in a question table
+- **THEN** the session contains the filtered or selected questions in the visible order
+
+### Requirement: Practice
+
+The app SHALL show one question at a time, with optional notes, a hidden answer, a rating, and the related knowledge after revealing.
+
+#### Scenario: Keyboard flow
+
+- **WHEN** the user presses Space and then a number from 1 to 5
+- **THEN** the answer is revealed, the recall is recorded, and the next question appears
+
+#### Scenario: Interrupted session
+
+- **WHEN** the app is closed during a session
+- **THEN** the session can be continued at the same question later
+
+### Requirement: Session result
+
+The app SHALL summarize a finished session and offer to practice the weak and skipped questions again.
+
+#### Scenario: Practice again
+
+- **WHEN** a session ends with ratings below "Good"
+- **THEN** one action starts a new session with exactly those and the skipped questions

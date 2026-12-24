@@ -1,0 +1,55 @@
+# Testing
+
+| Command                 | Runs                                                                | Takes |
+| ----------------------- | ------------------------------------------------------------------- | ----- |
+| `npm run check`         | types, lint, format, module boundaries, unused code, all unit tests | 15 s  |
+| `npm run test:e2e`      | every critical scenario in a real browser, on a production build    | 1 min |
+| `npm run test:perf`     | the performance targets below                                       | 30 s  |
+| `npm run specs`         | the format of the functional specs                                  | 5 s   |
+| `npx vitest run <path>` | unit tests of one module                                            | 1 s   |
+
+Run `check` before every commit, `test:e2e` when behavior changed, and `test:perf` after changes to tables, boards, the
+editor or the data layer.
+
+## What is tested where
+
+- **Rules and queries:** unit tests next to the code in `src/domain`.
+- **Saving, recovery, undo, tabs, backups:** `src/data/*.test.ts` against a real IndexedDB implementation.
+- **Components with logic of their own:** `*.test.tsx`, in jsdom. Only where a browser test would be clumsy.
+- **Demo content:** `src/mock-data/content.test.ts` checks completeness, references and copied wording.
+- **Documentation:** `tests/docs/docs.test.ts` fails when a document names a file that no longer exists.
+- **What the user does:** `tests/e2e`, one file per spec in `openspec/specs`. This is the safety net for refactoring.
+
+Test behavior, not implementation. A new rule gets a unit test, a new user-visible behavior an end-to-end scenario,
+and a bug a test that failed before the fix. Do not repeat the same case on several levels.
+
+## End-to-end tests
+
+- Each test has its own browser profile and therefore starts with fresh demo content. Ids are stable
+  (`cpt_rate-limiting`, `brd_redis-overview`), so tests can open pages directly.
+- A test fails when the page logs an error to the console.
+- `reload(page)` waits until everything is saved. To test what happens in the last moment, use `page.reload()`.
+- Find elements by role and name. A name matches as part of a longer one, so add `exact: true` for short words.
+- For quick feedback, run them against the dev server: `PORT=5191 npm run dev`, then
+  `E2E_PORT=5191 npx playwright test --project=e2e boards`.
+
+**Ports.** 5180 is the user's own app and data; never test there. 5181 is `npm run dev`, 5190 the test build.
+Browser storage belongs to a port, which keeps these worlds apart.
+
+## Looking at the app
+
+After visual changes take screenshots in both themes and look at them. `.agents/skills/verify-app` has a script.
+
+## Performance
+
+Measured on 2026-12-24 with the production build, the complete demo workspace (539 concepts, 2,379 connections,
+1,021 questions) and a board with 100 nodes. Time from the input event to the frame that shows the result:
+
+| Interaction                            | Target  | Median  | Worst   |
+| -------------------------------------- | ------- | ------- | ------- |
+| Create a concept on a board            | 50 ms   | 9 ms    | 21 ms   |
+| Open a context menu                    | 50 ms   | 13 ms   | 34 ms   |
+| Open a cached document                 | 100 ms  | 51 ms   | 56 ms   |
+| Filter 1,000 questions                 | 100 ms  | 9 ms    | 16 ms   |
+| Restore a board                        | 100 ms  | 39 ms   | 48 ms   |
+| Frame time while moving canvas or node | 16.7 ms | 16.7 ms | 16.8 ms |

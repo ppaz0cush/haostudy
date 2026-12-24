@@ -1,0 +1,49 @@
+# Domain rules
+
+Rules that hold no matter which screen a change comes from. They are implemented in `src/domain/operations` and
+tested in `operations.test.ts`. Types and field descriptions are in `src/domain/entities`.
+
+```
+Topic ─┬─ groups ──► Concept ◄── relates to ── Question ──► QuestionReview (append-only)
+       │               │  ▲                       │
+       │               │  └─ Relationship ─► Concept
+       └─ groups ──► Board ──► BoardNode ──► Concept       Concept, Question ──► one RichDocument each
+```
+
+**Concepts are global.** A concept exists once. Boards, questions and topics refer to it. Titles do not have to be
+unique, but the interface suggests existing ones first.
+
+**Relationships are global, too.** They connect concepts, not nodes. A board shows every relationship between the
+concepts on it, except those hidden on that board. The same pair can be connected several times with different
+kinds, but not twice with the same kind and direction.
+
+**Kinds of connection** (`RelationshipType`) read from both sides ("uses", "used by"). "related to" always
+exists; when another kind is deleted, its relationships become "related to".
+
+**Removing, archiving, deleting**
+
+| Action              | Effect                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| Remove from a board | Deletes the node. The concept, its document and relationships stay                 |
+| Archive             | Hides it from tables, search and exploration. Nothing is deleted                   |
+| Delete a concept    | Also deletes its nodes and relationships, and unlinks it from questions and topics |
+| Delete a question   | Also deletes its reviews. Concepts stay                                            |
+| Delete a topic      | Deletes the label. Everything filed under it stays                                 |
+| Delete a board      | Deletes its nodes. Concepts and relationships stay                                 |
+
+Documents of deleted owners remain until the user cleans up in Settings, which keeps undo simple.
+
+**Recall.** Confidence goes from 1 (blank) to 5 (fluent); null means not rated. Rating a recall appends a
+`QuestionReview` and updates the question. It is not an edit: `updatedAt` stays, so "recently modified" means the
+content. Below 4 counts as "not solid". Reviews are never rewritten, except for correcting the latest one,
+because future spaced repetition depends on them.
+
+**Practice selection** (`src/domain/queries/practice.ts`): weakest first means confidence, then priority, then the longest time
+since the last review, and random order among equals so that topics mix.
+
+**Fundamentals** are an ordered list of concepts per topic (`fundamentalConceptIds`). A concept can be fundamental
+to several topics.
+
+**Ids** have a readable prefix (`cpt_`, `qst_`, `brd_`, …) and never change. They are part of URLs.
+
+**Dates** are ISO strings in UTC. They sort correctly as text.

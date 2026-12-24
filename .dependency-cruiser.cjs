@@ -10,14 +10,14 @@
 const FEATURE_DEPENDENCIES = {
   topics: [],
   documents: [],
-  'table-views': ['topics'],
+  'table-views': [],
+  'graph-canvas': [],
+  settings: [],
   knowledge: ['topics', 'documents', 'table-views'],
   questions: ['topics', 'documents', 'table-views', 'knowledge'],
-  'graph-canvas': ['topics'],
-  exploration: ['topics', 'knowledge', 'graph-canvas'],
-  boards: ['topics', 'knowledge', 'questions', 'graph-canvas'],
-  revision: ['topics', 'documents', 'table-views', 'knowledge', 'questions', 'boards'],
-  settings: ['topics'],
+  boards: ['topics', 'knowledge', 'graph-canvas'],
+  exploration: ['knowledge', 'graph-canvas'],
+  revision: ['topics', 'documents', 'knowledge', 'questions', 'boards'],
 };
 
 /** Third-party libraries that must stay replaceable: only the listed folders may import them. */
@@ -25,7 +25,7 @@ const LIBRARY_OWNERS = {
   dexie: '^src/data/',
   zod: '^src/data/|^src/shared/lib/',
   '@base-ui/react': '^src/shared/ui/',
-  '@tanstack/react-(table|virtual)': '^src/shared/ui/',
+  '@tanstack/react-virtual': '^src/shared/ui/',
   '@blocknote/': '^src/features/documents/',
   '@shikijs/': '^src/features/documents/',
   '@xyflow/react': '^src/features/(graph-canvas|boards|exploration)/',

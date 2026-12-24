@@ -1,0 +1,88 @@
+# Knowledge
+
+## Purpose
+
+Concepts are the units of technical knowledge. They exist once in the workspace and are shared by topics, boards and questions. This capability covers creating, finding, editing and connecting them.
+
+## Requirements
+
+### Requirement: Quick creation without duplicates
+
+The app SHALL create a concept from nothing but a name, from any page, and SHALL suggest existing concepts while the name is typed.
+
+#### Scenario: New name
+
+- **WHEN** the user presses C, types a name that does not exist and presses Enter
+- **THEN** the concept is created and opened in the side panel
+
+#### Scenario: Existing name
+
+- **WHEN** the typed name equals the title of an existing concept, ignoring case
+- **THEN** that concept is preselected and Enter opens it instead of creating a second one
+- **AND** creating another concept with the same name remains possible as an explicit choice
+
+### Requirement: Knowledge table
+
+The app SHALL list all concepts in a table that can be filtered by text, topic, status, priority, document, isolation and archived state, sorted by several columns, grouped, and adjusted in its columns.
+
+#### Scenario: Combined filters
+
+- **WHEN** several filters are active
+- **THEN** a concept is shown if it matches any chosen value of each property
+
+#### Scenario: Return to the table
+
+- **WHEN** the user opens a concept and comes back, or restarts the app
+- **THEN** filters, sorting and columns are as they were left
+- **AND** the scroll position is kept while the app stays open
+
+#### Scenario: Saved view
+
+- **WHEN** the user saves the current filters and layout under a name
+- **THEN** a tab restores them later, and unsaved deviations from the view are marked
+
+### Requirement: Editing in place
+
+The app SHALL let the user edit status, priority and topics directly in the table, for one row or for all selected rows.
+
+#### Scenario: Several rows
+
+- **WHEN** the user selects rows and sets a property
+- **THEN** all of them change in one step that can be undone as one
+
+### Requirement: Side panel and full page
+
+The app SHALL show a concept in a side panel without leaving the current page, and as a full page with its own address.
+
+#### Scenario: Stepping through a list
+
+- **WHEN** a concept was opened from a table and the user presses Alt+Down
+- **THEN** the panel shows the next concept in the table's visible order
+
+#### Scenario: New tab
+
+- **WHEN** the user Ctrl+clicks a concept
+- **THEN** its full page opens in a new browser tab
+
+### Requirement: Connections between concepts
+
+The app SHALL connect two concepts with a kind of connection that reads correctly from both sides, may have a direction and may carry its own label.
+
+#### Scenario: Both sides
+
+- **WHEN** Alert Fatigue is connected to Observability as "uses"
+- **THEN** Observability lists Alert Fatigue under "used by"
+
+#### Scenario: Same pair again
+
+- **WHEN** the same two concepts are connected again with the same kind and direction
+- **THEN** no second connection is created
+
+### Requirement: Archiving and deleting
+
+The app SHALL leave archived concepts out of tables, search, suggestions and exploration, while boards keep showing them, and SHALL delete a concept together with its board positions and connections but without its questions.
+
+#### Scenario: Undo a deletion
+
+- **WHEN** the user deletes a concept and chooses Undo
+- **THEN** the concept returns with its document, connections and board positions

@@ -41,7 +41,7 @@ export default defineConfig({
         test: {
           name: 'unit',
           environment: 'node',
-          include: ['src/**/*.test.ts'],
+          include: ['src/**/*.test.ts', 'tests/docs/*.test.ts'],
           setupFiles: ['./src/shared/testing/setup-unit.ts'],
         },
       },

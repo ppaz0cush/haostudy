@@ -1,0 +1,16 @@
+# 0003 BlockNote behind our own document format
+
+**Context.** Knowledge written over years outlives any editor. Editing should feel like Notion: blocks, slash menu, tables,
+code, images. Many documents must be readable on one page.
+
+**Decision.** Use BlockNote for editing. Store documents in our own typed block format (`domain/entities/document.ts`), which
+has the same structure, so conversion is a cast in one file. Show documents outside of the editor with a small reader of our
+own. Highlight code with Shiki, shared by both. Import and export Markdown in the domain layer.
+
+**Considered**
+
+- _Tiptap or Lexical:_ more control, but block handles, menus and tables would be ours to build and maintain.
+- _Markdown as the storage format:_ portable, but loses column widths, colors and nesting, and every edit is a conversion.
+
+**Consequences.** Replacing the editor means one adapter and one stylesheet. Unknown blocks are preserved. The typography
+exists twice, for editor and reader. The editor is 900 KB and therefore loaded on demand and ahead of time.

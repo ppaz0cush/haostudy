@@ -1,0 +1,14 @@
+# Decisions
+
+Why the project is built the way it is. Write a new record when a choice is expensive to reverse or when somebody
+would otherwise ask "why not …?". Do not rewrite old records; add a new one that replaces them. Keep it to one page:
+context, decision, consequences.
+
+| Record                                 | Topic                                              |
+| -------------------------------------- | -------------------------------------------------- |
+| [0001](0001-local-first-data-layer.md) | All metadata in memory, saving in the background   |
+| [0002](0002-frontend-stack.md)         | React, TypeScript, Vite, Tailwind, Base UI, Oxlint |
+| [0003](0003-rich-text.md)              | BlockNote behind our own document format           |
+| [0004](0004-canvas-and-graph.md)       | React Flow and our own layout                      |
+| [0005](0005-tables.md)                 | A small table model of our own                     |
+| [0006](0006-development-workflow.md)   | Specs, agent instructions, skills                  |

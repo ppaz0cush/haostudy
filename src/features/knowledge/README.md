@@ -1,0 +1,19 @@
+# knowledge
+
+Concepts: the table, the side panel, the full page, and everything for creating and connecting them.
+
+| Looking for                       | File                                                                   |
+| --------------------------------- | ---------------------------------------------------------------------- |
+| Table columns, grouping, defaults | `concept-table.tsx`                                                    |
+| Filters                           | `ConceptFilters.tsx`                                                   |
+| Changes, bulk edits, context menu | `concept-actions.ts`                                                   |
+| Side panel, full page             | `ConceptPanel.tsx`, `ConceptPage.tsx`                                  |
+| Quick creation with suggestions   | `ConceptQuickAdd.tsx` (also used by boards)                            |
+| Connections                       | `ConnectionList.tsx`, `ConnectionPicker.tsx`, `connection-actions.tsx` |
+| Wording and colors of properties  | `labels.ts`                                                            |
+
+- `ConceptQuickAdd` prevents accidental duplicates: an existing concept with the same name is preselected.
+- `openNewQuestion` lives here and not in `questions`, because concepts and boards create questions, too.
+- `ConceptTable` takes a `topicId` when it is part of a topic page.
+
+Spec: `openspec/specs/knowledge`. Tests: `tests/e2e/knowledge.spec.ts`.

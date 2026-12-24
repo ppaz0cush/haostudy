@@ -1,0 +1,53 @@
+# Exploration
+
+## Purpose
+
+Shows how a concept is connected across all boards, step by step, without showing everything at once.
+
+## Requirements
+
+### Requirement: Surroundings of a concept
+
+The app SHALL show the concepts connected to a chosen concept regardless of boards, up to four steps away.
+
+#### Scenario: Across boards
+
+- **WHEN** the user explores Rate Limiting from a Redis board
+- **THEN** connected concepts from other boards and from no board at all are shown
+
+#### Scenario: Too many
+
+- **WHEN** there are more concepts than can be read at once
+- **THEN** the closest and best connected ones are shown, and the total is stated
+
+### Requirement: Narrowing
+
+The app SHALL filter an exploration by direction and by kind of connection.
+
+#### Scenario: Incoming only
+
+- **WHEN** the user chooses "Incoming"
+- **THEN** only concepts whose connection points towards the explored one are followed
+
+### Requirement: Progressive steps
+
+The app SHALL let the user expand or hide single concepts and make another concept the center.
+
+#### Scenario: Expand
+
+- **WHEN** a concept is expanded
+- **THEN** its further connections appear, and everything that was visible keeps its place
+
+#### Scenario: Go back
+
+- **WHEN** the user has moved on to another concept and presses the browser's back button
+- **THEN** the previous exploration is shown as it was
+
+### Requirement: Leaving without traces
+
+The app SHALL not change any board while exploring, and SHALL offer the way back to the board the user came from.
+
+#### Scenario: Keep the result
+
+- **WHEN** the user saves an exploration
+- **THEN** a new board contains the visible concepts in the same arrangement
