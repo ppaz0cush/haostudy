@@ -18,7 +18,8 @@ editor or the data layer.
   tabs in one test.
 - **Components with logic of their own:** `*.test.tsx`, in jsdom. Only where a browser test would be clumsy.
 - **Demo content:** `src/mock-data/content.test.ts` checks completeness, references and copied wording.
-- **Documentation:** `tests/docs/docs.test.ts` fails when a document names a file that no longer exists.
+- **Documentation:** `tests/docs/docs.test.ts` fails when a document names a file that no longer exists, or when an AI
+  tool no longer finds `AGENTS.md` and the skills.
 - **What the user does:** `tests/e2e`, one file per spec in `openspec/specs`. This is the safety net for refactoring.
 
 Test behavior, not implementation. A new rule gets a unit test, a new user-visible behavior an end-to-end scenario,

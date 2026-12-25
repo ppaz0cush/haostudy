@@ -18,8 +18,9 @@ wrong soon.
 
 - **OpenSpec:** adopted for the format and validation of specs. Its generated agent commands are not installed. The CLI is
   run with a pinned version through `npx`, because as a dependency it brings packages with known vulnerabilities.
-- **AGENTS.md:** the canonical instructions. `CLAUDE.md` only points to it.
-- **Agent Skills:** four short ones for tasks that are easy to get wrong.
+- **AGENTS.md:** the canonical instructions. `CLAUDE.md` and `.gemini/settings.json` only point to it.
+- **Agent Skills:** four short ones for tasks that are easy to get wrong. Claude Code looks for them only in `.claude/skills`, so
+  that folder contains a link to each. Copilot CLI and Gemini CLI read `.agents/skills` themselves.
 - **Superpowers:** not installed. Its useful parts (test first, verify before claiming success) are rules in `AGENTS.md`; the rest
   duplicates OpenSpec.
 - **Context7:** optional for the agent, nothing to install here. Several libraries ship their documentation in `node_modules`,
