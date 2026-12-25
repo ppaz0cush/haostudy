@@ -54,5 +54,5 @@ texts block by block, combines a change with what somebody else has written, and
 
 Never change the user's text from here with what `get_record` returned: where `isComplete` is false, details would be gone.
 
-Spec: `openspec/specs/ai-access`. Decision: `docs/decisions/0008-ai-access.md`. Tests: `mcp/mcp.test.ts`,
+Spec: `openspec/specs/ai-access`. Decisions: `docs/decisions/0008-ai-access.md` and `0012-one-api-for-assistants.md`. Tests: `mcp/mcp.test.ts`,
 `tests/e2e/ai-access.spec.ts`.

@@ -68,12 +68,12 @@ export const topic = (id: string): RecordChange => ({
   },
 });
 
-export const board = (id: string): RecordChange => ({
+export const board = (id: string, name = id): RecordChange => ({
   table: 'boards',
   id,
   value: {
     id,
-    name: id,
+    name,
     description: '',
     topicIds: [],
     hiddenRelationshipIds: [],

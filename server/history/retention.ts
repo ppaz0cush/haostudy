@@ -9,8 +9,8 @@ const LOG_KEPT_FOR = 90 * DAY;
 const names = (tables: readonly string[]) => tables.map((name) => `'${name}'`).join(', ');
 
 /**
- * Once a day, thins out changes that are older than that. What stays: the trash, edits that were overruled, and how
- * concepts and questions were before the last change of each month.
+ * Once a day, thins out changes that are older than that. What stays: the trash, edits that were overruled, how
+ * concepts and questions were before the last change of each month, and how anything was before a program changed it.
  */
 export function tidyUp(
   db: D1Database,
@@ -35,7 +35,7 @@ export function tidyUp(
          AND c.revision <= (SELECT log_revision FROM workspaces WHERE id = ?1)
          AND (c.before IS NULL
            OR c.table_name NOT IN (${names(COLLECTION_NAMES)})
-           OR (c.kind = 'update' AND c.step_id IS NULL AND (
+           OR (c.kind = 'update' AND c.step_id IS NULL AND c.actor NOT LIKE 'key: %' AND (
              c.table_name NOT IN ('concepts', 'questions')
              OR EXISTS (SELECT 1 FROM changes later
                WHERE later.workspace_id = c.workspace_id AND later.table_name = c.table_name AND later.record_id = c.record_id

@@ -37,12 +37,12 @@ When the user has accepted:
 
 What was built: [tasks](../openspec/changes/add-backend/tasks.md). Why it is built this way: [decision 0010](decisions/0010-server.md) and the
 README of `src/data`. Four independent audits and two security reviews have looked at it. Their findings are fixed or in the
-[backlog](BACKLOG.md), except for those in the first point below.
+[backlog](BACKLOG.md), except for those in the first point below. What goes wrong on the server is in `errors.log` in the folder with the data.
 
 ## Known limitations
 
-- Six findings of the security review are open, one of them high: [SECURITY-REVIEW.md](../SECURITY-REVIEW.md). Until then, check or restore only backups
-  that you have made yourself. The user has decided on 2026-12-25 to have them written down first, not fixed.
+- Four findings of the security review are open: [SECURITY-REVIEW.md](../SECURITY-REVIEW.md). The user has decided that security has no priority. Check
+  or restore only backups that you have made yourself.
 - Search in the app covers titles and descriptions, not the text of documents and drawings. The API for programs has a full-text search.
 - The layout is made for a desktop window. It adapts down to about 1,000 pixels; phones are not supported.
 - AI assistants that use MCP only reach the app while it is open in a tab, and cannot change data. With a key, the API can do both.

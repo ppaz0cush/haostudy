@@ -232,6 +232,8 @@ export const workspaceRoutes = createRouter()
       path: '/workspaces/{id}/changes',
       tags,
       summary: 'Stores changes, all or none of them, if nothing else was stored since `since`',
+      // It can also delete files, which neither the trash nor the history has. Programs have routes of their own.
+      middleware: requireBrowser,
       request: { params: z.object({ id }), body: body(saveRequestSchema) },
       responses: answers(
         positionSchema,
