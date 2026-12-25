@@ -89,8 +89,12 @@ const writeInline = (content: readonly DocInline[]): string =>
 function writeText({ text, styles }: DocText): string {
   if (!text) return '';
   if (styles.code) return `\`${text}\``;
-  const [, before = '', core = '', after = ''] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text) ?? [];
+  const core = text.trim();
   if (!core) return text;
+  // Spaces stay outside of the marks: Markdown ignores marks that have a space inside.
+  const start = text.indexOf(core);
+  const before = text.slice(0, start);
+  const after = text.slice(start + core.length);
   let result = core.replace(/([\\`*_[\]])/g, '\\$1');
   if (styles.strike) result = `~~${result}~~`;
   if (styles.italic) result = `*${result}*`;

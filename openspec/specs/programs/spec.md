@@ -28,7 +28,7 @@ The server SHALL let a program with a key read, search, create, change, connect,
 #### Scenario: Visible in the app
 
 - **WHEN** a program changes something while the app is open
-- **THEN** the app shows it within seconds, and the history names the key as the author
+- **THEN** the app shows it within half a minute, or at once when the user comes back to it, and the history names the key as the author
 
 ### Requirement: Understandable without anything else
 

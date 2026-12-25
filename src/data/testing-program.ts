@@ -12,7 +12,10 @@ export function programActions(
   ask: Ask,
   { collections: { concepts }, documents }: WorkspaceSnapshot,
 ): [string, (run: number) => Promise<unknown>][] {
-  const long = documents.toSorted((a, b) => b.blocks.length - a.blocks.length)[0]!;
+  // Not the text of 100 pages: converting it takes longer than a request may, and docs/api.md says so.
+  const long = documents
+    .filter(({ id }) => id !== 'doc_stress')
+    .toSorted((a, b) => b.blocks.length - a.blocks.length)[0]!;
   const [first, second] = concepts as [Concept, Concept];
   const add = (run: number) =>
     ask<{ id: string }>('POST', '/concepts', {

@@ -63,7 +63,9 @@ A text is addressed by the id of its concept or question.
 - **Repeating is safe** with a header such as `Idempotency-Key: write-behind-1`. The second request gets the answer of the first
   one, for a day.
 - **Errors** say what to do differently. A request that was refused has changed nothing.
-- An open app shows changes within seconds. It does not have to be open.
+- **Very long texts** (more than about 300 paragraphs, or 20 pages) can take more time than Cloudflare's free plan allows for a request. Read
+  them with `format=text` or `format=blocks`, which reach three times as far. A change that was stopped has changed nothing.
+- An open app shows changes within half a minute, and at once when the user comes back to it. It does not have to be open.
 
 ## Taking back
 
