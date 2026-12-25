@@ -1,19 +1,33 @@
 import { BlockNoteSchema, createCodeBlockSpec, type PartialBlock } from '@blocknote/core';
 import type { DocBlock } from '@/domain';
 import { createDrawingBlock } from './DrawingBlock';
-import { CODE_LANGUAGES } from './highlight';
+import { CODE_LANGUAGES, resolveLanguage } from './highlight';
+
+const code = createCodeBlockSpec({
+  defaultLanguage: 'text',
+  supportedLanguages: Object.fromEntries(
+    Object.entries<{ name: string; aliases?: readonly string[] }>(CODE_LANGUAGES).map(
+      ([key, { name, aliases = [] }]) => [key, { name, aliases: [...aliases] }],
+    ),
+  ),
+});
+const { implementation } = code;
 
 /** The kinds of blocks that can be written. The reader must be able to show all of them. */
 export const schema = BlockNoteSchema.create().extend({
   blockSpecs: {
-    codeBlock: createCodeBlockSpec({
-      defaultLanguage: 'text',
-      supportedLanguages: Object.fromEntries(
-        Object.entries<{ name: string; aliases?: readonly string[] }>(CODE_LANGUAGES).map(
-          ([key, { name, aliases = [] }]) => [key, { name, aliases: [...aliases] }],
-        ),
-      ),
-    }),
+    codeBlock: {
+      ...code,
+      implementation: {
+        ...implementation,
+        meta: {
+          ...implementation.meta,
+          // One language that the highlighter does not know would take the colors from all code of the document.
+          highlight: ({ props }: { props: { language?: unknown } }) =>
+            resolveLanguage(String(props.language)),
+        },
+      },
+    },
     drawing: createDrawingBlock(),
   },
 });

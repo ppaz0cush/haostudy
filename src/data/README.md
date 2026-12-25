@@ -18,7 +18,9 @@ from `index.ts` only.
 | `server/`                                                | The gateway for our server: requests, reading, importing                         |
 | `server/copy.ts`                                         | What this browser remembers of the metadata, so that a start only asks for news  |
 | `account.ts`                                             | Password, sign-in, keys, and what happens when the session ends                  |
+| `settings.ts`, `last-backup.ts`                          | What the user has chosen, the same on all computers. Its rule is at the top      |
 | `backup.ts`, `zip.ts`, `rescue.ts`                       | Backup files, also when the app is broken                                        |
+| `content-summary.ts`, `storage-use.ts`                   | What is in some data, for comparing it, and how much space is used               |
 | `fit-snapshot.ts`                                        | Makes data from elsewhere follow the rules of the database before it is imported |
 | `legacy/`                                                | Reads what versions until December 2026 kept in the browser. It never changes it |
 | `history.ts`                                             | Earlier versions of a text or drawing, earlier values, and putting them back     |
@@ -72,6 +74,8 @@ from `index.ts` only.
 - A workspace has an id. After it was replaced, tabs that still show the old one cannot write into the new one; what they had not saved
   is added to the data that was put aside (`saveLate`). Two states of a workspace must never share an id.
 - An import fills a new workspace, reads everything back, compares it, and only then switches (`server/import.ts`).
+- The server remembers where the data came from (`source`). It names the data and not the way it arrived, so `findEarlierImport` recognizes
+  the same data the second time. Give every new kind of import a `source` like that.
 
 **Starting**
 
@@ -92,8 +96,8 @@ Changing a stored type needs a migration. Follow `.agents/skills/change-data-mod
 
 `tabs.test.ts` (tabs, computers, crashes, lost answers), `workspace.test.ts` (start, import, replacing), `backup.test.ts`,
 `drawings.test.ts`, `documents.test.ts`, `earlier-versions.test.ts` (data of every version so far), `legacy/browser-data.test.ts`,
-`transactions.test.ts` and `revert.test.ts` (undo), `persistence/queue.test.ts`, `merge.test.ts`, `zip.test.ts`,
-`server/copy.test.ts`, `server/import.test.ts`.
+`transactions.test.ts` and `revert.test.ts` (undo), `settings.test.ts`, `persistence/queue.test.ts`, `merge.test.ts`,
+`zip.test.ts`, `server/copy.test.ts`, `server/import.test.ts`.
 
 They run against the real server (`testing-server.ts`) with several tabs in one process (`testing-tabs.ts`), whose connection can be
 cut, delayed, or lose its answers. A change here needs a test that fails without it. Messages between tabs take as long as the computer

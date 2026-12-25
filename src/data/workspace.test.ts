@@ -162,6 +162,23 @@ describe('replaced data', () => {
     expect(kept(await openApp())).toEqual([]);
   });
 
+  it('is recognized when the same is imported a second time', async () => {
+    const first = await openApp();
+    expect(first.findEarlierImport('backup:1')).toBeNull();
+    await first.replaceWorkspace(first.emptySnapshot(), { source: 'backup:1' });
+
+    const second = await openApp();
+    const at = expect.stringMatching(/^\d{4}-/) as string;
+    expect(second.findEarlierImport('backup:1')).toEqual({ isCurrent: true, at });
+    expect(second.findEarlierImport('backup:2')).toBeNull();
+    await second.replaceWorkspace(second.emptySnapshot());
+
+    const third = await openApp();
+    expect(third.findEarlierImport('backup:1')).toEqual({ isCurrent: false, at });
+    await third.deleteKeptWorkspace(kept(third)[0]!.id);
+    expect(third.findEarlierImport('backup:1')).toBeNull();
+  });
+
   it('is complete, with its files', async () => {
     const app = await openApp();
     const url = app.addAttachment(new File(['png'], 'diagram.png', { type: 'image/png' }));

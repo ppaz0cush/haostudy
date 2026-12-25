@@ -7,11 +7,10 @@ import {
   type OwnerlessContent,
   type TrashEntry,
 } from '@/data';
-import { plural } from '@/shared/lib/format';
+import { plural, reasonOf } from '@/shared/lib/format';
 import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { describeProblems, entryTitle } from './describe-entry';
-import { reasonOf } from './use-loaded';
 
 const FOR_GOOD = 'This cannot be undone.';
 const DELETE = 'Delete for good';

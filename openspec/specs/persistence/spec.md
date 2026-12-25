@@ -123,6 +123,12 @@ The app SHALL export the complete workspace into one file that can also be opene
 - **WHEN** the browser cannot read a stored image any more
 - **THEN** the backup contains everything else, and the user is told what is missing
 
+#### Scenario: Settings
+
+- **WHEN** a backup is restored that contains settings
+- **THEN** they apply again, on all computers
+- **AND** the settings stay as they are when it is of an earlier version, which contains none
+
 #### Scenario: Wrong file
 
 - **WHEN** the chosen file is not a valid backup
@@ -139,7 +145,28 @@ The app SHALL mention in the sidebar when changes that are older than a week are
 
 ### Requirement: Replacing all data is reversible
 
-The app SHALL ask before replacing the workspace with a backup, the demo content or an empty one, and SHALL keep the earlier data until the user deletes it.
+The app SHALL ask before replacing the workspace with a backup, the data of an earlier version, the demo content or an empty one, and SHALL keep the earlier data until the user deletes it. Before a backup or the data of an earlier version replaces anything, it SHALL show what is in it and when it was changed last, next to the current data, and everything that would be corrected or left out.
+
+#### Scenario: Looking first
+
+- **WHEN** the user chooses a backup, or the data of an earlier version
+- **THEN** the app compares it with the current data, and says when the current data was changed later
+- **AND** nothing has changed until the user confirms
+
+#### Scenario: The same data a second time
+
+- **WHEN** the chosen backup or data has been imported before, and the user is working with it or it is under "Earlier data"
+- **THEN** the app warns that later changes are not in it, or that the copy can be brought back, and importing it takes a deliberate choice
+
+#### Scenario: While it is replaced
+
+- **WHEN** the workspace is being replaced
+- **THEN** a dialog that cannot be closed shows the progress, and nothing can be changed meanwhile
+
+#### Scenario: Replacing fails
+
+- **WHEN** replacing the workspace fails
+- **THEN** the user is told why and that the current data is unchanged, and can go on working with it
 
 #### Scenario: Bring back
 
@@ -179,6 +206,21 @@ The app SHALL offer to copy what versions until December 2026 have stored in the
 
 - **WHEN** a single record on the server differs from the original
 - **THEN** the copy is not used, and nothing has changed
+
+#### Scenario: Later, in Settings
+
+- **WHEN** the browser has data of an earlier version, and the server has data already
+- **THEN** Settings offers to import it, to download it exactly as it is, and to download the earlier states in it, but not to delete it
+- **AND** Settings does not mention it when there is none
+
+### Requirement: Space that is left
+
+The app SHALL show how much space the database and the files use, compared with what is free of charge.
+
+#### Scenario: Almost full
+
+- **WHEN** four fifths of the space for texts or for files are used
+- **THEN** Settings says what happens when it is full: nothing new can be saved, or files cost money
 
 ### Requirement: Data is within reach when something is broken
 

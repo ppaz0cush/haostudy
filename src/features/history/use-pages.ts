@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { reasonOf } from './use-loaded';
+import { reasonOf } from '@/shared/lib/format';
 
 interface Pages<P> {
   pages: P[];

@@ -2,7 +2,7 @@ import { NODE_SHAPES, type NodeShape } from '@/domain';
 import { capitalize, plural } from '@/shared/lib/format';
 import { setPreferences, usePreferences, type Preferences } from '@/shared/preferences';
 import { Segmented, Stepper, Switch } from '@/shared/ui/controls';
-import { SettingGroup, SettingRow } from './SettingRow';
+import { SettingGroup, SettingRow } from '@/shared/ui/SettingRow';
 
 /** Keys whose value is one of a few words. */
 type ChoiceKey = {
@@ -67,7 +67,10 @@ export function AppearanceSettings() {
   const { newNodeShape, explorationDepth } = usePreferences();
   return (
     <>
-      <SettingGroup title="Interface">
+      <SettingGroup
+        title="Interface"
+        description="Everything on this page is the same on all your computers."
+      >
         <ChoiceRow
           name="theme"
           label="Theme"
@@ -136,7 +139,9 @@ export function AppearanceSettings() {
             min={1}
             max={3}
             format={(steps) => plural(steps, 'step')}
-            onValueChange={(next) => setPreferences({ explorationDepth: next })}
+            onValueChange={(next) =>
+              setPreferences({ explorationDepth: next as Preferences['explorationDepth'] })
+            }
           />
         </SettingRow>
       </SettingGroup>

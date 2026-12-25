@@ -15,7 +15,7 @@ import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
 import { Dot } from '@/shared/ui/Tag';
 import { moveBy } from './move-by';
-import { SettingGroup } from './SettingRow';
+import { SettingGroup } from '@/shared/ui/SettingRow';
 
 const move = (ids: readonly Id[], id: Id, by: number) =>
   transact({ label: 'Reorder topics' }, (tx) => reorder(tx, 'topics', moveBy(ids, id, by)));

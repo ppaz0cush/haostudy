@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   Delta,
   Position,
@@ -323,7 +323,8 @@ describe('workspaces', () => {
     const current = await describeCurrentWorkspace(db);
     expect(current).toMatchObject({
       id: imported,
-      kept: [{ id: workspaceId, counts: { concepts: 1, questions: 0, boards: 0 } }],
+      source: 'browser:1',
+      kept: [{ id: workspaceId, source: null, counts: { concepts: 1, questions: 0, boards: 0 } }],
     });
     const [record] = await readRecords(db, imported, 'topics', ['top_1']);
     expect(JSON.parse(record!.record)).toMatchObject({ fundamentalConceptIds: ['cpt_1'] });
@@ -356,4 +357,16 @@ describe('workspaces', () => {
     expect(await findWorkspace(db, abandoned)).toBeNull();
     expect(await findWorkspace(db, recent)).not.toBeNull();
   });
+});
+
+it('earlier data stays in the order in which it was replaced, also when the clock is set back', async () => {
+  const [second, third] = [await createWorkspace(db, null), await createWorkspace(db, null)];
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime('2026-12-25T12:00:10.000Z');
+  await activateWorkspace(db, second);
+  vi.setSystemTime('2026-12-25T12:00:00.000Z');
+  await activateWorkspace(db, third);
+  vi.useRealTimers();
+  const current = await describeCurrentWorkspace(db);
+  expect(current?.kept.map(({ id }) => id)).toEqual([second, workspaceId]);
 });

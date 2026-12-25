@@ -1,7 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-
-export const reasonOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+import { reasonOf } from '@/shared/lib/format';
 
 /**
  * Reads something from the server, and again whenever `trigger` changes. Meanwhile, and when that fails, it keeps what

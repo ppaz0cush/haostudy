@@ -4,11 +4,12 @@ import {
   createServerGateway,
   readAccount,
   SignedOutError,
+  startSettings,
   startWorkspace,
   useAccess,
+  watchForChanges,
   withSimulation,
 } from '@/data';
-import { watchForChanges } from '@/features/settings';
 
 /** What to show first. */
 export type StartState =
@@ -39,6 +40,7 @@ export async function startApp(): Promise<StartState> {
     }
   }
   watchForChanges();
+  startSettings();
   // Parts of the app are loaded when they are needed. After an update, the old ones are gone from the server.
   window.addEventListener('vite:preloadError', () =>
     useAccess.setState({ problem: 'outdated', isAsking: true }),

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
 import type { Download, Page } from '@playwright/test';
 import { expect, node, openBoard, reload, test, waitUntilSaved } from './fixtures';
-import { changeRows, loadAgain, saveElsewhere } from './stored';
+import { changeRows, loadAgain, readStored, saveElsewhere } from './stored';
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Concept' });
 const editor = (page: Page) => panel(page).locator('.bn-editor');
@@ -51,6 +51,26 @@ test.describe('saving', () => {
     await appendToDocument(page, 'rate-limiting', 'Typed in the last moment.');
     await page.reload();
     await expect(editor(page)).toContainText('Typed in the last moment.');
+  });
+
+  test('what is typed without any pause is stored in between, and at once with Ctrl+S', async ({
+    page,
+    server,
+  }) => {
+    const storedText = async () =>
+      String((await readStored(server, 'documents', 'doc_rate-limiting')).plainText);
+    await page.goto('/knowledge?peek=concept:cpt_rate-limiting');
+    await editor(page).click();
+    await page.keyboard.press('Control+End');
+    const phase = page.locator('[data-phase]');
+    await page.keyboard.type('W');
+    await expect(phase).not.toHaveAttribute('data-phase', 'saved');
+    const typing = page.keyboard.type('riting without a pause. '.repeat(10), { delay: 40 });
+    await expect.poll(storedText, { timeout: 9000 }).toContain('Writing without');
+    await typing;
+    await page.keyboard.type('The end.');
+    await waitUntilSaved(page);
+    expect(await storedText()).toContain('The end.');
   });
 
   test('failed saves are reported, survive a reload and are saved later', async ({ page }) => {
@@ -180,7 +200,7 @@ test.describe('the copy in this browser', () => {
     });
     await page.goto('/concepts/cpt_redis');
     await expect(page.getByText('Redis, renamed elsewhere').first()).toBeVisible();
-    expect(new Set(loaded)).toEqual(new Set(['workspace', 'changes', 'doc_redis']));
+    expect(new Set(loaded)).toEqual(new Set(['workspace', 'changes', 'settings', 'doc_redis']));
   });
 
   test.describe('after the session has ended', () => {

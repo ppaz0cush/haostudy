@@ -50,7 +50,10 @@ export async function createSession(
   return { session, token };
 }
 
-/** The session with this token, if it is still valid. Notes that it was used, but not every time. */
+/**
+ * The session with this token, if it is still valid. Notes that it was used, but not every time, because that costs a
+ * write. The first use counts, so that the list of keys shows which ones nobody has used yet.
+ */
 export async function findSession(db: D1Database, token: string): Promise<Session | null> {
   const session = await db
     .prepare(`SELECT ${COLUMNS} FROM sessions WHERE token_hash = ?1`)
@@ -58,7 +61,8 @@ export async function findSession(db: D1Database, token: string): Promise<Sessio
     .first<Session>();
   const now = Date.now();
   if (!session || (session.expiresAt && Date.parse(session.expiresAt) <= now)) return null;
-  const isDue = now - Date.parse(session.lastUsedAt) > (session.kind === 'key' ? HOUR : DAY);
+  const isDue =
+    session.lastUsedAt === session.createdAt || now - Date.parse(session.lastUsedAt) > HOUR;
   if (!isDue) return session;
   const latest = Date.parse(session.createdAt) + LONGEST;
   const expiresAt = session.expiresAt && new Date(Math.min(now + IDLE, latest)).toISOString();

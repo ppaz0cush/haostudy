@@ -19,6 +19,7 @@ export {
   type Backup,
   type RestoredBackup,
 } from './backup';
+export { summarize, summarizeCurrent, type ContentSummary } from './content-summary';
 export {
   createDocument,
   getCachedDocument,
@@ -42,6 +43,7 @@ export {
 } from './drawings';
 export { fitSnapshot } from './fit-snapshot';
 export * from './legacy';
+export { isBackupDue, useLastBackup, watchForChanges } from './last-backup';
 export { isSame } from './merge';
 export { useEntities, type EntityState } from './entity-store';
 export type { EarlierRecord } from './gateway/history';
@@ -61,10 +63,12 @@ export * from './indexes';
 export {
   currentSchemaVersion,
   migrateRecord,
+  type AccessEntry,
   type ContentTable,
   type ContentVersion,
   type KeptWorkspace,
   type OwnerlessContent,
+  type Settings,
   type TrashEntry,
 } from '@/contract';
 export { adoptOwnerless, readOwnerless } from './ownerless';
@@ -73,6 +77,8 @@ export { findAttachment, readAllContent, readAttachment, readContent } from './r
 export { rescueData } from './rescue';
 export { browserCopy } from './server/copy';
 export { createServerGateway } from './server/gateway';
+export { startSettings } from './settings';
+export { readStorageUse, type StorageUse } from './storage-use';
 export { emptySnapshot } from './snapshot';
 export {
   APP_SCOPE,
@@ -91,7 +97,9 @@ export {
   bringBackWorkspace,
   createWorkspace,
   deleteKeptWorkspace,
+  findEarlierImport,
   replaceWorkspace,
   startWorkspace,
   useKeptWorkspaces,
+  type EarlierImport,
 } from './workspace';

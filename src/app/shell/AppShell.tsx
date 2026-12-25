@@ -7,6 +7,7 @@ import { DrawingHost, useOpenDrawing } from '@/features/drawings';
 import { HistoryHost } from '@/features/history';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
 import { routes, usePeek } from '@/navigation';
+import { handOverInput } from '@/shared/lib/waiting-input';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { OverlayHost } from '@/shared/ui/OverlayHost';
 import { toastUndo } from '@/shared/ui/toast';
@@ -64,7 +65,11 @@ function useGlobalShortcuts(): void {
     inInputs: true,
   });
   useShortcut(SHORTCUTS.toggleSidebar.keys, toggleSidebar, { ...fallback, inInputs: true });
-  useShortcut(SHORTCUTS.save.keys, () => void persistence.flush(), { ...fallback, inInputs: true });
+  const saveNow = () => {
+    handOverInput();
+    void persistence.flush();
+  };
+  useShortcut(SHORTCUTS.save.keys, saveNow, { ...fallback, inInputs: true });
   useShortcut(SHORTCUTS.help.keys, () => useDialogs.setState({ open: 'shortcuts' }), fallback);
   useShortcut(SHORTCUTS.undo.keys, () => toastUndo('undone', undo()), fallback);
   useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => toastUndo('redone', redo()), fallback);

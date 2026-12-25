@@ -3,6 +3,8 @@ import { ApiError } from '../http/errors';
 
 /** Cloudflare accepts requests of up to 100 MB on the free plan. */
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
+/** Cloudflare charges for what is beyond 10 GB. Several files can arrive at once, so it stops a little earlier. */
+export const MAX_TOTAL_BYTES = 9_500_000_000;
 
 const keyOf = (sha256: string) => `files/${sha256}`;
 
@@ -21,6 +23,15 @@ export async function storeFile(
     throw new ApiError('too_large', 'A file can have 50 MB at most');
   }
   if (await isStored(DB, sha256)) return;
+  const total = await DB.prepare('SELECT coalesce(sum(size), 0) AS total FROM files').first<number>(
+    'total',
+  );
+  if (total! + size > MAX_TOTAL_BYTES) {
+    throw new ApiError(
+      'too_large',
+      'There is no space for more files. All files together can have 9.5 GB, because more would cost money',
+    );
+  }
   try {
     await FILES.put(keyOf(sha256), request.body ?? '', { sha256 });
   } catch (error) {

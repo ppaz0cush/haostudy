@@ -1,9 +1,16 @@
 import { generateMockWorkspace } from '@/mock-data/generate';
+import { generateStressWorkspace } from '@/mock-data/testing-stress';
 import { createConnection } from './server/connection';
 import { createServerGateway } from './server/gateway';
 
-/** Fills a server with the demo content, for tests in a browser (`tests/e2e/server.ts`). Returns its id. */
-export const fillWithDemo = (origin: string, key: string): Promise<string> =>
+/** The demo content, or what many years of use could lead to. */
+export type Dataset = 'demo' | 'stress';
+
+export const generate = (dataset: Dataset) =>
+  dataset === 'stress' ? generateStressWorkspace() : generateMockWorkspace();
+
+/** Fills a server, for tests in a browser (`tests/e2e/server.ts`). Returns the id of the workspace. */
+export const fillServer = (origin: string, key: string, dataset: Dataset): Promise<string> =>
   createServerGateway(
     createConnection({ origin, headers: { Authorization: `Bearer ${key}` } }),
-  ).replaceAll(generateMockWorkspace());
+  ).replaceAll(generate(dataset));

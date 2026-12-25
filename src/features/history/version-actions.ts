@@ -1,8 +1,8 @@
 import { restoreDrawingVersion, restoreText, type TextOwner } from '@/data';
 import type { Id } from '@/domain';
+import { reasonOf } from '@/shared/lib/format';
 import { toast } from '@/shared/ui/toast';
 import { closeHistory } from './history-session';
-import { reasonOf } from './use-loaded';
 
 async function restore(
   what: 'text' | 'drawing',
