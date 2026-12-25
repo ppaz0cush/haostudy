@@ -6,6 +6,10 @@ Git has the history. A test limits its length._
 **Phase:** the backend is complete on the branch `feat/backend`, and waits for the user's acceptance. The user still works with the version
 before, which keeps everything in the browser (branch `main`, port 5180).
 
+**What the user wants** (2026-12-26): HaoStudy instead of Notion, on the way to a job at a large technology company. Alone, on his own
+computer, not published anywhere, so security has no priority. It has to stay easy to change every week for five years, by agents who do not know
+each other. His data comes before everything.
+
 ## What there is
 
 Everything in `openspec/specs` works on a local server: knowledge, documents, drawings, boards, questions, practice, exploration,
@@ -15,6 +19,10 @@ data in `~/.haostudy`, and tools look into it, back it up and bring it back ([ma
 scenarios after every push.
 
 ## Now
+
+**In progress on 2026-12-26:** a review of the whole project in five areas, on the branches `ppaz0cush/review-app`, `-server`, `-tools`, `-versions` and
+`-tests`, each in a worktree of its own (`git worktree list`). They are merged into `feat/backend` one by one. New features for the user's preparation
+follow. If this was interrupted: merge what is complete, and give up the rest.
 
 **Next: the user tries it.** An instance with demo content is at http://localhost:5200, with its data in `~/haostudy-acceptance`. If it does not
 run any more, start it in the folder of `feat/backend`: `npm start -- --data ~/haostudy-acceptance --port 5200`. Fix what the user finds first.
