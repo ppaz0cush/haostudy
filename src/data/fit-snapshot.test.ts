@@ -1,9 +1,48 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { FALLBACK_RELATIONSHIP_TYPE_ID } from '@/domain';
+import { DRAWING_BLOCK, FALLBACK_RELATIONSHIP_TYPE_ID, type Drawing } from '@/domain';
 import { generateMockWorkspace } from '@/mock-data/generate';
 import { fitSnapshot } from './fit-snapshot';
 
 afterEach(() => vi.useRealTimers());
+
+it('one text or drawing that is too large does not keep the others from being imported', () => {
+  const complete = generateMockWorkspace(Date.parse('2026-12-01T12:00:00.000Z'));
+  const { concepts } = complete.collections;
+  const [redis, kafka] = concepts.filter(({ documentId }) => documentId !== null);
+  const long = 'ü'.repeat(1_000_000);
+  const { createdAt, updatedAt } = redis!;
+  const draw = (id: string, plainText: string): Drawing => ({
+    id,
+    content: { format: 'excalidraw', formatVersion: 2, scene: null, files: {}, plainText },
+    preview: null,
+    conflicts: [],
+    createdAt,
+    updatedAt,
+  });
+  const show = (drawingId: string) => ({
+    id: `block-${drawingId}`,
+    type: DRAWING_BLOCK,
+    props: { drawingId },
+    children: [],
+  });
+  const documents = complete.documents.map((document) => {
+    if (document.id === redis!.documentId) {
+      return { ...document, blocks: [...document.blocks, show('drw_large'), show('drw_small')] };
+    }
+    return document.id === kafka!.documentId ? { ...document, plainText: long } : document;
+  });
+  const drawings = [draw('drw_large', long), draw('drw_small', 'Fine')];
+
+  const { snapshot, repairs } = fitSnapshot({ ...complete, documents, drawings });
+  expect(repairs).toEqual([
+    `A drawing of “${redis!.title}” has 4.0 MB, more than the 1.9 MB that can be stored, and was left out`,
+    `The text of “${kafka!.title}” has 2.0 MB, more than the 1.9 MB that can be stored, and was left out`,
+  ]);
+  expect(snapshot.drawings.map(({ id }) => id)).toEqual(['drw_small']);
+  expect(snapshot.documents).toHaveLength(documents.length - 1);
+  expect(snapshot.collections.concepts).toHaveLength(concepts.length);
+  expect(snapshot.collections.concepts.find(({ id }) => id === kafka!.id)?.documentId).toBeNull();
+});
 
 it('the same data becomes the same on another day, so that its import can go on', () => {
   const { collections, ...others } = generateMockWorkspace(Date.parse('2026-12-01T12:00:00.000Z'));

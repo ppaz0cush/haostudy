@@ -220,7 +220,7 @@ The app SHALL offer to copy what versions until December 2026 have stored in the
 
 #### Scenario: Something does not fit
 
-- **WHEN** a record is damaged or refers to something that does not exist
+- **WHEN** a record is damaged, larger than the database can store, or refers to something that does not exist
 - **THEN** everything else is copied, and the user is told what was corrected or left out
 
 #### Scenario: The copy is not complete

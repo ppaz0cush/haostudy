@@ -8,7 +8,16 @@ import {
   type TrashPage,
 } from '@/contract';
 import { createClient, createKey, signedInClient } from '../testing/client';
-import { concept, drawing, question, removal, startSaving, text } from '../testing/records';
+import {
+  board,
+  concept,
+  drawing,
+  kind as kindOfConnection,
+  question,
+  removal,
+  startSaving,
+  text,
+} from '../testing/records';
 import { requireWorkspace } from '../workspaces/workspaces';
 import { readHistory, readVersion, readVersions } from './records';
 import { tidyUp } from './retention';
@@ -162,6 +171,25 @@ describe('after a long time', () => {
       'B',
       'cpt_1',
     ]);
+  });
+
+  it('keeps everything in the trash, whatever it is', async () => {
+    await user.save([
+      concept('cpt_1'),
+      question('qst_1'),
+      board('brd_1'),
+      kindOfConnection('rlt_1'),
+    ]);
+    const deleted = [
+      ['questions', 'qst_1'],
+      ['boards', 'brd_1'],
+      ['concepts', 'cpt_1'],
+      ['relationshipTypes', 'rlt_1'],
+    ] as const;
+    await user.save(deleted.map(([table, id]) => removal(table, id, 'step-1')));
+    await age(1000);
+    await tidy();
+    expect((await kinds()).toSorted()).toEqual(deleted.map(([, id]) => `${id} delete`).toSorted());
   });
 
   it('forgets what programs were told, which can contain text that was deleted for good', async () => {

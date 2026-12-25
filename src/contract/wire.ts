@@ -18,3 +18,9 @@ export interface WireRecords extends Omit<StoredRecords, 'documents' | 'drawings
 }
 
 export type WireRecord = WireRecords[TableName];
+
+/**
+ * The most that a record can have, as JSON in UTF-8. The database takes 2 MB at once, and this leaves room for a record
+ * that is a little larger than it seems.
+ */
+export const MAX_RECORD_BYTES = 1_900_000;

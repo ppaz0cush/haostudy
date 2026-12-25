@@ -169,7 +169,13 @@ export function createServerGateway(
 
     replaceAll: (snapshot, options) => importSnapshot(connection, snapshot, options),
     async bringBack(keptId) {
-      await connection.send('POST', pathOf(keptId, 'activate'), { counts: {} });
+      try {
+        await connection.send('POST', pathOf(keptId, 'activate'), { counts: {} });
+      } catch (error) {
+        // It is no failure when only the answer got lost.
+        const current = await readInfo().catch(() => null);
+        if (current?.id !== keptId) throw error;
+      }
     },
     async deleteKept(keptId) {
       await connection.send('DELETE', pathOf(keptId));

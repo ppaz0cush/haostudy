@@ -129,17 +129,24 @@ export async function activateWorkspace(
       `The data is not complete: ${wrong.map((table) => `${found[table]} of ${counts[table]} ${table}`).join(', ')}`,
     );
   }
-  await db.batch([
-    // Always later than before, because the clock of a computer may be set back.
-    db
-      .prepare(
-        `UPDATE workspaces SET status = 'kept', kept_at = max(?1, coalesce(
-           (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', max(kept_at), '+0.001 seconds') FROM workspaces), ''))
-         WHERE status = 'current'`,
-      )
-      .bind(nowIso()),
-    db.prepare("UPDATE workspaces SET status = 'current', kept_at = NULL WHERE id = ?1").bind(id),
-  ]);
+  try {
+    await db.batch([
+      // Always later than before, because the clock of a computer may be set back. It may have been deleted a moment ago, and
+      // then this has to fail: no data would be the current one.
+      db
+        .prepare(
+          `UPDATE workspaces SET status = iif(EXISTS (SELECT 1 FROM workspaces WHERE id = ?2), 'kept', NULL),
+             kept_at = max(?1, coalesce(
+               (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', max(kept_at), '+0.001 seconds') FROM workspaces), ''))
+           WHERE status = 'current'`,
+        )
+        .bind(nowIso(), id),
+      db.prepare("UPDATE workspaces SET status = 'current', kept_at = NULL WHERE id = ?1").bind(id),
+    ]);
+  } catch (error) {
+    if (!isRefusedByGuard(error)) throw error;
+    throw new ApiError('not_found', 'This data does not exist any more');
+  }
 }
 
 async function countRecords(

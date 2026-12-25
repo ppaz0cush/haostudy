@@ -150,6 +150,26 @@ describe('replaced data', () => {
     expect(titles(await openApp())).toEqual(['The wrong file']);
   });
 
+  it('has come back even if only the answer of the server got lost', async () => {
+    const first = await openApp();
+    first.addConcept('Years of knowledge');
+    await first.replaceWorkspace(first.emptySnapshot());
+    const second = await openApp();
+    const { createConnection, createServerGateway } = await openTab();
+    const gateway = createServerGateway(
+      connect((options) => {
+        const connection = createConnection(options);
+        const send: typeof connection.send = async (...request) => {
+          await connection.send(...request);
+          throw new Error('The server is not reachable');
+        };
+        return { ...connection, send };
+      }),
+    );
+    await gateway.bringBack(kept(second)[0]!.id);
+    expect(titles(await openApp())).toEqual(['Years of knowledge']);
+  });
+
   it('is only deleted on request', async () => {
     const app = await openApp();
     app.addConcept('Not needed');

@@ -393,6 +393,22 @@ describe('workspaces', () => {
     expect(await createWorkspace(db, 'backup:1', content)).not.toBe(imported);
   });
 
+  it('leave some data current when earlier data is brought back and deleted at the same moment', async () => {
+    const [one, two] = [await createWorkspace(db, null), await createWorkspace(db, null)];
+    await activateWorkspace(db, one);
+    await activateWorkspace(db, two);
+    const prepare: typeof db.prepare = (sql) => env.DB.prepare(sql);
+    const batch: typeof db.batch = async (statements) => {
+      // The last moment: everything was checked, and nothing is written yet.
+      if (statements.length === 2) await deleteWorkspace(env.DB, one);
+      return env.DB.batch(statements);
+    };
+    await expect(
+      activateWorkspace({ prepare, batch } as unknown as D1Database, one),
+    ).rejects.toMatchObject({ code: 'not_found' });
+    expect((await describeCurrentWorkspace(db))?.id).toBe(two);
+  });
+
   it('take nothing more from an import when another tab has finished it at that moment', async () => {
     const imported = await createWorkspace(db, null);
     const batch: typeof db.batch = async (statements) => {

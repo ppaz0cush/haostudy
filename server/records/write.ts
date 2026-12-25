@@ -1,10 +1,16 @@
-import { isContentTable, PARENTS_FIRST, type TableName, type WireRecord } from '@/contract';
+import {
+  isContentTable,
+  MAX_RECORD_BYTES,
+  PARENTS_FIRST,
+  type TableName,
+  type WireRecord,
+} from '@/contract';
 import type { Id } from '@/domain';
 import { DEFINITIONS } from './definitions';
 import { SQL } from './statements';
 
-/** A parameter can have 2 MB. This leaves room for a record that is a little larger than it seems. */
-export const MAX_PARAMETER_BYTES = 1_900_000;
+/** A parameter can have 2 MB. */
+export const MAX_PARAMETER_BYTES = MAX_RECORD_BYTES;
 
 const encoder = new TextEncoder();
 /**

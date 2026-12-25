@@ -69,6 +69,18 @@ describe('two tabs', () => {
     });
   });
 
+  it('notice that they have missed what another computer has saved in between', async () => {
+    const { a, b, redis } = await openTwoTabs();
+    const value = { ...redis, description: 'In-memory', updatedAt: new Date().toISOString() };
+    await saveElsewhere(a, { table: 'concepts', id: redis.id, value });
+    // Only one of them has asked, and only what it saves itself is told to the other one.
+    await a.checkNow();
+    const kafka = a.addConcept('Kafka');
+    await a.persistence.flush();
+    await eventually(() => expect(shown(b, kafka)?.title).toBe('Kafka'));
+    expect(shown(b, redis)?.description).toBe('In-memory');
+  });
+
   it('do not bring back what the other one deleted', async () => {
     const { a, b, redis } = await openTwoTabs();
     a.control.fail = true;
@@ -645,6 +657,24 @@ describe('closing a tab', () => {
     expect(await next.persistence.flush()).toBe(true);
     expect(await storedLines(next)).toEqual(['One from A', 'Two from B']);
     expect(journals()).toEqual([]);
+  });
+
+  it('keeps what an earlier version of the app could not save', async () => {
+    const app = await openApp();
+    const { status: _, ...old } = app.addQuestion('Written before the update');
+    app.close();
+    localStorage.clear();
+    const { id: workspaceId } = (await app.gateway.loadWorkspace())!;
+    const at = new Date().toISOString();
+    const entries = [{ table: 'questions', id: old.id, value: old, at }];
+    localStorage.setItem(
+      'haostudy:journal:before',
+      JSON.stringify({ version: 5, workspaceId, entries, lost: [] }),
+    );
+    const next = await openApp();
+    expect(await next.persistence.flush()).toBe(true);
+    // Version 6 has added the status.
+    expect((await collections(next)).questions).toMatchObject([{ ...old, status: 'new' }]);
   });
 
   it('keeps a new image that could not be saved', async () => {

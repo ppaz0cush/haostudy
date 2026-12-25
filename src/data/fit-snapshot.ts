@@ -1,23 +1,32 @@
-import type { WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
+import {
+  MAX_RECORD_BYTES,
+  type ContentTable,
+  type WorkspaceCollections,
+  type WorkspaceSnapshot,
+} from '@/contract';
 import {
   COLLECTION_NAMES,
   ensureFallbackRelationshipType,
   repairReferences,
   type CollectionName,
   type Collections,
+  type Drawing,
   type Id,
+  type RichDocument,
 } from '@/domain';
 import { createRecordingTx, type EntityState } from './entity-store';
+import { toWire } from './server/wire';
 
 /**
- * Makes a snapshot fit to the rules of the database, which refuses records that refer to something that does not
- * exist. Data from the time before the server did not have to follow them. `repairs` says what was changed, in
+ * Makes a snapshot fit to the rules of the database, which refuses records that are too large or refer to something that
+ * does not exist. Data from the time before the server did not have to follow them. `repairs` says what was changed, in
  * words for the user.
  */
-export function fitSnapshot(snapshot: WorkspaceSnapshot): {
+export function fitSnapshot(complete: WorkspaceSnapshot): {
   snapshot: WorkspaceSnapshot;
   repairs: string[];
 } {
+  const { snapshot, tooLarge } = withoutTooLarge(complete);
   const state = Object.fromEntries(
     COLLECTION_NAMES.map((name) => [
       name,
@@ -41,6 +50,10 @@ export function fitSnapshot(snapshot: WorkspaceSnapshot): {
     ...tx.list('concepts').filter(({ documentId }) => isMissing(documentId)),
     ...tx.list('questions').filter(({ answerDocumentId }) => isMissing(answerDocumentId)),
   ];
+  const known = new Set(complete.documents.map(({ id }) => id));
+  const lostBefore = withoutDocument.filter(
+    (owner) => !known.has(('documentId' in owner ? owner.documentId : owner.answerDocumentId)!),
+  );
   for (const { id } of withoutDocument) {
     tx.update('concepts', id, { documentId: null });
     tx.update('questions', id, { answerDocumentId: null });
@@ -53,6 +66,7 @@ export function fitSnapshot(snapshot: WorkspaceSnapshot): {
     ({ collection, before, after }) => collection === 'relationships' && before && after,
   ).length;
   const repairs = [
+    ...tooLarge,
     describe(
       removed('relationships'),
       'connection',
@@ -73,7 +87,7 @@ export function fitSnapshot(snapshot: WorkspaceSnapshot): {
       'with a reference to something that does not exist',
       'corrected',
     ),
-    ...withoutDocument.map(({ title }) => `“${title}” had lost its text already`),
+    ...lostBefore.map(({ title }) => `“${title}” had lost its text already`),
   ].filter((repair) => repair !== null);
   return {
     snapshot: {
@@ -84,6 +98,30 @@ export function fitSnapshot(snapshot: WorkspaceSnapshot): {
     },
     repairs,
   };
+}
+
+/** One record that is too large must not keep everything else from being imported. */
+function withoutTooLarge(snapshot: WorkspaceSnapshot) {
+  const { concepts, questions } = snapshot.collections;
+  const ownerOf = (documentId: Id | undefined) =>
+    concepts.find((concept) => concept.documentId === documentId) ??
+    questions.find((question) => question.answerDocumentId === documentId);
+  const showing = (id: Id) =>
+    snapshot.documents.find(({ blocks }) => JSON.stringify(blocks).includes(`"${id}"`))?.id;
+  const tooLarge: string[] = [];
+  const fits = (table: ContentTable, record: RichDocument | Drawing) => {
+    const { size } = new Blob([JSON.stringify(toWire(table, record))]);
+    if (size <= MAX_RECORD_BYTES) return true;
+    const isText = table === 'documents';
+    const owner = ownerOf(isText ? record.id : showing(record.id))?.title ?? record.id;
+    tooLarge.push(
+      `${isText ? 'The text' : 'A drawing'} of “${owner}” has ${(size / 1e6).toFixed(1)} MB, more than the 1.9 MB that can be stored, and was left out`,
+    );
+    return false;
+  };
+  const drawings = snapshot.drawings.filter((record) => fits('drawings', record));
+  const documents = snapshot.documents.filter((record) => fits('documents', record));
+  return { snapshot: { ...snapshot, documents, drawings }, tooLarge };
 }
 
 /** Whether a list of ids is shorter now, not counting ids that were in it twice. */
