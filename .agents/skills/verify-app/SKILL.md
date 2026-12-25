@@ -6,7 +6,7 @@ description: Check a change to HaoStudy in a real browser. Use after changing an
 # Verify the app in a browser
 
 1. Start a development server that is not in use: `PORT=5191 npm run dev`. Never use port 5180 or `npm start`;
-   they are the user's app and data.
+   they are the user's app and data. Vite allows one development server per folder; when it names a running one, use that.
 2. Use the changed feature the way the user would, with a short script. Save it outside of the repository:
 
    ```js
