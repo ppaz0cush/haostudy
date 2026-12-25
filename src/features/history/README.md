@@ -20,7 +20,7 @@ Earlier versions of what still exists, and the trash for what does not.
   be taken back, so it asks first, and only covers what the user has seen in the list (`revision`).
 - An overruled edit is stored as the whole record that the other computer wanted. `field-history.ts` shows only the fields in
   which it differed, otherwise old values would look like edits.
-- A new field of a concept or question needs a line in `fields.ts`, otherwise nobody sees its earlier values.
+- A new field of a concept or question needs a line in `fields.ts`, so that its earlier values can be seen. The compiler asks for it.
 - The dialog lies above the drawing canvas. A click on a picture in a preview therefore shows the versions of that drawing instead of
   opening it.
 
