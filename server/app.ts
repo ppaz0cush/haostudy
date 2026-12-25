@@ -16,7 +16,7 @@ import { documentRoutes } from './documents/routes';
 import { drawingRoutes } from './drawings/routes';
 import { fileRoutes } from './files/routes';
 import { graphRoutes } from './graph/routes';
-import { ApiError, explainDatabaseError } from './http/errors';
+import { ApiError, explainDatabaseError, explainRefusal } from './http/errors';
 import { describeApi } from './http/openapi';
 import { createRouter, type AppEnv } from './http/router';
 import { healthRoutes } from './maintenance/health';
@@ -50,7 +50,8 @@ const WORTH_LOGGING: readonly ErrorCode[] = [
 
 function handleError(error: Error, context: Context<AppEnv>): Response {
   const requestId = context.get('requestId');
-  const known = error instanceof ApiError ? error : explainDatabaseError(error);
+  const known =
+    error instanceof ApiError ? error : (explainRefusal(error) ?? explainDatabaseError(error));
   if (!known || WORTH_LOGGING.includes(known.code)) {
     // Never the content of a request: it is the user's knowledge.
     const { method, path } = context.req;

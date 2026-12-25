@@ -1,0 +1,79 @@
+# The API for programs and AI agents
+
+Whatever you can do in the app, a script or an AI agent can do with a key. `/api/v1/openapi.json` describes every route, with examples.
+It is written for somebody who knows nothing else, so an agent can start with it. This page shows the calls that matter most.
+
+## A key
+
+Create one in the app: **Settings, Account, Keys for programs**. One for each program, because the history shows its name as the author.
+The key is shown once and gives access to everything except the password and other keys. Taking it back in the same place ends the access
+at once. Keep it out of files that are shared. The address is the one at which you open the app:
+
+```bash
+export HAOSTUDY=https://<address of the app>/api/v1 HAOSTUDY_KEY=hsk_…
+api() { curl -sS -H "Authorization: Bearer $HAOSTUDY_KEY" -H 'Content-Type: application/json' -X "$1" "$HAOSTUDY$2" "${@:3}"; }
+```
+
+## Reading
+
+```bash
+api GET /overview                                       # what there is, all topics and kinds of connection
+api GET '/search?query=cache%20stampede'                # titles, descriptions and the full text, also of drawings
+api GET /concepts/cpt_redis                             # with its text, connections, boards and questions
+api GET '/concepts/cpt_redis?include=document'          # only with its text
+api GET '/questions?topicIds=top_redis&needsPractice=true&sort=practice'
+api GET '/graph?of=cpt_redis&depth=2'                   # what is connected to it, over two steps
+```
+
+The description of the API is long. This shows one route of it:
+
+```bash
+api GET /openapi.json | jq '.paths["/documents/{id}/blocks"].post, .components.schemas.TextAddition'
+```
+
+## Writing
+
+```bash
+api POST /concepts -d '{"title":"Write-behind cache","description":"Writes go to the cache first","topicIds":["top_redis"],
+  "document":{"markdown":"## When to use it\n\nWhen writes are frequent and may be lost."}}'
+api POST /connections -d '{"sourceId":"cpt_…","kindId":"rlt_uses","targetId":"cpt_redis"}'
+api POST /boards/brd_…/nodes -d '{"nodes":[{"conceptId":"cpt_…"}]}'
+api POST /questions -d '{"title":"What can get lost?","conceptIds":["cpt_…"],"answer":{"markdown":"Whatever was not written yet."}}'
+api PATCH /concepts/cpt_… -d '{"status":"learning"}'    # everything else stays as it is
+```
+
+**One paragraph of a text**, without touching the others:
+
+```bash
+api GET '/documents/cpt_…?format=parts'                 # each block with its id
+api PUT /documents/cpt_…/blocks/<id> -d '{"markdown":"The corrected paragraph."}'
+api POST /documents/cpt_…/blocks -d '{"after":"<id>","markdown":"Another one."}'
+```
+
+A text is addressed by the id of its concept or question.
+
+## Rules
+
+- **Only what is sent changes.** A list, such as `topicIds`, is replaced as a whole.
+- **Markdown cannot express everything** that a text can have, such as colors, underlined words or the width of an image. Whoever would
+  destroy something by that gets the error `loses_formatting` with the blocks it is about. Change other blocks, or send `blocks`
+  instead of `markdown`.
+- **Replacing a whole text** needs the version that was read: `If-Match: "412-3f9a1c07"`. Everywhere else it is possible: when somebody has
+  changed the same thing since, the answer is `changed_meanwhile`, and nothing has happened.
+- **Repeating is safe** with a header such as `Idempotency-Key: write-behind-1`. The second request gets the answer of the first
+  one, for a day.
+- **Errors** say what to do differently. A request that was refused has changed nothing.
+- An open app shows changes within seconds. It does not have to be open.
+
+## Taking back
+
+| What happened                | How to take it back                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| A text was changed           | The answer contains the blocks from before as `removed`. Send them again as `blocks`                       |
+| A field was changed          | Send the old value. So read before you change something                                                    |
+| Something was created        | Delete it                                                                                                  |
+| Something was deleted        | The user restores it from the trash in the app, with its connections, its places on boards and its reviews |
+| Nobody remembers what it was | The app keeps earlier versions of every text, with the author                                              |
+
+How an agent should behave with the user's knowledge: `.agents/skills/work-with-knowledge/SKILL.md`. How it works inside:
+`server/README.md`.
