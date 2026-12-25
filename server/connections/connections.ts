@@ -27,7 +27,7 @@ import {
 } from '../shared/selection';
 import { differing, type WorkingCopy } from '../shared/working-copy';
 import {
-  TITLES,
+  ENDS,
   toConnection,
   type ConnectionAnswer,
   type ConnectionChange,
@@ -58,14 +58,14 @@ export async function listConnections(
     table: 'relationships',
     conditions: [...(conceptIds ? [touches(conceptIds)] : []), ...hasOneOf('t.type_id', kindIds)],
     order: 't.created_at DESC, t.id',
-    also: TITLES,
+    also: ENDS,
     convert: (found) => toConnection(found, known),
   });
 }
 
 export async function getConnection(db: D1Database, id: Id): Promise<ConnectionAnswer> {
   const { found, kinds } = await read(db, {
-    found: { ...withIds('relationships', [id]), also: TITLES },
+    found: { ...withIds('relationships', [id]), also: ENDS },
     kinds: all('relationshipTypes'),
   });
   if (!found[0]) throw notFound('relationships', id);
@@ -79,8 +79,8 @@ const answerWith = (copy: WorkingCopy, id: Id): ConnectionAnswer => {
   const found = copy.found('relationships', id);
   const { sourceId, targetId } = found.value;
   const also = {
-    source: copy.get('concepts', sourceId)?.title ?? '',
-    target: copy.get('concepts', targetId)?.title ?? '',
+    source: JSON.stringify(copy.get('concepts', sourceId)),
+    target: JSON.stringify(copy.get('concepts', targetId)),
   };
   return toConnection({ ...found, also }, copy.list('relationshipTypes'));
 };

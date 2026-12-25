@@ -84,7 +84,7 @@ test.describe('AI access', () => {
     await page.locator('.bn-editor').click();
     await page.keyboard.type('Quokkas prefer functions. ');
     await expect
-      .poll(async () => (await call('search', { query: 'quokkas functions' })).json.results)
+      .poll(async () => (await call('search', { query: 'quokkas functions' })).json.items)
       .toMatchObject([{ id: 'cpt_redis-functions', excerpt: expect.stringContaining('Quokkas') }]);
     // Reading everything must not disturb the open editor.
     await expect(page.locator('.bn-editor')).toBeFocused();

@@ -42,6 +42,6 @@ it('a topic only names concepts that exist', async () => {
   });
   expect(answer.error).toMatchObject({
     code: 'inconsistent',
-    message: expect.stringMatching(/there is no concept "cpt_nope"/),
+    message: expect.stringMatching(/^body.fundamentalConceptIds: there is no concept "cpt_nope"/),
   });
 });

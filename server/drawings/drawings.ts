@@ -1,5 +1,5 @@
 import type { Id } from '@/domain';
-import type { Page, PageRequest } from '../shared/pages';
+import { toPage, type Page, type PageRequest } from '../shared/pages';
 import { notFound } from '../shared/references';
 import { CURRENT_WORKSPACE, VERSION } from '../shared/selection';
 import type { DrawingAnswer } from './schema';
@@ -44,18 +44,20 @@ export async function listDrawings(
   db: D1Database,
   { limit, offset }: PageRequest,
 ): Promise<Page<DrawingAnswer>> {
-  const { results } = await db
-    .prepare(
-      `WITH ${SHOWN}
-       SELECT ${DRAWING} AS drawing, count(*) OVER () AS total FROM drawings t
-       WHERE t.workspace_id = ${CURRENT_WORKSPACE}
-       ORDER BY t.updated_at DESC, t.id LIMIT ? OFFSET ?`,
-    )
-    .bind(limit, offset)
-    .all<{ drawing: string; total: number }>();
-  const total = results[0]?.total ?? 0;
-  const end = offset + results.length;
-  return { items: results.map(toDrawing), total, next: end < total ? end : null };
+  const [counted, found] = await db.batch([
+    db.prepare(`SELECT count(*) AS total FROM drawings WHERE workspace_id = ${CURRENT_WORKSPACE}`),
+    db
+      .prepare(
+        `WITH ${SHOWN}
+         SELECT ${DRAWING} AS drawing FROM drawings t
+         WHERE t.workspace_id = ${CURRENT_WORKSPACE}
+         ORDER BY t.updated_at DESC, t.id LIMIT ? OFFSET ?`,
+      )
+      .bind(limit, offset),
+  ]);
+  const [{ total } = { total: 0 }] = (counted?.results ?? []) as { total: number }[];
+  const items = ((found?.results ?? []) as { drawing: string }[]).map(toDrawing);
+  return toPage(items, total, offset);
 }
 
 export async function getDrawing(db: D1Database, id: Id): Promise<DrawingAnswer> {

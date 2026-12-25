@@ -1,4 +1,6 @@
-import { beforeAll, expect, it } from 'vitest';
+import { env } from 'cloudflare:workers';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { createApp } from '../app';
 import { createClient } from '../testing/client';
 import { startProgram, type Program } from '../testing/program';
 
@@ -44,4 +46,28 @@ it.each<[string, () => Promise<{ error?: { code: string; message: string } }>, s
 ])('explains what is wrong with %s', async (_, act, code, message) => {
   const { error } = await act();
   expect(error).toMatchObject({ code, message: expect.stringMatching(message) });
+});
+
+it.each([
+  ['nobody expected', 'x is not a function', 'internal'],
+  ['the database reports', 'UNIQUE constraint failed: concepts.id', 'inconsistent'],
+])('writes down where an error happened that %s', async (_, message, code) => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const failing = () => {
+    throw new Error(message);
+  };
+  const broken = { ...env, DB: { prepare: failing } as unknown as D1Database };
+  const response = await createApp().request('/api/v1/health', {}, broken);
+  const { error } = await response.json<{ error: { requestId: string } }>();
+  expect(error).toMatchObject({ code });
+  expect(log).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(log.mock.lastCall))).toEqual({
+    requestId: error.requestId,
+    method: 'GET',
+    path: '/api/v1/health',
+    code,
+    message,
+    stack: expect.stringContaining('failing'),
+  });
+  log.mockRestore();
 });

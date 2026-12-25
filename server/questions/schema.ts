@@ -11,6 +11,7 @@ import {
   pageQuery,
   versionField,
 } from '../http/schemas';
+import { conceptRefSchema } from '../shared/concept-ref';
 import {
   archivedAtField,
   archivedFilter,
@@ -151,35 +152,28 @@ export const newReviewSchema = named('NewReview', z.strictObject({ confidence: c
 });
 export type NewReview = z.output<typeof newReviewSchema>;
 
-const linked = z.object({ id: z.string(), title: z.string() });
-
 export const questionDetailSchema = named(
   'QuestionDetail',
   questionSchema.extend({
     answer: documentSchema.nullable().optional().meta({ description: 'Null if there is none' }),
     reviews: z.array(reviewSchema).optional().meta({ description: 'The newest first' }),
-    concepts: z.array(linked).optional().meta({ description: 'What it is about, with titles' }),
+    concepts: z.array(conceptRefSchema).optional().meta({ description: 'What it is about' }),
   }),
   {
     ...(questionSchema.meta()?.example as QuestionAnswer),
     answer: null,
     reviews: [],
-    concepts: [{ id: 'cpt_cache_aside', title: 'Cache-aside' }],
+    concepts: [{ id: 'cpt_cache_aside', title: 'Cache-aside', archivedAt: null }],
   },
 );
 export type QuestionDetail = z.output<typeof questionDetailSchema>;
 
 export const newQuestionSchema = named(
   'NewQuestion',
-  z.strictObject({
-    title: content.title,
-    note: content.note.optional(),
-    topicIds: content.topicIds.optional(),
-    conceptIds: content.conceptIds.optional(),
-    status: content.status.optional(),
-    priority: content.priority.optional(),
-    answer: newTextSchema.optional(),
-  }),
+  z
+    .strictObject(content)
+    .partial()
+    .extend({ title: content.title, answer: newTextSchema.optional() }),
   {
     title: 'When does cache-aside return old data?',
     conceptIds: ['cpt_cache_aside'],
@@ -223,5 +217,12 @@ export const toQuestion = ({ version, value }: Found<'questions'>): QuestionAnsw
 
 export const toReview = ({ version, value }: Found<'questionReviews'>): ReviewAnswer => {
   const { id, questionId, reviewedAt, confidence: level, previousConfidence } = value;
-  return { id, version, questionId, reviewedAt, confidence: level, previousConfidence };
+  return {
+    id,
+    version,
+    questionId,
+    reviewedAt,
+    confidence: level,
+    previousConfidence,
+  } satisfies Complete<'questionReviews'>;
 };

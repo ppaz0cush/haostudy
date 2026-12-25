@@ -54,6 +54,20 @@ export const question = (
   },
 });
 
+export const topic = (id: string): RecordChange => ({
+  table: 'topics',
+  id,
+  value: {
+    id,
+    name: id,
+    description: '',
+    color: 'gray',
+    fundamentalConceptIds: [],
+    order: 0,
+    ...stamps,
+  },
+});
+
 export const board = (id: string): RecordChange => ({
   table: 'boards',
   id,

@@ -241,8 +241,8 @@ export const workspaceRoutes = createRouter()
     async (c) => {
       const request = c.req.valid('json') as unknown as SaveRequest;
       requireValid(request.changes, sizeOf(c));
-      const isTwice = new Set(request.changes.map((change: RecordChange) => change.id)).size;
-      if (isTwice < request.changes.length) {
+      const ids = new Set(request.changes.map((change: RecordChange) => change.id));
+      if (ids.size < request.changes.length) {
         throw new ApiError('bad_request', 'A batch can only contain one change for each record');
       }
       const { id: workspaceId } = c.req.valid('param');

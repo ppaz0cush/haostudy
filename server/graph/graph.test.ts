@@ -80,7 +80,7 @@ const adjacency = buildAdjacency(relationships);
 const archived = new Set(concepts.filter(({ archivedAt }) => archivedAt).map(({ id }) => id));
 const isVisible = (id: Id) => !archived.has(id);
 
-describe.each([1, 2, 3])('with %i steps', (depth) => {
+describe.each([1, 2, 3, 4])('with %i steps', (depth) => {
   describe.each<Direction>(['any', 'outgoing', 'incoming'])('%s', (direction) => {
     it.each([
       ['all kinds', undefined],
