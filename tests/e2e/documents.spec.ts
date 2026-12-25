@@ -446,7 +446,7 @@ test.describe('images from websites', () => {
       html: `<p>First</p><img src="${WEBSITE}/public.svg" alt="diagram.svg">
         <p>Second</p><img src="${WEBSITE}/private.svg">`,
     });
-    await expect(editor.locator('img').first()).toHaveAttribute('src', /^blob:/);
+    await expect(editor.locator('img').first()).toHaveAttribute('src', /^data:/);
 
     await editor.locator('img').first().click();
     const download = page.waitForEvent('download', { timeout: 5000 });
