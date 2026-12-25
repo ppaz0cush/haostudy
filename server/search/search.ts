@@ -55,9 +55,8 @@ export async function search(db: D1Database, request: SearchRequest): Promise<Pa
   const phrase = `?${words.length + 1}`;
   const all = (text: string) =>
     words.map((_, index) => `instr(${text}, ?${index + 1}) > 0`).join(' AND ');
-  const firstHit = words
-    .map((_, index) => `SELECT instr(content, ?${index + 1}) AS position`)
-    .join(' UNION ALL ');
+  // One list, because D1 allows only five parts with UNION.
+  const firstHit = `SELECT instr(content, value) AS position FROM json_each(?${words.length + 4})`;
   const { parts, result } = foldText('items', ['type', 'id'], words);
   const { results } = await db
     .prepare(
@@ -98,7 +97,7 @@ export async function search(db: D1Database, request: SearchRequest): Promise<Pa
          max(hit - ${BEFORE}, 1) + ${EXCERPT} > length(original) AS isEnd
        FROM page ORDER BY rank, title COLLATE NOCASE, id`,
     )
-    .bind(...words, words.join(' '), request.limit, request.offset)
+    .bind(...words, words.join(' '), request.limit, request.offset, JSON.stringify(words))
     .all<Row>();
   const total = results[0]?.total ?? 0;
   const end = request.offset + results.length;
