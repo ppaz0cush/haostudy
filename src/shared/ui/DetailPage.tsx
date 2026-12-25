@@ -26,21 +26,10 @@ export function DetailPage({ title, back, actions, aside, children }: DetailPage
   );
 }
 
-export function DetailSection({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
+export function DetailSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="mt-4 border-t border-line pt-3">
-      <div className="mb-2 flex h-6 items-center justify-between">
-        <h3 className="font-semibold">{title}</h3>
-        {action}
-      </div>
+      <h3 className="mb-2 leading-6 font-semibold">{title}</h3>
       {children}
     </section>
   );

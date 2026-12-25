@@ -4,14 +4,12 @@ import { useQuestion } from '@/data';
 import { BackButton, routes } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { IconButton } from '@/shared/ui/Button';
-import { DetailPage, DetailSection } from '@/shared/ui/DetailPage';
+import { DetailPage } from '@/shared/ui/DetailPage';
 import { openMenu } from '@/shared/ui/overlays';
 import { AnswerSection } from './AnswerSection';
 import { questionMenu } from './question-actions';
-import { MissingQuestion, QuestionHeading } from './QuestionPanel';
+import { MissingQuestion, QuestionHeading, QuestionSections } from './QuestionPanel';
 import { QuestionProperties } from './QuestionProperties';
-import { RelatedKnowledge } from './RelatedKnowledge';
-import { ReviewHistory } from './ReviewHistory';
 
 export function QuestionPage() {
   const { questionId = '' } = useParams();
@@ -42,12 +40,7 @@ export function QuestionPage() {
       aside={
         <>
           <QuestionProperties question={question} />
-          <DetailSection title="Related knowledge">
-            <RelatedKnowledge question={question} />
-          </DetailSection>
-          <DetailSection title="Reviews">
-            <ReviewHistory questionId={question.id} />
-          </DetailSection>
+          <QuestionSections question={question} />
         </>
       }
     >
