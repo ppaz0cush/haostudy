@@ -27,10 +27,11 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
     // It was created by this change, or deleted elsewhere. Deletions win, except over content.
     return value && (!base || isContentTable(table)) ? value : null;
   }
+  // It is still what this change started from, or an earlier state of this very change. Then the time
+  // must not decide: a clock that was set back would bring back what the user has deleted.
+  if (isSame(stored, base) || change.sent?.includes(fingerprint(stored))) return value;
   const isNewer = change.at >= changedAt(stored);
   if (!value) return isNewer ? null : stored;
-  // The stored version is an earlier state of this very change, and nothing else.
-  if (change.sent?.includes(fingerprint(stored))) return value;
   if (table === 'documents') {
     return mergeDocuments(base as RichDocument | undefined, value, stored as RichDocument);
   }

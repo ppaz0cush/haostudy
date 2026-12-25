@@ -48,6 +48,15 @@ describe('merging an unsaved change with a stored version', () => {
     expect(merge(deletion, base)).toBeNull();
   });
 
+  it('deletes what nobody else has changed, even when the clock was set back since', () => {
+    const stored = { ...base, title: 'Redis 8', updatedAt: LATE };
+    const deletion = { table: 'concepts', id: '1', value: null, at: EARLY };
+    expect(merge({ ...deletion, base: stored } as unknown as UnsavedChange, stored)).toBeNull();
+    // This tab has saved the last edit, but closed before it learned about that.
+    const recovered = { ...deletion, base, sent: [fingerprint(stored)] };
+    expect(merge(recovered as unknown as UnsavedChange, stored)).toBeNull();
+  });
+
   it('goes by when the dates were set by hand, not by the date that was chosen', () => {
     const stored = {
       ...base,
