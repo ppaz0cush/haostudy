@@ -110,8 +110,9 @@ export default defineConfig(async ({ mode }) => ({
   test: {
     // Also outside of CI: a forgotten `only` would silently switch off all other tests.
     allowOnly: false,
-    // Some tests try hundreds of cases, which takes a while on a slow or busy computer.
-    testTimeout: 30_000,
+    // Some tests try hundreds of cases, which takes a while on a slow computer, or when several agents share one.
+    testTimeout: 90_000,
+    hookTimeout: 90_000,
     projects: [
       {
         extends: true,
@@ -166,6 +167,7 @@ export default defineConfig(async ({ mode }) => ({
           include: ['server/**/*.test.ts'],
           // This runtime measures time with the clock of the computer, which may jump by seconds in WSL.
           testTimeout: 60_000,
+          hookTimeout: 60_000,
           setupFiles: ['./server/testing/setup.ts'],
         },
       },
