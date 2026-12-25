@@ -1,20 +1,17 @@
 import { Dexie, type Transaction } from 'dexie';
 import { COLLECTION_NAMES } from '@/domain';
 import {
+  CONTENT_TABLES,
   currentSchemaVersion,
   INITIAL_SCHEMA_VERSION,
   INITIAL_TABLES,
   type Migration,
-} from '../migrations';
-import { keepWorkspace } from './kept-workspaces';
-import {
-  CONTENT_TABLES,
-  NewerDataError,
-  UpgradeError,
   type StoredRecords,
   type TableName,
   type WorkspaceSnapshot,
-} from './types';
+} from '@/contract';
+import { keepWorkspace } from './kept-workspaces';
+import { NewerDataError, UpgradeError } from './types';
 
 export const TABLES: readonly TableName[] = [...COLLECTION_NAMES, ...CONTENT_TABLES, 'attachments'];
 

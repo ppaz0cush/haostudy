@@ -37,16 +37,15 @@ export { isSame } from './merge';
 export { useEntities, type EntityState } from './entity-store';
 export { createIndexedDbGateway } from './gateway/indexeddb';
 export { useSimulation, withSimulation } from './gateway/simulated';
+export type { WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
 export {
   NewerDataError,
   UpgradeError,
   type DataGateway,
   type KeptWorkspace,
-  type WorkspaceCollections,
-  type WorkspaceSnapshot,
 } from './gateway/types';
 export * from './indexes';
-export { currentSchemaVersion, migrateRecord } from './migrations';
+export { currentSchemaVersion, migrateRecord } from '@/contract';
 export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readContent } from './read-content';
 export { rescueData } from './rescue';

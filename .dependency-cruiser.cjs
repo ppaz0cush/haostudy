@@ -2,7 +2,8 @@
  * Module boundaries. This file is the single source of truth for "who may import whom".
  * `npm run boundaries` enforces it; `npm run boundaries:map` prints the actual module graph.
  *
- *   domain  <-  shared  <-  navigation / data  <-  features/*  <-  app
+ *   domain  <-  contract  <-  shared  <-  navigation / data  <-  features/*  <-  app
+ *   domain  <-  contract  <-  server
  *
  * Features talk to each other through URLs (src/navigation). When one feature must render
  * another feature's component, add it to FEATURE_DEPENDENCIES and import its index.ts.
@@ -25,7 +26,7 @@ const FEATURE_DEPENDENCIES = {
 /** Third-party libraries that must stay replaceable: only the listed folders may import them. */
 const LIBRARY_OWNERS = {
   dexie: '^src/data/',
-  zod: '^src/data/|^src/shared/lib/',
+  zod: '^src/(contract|data)/|^src/shared/lib/',
   '@base-ui/react': '^src/shared/ui/',
   '@tanstack/react-virtual': '^src/shared/ui/',
   '@blocknote/': '^src/features/documents/',
@@ -69,10 +70,31 @@ module.exports = {
       to: { pathNot: '^src/domain/' },
     },
     {
+      name: 'contract-is-for-both-sides',
+      comment: 'The app and the server share it, so it only knows the domain.',
+      severity: 'error',
+      from: { path: '^src/contract/' },
+      to: { path: '^(src|server)/', pathNot: '^src/(contract|domain)/' },
+    },
+    {
+      name: 'server-is-separate',
+      comment: 'The server shares the rules and the contract with the app, and nothing else.',
+      severity: 'error',
+      from: { path: '^server/', pathNot: '^server/testing/' },
+      to: { path: '^src/', pathNot: '^src/(contract|domain)/' },
+    },
+    {
+      name: 'app-does-not-know-the-server',
+      comment: 'They talk through the API only. Tests may start a server.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: '\\.test\\.tsx?$|/testing' },
+      to: { path: '^server/' },
+    },
+    {
       name: 'shared-is-generic',
       severity: 'error',
       from: { path: '^src/shared/' },
-      to: { path: '^src/(app|features|data|navigation|mock-data)/' },
+      to: { path: '^src/(app|features|data|navigation|mock-data|contract)/' },
     },
     {
       name: 'data-has-no-ui',

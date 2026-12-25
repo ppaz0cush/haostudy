@@ -1,6 +1,13 @@
 import { COLLECTION_NAMES, type IsoDateTime } from '@/domain';
 import { resolveChange } from '../merge';
-import { currentSchemaVersion, MIGRATIONS } from '../migrations';
+import {
+  currentSchemaVersion,
+  MIGRATIONS,
+  type StoredRecords,
+  type TableName,
+  type WorkspaceCollections,
+  type WorkspaceSnapshot,
+} from '@/contract';
 import { openDatabase, TABLES, type DatabaseOptions } from './database';
 import {
   addLateChanges,
@@ -15,11 +22,7 @@ import {
   WorkspaceReplacedError,
   type DataGateway,
   type StorageChange,
-  type StoredRecords,
-  type TableName,
   type UnsavedChange,
-  type WorkspaceCollections,
-  type WorkspaceSnapshot,
 } from './types';
 
 type Row = StoredRecords[TableName];

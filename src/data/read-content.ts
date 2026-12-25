@@ -1,5 +1,5 @@
 import type { Attachment, Id } from '@/domain';
-import type { ContentTable, StoredRecords } from './gateway/types';
+import type { ContentTable, StoredRecords } from '@/contract';
 import { getGateway, persistence } from './persistence';
 
 /**

@@ -9,9 +9,9 @@ import {
   isContentTable,
   type StoredRecords,
   type TableName,
-  type UnsavedChange,
   type WorkspaceSnapshot,
-} from './gateway/types';
+} from '@/contract';
+import { type UnsavedChange } from './gateway/types';
 
 type Row = StoredRecords[TableName];
 type Fields = Record<string, unknown>;

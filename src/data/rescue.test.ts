@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { markdownToBlocks } from '@/domain';
-import { MIGRATIONS } from './migrations';
+import { MIGRATIONS } from '@/contract';
 import { damage, nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
 import { openZip } from './zip';
 

@@ -1,0 +1,73 @@
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import type { ErrorCode } from '@/contract';
+
+const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
+  bad_request: 400,
+  signed_out: 401,
+  wrong_password: 403,
+  setup_required: 403,
+  forbidden: 403,
+  not_found: 404,
+  behind: 409,
+  workspace_replaced: 409,
+  outdated_app: 409,
+  refused: 422,
+  inconsistent: 422,
+  too_large: 413,
+  too_many_attempts: 429,
+  quota: 503,
+  unavailable: 503,
+  internal: 500,
+};
+
+/** Something that the client should know. Its message is shown to the user. */
+export class ApiError extends Error {
+  override name = 'ApiError';
+  readonly code: ErrorCode;
+  /** For programs: an object, or JSON that is finished already. */
+  readonly details: object | { json: string } | undefined;
+  readonly headers: Record<string, string>;
+
+  constructor(
+    code: ErrorCode,
+    message: string,
+    details?: object | { json: string },
+    headers: Record<string, string> = {},
+  ) {
+    super(message);
+    this.code = code;
+    this.details = details;
+    this.headers = headers;
+  }
+
+  get status(): ContentfulStatusCode {
+    return STATUS[this.code];
+  }
+}
+
+const QUOTA =
+  'The free plan of Cloudflare allows a certain amount per day, and today’s is used up. It starts again at midnight UTC';
+
+/** Parts of the messages that D1 documents, and what they mean for the user. */
+const DATABASE_ERRORS: readonly [part: string, code: ErrorCode, message: string][] = [
+  ['daily row', 'quota', QUOTA],
+  ['Exceeded maximum DB size', 'quota', 'The database is full'],
+  ['maximum account storage limit', 'quota', 'The storage of the Cloudflare account is full'],
+  ['FOREIGN KEY constraint', 'inconsistent', 'It refers to something that does not exist'],
+  ['UNIQUE constraint', 'inconsistent', 'It exists already'],
+  ['constraint failed', 'inconsistent', 'It does not follow a rule of the database'],
+  ['cannot store', 'inconsistent', 'A value has the wrong type'],
+  ['too big', 'too_large', 'It is too large for the database'],
+  ['Network connection lost', 'unavailable', 'The database is not reachable at the moment'],
+  ['object to be reset', 'unavailable', 'The database is not reachable at the moment'],
+  ['code was updated', 'unavailable', 'The database is not reachable at the moment'],
+  ['transient issue', 'unavailable', 'The database is not reachable at the moment'],
+  ['overloaded', 'unavailable', 'The database is busy'],
+];
+
+/** What to tell the client about an error of the database; null when that is not known. */
+export function explainDatabaseError(error: unknown): ApiError | null {
+  const text = error instanceof Error ? error.message : String(error);
+  const known = DATABASE_ERRORS.find(([part]) => text.includes(part));
+  return known ? new ApiError(known[1], known[2]) : null;
+}

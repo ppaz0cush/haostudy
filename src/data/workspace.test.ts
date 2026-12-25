@@ -7,7 +7,7 @@ import {
   updateQuestions,
 } from '@/domain';
 import type { DataGateway } from './gateway/types';
-import { MIGRATIONS, type Migration } from './migrations';
+import { MIGRATIONS, type Migration } from '@/contract';
 import { damage, nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
 import { createZip, openZip } from './zip';
 
@@ -189,7 +189,7 @@ describe('schema evolution', () => {
 
   it('adds the note about dates set by hand to databases, backups and journals', async () => {
     const tab = await openTab();
-    const { migrateRecord, migrateSnapshot } = await import('./migrations');
+    const { migrateRecord, migrateSnapshot } = await import('@/contract');
     const migrations = MIGRATIONS.filter(({ version }) => version < 3);
     const old = { id: 'a', title: 'Years of knowledge' } as never;
     const name = nextDatabase();
@@ -216,7 +216,7 @@ describe('schema evolution', () => {
 
   it('adds an empty note to questions in databases, backups and journals', async () => {
     const tab = await openTab();
-    const { migrateRecord, migrateSnapshot } = await import('./migrations');
+    const { migrateRecord, migrateSnapshot } = await import('@/contract');
     const old = { id: 'a', title: 'Why?', datesSetAt: null } as never;
     const upgraded = expect.objectContaining({
       id: 'a',
@@ -239,7 +239,7 @@ describe('schema evolution', () => {
 
   it('renames the statuses and forgets the difficulty in databases, backups and journals', async () => {
     const tab = await openTab();
-    const { migrateRecord, migrateSnapshot } = await import('./migrations');
+    const { migrateRecord, migrateSnapshot } = await import('@/contract');
     const withStatus = (status: string) => ({ id: status, status });
     const old = {
       concepts: ['learning', 'needs-review', 'not-started', 'solid'].map(withStatus),
@@ -310,7 +310,7 @@ describe('schema evolution', () => {
 
   it('gives questions the status "new" in databases and journals', async () => {
     const tab = await openTab();
-    const { migrateRecord } = await import('./migrations');
+    const { migrateRecord } = await import('@/contract');
     const old = { id: 'a', title: 'Why?', confidence: 5 };
     const name = nextDatabase();
     const migrations = MIGRATIONS.filter(({ version }) => version < 6);
@@ -324,7 +324,7 @@ describe('schema evolution', () => {
 
   it('upgrades backups with the same migration', async () => {
     const tab = await openTab();
-    const { migrateSnapshot } = await import('./migrations');
+    const { migrateSnapshot } = await import('@/contract');
     const snapshot = tab.emptySnapshot({ concepts: [{ id: 'a' } as never] });
     expect(migrateSnapshot(snapshot, 1, [addAliases]).collections.concepts).toEqual([
       { id: 'a', aliases: [] },

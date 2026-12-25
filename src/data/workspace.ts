@@ -6,14 +6,12 @@ import {
   replaceEntities,
   useEntities,
 } from './entity-store';
+import { isContentTable, type WorkspaceCollections, type WorkspaceSnapshot } from '@/contract';
 import {
-  isContentTable,
   type DataGateway,
   type KeptWorkspace,
   type StorageChange,
   type UnsavedChange,
-  type WorkspaceCollections,
-  type WorkspaceSnapshot,
 } from './gateway/types';
 import { isSame, resolveChange } from './merge';
 import {

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import type { Id } from '@/domain';
-import type { ContentTable, StoredRecords } from './gateway/types';
+import type { ContentTable, StoredRecords } from '@/contract';
 import { getGateway, persistence } from './persistence';
 
 export type ContentEntry<T> =

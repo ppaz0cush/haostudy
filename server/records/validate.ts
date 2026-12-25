@@ -1,0 +1,80 @@
+import { z } from 'zod';
+import {
+  COLLECTION_SCHEMAS,
+  type RecordChange,
+  type RefusedRecord,
+  type TableName,
+} from '@/contract';
+import { ApiError } from '../http/errors';
+import { byteLength, MAX_PARAMETER_BYTES } from './write';
+
+const id = z.string().min(1);
+const date = z.iso.datetime();
+const timestamps = { createdAt: date, updatedAt: date };
+/** That it is JSON is checked by the database, which is faster. */
+const json = z.string().min(2);
+
+/** What a record has to look like when it arrives. */
+const SCHEMAS: Record<TableName, z.ZodType> = {
+  ...COLLECTION_SCHEMAS,
+  documents: z.object({
+    id,
+    format: z.literal('blocks'),
+    formatVersion: z.literal(1),
+    blocks: json,
+    plainText: z.string(),
+    ...timestamps,
+  }),
+  drawings: z.object({
+    id,
+    content: json,
+    preview: z
+      .object({
+        attachmentId: id,
+        width: z.number(),
+        height: z.number(),
+        contentKey: z.string(),
+      })
+      .nullable(),
+    conflicts: json,
+    plainText: z.string(),
+    ...timestamps,
+  }),
+  attachments: z.object({
+    id,
+    name: z.string(),
+    mimeType: z.string().min(1),
+    size: z.int().min(0),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    createdAt: date,
+  }),
+};
+
+/** Why a record cannot be stored; null when it can. */
+function findProblem({ table, id: recordId, value }: RecordChange): string | null {
+  if (value === null) return null;
+  const result = SCHEMAS[table].safeParse(value);
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    return `${issue?.path.join('.') || 'record'}: ${issue?.message ?? 'not valid'}`;
+  }
+  if (value.id !== recordId) return 'id: not the id of the change';
+  return byteLength(JSON.stringify(value)) + 2 > MAX_PARAMETER_BYTES
+    ? 'It is larger than 1.9 MB, which is the most that the database can store'
+    : null;
+}
+
+/** Fails with a list of the records that are not valid. The client can then store the others. */
+export function requireValid(changes: readonly RecordChange[]): void {
+  const refused: RefusedRecord[] = changes.flatMap((change) => {
+    const reason = findProblem(change);
+    return reason ? [{ table: change.table, id: change.id, reason }] : [];
+  });
+  if (refused.length === 0) return;
+  const [first] = refused;
+  throw new ApiError(
+    'refused',
+    `${refused.length === 1 ? 'A record is' : `${refused.length} records are`} not valid, for example ${first!.table} ${first!.id}: ${first!.reason}`,
+    { refused },
+  );
+}

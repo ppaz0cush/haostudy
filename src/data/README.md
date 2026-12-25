@@ -19,7 +19,6 @@ from `index.ts` only.
 | `workspace.ts`                                   | Start, recovery, replacing all data                                        |
 | `backup.ts`, `zip.ts`                            | Backup files, which are ZIP archives                                       |
 | `rescue.ts`                                      | Downloads everything when the app cannot start                             |
-| `schemas.ts`, `migrations.ts`                    | Validation of imported data; upgrades of stored data and old backups       |
 | `cleanup.ts`                                     | Deletes documents, drawings and files that nothing refers to, on request   |
 
 `read-content.ts` reads content for other purposes than showing it, past the cache.

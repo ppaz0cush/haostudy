@@ -1,0 +1,17 @@
+# contract
+
+What the app, the server and backup files have to agree on. Both sides import it, so it knows only the domain and Zod.
+
+| File                   | Contains                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| `stored.ts`            | The kinds of records: metadata, content that is loaded on demand, and files                 |
+| `schemas.ts`           | Checks for records that come from outside. The compiler reports when an entity has changed  |
+| `migrations.ts`        | Upgrades records of every earlier data version. Append-only                                 |
+| `wire.ts`              | Records as they travel: the content of documents and drawings is JSON within a string       |
+| `api.ts`, `account.ts` | Requests, answers and error codes of the API                                                |
+| `password.ts`          | Derives the proof of a password. The browser, the tools and the tests use the same function |
+
+- **`currentSchemaVersion()`** is the version of the data format. The app sends it with every request, and the server refuses an
+  app that was built for another one.
+- A change here is a change of both sides. They are always deployed together, but an open tab can be older than the server.
+- Changing a stored type: `.agents/skills/change-data-model`.

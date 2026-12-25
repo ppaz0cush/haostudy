@@ -1,0 +1,275 @@
+import { env } from 'cloudflare:workers';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { TableName, WireRecords } from '@/contract';
+import { resetDatabase } from '../testing/database';
+import { DEFINITIONS, PARENTS_FIRST } from './definitions';
+import { SQL } from './statements';
+
+const db = env.DB;
+const T1 = '2026-01-02T03:04:05.678Z';
+const T2 = '2026-02-03T04:05:06.789Z';
+/** Everything that has ever broken a string on its way: quotes, control characters, emoji, HTML, whitespace. */
+const NASTY = `  "double" 'single' \`tick\` \\ back\\slash\\n\r\n\ttab \u0000 null \u0007 bell 😀 👩‍👩‍👧 é e\u0301 \u200b \u2028 <b>&amp;</b> %s $1 ?1 --; {{x}}  `;
+
+const RECORDS: { [K in TableName]: WireRecords[K] } = {
+  attachments: {
+    id: 'att_1',
+    name: NASTY,
+    mimeType: 'image/png',
+    size: 12345,
+    sha256: 'a'.repeat(64),
+    createdAt: T1,
+  },
+  drawings: {
+    id: 'drw_1',
+    content: JSON.stringify({
+      scene: { b: [1, 2.5, -0.1, 1e21, null, true], a: { nested: NASTY }, 'odd "key"': '\ud800' },
+    }),
+    preview: { attachmentId: 'att_1', width: 100.25, height: 50, contentKey: 'x-y-z' },
+    conflicts: '[]',
+    plainText: NASTY,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+  documents: {
+    id: 'doc_1',
+    format: 'blocks',
+    formatVersion: 1,
+    blocks: JSON.stringify([{ id: 'b1', type: 'futureBlock', content: [NASTY, '\udc00'] }]),
+    plainText: NASTY,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+  topics: {
+    id: 'top_1',
+    name: NASTY,
+    description: '',
+    color: 'red',
+    fundamentalConceptIds: ['cpt_2', 'cpt_1'],
+    order: 1.5,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+  relationshipTypes: {
+    id: 'rlt_1',
+    name: 'uses',
+    inverseName: 'used by',
+    directed: true,
+    color: 'blue',
+    line: 'dashed',
+    order: 0,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+  concepts: {
+    id: 'cpt_1',
+    title: NASTY,
+    description: NASTY,
+    topicIds: ['top_2', 'top_1'],
+    status: 'learning',
+    priority: 'high',
+    references: [
+      { id: 'ref_b', title: NASTY, url: 'https://example.com/?a=1&b="2"' },
+      { id: 'ref_a', title: '', url: '' },
+    ],
+    documentId: 'doc_1',
+    archivedAt: T2,
+    createdAt: T1,
+    updatedAt: T2,
+    datesSetAt: null,
+  },
+  relationships: {
+    id: 'rel_1',
+    sourceId: 'cpt_1',
+    targetId: 'cpt_2',
+    typeId: 'rlt_1',
+    directed: false,
+    label: NASTY,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+  boards: {
+    id: 'brd_1',
+    name: NASTY,
+    description: '',
+    topicIds: ['top_1'],
+    hiddenRelationshipIds: ['rel_1'],
+    createdAt: T1,
+    updatedAt: T2,
+    datesSetAt: T2,
+  },
+  boardNodes: {
+    id: 'nod_1',
+    boardId: 'brd_1',
+    conceptId: 'cpt_1',
+    x: -417.3333333333333,
+    y: 0.1,
+    width: 160,
+    height: 42,
+    shape: 'pill',
+    color: null,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+  questions: {
+    id: 'qst_1',
+    title: NASTY,
+    note: NASTY,
+    answerDocumentId: null,
+    topicIds: [],
+    conceptIds: ['cpt_2', 'cpt_1'],
+    status: 'new',
+    priority: 'low',
+    difficulty: 'hard',
+    confidence: 3,
+    lastReviewedAt: T2,
+    reviewCount: 2,
+    archivedAt: null,
+    createdAt: T1,
+    updatedAt: T2,
+    datesSetAt: null,
+  },
+  questionReviews: {
+    id: 'rev_1',
+    questionId: 'qst_1',
+    reviewedAt: T2,
+    confidence: 3,
+    previousConfidence: null,
+  },
+  savedViews: {
+    id: 'viw_1',
+    scope: 'concepts',
+    name: NASTY,
+    filter: {
+      text: NASTY,
+      topicIds: [],
+      statuses: ['new'],
+      priorities: [],
+      document: 'any',
+      connections: 'any',
+      archived: false,
+    },
+    layout: {
+      sorting: [{ id: 'title', desc: true }],
+      hiddenColumns: [],
+      columnOrder: ['b', 'a'],
+      columnWidths: { title: 120.5 },
+      groupBy: null,
+    },
+    order: 3,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+};
+
+const put = (table: TableName, records: readonly object[], revision = 1) => {
+  const list = JSON.stringify(records);
+  const author = DEFINITIONS[table].hasAuthor ? ['test'] : [];
+  return {
+    records: db.prepare(SQL[table].put).bind('w', list, revision, ...author),
+    lists: [...SQL[table].trimLists, ...SQL[table].putLists].map((sql) =>
+      db.prepare(sql).bind('w', list),
+    ),
+  };
+};
+
+const read = async <K extends TableName>(table: K, id: string): Promise<WireRecords[K] | null> => {
+  const { results } = await db
+    .prepare(SQL[table].read)
+    .bind('w', JSON.stringify([id]))
+    .all<{ record: string }>();
+  return results[0] ? (JSON.parse(results[0].record) as WireRecords[K]) : null;
+};
+
+beforeEach(async () => {
+  await resetDatabase();
+  await db.batch([
+    db.prepare(
+      `INSERT INTO workspaces (id, status, revision, head, log_revision, log_head, created_at) VALUES ('w', 'current', 0, 'b0', 0, 'b0', '${T1}')`,
+    ),
+    db.prepare(`INSERT INTO files VALUES ('${'a'.repeat(64)}', 12345, '${T1}')`),
+  ]);
+  const others = {
+    topics: [{ ...RECORDS.topics, id: 'top_2', fundamentalConceptIds: [] }],
+    concepts: [{ ...RECORDS.concepts, id: 'cpt_2', topicIds: [], documentId: null }],
+  };
+  const all = PARENTS_FIRST.map((name) =>
+    put(name, [RECORDS[name], ...(name in others ? others[name as keyof typeof others] : [])]),
+  );
+  await db.batch([...all.map(({ records }) => records), ...all.flatMap(({ lists }) => lists)]);
+});
+
+describe('records and tables', () => {
+  it.each(PARENTS_FIRST)('%s come back exactly as they were stored', async (name) => {
+    const record = await read(name, RECORDS[name].id);
+    expect(record).toEqual(RECORDS[name]);
+    // The order of the fields is part of the promise, because clients compare records as text.
+    expect(Object.keys(record!)).toEqual(Object.keys(DEFINITIONS[name].fields));
+  });
+
+  it.each(PARENTS_FIRST)('every column of %s is described, and no other', async (name) => {
+    const { table, fields, hasAuthor } = DEFINITIONS[name];
+    const columnsOf = async (tableName: string) => {
+      const { results } = await db
+        .prepare('SELECT name FROM pragma_table_info(?1) ORDER BY name')
+        .bind(tableName)
+        .all<{ name: string }>();
+      return results.map((column) => column.name);
+    };
+    const described = Object.values(fields).flatMap((field) =>
+      'column' in field ? [field.column] : [],
+    );
+    expect(await columnsOf(table)).toEqual(
+      [...described, ...(hasAuthor ? ['written_by'] : []), 'workspace_id', 'revision'].toSorted(),
+    );
+    for (const field of Object.values(fields)) {
+      if (!('table' in field)) continue;
+      const items = field.kind === 'ids' ? [field.item] : Object.values(field.columns);
+      expect(await columnsOf(field.table)).toEqual(
+        [...items, field.owner, 'workspace_id', 'position'].toSorted(),
+      );
+    }
+  });
+
+  it('a list is replaced, in its new order', async () => {
+    const concept = {
+      ...RECORDS.concepts,
+      topicIds: ['top_1'],
+      references: [{ id: 'ref_a', title: 'Renamed', url: '' }],
+    };
+    const { records, lists } = put('concepts', [concept], 2);
+    await db.batch([records, ...lists]);
+    expect(await read('concepts', 'cpt_1')).toEqual(concept);
+    expect((await read('concepts', 'cpt_2'))?.references).toHaveLength(2);
+  });
+
+  it('what did not change is not written again, because the number of written rows is limited', async () => {
+    const { lists } = put('concepts', [RECORDS.concepts], 2);
+    const results = await db.batch(lists);
+    expect(results.map(({ meta }) => meta.rows_written)).toEqual(results.map(() => 0));
+  });
+
+  it('a record can only refer to what exists', async () => {
+    const { records } = put('relationships', [
+      { ...RECORDS.relationships, id: 'rel_2', targetId: 'cpt_missing' },
+    ]);
+    await expect(records.run()).rejects.toThrow('FOREIGN KEY constraint failed');
+    await expect(db.prepare(SQL.concepts.remove).bind('w', '["cpt_1"]').run()).rejects.toThrow(
+      'FOREIGN KEY constraint failed',
+    );
+  });
+
+  it('content that is no JSON is refused by the database itself', async () => {
+    const { records } = put('documents', [{ ...RECORDS.documents, blocks: '[{"id":' }]);
+    await expect(records.run()).rejects.toThrow('CHECK constraint failed');
+  });
+
+  it('nothing is deleted silently together with something else', async () => {
+    const { results } = await db
+      .prepare(
+        "SELECT m.name FROM sqlite_schema m, pragma_foreign_key_list(m.name) f WHERE m.type = 'table' AND (f.on_delete <> 'NO ACTION' OR f.on_update <> 'NO ACTION')",
+      )
+      .all();
+    expect(results).toEqual([]);
+  });
+});

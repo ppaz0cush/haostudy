@@ -1,0 +1,26 @@
+// The server on Cloudflare. How it is deployed: docs/deployment.md
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "haostudy",
+  "main": "server/index.ts",
+  // Behavior of the runtime at this date. Raise it together with the Cloudflare packages.
+  "compatibility_date": "2026-12-10",
+  "assets": {
+    // Every address that is no file belongs to the app, which has a router of its own.
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "haostudy",
+      // Not a secret. The deployment puts in the id of the real database.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "server/migrations",
+    },
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "haostudy-files" }],
+  // "local" is set by vite.config.ts, for everything that is not a build for production.
+  "vars": { "ENVIRONMENT": "production" },
+  "observability": { "enabled": true },
+}

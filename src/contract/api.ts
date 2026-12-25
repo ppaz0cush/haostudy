@@ -1,0 +1,179 @@
+import { z } from 'zod';
+import { COLLECTION_NAMES, type Id, type IsoDateTime } from '@/domain';
+import type { TableName } from './stored';
+import type { WireRecord } from './wire';
+
+/** What the app and the server say to each other. The server also makes the OpenAPI document from it. */
+export const API_PATH = '/api/v1';
+
+/** Names the version of the data format (`currentSchemaVersion`) that the app was built for. */
+export const DATA_VERSION_HEADER = 'X-HaoStudy-Data-Version';
+
+export const TABLE_NAMES = [
+  ...COLLECTION_NAMES,
+  'documents',
+  'drawings',
+  'attachments',
+] as const satisfies readonly TableName[];
+
+export const ERROR_CODES = [
+  /** The request does not have the form that is documented. */
+  'bad_request',
+  'signed_out',
+  'wrong_password',
+  /** There is no password yet. */
+  'setup_required',
+  'forbidden',
+  'not_found',
+  /** The server has something newer. The details say what. */
+  'behind',
+  /** All data was replaced, and the request is about the data from before. */
+  'workspace_replaced',
+  /** The app was built for another version of the data format and has to be reloaded. */
+  'outdated_app',
+  /** Some records are not valid. The details name them, and nothing was stored. */
+  'refused',
+  /** A record refers to something that does not exist, or breaks another rule of the database. */
+  'inconsistent',
+  'too_large',
+  'too_many_attempts',
+  /** A daily limit or the storage of the hosting plan is used up. */
+  'quota',
+  /** Trying again later may help. */
+  'unavailable',
+  'internal',
+] as const;
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+export const errorSchema = z.object({
+  error: z.object({
+    code: z.enum(ERROR_CODES),
+    message: z.string().meta({ description: 'For people' }),
+    details: z.unknown().optional(),
+    requestId: z.string().optional().meta({ description: 'Finds the request in the logs' }),
+  }),
+});
+export type ErrorBody = z.infer<typeof errorSchema>;
+
+/** A state of a workspace: the number of its latest batch, and the id of that batch. */
+export const positionSchema = z.object({
+  revision: z.int().min(0),
+  head: z.string().min(1),
+});
+export type Position = z.infer<typeof positionSchema>;
+
+/** One record as it is to be stored; null deletes it. */
+export interface RecordChange {
+  table: TableName;
+  id: Id;
+  value: WireRecord | null;
+}
+
+const recordChange = z.object({
+  table: z.enum(TABLE_NAMES),
+  id: z.string().min(1).max(200),
+  value: z.record(z.string(), z.unknown()).nullable(),
+});
+
+export const saveRequestSchema = z.object({
+  since: positionSchema.meta({ description: 'What the client knows already' }),
+  batch: z
+    .string()
+    .min(8)
+    .max(64)
+    .meta({ description: 'A new id for every attempt, by which clients recognize their own work' }),
+  changes: z.array(recordChange).max(10_000),
+  lost: z
+    .array(recordChange)
+    .max(1000)
+    .default([])
+    .meta({ description: 'Edits that somebody else has overruled. They are only noted' }),
+  late: z
+    .boolean()
+    .default(false)
+    .meta({ description: 'Also save when the workspace was replaced since the changes were made' }),
+});
+export type SaveRequest = Omit<z.infer<typeof saveRequestSchema>, 'changes' | 'lost'> & {
+  changes: RecordChange[];
+  lost: RecordChange[];
+};
+
+/** Something that was changed, and in which batch. */
+export interface DeltaChange {
+  table: TableName;
+  id: Id;
+  batch: string;
+  /** Null when it was deleted. Missing for documents, drawings and files, which are loaded on demand. */
+  value?: WireRecord | null;
+}
+
+/** Everything that happened after a position, up to another one. */
+export interface Delta extends Position {
+  changes: DeltaChange[];
+}
+
+/** The server cannot say what has changed. Everything has to be loaded again. */
+export interface StartOver {
+  reload: true;
+}
+
+export interface RefusedRecord {
+  table: TableName;
+  id: Id;
+  reason: string;
+}
+
+export interface RecordPage {
+  records: WireRecord[];
+  /** Pass it as `after` for the next page. */
+  next: Id | null;
+}
+
+export interface FoundRecord {
+  table: TableName;
+  id: Id;
+  /** The batch that wrote or deleted it last, if that is still known. */
+  batch: string | null;
+  value: WireRecord | null;
+}
+
+export interface WorkspaceSize {
+  concepts: number;
+  questions: number;
+  boards: number;
+}
+
+/** An earlier state of all data. */
+export interface KeptWorkspace {
+  id: string;
+  at: IsoDateTime;
+  counts: WorkspaceSize;
+}
+
+export interface WorkspaceInfo extends Position {
+  id: string;
+  createdAt: IsoDateTime;
+  /** Latest first. */
+  kept: KeptWorkspace[];
+}
+
+export const importRequestSchema = z.object({
+  table: z.enum(TABLE_NAMES),
+  part: z.enum(['records', 'lists']).meta({
+    description:
+      'First the records of all tables, then their lists of ids once more: topics and concepts refer to each other',
+  }),
+  records: z.array(z.record(z.string(), z.unknown())).max(5000),
+});
+
+export const newWorkspaceSchema = z.object({
+  source: z.string().max(200).nullable().default(null).meta({
+    description: 'Names where the data comes from, to notice when it is imported twice',
+  }),
+});
+
+export const activateRequestSchema = z.object({
+  counts: z.partialRecord(z.enum(TABLE_NAMES), z.int().min(0)).meta({
+    description: 'How many records each table must have. Nothing is switched when one differs',
+  }),
+});

@@ -1,5 +1,5 @@
 import type { UnsavedChange } from '../gateway/types';
-import { currentSchemaVersion, migrateChange } from '../migrations';
+import { currentSchemaVersion, migrateChange } from '@/contract';
 
 const PREFIX = 'haostudy:unsaved:';
 const ownKey = `${PREFIX}${Math.random().toString(36).slice(2)}`;

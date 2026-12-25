@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cloudflare } from '@cloudflare/vite-plugin';
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
@@ -10,13 +12,13 @@ import type { Plugin } from 'vite';
 import { mcpPlugin } from './mcp/plugin.ts';
 import { defineConfig } from 'vitest/config';
 
-/**
- * Browser storage belongs to an origin, so the port decides which database is used.
- * `npm start` always serves the user's real workspace on APP_PORT; development and tests
- * use other ports and therefore never touch that data.
- */
+/** `npm start` serves the user's real workspace there. Development and tests never use this port. */
 const APP_PORT = 5180;
 const DEV_PORT = Number(process.env.PORT ?? 5181);
+/** Where the local server keeps its data. The user's app and tests have folders of their own. */
+const STATE = process.env.HAOSTUDY_STATE ?? '.wrangler/state';
+
+const ALIAS = { '@': fileURLToPath(new URL('./src', import.meta.url)) };
 
 /** Demo content is authored as YAML and shipped as plain JSON, so no parser reaches the browser. */
 function yamlPlugin(): Plugin {
@@ -50,6 +52,7 @@ function excalidrawFontsPlugin(): Plugin {
       });
     },
     generateBundle() {
+      if (this.environment.name !== 'client') return;
       for (const file of readdirSync(folder, { recursive: true, encoding: 'utf8' })) {
         if (!file.endsWith('.woff2')) continue;
         const source = readFileSync(join(folder, file));
@@ -78,19 +81,27 @@ export function readBuild(folder: string): { commit: string; builtAt: string } {
   }
 }
 
-export default defineConfig({
+export default defineConfig(async ({ mode }) => ({
   define: { HAOSTUDY_BUILD: JSON.stringify(readBuild(import.meta.dirname)) },
   plugins: [
     yamlPlugin(),
     excalidrawFontsPlugin(),
     mcpPlugin(),
+    // Runs the server in the runtime of Cloudflare. Tests start one of their own.
+    !process.env.VITEST &&
+      cloudflare({
+        persistState: { path: STATE },
+        inspectorPort: false,
+        // Only `npm run build` makes something for production.
+        config: () => ({
+          vars: { ENVIRONMENT: mode === 'production' ? 'production' : 'local' },
+        }),
+      }),
     react(),
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
   ],
-  resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
-  },
+  resolve: { alias: ALIAS },
   server: { port: DEV_PORT, strictPort: true },
   preview: { port: Number(process.env.PORT ?? APP_PORT), strictPort: true },
   build: {
@@ -132,6 +143,29 @@ export default defineConfig({
           setupFiles: ['./src/shared/testing/setup-dom.ts'],
         },
       },
+      {
+        // Runs inside of the runtime of Cloudflare. Each file starts with an empty database.
+        plugins: [
+          cloudflareTest({
+            wrangler: { configPath: './wrangler.jsonc' },
+            miniflare: {
+              bindings: {
+                ENVIRONMENT: 'local',
+                MIGRATIONS: await readD1Migrations('server/migrations'),
+              },
+            },
+          }),
+        ],
+        resolve: { alias: ALIAS },
+        define: { HAOSTUDY_BUILD: JSON.stringify(readBuild(import.meta.dirname)) },
+        test: {
+          name: 'server',
+          include: ['server/**/*.test.ts'],
+          // This runtime measures time with the clock of the computer, which may jump by seconds in WSL.
+          testTimeout: 60_000,
+          setupFiles: ['./server/testing/setup.ts'],
+        },
+      },
     ],
   },
-});
+}));

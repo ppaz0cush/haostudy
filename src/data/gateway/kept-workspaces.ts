@@ -7,8 +7,9 @@ import {
   migrateChange,
   migrateSnapshot,
   type Migration,
-} from '../migrations';
-import type { KeptWorkspace, UnsavedChange, WorkspaceSnapshot } from './types';
+  type WorkspaceSnapshot,
+} from '@/contract';
+import type { KeptWorkspace, UnsavedChange } from './types';
 
 /**
  * Workspaces that were put aside. They live among the single records of the database, so that no

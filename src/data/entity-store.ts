@@ -6,7 +6,7 @@ import {
   type Id,
   type Tx,
 } from '@/domain';
-import type { WorkspaceCollections } from './gateway/types';
+import type { WorkspaceCollections } from '@/contract';
 
 export type EntityState = { readonly [K in CollectionName]: ReadonlyMap<Id, Collections[K]> };
 

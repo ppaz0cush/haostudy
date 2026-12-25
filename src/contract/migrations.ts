@@ -1,10 +1,5 @@
 import { COLLECTION_NAMES } from '@/domain';
-import type {
-  TableName,
-  UnsavedChange,
-  WorkspaceCollections,
-  WorkspaceSnapshot,
-} from './gateway/types';
+import type { TableName, WorkspaceCollections, WorkspaceSnapshot } from './stored';
 
 export interface Migration {
   /** The schema version that this migration produces. */
@@ -124,17 +119,19 @@ export const migrateRecord = (
     .reduce((current, { tables }) => (tables[table]?.(current) as object) ?? current, record);
 
 /** Upgrades a change that was put aside by an older version, together with what it was based on. */
-export const migrateChange = (
-  change: UnsavedChange,
+export const migrateChange = <
+  C extends { table: TableName; value: object | null; base?: object | undefined },
+>(
+  change: C,
   fromVersion: number,
   migrations: readonly Migration[] = MIGRATIONS,
-): UnsavedChange => {
+): C => {
   const upgrade = (record: object) => migrateRecord(change.table, record, fromVersion, migrations);
   return {
     ...change,
     value: change.value && upgrade(change.value),
     base: change.base && upgrade(change.base),
-  } as UnsavedChange;
+  };
 };
 
 export function migrateSnapshot(

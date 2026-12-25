@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EMPTY_CONCEPT_FILTER, EMPTY_QUESTION_FILTER } from '@/domain';
-import type { WorkspaceSnapshot } from './gateway/types';
-import { currentSchemaVersion } from './migrations';
+import { currentSchemaVersion, type WorkspaceSnapshot } from '@/contract';
 import { nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
 import { isZip, openZip } from './zip';
 

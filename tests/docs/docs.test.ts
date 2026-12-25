@@ -11,6 +11,7 @@ const IGNORED = new Set([
   'dist-test',
   'test-results',
   'playwright-report',
+  '.wrangler',
 ]);
 
 function filesBelow(directory: string): string[] {
@@ -58,7 +59,17 @@ describe('documentation', () => {
   });
 
   it('describes every module', () => {
-    const layers = ['app', 'data', 'domain', 'features', 'mock-data', 'navigation', 'shared'];
+    const layers = [
+      'app',
+      'contract',
+      'data',
+      'domain',
+      'features',
+      'mock-data',
+      'navigation',
+      'shared',
+      '../server',
+    ];
     const features = readdirSync(join(ROOT, 'src/features'), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => `features/${entry.name}`);

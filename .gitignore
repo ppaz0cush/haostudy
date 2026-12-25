@@ -3,6 +3,7 @@ node_modules
 /dist/
 /dist-app/
 /dist-test/
+/.wrangler/
 coverage/
 playwright-report/
 test-results/

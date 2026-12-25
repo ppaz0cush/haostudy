@@ -1,0 +1,196 @@
+import type { TableName, WireRecords } from '@/contract';
+
+/** How one field of a record is stored. */
+export type Field =
+  | { kind: 'value' | 'boolean' | 'json'; column: string }
+  /** A list of ids: one row each, in a table of its own. */
+  | { kind: 'ids'; table: string; owner: string; item: string }
+  /** Small objects that only exist within the record, such as links: one row each, too. */
+  | { kind: 'parts'; table: string; owner: string; columns: Readonly<Record<string, string>> };
+
+export interface RecordDefinition {
+  table: string;
+  /** In the order in which the fields appear in the record. */
+  fields: Readonly<Record<string, Field>>;
+  /** Has the column "written_by", which the server fills in for its own use. */
+  hasAuthor: boolean;
+}
+
+const value = (column: string): Field => ({ kind: 'value', column });
+const boolean = (column: string): Field => ({ kind: 'boolean', column });
+const json = (column: string): Field => ({ kind: 'json', column });
+const ids = (table: string, owner: string, item: string): Field => ({
+  kind: 'ids',
+  table,
+  owner,
+  item,
+});
+
+const id = value('id');
+const timestamps = { createdAt: value('created_at'), updatedAt: value('updated_at') };
+const archivedAt = value('archived_at');
+const datesSetAt = value('dates_set_at');
+
+/** The compiler reports a field that is missing here or does not exist any more. */
+function define<K extends TableName>(
+  table: string,
+  fields: Record<keyof WireRecords[K], Field>,
+  hasAuthor = false,
+): RecordDefinition {
+  return { table, fields, hasAuthor };
+}
+
+/**
+ * The only place that knows both the records of the app and the tables of the database. All SQL for
+ * reading and writing records is made from it (`statements.ts`).
+ */
+export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
+  attachments: define<'attachments'>('attachments', {
+    id,
+    name: value('name'),
+    mimeType: value('mime_type'),
+    size: value('size'),
+    sha256: value('sha256'),
+    createdAt: value('created_at'),
+  }),
+  drawings: define<'drawings'>(
+    'drawings',
+    {
+      id,
+      content: value('content'),
+      preview: json('preview'),
+      conflicts: value('conflicts'),
+      plainText: value('plain_text'),
+      ...timestamps,
+    },
+    true,
+  ),
+  documents: define<'documents'>(
+    'documents',
+    {
+      id,
+      format: value('format'),
+      formatVersion: value('format_version'),
+      blocks: value('blocks'),
+      plainText: value('plain_text'),
+      ...timestamps,
+    },
+    true,
+  ),
+  topics: define<'topics'>('topics', {
+    id,
+    name: value('name'),
+    description: value('description'),
+    color: value('color'),
+    fundamentalConceptIds: ids('topic_fundamentals', 'topic_id', 'concept_id'),
+    order: value('sort_order'),
+    ...timestamps,
+  }),
+  concepts: define<'concepts'>('concepts', {
+    id,
+    title: value('title'),
+    description: value('description'),
+    topicIds: ids('concept_topics', 'concept_id', 'topic_id'),
+    status: value('status'),
+    priority: value('priority'),
+    references: {
+      kind: 'parts',
+      table: 'concept_references',
+      owner: 'concept_id',
+      columns: { id: 'id', title: 'title', url: 'url' },
+    },
+    documentId: value('document_id'),
+    archivedAt,
+    ...timestamps,
+    datesSetAt,
+  }),
+  relationshipTypes: define<'relationshipTypes'>('relationship_types', {
+    id,
+    name: value('name'),
+    inverseName: value('inverse_name'),
+    directed: boolean('directed'),
+    color: value('color'),
+    line: value('line'),
+    order: value('sort_order'),
+    ...timestamps,
+  }),
+  relationships: define<'relationships'>('relationships', {
+    id,
+    sourceId: value('source_id'),
+    targetId: value('target_id'),
+    typeId: value('type_id'),
+    directed: boolean('directed'),
+    label: value('label'),
+    ...timestamps,
+  }),
+  boards: define<'boards'>('boards', {
+    id,
+    name: value('name'),
+    description: value('description'),
+    topicIds: ids('board_topics', 'board_id', 'topic_id'),
+    hiddenRelationshipIds: ids('board_hidden_relationships', 'board_id', 'relationship_id'),
+    ...timestamps,
+    datesSetAt,
+  }),
+  boardNodes: define<'boardNodes'>('board_nodes', {
+    id,
+    boardId: value('board_id'),
+    conceptId: value('concept_id'),
+    x: value('x'),
+    y: value('y'),
+    width: value('width'),
+    height: value('height'),
+    shape: value('shape'),
+    color: value('color'),
+    ...timestamps,
+  }),
+  questions: define<'questions'>('questions', {
+    id,
+    title: value('title'),
+    note: value('note'),
+    answerDocumentId: value('answer_document_id'),
+    topicIds: ids('question_topics', 'question_id', 'topic_id'),
+    conceptIds: ids('question_concepts', 'question_id', 'concept_id'),
+    status: value('status'),
+    priority: value('priority'),
+    difficulty: value('difficulty'),
+    confidence: value('confidence'),
+    lastReviewedAt: value('last_reviewed_at'),
+    reviewCount: value('review_count'),
+    archivedAt,
+    ...timestamps,
+    datesSetAt,
+  }),
+  questionReviews: define<'questionReviews'>('question_reviews', {
+    id,
+    questionId: value('question_id'),
+    reviewedAt: value('reviewed_at'),
+    confidence: value('confidence'),
+    previousConfidence: value('previous_confidence'),
+  }),
+  savedViews: define<'savedViews'>('saved_views', {
+    id,
+    scope: value('scope'),
+    name: value('name'),
+    filter: json('filter'),
+    layout: json('layout'),
+    order: value('sort_order'),
+    ...timestamps,
+  }),
+};
+
+/** A record comes after everything it refers to. Deleting goes the other way. */
+export const PARENTS_FIRST = [
+  'attachments',
+  'drawings',
+  'documents',
+  'topics',
+  'relationshipTypes',
+  'concepts',
+  'relationships',
+  'boards',
+  'boardNodes',
+  'questions',
+  'questionReviews',
+  'savedViews',
+] as const satisfies readonly TableName[];

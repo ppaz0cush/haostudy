@@ -6,10 +6,16 @@ import {
   type CollectionName,
   type IsoDateTime,
 } from '@/domain';
-import type { WorkspaceCollections, WorkspaceSnapshot } from './gateway/types';
-import { currentSchemaVersion, migrateSnapshot } from './migrations';
+import {
+  COLLECTION_SCHEMAS,
+  currentSchemaVersion,
+  documentSchema,
+  drawingSchema,
+  migrateSnapshot,
+  type WorkspaceCollections,
+  type WorkspaceSnapshot,
+} from '@/contract';
 import { getGateway } from './persistence';
-import { COLLECTION_SCHEMAS, documentSchema, drawingSchema } from './schemas';
 import { currentSnapshot } from './snapshot';
 import { createZip, isZip, openZip, type ZipEntry } from './zip';
 

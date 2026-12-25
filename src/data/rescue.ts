@@ -1,8 +1,13 @@
 import { COLLECTION_NAMES } from '@/domain';
 import { misfits, tryToRestore, writeBackup, type Backup } from './backup';
-import type { UnsavedChange, WorkspaceSnapshot } from './gateway/types';
+import {
+  currentSchemaVersion,
+  migrateChange,
+  MIGRATIONS,
+  type WorkspaceSnapshot,
+} from '@/contract';
+import type { UnsavedChange } from './gateway/types';
 import { applyChanges } from './merge';
-import { currentSchemaVersion, migrateChange, MIGRATIONS } from './migrations';
 import { journal, type JournalEntry } from './persistence/journal';
 
 const TIMEOUT = 10_000;

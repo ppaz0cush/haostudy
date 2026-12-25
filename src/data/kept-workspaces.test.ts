@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Concept } from '@/domain';
-import { MIGRATIONS, type Migration } from './migrations';
+import { MIGRATIONS, type Migration } from '@/contract';
 import { damage, nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
 
 type App = Awaited<ReturnType<typeof openApp>>;

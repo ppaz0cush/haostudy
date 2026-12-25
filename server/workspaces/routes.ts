@@ -1,0 +1,239 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import {
+  activateRequestSchema,
+  importRequestSchema,
+  newWorkspaceSchema,
+  positionSchema,
+  saveRequestSchema,
+  TABLE_NAMES,
+  type Delta,
+  type FoundRecord,
+  type RecordChange,
+  type RecordPage,
+  type SaveRequest,
+  type StartOver,
+  type WireRecord,
+  type WorkspaceInfo,
+} from '@/contract';
+import { actorOf } from '../auth/access';
+import { ApiError } from '../http/errors';
+import { answers, body, createRouter, described, sendJson } from '../http/router';
+import { findRecords, readPage, readRecords } from '../records/read';
+import { requireValid } from '../records/validate';
+import { readDelta } from './delta';
+import { importRecords } from './import';
+import { saveChanges } from './save';
+import {
+  activateWorkspace,
+  createWorkspace,
+  deleteWorkspace,
+  describeCurrentWorkspace,
+  positionOf,
+  requireWorkspace,
+} from './workspaces';
+
+const tags = ['Synchronization'];
+const id = z.string().meta({ description: 'The id of a workspace, see `GET /workspace`' });
+const table = z.enum(TABLE_NAMES);
+const done = z.object({ done: z.literal(true) });
+const record = described<WireRecord>('A record as it is stored');
+
+/** What the app itself uses. Programs are better served by the endpoints for concepts, questions and so on. */
+export const workspaceRoutes = createRouter()
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/workspace',
+      tags,
+      summary: 'The current data: its id, its position, and earlier states that are kept',
+      responses: answers(
+        described<WorkspaceInfo>('The current workspace'),
+        'The current workspace. "not_found" while there is no data at all',
+      ),
+    }),
+    async (c) => {
+      const workspace = await describeCurrentWorkspace(c.env.DB);
+      if (!workspace) throw new ApiError('not_found', 'There is no data yet');
+      return c.json(workspace, 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post',
+      path: '/workspaces',
+      tags,
+      summary:
+        'Creates an empty workspace to import data into. Nobody sees it until it is activated',
+      request: { body: body(newWorkspaceSchema) },
+      responses: answers(z.object({ id }), 'The new workspace'),
+    }),
+    async (c) => c.json({ id: await createWorkspace(c.env.DB, c.req.valid('json').source) }, 200),
+  )
+  .openapi(
+    createRoute({
+      method: 'post',
+      path: '/workspaces/{id}/import',
+      tags,
+      summary: 'Adds records to a workspace that is not activated yet. Can be repeated',
+      request: { params: z.object({ id }), body: body(importRequestSchema) },
+      responses: answers(done, 'The records are stored'),
+    }),
+    async (c) => {
+      const { table: name, part, records } = c.req.valid('json');
+      const values = records as unknown as WireRecord[];
+      if (part === 'records') {
+        requireValid(values.map((value) => ({ table: name, id: value.id, value })));
+      }
+      const { id: workspaceId } = c.req.valid('param');
+      await importRecords(c.env.DB, workspaceId, name, part, values, actorOf(c.get('session')));
+      return c.json({ done: true as const }, 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post',
+      path: '/workspaces/{id}/activate',
+      tags,
+      summary: 'Makes a workspace the current one, and keeps the one before',
+      request: { params: z.object({ id }), body: body(activateRequestSchema) },
+      responses: answers(done, 'It is the current workspace now'),
+    }),
+    async (c) => {
+      await activateWorkspace(c.env.DB, c.req.valid('param').id, c.req.valid('json').counts);
+      return c.json({ done: true as const }, 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'delete',
+      path: '/workspaces/{id}',
+      tags,
+      summary: 'Deletes an earlier state of the data for good',
+      request: { params: z.object({ id }) },
+      responses: answers(done, 'It is deleted'),
+    }),
+    async (c) => {
+      const workspace = await requireWorkspace(c.env.DB, c.req.valid('param').id);
+      await deleteWorkspace(c.env.DB, workspace.id);
+      return c.json({ done: true as const }, 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/workspaces/{id}/records/{table}',
+      tags,
+      summary: 'All records of one kind, page by page',
+      request: {
+        params: z.object({ id, table }),
+        query: z.object({
+          after: z.string().default('').meta({ description: 'The `next` of the page before' }),
+          limit: z.coerce.number().int().min(1).max(5000).default(2500),
+        }),
+      },
+      responses: answers(described<RecordPage>('A page of records'), 'Ordered by id'),
+    }),
+    async (c) => {
+      const { id: workspaceId, table: name } = c.req.valid('param');
+      const { after, limit } = c.req.valid('query');
+      const { records, next } = await readPage(c.env.DB, workspaceId, name, after, limit);
+      const list = records.map((row) => row.record).join(',');
+      return sendJson(c, `{"records":[${list}],"next":${JSON.stringify(next)}}`);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/workspaces/{id}/records/{table}/{recordId}',
+      tags,
+      summary: 'One record',
+      request: { params: z.object({ id, table, recordId: z.string() }) },
+      responses: answers(z.object({ value: record }), 'The record'),
+    }),
+    async (c) => {
+      const { id: workspaceId, table: name, recordId } = c.req.valid('param');
+      const [found] = await readRecords(c.env.DB, workspaceId, name, [recordId]);
+      if (!found) throw new ApiError('not_found', 'This record is not stored');
+      return sendJson(c, `{"value":${found.record}}`);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post',
+      path: '/workspaces/{id}/lookup',
+      tags,
+      summary: 'Records as they are now, and the batch that wrote or deleted each of them',
+      request: {
+        params: z.object({ id }),
+        body: body(
+          z.object({
+            records: z
+              .array(z.object({ table, id: z.string() }))
+              .min(1)
+              .max(1000),
+          }),
+        ),
+      },
+      responses: answers(
+        z.object({ records: z.array(described<FoundRecord>('A record')) }),
+        'One entry for each, also when it does not exist',
+      ),
+    }),
+    async (c) => {
+      const { records } = c.req.valid('json');
+      return sendJson(c, await findRecords(c.env.DB, c.req.valid('param').id, records));
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/workspaces/{id}/changes',
+      tags,
+      summary: 'What has changed since a position',
+      request: {
+        params: z.object({ id }),
+        query: z.object({ revision: z.coerce.number().int().min(0), head: z.string() }),
+      },
+      responses: answers(
+        described<Delta | StartOver>(
+          'The changes, or `reload` when everything must be loaded again',
+        ),
+        'The changes and the new position',
+      ),
+    }),
+    async (c) => {
+      const since = positionSchema.parse(c.req.valid('query'));
+      const workspace = await requireWorkspace(c.env.DB, c.req.valid('param').id);
+      if (workspace.status !== 'current') {
+        throw new ApiError('workspace_replaced', 'All data was replaced since then');
+      }
+      const isCurrent = workspace.revision === since.revision && workspace.head === since.head;
+      // The usual answer, many times a day. It must not cost more than one row.
+      if (isCurrent) return c.json({ ...positionOf(workspace), changes: [] }, 200);
+      return sendJson(c, await readDelta(c.env.DB, workspace, since));
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post',
+      path: '/workspaces/{id}/changes',
+      tags,
+      summary: 'Stores changes, all or none of them, if nothing else was stored since `since`',
+      request: { params: z.object({ id }), body: body(saveRequestSchema) },
+      responses: answers(
+        positionSchema,
+        'The new position. "behind" comes with everything that the client has missed',
+      ),
+    }),
+    async (c) => {
+      const request = c.req.valid('json') as unknown as SaveRequest;
+      requireValid(request.changes);
+      const isTwice = new Set(request.changes.map((change: RecordChange) => change.id)).size;
+      if (isTwice < request.changes.length) {
+        throw new ApiError('bad_request', 'A batch can only contain one change for each record');
+      }
+      const { id: workspaceId } = c.req.valid('param');
+      const actor = actorOf(c.get('session'));
+      return c.json(await saveChanges(c.env.DB, workspaceId, request, actor), 200);
+    },
+  );

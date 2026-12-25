@@ -1,7 +1,7 @@
 import type { Id } from '@/domain';
 import { receiveDocument } from './documents';
 import { receiveDrawing } from './drawings';
-import type { TableName, WorkspaceSnapshot } from './gateway/types';
+import type { TableName, WorkspaceSnapshot } from '@/contract';
 import { idsIn } from './ids-in';
 import { getGateway, journal, persistence } from './persistence';
 import { currentSnapshot } from './snapshot';

@@ -1,5 +1,6 @@
 import { COLLECTION_NAMES } from '@/domain';
-import type { UnsavedChange, WorkspaceCollections, WorkspaceSnapshot } from './gateway/types';
+import type { WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
+import type { UnsavedChange } from './gateway/types';
 import { applyChanges } from './merge';
 import { getGateway, persistence } from './persistence';
 

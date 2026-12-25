@@ -8,8 +8,8 @@ description: Change what HaoStudy stores - new or renamed fields, new kinds of r
 The user has years of data in the old shape. Reading it must never fail or lose anything.
 
 1. **Type.** Change the entity in `src/domain/entities`. Give the field a value that means "not set" instead of making it optional.
-2. **Schema.** Change `src/data/schemas.ts`. The compiler reports when both do not agree.
-3. **Migration.** Append an entry to `MIGRATIONS` in `src/data/migrations.ts` with the next version. It receives a record in the old
+2. **Schema.** Change `src/contract/schemas.ts`. The compiler reports when both do not agree.
+3. **Migration.** Append an entry to `MIGRATIONS` in `src/contract/migrations.ts` with the next version. It receives a record in the old
    shape and returns the new one. The same function upgrades IndexedDB and old backup files.
    - Never change or remove an existing migration.
    - Two branches must not use the same version for different changes. Before merging, give yours the next one, and never open data
@@ -28,7 +28,7 @@ A **new kind of record** additionally needs: `COLLECTION_NAMES` and `Collections
 check in `domain/queries/integrity.ts` if it refers to other records. Its table is created by `newTables` in the migration; never
 change `INITIAL_TABLES`.
 
-**Content that is loaded on demand** (like documents and drawings) goes into `CONTENT_TABLES` in `src/data/gateway/types.ts` instead.
+**Content that is loaded on demand** (like documents and drawings) goes into `CONTENT_TABLES` in `src/contract/stored.ts` instead.
 Casts hide some places from the compiler, so follow `drawings` through `src/data`: snapshot, backup, migrations, merge, tab-sync,
 cleanup.
 
