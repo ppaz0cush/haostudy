@@ -1,0 +1,69 @@
+import { Keyboard, Moon, PanelLeft, Plus, Sun, type LucideIcon } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { openNewConcept, openNewQuestion } from '@/features/knowledge';
+import { usePeek } from '@/navigation';
+import { setPreferences, useResolvedTheme } from '@/shared/preferences';
+import { SHORTCUTS } from '@/shared/shortcuts';
+import { MAIN_PAGES, OTHER_PAGES } from './pages';
+import { toggleSidebar, useDialogs } from './shell-store';
+
+export interface Command {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  shortcut?: string;
+  /** The shortcut also works while something is being typed. */
+  whileTyping?: boolean;
+  run: () => void;
+}
+
+/** What can be done on every page. The command palette lists it, and the shell listens to the shortcuts. */
+export function useCommands(): Command[] {
+  const navigate = useNavigate();
+  const { open } = usePeek();
+  const theme = useResolvedTheme();
+  return [
+    {
+      id: 'new-concept',
+      label: 'New concept',
+      icon: Plus,
+      shortcut: SHORTCUTS.newConcept.keys,
+      run: () => openNewConcept({ open: (id) => open({ type: 'concept', id }) }),
+    },
+    {
+      id: 'new-question',
+      label: 'New question',
+      icon: Plus,
+      shortcut: SHORTCUTS.newQuestion.keys,
+      run: () => openNewQuestion({ open: (id) => open({ type: 'question', id }) }),
+    },
+    ...[...MAIN_PAGES, ...OTHER_PAGES].map(({ path, command, icon, shortcut }) => ({
+      id: path,
+      label: command,
+      icon,
+      shortcut,
+      run: () => void navigate(path),
+    })),
+    {
+      id: 'theme',
+      label: theme === 'dark' ? 'Use light theme' : 'Use dark theme',
+      icon: theme === 'dark' ? Sun : Moon,
+      run: () => setPreferences({ theme: theme === 'dark' ? 'light' : 'dark' }),
+    },
+    {
+      id: 'sidebar',
+      label: 'Toggle sidebar',
+      icon: PanelLeft,
+      shortcut: SHORTCUTS.toggleSidebar.keys,
+      whileTyping: true,
+      run: toggleSidebar,
+    },
+    {
+      id: 'shortcuts',
+      label: 'Keyboard shortcuts',
+      icon: Keyboard,
+      shortcut: SHORTCUTS.help.keys,
+      run: () => useDialogs.setState({ open: 'shortcuts' }),
+    },
+  ];
+}

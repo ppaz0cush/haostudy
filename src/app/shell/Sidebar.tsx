@@ -1,18 +1,12 @@
 import {
-  BookOpen,
   ChevronDown,
   ChevronRight,
-  GraduationCap,
-  MessageCircleQuestion,
   Moon,
   PanelLeft,
   Plus,
   Search,
-  Settings,
   Sun,
-  Trash2,
   Workflow,
-  type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router';
@@ -29,30 +23,9 @@ import { openMenu } from '@/shared/ui/overlays';
 import { ResizeHandle } from '@/shared/ui/ResizeHandle';
 import { Dot } from '@/shared/ui/Tag';
 import { Tooltip } from '@/shared/ui/Tooltip';
+import { MAIN_PAGES, OTHER_PAGES, type AppPage } from './pages';
 import { SaveIndicator } from './SaveIndicator';
 import { toggleSidebar, useDialogs, useShell } from './shell-store';
-
-const MAIN: { to: string; label: string; icon: LucideIcon; shortcut: string }[] = [
-  {
-    to: routes.knowledge,
-    label: 'Knowledge',
-    icon: BookOpen,
-    shortcut: SHORTCUTS.goKnowledge.keys,
-  },
-  {
-    to: routes.questions,
-    label: 'Questions',
-    icon: MessageCircleQuestion,
-    shortcut: SHORTCUTS.goQuestions.keys,
-  },
-  { to: routes.boards, label: 'Boards', icon: Workflow, shortcut: SHORTCUTS.goBoards.keys },
-  {
-    to: routes.revision,
-    label: 'Revision',
-    icon: GraduationCap,
-    shortcut: SHORTCUTS.goRevision.keys,
-  },
-];
 
 const ITEM =
   'flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-fg-muted hover:bg-hover hover:text-fg';
@@ -90,8 +63,8 @@ export function Sidebar() {
           shortcut={SHORTCUTS.search.keys}
           onClick={openSearch}
         />
-        {MAIN.map(({ to, label, icon, shortcut }) => (
-          <IconLink key={to} to={to} label={label} icon={icon} shortcut={shortcut} side="right" />
+        {MAIN_PAGES.map((page) => (
+          <IconLink key={page.path} page={page} side="right" />
         ))}
         <div className="mt-auto flex flex-col items-center gap-1">
           <BackupReminder iconOnly />
@@ -99,8 +72,9 @@ export function Sidebar() {
             <SaveIndicator iconOnly />
           </span>
           {themeButton}
-          <IconLink to={routes.trash} label="Trash" icon={Trash2} side="right" />
-          <IconLink to={routes.settings()} label="Settings" icon={Settings} side="right" />
+          {OTHER_PAGES.map((page) => (
+            <IconLink key={page.path} page={page} side="right" />
+          ))}
         </div>
       </nav>
     );
@@ -131,8 +105,8 @@ export function Sidebar() {
           <span className="flex-1">Search</span>
           <span className="text-xs">{formatShortcut(SHORTCUTS.search.keys)}</span>
         </button>
-        {MAIN.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} className={itemClass}>
+        {MAIN_PAGES.map(({ path, label, icon: Icon }) => (
+          <NavLink key={path} to={path} className={itemClass}>
             <Icon size={15} aria-hidden />
             {label}
           </NavLink>
@@ -164,14 +138,9 @@ export function Sidebar() {
           <SaveIndicator />
         </span>
         {themeButton}
-        <IconLink to={routes.trash} label="Trash" icon={Trash2} side="top" />
-        <IconLink
-          to={routes.settings()}
-          label="Settings"
-          icon={Settings}
-          shortcut={SHORTCUTS.goSettings.keys}
-          side="top"
-        />
+        {OTHER_PAGES.map((page) => (
+          <IconLink key={page.path} page={page} side="top" />
+        ))}
       </div>
       <ResizeHandle
         label="Resize sidebar"
@@ -186,19 +155,12 @@ export function Sidebar() {
   );
 }
 
-interface IconLinkProps {
-  to: string;
-  label: string;
-  icon: LucideIcon;
-  shortcut?: string;
-  side: 'top' | 'right';
-}
-
-function IconLink({ to, label, icon: Icon, shortcut, side }: IconLinkProps) {
+function IconLink({ page, side }: { page: AppPage; side: 'top' | 'right' }) {
+  const { path, label, icon: Icon, shortcut } = page;
   return (
     <Tooltip label={label} shortcut={shortcut} side={side}>
       <NavLink
-        to={to}
+        to={path}
         aria-label={label}
         className={({ isActive }) =>
           cn(ITEM, 'w-7 justify-center px-0', isActive && 'bg-active text-fg')
@@ -251,6 +213,7 @@ function TopicLinks() {
   return topics.map((topic) => (
     <NavLink
       key={topic.id}
+      // Without a tab, so that it is marked on every one of them.
       to={`/topics/${topic.id}`}
       onContextMenu={(event) => {
         event.preventDefault();

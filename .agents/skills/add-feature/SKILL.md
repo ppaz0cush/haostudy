@@ -19,7 +19,11 @@ Follow `change-data-model` first. Then: table column, filter, grouping and side 
 
 ## A new page in an existing feature
 
-URL builder in `navigation/routes.ts`, route in `app/router.tsx`, export in the feature's `pages.ts`.
+1. URL builder in `navigation/routes.ts`, export in the feature's `pages.ts`, route in `app/router.tsx`. The first page of a feature
+   also needs a line in `preloadFeatures` in `app/startup.ts`, or it does not open without a connection.
+2. If the user can go there from everywhere: an entry in `app/shell/pages.ts`. Sidebar, command palette and shortcut follow from it.
+
+A new page in the settings needs only a name in `SettingsSection` (`navigation/routes.ts`). The compiler asks for the rest.
 
 ## A new feature module
 
