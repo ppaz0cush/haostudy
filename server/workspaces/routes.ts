@@ -196,7 +196,10 @@ export const workspaceRoutes = createRouter()
       summary: 'What has changed since a position',
       request: {
         params: z.object({ id }),
-        query: z.object({ revision: z.coerce.number().int().min(0), head: z.string() }),
+        query: z.object({
+          revision: z.coerce.number().int().min(0),
+          head: positionSchema.shape.head,
+        }),
       },
       responses: answers(
         described<Delta | StartOver>(
@@ -206,7 +209,7 @@ export const workspaceRoutes = createRouter()
       ),
     }),
     async (c) => {
-      const since = positionSchema.parse(c.req.valid('query'));
+      const since = c.req.valid('query');
       const workspace = await requireWorkspace(c.env.DB, c.req.valid('param').id);
       if (workspace.status !== 'current') {
         throw new ApiError('workspace_replaced', 'All data was replaced since then');
