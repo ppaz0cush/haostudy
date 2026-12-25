@@ -30,6 +30,8 @@ _Empty until the user has given feedback._
 - Some tests do not depend on the code alone. Seen on 2026-12-25, also with the build before that day:
   - Two scenarios for undo on boards, and `tabs.test.ts` with its real delay of 250 ms, fail now and then on a busy machine.
   - "Keep pasted images" in drawings waits for the focus to return. It fails when it runs alone, and usually passes with the others.
+  - "Two tabs can write into the same document" fails in about a third of the runs on an overloaded machine. The page loads too
+    slowly, or the `End` key takes effect after the first letters, so that the text is complete, but split over two places.
 - `useBoardGraph` rebuilds all nodes when any concept changes. Unnoticeable with 100 nodes; look here first if boards
   with several hundred become slow.
 - `document.css` and `editor-theme.css` describe the same typography twice, because the editor's markup differs.
