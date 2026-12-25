@@ -7,15 +7,28 @@ records map to tables is in `server/records/definitions.ts`.
 
 - A file that was released is never changed. A new one gets the next number and is applied once, in order, by Wrangler, which notes that in the
   table `d1_migrations`.
-- Prefer adding: a new table, or a column with a default. Both are instant and cannot lose anything.
-- The version of the app that runs now has to work with the new database: it still runs while a release applies the migration, and
-  again when the user goes back. So first stop using something, and remove its column or table one release later.
+- Only add: a new table, or a column with a default. Both are instant and cannot lose anything. The next section says why.
 - There is no `ON DELETE CASCADE`. Rebuilding a table would silently delete the rows that refer to it.
 - Write `BEGIN` in a trigger in capitals. Cloudflare splits the file into statements by looking for exactly that word, so `begin` works
   everywhere else and fails only in production (cloudflare/workers-sdk#15314). `tests/build/migrations.test.ts` checks it.
 - There is no CHECK for lists of allowed values such as statuses. The application checks them, because SQLite can only change a CHECK
   by rebuilding the table.
 - Changing what records look like also needs a step for old backups. Follow `.agents/skills/change-data-model`.
+
+## What is stored only grows
+
+A bad update can be taken back without losing what was written since only if the program before understands what the new one has
+stored. History and trash also keep old records with the names that their properties had. So:
+
+| Change                    | What to do                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Something new             | A property, table or kind of block with a value that means "not set"                                    |
+| Another name              | Change the words that the user sees. The stored name stays                                              |
+| Another meaning or values | A new property, which the migration fills from the old one. The old one stays as it is, and is not used |
+| Not needed any more       | Do not show it any more. The property and its column stay, as `questions.difficulty` did                |
+
+`tests/build/migrations.test.ts` refuses a migration that changes or removes something. An unused column costs nothing; a lost one cannot be
+brought back. How to go back is in [maintenance.md](maintenance.md#going-back-when-an-update-was-bad).
 
 ## Rebuilding a table
 

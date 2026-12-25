@@ -57,7 +57,7 @@ docs/maintenance.md explains what to do, in “It refuses to start”.`);
   }));
   if (unknown.length > 0) {
     throw new Refusal(
-      `The data in ${folder.path} was written by a newer version of HaoStudy (${unknown.join(', ')}). Nothing was changed. Use that version again.`,
+      `The data in ${folder.path} was written by a newer version of HaoStudy (${unknown.join(', ')}). Nothing was changed. Use that version again. docs/maintenance.md explains how, and how to take back an update without losing anything.`,
     );
   }
   const runtime = await openRuntime(folder.state);
