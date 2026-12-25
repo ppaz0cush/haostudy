@@ -89,9 +89,10 @@ Begin with `npm run tool -- health`. Change nothing before there is a copy.
 
 This protects the data: an app that starts with an empty database looks as if everything was lost. Nothing was changed.
 
-- **"it would be empty although there is data":** the file of the database is named after `preview_database_id` in `wrangler.jsonc`, and that
-  has changed. `git log -p wrangler.jsonc` shows what it was. Put it back. If that is not possible,
-  `npm run tool -- restore <file from the message>` brings the data to where the app looks for it.
+- **"it would be empty although there is data":** if the file in the message is below `replaced`, a restore was stopped at its last step. Run it
+  again, or bring back what was there before with `npm run tool -- restore <file from the message>`. Otherwise `preview_database_id` in
+  `wrangler.jsonc` has changed, after which the file of the database is named. `git log -p wrangler.jsonc` shows what it was. Put it back. If
+  that is not possible, the same command brings the data to where the app looks for it.
 - **"none of its files can be found":** a part of the folder `state` is missing, for example after copying it. Bring back the whole folder, or
   restore a backup.
 - **"These tables are not as this version needs them":** a migration was changed after it had been applied to this database, or somebody has

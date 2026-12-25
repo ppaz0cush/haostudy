@@ -16,6 +16,8 @@ export interface DataFolder {
   copies: string;
   /** What was there before a backup was restored. */
   replaced: string;
+  /** What a restore is building. It is only there afterwards when the restore was stopped halfway. */
+  restoring: string;
   backups: string;
   /** The app as it was built last. */
   app: string;
@@ -28,6 +30,7 @@ export function dataFolderAt(path: string): DataFolder {
     state: below('state'),
     copies: below('copies'),
     replaced: below('replaced'),
+    restoring: below('restoring'),
     backups: below('backups'),
     app: below('app'),
   };
