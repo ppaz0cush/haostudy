@@ -29,7 +29,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **Documents and drawings**
 
-- The Back button of the browser changes the page underneath an open drawing (`drawing-session.ts`).
 - Properties of a block that the editor does not know are lost with the first edit ([decision](decisions/0003-rich-text.md)).
 - An image that is pasted, undone before its download has finished, and redone stays a link without a message.
 - When the first words of a document arrive from another tab while the cursor waits in the empty editor, typing continues that
