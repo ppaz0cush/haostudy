@@ -16,6 +16,7 @@ The user does not read code, so nobody else will find the mistake. Use a fresh c
    - Two tabs, two computers, no connection, a crash in the middle, an answer that gets lost, the same request twice, a clock that is set back
    - Undo afterwards. The trash and the history afterwards. A backup from before the change, and one from after it
    - Vietnamese text, emojis, code with `\n`, very long, empty, `null` instead of missing
+   - Does the way of saving change? Then let chance try it, too: `HISTORIES=500 npx vitest run src/data/simulation` ([testing](../../../docs/testing.md))
    - How many rows does it read and write, and how many requests does it take, with the data of years?
 4. **Is it proven?** Take the fix away for a moment: does its test fail? A test that passes either way proves nothing.
 5. **Confirm every finding** with a test or in the browser before you report it. Name what happens to the user, how to reproduce it, the place, and

@@ -116,11 +116,13 @@ Changing a stored type needs a migration. Follow `.agents/skills/change-data-mod
 `overruled-deletion.test.ts`, `workspace.test.ts` (start, import, replacing), `backup.test.ts`,
 `drawings.test.ts`, `documents.test.ts`, `earlier-versions.test.ts` (data of every version so far), `legacy/browser-data.test.ts`,
 `transactions.test.ts` and `revert.test.ts` (undo), `settings.test.ts`, `persistence/queue.test.ts`, `merge.test.ts`,
-`zip.test.ts`, `server/copy.test.ts`, `server/import.test.ts`.
+`zip.test.ts`, `server/copy.test.ts`, `server/import.test.ts`. `simulation/simulation.test.ts` lets random histories happen and looks
+whether a text got lost: run many of them after every change to saving ([testing](../../docs/testing.md)).
 
-They run against the real server (`testing-server.ts`) with several tabs in one process (`testing-tabs.ts`), whose connection can be
-cut, delayed, or lose its answers. A change here needs a test that fails without it. Messages between tabs take as long as the computer
-needs, so wait for their effect and never for a fixed time. `DEBUG=1` shows warnings.
+They run against the real server (`testing-server.ts`) with several tabs in one process (`testing-tabs.ts`), on one or more
+computers (`testing-computer.ts`). Their connection can be cut, delayed, or lose its answers. A change here needs a test that fails
+without it. Messages between tabs take as long as the computer needs, so wait for their effect and never for a fixed time. Only the
+simulation has a time of its own (`testing-clock.ts`). `DEBUG=1` shows warnings.
 
 Why it is like this: decisions [0001](../../docs/decisions/0001-local-first-data-layer.md),
 [0009](../../docs/decisions/0009-backups-and-updates.md) and [0010](../../docs/decisions/0010-server.md).
