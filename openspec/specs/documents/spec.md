@@ -51,7 +51,7 @@ The app SHALL keep everything that is written into a document that is open in mo
 - **THEN** only what was written here is taken back or repeated
 - **AND** what was written elsewhere stays, even in a block that was moved, indented or added here
 - **AND** what was removed or moved elsewhere does not return to its former place
-- **AND** a step stays as it is when undoing it would lose text, because the place of that text is gone
+- **AND** a step stays as it is when undoing it would lose text, even a single word of a line that was split elsewhere, because the place of that text is gone
 
 #### Scenario: Go on typing
 

@@ -31,8 +31,12 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 - When the page is closed or reloaded before a pasted image has been downloaded from its website, the image stays a link, without a
   message (`features/documents/pasted-images.ts`).
-- Undoing a new block keeps it, with the user's own words, when another tab has written into it (`features/documents/put-back.ts`).
-- Undo can leave words there twice after two editors have joined, split or moved the same lines (`features/documents/outside-text.ts`).
+- Undoing a new block keeps it, with the user's own words, when another tab has written into it (`features/documents/put-back.ts`). Left on
+  purpose: undo would have to guess which words in it are whose, and a wrong guess loses text. What is too much can be deleted by hand.
+- Undo can leave words there twice, or bring back words that were deleted elsewhere, after two editors have joined, split or moved the
+  same lines (`features/documents/outside-text.ts`). Left on purpose: it happens in about 2 of 1000 random rounds of
+  `two-editors.test.tsx`, and none of 9000 rounds lost text. The history of ProseMirror silently skips the half of a step whose place is
+  gone. Only a history of our own could undo a step completely or not at all.
 
 **Boards and exploration**
 

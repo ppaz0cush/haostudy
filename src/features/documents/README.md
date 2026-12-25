@@ -22,8 +22,10 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   The empty line of an empty document stays while the cursor waits in it, so that nobody types into the words of others.
 - `outside-text.ts` remembers what was written, deleted and moved elsewhere, because undo and redo can reverse it: they bring back
   a moved block as it was before the move. It then puts the text back and removes blocks that are not wanted (`put-back.ts`), and
-  the opposite of a corrected undo leads to the document from before. A block in which something was written elsewhere stays when
-  the user undoes adding it. `two-editors.test.tsx` does random things in two editors; let it play more rounds after a change here.
+  the opposite of a corrected undo leads to the document from before. If words would still be missing after that, the step stays as
+  it is (`losesText`). A block in which something was written elsewhere stays when the user undoes adding it.
+  `two-editors.test.tsx` does random things in two editors; let it play some thousand rounds after a change here, since 100 do not
+  find everything. A round that fails belongs to its `FORMER_FAILURES`.
 - `editor-schema.ts` lists the kinds of blocks. The reader must show all of them: a new kind needs a case in `DocumentReader`,
   otherwise `DocumentReader.test.tsx` fails. `TableView`, `FileView`, `CodeView` and `InlineContent` are its parts.
 - `DrawingBlock.tsx`, `BlockMenu.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, its

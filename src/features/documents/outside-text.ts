@@ -31,6 +31,8 @@ interface Mistake {
   /** Which of the steps in the history it was, counted from the first one. */
   step: number;
   before: Node;
+  /** The document before the step was made, if something was written elsewhere since then. */
+  start: Node | undefined;
   /** What to do about it: remove these blocks and put back these pieces, or show this document. */
   unwanted: UnwantedBlock[];
   lost: LostPiece[];
@@ -92,12 +94,15 @@ export const keepOutsideText = createExtension({
         update(view) {
           const { mistake } = key.getState(view.state)!;
           if (!mistake) return;
+          const { before, start, unwanted, lost, expected } = mistake;
           const tr = markAsOutside(view.state.tr);
-          if (mistake.expected) {
-            replaceDifference(tr, 0, tr.doc.firstChild!, mistake.expected.firstChild!);
+          const show = (doc: Node) => replaceDifference(tr, 0, tr.doc.firstChild!, doc.firstChild!);
+          if (expected) {
+            show(expected);
           } else {
-            removeUnwanted(tr, mistake.unwanted);
-            for (const piece of mistake.lost) putBack(tr, piece);
+            removeUnwanted(tr, unwanted);
+            for (const piece of lost) putBack(tr, piece);
+            if (start && losesText(start, before, tr.doc)) show(before);
           }
           view.dispatch(tr);
         },
@@ -157,16 +162,20 @@ function followHistory(
   const start = value.starts.get(step);
   if (start) lost.push(...findDropped(tr, start));
   const unwanted = findUnwanted(tr, value.removed);
-  let expected = corrections.findLast(
+  const expected = corrections.findLast(
     (correction) => correction.step === step && correction.after.eq(tr.before),
   )?.before;
-  if (texts.length > 0 && start && losesText(tr, start, lost)) expected ??= tr.before;
-  const isCorrect = expected ? expected.eq(tr.doc) : lost.length + unwanted.length === 0;
+  const outdated = texts.length > 0 ? start : undefined;
+  const isCorrect = expected
+    ? expected.eq(tr.doc)
+    : lost.length + unwanted.length === 0 && !(outdated && losesText(outdated, tr.before, tr.doc));
   return {
     ...value,
     texts,
     starts: new Map(value.starts).set(step, tr.before),
-    mistake: isCorrect ? undefined : { step, before: tr.before, unwanted, lost, expected },
+    mistake: isCorrect
+      ? undefined
+      : { step, before: tr.before, start: outdated, unwanted, lost, expected },
   };
 }
 
@@ -247,17 +256,19 @@ function findDropped(tr: Transaction, start: Node): LostPiece[] {
 }
 
 /**
- * Whether text that is older than the step disappears, apart from what is put back. To undo that a
- * line was joined to another one, the history removes it there, and then cannot insert it where it
- * was if that place is gone. Such a step stays as it is.
+ * Whether text that is older than the step is gone after undoing it. To undo that a line was joined to
+ * another one, the history removes it there, and then cannot insert it where it was if that place is
+ * gone. Such a step stays as it is.
  */
-function losesText(tr: Transaction, start: Node, lost: readonly LostPiece[]): boolean {
-  const textOf = (doc: Node) => doc.textBetween(0, doc.content.size, '\n');
-  const [before, after] = [textOf(tr.before), textOf(tr.doc)];
-  const returning = new Set(lost.map(({ blockId }) => blockId));
-  return [...findContents(start)].some(([blockId, position]) => {
-    const text = start.nodeAt(position)!.textContent;
-    return !after.includes(text) && before.includes(text) && !returning.has(blockId);
+function losesText(start: Node, before: Node, after: Node): boolean {
+  const textOf = (node: Node) => node.textBetween(0, node.content.size, '\n');
+  const [textBefore, textAfter] = [textOf(before), textOf(after)];
+  const isLost = (text: string) => textBefore.includes(text) && !textAfter.includes(text);
+  return [...findContents(start).values()].some((position) => {
+    const text = textOf(start.nodeAt(position)!);
+    if (textAfter.includes(text)) return false;
+    // The line may have been split elsewhere since then, so that only some of its words are in danger.
+    return isLost(text) || text.split(/\s+/).some(isLost);
   });
 }
 
@@ -272,8 +283,9 @@ function findChanged(tr: Transaction): Place[] {
         if (!node.isTextblock && !(node.isLeaf && node.isBlock)) return true;
         let from = Math.max(start, position);
         let to = node.isLeaf ? position + 1 : Math.min(end, position + node.nodeSize - 1);
-        if (oldStart < oldEnd && from > position) {
+        if (oldStart < oldEnd && start < end && from > position) {
           // "The" → "This" replaces only "e", but undo must not remove the first letters either.
+          // Letters next to a place where something was only deleted are not from elsewhere.
           const text = node.textBetween(0, node.content.size, '', ' ');
           from -= /[\p{L}\p{N}]*$/u.exec(text.slice(0, from - position - 1))![0].length;
           to += /^[\p{L}\p{N}]*/u.exec(text.slice(to - position - 1))![0].length;

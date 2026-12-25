@@ -115,6 +115,7 @@ describe('showing what was written elsewhere', () => {
       paragraph('b', 'Beta'),
       { ...paragraph('c', 'Gamma'), children: [paragraph('nested', 'Nested')] },
     ];
+    const half = { id: 'half', content: paragraph('half', 'ma').content };
     const at = (editor: DocumentEditor, id: string) => editor.setTextCursorPosition(id, 'start');
 
     it.each<{
@@ -268,6 +269,18 @@ describe('showing what was written elsewhere', () => {
         elsewhere: (blocks) => reword(blocks, 'The Gamma', 'This is KEEP'),
         undone: ['Alpha', 'Beta', 'This is KEEP', '  Nested'],
       },
+      {
+        name: 'by splitting the line behind words that were typed here',
+        here: (editor) => {
+          setCursor(editor, 'Gam');
+          editor.insertInlineContent(' mine');
+        },
+        elsewhere: (blocks) =>
+          blocks.flatMap((block) =>
+            block.id === 'c' ? [paragraph('c', 'Gam mine'), { ...block, ...half }] : [block],
+          ),
+        undone: ['Alpha', 'Beta', 'Gam', 'ma', '  Nested'],
+      },
     ])('$name', ({ here, elsewhere, undone }) => {
       const editor = openEditor(start);
       // An older step, which must still find its place afterwards.
@@ -309,6 +322,19 @@ describe('showing what was written elsewhere', () => {
       editor.redo();
       editor.redo();
       expect(outline(shown(editor))).toEqual(written);
+    });
+
+    it('and own text in a line that was joined here and split elsewhere', () => {
+      const [first, last] = [paragraph('n', 'First second'), paragraph('m', 'Last')];
+      const editor = openEditor([{ ...paragraph('a', 'Alpha'), children: [first, last] }]);
+      at(editor, 'n');
+      press(editor, 'Backspace');
+      expect(outline(shown(editor))).toEqual(['AlphaFirst second', '  Last']);
+      const split = [paragraph('a', 'AlphaFirst'), paragraph('half', 'second', [last])];
+      showOutsideChange(editor, split);
+      // "First" would be taken out of the line, but could not go back below it.
+      editor.undo();
+      expect(outline(shown(editor))).toEqual(['AlphaFirst', 'second', '  Last']);
     });
 
     it('and what was below a block that is not there any more', () => {
