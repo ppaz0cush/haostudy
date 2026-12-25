@@ -31,15 +31,19 @@ export function readAnswer(result: D1Result | undefined, repeatable: Repeatable 
   return JSON.parse(row.answer);
 }
 
+/** An answer can contain text that the user deletes for good afterwards, so it must not stay. */
+export const forgetOldAnswers = (db: D1Database): D1PreparedStatement =>
+  db
+    .prepare('DELETE FROM remembered_answers WHERE at < ?1')
+    .bind(new Date(Date.now() - REMEMBERED_FOR).toISOString());
+
 /** Has to be stored together with the change. Otherwise one of both could get lost. */
 export const rememberAnswer = (
   db: D1Database,
   { sessionId, key, request }: Repeatable,
   answer: object,
 ): D1PreparedStatement[] => [
-  db
-    .prepare('DELETE FROM remembered_answers WHERE at < ?1')
-    .bind(new Date(Date.now() - REMEMBERED_FOR).toISOString()),
+  forgetOldAnswers(db),
   db
     .prepare(
       'INSERT INTO remembered_answers (session_id, key, request, answer, at) VALUES (?1, ?2, ?3, ?4, ?5)',

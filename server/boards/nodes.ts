@@ -6,11 +6,12 @@ import {
   type Id,
   type NodePatch,
 } from '@/domain';
+import { isBetween } from '../connections/connections';
 import { ApiError } from '../http/errors';
 import { describeDeletion, type Deletion } from '../shared/deletion';
 import { editRecord, type Editor } from '../shared/edit';
 import { requireReferences } from '../shared/references';
-import { withIds } from '../shared/selection';
+import { select, withIds } from '../shared/selection';
 import { differing, type WorkingCopy } from '../shared/working-copy';
 import { nodesOf } from './boards';
 import { placeNodes } from './placement';
@@ -35,7 +36,12 @@ export const addNodes = (
   return editRecord(editor, {
     table: 'boards',
     id: boardId,
-    load: [nodesOf(boardId), withIds('concepts', conceptIds)],
+    load: [
+      nodesOf(boardId),
+      withIds('concepts', conceptIds),
+      // The first ones of an empty board are arranged by how they are connected.
+      select('relationships', isBetween(conceptIds)),
+    ],
     change: (copy) => {
       requireReferences(copy, 'concepts', 'body.nodes', conceptIds);
       const existing = copy.list('boardNodes');

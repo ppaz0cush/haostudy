@@ -1,4 +1,5 @@
 import { COLLECTION_NAMES } from '@/domain';
+import { forgetOldAnswers } from '../shared/remembered-answers';
 import type { WorkspaceRow } from '../workspaces/workspaces';
 
 const DAY = 24 * 60 * 60_000;
@@ -21,6 +22,7 @@ export function tidyUp(
   const latest = (column: string, otherwise: string) =>
     `coalesce((SELECT ${column} FROM changes WHERE workspace_id = ?1 AND at < ?2 ORDER BY revision DESC LIMIT 1), ${otherwise})`;
   return [
+    forgetOldAnswers(db),
     db
       .prepare(
         `UPDATE workspaces SET log_revision = ${latest('revision', 'log_revision')}, log_head = ${latest('batch_id', 'log_head')}, tidied_at = ?3
