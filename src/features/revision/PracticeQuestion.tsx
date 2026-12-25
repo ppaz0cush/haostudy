@@ -13,6 +13,7 @@ import {
   QuestionNote,
   RecallRating,
   RelatedKnowledge,
+  sketchAttempt,
   type PracticeSession,
 } from '@/features/questions';
 import { TopicTags } from '@/features/topics';
@@ -38,8 +39,7 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
   const earlier = session.results[questionId];
   const earlierReview = earlier && earlier !== 'skipped' ? earlier : null;
   const [revealed, setRevealed] = useState(earlierReview !== null);
-  const [attempt, setAttempt] = useState('');
-  const { index, questionIds } = session;
+  const { index, questionIds, attempt = '' } = session;
   usePrefetchedAnswers(questionIds.slice(index, index + 2));
 
   const reveal = () => setRevealed(true);
@@ -110,8 +110,8 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
                   aria-label="Your attempt"
                   rows={5}
                   value={attempt}
-                  onChange={(event) => setAttempt(event.target.value)}
-                  placeholder="Say it out loud, or sketch your answer here. This is not saved."
+                  onChange={(event) => sketchAttempt(event.target.value)}
+                  placeholder="Say it out loud, or sketch your answer here. It disappears once you have rated yourself."
                   className="mt-6 px-3 py-2.5 leading-normal"
                 />
               )}

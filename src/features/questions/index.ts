@@ -4,6 +4,7 @@ export {
   finishQuestion,
   previousQuestion,
   startPractice,
+  sketchAttempt,
   usePracticeSession,
   type PracticeSession,
 } from './practice-session';

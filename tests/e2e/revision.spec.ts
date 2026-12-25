@@ -81,6 +81,29 @@ test.describe('revision', () => {
     await expect(page.getByRole('region', { name: 'Your attempt' })).toBeVisible();
   });
 
+  test('the attempt is still there after leaving the page, until the question is rated', async ({
+    page,
+  }) => {
+    await page.goto('/questions');
+    await page.getByLabel('Filter questions').fill('redis');
+    await page.getByRole('button', { name: 'Practice these' }).click();
+    const attempt = page.getByLabel('Your attempt');
+    await attempt.fill('It keeps everything in memory');
+    // As when an assistant opens a page while the user is in the terminal.
+    await page.getByRole('link', { name: 'Boards', exact: true }).click();
+    await expect(page).toHaveURL(/\/boards/);
+    await page.goBack();
+    await expect(attempt).toHaveValue('It keeps everything in memory');
+    await page.reload();
+    await expect(attempt).toHaveValue('It keeps everything in memory');
+    await page.getByRole('button', { name: 'Reveal answer' }).click();
+    await expect(page.getByRole('region', { name: 'Your attempt' })).toContainText('in memory');
+    await page.getByRole('button', { name: 'Good' }).click();
+    await expect(attempt).toHaveValue('');
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page.getByRole('region', { name: 'Your attempt' })).toHaveCount(0);
+  });
+
   test('a note is written after revealing and shown again next time', async ({ page }) => {
     await page.goto('/questions');
     await page.getByLabel('Filter questions').fill('fan out invoices');

@@ -11,6 +11,8 @@ export interface PracticeSession {
   index: number;
   results: Readonly<Record<Id, PracticeResult>>;
   startedAt: IsoDateTime;
+  /** What was sketched for the current question. Only there until it is rated or skipped. */
+  attempt?: string;
 }
 
 /** One session at a time. It survives a reload, so an interrupted revision can be continued. */
@@ -25,6 +27,12 @@ export function startPractice(title: string, questionIds: readonly Id[]): void {
   });
 }
 
+export function sketchAttempt(attempt: string): void {
+  usePracticeSession.setState(({ session }) =>
+    session ? { session: { ...session, attempt } } : {},
+  );
+}
+
 /** Notes how the current question went and moves on to the next one. */
 export function finishQuestion(result: PracticeResult): void {
   usePracticeSession.setState(({ session }) => {
@@ -37,6 +45,7 @@ export function finishQuestion(result: PracticeResult): void {
         ...session,
         index: session.index + 1,
         results: { ...session.results, [id]: outcome },
+        attempt: '',
       },
     };
   });
@@ -44,6 +53,8 @@ export function finishQuestion(result: PracticeResult): void {
 
 export function previousQuestion(): void {
   usePracticeSession.setState(({ session }) =>
-    session && session.index > 0 ? { session: { ...session, index: session.index - 1 } } : {},
+    session && session.index > 0
+      ? { session: { ...session, index: session.index - 1, attempt: '' } }
+      : {},
   );
 }

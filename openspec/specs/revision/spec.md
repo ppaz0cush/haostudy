@@ -40,7 +40,7 @@ The app SHALL build a session from topics, a focus (needs practice, not seen lat
 
 ### Requirement: Practice
 
-The app SHALL show one question at a time, with a field for sketching an attempt that is not stored, a hidden answer, a rating, and the question's note and the related knowledge after revealing.
+The app SHALL show one question at a time, with a field for sketching an attempt, a hidden answer, a rating, and the question's note and the related knowledge after revealing.
 
 #### Scenario: Keyboard flow
 
@@ -50,7 +50,12 @@ The app SHALL show one question at a time, with a field for sketching an attempt
 #### Scenario: Interrupted session
 
 - **WHEN** the app is closed during a session
-- **THEN** the session can be continued at the same question later
+- **THEN** the session can be continued at the same question later, with the attempt that was sketched for it
+
+#### Scenario: The attempt has done its job
+
+- **WHEN** a question is rated or skipped
+- **THEN** its attempt is gone, because what to remember belongs into the note
 
 #### Scenario: Going back
 
