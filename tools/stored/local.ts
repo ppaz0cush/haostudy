@@ -7,12 +7,21 @@ import { databaseIn, type DataFolder } from '../data/folder.ts';
 import { keyOfFile, openRuntime, type Runtime } from '../data/runtime.ts';
 import { sourceFrom, temporaryFolder, type Files, type Source, type StoredFile } from './source.ts';
 
-/** The data of an installation on this computer. The app may be running and saving meanwhile. */
+/** The data of an installation on this computer. */
 export async function openLocal(folder: DataFolder): Promise<Source> {
   const database = databaseIn(folder.state);
   if (!existsSync(database)) {
     throw new Refusal(`There is no data in ${folder.path} yet.`);
   }
+  return { ...(await openDatabase(folder.path, database, filesOf(folder))), home: folder.path };
+}
+
+/** Reads a copy, because the app may be running and saving meanwhile. */
+export async function openDatabase(
+  description: string,
+  database: string,
+  files: Files & { close: () => Promise<void> },
+): Promise<Source> {
   const temporary = temporaryFolder();
   const file = join(temporary.path, 'database.sqlite');
   try {
@@ -21,12 +30,10 @@ export async function openLocal(folder: DataFolder): Promise<Source> {
     temporary.remove();
     throw isDamage(error) ? new DamagedDatabase(database, (error as Error).message) : error;
   }
-  const files = filesOf(folder);
-  const source = sourceFrom(folder.path, file, files, async () => {
+  return sourceFrom(description, file, files, async () => {
     await files.close();
     temporary.remove();
   });
-  return { ...source, home: folder.path };
 }
 
 /** The files of an installation. The runtime is only started when somebody asks for one. */

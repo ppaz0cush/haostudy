@@ -4,7 +4,7 @@ import { describeCounts } from '../backup/describe.ts';
 import { readLastBackup } from '../backup/last-backup.ts';
 import type { Command } from '../command.ts';
 import { askWhoIsThere } from '../data/address.ts';
-import { DamagedDatabase } from '../data/damage.ts';
+import { DamagedDatabase, findDamageIn } from '../data/damage.ts';
 import { dataFolderAt } from '../data/folder.ts';
 import { takeLock } from '../data/lock.ts';
 import { hasTable, readMigrations } from '../data/migrations.ts';
@@ -105,10 +105,8 @@ async function checkApp(home: string, address: string): Promise<Check> {
 }
 
 function checkDatabase({ db, description }: Source): Check {
-  const [result] = db.prepare('PRAGMA quick_check(1)').all();
-  if (result?.quick_check !== 'ok') {
-    throw new DamagedDatabase(`in ${description}`, String(result?.quick_check));
-  }
+  const [damage] = findDamageIn(db, 'quick_check');
+  if (damage) throw new DamagedDatabase(`in ${description}`, damage);
   return {
     name: 'Database',
     isFine: true,

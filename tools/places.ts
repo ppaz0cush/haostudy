@@ -4,11 +4,11 @@ import { DATA_PATH, DUMP_PATH, openContents } from './backup/contents.ts';
 import { findDamage, readManifest } from './backup/manifest.ts';
 import { openComplete, openPresent, openSql, packAgain } from './backup/open-backup.ts';
 import { Refusal, tell } from './command.ts';
-import { copyDatabase } from './data/copies.ts';
 import { dataFolderAt, userData, type DataFolder } from './data/folder.ts';
-import { filesOf, openLocal } from './stored/local.ts';
+import { hasTable } from './data/migrations.ts';
+import { filesOf, openDatabase, openLocal } from './stored/local.ts';
 import { isAddress, openRemote } from './stored/remote.ts';
-import { sourceFrom, temporaryFolder, type Source } from './stored/source.ts';
+import type { Source } from './stored/source.ts';
 
 /** For the help of every command that reads. */
 export const PLACES = `A place is one of these. Without it, the data in HAOSTUDY_DATA or ~/.haostudy is meant.
@@ -40,10 +40,18 @@ async function openPlace(place: string | undefined, choice: Choice): Promise<Sou
   }
   const start = await (await openAsBlob(path)).slice(0, 16).text();
   if (start.startsWith('PK')) return openBackup(path, choice);
-  if (start.startsWith('SQLite format 3')) return openCopy(path, installation);
+  if (start.startsWith('SQLite format 3')) {
+    return requireTables(await openDatabase(path, path, filesOf(installation)));
+  }
   if (start.trimStart().startsWith('{')) return openDownload(path, await openAsBlob(path));
-  if (path.endsWith('.sql')) return openExport(path, installation);
+  if (path.endsWith('.sql')) return requireTables(openExport(path, installation));
   throw new Refusal(`${path} is no data of HaoStudy.\n\n${PLACES}`);
+}
+
+async function requireTables(source: Source): Promise<Source> {
+  if (hasTable(source.db, 'workspaces')) return source;
+  await source.close();
+  throw new Refusal(`${source.description} contains no data of HaoStudy.`);
 }
 
 async function openBackup(
@@ -86,17 +94,6 @@ function openExport(path: string, installation: DataFolder): Source {
     );
   }
   return openSql(path, sql, filesOf(installation));
-}
-
-async function openCopy(path: string, installation: DataFolder): Promise<Source> {
-  const temporary = temporaryFolder();
-  const file = join(temporary.path, 'database.sqlite');
-  const files = filesOf(installation);
-  await copyDatabase(path, file);
-  return sourceFrom(path, file, files, async () => {
-    await files.close();
-    temporary.remove();
-  });
 }
 
 /** Opens what is stored at a place, and leaves nothing behind. */

@@ -13,6 +13,7 @@ import { formatSize, plural } from '@/shared/lib/format';
 import { ApiError } from '../../server/http/errors.ts';
 import { requireValid } from '../../server/records/validate.ts';
 import { sha256Of } from '../checksum.ts';
+import { findDamageIn } from '../data/damage.ts';
 import { nameFiles, nameOwners } from './owners.ts';
 import { readRecords, readStored, readWorkspaces, type WireTables } from './records.ts';
 import { drawingsInBlocks, filesInBlocks, filesInDrawing } from './references.ts';
@@ -46,11 +47,8 @@ export async function checkIntegrity(source: Source): Promise<Finding[]> {
 }
 
 function checkDatabase({ db }: Source): Finding[] {
-  const damage = db
-    .prepare('PRAGMA integrity_check')
-    .all()
-    .map((row) => String(row.integrity_check));
-  if (damage[0] !== 'ok') {
+  const damage = findDamageIn(db, 'integrity_check');
+  if (damage.length > 0) {
     return [problem('database', 'SQLite finds damage in the database', damage)];
   }
   const broken = db.prepare('PRAGMA foreign_key_check').all() as {

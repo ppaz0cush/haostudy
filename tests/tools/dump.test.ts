@@ -15,8 +15,12 @@ CREATE VIEW both AS SELECT * FROM child JOIN "odd ""name""" ON b = id;
 CREATE TRIGGER never BEFORE DELETE ON child BEGIN SELECT RAISE(ABORT, 'no'); END;
 `;
 
+/** Node 22 cuts a text at this character when it reads it. The server refuses such texts, so none is ever stored. */
+const isCut =
+  new DatabaseSync(':memory:').prepare("SELECT 'a' || char(0) AS text").get()!.text === 'a';
+
 const VALUES: SQLInputValue[] = [
-  ...AWKWARD_TEXT,
+  ...AWKWARD_TEXT.filter((text) => !(isCut && text.includes('\0'))),
   '',
   '1',
   null,

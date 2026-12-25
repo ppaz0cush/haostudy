@@ -1,4 +1,4 @@
-import { truncateSync, writeFileSync } from 'node:fs';
+import { readFileSync, truncateSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -6,8 +6,11 @@ import { expect, it, onTestFinished } from 'vitest';
 import { noteBackup } from '../../tools/backup/last-backup.ts';
 import type { Report } from '../../tools/command.ts';
 import { health } from '../../tools/commands/health.ts';
+import { readDatabase } from '../../tools/data/check.ts';
 import { databaseIn, type DataFolder } from '../../tools/data/folder.ts';
 import { takeLock } from '../../tools/data/lock.ts';
+import { withSource } from '../../tools/places.ts';
+import { checkIntegrity } from '../../tools/stored/integrity.ts';
 import { addWorkspace, changeByHand, temporaryData, withRuntime } from './temporary-data.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -61,6 +64,24 @@ it('notices data of a newer version and a damaged database', async () => {
   changeByHand(folder, 'PRAGMA wal_checkpoint(TRUNCATE)');
   truncateSync(databaseIn(folder.state), 5 * 4096);
   expect(Object.keys(await findProblems(folder))).toEqual(['Database']);
+});
+
+it('explains the damage in a copy that can be opened, but not read', async () => {
+  const folder = await temporaryData();
+  await addWorkspace(folder);
+  changeByHand(folder, 'PRAGMA wal_checkpoint(TRUNCATE)');
+  const file = databaseIn(folder.state);
+  const content = readFileSync(file);
+  const page = readDatabase(file, (db) =>
+    Number(
+      db.prepare("SELECT rootpage FROM sqlite_schema WHERE name = 'documents'").get()!.rootpage,
+    ),
+  );
+  content.fill(0xff, (page - 1) * 4096, page * 4096);
+  writeFileSync(file, content);
+  await withSource(file, async (source) => {
+    expect(await checkIntegrity(source)).toMatchObject([{ check: 'database', isProblem: true }]);
+  });
 });
 
 it('knows whether the app is running with this data', async () => {

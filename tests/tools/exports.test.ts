@@ -40,3 +40,11 @@ it('warns about the usual export of Wrangler', async () => {
   await withSource(file, async () => Promise.resolve());
   expect(heard()).toContain('does not keep every text');
 });
+
+it('refuses a file that has nothing to do with HaoStudy', async () => {
+  const file = join(temporaryFolder().path, 'other.sql');
+  writeFileSync(file, 'CREATE TABLE recipes (id TEXT);');
+  await expect(withSource(file, async () => Promise.resolve())).rejects.toThrow(
+    'contains no data of HaoStudy',
+  );
+});

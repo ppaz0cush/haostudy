@@ -87,7 +87,7 @@ const show = ({ isFine, text, data }: Report, wantsJson: boolean): void =>
   print(wantsJson ? JSON.stringify({ isFine, ...data }, null, 2) : text);
 
 function describe({ name, usage = '', summary, help }: Command): string {
-  return `npm run tool -- ${[name, usage, '[options]'].filter(Boolean).join(' ')}\n\n${summary}\n\n${help.trim()}
+  return `npm run tool -- ${[name, usage, '[options]'].filter(Boolean).join(' ')}\n\n${summary}\n\n${help.trimEnd()}
 
   --json              The result for programs, with "npm run --silent tool -- ${name} --json"
 
