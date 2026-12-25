@@ -64,7 +64,7 @@ export class WorkingCopy implements Tx {
           .filter((id) => !now.has(id))
           .map((id): RecordChange => ({ table, id, value: null })),
         ...[...now]
-          .filter(([id, value]) => !isSame(before.get(id)?.value, value))
+          .filter(([id, value]) => !isSameRecord(before.get(id)?.value, value))
           .map(([id, value]): RecordChange => ({ table, id, value })),
       ];
     });
@@ -75,7 +75,7 @@ export class WorkingCopy implements Tx {
     const value = this.get(table, id);
     if (!value) throw new Error(`There is no "${id}" in "${table}"`);
     const before = this.#loaded.get(table)?.get(id);
-    const isUnchanged = before && isSame(before.value, value);
+    const isUnchanged = before && isSameRecord(before.value, value);
     const { id: workspaceId, revision } = this.#workspace;
     return {
       id,
@@ -94,9 +94,17 @@ export class WorkingCopy implements Tx {
   }
 }
 
-/** A changed record keeps the order of its fields, so comparing the text is enough. */
+/** A changed value keeps the order of its fields, so comparing the text is enough. */
 const isSame = (a: unknown, b: unknown): boolean =>
-  a === b || JSON.stringify(a) === JSON.stringify(b);
+  a === b || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b));
+
+/** Field by field, because making one text of a whole record takes long when it contains a long document. */
+const isSameRecord = (a: AnyRecord | undefined, b: AnyRecord): boolean =>
+  a === b ||
+  (a !== undefined &&
+    Object.keys({ ...a, ...b }).every((field) =>
+      isSame(a[field as keyof AnyRecord], b[field as keyof AnyRecord]),
+    ));
 
 /** The part of a patch that makes a difference; null when there is none, so that nothing has to be saved. */
 export function differing<T extends object, P extends Partial<T>>(record: T, patch: P): P | null {

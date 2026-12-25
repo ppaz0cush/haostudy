@@ -26,6 +26,10 @@ function selectItems({ types = [...FOUND_TYPES], archived }: SearchRequest): str
   return [`${SOURCES.concept} WHERE false`, ...parts].join(' UNION ALL ');
 }
 
+/** Control characters that nobody types. Lengths would not do, because folding removes some characters. */
+const AFTER_TITLE = 'char(28)';
+const AFTER_DESCRIPTION = 'char(29)';
+
 /** How much of a text to show before the word that was found, and altogether. */
 const BEFORE = 120;
 const EXCERPT = 360;
@@ -66,7 +70,8 @@ export async function search(db: D1Database, request: SearchRequest): Promise<Pa
        items AS MATERIALIZED (
          SELECT i.type, i.id, i.title, i.description, i.archived_at,
            coalesce(d.plain_text, '') || char(10) || coalesce(drawn.text, '') AS content,
-           i.title || char(10) || i.description || char(10) || coalesce(d.plain_text, '') || char(10) || coalesce(drawn.text, '') AS text
+           i.title || ${AFTER_TITLE} || i.description || ${AFTER_DESCRIPTION}
+             || coalesce(d.plain_text, '') || char(10) || coalesce(drawn.text, '') AS text
          FROM (${selectItems(request)}) i
          LEFT JOIN documents d ON d.workspace_id = ${CURRENT_WORKSPACE} AND d.id = i.document_id
          LEFT JOIN drawn ON drawn.id = d.id
@@ -74,8 +79,8 @@ export async function search(db: D1Database, request: SearchRequest): Promise<Pa
        ${parts.join(',\n')},
        matching AS MATERIALIZED (
          SELECT i.type, i.id, i.title, i.description, i.archived_at, i.content AS original,
-           substr(f.text, 1, instr(f.text, char(10)) - 1) AS foldedTitle,
-           substr(f.text, length(i.title) + length(i.description) + 3) AS content
+           substr(f.text, 1, instr(f.text, ${AFTER_TITLE}) - 1) AS foldedTitle,
+           substr(f.text, instr(f.text, ${AFTER_DESCRIPTION}) + 1) AS content
          FROM ${result} f JOIN items i ON i.type = f.type AND i.id = f.id
          WHERE ${all('f.text')}
        ),

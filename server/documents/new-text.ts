@@ -1,5 +1,5 @@
 import type { Id } from '@/domain';
-import type { Selection } from '../shared/selection';
+import { none, type Selection } from '../shared/selection';
 import type { WorkingCopy } from '../shared/working-copy';
 import type { NewText } from './schema';
 import { loadShown, referencesIn, toBlocks, writeText } from './text';
@@ -14,7 +14,7 @@ export function firstText(content: NewText | undefined): FirstText {
   if (!content) return { load: [], write: () => {} };
   const blocks = toBlocks(content);
   return {
-    load: loadShown(referencesIn(blocks)),
+    load: [none('documents'), ...loadShown(referencesIn(blocks))],
     write: (copy, table, id) => writeText(copy, { owner: { table, id }, blocks }),
   };
 }

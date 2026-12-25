@@ -6,7 +6,9 @@ import type { Found } from '../shared/selection';
 const ids = z.array(z.string());
 const filterSchema = z
   .object({
-    text: z.string().meta({ description: 'Words in the title or description' }),
+    text: z.string().meta({
+      description: 'Words in the title or description. GET /search finds what has them',
+    }),
     topicIds: ids,
     conceptIds: ids.optional().meta({ description: 'Only for questions' }),
     statuses: z.array(z.enum(STATUSES)),
@@ -30,7 +32,7 @@ const filterSchema = z
   })
   .meta({
     description:
-      'What the table shows. An empty list means "all". To get the same records, use these as filters of GET /concepts or GET /questions',
+      'What the table shows. An empty list means "all". GET /concepts and GET /questions have the same filters, with the names status, priority, confidence and isolated for statuses, priorities, confidences and connections',
   });
 
 export const viewSchema = named(

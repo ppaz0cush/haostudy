@@ -1,9 +1,10 @@
-import type { TableName } from '@/contract';
+import { API_PATH, type TableName } from '@/contract';
 import { generateMockWorkspace } from '@/mock-data/generate';
 import { generateStressWorkspace } from '@/mock-data/testing-stress';
 import type { StorageChange } from './gateway/types';
 import { createConnection } from './server/connection';
 import { createServerGateway } from './server/gateway';
+import { programActions } from './testing-program';
 import { asSent, createServer } from './testing-server';
 
 /**
@@ -99,7 +100,7 @@ export async function measureCosts(
     const answer = await response.arrayBuffer();
     costs.push({
       action,
-      request: `${init.method} ${new URL(url).pathname.replace(/^\/api\/v1/, '').replace(/wsp_[\w-]+/, '{id}')}`,
+      request: `${init.method} ${new URL(url).pathname.replace(/^\/api\/v1/, '').replace(/(wsp|cpt|doc)_[\w-]+/, '{id}')}`,
       cpu: performance.now() - start - meter.time,
       rowsRead: meter.rowsRead,
       rowsWritten: meter.rowsWritten,
@@ -172,5 +173,19 @@ export async function measureCosts(
   for (let run = 0; run < runs; run++) await gateway.fetchChanges(workspaceId, before);
   action = 'Backup';
   await gateway.exportAll();
+
+  const program = programActions(async (method, path, content) => {
+    const response = await measure(`http://localhost${API_PATH}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      ...(content && { body: JSON.stringify(content) }),
+    });
+    if (!response.ok) throw new Error(`${action}: ${await response.text()}`);
+    return response.json();
+  }, snapshot);
+  for (const [name, act] of program) {
+    action = name;
+    for (let run = 0; run < runs; run++) await act(run);
+  }
   return costs;
 }

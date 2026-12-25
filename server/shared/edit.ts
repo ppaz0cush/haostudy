@@ -26,7 +26,9 @@ interface Edit<T> {
   change: (copy: WorkingCopy) => T;
 }
 
-const ATTEMPTS = 5;
+/** Agents like to send ten requests at once. Each time, at least one of them gets through. */
+const ATTEMPTS = 12;
+const LONGEST_WAIT = 100;
 
 /**
  * The way in which programs change something: takes the records out of the database, applies operations of the
@@ -41,6 +43,8 @@ export async function edit<T extends object>(editor: Editor, task: Edit<T>): Pro
         error instanceof ApiError && ['behind', 'workspace_replaced'].includes(error.code);
       if (!wasOvertaken) throw error;
     }
+    // Otherwise, requests that began together would get into each other's way again.
+    await new Promise((resolve) => setTimeout(resolve, Math.random() * LONGEST_WAIT));
   }
   throw new ApiError(
     'unavailable',

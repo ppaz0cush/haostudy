@@ -96,8 +96,8 @@ function logChanges(
       group.filter(({ value }) => (value === null) === isRemoval).map(({ id }) => id);
     return [
       ...log(idsWhere(false), `iif(t.id IS NULL, 'create', 'update')`, 'LEFT'),
-      // Deleting what is gone already is no change.
-      ...log(idsWhere(true), `'delete'`, ''),
+      // Deleting what is gone already is no change. "CROSS" makes SQLite begin with the ids, and not read the whole table.
+      ...log(idsWhere(true), `'delete'`, 'CROSS'),
     ];
   });
 }

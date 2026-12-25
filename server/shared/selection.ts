@@ -73,8 +73,9 @@ const INDEXES = {
 } as const;
 
 /**
- * Records that belong to these others. The index has to be named: the database has no statistics, believes that a
- * workspace has only a few records of each kind, and would read all of them.
+ * Records that belong to these others. The database has no statistics, believes that a workspace has only a few
+ * records of each kind, and likes to read all of them. Asking an index for the ids first prevents that, and naming it
+ * makes sure.
  */
 export function belongsTo(
   ids: readonly Id[] | Subquery,

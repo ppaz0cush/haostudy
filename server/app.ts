@@ -17,6 +17,7 @@ import { drawingRoutes } from './drawings/routes';
 import { fileRoutes } from './files/routes';
 import { graphRoutes } from './graph/routes';
 import { ApiError, explainDatabaseError } from './http/errors';
+import { describeApi } from './http/openapi';
 import { createRouter, type AppEnv } from './http/router';
 import { healthRoutes } from './maintenance/health';
 import { overviewRoutes } from './overview/routes';
@@ -84,21 +85,7 @@ export function createApp() {
   });
 
   api.route('/', healthRoutes);
-  api.doc31('/openapi.json', {
-    openapi: '3.1.0',
-    info: {
-      title: 'HaoStudy',
-      version: String(currentSchemaVersion()),
-      description:
-        'Everything the app can do. Programs send a key from Settings, Account as "Authorization: Bearer hsk_…".',
-    },
-    servers: [{ url: API_PATH }],
-    security: [{ key: [] }],
-  });
-  api.openAPIRegistry.registerComponent('securitySchemes', 'key', {
-    type: 'http',
-    scheme: 'bearer',
-  });
+  describeApi(api);
   api.route('/', signInRoutes);
   api.route('/', accountRoutes);
 
@@ -121,8 +108,11 @@ export function createApp() {
   const app = createRouter();
   app.route(API_PATH, api);
   app.onError(handleError);
-  app.notFound(() => {
-    throw new ApiError('not_found', 'There is nothing at this address');
+  app.notFound((c) => {
+    throw new ApiError(
+      'not_found',
+      `There is no ${c.req.method} at this address. /api/v1/openapi.json lists everything there is`,
+    );
   });
   return app;
 }

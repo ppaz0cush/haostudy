@@ -53,9 +53,12 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 
 export const errorSchema = z.object({
   error: z.object({
-    code: z.enum(ERROR_CODES),
-    message: z.string().meta({ description: 'For people' }),
-    details: z.unknown().optional(),
+    code: z.enum(ERROR_CODES).meta({
+      description:
+        'For programs. "changed_meanwhile": read again, then repeat your change with what is there now. "version_required": read the text and send its version as If-Match. "loses_formatting": Markdown cannot express what is there, so change single blocks. "quota" and "unavailable": try again later. All others: the message says what is wrong with the request',
+    }),
+    message: z.string().meta({ description: 'For people and AI agents' }),
+    details: z.unknown().optional().meta({ description: 'What exactly it is about' }),
     requestId: z.string().optional().meta({ description: 'Finds the request in the logs' }),
   }),
 });

@@ -72,7 +72,9 @@ const isComplete = z.boolean().meta({
 export const partSchema = named(
   'DocumentPart',
   z.object({
-    id: z.string().meta({ description: 'The id of the block' }),
+    id: z.string().meta({
+      description: 'The id of the block: the `blockId` in addresses, and `after` when you insert',
+    }),
     type: z.string(),
     depth: z.int().meta({
       description:

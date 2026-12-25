@@ -87,7 +87,7 @@ export const fileRoutes = createRouter()
     createRoute({
       method: 'put',
       path: '/files/{sha256}',
-      tags,
+      tags: ['Synchronization'],
       summary: 'Stores the content of a file. An attachment can refer to it afterwards',
       request: {
         params: z.object({
@@ -109,7 +109,7 @@ export const fileRoutes = createRouter()
     createRoute({
       method: 'get',
       path: '/workspaces/{id}/attachments/{attachmentId}/content',
-      tags,
+      tags: ['Synchronization'],
       summary: 'The content of an attachment, such as an image in a document',
       request: { params: z.object({ id: z.string(), attachmentId: z.string() }) },
       responses: content,
