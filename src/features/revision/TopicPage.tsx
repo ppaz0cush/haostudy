@@ -115,7 +115,7 @@ function Topic({ topic, tab }: { topic: Topic; tab: TopicTab }) {
           },
           {
             value: 'graph',
-            label: 'Graph',
+            label: 'Boards',
             count: topicBoards(topic.id, boards.values(), nodesByBoard).length,
           },
           { value: 'questions', label: 'Questions', count: questions.length },

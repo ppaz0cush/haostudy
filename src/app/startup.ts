@@ -67,7 +67,6 @@ export function preloadFeatures(): void {
       import('@/features/boards/pages'),
       import('@/features/revision/pages'),
       import('@/features/documents').then(({ loadEditor }) => loadEditor()),
-      import('./command-palette/CommandPalette'),
       import('./shell/ShortcutsDialog'),
     ]);
   if ('requestIdleCallback' in window) window.requestIdleCallback(load, { timeout: 4000 });

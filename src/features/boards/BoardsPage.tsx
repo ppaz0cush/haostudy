@@ -8,7 +8,7 @@ import {
   Trash2,
   Workflow,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { selectNodesByBoard, useEntities } from '@/data';
 import { containsWords, queryWords, type Board, type Id } from '@/domain';
@@ -24,6 +24,8 @@ import {
   DataTable,
   DEFAULT_TABLE_LAYOUT,
   type DataTableColumn,
+  type DataTableHandle,
+  useTableKeys,
 } from '@/shared/ui/data-table';
 import { EmptyState } from '@/shared/ui/feedback';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
@@ -55,6 +57,8 @@ export function BoardsPage() {
   const [query, setQuery] = useState('');
   const [renamingId, setRenamingId] = useState<Id | null>(null);
   const [selection, setSelection] = useState(NO_SELECTION);
+  const table = useRef<DataTableHandle>(null);
+  const goToTable = useTableKeys(table);
   const nodeCount = (board: Board) => nodesByBoard.get(board.id)?.length ?? 0;
 
   const columns: DataTableColumn<Board>[] = [
@@ -131,6 +135,7 @@ export function BoardsPage() {
             <SearchInput
               value={query}
               onValueChange={setQuery}
+              onKeyDown={goToTable}
               placeholder="Filter boards"
               aria-label="Filter boards"
               className="w-52"
@@ -147,6 +152,7 @@ export function BoardsPage() {
         }
       />
       <DataTable<Board>
+        ref={table}
         label="Boards"
         rows={arrangeRows(rows, columns, layout)}
         columns={columns}

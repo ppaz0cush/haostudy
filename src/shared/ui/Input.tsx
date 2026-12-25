@@ -18,7 +18,13 @@ interface SearchInputProps extends Omit<ComponentProps<'input'>, 'value' | 'onCh
   onValueChange: (value: string) => void;
 }
 
-export function SearchInput({ value, onValueChange, className, ...props }: SearchInputProps) {
+export function SearchInput({
+  value,
+  onValueChange,
+  onKeyDown,
+  className,
+  ...props
+}: SearchInputProps) {
   return (
     <div className={cn('relative', className)}>
       <Search
@@ -30,6 +36,7 @@ export function SearchInput({ value, onValueChange, className, ...props }: Searc
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         onKeyDown={(event) => {
+          onKeyDown?.(event);
           if (event.key !== 'Escape') return;
           event.preventDefault();
           if (value) onValueChange('');

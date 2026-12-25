@@ -44,6 +44,7 @@ it('says how much space is used, also to programs with a key', async () => {
   const readUse = () => createClient({ key }).ask<StorageUse>('GET', '/storage');
   const before = await readUse();
   expect(before.database.used).toBeGreaterThan(10_000);
+  expect(before.database.limit).toBeNull();
   expect(before.files).toMatchObject({ used: 0, count: 0, limit: MAX_TOTAL_BYTES });
 
   await env.DB.batch([

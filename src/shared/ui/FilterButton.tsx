@@ -5,6 +5,7 @@ import { useLive, type Live } from '../lib/live';
 import { Checkbox } from './controls';
 import { openPopover } from './overlays';
 import { Dot } from './Tag';
+import { Tooltip } from './Tooltip';
 
 interface FilterButtonProps {
   icon: LucideIcon;
@@ -15,9 +16,13 @@ interface FilterButtonProps {
   onClear: () => void;
 }
 
-/** One filterable property. Always visible, so a filter is a single click away. */
+/**
+ * One filterable property. Always visible, so a filter is a single click away. Next to a side panel, those that are not
+ * in use are only icons: a second line would move the table away from the pointer that just opened a row.
+ */
 export function FilterButton({ icon: Icon, label, summary, onOpen, onClear }: FilterButtonProps) {
   const active = summary !== '';
+  const name = active ? `${label}: ${summary}` : `Filter by ${label.toLowerCase()}`;
   return (
     <span
       className={cn(
@@ -27,17 +32,19 @@ export function FilterButton({ icon: Icon, label, summary, onOpen, onClear }: Fi
           : 'border-dashed border-line text-fg-muted',
       )}
     >
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-label={active ? `${label}: ${summary}` : `Filter by ${label.toLowerCase()}`}
-        onClick={(event) => onOpen(event.currentTarget.parentElement!)}
-        className="flex h-full items-center gap-1.5 rounded-md px-2 hover:text-fg"
-      >
-        <Icon size={12} aria-hidden />
-        {label}
-        {active && <span className="max-w-44 truncate font-medium">{summary}</span>}
-      </button>
+      <Tooltip label={name}>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={name}
+          onClick={(event) => onOpen(event.currentTarget.parentElement!)}
+          className="flex h-full items-center gap-1.5 rounded-md px-2 hover:text-fg"
+        >
+          <Icon size={12} aria-hidden />
+          <span className={cn(!active && '@max-5xl:sr-only')}>{label}</span>
+          {active && <span className="max-w-44 truncate font-medium">{summary}</span>}
+        </button>
+      </Tooltip>
       {active && (
         <button
           type="button"

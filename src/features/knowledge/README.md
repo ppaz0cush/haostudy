@@ -14,6 +14,7 @@ Concepts: the table, the side panel, the full page, and everything for creating 
 | Wording and colors of properties  | `labels.ts`                                                            |
 
 - `ConceptQuickAdd` prevents accidental duplicates: an existing concept with the same name is preselected.
+- `new-concept.tsx` remembers the concept that was just created until its document has appeared, which then takes the keyboard.
 - `openNewQuestion` lives here and not in `questions`, because concepts and boards create questions, too.
 - `ConceptTable` takes a `topicId` when it is part of a topic page.
 

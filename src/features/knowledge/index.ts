@@ -1,7 +1,8 @@
 export { PriorityBadge, StatusBadge } from './badges';
 export { openBoardPicker } from './board-picker';
 export { conceptActions, conceptMenu } from './concept-actions';
-export { ConceptPanel, showConceptTab } from './ConceptPanel';
+export { showConceptTab } from './concept-tab';
+export { ConceptPanel } from './ConceptPanel';
 export { openConceptPicker } from './ConceptPicker';
 export { ConceptQuickAdd } from './ConceptQuickAdd';
 export { ConceptTable } from './ConceptTable';

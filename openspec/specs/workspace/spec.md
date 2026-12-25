@@ -15,6 +15,11 @@ The app SHALL find concepts, topics, boards and questions by title from any page
 - **WHEN** the user chooses a concept or question
 - **THEN** it opens in the side panel on top of the current page
 
+#### Scenario: Typing at once
+
+- **WHEN** the user presses Ctrl+K while writing and types on without waiting
+- **THEN** every letter goes into the search and none into the text
+
 ### Requirement: Stable addresses
 
 The app SHALL give every concept, question, board, topic tab and exploration an address that survives renaming, reloads and the back button.
@@ -47,6 +52,11 @@ The app SHALL offer shortcuts for frequent actions, list them in one place, and 
 ### Requirement: Undo
 
 The app SHALL undo and redo the latest changes with Ctrl+Z and Ctrl+Shift+Z on every page, wherever the focus is except in a text field, and SHALL offer Undo in the message after deleting something. It SHALL say what was undone or redone, in one message that is replaced while the keys are pressed repeatedly.
+
+#### Scenario: Message with an offer to undo
+
+- **WHEN** something was deleted and the user presses Ctrl+Z instead of the button in its message
+- **THEN** that message disappears, and another one names what was undone
 
 #### Scenario: Text fields
 

@@ -125,8 +125,8 @@ export function useConceptColumns({
     },
     {
       id: 'connections',
-      header: 'Links',
-      width: 66,
+      header: 'Connections',
+      width: 98,
       align: 'end',
       descendingFirst: true,
       compare: (a, b) => connectionCount(a) - connectionCount(b),

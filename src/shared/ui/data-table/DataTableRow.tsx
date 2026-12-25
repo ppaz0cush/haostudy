@@ -44,6 +44,8 @@ function Row<T>({
       aria-selected={selected}
       style={{ transform: `translateY(${offset}px)`, height }}
       onClick={onClick}
+      // Shift extends the selection of rows, not that of the text.
+      onMouseDown={(event) => event.shiftKey && event.preventDefault()}
       onContextMenu={onContextMenu}
       className={cn(
         'group/row absolute top-0 left-0 flex w-full border-b border-line',

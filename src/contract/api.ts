@@ -218,7 +218,12 @@ export type Settings = z.infer<typeof settingsSchema>;
 
 const bytes = z.int().min(0);
 export const storageUseSchema = z.object({
-  database: z.object({ used: bytes, limit: bytes }),
+  database: z.object({
+    used: bytes,
+    limit: bytes
+      .nullable()
+      .meta({ description: 'Null when there is none, as on your own computer' }),
+  }),
   files: z.object({ used: bytes, limit: bytes, count: z.int().min(0) }),
 });
 export type StorageUse = z.infer<typeof storageUseSchema>;

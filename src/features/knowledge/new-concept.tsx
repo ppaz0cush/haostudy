@@ -2,6 +2,7 @@ import { transact, undoHandle, useEntities } from '@/data';
 import { createConcept, type Id } from '@/domain';
 import { openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
+import { showConceptTab } from './concept-tab';
 import { ConceptQuickAdd } from './ConceptQuickAdd';
 
 interface NewConceptOptions {
@@ -10,7 +11,17 @@ interface NewConceptOptions {
   open: (id: Id) => void;
 }
 
-/** Quick creation from anywhere: name, Enter, done. Everything else is filled in later. */
+let justCreated: Id | null = null;
+
+/** Whether the document that is shown now belongs to a concept that has just been named, so that typing goes on there. */
+export const isJustCreated = (id: Id): boolean => id === justCreated;
+
+/** Only once: who comes back later, for example with the arrow keys in the table, keeps the keyboard. */
+export const forgetJustCreated = (): void => {
+  justCreated = null;
+};
+
+/** Quick creation from anywhere: name, Enter, and write. Everything else is filled in later. */
 export function openNewConcept({ topicIds = [], open }: NewConceptOptions): void {
   const position = { x: window.innerWidth / 2 - 180, y: window.innerHeight * 0.16 };
   openPopover(position, (close) => (
@@ -32,6 +43,8 @@ export function openNewConcept({ topicIds = [], open }: NewConceptOptions): void
           action: { label: 'Undo', onClick: undoHandle() },
         });
         close();
+        justCreated = concept.id;
+        showConceptTab('document');
         open(concept.id);
       }}
     />

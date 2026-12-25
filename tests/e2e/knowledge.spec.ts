@@ -39,6 +39,17 @@ test.describe('knowledge', () => {
     await expect(panel(page)).toContainText('Snapshot isolation does not prevent it.');
   });
 
+  test('after creating a concept, typing goes into its document', async ({ page }) => {
+    await grid(page).focus();
+    await page.keyboard.press('c');
+    await page.keyboard.type('Gap locks');
+    await page.keyboard.press('Enter');
+    await expect(panel(page).getByLabel('Title')).toHaveValue('Gap locks');
+    // Its first letter is the shortcut for another concept.
+    await page.keyboard.type('Close the space between two rows.');
+    await expect(panel(page).locator('.bn-editor')).toHaveText('Close the space between two rows.');
+  });
+
   const WAYS_TO_LEAVE = {
     'reloading the page': (page: Page) => page.reload(),
     'going to the next concept': (page: Page) => page.keyboard.press('Alt+ArrowDown'),
@@ -85,6 +96,52 @@ test.describe('knowledge', () => {
       await expect(title).toHaveValue(`${titleOfA} (mine)`);
     });
   }
+
+  test('opening a row does not move it away from the pointer', async ({ page }) => {
+    const link = grid(page).getByRole('link', { name: 'Amazon Kinesis', exact: true });
+    const before = await link.boundingBox();
+    await link.click();
+    await expect(panel(page).getByLabel('Title')).toHaveValue('Amazon Kinesis');
+    expect((await link.boundingBox())!.y).toBe(before!.y);
+    await panel(page).getByRole('button', { name: 'Close' }).click();
+    await expect(panel(page)).toHaveCount(0);
+    expect((await link.boundingBox())!.y).toBe(before!.y);
+  });
+
+  test('the arrow keys reach the rows from everywhere and never lead out of sight', async ({
+    page,
+  }) => {
+    const active = () =>
+      grid(page).evaluate((table) => {
+        const row = document.getElementById(table.getAttribute('aria-activedescendant') ?? '');
+        if (!row) return null;
+        const [inner, outer] = [row.getBoundingClientRect(), table.getBoundingClientRect()];
+        const header = table.querySelector('[role=columnheader]')!.getBoundingClientRect();
+        const isVisible =
+          inner.top >= header.bottom - 1 && inner.bottom <= outer.top + table.clientHeight + 1;
+        return { title: row.querySelector('a')?.textContent, isVisible };
+      });
+    await page.getByRole('link', { name: 'Knowledge', exact: true }).click();
+    const names = await grid(page).getByRole('link').allInnerTexts();
+    await page.keyboard.press('ArrowDown');
+    expect(await active()).toEqual({ title: names[0], isVisible: true });
+    for (let presses = 0; presses < 40; presses++) {
+      await page.keyboard.press('ArrowDown');
+      expect((await active())!.isVisible).toBe(true);
+    }
+    for (let presses = 0; presses < 40; presses++) {
+      await page.keyboard.press('ArrowUp');
+      expect((await active())!.isVisible).toBe(true);
+    }
+    expect((await active())!.title).toBe(names[0]);
+
+    await page.getByLabel('Filter concepts').fill('token bucket');
+    await expect(grid(page).getByRole('link', { name: 'Token Bucket' })).toBeVisible();
+    const firstMatch = await grid(page).getByRole('link').first().innerText();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(panel(page).getByLabel('Title')).toHaveValue(firstMatch);
+  });
 
   test('looking something up in another window does not interrupt renaming', async ({ page }) => {
     const names = grid(page).getByRole('link');
@@ -277,7 +334,7 @@ test.describe('knowledge', () => {
     await topics.click();
     await editWithMouse('API Design');
     await name.fill('REST');
-    await page.getByRole('columnheader', { name: 'Links' }).click();
+    await page.getByRole('columnheader', { name: 'Connections' }).click();
     await expect(name).toHaveCount(0);
     await reload(page);
     await expect(topics.locator('[data-tone=pink]')).toHaveText('REST');

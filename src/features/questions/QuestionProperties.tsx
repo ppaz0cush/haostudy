@@ -49,8 +49,10 @@ export function QuestionProperties({ question }: { question: Question }) {
       <Property icon={CalendarClock} label="Reviewed">
         {question.lastReviewedAt ? (
           <span className="text-fg-muted">
-            <RelativeTime at={question.lastReviewedAt} />, {plural(question.reviewCount, 'time')} in
-            total
+            <RelativeTime at={question.lastReviewedAt} />,{' '}
+            {question.reviewCount === 1
+              ? 'once so far'
+              : `${plural(question.reviewCount, 'time')} in total`}
           </span>
         ) : (
           <span className="text-fg-faint">Never</span>

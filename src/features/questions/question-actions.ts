@@ -61,17 +61,20 @@ export const questionActions = {
   },
 
   setArchived(ids: readonly Id[], archived: boolean): void {
-    transact({ label: archived ? 'Archive' : 'Restore' }, (tx) =>
+    const subject = plural(ids.length, 'question');
+    transact({ label: `${archived ? 'Archive' : 'Restore'} ${subject}` }, (tx) =>
       setQuestionsArchived(tx, ids, archived),
     );
     toast({
-      title: `${archived ? 'Archived' : 'Restored'} ${plural(ids.length, 'question')}`,
+      title: `${archived ? 'Archived' : 'Restored'} ${subject}`,
       action: { label: UNDO, onClick: undoHandle() },
     });
   },
 
   remove(ids: readonly Id[]): void {
-    transact({ label: 'Delete question' }, (tx) => deleteQuestions(tx, ids));
+    transact({ label: `Delete ${plural(ids.length, 'question')}` }, (tx) =>
+      deleteQuestions(tx, ids),
+    );
     toast({
       title: `Deleted ${plural(ids.length, 'question')}`,
       description: `${ids.length === 1 ? 'It is' : 'They are'} in the trash. The related knowledge was kept.`,

@@ -41,11 +41,14 @@ on, and Escape still restores what was there before. Where the same place shows 
 Otherwise the text ends up in the next record.
 
 Nothing moves while the user is busy with something else. What comes and goes, such as "Update view", has its space reserved, and
-a number that changes with every keystroke does not stand next to tabs.
+a number that changes with every keystroke does not stand next to tabs. Opening the side panel makes the page narrower: what wraps
+there would push the content down, so filters that are not in use become icons.
 
 ## Keyboard
 
-Single letters act on the active row or node, `G` followed by a letter navigates, Ctrl+K finds everything.
+Single letters act on the active row or node, `G` followed by a letter navigates, Ctrl+K finds everything. The arrow keys reach the
+table of a page from everywhere on it (`useTableKeys`). After creating something, the keyboard is where the user goes on: in the
+document of a new concept, below a pasted image.
 `src/shared/shortcuts/registry.ts` is the complete list. New shortcuts go there first, which adds them to the help.
 
 ## Look

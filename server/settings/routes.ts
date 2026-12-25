@@ -38,7 +38,7 @@ export const settingsRoutes = createRouter()
       path: '/storage',
       tags,
       summary: 'How much space the database and the files use, in bytes',
-      responses: answers(storageUseSchema, 'What is used, and what the free plan includes'),
+      responses: answers(storageUseSchema, 'What is used, and how much there is'),
     }),
-    async (c) => c.json(await readStorageUse(c.env.DB), 200),
+    async (c) => c.json(await readStorageUse(c.env), 200),
   );

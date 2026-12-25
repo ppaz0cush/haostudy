@@ -178,20 +178,29 @@ export const undo = (scopes: Scopes = APP_SCOPE, openId?: Id): UndoResult | null
 export const redo = (scopes: Scopes = APP_SCOPE, openId?: Id): UndoResult | null =>
   step('redo', scopes, openId);
 
+interface UndoHandle {
+  (): UndoResult | null;
+  /** False once the action was undone in another way. */
+  isPossible: () => boolean;
+}
+
 /** For "Undo" in a toast: reverses the latest action of the scope, even if others followed. */
-export function undoHandle(scope: string = APP_SCOPE): () => UndoResult | null {
+export function undoHandle(scope: string = APP_SCOPE): UndoHandle {
   const id = stacksOf(scope).latestId;
-  return () => {
-    const { undo: entries } = stacksOf(scope);
-    const entry = entries.find((candidate) => candidate.id === id);
+  const find = () => stacksOf(scope).undo.find((candidate) => candidate.id === id);
+  const undoStep = () => {
+    const entry = find();
     if (!entry) return null;
     const changes = revert(entry);
     if (changes.length > 0) {
       publish(changes);
-      setStacks(scope, { undo: entries.filter((candidate) => candidate !== entry) });
+      setStacks(scope, {
+        undo: stacksOf(scope).undo.filter((candidate) => candidate !== entry),
+      });
     }
     return { label: entry.label, done: changes.length > 0 };
   };
+  return Object.assign(undoStep, { isPossible: () => find() !== undefined });
 }
 
 /**

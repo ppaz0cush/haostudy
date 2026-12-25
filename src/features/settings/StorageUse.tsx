@@ -8,7 +8,7 @@ const ALMOST_FULL = 0.8;
 
 type State = { use: StorageUse } | { problem: string } | null;
 
-/** How much space is left. When there is none, nothing new can be saved. */
+/** How much space is used, and how much is left where that is limited: then nothing new can be saved. */
 export function StorageUseRows() {
   const [state, setState] = useState<State>(null);
   useEffect(() => {
@@ -46,24 +46,29 @@ interface SpaceRowProps {
   content: string;
   whenFull: string;
   used: number;
-  limit: number;
+  /** The free plan of Cloudflare has one for the database, the user's own computer does not. */
+  limit: number | null;
 }
 
 function SpaceRow({ label, content, whenFull, used, limit }: SpaceRowProps) {
-  const percent = Math.round((used / limit) * 100);
+  const share = limit ? used / limit : 0;
   return (
     <SettingRow
       label={label}
       description={
         <>
-          {`${content}: ${formatSize(used)} of the ${formatSize(limit)} that are free of charge.`}
-          {used / limit >= ALMOST_FULL && (
+          {`${content}: ${formatSize(used)}${limit ? ` of ${formatSize(limit)}` : ''}.`}
+          {share >= ALMOST_FULL && (
             <span className="block text-danger">{`Almost full. ${whenFull}`}</span>
           )}
         </>
       }
     >
-      <span className="text-fg-muted tabular-nums">{percent < 1 ? '< 1' : percent}%</span>
+      {limit !== null && (
+        <span className="text-fg-muted tabular-nums">
+          {share < 0.005 ? '< 1' : Math.round(share * 100)}%
+        </span>
+      )}
     </SettingRow>
   );
 }

@@ -36,6 +36,19 @@ test.describe('search and commands', () => {
     await expect(page).toHaveURL(/\/revision\?peek=question:/);
   });
 
+  test('get every letter that is typed right after the keys, also the first time', async ({
+    page,
+  }) => {
+    await page.goto('/concepts/cpt_redis-streams');
+    const editor = page.locator('.bn-editor');
+    await editor.click();
+    const text = await editor.textContent();
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('caching');
+    await expect(input(page)).toHaveValue('caching');
+    expect(await editor.textContent()).toBe(text);
+  });
+
   test('open boards and topics as a page', async ({ page }) => {
     await search(page, 'redis overview');
     await result(page, 'Redis Overview').click();

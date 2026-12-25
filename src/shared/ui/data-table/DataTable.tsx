@@ -3,12 +3,14 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  type Ref,
 } from 'react';
 import type { TableLayout } from '@/domain';
 import { UI } from '../../config/ui-config';
@@ -26,7 +28,15 @@ import {
   type DataTableColumn,
 } from './table-model';
 
+/** Gives the keyboard to the table and activates a row. */
+export interface DataTableHandle {
+  focusFirst: () => void;
+  /** The one below the active row. */
+  focusNext: () => void;
+}
+
 interface DataTableProps<T extends { id: string }> {
+  ref?: Ref<DataTableHandle>;
   label: string;
   rows: ArrangedRows<T>;
   columns: readonly DataTableColumn<T>[];
@@ -53,9 +63,11 @@ interface DataTableProps<T extends { id: string }> {
 }
 
 const scrollPositions = new Map<string, number>();
+const SCROLLBAR = 12;
 
 /** Virtualized table with sorting, grouping, resizable columns, selection and keyboard control. */
 export function DataTable<T extends { id: string }>({
+  ref,
   label,
   rows: { items, orderedIds },
   columns: allColumns,
@@ -95,6 +107,8 @@ export function DataTable<T extends { id: string }>({
       return [...indexes, activeIndex].toSorted((a, b) => a - b);
     },
     scrollMargin: 0,
+    // The header takes away this much of the height, and a horizontal scrollbar some more.
+    scrollPaddingEnd: UI.table.headerHeight + SCROLLBAR,
   });
   useEffect(() => virtualizer.measure(), [virtualizer, rowHeight]);
 
@@ -133,6 +147,20 @@ export function DataTable<T extends { id: string }>({
     virtualizer.scrollToIndex(target, { align: 'auto' });
   };
 
+  /** Without an active row, the keys go on between the rows where the last one was. */
+  const place = () =>
+    activeItem ? activeIndex : placeOf(activeKey, itemsWithActive.current, items);
+  const placeBelow = () => (activeItem ? activeIndex + 1 : place());
+
+  const focusRow = (index: number) => {
+    scroller.current?.focus({ preventScroll: true });
+    moveTo(index, 1, false);
+  };
+  useImperativeHandle(ref, () => ({
+    focusFirst: () => focusRow(0),
+    focusNext: () => focusRow(placeBelow()),
+  }));
+
   const toggle = (id: string, range: boolean) => {
     const next = new Set(selection);
     const from = rangeAnchor.current ? orderedIds.indexOf(rangeAnchor.current) : -1;
@@ -162,14 +190,11 @@ export function DataTable<T extends { id: string }>({
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
     const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / rowHeight) - 2);
-    // Without an active row, the keys go on between the rows where the last one was.
-    const place = activeItem ? activeIndex : placeOf(activeKey, itemsWithActive.current, items);
-    const next = activeItem ? place + 1 : place;
     const moves: Record<string, [index: number, step: 1 | -1]> = {
-      ArrowDown: [next, 1],
-      ArrowUp: [place - 1, -1],
-      PageDown: [place + page, 1],
-      PageUp: [place - page, -1],
+      ArrowDown: [placeBelow(), 1],
+      ArrowUp: [place() - 1, -1],
+      PageDown: [place() + page, 1],
+      PageUp: [place() - page, -1],
       Home: [0, 1],
       End: [items.length - 1, -1],
     };

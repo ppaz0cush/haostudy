@@ -70,7 +70,7 @@ export function ConceptFilters({ view, embedded }: ConceptFiltersProps) {
       />
       <FilterButton
         icon={Unplug}
-        label="Isolated"
+        label="Not connected"
         summary={filter.connections === 'isolated' ? 'Yes' : ''}
         onOpen={() =>
           setFilter({ connections: filter.connections === 'isolated' ? 'any' : 'isolated' })

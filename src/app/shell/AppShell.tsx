@@ -11,12 +11,12 @@ import { handOverInput } from '@/shared/lib/waiting-input';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { OverlayHost } from '@/shared/ui/OverlayHost';
 import { toastUndo } from '@/shared/ui/toast';
+import CommandPalette from '../command-palette/CommandPalette';
 import { PeekPanel } from './PeekPanel';
 import { SaveErrorBar } from './SaveIndicator';
 import { toggleSidebar, useDialogs } from './shell-store';
 import { Sidebar } from './Sidebar';
 
-const CommandPalette = lazy(() => import('../command-palette/CommandPalette'));
 const ShortcutsDialog = lazy(() =>
   import('./ShortcutsDialog').then((module) => ({ default: module.ShortcutsDialog })),
 );
@@ -34,23 +34,23 @@ export function AppShell() {
       <div className="flex h-full" inert={isDrawing}>
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <SaveErrorBar />
           <div className="flex min-h-0 flex-1">
             <main className="flex min-w-0 flex-1 flex-col">
               <Outlet />
             </main>
             <PeekPanel />
           </div>
+          {/* Below the page: above it, the text would move away while the user is writing. */}
+          <SaveErrorBar />
         </div>
       </div>
       <DrawingHost notice={<SaveErrorBar />} />
       <OverlayHost />
       <HistoryHost />
       <AccessDialog />
-      <Suspense>
-        {dialog === 'palette' && <CommandPalette onClose={closeDialog} />}
-        {dialog === 'shortcuts' && <ShortcutsDialog onClose={closeDialog} />}
-      </Suspense>
+      {/* Never loaded on demand: what is typed until it appears would end up in the document behind it. */}
+      {dialog === 'palette' && <CommandPalette onClose={closeDialog} />}
+      <Suspense>{dialog === 'shortcuts' && <ShortcutsDialog onClose={closeDialog} />}</Suspense>
     </>
   );
 }

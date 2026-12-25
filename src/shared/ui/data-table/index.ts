@@ -1,4 +1,4 @@
-export { DataTable } from './DataTable';
+export { DataTable, type DataTableHandle } from './DataTable';
 export {
   arrangeRows,
   DEFAULT_TABLE_LAYOUT,
@@ -6,3 +6,4 @@ export {
   type DataTableColumn,
   type TableGrouping,
 } from './table-model';
+export { useTableKeys } from './use-table-keys';

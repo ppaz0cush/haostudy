@@ -192,7 +192,7 @@ test.describe('revision', () => {
     const questions = page.getByRole('grid', { name: 'Questions' });
     await expect(questions).toBeVisible();
     expect(Number(await questions.getAttribute('aria-rowcount'))).toBeLessThan(60);
-    await page.getByRole('tab', { name: /Graph/ }).click();
+    await page.getByRole('tab', { name: /Boards/ }).click();
     await expect(page.locator('.react-flow__node').first()).toBeVisible();
     await page.getByRole('tab', { name: /Concepts/ }).click();
     await expect(page.getByRole('grid', { name: 'Concepts' })).toContainText('Topic Exchange');

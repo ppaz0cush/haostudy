@@ -28,6 +28,7 @@ export const SHORTCUTS = {
   goSettings: { keys: 'g s', label: 'Settings', group: 'Go to' },
 
   tableFilter: { keys: '/', label: 'Focus the filter', group: 'Tables' },
+  tableEnter: { keys: 'arrowdown', label: 'Go to the rows', group: 'Tables' },
   tableViews: { keys: 'v', label: 'Switch view', group: 'Tables' },
   tableOpen: { keys: 'enter', label: 'Open row', group: 'Tables' },
   tableRename: { keys: 'f2', label: 'Edit title', group: 'Tables' },
@@ -53,7 +54,7 @@ export const SHORTCUTS = {
   reveal: { keys: 'space', label: 'Reveal answer', group: 'Practice' },
   revealWhileWriting: {
     keys: 'mod+enter',
-    label: 'Reveal while writing notes',
+    label: 'Reveal while writing your attempt',
     group: 'Practice',
   },
   rate: { keys: '1 … 5', label: 'Rate recall and continue', group: 'Practice' },

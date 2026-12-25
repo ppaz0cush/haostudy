@@ -64,11 +64,19 @@ function excalidrawFontsPlugin(): Plugin {
   };
 }
 
+const excalidrawFonts = excalidrawFontsPlugin();
+
 export default defineConfig(async ({ mode }) => ({
   define: { HAOSTUDY_BUILD: JSON.stringify(readBuild(import.meta.dirname)) },
+  // The development server bundles libraries in advance, without the other plugins.
+  optimizeDeps: {
+    rolldownOptions: {
+      plugins: [{ name: excalidrawFonts.name, transform: excalidrawFonts.transform }],
+    },
+  },
   plugins: [
     yamlPlugin(),
-    excalidrawFontsPlugin(),
+    excalidrawFonts,
     mcpPlugin(),
     // Runs the server in the runtime of Cloudflare. Tests start one of their own.
     !process.env.VITEST &&

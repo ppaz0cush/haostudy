@@ -58,7 +58,7 @@ export function connectionMenu(
   return [
     {
       type: 'submenu',
-      label: 'Type',
+      label: 'Kind',
       icon: Shapes,
       items: connectionTypeMenu(id, boardId),
     },

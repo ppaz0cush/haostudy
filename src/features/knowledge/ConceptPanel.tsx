@@ -8,9 +8,9 @@ import {
 } from '@/data';
 import type { Id } from '@/domain';
 import { TrashLink } from '@/features/history';
-import { createPersistedStore } from '@/shared/lib/persisted-store';
 import { EmptyState } from '@/shared/ui/feedback';
 import { Tabs } from '@/shared/ui/Tabs';
+import { showConceptTab, useConceptTab } from './concept-tab';
 import { ConceptBoards } from './ConceptBoards';
 import { ConceptDocument } from './ConceptDocument';
 import { ConceptHeading } from './ConceptHeading';
@@ -18,20 +18,10 @@ import { ConceptProperties } from './ConceptProperties';
 import { ConnectionList } from './ConnectionList';
 import { RelatedQuestions } from './RelatedQuestions';
 
-type PanelTab = 'document' | 'connections' | 'questions' | 'boards';
-
-/** Stepping through concepts keeps the chosen tab. */
-const useConceptPanel = createPersistedStore<{ tab: PanelTab }>('concept-panel', {
-  tab: 'document',
-});
-
-/** Chooses what the panel shows for the concept that is opened next. */
-export const showConceptTab = (tab: PanelTab): void => useConceptPanel.setState({ tab });
-
 /** A concept in the side panel. */
 export function ConceptPanel({ conceptId }: { conceptId: Id }) {
   const concept = useConcept(conceptId);
-  const { tab } = useConceptPanel();
+  const { tab } = useConceptTab();
   const connections = useEntities(selectAdjacency).get(conceptId)?.length ?? 0;
   const questions = useEntities(selectQuestionsByConcept).get(conceptId)?.length ?? 0;
   const boards = useEntities(selectNodesByConcept).get(conceptId)?.length ?? 0;
@@ -46,7 +36,7 @@ export function ConceptPanel({ conceptId }: { conceptId: Id }) {
       <Tabs
         label="Concept details"
         value={tab}
-        onValueChange={(next) => useConceptPanel.setState({ tab: next })}
+        onValueChange={showConceptTab}
         items={[
           { value: 'document', label: 'Document' },
           { value: 'connections', label: 'Connections', count: connections },

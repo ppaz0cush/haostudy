@@ -1,5 +1,5 @@
 import { Plus, type LucideIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { Id } from '@/domain';
 import { setPeekList, usePeek, type PeekTarget } from '@/navigation';
 import { capitalize, plural } from '@/shared/lib/format';
@@ -9,7 +9,9 @@ import {
   arrangeRows,
   DataTable,
   type DataTableColumn,
+  type DataTableHandle,
   type TableGrouping,
+  useTableKeys,
 } from '@/shared/ui/data-table';
 import { EmptyState } from '@/shared/ui/feedback';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
@@ -64,6 +66,8 @@ export function TableWorkspace<T extends { id: Id }, F>({
   const { target, open } = usePeek();
   const [selection, setSelection] = useState(NONE);
   const [collapsed, setCollapsed] = useState(NONE);
+  const table = useRef<DataTableHandle>(null);
+  const goToTable = useTableKeys(table, !embedded);
   const { layout, setLayout, isFiltered, clearFilter } = view;
   const arranged = arrangeRows(rows, columns, layout, groupings, collapsed);
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -105,7 +109,12 @@ export function TableWorkspace<T extends { id: Id }, F>({
         </SelectionBar>
       ) : (
         <div className="flex shrink-0 items-start gap-3 px-3 py-2">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+          <div
+            role="group"
+            aria-label="Filters"
+            className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5"
+            onKeyDown={goToTable}
+          >
             {filters}
             {isFiltered && (
               <Button size="sm" variant="ghost" onClick={clearFilter}>
@@ -125,6 +134,7 @@ export function TableWorkspace<T extends { id: Id }, F>({
       {/* Links in cells open the panel themselves, so note the order before they do. */}
       <div className="contents" onClickCapture={rememberOrder}>
         <DataTable<T>
+          ref={table}
           label={`${capitalize(noun)}s`}
           rows={arranged}
           columns={columns}

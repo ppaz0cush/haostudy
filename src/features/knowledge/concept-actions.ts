@@ -48,7 +48,7 @@ export const conceptActions = {
   },
 
   setArchived(ids: readonly Id[], archived: boolean): void {
-    transact({ label: archived ? 'Archive' : 'Restore' }, (tx) =>
+    transact({ label: `${archived ? 'Archive' : 'Restore'} ${describe(ids)}` }, (tx) =>
       setConceptsArchived(tx, ids, archived),
     );
     toast({
@@ -59,7 +59,7 @@ export const conceptActions = {
 
   remove(ids: readonly Id[]): void {
     const title = `Deleted ${describe(ids)}`;
-    transact({ label: 'Delete concept' }, (tx) => deleteConcepts(tx, ids));
+    transact({ label: `Delete ${describe(ids)}` }, (tx) => deleteConcepts(tx, ids));
     toast({
       title,
       description: `${ids.length === 1 ? 'It is' : 'They are'} in the trash, with ${ids.length === 1 ? 'its' : 'their'} connections and places on boards.`,

@@ -14,6 +14,7 @@ The app SHALL create a concept from nothing but a name, from any page, and SHALL
 
 - **WHEN** the user presses C, types a name that does not exist and presses Enter
 - **THEN** the concept is created and opened in the side panel
+- **AND** what is typed next goes into its document
 
 #### Scenario: Existing name
 
@@ -23,7 +24,7 @@ The app SHALL create a concept from nothing but a name, from any page, and SHALL
 
 ### Requirement: Knowledge table
 
-The app SHALL list all concepts in a table that can be filtered by text, topic, status, priority, document, isolation and archived state, sorted by several columns, grouped, and adjusted in its columns.
+The app SHALL list all concepts in a table that can be filtered by text, topic, status, priority, document, missing connections and archived state, sorted by several columns, grouped, and adjusted in its columns.
 
 #### Scenario: Combined filters
 
@@ -35,6 +36,17 @@ The app SHALL list all concepts in a table that can be filtered by text, topic, 
 - **WHEN** the user opens a concept and comes back, or restarts the app
 - **THEN** filters, sorting and columns are as they were left
 - **AND** the scroll position is kept while the app stays open
+
+#### Scenario: Opening a row
+
+- **WHEN** the user opens a row in the side panel
+- **THEN** the row stays under the pointer, although the table gets narrower
+
+#### Scenario: Keyboard from anywhere
+
+- **WHEN** the user presses the down key in the filter text, or while nothing in the table has the focus
+- **THEN** the first match or the next row becomes active
+- **AND** the active row is always completely visible
 
 ### Requirement: Saved views
 

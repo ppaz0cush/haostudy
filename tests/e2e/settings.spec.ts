@@ -117,7 +117,8 @@ test.describe('data', () => {
   test('of earlier versions is not mentioned when there is none', async ({ page }) => {
     await page.goto('/settings/data');
     await expect(page.getByRole('heading', { name: 'Start over' })).toBeVisible();
-    await expect(page.getByText(/MB of the 500 MB/)).toBeVisible();
+    await expect(page.getByText(/with earlier data: \d+(\.\d)? MB\.$/)).toBeVisible();
+    await expect(page.getByText(/^\d+ images? .*files?: .* of 9 GB\.$/)).toBeVisible();
     await expect(page.getByText(/Almost full/)).toHaveCount(0);
     await expect(page.getByText('Data of earlier versions in this browser')).toHaveCount(0);
   });
@@ -132,13 +133,11 @@ test.describe('data', () => {
       }),
     );
     await page.goto('/settings/data');
-    await expect(
-      page.getByText(/430 MB of the 500 MB.*Almost full. Nothing new can/),
-    ).toBeVisible();
+    await expect(page.getByText(/430 MB of 500 MB.*Almost full. Nothing new can/)).toBeVisible();
     // More files are stored nevertheless, and they cost money.
     await expect(
       page.getByText(
-        /1,200 images and files: 9.1 GB of the 9.5 GB.*Almost full. No new files can be added/,
+        /1,200 images and files: 9.1 GB of 9.5 GB.*Almost full. No new files can be added/,
       ),
     ).toBeVisible();
   });

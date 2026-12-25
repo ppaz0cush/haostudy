@@ -1,12 +1,17 @@
+import { useEffect, useState } from 'react';
 import { transact } from '@/data';
 import { updateConcepts, type Concept } from '@/domain';
 import { EditableDocument } from '@/features/documents';
 import { openHistory } from '@/features/history';
+import { forgetJustCreated, isJustCreated } from './new-concept';
 
 const TOUCH_INTERVAL = 60_000;
 
 /** The concept's document. It comes into existence with the first thing the user writes. */
 export function ConceptDocument({ concept }: { concept: Concept }) {
+  const [autoFocus] = useState(() => isJustCreated(concept.id));
+  useEffect(forgetJustCreated, []);
+
   return (
     <EditableDocument
       key={concept.id}
@@ -26,6 +31,8 @@ export function ConceptDocument({ concept }: { concept: Concept }) {
       }}
       onOpenHistory={() => openHistory({ collection: 'concepts', id: concept.id })}
       placeholder="Write what you know, or press “/” for headings, lists, code, tables and images"
+      autoFocus={autoFocus}
+      isLast
     />
   );
 }

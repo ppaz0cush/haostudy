@@ -221,7 +221,7 @@ The app SHALL offer to copy what versions until December 2026 have stored in the
 
 ### Requirement: Space that is left
 
-The app SHALL show how much space the database and the files use, compared with what is free of charge.
+The app SHALL show how much space the database and the files use, and how much there is where Cloudflare limits it.
 
 #### Scenario: Almost full
 
