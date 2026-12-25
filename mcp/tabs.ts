@@ -16,7 +16,10 @@ interface Call {
   tab: Tab;
   onReady: () => void;
   resolve: (content: ToolContent[]) => void;
+  /** The tab answered that it did not work. */
   reject: (error: Error) => void;
+  /** The tab will not answer any more. */
+  giveUp: (reason: string) => void;
 }
 
 export const MIN_TOKEN_LENGTH = 32;
@@ -24,7 +27,10 @@ export const MIN_TOKEN_LENGTH = 32;
 const NOT_CONNECTED =
   'HaoStudy is not reachable. Ask the user to open HaoStudy in the browser and to check that AI access is switched on in Settings, AI access, and that this client uses the current access key from there.';
 
-/** Another tab may be able to answer. */
+/** Asking another tab could do the same thing twice, so the assistant has to decide. */
+const MAYBE_DONE = 'The call may have been carried out. Check that before you repeat it.';
+
+/** Nothing has happened yet, and another tab may be able to answer. */
 class AsleepError extends Error {}
 
 interface Timeouts {
@@ -63,7 +69,7 @@ export function createTabs(timeouts: Timeouts = { hello: 5_000, start: 4_000, fi
       if (!tab) return;
       tabs.delete(tab);
       for (const call of calls.values()) {
-        if (call.tab === tab) call.reject(new AsleepError('The tab was closed.'));
+        if (call.tab === tab) call.giveUp('The tab was closed.');
       }
     });
   }
@@ -87,16 +93,20 @@ export function createTabs(timeouts: Timeouts = { hello: 5_000, start: 4_000, fi
     let timer: NodeJS.Timeout | undefined;
     try {
       return await new Promise((resolve, reject) => {
-        const failAfter = (delay: number, error: Error) => {
+        let started = false;
+        const giveUp = (reason: string) =>
+          reject(started ? new Error(`${reason} ${MAYBE_DONE}`) : new AsleepError(reason));
+        const giveUpAfter = (delay: number, reason: string) => {
           clearTimeout(timer);
-          timer = setTimeout(() => reject(error), delay);
+          timer = setTimeout(() => giveUp(reason), delay);
         };
         const onReady = () => {
-          failAfter(timeouts.finish, new Error('HaoStudy did not answer in time.'));
+          started = true;
+          giveUpAfter(timeouts.finish, 'HaoStudy did not answer in time.');
           send(tab, { type: 'go', id });
         };
-        calls.set(id, { tab, onReady, resolve, reject });
-        failAfter(timeouts.start, new AsleepError('The browser has suspended the tab.'));
+        calls.set(id, { tab, onReady, resolve, reject, giveUp });
+        giveUpAfter(timeouts.start, 'The browser has suspended the tab.');
         send(tab, { type: 'call', id, tool, args: { ...args } });
       });
     } finally {
@@ -105,7 +115,7 @@ export function createTabs(timeouts: Timeouts = { hello: 5_000, start: 4_000, fi
     }
   }
 
-  /** Asks the tab the user looked at last, and another one if that one is asleep. */
+  /** Asks the tab the user looked at last, and another one if that one does not begin. */
   async function callAnyTab(token: string, tool: ToolName, args: object): Promise<ToolContent[]> {
     const candidates = [...tabs]
       .filter((tab) => tab.token === token)

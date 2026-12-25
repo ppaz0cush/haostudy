@@ -46,7 +46,7 @@ The app SHALL let an assistant read all records, documents, drawings and files, 
 
 ### Requirement: Showing pages
 
-The app SHALL let an assistant open an item or a page in the tab the user looked at last, and SHALL not let it change data.
+The app SHALL let an assistant open an item or a page in the tab the user looked at last, and SHALL not let it change data. It SHALL tell the assistant for each tool whether it changes data.
 
 #### Scenario: Open a graph
 
@@ -76,3 +76,13 @@ The app SHALL answer from any open tab and explain what to do when none can answ
 
 - **WHEN** no tab with the key is open or awake
 - **THEN** the assistant is told within seconds to ask the user to open HaoStudy
+
+#### Scenario: A tab closes in the middle of a call
+
+- **WHEN** a tab is closed after it began to carry out a call
+- **THEN** the call is not repeated in another tab, and the assistant is told that it may have been carried out
+
+#### Scenario: AI packages do not work
+
+- **WHEN** a package that only AI access needs is broken or missing
+- **THEN** the app starts and works without AI access, and the server says so in its log

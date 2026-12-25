@@ -20,6 +20,8 @@ caller. Requests must come from this computer, carry the server's own name, and 
 - _Screenshots:_ a page cannot photograph itself. A library that draws the page again was tried and dropped, because tables came out
   empty. `get_screen` describes the page as text instead.
 
-**Consequences.** The app must be open in a tab. The browser may suspend a tab that was hidden for long; then another one is asked, or
-the assistant is told to have it opened. Failures are reported as results and never as "401", which makes some assistants look for a
-sign-in. What an assistant reads goes to its provider, and the settings say so.
+**Consequences.** The app must be open in a tab. The browser may suspend a tab that was hidden for long; then another one is asked,
+or the assistant is told to have it opened. A tab that has begun is never replaced by another one, because the same thing could be
+done twice. The server loads the packages for AI access when it starts, and runs without them if they do not work. Failures are
+reported as results and never as "401", which makes some assistants look for a sign-in. What an assistant reads goes to its
+provider, and the settings say so.

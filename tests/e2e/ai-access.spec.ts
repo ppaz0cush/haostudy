@@ -41,7 +41,10 @@ test.describe('AI access', () => {
   test('an assistant reads knowledge, answers, files and settings', async ({ page, baseURL }) => {
     const key = await switchOn(page);
     const { client, call } = await connectClient(baseURL!, key);
-    expect((await client.listTools()).tools.length).toBeGreaterThan(5);
+    const { tools } = await client.listTools();
+    expect(tools.length).toBeGreaterThan(5);
+    // Assistants may ask the user before each call of a tool that changes something.
+    expect(tools.filter(({ annotations }) => !annotations?.readOnlyHint)).toEqual([]);
 
     const overview = await call('get_overview');
     expect(overview.json.counts.concepts).toBeGreaterThan(500);

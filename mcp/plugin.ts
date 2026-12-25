@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
-import type { Plugin } from 'vite';
+import type { Logger, Plugin } from 'vite';
 import { MCP_PATH, TAB_PATH, TOOLS, type ToolName } from '../src/features/ai-access/tools.ts';
 import { mayCall, mayConnectTab, tokenOf } from './access.ts';
 import { createTabs, MIN_TOKEN_LENGTH } from './tabs.ts';
@@ -29,16 +29,29 @@ type HttpServer = {
 export function mcpPlugin(): Plugin {
   return {
     name: 'haostudy:mcp',
-    async configureServer({ httpServer, middlewares }) {
+    async configureServer({ httpServer, middlewares, config }) {
       // Tests load the same configuration without a server.
-      if (httpServer) await attach(httpServer, middlewares, false);
+      if (httpServer) await optional(attach(httpServer, middlewares, false), config.logger);
     },
-    async configurePreviewServer({ httpServer, middlewares }) {
-      await attach(httpServer, middlewares, true);
+    async configurePreviewServer({ httpServer, middlewares, config }) {
+      await optional(attach(httpServer, middlewares, true), config.logger);
     },
   };
 }
 
+/** The user's knowledge must stay within reach when an update breaks a package that only AI needs. */
+async function optional(attached: Promise<void>, logger: Logger): Promise<void> {
+  try {
+    await attached;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    logger.warn(
+      `HaoStudy runs without AI access, because one of its packages does not work. "npm ci" installs them again. The reason: ${reason}`,
+    );
+  }
+}
+
+/** Changes the server only after everything that can fail. */
 async function attach(
   httpServer: HttpServer,
   middlewares: Middlewares,
@@ -59,14 +72,19 @@ async function attach(
       { name: 'haostudy', title: 'HaoStudy', version: '1.0.0' },
       { instructions: INSTRUCTIONS },
     );
-    for (const [name, { title, description, inputSchema }] of Object.entries(TOOLS)) {
+    for (const [name, definition] of Object.entries(TOOLS)) {
+      const { title, description, changesData, inputSchema } = definition;
       server.registerTool(
         name,
         {
           title,
           description,
           inputSchema: fromJsonSchema<object>(inputSchema as never),
-          annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+          annotations: {
+            readOnlyHint: !changesData,
+            destructiveHint: changesData,
+            openWorldHint: false,
+          },
         },
         async (args) => {
           // Reported as a result: a 401 would make some clients start a sign-in that does not exist.
