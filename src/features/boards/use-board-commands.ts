@@ -63,6 +63,8 @@ export function useBoardCommands({
 
   // Read on demand: commands run in event handlers and must see the current data.
   const storedNodes = () => selectNodesByBoard(useEntities.getState()).get(board.id) ?? NONE;
+  /** Without those that "Hide others" hides: nobody can see what a command would do to them. */
+  const drawnNodes = () => storedNodes().filter(({ id }) => flow.getNode(id) !== undefined);
   const isShown = (conceptId: Id) =>
     storedNodes().some((node) => node.conceptId === conceptId) ||
     suggestions.some((suggestion) => suggestion.conceptId === conceptId);
@@ -81,9 +83,9 @@ export function useBoardCommands({
     setSuggestions(nextSuggestions);
   };
 
+  const storedTitle = (conceptId: Id) => useEntities.getState().concepts.get(conceptId)?.title;
   /** Free positions next to a concept for others that are connected to it. */
-  const placeAround = (from: Id, conceptIds: readonly Id[]) => {
-    const { concepts } = useEntities.getState();
+  const placeAround = (from: Id, conceptIds: readonly Id[], titleOf = storedTitle) => {
     const existing = [...storedNodes(), ...suggestions];
     const layout = forceLayout(
       [
@@ -93,7 +95,7 @@ export function useBoardCommands({
           ...centerOf(node),
           fixed: true,
         })),
-        ...conceptIds.map((id) => ({ id, ...suggestNodeSize(concepts.get(id)?.title ?? '') })),
+        ...conceptIds.map((id) => ({ id, ...suggestNodeSize(titleOf(id) ?? '') })),
       ],
       conceptIds.map((id) => ({ source: from, target: id })),
       140,
@@ -112,17 +114,21 @@ export function useBoardCommands({
         peek.open({ type: 'question', id }),
       ),
     rename: setRenamingId,
-    connect: (conceptId) =>
+    connect: (conceptId) => {
+      let added: Id | null = null;
       openConnectionPicker(elementOf(conceptId), {
         conceptId,
         scope: boardScope(board.id),
-        onConnected: (otherId) => {
-          // Make the new connection visible by placing the other concept next to this one.
+        // Make the new connection visible by placing the other concept next to this one.
+        alongWith: (tx, otherId) => {
           if (isShown(otherId)) return;
-          const [spot] = placeAround(conceptId, [otherId]);
-          if (spot) select(actions.place([{ conceptId: otherId, center: centerOf(spot) }]));
+          const titleOf = (id: Id) => tx.get('concepts', id)?.title;
+          const [spot] = placeAround(conceptId, [otherId], titleOf);
+          if (spot) added = actions.placeWithin(tx, { conceptId: otherId, center: centerOf(spot) });
         },
-      }),
+        onConnected: () => added && select([added]),
+      });
+    },
     focus: (conceptIds, hops, hideOthers = false) =>
       enter({ kind: 'focus', conceptIds, hops, hideOthers }, suggestions),
     explore: (conceptId) => void navigate(routes.explore(conceptId, { fromBoardId: board.id })),
@@ -163,13 +169,13 @@ export function useBoardCommands({
     arrange: (kind, nodeIds) => void arrange(kind, nodeIds),
     remove: actions.remove,
     addConceptAt: (client) => setAdding({ center: flow.screenToFlowPosition(client) }),
-    selectAll: () => select(storedNodes().map((node) => node.id)),
+    selectAll: () => select(drawnNodes().map((node) => node.id)),
     showUnconnected: () => enter({ kind: 'unconnected', hideOthers: false }, suggestions),
     fit: () => void flow.fitView(FIT_VIEW),
   };
 
   const arrange = async (kind: 'layered' | 'organic', nodeIds?: readonly Id[]) => {
-    const targets = storedNodes().filter((node) => !nodeIds || nodeIds.includes(node.id));
+    const targets = drawnNodes().filter((node) => !nodeIds || nodeIds.includes(node.id));
     if (targets.length < 2) return;
     const ids = new Set(targets.map((node) => node.id));
     const links = flow

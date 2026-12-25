@@ -17,6 +17,7 @@ import {
   type Id,
   type NodePatch,
   type NodePlacement,
+  type Tx,
 } from '@/domain';
 import { plural } from '@/shared/lib/format';
 import { usePreferences } from '@/shared/preferences';
@@ -103,10 +104,24 @@ const placeAt = (title: string, center: { x: number; y: number }): NodePlacement
   };
 };
 
+const addLabel = ({ length }: readonly PlacedConcept[]) =>
+  length === 1 ? 'Add concept' : `Add ${length} concepts`;
+
+interface PlacedConcept {
+  conceptId: Id;
+  center: { x: number; y: number };
+}
+
 /** Changes to what is on one board. All of them share the board's undo history. */
 export function createNodeActions(boardId: Id) {
   const scope = boardScope(boardId);
+  /** Returns the node of the concept, which stays where it is when it is on the board already. */
+  const placeWithin = (tx: Tx, { conceptId, center }: PlacedConcept): Id | null => {
+    const title = tx.get('concepts', conceptId)?.title ?? '';
+    return addConceptToBoard(tx, boardId, conceptId, placeAt(title, center))?.id ?? null;
+  };
   return {
+    placeWithin,
     /** Creates a concept in the board's topics and places it, optionally connected to another. */
     create(
       title: string,
@@ -128,22 +143,25 @@ export function createNodeActions(boardId: Id) {
     },
 
     /** Places existing concepts; those already on the board stay where they are. */
-    place(
-      items: readonly { conceptId: Id; center: { x: number; y: number } }[],
-      connectFrom?: Id,
-      typeId?: Id,
-    ): Id[] {
-      const label = items.length === 1 ? 'Add concept' : `Add ${items.length} concepts`;
-      return transact({ label, scope }, (tx) =>
-        items.flatMap(({ conceptId, center }) => {
-          const title = tx.get('concepts', conceptId)?.title ?? '';
-          const node = addConceptToBoard(tx, boardId, conceptId, placeAt(title, center));
+    place(items: readonly PlacedConcept[], connectFrom?: Id, typeId?: Id): Id[] {
+      return transact({ label: addLabel(items), scope }, (tx) =>
+        items.flatMap((item) => {
+          const nodeId = placeWithin(tx, item);
           if (connectFrom) {
-            createRelationship(tx, { sourceId: connectFrom, targetId: conceptId, typeId });
+            createRelationship(tx, { sourceId: connectFrom, targetId: item.conceptId, typeId });
           }
-          return node ? [node.id] : [];
+          return nodeId ?? [];
         }),
       );
+    },
+
+    /** Moves what was dragged, and places the suggestions among it. It was one gesture, so it is one step. */
+    drop(moved: readonly NodePatch[], added: readonly PlacedConcept[]): Id[] {
+      const moveLabel = moved.length === 1 ? 'Move concept' : 'Move concepts';
+      return transact({ label: added.length > 0 ? addLabel(added) : moveLabel, scope }, (tx) => {
+        updateBoardNodes(tx, boardId, moved);
+        return added.flatMap((item) => placeWithin(tx, item) ?? []);
+      });
     },
 
     update(patches: readonly NodePatch[], label: string, mergeKey?: string): void {

@@ -15,28 +15,30 @@ import { useLastConnection } from './last-connection';
 interface ConnectionPickerProps {
   conceptId: Id;
   scope?: string;
-  /** Called with the concept at the other end, after the connection was created. */
-  onConnected: (otherId: Id) => void;
+  /** What else belongs to connecting it. Undo takes back both at once. */
+  alongWith?: (tx: Tx, otherId: Id) => void;
+  /** Called after the connection was created. */
+  onConnected: () => void;
 }
 
 /** Choose how, then with what. The other concept can be created on the way. */
-function ConnectionPicker({ conceptId, scope, onConnected }: ConnectionPickerProps) {
+function ConnectionPicker({ conceptId, scope, alongWith, onConnected }: ConnectionPickerProps) {
   const types = useEntities(selectRelationshipTypes);
   const topicIds = useEntities((state) => state.concepts.get(conceptId)?.topicIds) ?? [];
   const last = useLastConnection();
   const [excluded] = useState(() => new Set([conceptId]));
 
   const connect = (getOther: (tx: Tx) => Id) => {
-    const otherId = transact({ label: 'Add connection', scope }, (tx) => {
+    transact({ label: 'Add connection', scope }, (tx) => {
       const other = getOther(tx);
       createRelationship(tx, {
         sourceId: last.outgoing ? conceptId : other,
         targetId: last.outgoing ? other : conceptId,
         typeId: last.typeId,
       });
-      return other;
+      alongWith?.(tx, other);
     });
-    onConnected(otherId);
+    onConnected();
   };
 
   return (
@@ -70,14 +72,14 @@ function ConnectionPicker({ conceptId, scope, onConnected }: ConnectionPickerPro
 
 export function openConnectionPicker(
   anchor: PopupAnchor,
-  options: Omit<ConnectionPickerProps, 'onConnected'> & { onConnected?: (otherId: Id) => void },
+  options: Omit<ConnectionPickerProps, 'onConnected'> & { onConnected?: () => void },
 ): void {
   openPopover(anchor, (close) => (
     <ConnectionPicker
       {...options}
-      onConnected={(otherId) => {
+      onConnected={() => {
         close();
-        options.onConnected?.(otherId);
+        options.onConnected?.();
       }}
     />
   ));
