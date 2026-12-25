@@ -145,6 +145,18 @@ describe('an address that cannot be read', () => {
     await expect(run(backup, 'http://haostudy.example')).rejects.toThrow('Use https');
   });
 
+  // Cloudflare refuses some programs that do not say who they are, with error 1010.
+  it('hears who is asking', async () => {
+    vi.stubEnv('HAOSTUDY_KEY', 'hsk_secret');
+    const names: (string | undefined)[] = [];
+    const address = await listen((request, response) => {
+      names.push(request.headers['user-agent']);
+      response.writeHead(404).end();
+    });
+    await expect(run(backup, address)).rejects.toThrow('404');
+    expect(names).toEqual(['HaoStudy tools']);
+  });
+
   it('is explained: another program', async () => {
     vi.stubEnv('HAOSTUDY_KEY', 'hsk_secret');
     const address = await listen((_, response) => response.writeHead(404).end('<html>'));
