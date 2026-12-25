@@ -1,0 +1,175 @@
+import { beforeAll, expect, it } from 'vitest';
+import type { RecordChange, TableName, WireRecord } from '@/contract';
+import { containsWords, normalizeText, queryWords } from '@/domain';
+import { startProgram, type Program } from '../testing/program';
+import { FOUND_TYPES, type SearchResult } from './schema';
+
+const T = '2026-01-02T03:04:05.678Z';
+const dates = { createdAt: T, updatedAt: T };
+const WORDS = [
+  ...`cache Cache-aside data the log event Events E a^b 100% _id it's "it"`.split(' '),
+  ...'Đồng bộ dữ liệu Tiếng Việt dong bo œuvre naïve naive Größe żółć Ёлка'.split(' '),
+  ...String.raw`Άλφα İstanbul 缓存 \n`.split(' '),
+  'Tiếng'.normalize('NFD'),
+];
+
+/** Always the same numbers, so that a failure can be repeated. */
+let seed = 11;
+const upTo = (limit: number) => {
+  seed = (seed * 48_271) % 2_147_483_647;
+  return seed % limit;
+};
+const words = (count: number) => Array.from({ length: count }, () => WORDS[upTo(WORDS.length)]!);
+const text = (most: number) => words(upTo(most + 1)).join(' ');
+
+/** What can be found, with the texts in its document and in the drawings of that. */
+interface Item extends Pick<SearchResult, 'type' | 'id' | 'title' | 'description' | 'archivedAt'> {
+  texts: string[];
+}
+const items: Item[] = [];
+const records: RecordChange[] = [];
+const add = (table: TableName, value: WireRecord) => records.push({ table, id: value.id, value });
+
+function addDocument(index: number, texts: string[]): string | null {
+  if (index % 3 === 0) return null;
+  const drawings = Array.from({ length: Math.max(0, upTo(5) - 1) }, (_, number) => {
+    const id = `drw_${index}_${9 - number}`;
+    const plainText = text(3);
+    texts.unshift(plainText);
+    add('drawings', { id, content: '{}', preview: null, conflicts: '[]', plainText, ...dates });
+    return { id: `b${number}`, type: 'drawing', props: { drawingId: id }, children: [] };
+  });
+  // One of them twice, one within another block, and one that is gone.
+  const [first] = drawings;
+  const gone = { id: 'gone', type: 'drawing', props: { drawingId: 'drw_gone' }, children: [] };
+  const blocks = [
+    { id: 'text', type: 'paragraph', content: 'The "drawingId":"drw_1_9"', children: drawings },
+    ...(first ? [first, gone] : []),
+  ];
+  const id = `doc_${index}`;
+  const plainText = text(30);
+  texts.unshift(plainText);
+  add('documents', {
+    id,
+    format: 'blocks',
+    formatVersion: 1,
+    blocks: JSON.stringify(blocks),
+    plainText,
+    ...dates,
+  });
+  return id;
+}
+
+for (let index = 0; index < 120; index++) {
+  const type = FOUND_TYPES[index % FOUND_TYPES.length]!;
+  const id = `${type}_${index}`;
+  const title = [...words(1), text(3)].join(' ').trim();
+  const description = text(4);
+  const texts: string[] = [];
+  const canBeArchived = type === 'concept' || type === 'question';
+  const archivedAt = canBeArchived && upTo(4) === 0 ? T : null;
+  items.push({ type, id, title, description, archivedAt, texts });
+  const dated = { id, datesSetAt: null, ...dates };
+  const studied = {
+    ...dated,
+    title,
+    topicIds: [],
+    status: 'new',
+    priority: 'medium',
+    archivedAt,
+  } as const;
+  if (type === 'concept') {
+    const documentId = addDocument(index, texts);
+    add('concepts', { ...studied, description, references: [], documentId });
+  } else if (type === 'question') {
+    add('questions', {
+      ...studied,
+      note: description,
+      conceptIds: [],
+      difficulty: 'easy',
+      answerDocumentId: addDocument(index, texts),
+      confidence: null,
+      reviewCount: 0,
+      lastReviewedAt: null,
+    });
+  } else if (type === 'topic') {
+    const topic = { id, name: title, description, order: index, ...dates };
+    add('topics', { ...topic, color: 'gray', fundamentalConceptIds: [] });
+  } else {
+    add('boards', {
+      ...dated,
+      name: title,
+      description,
+      topicIds: [],
+      hiddenRelationshipIds: [],
+    });
+  }
+}
+
+/** The smaller, the better. */
+function rankOf(title: string, query: string): number {
+  const folded = normalizeText(title);
+  const phrase = queryWords(query).join(' ');
+  if (folded === phrase) return 0;
+  if (folded.startsWith(phrase)) return 1;
+  if (folded.includes(phrase)) return 2;
+  return containsWords(title, queryWords(query)) ? 3 : 4;
+}
+
+const withoutCapitals = (title: string) =>
+  title.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+const compare = <T extends string | number>(a: T, b: T) => (a < b ? -1 : Number(a > b));
+
+let program: Program;
+beforeAll(async () => {
+  program = await startProgram();
+  await program.store(records);
+});
+
+it('finds what has all words, in the order of its rules', async () => {
+  let found = 0;
+  for (let run = 0; run < 250; run++) {
+    const chosen = words(1 + upTo(3)).map((word) => word.slice(0, upTo(3) ? undefined : 2));
+    const query = chosen.join(' ');
+    const wanted = queryWords(query);
+    if (wanted.length === 0) continue;
+    const types = FOUND_TYPES.filter(() => upTo(3) > 0);
+    const archived = (['any', 'yes', 'no'] as const)[upTo(3)]!;
+    const offset = upTo(3) ? 0 : upTo(8);
+    const matching = items
+      .filter(({ type }) => types.length === 0 || types.includes(type))
+      .filter(
+        ({ archivedAt }) => archived === 'any' || (archived === 'yes') === (archivedAt !== null),
+      )
+      .filter(({ title, description, texts }) =>
+        containsWords([title, description, ...texts].join('\n'), wanted),
+      )
+      .toSorted(
+        (a, b) =>
+          rankOf(a.title, query) - rankOf(b.title, query) ||
+          compare(withoutCapitals(a.title), withoutCapitals(b.title)) ||
+          compare(a.id, b.id),
+      );
+    const parameters = new URLSearchParams({
+      query,
+      archived,
+      offset: String(offset),
+      limit: '10',
+    });
+    if (types.length > 0) parameters.set('types', types.join(','));
+    const answer = await program.ask<{ items: SearchResult[]; total: number }>(
+      'GET',
+      `/search?${parameters.toString()}`,
+    );
+    const page = matching.slice(offset, offset + 10);
+    expect.soft(answer, query).toMatchObject({
+      items: page.map(({ texts, ...item }) => {
+        const isInText = wanted.some((word) => containsWords(texts.join('\n'), [word]));
+        return { ...item, excerpt: isInText ? expect.any(String) : null };
+      }),
+      total: page.length > 0 ? matching.length : 0,
+    });
+    found += page.length;
+  }
+  expect(found).toBeGreaterThan(500);
+});

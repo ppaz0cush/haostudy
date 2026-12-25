@@ -25,33 +25,42 @@ const MEANING = {
   dates: 'All in UTC. The user can correct createdAt and updatedAt by hand',
 };
 
-const COUNTS = `
-  SELECT
-    (SELECT count(*) FROM concepts WHERE workspace_id = w.id) AS concepts,
-    (SELECT count(archived_at) FROM concepts WHERE workspace_id = w.id) AS archivedConcepts,
-    (SELECT count(*) FROM questions WHERE workspace_id = w.id) AS questions,
-    (SELECT count(archived_at) FROM questions WHERE workspace_id = w.id) AS archivedQuestions,
-    (SELECT count(*) FROM relationships WHERE workspace_id = w.id) AS connections,
-    (SELECT count(*) FROM boards WHERE workspace_id = w.id) AS boards,
-    (SELECT count(*) FROM drawings WHERE workspace_id = w.id) AS drawings,
-    (SELECT count(*) FROM attachments WHERE workspace_id = w.id) AS files
-  FROM (SELECT ${CURRENT_WORKSPACE} AS id) w`;
+const count = (table: string, columns: string) =>
+  `(SELECT ${columns} FROM ${table} WHERE workspace_id = ${CURRENT_WORKSPACE})`;
 
+const COUNTS = `
+  SELECT * FROM
+    ${count('concepts', 'count(*) AS concepts, count(archived_at) AS archivedConcepts')},
+    ${count('questions', 'count(*) AS questions, count(archived_at) AS archivedQuestions')},
+    ${count('relationships', 'count(*) AS connections')},
+    ${count('boards', 'count(*) AS boards')},
+    ${count('drawings', 'count(*) AS drawings')},
+    ${count('attachments', 'count(*) AS files')}`;
+
+/**
+ * What belongs to each topic. `CROSS JOIN` and the names of the indexes make the database go from topic to topic. It would
+ * begin with all questions otherwise, and sort them by topic, which reads them once more.
+ */
 const TOPICS = `
   WITH in_topics AS (
-    SELECT ct.topic_id, count(*) AS concepts
-    FROM concepts c JOIN concept_topics ct ON ct.workspace_id = c.workspace_id AND ct.concept_id = c.id
-    WHERE c.workspace_id = ${CURRENT_WORKSPACE} AND c.archived_at IS NULL
-    GROUP BY ct.topic_id
+    SELECT t.id, count(*) AS concepts FROM topics t
+    CROSS JOIN concept_topics ct INDEXED BY concept_topics_by_topic
+      ON ct.topic_id = t.id AND ct.workspace_id = t.workspace_id
+    CROSS JOIN concepts c ON c.workspace_id = ct.workspace_id AND c.id = ct.concept_id
+    WHERE t.workspace_id = ${CURRENT_WORKSPACE} AND c.archived_at IS NULL
+    GROUP BY t.id
   ),
   practice AS (
-    SELECT qt.topic_id, count(*) AS questions,
-      sum(q.confidence IS NULL OR q.confidence IN (SELECT value FROM json_each(?))) AS needsPractice,
+    SELECT t.id, count(*) AS questions,
+      sum(q.confidence IS NULL OR q.confidence < ?) AS needsPractice,
       sum(q.confidence IS NULL) AS notRated,
       max(q.last_reviewed_at) AS lastReviewedAt
-    FROM questions q JOIN question_topics qt ON qt.workspace_id = q.workspace_id AND qt.question_id = q.id
-    WHERE q.workspace_id = ${CURRENT_WORKSPACE} AND q.archived_at IS NULL
-    GROUP BY qt.topic_id
+    FROM topics t
+    CROSS JOIN question_topics qt INDEXED BY question_topics_by_topic
+      ON qt.topic_id = t.id AND qt.workspace_id = t.workspace_id
+    CROSS JOIN questions q ON q.workspace_id = qt.workspace_id AND q.id = qt.question_id
+    WHERE t.workspace_id = ${CURRENT_WORKSPACE} AND q.archived_at IS NULL
+    GROUP BY t.id
   )
   SELECT t.id, t.name, t.description,
     ifnull(i.concepts, 0) AS concepts,
@@ -59,7 +68,7 @@ const TOPICS = `
     ifnull(p.needsPractice, 0) AS needsPractice,
     ifnull(p.notRated, 0) AS notRated,
     p.lastReviewedAt
-  FROM topics t LEFT JOIN in_topics i ON i.topic_id = t.id LEFT JOIN practice p ON p.topic_id = t.id
+  FROM topics t LEFT JOIN in_topics i ON i.id = t.id LEFT JOIN practice p ON p.id = t.id
   WHERE t.workspace_id = ${CURRENT_WORKSPACE}
   ORDER BY t.sort_order, t.id`;
 
@@ -72,17 +81,17 @@ type KindRow = Omit<Overview['connectionKinds'][number], 'directed'> & { directe
 const rowsOf = <T>(result: D1Result | undefined) => (result?.results ?? []) as T[];
 
 export async function getOverview(db: D1Database): Promise<Overview> {
-  const weak = CONFIDENCE_LEVELS.filter((confidence) => isWeak({ confidence }));
+  const good = CONFIDENCE_LEVELS.find((confidence) => !isWeak({ confidence }));
   const [counts, topics, kinds] = await db.batch([
     db.prepare(COUNTS),
-    db.prepare(TOPICS).bind(JSON.stringify(weak)),
+    db.prepare(TOPICS).bind(good),
     db.prepare(KINDS),
   ]);
-  const [count] = rowsOf<Overview['counts']>(counts);
-  if (!count) throw new Error('The database did not count anything');
+  const [counted] = rowsOf<Overview['counts']>(counts);
+  if (!counted) throw new Error('The database did not count anything');
   return {
     meaning: MEANING,
-    counts: count,
+    counts: counted,
     topics: rowsOf<Overview['topics'][number]>(topics),
     connectionKinds: rowsOf<KindRow>(kinds).map((kind) => ({
       ...kind,

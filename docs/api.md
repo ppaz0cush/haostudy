@@ -63,7 +63,13 @@ A text is addressed by the id of its concept or question.
   changed the same thing since, the answer is `changed_meanwhile`, and nothing has happened.
 - **Repeating is safe** with a header such as `Idempotency-Key: write-behind-1`. The second request gets the answer of the first
   one, for a day.
+- **Say who you are** with a header such as `User-Agent: my-script`. At `workers.dev`, Cloudflare refuses Python's default one with error 1010, before the
+  app hears of the request.
 - **Errors** say what to do differently. A request that was refused has changed nothing.
+- **A search reads everything**, and Cloudflare's free plan allows 5 million rows a day. When they are used up, the app does not open either
+  until midnight UTC. With 500 concepts and 1,000 questions, a search costs 3,000 to 8,000 rows, and so do `/overview` and two steps in `/graph`:
+  500 a day are fine. A search and `/overview` grow with the content, so with five times as much, stay below 100. Keep the ids that you have found instead of
+  searching for them again, because one concept or question costs a few hundred rows at most. On your own computer there is no limit.
 - **Very long texts** (more than about 300 paragraphs, or 20 pages) can take more time than Cloudflare's free plan allows for a request. Read
   them with `format=text` or `format=blocks`, which reach three times as far. A change that was stopped has changed nothing.
 - An open app shows changes within half a minute, and at once when the user comes back to it. It does not have to be open.

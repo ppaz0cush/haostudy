@@ -17,6 +17,15 @@ export interface Expectations {
   pause?: number;
 }
 
+/** Says nothing about the version that was published. */
+export class AddressError extends Error {
+  constructor() {
+    super(
+      'The address of the app (HAOSTUDY_URL) does not exist. Compare it with the one at Cloudflare, under Workers & Pages, haostudy. A new address can need some minutes, so open it in a browser before you correct anything.',
+    );
+  }
+}
+
 /**
  * Looks at a published server from outside, without signing in and without changing anything. Fails with everything that
  * is wrong. Never says the address, because the logs of a public repository are public.
@@ -111,6 +120,7 @@ async function waitForVersion(
       last = cause?.code ?? message;
     }
   }
+  if (last === 'ENOTFOUND') throw new AddressError();
   throw new Error(`The server does not run the expected version. Its last answer: ${last}`);
 }
 

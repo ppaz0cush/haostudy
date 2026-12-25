@@ -1,7 +1,7 @@
 import type { TableName, WireRecord } from '@/contract';
 import { ApiError } from '../http/errors';
 import { pack, putLists, putRecords } from '../records/write';
-import { requireWorkspace } from './workspaces';
+import { isRefusedByGuard, requireWorkspace } from './workspaces';
 
 /**
  * Fills a workspace that is not in use yet. It is no change that others have to know about, so it is not logged.
@@ -15,12 +15,20 @@ export async function importRecords(
   records: readonly WireRecord[],
   actor: string,
 ): Promise<void> {
-  const { status, revision } = await requireWorkspace(db, workspaceId);
-  if (status !== 'importing') {
-    throw new ApiError('forbidden', 'Data can only be imported into a new workspace');
-  }
+  const { revision } = await requireWorkspace(db, workspaceId);
   const target = { db, workspaceId, revision, actor };
   const put = part === 'records' ? putRecords : putLists;
   const statements = put(target, table, pack(table, records));
-  if (statements.length > 0) await db.batch(statements);
+  try {
+    await db.batch([
+      // Another tab can activate it at any moment. What the user changes from then on must not be overwritten.
+      db
+        .prepare("UPDATE workspaces SET head = iif(status = 'importing', head, NULL) WHERE id = ?1")
+        .bind(workspaceId),
+      ...statements,
+    ]);
+  } catch (error) {
+    if (!isRefusedByGuard(error)) throw error;
+    throw new ApiError('forbidden', 'Data can only be imported into a new workspace');
+  }
 }

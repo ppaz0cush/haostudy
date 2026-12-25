@@ -27,7 +27,8 @@ export function fitSnapshot(snapshot: WorkspaceSnapshot): {
     ]),
   ) as unknown as EntityState;
   const tx = createRecordingTx(state);
-  ensureFallbackRelationshipType(tx);
+  // An import that was interrupted only goes on with the same content, so nothing here may depend on the time.
+  ensureFallbackRelationshipType(tx, snapshot.collections.concepts[0]?.createdAt);
   repairReferences(
     tx,
     COLLECTION_NAMES.flatMap((collection) =>

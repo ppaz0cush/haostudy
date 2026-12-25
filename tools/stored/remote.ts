@@ -45,7 +45,8 @@ export async function openRemote(address: string): Promise<Source> {
   }
   const connection = createConnection({
     origin: server,
-    headers: { Authorization: `Bearer ${key}` },
+    // Cloudflare refuses some programs that do not say who they are.
+    headers: { Authorization: `Bearer ${key}`, 'User-Agent': 'HaoStudy tools' },
   });
   const temporary = temporaryFolder();
   const file = join(temporary.path, 'database.sqlite');

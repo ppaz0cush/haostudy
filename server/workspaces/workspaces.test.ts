@@ -346,16 +346,68 @@ describe('workspaces', () => {
     expect(await findWorkspace(db, other)).toBeNull();
   });
 
-  it('that were never finished are deleted after a day', async () => {
+  const makeOld = (id: string) =>
+    db
+      .prepare('UPDATE workspaces SET created_at = ?1 WHERE id = ?2')
+      .bind('2020-01-01T00:00:00.000Z', id)
+      .run();
+
+  it('that were never finished are deleted after some days', async () => {
     const abandoned = await createWorkspace(db, null);
     const recent = await createWorkspace(db, null);
-    await db
-      .prepare('UPDATE workspaces SET created_at = ?1 WHERE id = ?2')
-      .bind('2020-01-01T00:00:00.000Z', abandoned)
-      .run();
+    await makeOld(abandoned);
     await createWorkspace(db, null);
     expect(await findWorkspace(db, abandoned)).toBeNull();
     expect(await findWorkspace(db, recent)).not.toBeNull();
+  });
+
+  it('are found again when the import of the same content goes on', async () => {
+    const [content, other] = ['a'.repeat(64), 'b'.repeat(64)];
+    const both = await Promise.all([
+      createWorkspace(db, 'backup:1', content),
+      createWorkspace(db, 'backup:1', content),
+    ]);
+    const [begun] = both;
+    expect(both).toEqual([begun, begun]);
+    await makeOld(begun);
+    expect(await createWorkspace(db, 'backup:1', content)).toBe(begun);
+    expect(await findWorkspace(db, begun)).not.toBeNull();
+
+    const others = [
+      await createWorkspace(db, 'backup:1', other),
+      await createWorkspace(db, 'backup:2', content),
+      await createWorkspace(db, null, content),
+      await createWorkspace(db, 'backup:1'),
+      await createWorkspace(db, 'backup:1'),
+    ];
+    expect(new Set([begun, ...others]).size).toBe(6);
+  });
+
+  it('are not found again once they are in use, because the user has changed them since', async () => {
+    const content = 'a'.repeat(64);
+    const imported = await createWorkspace(db, 'backup:1', content);
+    await activateWorkspace(db, imported);
+    const again = await createWorkspace(db, 'backup:1', content);
+    expect(again).not.toBe(imported);
+    await activateWorkspace(db, again);
+    expect(await createWorkspace(db, 'backup:1', content)).not.toBe(imported);
+  });
+
+  it('take nothing more from an import when another tab has finished it at that moment', async () => {
+    const imported = await createWorkspace(db, null);
+    const batch: typeof db.batch = async (statements) => {
+      await activateWorkspace(env.DB, imported);
+      return env.DB.batch(statements);
+    };
+    const interrupted: Pick<D1Database, 'prepare' | 'batch'> = {
+      prepare: (sql) => env.DB.prepare(sql),
+      batch,
+    };
+    const records = [concept('cpt_1').value!];
+    await expect(
+      importRecords(interrupted as D1Database, imported, 'concepts', 'records', records, 'import'),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    expect(await readRecords(db, imported, 'concepts', ['cpt_1'])).toEqual([]);
   });
 });
 

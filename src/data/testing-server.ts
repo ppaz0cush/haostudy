@@ -162,8 +162,8 @@ export function connect(
     if (network.latency > 0) await travel();
     if (network.isOffline) throw new TypeError('Failed to fetch');
     if (network.fail) {
-      const error = { code: 'quota', message: 'The database is full' };
-      return Response.json({ error }, { status: 503 });
+      const error = { code: 'storage_full', message: 'The database is full' };
+      return Response.json({ error }, { status: 507 });
     }
     const answer = await send(url, init);
     if (network.latency > 0) await travel();

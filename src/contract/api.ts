@@ -46,8 +46,10 @@ export const ERROR_CODES = [
   'inconsistent',
   'too_large',
   'too_many_attempts',
-  /** A daily limit or the storage of the hosting plan is used up. */
+  /** What the hosting plan allows per day is used up. */
   'quota',
+  /** What the hosting plan allows to store is used up. */
+  'storage_full',
   /** Trying again later may help. */
   'unavailable',
   'internal',
@@ -58,7 +60,7 @@ export const errorSchema = z.object({
   error: z.object({
     code: z.enum(ERROR_CODES).meta({
       description:
-        'For programs. "changed_meanwhile": read again, then repeat your change with what is there now. "version_required": read the text and send its version as If-Match. "loses_formatting": Markdown cannot express what is there, so change single blocks. "quota" and "unavailable": try again later. All others: the message says what is wrong with the request',
+        'For programs. "changed_meanwhile": read again, then repeat your change with what is there now. "version_required": read the text and send its version as If-Match. "loses_formatting": Markdown cannot express what is there, so change single blocks. "quota": what the hosting plan allows per day is used up, so try again after midnight UTC. "unavailable": try again later. All others: the message says what is wrong with the request',
     }),
     message: z.string().meta({ description: 'For people and AI agents' }),
     details: z.unknown().optional().meta({ description: 'What exactly it is about' }),
@@ -204,6 +206,15 @@ export const newWorkspaceSchema = z.object({
   source: z.string().max(200).nullable().default(null).meta({
     description: 'Names where the data comes from, to notice when it is imported twice',
   }),
+  content: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullable()
+    .default(null)
+    .meta({
+      description:
+        'A checksum of everything that will be imported. With the same source and checksum as before, an import that was interrupted goes on: the answer is the workspace that it has begun to fill',
+    }),
 });
 
 export const activateRequestSchema = z.object({

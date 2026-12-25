@@ -72,6 +72,11 @@ describe('a commit may be published', () => {
       null,
       { protection_rules: [], deployment_branch_policy: null },
       { ...REVIEWED, deployment_branch_policy: null },
+      // "Protected branches only" allows every branch as long as none is protected.
+      {
+        ...REVIEWED,
+        deployment_branch_policy: { protected_branches: true, custom_branch_policies: false },
+      },
     ];
     for (const environment of incomplete) {
       const attempt = findCommit({ ...request, isConfirmed: true }, github({ environment }));

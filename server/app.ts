@@ -48,6 +48,7 @@ const WORTH_LOGGING: readonly ErrorCode[] = [
   'too_large',
   'too_many_attempts',
   'quota',
+  'storage_full',
   'unavailable',
   'internal',
 ];

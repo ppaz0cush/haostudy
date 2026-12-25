@@ -19,8 +19,11 @@ password. The names have to be exactly as written.
 4. **R2 object storage:** go through the checkout. The storage is free up to a limit, but Cloudflare may ask for a card and would charge
    for more (see [Costs and limits](#costs-and-limits)). Create two buckets: `haostudy-files` for your images and `haostudy-backups`.
    Leave public access off for both.
-5. **Manage account, Account API tokens:** create a token named `HaoStudy release`, from scratch, with an account policy and these
-   permissions. It is shown only once. Let it end after a year, and then replace it in the same way.
+5. **Manage account, Billing, Billable usage:** choose _Create budget alert_, with 1 USD and your e-mail address. R2 has no limit for what it
+   may cost, so this is the only thing that tells you. It is a message and stops nothing
+   ([how it works](https://developers.cloudflare.com/billing/manage/budget-alerts/)).
+6. **Manage account, Settings, Access management, Account API tokens:** create a token named `HaoStudy release`, from scratch, with the scope
+   _Entire Account_ and these permissions. It is shown only once. Let it end after a year, and then replace it in the same way.
 
    | Permission         | Access | For                             |
    | ------------------ | ------ | ------------------------------- |
@@ -35,7 +38,8 @@ In the repository, open **Settings, Environments** and create `production`:
 
 - _Required reviewers:_ yourself. Leave _Prevent self-review_ off, because nobody else could approve.
 - _Allow administrators to bypass configured protection rules:_ off.
-- _Deployment branches and tags:_ selected branches, only `main`.
+- _Deployment branches and tags:_ _Selected branches and tags_, and add the branch `main`. The release refuses _Protected branches only_,
+  because that means every branch as long as none is protected.
 - _Environment secrets_, also the two that are no real secrets, because GitHub then hides them in its logs:
 
   | Name                    | Value                                                             |
@@ -60,6 +64,9 @@ folder on your computer, run `node tools/release/password.ts`. It asks for the p
 At Cloudflare, open _D1 SQL database, haostudy, Console_, paste all three and execute them. If the console takes only one at a time, do
 it one after the other. Now sign in to the app.
 
+Once a stored backup was restored, the app uses another database, for example `haostudy-restored`. Then open that one instead: in the old one, the
+lines work as well, but change nothing for you. _Workers & Pages, haostudy, Bindings_ names the one that the app uses.
+
 The same sets a new password when you have forgotten it. All browsers have to sign in again, keys of programs stay valid, and no data
 changes.
 
@@ -81,7 +88,8 @@ so that there is only one.
    vulnerabilities. It publishes nothing.
 2. To publish, open **Actions, Deploy, Run workflow**. Leave the commit empty for the latest version. GitHub refuses it when it is not on
    `main` or its checks have not passed.
-3. GitHub asks you for the approval: _Review deployments_, `production`, _Approve and deploy_.
+3. GitHub asks you for the approval: _Review deployments_, `production`, _Approve and deploy_. If you do not want this release any more, choose
+   _Reject_ there or cancel the run. As long as it waits, it holds up the next one.
 4. It looks whether everything is set up, copies the database, applies the migrations, publishes the app, and then opens it like a visitor: is
    it the expected version, is it protected, does it refuse strangers? The page of the run says what was done.
 
@@ -106,9 +114,12 @@ of the document and at _Earlier data_ in the settings. Download a backup of the 
 | What there is                | How far back                    | What it brings back                          |
 | ---------------------------- | ------------------------------- | -------------------------------------------- |
 | Time Travel at Cloudflare    | Every minute of the last 7 days | The database, in its place. It can be undone |
-| `before-release/` in storage | Every release, for good         | The database, as a new one next to the old   |
+| `before-release/` in storage | Every release, for good         | The database, as a new one next to the old\* |
 | `scheduled/` in storage      | Every night, when switched on   | The same                                     |
 | Backups from the settings    | When you made one               | Everything including images, on any computer |
+
+\* What it writes counts for the [daily limit](#costs-and-limits), about two rows for each one in the copy: 32,675 rows wrote 66,841. More than
+45,000 rows do not fit into a day on the free plan. The page of the release names their number.
 
 The first three are commands, so ask an agent to follow `.agents/skills/release`. They contain no images: those stay in `haostudy-files`,
 where a file is never changed. All of them are in the same Cloudflare account. **Only the backups that you download survive the loss of
@@ -119,23 +130,30 @@ that account.**
 Prepared, but off. It copies the database into `haostudy-backups`, compares the copy with the database, and puts nothing into GitHub, where
 everybody could download it from a public repository. To switch it on:
 
-1. At Cloudflare, create a second token `HaoStudy backup` with the permissions D1 _Edit_ and Workers R2 Storage _Edit_. It cannot publish.
+1. At Cloudflare, create a second token `HaoStudy backup` in the same place and with the same scope as the first, but only with the permissions D1
+   _Edit_ and Workers R2 Storage _Edit_. It cannot publish.
    Cloudflare has no smaller permission for copying a database.
 2. At GitHub, create the environment `backup`, without a reviewer, only for the branch `main`, with the secrets `CLOUDFLARE_API_TOKEN` (the new
    one), `CLOUDFLARE_ACCOUNT_ID` and `HAOSTUDY_DATABASE_ID`. In a private repository, the backup uses the repository secrets
    from above, and needs no second token.
 3. Start it once by hand: _Actions, Backup, Run workflow_.
 4. Under _Settings, Secrets and variables, Actions, Variables_, create the repository variable `NIGHTLY_BACKUP` with the value `on`.
+5. Copies stay until you delete them. To have that done after 90 days, open the bucket `haostudy-backups` at Cloudflare, _Settings, Object
+   Lifecycle Rules, Add rule_: only for the prefix `scheduled/`, delete after 90 days.
+6. Look at _Actions, Backup_ the next morning. The job of the night has to be green. Grey means that it was skipped and nothing was copied:
+   then the variable of step 4 is missing or has another value.
 
-Copies stay until you delete them. To have that done after 90 days, add a lifecycle rule for objects that begin with `scheduled/` in the
-settings of the bucket. GitHub stops schedules in public repositories after 60 days without a change, and tells you by e-mail.
+GitHub stops schedules in public repositories after 60 days without a change, and tells you by e-mail.
 
 ## When a migration fails
 
-Nothing of the failed migration was applied, and the new version was not published. The app keeps running as before. If several were
-waiting, the ones before it stay. Your data is as it was, so there is nothing to go back to.
+The new version was not published, and the app keeps running as before. Your data is as it was, so there is nothing to go back to. The page
+of the run says which of these two it was:
 
-Let an agent find the cause with a copy of the real data: the file of the backup from this release, which the page of the run names. Migrations that
+- **"All migrations were applied, only the answer got lost."** The connection broke at the last moment. Start the release again.
+- **It names a file that failed.** Nothing of that one was applied. If several were waiting, the ones before it stay.
+
+For the second, let an agent find the cause with a copy of the real data: the file of the backup from this release, which the page of the run names. Migrations that
 only fail with real data are the reason why the backup comes first. How to correct it: [database.md](database.md).
 
 ## Investigating problems
@@ -143,6 +161,8 @@ only fail with real data are the reason why the backup comes first. How to corre
 - **The app does not open:** `https://<address>/api/v1/health` says which version runs and whether the database answers.
 - **Something fails in the app:** _Workers & Pages, haostudy, Observability_ has the errors of the last seven days. They contain no text of
   yours, and Cloudflare keeps no list of the addresses that were asked for. Note the time and what you did, so that an agent finds the entry.
+- **Something fails, and there is no entry:** the server was stopped because it needed more computing time than the free plan allows. That
+  is only counted, under _Workers & Pages, haostudy, Metrics, Errors by outcome_.
 - **Error 1027, or nothing can be saved until the next morning:** a daily limit was reached, see [Costs and limits](#costs-and-limits).
 - **A release failed:** the page of the run in GitHub.
 - **A strange sign-in:** _Settings, Account_ lists all browsers and signs them out. Or set a new password as above. Keys of programs stay
@@ -152,18 +172,23 @@ only fail with real data are the reason why the backup comes first. How to corre
 
 ## Costs and limits
 
-Nothing, as long as you stay below these. Only the storage for files can cost anything at all, because Cloudflare charges for what is
-above its limit. The app therefore refuses new files at 9 GB, also when many arrive at once. The rest is for the backups, which
-it does not count: look at them when files come close to that. At a daily limit the app stops until 00:00 UTC. A full database saves nothing new until something is deleted.
+Nothing, as long as you stay below these. Only R2, the storage for files and backups, can cost anything at all: for more than 10 GB, and for
+more than 1 million writes or 10 million reads of files a month, where those that fail count as well. The app therefore refuses new files at 9 GB,
+also when many arrive at once. The rest is for the backups, which it does not count: look at them when files come close to that. The number of
+reads and writes is far from what one person needs, and nothing limits it, so the budget alert is there for both.
 
-| Free at Cloudflare                   | HaoStudy                                                    |
-| ------------------------------------ | ----------------------------------------------------------- |
-| 100,000 requests to the server a day | A few when it opens, then one for each save or image        |
-| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000 |
-| 500 MB for the database              | The complete demo content needs 6 MB                        |
-| 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                   |
-| 10 ms of computing per request       | Measured with every request (`server/README.md`)            |
-| 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                    |
+At a daily limit the app stops until 00:00 UTC. Restoring a backup that needs more than a day goes on when you restore the same file again the
+next day; your present data stays in use until it is complete. A full database saves nothing new until something is deleted.
+
+| Free at Cloudflare                   | HaoStudy                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------- |
+| 100,000 requests to the server a day | A few when it opens, then one for each save or image                          |
+| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000                   |
+| 5 million rows read a day            | Demo content: 17,000 for a new browser, up to 8,000 for a search of a program |
+| 500 MB for the database              | The complete demo content needs 6 MB                                          |
+| 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                                     |
+| 10 ms of computing per request       | Measured with every request (`server/README.md`)                              |
+| 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                                      |
 
 GitHub is free for public repositories. A private one has 2,000 minutes a month, by our estimate enough for 50 pushes.
 

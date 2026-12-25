@@ -1,4 +1,5 @@
 import type { Production } from './production.ts';
+import { AddressError } from './smoke-test.ts';
 
 export interface Plan {
   /** The complete name of the commit that was built. */
@@ -21,6 +22,11 @@ export async function release(plan: Plan): Promise<void> {
   const { commit, production, tell } = plan;
   const earlier = await production.currentVersion();
   const applied = await production.appliedMigrations();
+  if (earlier && applied.length === 0) {
+    throw new Error(
+      'The app was published before, but this database is empty. HAOSTUDY_DATABASE_ID probably names another one. Nothing was changed.',
+    );
+  }
   const waiting = findWaiting(plan.migrations, applied);
   tell(earlier ? `Running until now: version ${earlier}` : 'This is the first release.');
 
@@ -34,12 +40,9 @@ export async function release(plan: Plan): Promise<void> {
   }
 
   if (waiting.length > 0) {
-    await orExplain(production.applyMigrations(), async () => {
-      const done = (await production.appliedMigrations()).filter((name) => waiting.includes(name));
-      return `The migration that failed was not applied at all. ${
-        done.length > 0 ? `These were, and stay: ${done.join(', ')}. ` : ''
-      }The new version was not published${earlier ? ', and the app runs as before' : ''}. What to do: docs/deployment.md, "When a migration fails".`;
-    });
+    await orExplain(production.applyMigrations(), async () =>
+      describeMigrations(waiting, await production.appliedMigrations(), earlier),
+    );
     tell(`Applied: ${waiting.join(', ')}`);
   } else {
     tell('The database needs no change.');
@@ -55,7 +58,11 @@ export async function release(plan: Plan): Promise<void> {
   );
   tell(`Published: commit ${commit}`);
 
-  await orExplain(plan.checkServer(), async () => describeWayBack(earlier, bookmark));
+  await orExplain(plan.checkServer(), async (error) =>
+    error instanceof AddressError
+      ? 'The new version is published, and only its address is unknown. When the secret HAOSTUDY_URL is right, start the release again.'
+      : describeWayBack(earlier, bookmark),
+  );
   tell('The published app works as it should.');
 }
 
@@ -68,6 +75,23 @@ function findWaiting(known: readonly string[], applied: readonly string[]): stri
     );
   }
   return known.filter((name) => !applied.includes(name));
+}
+
+/** The connection can break after Cloudflare has applied them. Then a file that looks as if it failed must not be changed. */
+function describeMigrations(
+  waiting: readonly string[],
+  applied: readonly string[],
+  earlier: string | null,
+): string {
+  const app = `The new version was not published${earlier ? ', and the app runs as before' : ''}.`;
+  const failed = waiting.find((name) => !applied.includes(name));
+  if (!failed) {
+    return `All migrations were applied, only the answer got lost. Do not change their files, and start the release again. ${app}`;
+  }
+  const done = waiting.filter((name) => applied.includes(name));
+  const before =
+    done.length > 0 ? ` What was applied before it, and stays: ${done.join(', ')}.` : '';
+  return `${failed} failed, and nothing of it was applied.${before} ${app} What to do: docs/deployment.md, "When a migration fails".`;
 }
 
 function describeWayBack(earlier: string | null, bookmark: string | null): string {
@@ -86,11 +110,16 @@ function describeWayBack(earlier: string | null, bookmark: string | null): strin
   ].join('\n');
 }
 
-async function orExplain<T>(work: Promise<T>, explain: () => Promise<string>): Promise<T> {
+async function orExplain<T>(
+  work: Promise<T>,
+  explain: (error: unknown) => Promise<string>,
+): Promise<T> {
   try {
     return await work;
   } catch (error) {
-    const explanation = await explain().catch(() => 'What is true now could not be found out.');
+    const explanation = await explain(error).catch(
+      () => 'What is true now could not be found out.',
+    );
     throw new Error(`${(error as Error).message}\n\n${explanation}`, { cause: error });
   }
 }

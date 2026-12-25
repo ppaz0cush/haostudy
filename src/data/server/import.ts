@@ -4,12 +4,13 @@ import {
   type StoredRecords,
   type TableName,
   type WireRecord,
+  type WorkspaceInfo,
   type WorkspaceSnapshot,
 } from '@/contract';
-import { ServerFailureError, type ReplaceOptions } from '../gateway/types';
+import { ServerFailureError, UnsuitableBatchError, type ReplaceOptions } from '../gateway/types';
 import { isSame } from '../merge';
 import { RequestError, type Connection } from './connection';
-import { PARALLEL_FILES, uploadFile } from './files';
+import { checksumOf, PARALLEL_FILES, uploadFile } from './files';
 import { mapInParallel } from './parallel';
 import { pathOf, readTable } from './reading';
 import { repairText, toWire } from './wire';
@@ -23,6 +24,9 @@ const ATTEMPTS = 4;
 /**
  * Fills a new workspace with everything in a snapshot, reads it back, and only makes it the current one if nothing
  * is missing or different. Until then, nobody sees anything of it, and a failure changes nothing.
+ *
+ * What is stored stays when it is interrupted, and the same import goes on there the next time: a large backup needs more
+ * than Cloudflare's free plan allows to write in a day.
  */
 export async function importSnapshot(
   connection: Connection,
@@ -33,28 +37,34 @@ export async function importSnapshot(
     table === 'attachments' || isContentTable(table)
       ? snapshot[table]
       : snapshot.collections[table];
-  const sizeOf = (records: readonly unknown[]) =>
-    records.length === 0 ? 0 : JSON.stringify(records).length;
-  const sizes = new Map(PARENTS_FIRST.map((table) => [table, sizeOf(recordsOf(table))]));
-  const sizeOfFiles = snapshot.attachments.reduce((sum, { blob }) => sum + blob.size, 0);
-  const sizeOfRecords = [...sizes.values()].reduce((sum, size) => sum + size, 0);
+  const files = new Map(snapshot.attachments.map((file) => [file.id, file]));
+  const checksums = new Map(
+    await mapInParallel(snapshot.attachments, PARALLEL_FILES, async ({ id, blob }) => {
+      return [id, await checksumOf(blob)] as const;
+    }),
+  );
+  const tables = PARENTS_FIRST.map((table) => {
+    const records = recordsOf(table).map((it) => toWire(table, it, checksums.get(it.id)));
+    const text = records.length === 0 ? '' : JSON.stringify(records);
+    return { table, records, lists: records.filter(hasList), text, size: text.length };
+  });
+  const content = await checksumOf(new Blob(tables.map(({ table, text }) => table + text)));
+
+  const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+  const sizeOfFiles = (ids: Iterable<string>) =>
+    sum([...ids].map((id) => files.get(id)?.blob.size ?? 0));
+  const work = sizeOfFiles(files.keys()) + 2 * sum(tables.map(({ size }) => size));
   let done = 0;
   const advance = (size: number) => {
     done += size;
-    onProgress(Math.min(1, done / (sizeOfFiles + 2 * sizeOfRecords)));
+    onProgress(Math.min(1, done / work));
   };
 
   const send = <T>(path: string, body: object, repeatsFailures = true) =>
     persistently(() => connection.send<T>('POST', path, body), repeatsFailures);
+  const read = (table: TableName) => persistently(() => readTable(connection, id, table));
 
-  const checksums = new Map(
-    await mapInParallel(snapshot.attachments, PARALLEL_FILES, async (file) => {
-      const checksum = await persistently(() => uploadFile(connection, file));
-      advance(file.blob.size);
-      return [file.id, checksum] as const;
-    }),
-  );
-  const { id } = await send<{ id: string }>('/workspaces', { source: source ?? null });
+  const { id } = await send<{ id: string }>('/workspaces', { source: source ?? null, content });
   const store = async (table: TableName, part: Part, records: WireRecord[]): Promise<void> => {
     try {
       await send(pathOf(id, 'import'), { table, part, records }, records.length === 1);
@@ -66,29 +76,66 @@ export async function importSnapshot(
       await store(table, part, records.slice(middle));
     }
   };
+  let stored = 0;
   try {
+    // Empty, unless an earlier attempt was interrupted.
+    const earlier = new Map(
+      await mapInParallel(PARENTS_FIRST, PARALLEL_REQUESTS, async (table) => {
+        const found: readonly { id: string }[] = await read(table);
+        return [table, new Map(found.map((record) => [record.id, record]))] as const;
+      }),
+    );
     for (const part of ['records', 'lists'] as const) {
-      for (const table of PARENTS_FIRST) {
-        const all = recordsOf(table).map((it) => toWire(table, it, checksums.get(it.id)));
-        const portions = portionsOf(part === 'lists' ? all.filter(hasList) : all);
-        await mapInParallel(portions, PARALLEL_REQUESTS, async (records) => {
+      for (const { table, [part]: all, size } of tables) {
+        const finish = (records: readonly WireRecord[]) => {
+          stored += records.length;
+          if (part === 'records') advance((size * records.length) / all.length);
+        };
+        const { missing = [], found = [] } = Object.groupBy(all, (record) => {
+          const before = earlier.get(table)?.get(record.id);
+          const isStored = part === 'records' ? before : isSame(before, record);
+          return isStored ? 'found' : 'missing';
+        });
+        if (found.length > 0) finish(found);
+        if (part === 'records') advance(sizeOfFiles(found.map((record) => record.id)));
+        const isFile = table === 'attachments';
+        // Files are noted as soon as they are there, or all of them would be sent again after an interruption.
+        const parallel = isFile ? 1 : PARALLEL_REQUESTS;
+        await mapInParallel(portionsOf(missing), parallel, async (records) => {
+          if (isFile) {
+            await mapInParallel(records, PARALLEL_FILES, async (record) => {
+              const file = files.get(record.id)!;
+              await persistently(() => uploadFile(connection, file));
+              advance(file.blob.size);
+            });
+          }
           await store(table, part, records);
-          if (part === 'records') advance((sizes.get(table)! * records.length) / all.length);
+          finish(records);
         });
       }
     }
-    await mapInParallel(PARENTS_FIRST, PARALLEL_REQUESTS, async (table) => {
-      const stored = await persistently(() => readTable(connection, id, table));
-      requireSame(table, recordsOf(table), stored);
-      advance(sizes.get(table)!);
+    await mapInParallel(tables, PARALLEL_REQUESTS, async ({ table, size }) => {
+      requireSame(table, recordsOf(table), await read(table));
+      advance(size);
     });
-    const counts = PARENTS_FIRST.map((table) => [table, recordsOf(table).length]);
+    const counts = tables.map(({ table, records }) => [table, records.length]);
     await send(pathOf(id, 'activate'), { counts: Object.fromEntries(counts) });
   } catch (error) {
-    // The server refuses to delete it if it is in use, which happens when only the last answer got lost. What is
-    // left behind otherwise is removed later.
-    connection.send('DELETE', pathOf(id)).catch(console.warn);
-    throw error;
+    // Another tab may have finished the same import, or only the last answer got lost.
+    const current = await connection.get<WorkspaceInfo>('/workspace').catch(() => null);
+    if (current?.id === id) return id;
+    const code = error instanceof RequestError ? error.code : null;
+    // Going on with something that is not as it should be would fail again, and a full database needs the space.
+    if (error instanceof UnsuitableBatchError || code === 'storage_full') {
+      await connection.send('DELETE', pathOf(id)).catch(console.warn);
+    }
+    if (code !== 'quota') throw error;
+    const total = sum(tables.map(({ records, lists }) => records.length + lists.length));
+    const percent = Math.floor((100 * stored) / total);
+    throw new RequestError(
+      'quota',
+      `${(error as Error).message}. ${percent}% of it is stored already. Do the same again then, and it goes on from there`,
+    );
   }
   return id;
 }
@@ -149,7 +196,7 @@ function requireSame(
   });
   if (different.length === 0) return;
   const [first] = different;
-  throw new Error(
+  throw new UnsuitableBatchError(
     `The server did not store everything as it is: ${different.length} of ${records.length} ${table}, for example ${first!.id}`,
   );
 }

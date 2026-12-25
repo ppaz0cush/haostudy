@@ -30,14 +30,22 @@ export const wranglerWith =
         stderr = '',
         message,
       } = error as Error & { stdout?: string; stderr?: string };
-      const options = args.findIndex((text) => text.startsWith('-'));
-      const command = options === -1 ? args : args.slice(0, options);
       const said = stderr.trim() || stdout.trim() || message;
-      throw new Error(`"wrangler ${command.join(' ')}" failed:\n${withoutPrivateParts(said)}`, {
-        cause: error,
-      });
+      throw new Error(explainFailure(args, said), { cause: error });
     }
   };
+
+/** Cloudflare's numbers for a token that it does not accept, or not for this. */
+const WRONG_TOKEN = /\bcode: (10000|9109)\b/;
+
+export function explainFailure(args: readonly string[], said: string): string {
+  const options = args.findIndex((text) => text.startsWith('-'));
+  const command = options === -1 ? args : args.slice(0, options);
+  const reason = WRONG_TOKEN.test(said)
+    ? 'The token is wrong, has expired, or lacks a permission. Which ones it needs: docs/deployment.md, "Setting it up once".'
+    : withoutPrivateParts(said);
+  return `"wrangler ${command.join(' ')}" failed:\n${reason}`;
+}
 
 export const withoutPrivateParts = (text: string): string =>
   text

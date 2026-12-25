@@ -90,6 +90,8 @@ from `index.ts` only.
   is added to the data that was put aside (`saveLate`). What is stored there then is merged with texts that the tab has never seen, so
   it must not take it for its own work. Two states of a workspace must never share an id.
 - An import fills a new workspace, reads everything back, compares it, and only then switches (`server/import.ts`).
+- An import that was interrupted goes on, because a large one needs several days on Cloudflare's free plan. The server finds the unfinished
+  workspace by `source` and a checksum of all records. So nothing that prepares an import may add a new id or the present time (`fit-snapshot.ts`).
 - The server remembers where the data came from (`source`). It names the data and not the way it arrived, so `findEarlierImport` recognizes
   the same data the second time. Give every new kind of import a `source` like that.
 
