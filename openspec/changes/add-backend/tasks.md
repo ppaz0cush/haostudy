@@ -28,8 +28,9 @@ somebody has seen it work.
 - [x] BE-13 Inspection and integrity tools, OpenAPI and the guide for agents
 - [x] BE-14 Browser scenarios on the server
 - [x] BE-15 Performance with the expected and the stress dataset (`docs/testing.md`)
-- [x] BE-16 CI and deployment, prepared but not switched on. Nothing was tried at the real Cloudflare or GitHub
-- [ ] BE-17 Independent audit, and its findings fixed
+- [x] BE-16 CI and deployment. The checks run at GitHub after every push. Publishing was never tried at the real Cloudflare
+- [x] BE-17 Independent audits of data safety, use, operation and handover, and two security reviews. Everything significant is fixed, except for
+      six findings of the second security review that are open by the user's decision (`SECURITY-REVIEW.md`)
 - [ ] BE-18 Local environment for acceptance
 
 ## Waiting for the user

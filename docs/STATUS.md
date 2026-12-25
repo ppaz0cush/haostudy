@@ -1,9 +1,9 @@
 # Status
 
-_Last updated: 2026-12-25. Update this file at the end of every working session. Keep it short: replace what is no longer news, because
+_Last updated: 2026-12-26. Update this file at the end of every working session. Keep it short: replace what is no longer news, because
 Git has the history. A test limits its length._
 
-**Phase:** the backend is being built on the branch `feat/backend`. The app runs on it completely. The user still works with the version
+**Phase:** the backend is complete on the branch `feat/backend`, and waits for the user's acceptance. The user still works with the version
 before, which keeps everything in the browser (branch `main`, port 5180).
 
 ## What there is
@@ -16,9 +16,20 @@ scenarios after every push.
 
 ## Now
 
-The plan and what is done: [tasks](../openspec/changes/add-backend/tasks.md). Why it is built this way:
-[decision 0010](decisions/0010-server.md) and the README of `src/data`. Publishing is prepared but was never tried at the real
-Cloudflare; the next step for that is the user's ([deployment.md](deployment.md), "Setting it up once").
+**Next: the user tries it.** An instance with demo content is at http://localhost:5200, with its data in `~/haostudy-acceptance`. If it does not
+run any more, start it in the folder of `feat/backend`: `npm start -- --data ~/haostudy-acceptance --port 5200`. Fix what the user finds first.
+
+When the user has accepted:
+
+1. The user downloads a backup in the version before: Settings, Data and backup. Nothing needs it, but it costs nothing.
+2. Merge `feat/backend` into `main` and push. In the user's folder: stop the app, `npm ci`, `npm start`. The user opens port 5180 in the same
+   browser as always, chooses a password, and takes over the data of the browser. Compare the numbers in Settings.
+3. Publishing, if the user wants it: [deployment.md](deployment.md), "Setting it up once". It was never tried at the real Cloudflare; the skill
+   `release` lists what only a real account can show.
+
+What was built: [tasks](../openspec/changes/add-backend/tasks.md). Why it is built this way: [decision 0010](decisions/0010-server.md) and the
+README of `src/data`. Four independent audits and two security reviews have looked at it. Their findings are fixed or in the
+[backlog](BACKLOG.md), except for those in the first point below.
 
 ## Known limitations
 
@@ -29,6 +40,8 @@ Cloudflare; the next step for that is the user's ([deployment.md](deployment.md)
 - AI assistants that use MCP only reach the app while it is open in a tab, and cannot change data. With a key, the API can do both.
 - Texts above about 20 pages can take programs too long on Cloudflare's free plan ([api.md](api.md)), and saving one of 100 pages in the app may as
   well ([testing.md](testing.md#performance)). On the own computer there is no such limit.
+- On the free plan, the published app can store about 33,000 records a day. Restoring a larger backup goes on the next day, when the same file is
+  chosen again. A program should stay below 500 searches a day.
 - Undo history ends when the app is closed. Ctrl+Z does not undo restoring an earlier text; the message and the history do.
 - Files that nothing uses any more are only deleted by a command (`npm run tool -- clean-files`), and not in the published app.
 - Automatic backups are prepared but not switched on, because the user has to allow the folder ([backup.md](backup.md#automatic-copies)).
