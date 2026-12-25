@@ -80,12 +80,32 @@ The app SHALL load a document only when it is shown and SHALL keep recently used
 
 ### Requirement: Reading without the editor
 
-The app SHALL show documents in reading contexts, such as fundamentals and practice, with the same appearance as in the editor.
+The app SHALL show documents in reading contexts, such as fundamentals and practice, completely and with the same appearance as in the editor.
 
 #### Scenario: Many documents
 
 - **WHEN** the fundamentals of a topic are opened
 - **THEN** all of their documents are readable as one continuous text
+
+#### Scenario: Nested content
+
+- **WHEN** something is nested below any kind of block, such as a table, an image, a drawing or a quote
+- **THEN** it is shown below that block and indented, and the content of a toggle is always visible
+
+#### Scenario: Colors and alignment
+
+- **WHEN** text, a whole block or a table cell has a color or an alignment
+- **THEN** the reader shows both like the editor, in both themes
+
+#### Scenario: Files
+
+- **WHEN** a document contains a file, a recording or a video
+- **THEN** recordings and videos can be played, and a stored file can be saved under its name
+
+#### Scenario: Unknown kind of block
+
+- **WHEN** a document contains a kind of block that this version does not know
+- **THEN** the reader names the kind and shows the text and everything nested below it
 
 ### Requirement: Drawings
 

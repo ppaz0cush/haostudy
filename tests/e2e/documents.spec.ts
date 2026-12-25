@@ -76,6 +76,63 @@ async function expectStoredImages(page: Page, count: number): Promise<void> {
   for (const image of await images.all()) await expect(image).toHaveJSProperty('naturalWidth', 2);
 }
 
+/**
+ * Puts content into the database that cannot be entered by hand, as if the app had been closed with it.
+ * The concept must have a document.
+ */
+async function storeBlocks(page: Page, conceptId: string, blocks: unknown[]): Promise<void> {
+  await page.goto('/');
+  await waitUntilSaved(page);
+  // A page without the app, so that nothing else writes.
+  await page.goto('/favicon.svg');
+  await page.evaluate(
+    async ([id, changed]) => {
+      const result = <T>(request: IDBRequest<T>) =>
+        new Promise<T>((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      const db = await result(indexedDB.open('haostudy'));
+      const transaction = db.transaction(['concepts', 'documents'], 'readwrite');
+      const documents = transaction.objectStore('documents');
+      const concept = await result(transaction.objectStore('concepts').get(id));
+      const document = await result(documents.get(concept.documentId));
+      await result(documents.put({ ...document, blocks: changed }));
+      db.close();
+    },
+    [conceptId, blocks] as const,
+  );
+}
+
+const styled = (text: string, styles = {}) => [{ type: 'text', text, styles }];
+
+let blockCount = 0;
+const block = (type: string, props: object, content?: unknown, children: unknown[] = []) => ({
+  id: `block${blockCount++}`,
+  type,
+  props,
+  content,
+  children,
+});
+
+/** What a reader sees of a piece of text: its color, what is behind it, its alignment, weight and lines. */
+const lookOf = (container: Locator, text: string) =>
+  container.getByText(text).evaluate((element) => {
+    const look = getComputedStyle(element);
+    let behind = element;
+    const background = () => getComputedStyle(behind).backgroundColor;
+    while (background() === 'rgba(0, 0, 0, 0)') behind = behind.parentElement!;
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return {
+      color: look.color,
+      background: background(),
+      alignment: look.textAlign.replace('start', 'left').replace('end', 'right'),
+      weight: look.fontWeight,
+      lines: new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size,
+    };
+  });
+
 const pageEditor = (page: Page) => page.getByRole('main').locator('.bn-editor');
 const panelEditor = (page: Page) =>
   page.getByRole('complementary', { name: 'Concept' }).locator('.bn-editor');
@@ -148,6 +205,65 @@ test.describe('documents', () => {
     const section = page.getByRole('region', { name: 'Redis Functions' });
     await expect(section.getByRole('table')).toContainText('EVAL');
     await expect(section.getByRole('table')).toContainText('FCALL');
+  });
+
+  test('colors, alignment and line breaks look the same in the editor and in the reader', async ({
+    page,
+  }) => {
+    const cell = (text: string, props = {}) => ({
+      type: 'tableCell',
+      content: styled(text),
+      props,
+    });
+    const blocks = [
+      block('paragraph', {}, styled('green text', { textColor: 'green' })),
+      block('paragraph', {}, styled('blue mark', { backgroundColor: 'blue' })),
+      block(
+        'paragraph',
+        { textColor: 'red', backgroundColor: 'yellow', textAlignment: 'right' },
+        styled('red block\nwith two lines'),
+        [block('paragraph', {}, styled('nested block'))],
+      ),
+      block('quote', {}, styled('plain quote')),
+      block('quote', { textColor: 'purple' }, styled('purple quote')),
+      block('checkListItem', { checked: true }, styled('done task')),
+      block(
+        'table',
+        {},
+        {
+          type: 'tableContent',
+          headerRows: 1,
+          rows: [
+            { cells: [cell('plain header'), cell('pink header', { backgroundColor: 'pink' })] },
+            { cells: [cell('orange cell', { textColor: 'orange' }), cell('plain cell')] },
+          ],
+        },
+      ),
+    ];
+    const texts = ['green text', 'blue mark', 'red block', 'nested block', 'plain quote'].concat([
+      'purple quote',
+      'done task',
+      'plain header',
+      'pink header',
+      'orange cell',
+      'plain cell',
+    ]);
+    const looks = (container: Locator) =>
+      Promise.all(texts.map(async (text) => ({ text, ...(await lookOf(container, text)) })));
+    await storeBlocks(page, 'cpt_redis-cluster', blocks);
+
+    for (const theme of ['dark', 'light']) {
+      await page.goto('/concepts/cpt_redis-cluster');
+      if (theme === 'light') await page.getByRole('button', { name: /theme/i }).first().click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expect(pageEditor(page)).toContainText('plain cell');
+      const editor = await looks(pageEditor(page));
+      await page.goto('/topics/top_redis');
+      const section = page.getByRole('region', { name: 'Redis Cluster' });
+      await expect(section).toContainText('plain cell');
+      expect(await looks(section), theme).toEqual(editor);
+      expect(new Set(editor.map(({ color }) => color)).size, 'different colors').toBeGreaterThan(5);
+    }
   });
 
   test('a pasted image is stored with the document', async ({ page }) => {

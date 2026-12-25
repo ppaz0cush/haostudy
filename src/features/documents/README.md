@@ -14,7 +14,8 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   complete blocks with default properties; `isSameContent` ignores those.
 - `outside-changes.ts` puts what was written elsewhere into the editor. It replaces only what differs and leaves the undo
   history alone. Do not use `editor.replaceBlocks` for that: Ctrl+Z would then remove the text of the other tab.
-- `editor-schema.ts` lists the kinds of blocks. The reader must be able to show all of them.
+- `editor-schema.ts` lists the kinds of blocks. The reader must show all of them: a new kind needs a case in `DocumentReader`,
+  otherwise `DocumentReader.test.tsx` fails. `TableView`, `FileView`, `CodeView` and `InlineContent` are its parts.
 - `DrawingBlock.tsx`, `BlockMenu.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, its
   entry in the “/” menu, and pasting, which creates independent copies.
 - `pasted-images.ts` makes sure that images from websites are stored. BlockNote prefers formatted text to files, so an image
@@ -23,7 +24,8 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
 - Links to `/concepts/…` and `/questions/…` open the side panel (`document-links.ts`).
 
 `document.css` (reader) and `editor-theme.css` (editor) must look the same. BlockNote's own CSS is not in a
-layer, therefore selectors there are doubled (`.bn-root.bn-root`) to win.
+layer, therefore selectors there are doubled (`.bn-root.bn-root`) to win. The colors that the user can choose are
+defined once, as `--doc-text-…` and `--doc-mark-…` in `document.css`; the editor's theme only refers to them.
 
 Images are stored as attachments and referenced as `attachment:<id>`, never as base64.
-Tests: `tests/e2e/documents.spec.ts`; the format itself in `src/domain/document`.
+Tests: next to the files, and `tests/e2e/documents.spec.ts`; the format itself in `src/domain/document`.

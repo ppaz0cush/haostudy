@@ -38,6 +38,25 @@
   --bn-background-color-selected: var(--active);
   --bn-text-color-selected: var(--fg);
   --bn-border-color: var(--line-strong);
+
+  --bn-text-color-gray: var(--doc-text-gray);
+  --bn-text-color-brown: var(--doc-text-brown);
+  --bn-text-color-red: var(--doc-text-red);
+  --bn-text-color-orange: var(--doc-text-orange);
+  --bn-text-color-yellow: var(--doc-text-yellow);
+  --bn-text-color-green: var(--doc-text-green);
+  --bn-text-color-blue: var(--doc-text-blue);
+  --bn-text-color-purple: var(--doc-text-purple);
+  --bn-text-color-pink: var(--doc-text-pink);
+  --bn-background-color-gray: var(--doc-mark-gray);
+  --bn-background-color-brown: var(--doc-mark-brown);
+  --bn-background-color-red: var(--doc-mark-red);
+  --bn-background-color-orange: var(--doc-mark-orange);
+  --bn-background-color-yellow: var(--doc-mark-yellow);
+  --bn-background-color-green: var(--doc-mark-green);
+  --bn-background-color-blue: var(--doc-mark-blue);
+  --bn-background-color-purple: var(--doc-mark-purple);
+  --bn-background-color-pink: var(--doc-mark-pink);
 }
 
 /* The block handle appears to the left of the text and needs some room. */
@@ -67,7 +86,8 @@
     letter-spacing: -0.005em;
     padding-top: 0.75em;
   }
-  [data-content-type='heading'][data-level='1'] {
+  /* Level 1 is the default, therefore BlockNote does not mention it. */
+  [data-content-type='heading']:not([data-level]) {
     --level: 1.6em;
   }
   [data-content-type='heading'][data-level='2'] {
@@ -109,6 +129,9 @@
     border-left: 3px solid var(--line-strong);
     color: var(--fg-muted);
   }
+  [data-content-type='quote'][data-text-color] blockquote {
+    color: inherit;
+  }
 
   .bn-file-caption {
     color: var(--fg-muted);
@@ -120,9 +143,16 @@
     padding: 0.32em 0.7em;
   }
   [data-content-type='table'] th {
-    background: var(--hover);
     font-weight: 600;
   }
+  [data-content-type='table'] th:not([data-background-color]) {
+    background: var(--hover);
+  }
+}
+
+/* BlockNote's code is always dark, ours follows the theme. */
+[data-theme='light'] .doc-editor .shiki {
+  color: var(--shiki-light);
 }
 
 /* Shown while the editor's code loads: same position as the text in the editor. */

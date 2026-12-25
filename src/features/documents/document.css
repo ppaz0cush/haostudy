@@ -9,16 +9,27 @@
     line-height: 1.65;
     color: var(--fg);
     overflow-wrap: break-word;
+    /* Line breaks within a paragraph, as in the editor. */
+    white-space: pre-wrap;
   }
 
   .doc :is(p, ul, ol, blockquote, figure, .doc-table) {
     margin-block: 0.45em;
   }
-  .doc > :first-child {
+  .doc > :first-child,
+  .doc > :first-child > :first-child {
     margin-top: 0;
   }
 
-  .doc :is(h2, h3, h4) {
+  /* A block with a background covers its lines without gaps, and so do several in a row. */
+  .doc-marked {
+    display: flow-root;
+  }
+  .doc-marked > :not(figure, .doc-table) {
+    margin-block: 0.2em;
+  }
+
+  .doc :is(h2, h3, h4, h5, h6) {
     font-weight: 650;
     line-height: 1.35;
     letter-spacing: -0.005em;
@@ -32,6 +43,12 @@
   }
   .doc [data-level='3'] {
     font-size: 1.12em;
+  }
+  .doc [data-level='5'] {
+    font-size: 0.9em;
+  }
+  .doc [data-level='6'] {
+    font-size: 0.8em;
   }
   /* A document below a title of its own: its headings must stay subordinate. */
   .doc-nested [data-level='1'] {
@@ -53,6 +70,9 @@
   .doc ul ul {
     list-style: circle;
   }
+  .doc ul[data-kind='toggleListItem'] {
+    list-style: disclosure-open;
+  }
   .doc ol {
     list-style: decimal;
   }
@@ -65,6 +85,17 @@
   }
   .doc li > :is(ul, ol) {
     margin-block: 0.15em;
+  }
+  .doc li.doc-marked {
+    display: list-item;
+    margin-block: 0;
+    padding-block: 0.2em;
+  }
+  .doc li.doc-marked > :first-child {
+    margin-block: 0;
+  }
+  .doc li.doc-marked[data-checked]::before {
+    top: 0.52em;
   }
   .doc ul[data-kind='checkListItem'] {
     list-style: none;
@@ -89,6 +120,10 @@
     background: var(--accent-solid)
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E")
       center / 85% no-repeat;
+  }
+
+  .doc li[data-checked='true'] > :first-child {
+    text-decoration: line-through;
   }
 
   .doc :not(pre) > code {
@@ -144,12 +179,27 @@
     color: var(--fg-faint);
   }
 
-  .doc-image img {
+  .doc-file {
+    width: fit-content;
+    max-width: 100%;
+  }
+  .doc-file[data-kind='audio'] {
+    width: 100%;
+  }
+  .doc-file :is(img, video) {
     max-width: 100%;
     height: auto;
     border-radius: var(--radius-md);
   }
-  .doc-image figcaption {
+  .doc-file audio {
+    width: 100%;
+  }
+  .doc-file a {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+  }
+  .doc-file figcaption {
     margin-top: 0.35em;
     font-size: 0.85em;
     color: var(--fg-muted);
@@ -188,13 +238,54 @@
     background: var(--hover);
     font-weight: 600;
   }
+
+  .doc-unknown {
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-md);
+    padding: 0.2em 0.9em;
+  }
+  .doc-unknown-name {
+    font-size: 0.85em;
+    color: var(--fg-muted);
+  }
 }
 
 :root {
   --code-bg: oklch(0.965 0.003 264);
   --link: oklch(0.52 0.16 253);
+
+  /* The colors that the user can give to text. editor-theme.css gives the editor the same ones. */
+  --doc-text-lightness: 0.505;
+  --doc-text-chroma: 0.11;
+  --doc-text-gray: oklch(var(--doc-text-lightness) 0 0);
+  --doc-text-brown: oklch(var(--doc-text-lightness) 0.06 50);
+  --doc-text-red: oklch(var(--doc-text-lightness) var(--doc-text-chroma) 35);
+  --doc-text-orange: oklch(var(--doc-text-lightness) var(--doc-text-chroma) 65);
+  --doc-text-yellow: oklch(var(--doc-text-lightness) var(--doc-text-chroma) 95);
+  --doc-text-green: oklch(var(--doc-text-lightness) var(--doc-text-chroma) 135);
+  --doc-text-blue: oklch(var(--doc-text-lightness) var(--doc-text-chroma) 235);
+  --doc-text-purple: oklch(var(--doc-text-lightness) var(--doc-text-chroma) 300);
+  --doc-text-pink: oklch(var(--doc-text-lightness) var(--doc-text-chroma) 345);
+
+  --doc-mark-lightness: 0.93;
+  --doc-mark-chroma: 0.04;
+  --doc-mark-gray: oklch(var(--doc-mark-lightness) 0 0);
+  --doc-mark-brown: oklch(var(--doc-mark-lightness) 0.02 50);
+  --doc-mark-red: oklch(var(--doc-mark-lightness) var(--doc-mark-chroma) 35);
+  --doc-mark-orange: oklch(var(--doc-mark-lightness) var(--doc-mark-chroma) 65);
+  --doc-mark-yellow: oklch(var(--doc-mark-lightness) var(--doc-mark-chroma) 95);
+  --doc-mark-green: oklch(var(--doc-mark-lightness) var(--doc-mark-chroma) 135);
+  --doc-mark-blue: oklch(var(--doc-mark-lightness) var(--doc-mark-chroma) 235);
+  --doc-mark-purple: oklch(var(--doc-mark-lightness) var(--doc-mark-chroma) 300);
+  --doc-mark-pink: oklch(var(--doc-mark-lightness) var(--doc-mark-chroma) 345);
 }
 [data-theme='dark'] {
   --link: oklch(0.74 0.115 245);
   --code-bg: oklch(0.168 0.006 264);
+
+  --doc-text-lightness: 0.75;
+  --doc-text-chroma: 0.1;
+  --doc-mark-lightness: 0.34;
+  --doc-mark-chroma: 0.08;
+  --doc-mark-brown: oklch(var(--doc-mark-lightness) 0.035 50);
 }
