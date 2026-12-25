@@ -1,7 +1,8 @@
 import { EventEmitter } from 'node:events';
 import type { IncomingMessage } from 'node:http';
-import type { WebSocket } from 'ws';
-import { createLogger, createServer } from 'vite';
+import type { AddressInfo } from 'node:net';
+import { WebSocket as WebSocketClient, type WebSocket } from 'ws';
+import { createLogger, createServer, type Plugin } from 'vite';
 import { describe, expect, it, vi } from 'vitest';
 import type { ServerMessage, TabMessage } from '../src/features/ai-access/tools.ts';
 import { mayCall, mayConnectTab, tokenOf } from './access.ts';
@@ -131,6 +132,38 @@ describe('calls to open tabs', () => {
 });
 
 describe('the server', () => {
+  it('keeps its connections to itself, also when something else answers all of them', async () => {
+    // As the plugin that runs our server in the runtime of Cloudflare does.
+    const answersAll: Plugin = {
+      name: 'answers-all',
+      configureServer: ({ httpServer }) =>
+        void httpServer!.on('upgrade', (_, socket) => socket.end('HTTP/1.1 418 Teapot\r\n\r\n')),
+    };
+    const server = await createServer({
+      configFile: false,
+      logLevel: 'silent',
+      plugins: [mcpPlugin(), answersAll],
+      server: { port: 0, ws: false },
+    });
+    await server.listen();
+    const { port } = server.httpServer!.address() as AddressInfo;
+    const connect = (path: string) =>
+      new Promise((resolve) => {
+        const socket = new WebSocketClient(`ws://localhost:${port}${path}`, {
+          origin: `http://localhost:${port}`,
+        });
+        socket.on('error', ({ message }) => resolve(message));
+        socket.on('open', () => socket.ping());
+        socket.on('pong', () => {
+          resolve('connected');
+          socket.terminate();
+        });
+      });
+    expect(await connect('/mcp/tab')).toBe('connected');
+    expect(await connect('/somewhere/else')).toContain('418');
+    await server.close();
+  });
+
   it('starts without AI access when a package is broken or missing', async () => {
     vi.doMock('ws', () => {
       throw new Error('Cannot find package');

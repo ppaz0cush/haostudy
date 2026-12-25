@@ -34,7 +34,7 @@ export function StorageUseRows() {
       <SpaceRow
         label="Space for files"
         content={plural(files.count, 'image or file', 'images and files')}
-        whenFull="Cloudflare charges for what is beyond that, so avoid adding large files."
+        whenFull="No new files can be added once it is full, because Cloudflare would charge for more."
         {...files}
       />
     </>
@@ -44,7 +44,6 @@ export function StorageUseRows() {
 interface SpaceRowProps {
   label: string;
   content: string;
-  /** The database refuses more than its limit. The storage for files accepts more and sends a bill. */
   whenFull: string;
   used: number;
   limit: number;

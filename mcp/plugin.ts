@@ -1,3 +1,4 @@
+import type { EventEmitter } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { Logger, Plugin } from 'vite';
@@ -15,11 +16,9 @@ type Middlewares = {
     handle: (request: IncomingMessage, response: ServerResponse, next: () => void) => void,
   ) => void;
 };
-type HttpServer = {
-  on: (
-    event: 'upgrade',
-    listener: (request: IncomingMessage, socket: Duplex, head: Buffer) => void,
-  ) => unknown;
+type HandleUpgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => void;
+type HttpServer = Pick<EventEmitter, 'emit' | 'listenerCount'> & {
+  on: (event: 'upgrade', listener: HandleUpgrade) => unknown;
 };
 
 /**
@@ -31,10 +30,10 @@ export function mcpPlugin(): Plugin {
     name: 'haostudy:mcp',
     async configureServer({ httpServer, middlewares, config }) {
       // Tests load the same configuration without a server.
-      if (httpServer) await optional(attach(httpServer, middlewares, false), config.logger);
+      if (httpServer) await optional(attach(httpServer, middlewares), config.logger);
     },
     async configurePreviewServer({ httpServer, middlewares, config }) {
-      await optional(attach(httpServer, middlewares, true), config.logger);
+      await optional(attach(httpServer, middlewares), config.logger);
     },
   };
 }
@@ -52,11 +51,7 @@ async function optional(attached: Promise<void>, logger: Logger): Promise<void> 
 }
 
 /** Changes the server only after everything that can fail. */
-async function attach(
-  httpServer: HttpServer,
-  middlewares: Middlewares,
-  ownsAllSockets: boolean,
-): Promise<void> {
+async function attach(httpServer: HttpServer, middlewares: Middlewares): Promise<void> {
   const [{ createMcpHandler, fromJsonSchema, McpServer }, { toNodeHandler }, { WebSocketServer }] =
     await Promise.all([
       import('@modelcontextprotocol/server'),
@@ -111,17 +106,28 @@ async function attach(
     void handle(request, response);
   });
 
-  httpServer.on('upgrade', (request, socket, head) => {
-    if (pathOf(request) !== TAB_PATH) {
-      // The development server uses other addresses for its own updates.
-      if (ownsAllSockets) socket.destroy();
-      return;
-    }
-    if (!mayConnectTab(request)) {
-      socket.destroy();
-      return;
-    }
-    sockets.handleUpgrade(request, socket, head, tabs.connect);
+  takeUpgrades(httpServer, TAB_PATH, (request, socket, head) => {
+    if (mayConnectTab(request)) sockets.handleUpgrade(request, socket, head, tabs.connect);
+    else socket.destroy();
+  });
+}
+
+/**
+ * Handles connections to one address alone. Usually every listener gets all of them, and the plugin that runs our
+ * server would answer as well, in the middle of the connection.
+ */
+function takeUpgrades(httpServer: HttpServer, path: string, handle: HandleUpgrade): void {
+  const emit = httpServer.emit.bind(httpServer);
+  httpServer.emit = (event, ...args) => {
+    if (event !== 'upgrade') return emit(event, ...args);
+    const [request, socket, head] = args as Parameters<HandleUpgrade>;
+    if (pathOf(request) !== path) return emit(event, ...args);
+    handle(request, socket, head);
+    return true;
+  };
+  // Without any listener, a server does not even look for such requests.
+  httpServer.on('upgrade', (_, socket) => {
+    if (httpServer.listenerCount('upgrade') === 1) socket.destroy();
   });
 }
 
