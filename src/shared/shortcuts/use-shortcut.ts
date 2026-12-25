@@ -1,10 +1,10 @@
-import { useEffect, useEffectEvent, type RefObject } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 
 interface Binding {
   keys: string[];
   handler: (event: KeyboardEvent) => void;
   inInputs: boolean;
-  within?: RefObject<Element | null>;
+  outsidePanel: boolean;
 }
 
 /**
@@ -34,9 +34,8 @@ const belongsToControl = (key: string, target: EventTarget | null): boolean => {
   return controls !== undefined && target instanceof Element && target.matches(controls);
 };
 
-/** Whether the focus is in this part of the page or nowhere. Keys then go to the body. */
-const reaches = (part: Element | null, target: EventTarget | null): boolean =>
-  target === document.body || (target instanceof Node && Boolean(part?.contains(target)));
+const isInside = (selector: string, target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest(selector) !== null;
 
 function keyOf(event: KeyboardEvent): string {
   const key = event.key === ' ' ? 'space' : event.key.toLowerCase();
@@ -74,15 +73,16 @@ function onKeyDown(event: KeyboardEvent): void {
   pendingKey = '';
   const editing = isEditable(event.target);
   // Menus, pickers and dialogs handle their own keys.
-  const inOverlay = event.target instanceof Element && event.target.closest('[data-overlay]');
+  const inOverlay = isInside('[data-overlay]', event.target);
+  const inPanel = isInside('[data-panel]', event.target);
   if (belongsToControl(key, event.target)) return;
   for (const candidate of [sequence, key]) {
     if (!candidate) continue;
     const binding = bindings.findLast(
-      ({ keys, inInputs, within }) =>
+      ({ keys, inInputs, outsidePanel }) =>
         keys.includes(candidate) &&
         (inInputs || (!editing && !inOverlay)) &&
-        (!within || reaches(within.current, event.target)),
+        !(outsidePanel && inPanel),
     );
     if (binding) {
       event.preventDefault();
@@ -104,8 +104,8 @@ interface ShortcutOptions {
   enabled?: boolean;
   inInputs?: boolean;
   isFallback?: boolean;
-  /** Only while the focus is in this part of the page or nowhere. */
-  within?: RefObject<Element | null>;
+  /** Not while the focus is in the side panel. For keys that act on what is selected next to it. */
+  outsidePanel?: boolean;
 }
 
 /**
@@ -116,7 +116,12 @@ interface ShortcutOptions {
 export function useShortcut(
   keys: string | readonly string[],
   handler: (event: KeyboardEvent) => void,
-  { enabled = true, inInputs = false, isFallback = false, within }: ShortcutOptions = {},
+  {
+    enabled = true,
+    inInputs = false,
+    isFallback = false,
+    outsidePanel = false,
+  }: ShortcutOptions = {},
 ): void {
   const onTrigger = useEffectEvent(handler);
   const joined = typeof keys === 'string' ? keys : keys.join('|');
@@ -126,7 +131,7 @@ export function useShortcut(
       keys: joined.split('|'),
       handler: (event) => onTrigger(event),
       inInputs,
-      within,
+      outsidePanel,
     };
     if (bindings.length === 0) window.addEventListener('keydown', onKeyDown);
     if (isFallback) bindings.unshift(binding);
@@ -135,5 +140,5 @@ export function useShortcut(
       bindings.splice(bindings.indexOf(binding), 1);
       if (bindings.length === 0) window.removeEventListener('keydown', onKeyDown);
     };
-  }, [joined, enabled, inInputs, isFallback, within]);
+  }, [joined, enabled, inInputs, isFallback, outsidePanel]);
 }

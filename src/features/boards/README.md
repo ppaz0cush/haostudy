@@ -20,8 +20,10 @@ connections belong to the workspace and appear on many boards.
 - "Remove from board" keeps the concept. "Delete everywhere" is the only action that does not.
 - Each board has its own undo history: pass `boardScope(board.id)` to `transact`. Undo on a board takes the newest step of
   this and the general history, because concepts are deleted and edited from boards, too.
-- Keys of the board use `within`, so that they do nothing while the focus is in the side panel. Undo, redo and "Find on board"
-  work from everywhere.
+- Keys of the board use `outsidePanel`, so that they do nothing while the focus is in the side panel. Undo, redo and "Find on
+  board" work there, too.
+- Either concepts or one connection are selected. The selected connection only counts while it is drawn: "Delete" deletes it
+  everywhere.
 - Zoom and position are remembered per board on this device only.
 
 Spec: `openspec/specs/boards`. Tests: `tests/e2e/boards.spec.ts`.

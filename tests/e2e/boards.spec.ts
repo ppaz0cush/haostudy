@@ -294,6 +294,37 @@ test.describe('boards', () => {
     await expect(target).toHaveCount(0);
   });
 
+  test('keys work right after opening a board from the sidebar', async ({ page }) => {
+    await page.goto('/boards');
+    const sidebar = page.getByRole('navigation', { name: 'Main' });
+    await sidebar.getByRole('link', { name: 'Redis Overview' }).click();
+    await expect(node(page, 'valkey')).toBeVisible();
+    await page.keyboard.press('Control+a');
+    await expect(page.locator('.react-flow__node:not(.selected)')).toHaveCount(0);
+    await page.keyboard.press('n');
+    await expect(page.getByPlaceholder('Concept name')).toBeFocused();
+  });
+
+  test('Escape closes the side panel first when the focus is there', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const target = node(page, 'valkey');
+    const selected = page.locator('.react-flow__node.selected');
+    await target.dblclick();
+    const panel = page.getByRole('complementary', { name: 'Concept' });
+    await expect(panel).toBeVisible();
+    // Selected again while the panel is open, so the selection is what came last.
+    const spot = await emptySpot(page);
+    await page.mouse.click(spot.x, spot.y);
+    await expect(selected).toHaveCount(0);
+    await target.click();
+    await panel.getByRole('tab', { name: 'Connections' }).click();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(selected).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(selected).toHaveCount(0);
+  });
+
   test('Delete leaves a connection alone that is not on the board any more', async ({ page }) => {
     const line = page.locator('[data-id="rel_redis--redis-session-store"]');
     const clickLine = async (button: 'left' | 'right') => {

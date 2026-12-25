@@ -1,6 +1,5 @@
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useRef } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useShortcut } from './use-shortcut';
 
@@ -83,28 +82,26 @@ describe('useShortcut', () => {
     expect(calls).toEqual(['open', 'reveal', 'add']);
   });
 
-  it('can be limited to a part of the page, and then also works without a focus', async () => {
-    function Page() {
-      const board = useRef<HTMLDivElement>(null);
-      useShortcut('delete', () => calls.push('remove'), { within: board });
-      return (
-        <>
-          <div ref={board}>
-            <button type="button">On the board</button>
-          </div>
-          <button type="button">In the panel</button>
-        </>
-      );
-    }
+  it('can be left to the side panel while the focus is there', async () => {
     const user = userEvent.setup();
-    const { getByText } = render(<Page />);
+    const { getByText } = render(
+      <>
+        <button type="button">In the sidebar</button>
+        <aside data-panel>
+          <button type="button">In the panel</button>
+        </aside>
+        <Binding keys="escape" name="close panel" />
+        <Binding keys="escape" name="clear selection" outsidePanel />
+        <Binding keys="delete" name="remove" outsidePanel />
+      </>,
+    );
     getByText('In the panel').focus();
+    await user.keyboard('{Delete}{Escape}');
+    expect(calls.splice(0)).toEqual(['close panel']);
+    getByText('In the sidebar').focus();
     await user.keyboard('{Delete}');
-    expect(calls).toEqual([]);
-    getByText('On the board').focus();
-    await user.keyboard('{Delete}');
-    getByText('On the board').blur();
-    await user.keyboard('{Delete}');
-    expect(calls).toEqual(['remove', 'remove']);
+    getByText('In the sidebar').blur();
+    await user.keyboard('{Delete}{Escape}');
+    expect(calls).toEqual(['remove', 'remove', 'clear selection']);
   });
 });

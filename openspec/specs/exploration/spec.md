@@ -54,12 +54,13 @@ The app SHALL not change any board while exploring, and SHALL offer the way back
 
 ### Requirement: Keys while exploring
 
-The app SHALL apply keys to the selected concepts only while the focus is on the graph, in its header or nowhere.
+The app SHALL apply keys to the selected concepts wherever the focus is, except in the side panel.
 
 #### Scenario: Focus in the panel
 
 - **WHEN** a concept is selected in the graph and the user presses Delete on a button in the side panel
 - **THEN** the concept stays in the graph
+- **AND** Escape closes the panel and keeps the selection
 
 ### Requirement: Graph of a question
 

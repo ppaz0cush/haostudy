@@ -49,7 +49,10 @@ export function ResizeHandle({
       onDoubleClick={() => onResize(defaultWidth)}
       onKeyDown={(event) => {
         const step = { ArrowLeft: -16, ArrowRight: 16 }[event.key];
-        if (step) onResize(clamp(width + step * direction));
+        if (!step) return;
+        // The page may use the arrow keys, too, for example to move concepts on a board.
+        event.preventDefault();
+        onResize(clamp(width + step * direction));
       }}
       className={cn(
         'absolute top-0 bottom-0 z-10 w-1 cursor-col-resize outline-none hover:bg-accent focus-visible:bg-accent',

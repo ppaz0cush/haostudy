@@ -53,7 +53,6 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
   const peek = usePeek();
   const url = useExplorationUrl(centerId);
   const tool = usePreferences((preferences) => preferences.boardTool);
-  const area = useRef<HTMLDivElement>(null);
   const [topicId, setTopicId] = useState<Id | null>(null);
   const [selectedKey, setSelectedKey] = useState('');
   const [ready, setReady] = useState(false);
@@ -120,21 +119,22 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
 
   const [single] = selectedIds.size === 1 ? selectedIds : [];
   const onSingle = (run: (id: Id) => void) => () => single && run(single);
-  const forSingle = { enabled: single !== undefined, within: area };
+  const forSingle = { enabled: single !== undefined, outsidePanel: true };
   useShortcut(SHORTCUTS.tableOpen.keys, onSingle(commands.open), forSingle);
   useShortcut(SHORTCUTS.boardExplore.keys, onSingle(commands.exploreFrom), forSingle);
   useShortcut(SHORTCUTS.boardConnect.keys, onSingle(commands.connect), forSingle);
   useShortcut([SHORTCUTS.boardRemove.keys, 'backspace'], () => commands.hide([...selectedIds]), {
     enabled: selectedIds.size > 0,
-    within: area,
+    outsidePanel: true,
   });
-  useShortcut(SHORTCUTS.boardFit.keys, commands.fit, { within: area });
+  useShortcut(SHORTCUTS.boardFit.keys, commands.fit, { outsidePanel: true });
   useShortcut(SHORTCUTS.closePanel.keys, () => canvas.select([]), {
     enabled: selectedIds.size > 0,
+    outsidePanel: true,
   });
 
   return (
-    <div ref={area} className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <ExplorationHeader
         center={center}
         shown={nodes.length}
