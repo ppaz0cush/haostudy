@@ -1,5 +1,7 @@
 # Publishing the app
 
+The app is not published, and the user does not plan to. Read this only when that changes.
+
 How HaoStudy gets to the internet, on Cloudflare's free plan, and how to go back. Nothing here is switched on until the accounts exist.
 Cloudflare runs the app and its server, keeps the database (D1) and the files (R2). GitHub checks every version and publishes one when
 you say so. Agents follow `.agents/skills/release`, which also has the commands.

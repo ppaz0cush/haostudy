@@ -60,6 +60,22 @@ In `~/.haostudy`, outside of the project, so that nothing that happens to the pr
 To move to another computer, make a backup and restore it there. Data of a version from before December 2026 is not in this folder but in the
 browser; the app offers to take it over when it is opened there.
 
+## Variables
+
+Nothing has to be set. An option such as `--port` or `--data` counts more than its variable.
+
+| Variable                             | What it does                                                                                  |
+| ------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `PORT`                               | Another port for `start` (5180) or `dev` (5181)                                               |
+| `HAOSTUDY_DATA`                      | Another data folder for `start` and all commands                                              |
+| `HAOSTUDY_KEY`                       | The key for reading a published app with `--from https://…`                                   |
+| `VITEST_MAX_WORKERS`, `E2E_WORKERS`  | How many tests run at once, when others need the computer as well. Scenarios: 6 unless told   |
+| `E2E_BUILD`                          | `keep` runs the scenarios with the build from before ([testing](testing.md#end-to-end-tests)) |
+| `HISTORIES`, `SEED`, `WORD`, `DEBUG` | Tests of the data layer ([testing](testing.md#random-histories-of-the-data-layer))            |
+| `HAOSTUDY_STATE`                     | Set by `start` and `dev` to tell Vite where the data is. Never set it yourself                |
+
+Those of a release exist only at GitHub ([deployment](deployment.md#2-github)).
+
 ## Files that nothing uses
 
 An image that is taken out of a text, or whose text is deleted for good, stays in the data: the app never deletes a file. `integrity` lists

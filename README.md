@@ -48,10 +48,13 @@ Something is wrong, or the password is forgotten: `npm run tool -- health`, and 
 
 ## Development
 
+`npm ci` installs everything except the browser for the scenarios. Once on every computer, in a terminal of your own because it may ask for the
+administrator's password: `npx playwright install --with-deps chromium`.
+
 ```bash
 npm run dev        # http://localhost:5181, with data of its own
 npm run check      # types, lint, format, boundaries, unused code, unit tests
-npm run test:e2e   # scenarios in a real browser; once before: npx playwright install --with-deps chromium
+npm run test:e2e   # scenarios in a real browser
 npm run test:perf  # performance targets
 npm run tool       # inspecting, backing up and repairing: docs/maintenance.md
 ```
