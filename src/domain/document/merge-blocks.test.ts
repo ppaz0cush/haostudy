@@ -44,6 +44,12 @@ describe('mergeBlocks', () => {
       'b',
     ]);
     expect(merge(['a'], ['a:same'], ['a:same'])).toEqual(['a:same']);
+    // The second version from an earlier time keeps its id.
+    expect(merge(['a', 'a-2:old'], ['a:mine', 'a-2:old'], ['a:theirs', 'a-2:old'])).toEqual([
+      'a:mine',
+      'a-3:theirs',
+      'a-2:old',
+    ]);
   });
 
   it('deletes a block unless the other side changed it', () => {
@@ -98,8 +104,11 @@ describe('mergeBlocks', () => {
 
   it('notices changes to properties that do matter', () => {
     const [plain] = blocks('a');
-    const red = { ...plain!, props: { textColor: 'red' } };
-    expect(mergeBlocks([plain!], [plain!], [red])).toEqual([red]);
+    for (const props of [{ textColor: 'red' }, { level: 2 }, { start: 5 }, { width: 1 }]) {
+      const changed = { ...plain!, props } as DocBlock;
+      expect(mergeBlocks([plain!], [plain!], [changed])).toEqual([changed]);
+      expect(mergeBlocks([changed], [plain!], [changed])).toEqual([plain]);
+    }
   });
 
   it('does not repeat a table that was edited here and only completed by an editor there', () => {

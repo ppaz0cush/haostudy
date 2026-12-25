@@ -6,6 +6,7 @@ import {
   fitsMarkdown,
   isEmptyDocument,
   markdownToBlocks,
+  referencedDrawingIds,
   replaceWithMarkdown,
   unknownContent,
 } from '.';
@@ -62,6 +63,7 @@ describe('markdown', () => {
     expect(blocks[2]?.children).toHaveLength(2);
     expect(blocks[6]?.props.checked).toBe(true);
     expect(blocks[9]?.props.language).toBe('bash');
+    expect(blocks[10]?.content).toMatchObject({ headerRows: 1 });
   });
 
   it('survives a round trip through export and import', () => {
@@ -74,6 +76,8 @@ describe('markdown', () => {
     const [block] = markdownToBlocks(drawing);
     expect(block).toMatchObject({ type: 'drawing', props: { drawingId: 'drw_1' } });
     expect(blocksToMarkdown([block!]).trim()).toBe(drawing);
+    const nested = markdownToBlocks(`- Point\n\n  ${drawing}\n\n![Slots](attachment:att_1)`);
+    expect(referencedDrawingIds(nested)).toEqual(['drw_1']);
   });
 
   it('keeps underscores inside words and asterisks in expressions', () => {
@@ -176,6 +180,48 @@ describe('what is written as Markdown', () => {
     expect(fitsMarkdown(nested('paragraph'))).toBe(false);
   });
 
+  it('looks as if somebody had written it by hand', () => {
+    const image = (props: DocBlock['props']) => block('image', '', [], props);
+    expect(
+      blocksToMarkdown([
+        block('paragraph', 'Steps'),
+        block('numberedListItem', 'c', [point('Inner')], { start: 3 }),
+        step('d'),
+        block('paragraph', 'And'),
+        step('a'),
+        step('b'),
+        image({ url: '/a.png' }),
+        image({ url: '/b.png', name: 'b.png' }),
+        block('file', '', [], { url: '/c.pdf' }),
+        block('drawing', '', [], { drawingId: 'drw_1' }),
+        {
+          ...block('paragraph', ''),
+          content: [inline('one'), inline(' ', { bold: true }), inline('two', { bold: true })],
+        },
+      ]),
+    ).toBe(`Steps
+
+3. c
+   - Inner
+4. d
+
+And
+
+1. a
+2. b
+
+![](/a.png)
+
+![b.png](/b.png)
+
+[file](/c.pdf)
+
+![](drawing:drw_1)
+
+one **two**
+`);
+  });
+
   it('keeps a line break within the point of a list', () => {
     expect(blocksToMarkdown([point('One\nTwo'), point('Three')])).toBe('- One\n  Two\n- Three\n');
   });
@@ -222,6 +268,44 @@ Done`;
     ]);
   });
 
+  it('leaves text behind code where it is', () => {
+    expect(outline(markdownToBlocks('- Copy\n  ```\n  cp a b\n  ```\n  and check it'))).toEqual([
+      [
+        'bulletListItem',
+        'Copy',
+        [
+          ['codeBlock', 'cp a b'],
+          ['paragraph', 'and check it'],
+        ],
+      ],
+    ]);
+  });
+
+  it('has a table only where the first line is a row, also within a list', () => {
+    expect(
+      outline(
+        markdownToBlocks('Redis\n---\n- Modes\n\n  | A |\n  | -- |\n  | B |\n  | C |\n\nEnd'),
+      ),
+    ).toEqual([
+      ['paragraph', 'Redis'],
+      ['divider', ''],
+      ['bulletListItem', 'Modes', [['table', 'A\nB\nC']]],
+      ['paragraph', 'End'],
+    ]);
+  });
+
+  it('can have formatting within formatting', () => {
+    const [block] = markdownToBlocks('~~a ***b*** **c** *d*~~');
+    expect(block?.content).toEqual([
+      { type: 'text', text: 'a ', styles: { strike: true } },
+      { type: 'text', text: 'b', styles: { strike: true, bold: true, italic: true } },
+      { type: 'text', text: ' ', styles: { strike: true } },
+      { type: 'text', text: 'c', styles: { strike: true, bold: true } },
+      { type: 'text', text: ' ', styles: { strike: true } },
+      { type: 'text', text: 'd', styles: { strike: true, italic: true } },
+    ]);
+  });
+
   it('counts from the first number of a list', () => {
     const numbers = markdownToBlocks('3. c\n3. d').map(({ props }) => props.start);
     expect(numbers).toEqual([3, undefined]);
@@ -259,6 +343,17 @@ describe('what Markdown can express', () => {
   it.each([
     ['a color', paragraph({ textColor: 'red' })],
     ['underlined text', paragraph({ underline: true })],
+    [
+      'a color in the middle of a line',
+      {
+        ...paragraph({}),
+        content: ['a', 'b', 'c'].map((text) => ({
+          type: 'text',
+          text,
+          styles: text === 'b' ? { textColor: 'red' } : {},
+        })),
+      },
+    ],
     ['an alignment', paragraph({}, { textAlignment: 'center' })],
     ['a line break', { ...paragraph({}), content: [{ type: 'text', text: 'a\nb', styles: {} }] }],
     ['a small heading', { ...paragraph({}, { level: 4 }), type: 'heading' }],
@@ -324,5 +419,8 @@ describe('plain text', () => {
       isEmptyDocument([{ id: '1', type: 'paragraph', props: {}, content: [], children: [] }]),
     ).toBe(true);
     expect(isEmptyDocument(markdownToBlocks('x'))).toBe(false);
+    expect(isEmptyDocument(markdownToBlocks('---'))).toBe(false);
+    const [line, text] = markdownToBlocks('x\n\ny');
+    expect(isEmptyDocument([{ ...line!, content: [], children: [text!] }])).toBe(false);
   });
 });
