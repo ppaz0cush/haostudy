@@ -12,5 +12,4 @@ Everything a table page needs apart from its columns. Knowledge, Questions and t
   in several groups, so what belongs to one place in the table, such as the field for renaming, is found by `key`.
 - `useTableView` connects that state with saved views, which are workspace data and part of backups.
 
-A new filter property: add it to the filter type and function in `domain/queries`, to its empty value, to the schema,
-to `savedViews` with a migration, and to the feature's `*Filters.tsx`.
+What a new column or filter needs is in the skill `add-feature`.
