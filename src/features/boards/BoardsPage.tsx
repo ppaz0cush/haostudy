@@ -1,14 +1,15 @@
 import { CalendarClock, CopyPlus, Pencil, Plus, Tags, Trash2, Workflow } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { tableLayoutSchema } from '@/contract';
 import { selectNodesByBoard, useEntities } from '@/data';
-import { containsWords, queryWords, type Board, type Id } from '@/domain';
+import { containsWords, queryWords, type Board, type Id, type TableLayout } from '@/domain';
 import { dateColumns, openDatesEditor } from '@/features/knowledge';
 import { openTopicPicker, TopicTags } from '@/features/topics';
 import { openInNewTab, routes } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { live } from '@/shared/lib/live';
-import { createPersistedStore } from '@/shared/lib/persisted-store';
+import { createPersistedStore, inParts } from '@/shared/lib/persisted-store';
 import { keyOf, SHORTCUTS } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import {
@@ -27,7 +28,10 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { boardActions, openNewBoard } from './board-actions';
 
 const useBoardsTable = createPersistedStore('table-boards', {
-  layout: { ...DEFAULT_TABLE_LAYOUT, sorting: [{ id: 'updated', desc: true }] },
+  layout: inParts<TableLayout>(tableLayoutSchema.shape, {
+    ...DEFAULT_TABLE_LAYOUT,
+    sorting: [{ id: 'updated', desc: true }],
+  }),
 });
 
 const NONE: readonly Id[] = [];

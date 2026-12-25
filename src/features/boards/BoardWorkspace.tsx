@@ -17,7 +17,7 @@ import {
   editConnectionLabel,
   useLastConnection,
 } from '@/features/knowledge';
-import { createPersistedStore } from '@/shared/lib/persisted-store';
+import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 import { usePreferences } from '@/shared/preferences';
 import { openMenu } from '@/shared/ui/overlays';
 import { anotherConnectionMenu } from './another-connection-menu';
@@ -37,7 +37,11 @@ const useViewports = createPersistedStore<{
   byBoard: Record<Id, { x: number; y: number; zoom: number }>;
 }>(
   'board-viewports',
-  { byBoard: {} },
+  {
+    byBoard: z
+      .record(z.string(), z.object({ x: z.number(), y: z.number(), zoom: z.number() }))
+      .catch({}),
+  },
   // Each tab stores the views of all boards, so it has to know those from other tabs.
   { syncTabs: true },
 );

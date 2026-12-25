@@ -72,6 +72,10 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
 | Saved views                                 | workspace data                        | belongs to the user's knowledge        |
 | Highlights, suggestions, selection          | component state                       | temporary by definition                |
 
+What the browser remembers was written by an earlier version of the app, or by a later one after going back. Every key of a
+`createPersistedStore` therefore has a check and a fallback, `z.boolean().catch(false)`, and falls back on its own when it is
+missing, damaged or unknown. Nothing else is needed for a new key or a new choice. A key that gets another meaning gets another name.
+
 ## Errors
 
 An error is either told where the user looks, or it is not caught. Never catch one only to write it into the console, unless
