@@ -43,5 +43,5 @@ Cloudflare; the next step for that is the user's ([deployment.md](deployment.md)
 - The code is at https://github.com/ppaz0cush/haostudy since 2026-12-25, when the user asked for it: `main` and `feat/backend`. The
   repository is public, so look for secrets and personal details in every new commit before pushing.
 - Dependencies are pinned, and `.npmrc` refuses versions younger than three days.
-- The clock of WSL may jump back by seconds when it disagrees with Windows. Never let times alone decide what is newer; unit tests get a
-  clock that only goes forward (`src/shared/testing/steady-clock.ts`).
+- The clock of WSL may jump back by seconds when it disagrees with Windows. Never let times alone decide what is newer; tests of the
+  app get a clock that only goes forward (`src/shared/testing/steady-clock.ts`), those of the server need a margin.

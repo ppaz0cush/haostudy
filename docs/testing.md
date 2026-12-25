@@ -32,8 +32,9 @@ changed, and `test:perf` after changes to tables, boards, the editor or the data
   that a document can contain (`awkward-content.ts`). Add new kinds of content there.
 - **What the user does:** `tests/e2e`, one file per spec in `openspec/specs`. This is the safety net for refactoring.
 
-Unit tests get a clock that only goes forward (`src/shared/testing/steady-clock.ts`), because the one of WSL may jump back. Messages
-between tabs and other things that take time are waited for by their effect, never for a fixed time.
+Unit tests get a clock that only goes forward (`src/shared/testing/steady-clock.ts`), because the one of WSL may jump back. Tests
+of the server run where that does not help: their clock can jump by ten seconds in both directions, so leave a margin. Messages between
+tabs and other things that take time are waited for by their effect, never for a fixed time.
 
 Test behavior, not implementation. A new rule gets a unit test, a new user-visible behavior an end-to-end scenario,
 and a bug a test that failed before the fix. Do not repeat the same case on several levels.
