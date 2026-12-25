@@ -1,4 +1,4 @@
-import { createServer, request as forward, type Server } from 'node:http';
+import { createServer, request as forward, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { readD1Migrations } from '@cloudflare/vitest-plugin';
@@ -147,8 +147,7 @@ export async function startTestServer(dataset: Dataset): Promise<TestServer> {
 }
 
 async function startMcp(origin: string): Promise<{ url: string; stop: () => Promise<void> }> {
-  type Handle = Parameters<Server['on']>[1];
-  let handle: ((...args: Parameters<Handle>) => void) | undefined;
+  let handle: ((...args: [...Parameters<RequestListener>, () => void]) => void) | undefined;
   const server = createServer((incoming, response) => {
     const pass = () => {
       const { method, headers, url } = incoming;
