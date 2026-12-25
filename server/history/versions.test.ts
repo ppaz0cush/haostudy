@@ -80,7 +80,7 @@ describe('saving a document', () => {
   const versions = async () => {
     const { results } = await env.DB.prepare(
       'SELECT revision, written_by, record, refers_to FROM content_versions ORDER BY revision',
-    ).all<{ revision: number; written_by: string; record: number[]; refers_to: string }>();
+    ).all<{ revision: number; written_by: string; record: number[] | string; refers_to: string }>();
     return Promise.all(
       results.map(async ({ record, ...rest }) => ({
         ...rest,
@@ -101,6 +101,24 @@ describe('saving a document', () => {
         refers_to: '["att_picture","drw_sketch"]',
       },
     ]);
+  });
+
+  it('keeps a very long text as well, without the time that compressing would take', async () => {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO files VALUES ('f', 1, '')"),
+      env.DB.prepare(
+        "INSERT INTO attachments VALUES (?1, 'att_picture', 'p', 'image/png', 1, 'f', '', 1), (?1, 'att_other', 'p', 'image/png', 1, 'f', '', 1)",
+      ).bind(id),
+    ]);
+    const original = await save('Many "words". '.repeat(20_000));
+    await save('Words of an assistant', 'key: Copilot');
+    const [version, ...others] = await versions();
+    expect(others).toEqual([]);
+    expect(version).toMatchObject({ record: original, refers_to: '["att_picture"]' });
+    const { results } = await env.DB.prepare(
+      'SELECT typeof(record) AS type FROM content_versions',
+    ).all();
+    expect(results).toEqual([{ type: 'text' }]);
   });
 
   it('does not keep every keystroke', async () => {

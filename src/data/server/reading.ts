@@ -14,9 +14,10 @@ import { ServerFailureError, type FoundChange, type RemoteDelta } from '../gatew
 import type { Connection } from './connection';
 import { fromWire } from './wire';
 
-const PAGE = 2500;
-/** Documents and drawings can be large, and the server has little memory and time for one answer. */
-const CONTENT_PAGE = 100;
+/** The server has little time for one answer. */
+const PAGE = 1000;
+/** Documents and drawings can be large. */
+const CONTENT_PAGE = 50;
 const MAX_LOOKUP = 200;
 /** Others cannot save this often while something is read. */
 const MAX_ROUNDS = 10;
@@ -102,13 +103,25 @@ export async function readTogether<K extends TableName>(
   since: Position,
   names: readonly K[],
 ): Promise<{ position: Position; tables: Tables<K> } | null> {
+  const lists = await Promise.all(
+    names.map(async (name) => [name, await readTable(connection, workspaceId, name)]),
+  );
+  const tables = Object.fromEntries(lists) as Tables<K>;
+  return bringUpToDate(connection, workspaceId, since, tables);
+}
+
+/** Adds what was saved after a position to tables from that time. Null when everything has to be loaded again. */
+export async function bringUpToDate<K extends TableName>(
+  connection: Connection,
+  workspaceId: string,
+  since: Position,
+  outdated: Tables<K>,
+): Promise<{ position: Position; tables: Tables<K> } | null> {
   const tables = new Map(
-    await Promise.all(
-      names.map(async (name) => {
-        const records = await readTable(connection, workspaceId, name);
-        return [name, new Map(records.map((record) => [record.id, record]))] as const;
-      }),
-    ),
+    (Object.entries(outdated) as [K, StoredRecords[K][]][]).map(([name, records]) => [
+      name,
+      new Map(records.map((record) => [record.id, record])),
+    ]),
   );
   let position = since;
   for (let round = 0; round < MAX_ROUNDS; round++) {

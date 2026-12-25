@@ -16,6 +16,7 @@ from `index.ts` only.
 | `recovery.ts`, `workspace.ts`                            | Unsaved changes of closed tabs, start, replacing all data                        |
 | `gateway/types.ts`, `gateway/simulated.ts`               | `DataGateway`, the only contract with the storage, and a wrapper that breaks it  |
 | `server/`                                                | The gateway for our server: requests, reading, importing                         |
+| `server/copy.ts`                                         | What this browser remembers of the metadata, so that a start only asks for news  |
 | `account.ts`                                             | Password, sign-in, keys, and what happens when the session ends                  |
 | `settings.ts`, `last-backup.ts`                          | What the user has chosen, the same on all computers. Its rule is at the top      |
 | `backup.ts`, `zip.ts`, `rescue.ts`                       | Backup files, also when the app is broken                                        |
@@ -74,6 +75,11 @@ from `index.ts` only.
 - The server remembers where the data came from (`source`). It names the data and not the way it arrived, so `findEarlierImport` recognizes
   the same data the second time. Give every new kind of import a `source` like that.
 
+**Starting**
+
+- The copy (`server/copy.ts`) only contains what the server has confirmed, together with the position it belongs to. Never write it from
+  the store, which contains unsaved changes. It is made from scratch once a day, and deleted when the browser is signed out.
+
 **Content**
 
 - Queue a drawing and its new files in one call, so that none is stored without the other. Only one tab changes a drawing at
@@ -88,7 +94,8 @@ Changing a stored type needs a migration. Follow `.agents/skills/change-data-mod
 
 `tabs.test.ts` (tabs, computers, crashes, lost answers), `workspace.test.ts` (start, import, replacing), `backup.test.ts`,
 `drawings.test.ts`, `documents.test.ts`, `earlier-versions.test.ts` (data of every version so far), `legacy/browser-data.test.ts`,
-`transactions.test.ts` and `revert.test.ts` (undo), `settings.test.ts`, `persistence/queue.test.ts`, `merge.test.ts`, `zip.test.ts`.
+`transactions.test.ts` and `revert.test.ts` (undo), `settings.test.ts`, `persistence/queue.test.ts`, `merge.test.ts`,
+`zip.test.ts`, `server/copy.test.ts`, `server/import.test.ts`.
 
 They run against the real server (`testing-server.ts`) with several tabs in one process (`testing-tabs.ts`), whose connection can be
 cut, delayed, or lose its answers. A change here needs a test that fails without it. Messages between tabs take as long as the computer

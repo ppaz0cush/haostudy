@@ -1,4 +1,5 @@
 import {
+  browserCopy,
   connection,
   createServerGateway,
   readAccount,
@@ -21,7 +22,7 @@ export type StartState =
   | { step: 'set-up'; isPossible: boolean }
   | { step: 'error'; error: unknown };
 
-const gateway = withSimulation(createServerGateway(connection));
+const gateway = withSimulation(createServerGateway(connection, browserCopy));
 
 /** Loads the workspace into memory, or finds out what is missing for that. */
 export async function startApp(): Promise<StartState> {

@@ -21,7 +21,9 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 
 ## Rules
 
-- **10 ms of CPU per request.** Let SQLite build and split JSON, do not parse what is only passed on, and never hash a password here.
+- **10 ms of CPU per request**, and Cloudflare's computers are about 2.5 times slower than a fast PC. Let SQLite build and split JSON, do
+  not parse what is only passed on, page large lists, and never hash a password here. Passing on 300 kB takes about 1 ms, compressing
+  80 kB as well. `npx playwright test --project=perf server.spec` prints what every request costs, also in rows of the database.
 - **No transactions that look first and decide then.** Everything belongs into one `batch()`, whose first statement is a guard that
   fails when the workspace has moved on (`isRefusedByGuard` in `workspaces/workspaces.ts`).
 - **The server never repairs what it gets.** Foreign keys refuse what does not fit. The client knows what the user wanted.

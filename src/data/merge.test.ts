@@ -144,6 +144,8 @@ describe('an edit that is overruled', () => {
 describe('comparing records', () => {
   it('ignores the order of keys and keys without a value, as storing does', () => {
     expect(isSame({ a: 1, b: [{ c: 2 }] }, { b: [{ c: 2 }], a: 1, d: undefined })).toBe(true);
+    // The editor gives the columns of a table widths of "undefined", which JSON cannot write in a list.
+    expect(isSame({ widths: [undefined, 80] }, { widths: [null, 80] })).toBe(true);
     expect(isSame({ a: 1 }, { a: 1, b: null })).toBe(false);
     expect(isSame([1, 2], [2, 1])).toBe(false);
     expect(isSame({}, [])).toBe(false);

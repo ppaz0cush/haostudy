@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
 import type { Download, Page } from '@playwright/test';
 import { expect, node, openBoard, reload, test, waitUntilSaved } from './fixtures';
-import { changeRows } from './stored';
+import { changeRows, loadAgain, saveElsewhere } from './stored';
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Concept' });
 const editor = (page: Page) => panel(page).locator('.bn-editor');
@@ -36,11 +36,14 @@ async function download(page: Page, button: string): Promise<Download> {
   return started;
 }
 
+/** Everything is stored, read back and loaded again, which takes a while on a busy machine. */
+const REPLACING = { timeout: 30_000 };
+
 async function startEmpty(page: Page): Promise<void> {
   await page.goto('/settings/data');
   await page.getByRole('button', { name: 'Start empty…' }).click();
   await page.getByRole('button', { name: 'Start empty', exact: true }).click();
-  await expect(page.getByText('0 concepts, 0 connections')).toBeVisible();
+  await expect(page.getByText('0 concepts, 0 connections')).toBeVisible(REPLACING);
 }
 
 test.describe('saving', () => {
@@ -172,6 +175,41 @@ test.describe('saving', () => {
   });
 });
 
+test.describe('the copy in this browser', () => {
+  const copies = (page: Page) => page.evaluate(() => caches.keys());
+
+  test('makes the next start ask only for what has changed', async ({ page, server }) => {
+    await page.goto('/knowledge');
+    await expect.poll(() => copies(page)).toEqual(['haostudy-copy']);
+    await saveElsewhere(server, 'concepts', 'cpt_redis', (concept) => ({
+      ...concept,
+      title: 'Redis, renamed elsewhere',
+    }));
+    const loaded: string[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.startsWith('/api/')) loaded.push(pathname.split('/').at(-1)!);
+    });
+    await page.goto('/concepts/cpt_redis');
+    await expect(page.getByText('Redis, renamed elsewhere').first()).toBeVisible();
+    expect(new Set(loaded)).toEqual(new Set(['workspace', 'changes', 'doc_redis']));
+  });
+
+  test.describe('after the session has ended', () => {
+    test.use({ allowErrors: /status of 401/ });
+
+    test('is deleted', async ({ page, server }) => {
+      await server.setPassword('correct horse battery');
+      await page.goto('/knowledge');
+      await expect.poll(() => copies(page)).toEqual(['haostudy-copy']);
+      await server.db.prepare('DELETE FROM sessions').run();
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Sign in to HaoStudy' })).toBeVisible();
+      await expect.poll(() => copies(page)).toEqual([]);
+    });
+  });
+});
+
 test.describe('backup', () => {
   test('a backup restores everything, and replaced data can be brought back', async ({ page }) => {
     await appendToDocument(page, 'rate-limiting', 'Part of the backup.');
@@ -190,7 +228,7 @@ test.describe('backup', () => {
     await page.goto('/settings/data');
     await page.getByLabel('Backup file').setInputFiles(await backup.path());
     await page.getByRole('button', { name: 'Restore backup' }).click();
-    await expect(page.getByText(/^539 concepts, 2/)).toBeVisible();
+    await expect(page.getByText(/^539 concepts, 2/)).toBeVisible(REPLACING);
     await page.goto('/concepts/cpt_rate-limiting');
     await expect(page.locator('.bn-editor')).toContainText('Part of the backup.');
 
@@ -198,14 +236,16 @@ test.describe('backup', () => {
     await page.goto('/settings/data');
     await page.getByRole('button', { name: 'Bring back…' }).first().click();
     await page.getByRole('button', { name: 'Bring back', exact: true }).click();
-    await expect(page.getByText('0 concepts, 0 connections')).toBeVisible();
+    await expect(page.getByText('0 concepts, 0 connections')).toBeVisible(REPLACING);
   });
 
   test('a backup of the first version can still be restored', async ({ page }) => {
     await page.goto('/settings/data');
     await page.getByLabel('Backup file').setInputFiles('src/data/earlier-versions/version-1.json');
     await page.getByRole('button', { name: 'Restore backup' }).click();
-    await expect(page.getByText('3 concepts, 2 connections, 2 questions, 1 board')).toBeVisible();
+    await expect(page.getByText('3 concepts, 2 connections, 2 questions, 1 board')).toBeVisible(
+      REPLACING,
+    );
     await page.goto('/knowledge');
     await page.getByRole('link', { name: 'Redis', exact: true }).click();
     await expect(editor(page)).toContainText('Redis in one page');
@@ -245,7 +285,7 @@ test.describe('backup', () => {
 
     await bringBack.click();
     await page.getByRole('button', { name: 'Bring back', exact: true }).click();
-    await expect(page.getByText(/^540 concepts, 2/)).toBeVisible();
+    await expect(page.getByText(/^540 concepts, 2/)).toBeVisible(REPLACING);
     await page.goto('/knowledge');
     await page.getByLabel('Filter concepts').fill('my own years');
     await expect(page.getByRole('row', { name: /My own years of notes/ })).toBeVisible();
@@ -267,6 +307,7 @@ test.describe('backup', () => {
 
     // As after going back to an older version, which does not know a new status of questions.
     await changeRows(server, "UPDATE questions SET status = 'forgotten'");
+    await loadAgain(server);
     await page.reload();
     await page.getByRole('button', { name: 'Download', exact: true }).click();
     await expect(page.getByText('This backup could not be restored')).toBeVisible();
