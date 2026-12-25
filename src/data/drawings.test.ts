@@ -65,11 +65,9 @@ describe('data from before drawings existed', () => {
     const app = await openApp(name);
     const late = { id: 'c', title: 'Late' };
     await expect(
-      app.gateway.amendPrevious('w0', [
-        { table: 'concepts', id: 'c', value: late, at: '' },
-      ] as never),
+      app.gateway.amendKept('w0', [{ table: 'concepts', id: 'c', value: late, at: '' }] as never),
     ).resolves.toBe(true);
-    await app.bringBackPreviousWorkspace();
+    await app.bringBackLatest();
     const next = await openApp(name);
     const titles = [...next.useEntities.getState().concepts.values()].map(({ title }) => title);
     expect(titles).toEqual(['Set aside', 'Late']);
@@ -90,7 +88,7 @@ describe('drawings', () => {
     const image = app.createAttachment(new Blob(['png'], { type: 'image/png' }), 'a.png');
     const id = app.createDrawing(content('Empty'));
     draw(app, id, content('With image', { f1: image.id }), [image]);
-    const restored = await app.readBackup(await app.createBackup());
+    const restored = await app.readBackup((await app.createBackup()).file);
     expect(restored.drawings).toEqual([app.getCachedDrawing(id)]);
     expect(restored.attachments.map((file) => file.id)).toEqual([image.id]);
 

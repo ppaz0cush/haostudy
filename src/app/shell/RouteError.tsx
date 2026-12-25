@@ -2,6 +2,7 @@ import { isRouteErrorResponse, Link, useRouteError } from 'react-router';
 import { routes } from '@/navigation';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/feedback';
+import { RescueButton } from './RescueButton';
 
 /** Keeps a failing page from taking the rest of the app down with it. */
 export function RouteError({ notFound }: { notFound?: boolean }) {
@@ -23,7 +24,14 @@ export function RouteError({ notFound }: { notFound?: boolean }) {
     <EmptyState
       title="This page ran into a problem"
       description={`${error instanceof Error ? error.message : 'Unknown error'}. Your data is safe.`}
-      action={<Button onClick={() => window.location.reload()}>Reload</Button>}
+      action={
+        <div className="flex max-w-90 flex-wrap justify-center gap-2">
+          <Button variant="primary" onClick={() => window.location.reload()}>
+            Reload
+          </Button>
+          <RescueButton />
+        </div>
+      }
       className="flex-1"
     />
   );

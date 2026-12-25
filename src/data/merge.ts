@@ -10,6 +10,7 @@ import {
   type StoredRecords,
   type TableName,
   type UnsavedChange,
+  type WorkspaceSnapshot,
 } from './gateway/types';
 
 type Row = StoredRecords[TableName];
@@ -51,6 +52,32 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
     Object.assign(merged, mergeReviews(base as Question, value, stored as Question));
   }
   return isSame(merged, mine) ? value : (merged as unknown as Row);
+}
+
+/** A snapshot as it would be if the changes had been saved before it was taken. */
+export function applyChanges(
+  { collections, documents, drawings, attachments }: WorkspaceSnapshot,
+  changes: readonly UnsavedChange[],
+): WorkspaceSnapshot {
+  const tables = new Map(
+    Object.entries({ ...collections, documents, drawings, attachments }).map(([name, records]) => [
+      name,
+      new Map<string, Row>(records.map((record) => [record.id, record])),
+    ]),
+  );
+  for (const change of changes) {
+    const records = tables.get(change.table);
+    const value = resolveChange(change, records?.get(change.id));
+    if (value) records?.set(change.id, value);
+    else records?.delete(change.id);
+  }
+  const rowsOf = (name: string) => [...(tables.get(name)?.values() ?? [])];
+  return {
+    collections: Object.fromEntries(Object.keys(collections).map((name) => [name, rowsOf(name)])),
+    documents: rowsOf('documents'),
+    drawings: rowsOf('drawings'),
+    attachments: rowsOf('attachments'),
+  } as unknown as WorkspaceSnapshot;
 }
 
 /** When a record was really changed last, even if the user chose another date for it. */

@@ -1,41 +1,28 @@
-import { Download, Upload } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  bringBackPreviousWorkspace,
   canCleanUp,
-  createBackup,
   deleteUnusedContent,
   emptySnapshot,
   findUnusedContent,
-  readBackup,
   replaceWorkspace,
   useEntities,
-  useReplacedAt,
   type WorkspaceSnapshot,
 } from '@/data';
-import { downloadFile } from '@/shared/lib/download';
-import { formatBytes, formatDateTime, plural } from '@/shared/lib/format';
+import { formatBytes, plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { useLastBackup } from './last-backup';
+import { reasonOf } from './backup-actions';
+import { BackupSettings, KEPT } from './BackupSettings';
+import { EarlierData } from './EarlierData';
 import { SettingGroup, SettingRow } from './SettingRow';
-
-const KEPT = 'The current data is kept aside, and you can bring it back here afterwards.';
-
-function describeSize({ concepts, questions, boards }: WorkspaceSnapshot['collections']): string {
-  return [
-    plural(concepts.length, 'concept'),
-    plural(questions.length, 'question'),
-    plural(boards.length, 'board'),
-  ].join(', ');
-}
 
 export function DataSettings() {
   return (
     <>
       <StorageSettings />
       <BackupSettings />
+      <EarlierData />
       <ReplaceSettings />
     </>
   );
@@ -97,68 +84,43 @@ function StorageSettings() {
       >
         <Button onClick={() => void cleanUp()}>Clean up…</Button>
       </SettingRow>
+      <ProtectionSetting />
     </SettingGroup>
   );
 }
 
-function BackupSettings() {
-  const { at } = useLastBackup();
-  const input = useRef<HTMLInputElement>(null);
+/** Browsers decide on their own whether data may be deleted when the disk is almost full. */
+function ProtectionSetting() {
+  const [isProtected, setIsProtected] = useState<boolean>();
+  useEffect(() => {
+    void navigator.storage?.persisted?.().then(setIsProtected);
+  }, []);
+  if (isProtected === undefined) return null;
 
-  const download = async () => {
-    downloadFile(await createBackup(), 'haostudy-backup');
-    useLastBackup.setState({ at: new Date().toISOString() });
+  const protect = async () => {
+    const isGranted = await navigator.storage.persist();
+    setIsProtected(isGranted);
+    if (isGranted) return;
+    toast({
+      title: 'The browser refused',
+      description: 'Bookmark this page, or use it for some time, and try again.',
+    });
   };
-
-  const restore = async (file: File) => {
-    try {
-      const snapshot = await readBackup(file);
-      const confirmed = await confirm({
-        title: 'Replace everything with this backup?',
-        description: `It contains ${describeSize(snapshot.collections)}. ${KEPT}`,
-        confirmLabel: 'Restore backup',
-      });
-      if (confirmed) await replaceWorkspace(snapshot);
-    } catch (error) {
-      toast({
-        title: 'The backup could not be restored',
-        description: error instanceof Error ? error.message : undefined,
-      });
-    }
-  };
-
   return (
-    <SettingGroup
-      title="Backup"
-      description="One file with everything: concepts, documents, drawings, images, questions, reviews and boards."
+    <SettingRow
+      label="Protection from automatic deletion"
+      description={
+        isProtected
+          ? 'The browser keeps this data until you delete it.'
+          : 'The browser may delete this data when the disk is almost full. Download backups regularly.'
+      }
     >
-      <SettingRow
-        label="Download a backup"
-        description={at ? `Last downloaded ${formatDateTime(at)}` : 'No backup was downloaded yet.'}
-      >
-        <Button icon={Download} variant="primary" onClick={() => void download()}>
-          Download
-        </Button>
-      </SettingRow>
-      <SettingRow label="Restore a backup" description="Works with backups of older versions, too.">
-        <input
-          ref={input}
-          type="file"
-          accept=".json,application/json"
-          aria-label="Backup file"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            // Allows choosing the same file again.
-            event.target.value = '';
-            if (file) void restore(file);
-          }}
-        />
-        <Button icon={Upload} onClick={() => input.current?.click()}>
-          Choose file…
-        </Button>
-      </SettingRow>
-    </SettingGroup>
+      {isProtected ? (
+        <span className="text-fg-muted">On</span>
+      ) : (
+        <Button onClick={() => void protect()}>Turn on</Button>
+      )}
+    </SettingRow>
   );
 }
 
@@ -167,39 +129,22 @@ async function createDemoWorkspace(): Promise<WorkspaceSnapshot> {
   return generateMockWorkspace();
 }
 
+async function replace(
+  title: string,
+  confirmLabel: string,
+  load: () => WorkspaceSnapshot | Promise<WorkspaceSnapshot>,
+): Promise<void> {
+  if (!(await confirm({ title, description: KEPT, confirmLabel, danger: true }))) return;
+  try {
+    await replaceWorkspace(await load());
+  } catch (error) {
+    toast({ title: 'The data could not be replaced', description: reasonOf(error) });
+  }
+}
+
 function ReplaceSettings() {
-  const { at } = useReplacedAt();
-
-  const replace = async (
-    title: string,
-    confirmLabel: string,
-    load: () => Promise<WorkspaceSnapshot>,
-  ) => {
-    if (await confirm({ title, description: KEPT, confirmLabel, danger: true })) {
-      await replaceWorkspace(await load());
-    }
-  };
-
   return (
     <SettingGroup title="Start over">
-      {at && (
-        <SettingRow
-          label="Previous data"
-          description={`Replaced on ${formatDateTime(at)}. Bringing it back puts the current data aside.`}
-        >
-          <Button
-            onClick={() =>
-              void confirm({
-                title: 'Bring back the previous data?',
-                description: KEPT,
-                confirmLabel: 'Bring back',
-              }).then((confirmed) => (confirmed ? bringBackPreviousWorkspace() : undefined))
-            }
-          >
-            Bring back…
-          </Button>
-        </SettingRow>
-      )}
       <SettingRow
         label="Demo content"
         description="Generates the example knowledge again, exactly as on the first start."
@@ -223,11 +168,9 @@ function ReplaceSettings() {
         <Button
           onClick={() =>
             void replace('Start with an empty workspace?', 'Start empty', () =>
-              Promise.resolve(
-                emptySnapshot({
-                  relationshipTypes: [...useEntities.getState().relationshipTypes.values()],
-                }),
-              ),
+              emptySnapshot({
+                relationshipTypes: [...useEntities.getState().relationshipTypes.values()],
+              }),
             )
           }
         >

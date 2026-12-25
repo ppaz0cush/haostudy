@@ -1,0 +1,685 @@
+{
+  "app": "haostudy",
+  "schemaVersion": 2,
+  "exportedAt": "2026-01-10T08:00:00.000Z",
+  "collections": {
+    "topics": [
+      {
+        "description": "Storing and finding",
+        "color": "red",
+        "fundamentalConceptIds": ["cpt_000000000004"],
+        "order": 0,
+        "name": "Databases",
+        "id": "top_000000000001",
+        "createdAt": "2026-01-01T08:00:00.000Z",
+        "updatedAt": "2026-01-02T08:00:00.000Z"
+      },
+      {
+        "description": "",
+        "color": "gray",
+        "fundamentalConceptIds": [],
+        "order": 1,
+        "name": "Messaging",
+        "id": "top_000000000002",
+        "createdAt": "2026-01-01T08:00:00.000Z",
+        "updatedAt": "2026-01-01T08:00:00.000Z"
+      }
+    ],
+    "concepts": [
+      {
+        "description": "Data structures in memory",
+        "topicIds": ["top_000000000001", "top_000000000002"],
+        "status": "solid",
+        "priority": "high",
+        "references": [
+          {
+            "id": "ref_1",
+            "title": "Documentation",
+            "url": "https://redis.io/docs"
+          }
+        ],
+        "documentId": "doc_cpt_000000000004",
+        "archivedAt": null,
+        "title": "Redis",
+        "id": "cpt_000000000004",
+        "createdAt": "2026-01-02T08:00:00.000Z",
+        "updatedAt": "2026-01-03T08:00:00.000Z"
+      },
+      {
+        "description": "",
+        "topicIds": ["top_000000000002"],
+        "status": "needs-review",
+        "priority": "medium",
+        "references": [],
+        "documentId": null,
+        "archivedAt": null,
+        "title": "Kafka",
+        "id": "cpt_000000000005",
+        "createdAt": "2026-01-02T08:00:00.000Z",
+        "updatedAt": "2026-01-02T08:00:00.000Z"
+      },
+      {
+        "description": "",
+        "topicIds": [],
+        "status": "not-started",
+        "priority": "medium",
+        "references": [],
+        "documentId": null,
+        "archivedAt": "2026-01-09T08:00:00.000Z",
+        "title": "Lua",
+        "id": "cpt_000000000006",
+        "createdAt": "2026-01-02T08:00:00.000Z",
+        "updatedAt": "2026-01-09T08:00:00.000Z"
+      }
+    ],
+    "relationshipTypes": [
+      {
+        "inverseName": "used by",
+        "directed": true,
+        "color": "blue",
+        "line": "dashed",
+        "order": 1,
+        "name": "uses",
+        "id": "rlt_000000000003",
+        "createdAt": "2026-01-01T08:00:00.000Z",
+        "updatedAt": "2026-01-01T08:00:00.000Z"
+      },
+      {
+        "id": "rlt_related",
+        "name": "related to",
+        "inverseName": "related to",
+        "directed": false,
+        "color": "gray",
+        "line": "dotted",
+        "order": 0,
+        "createdAt": "2026-01-01T08:00:00.000Z",
+        "updatedAt": "2026-01-01T08:00:00.000Z"
+      }
+    ],
+    "relationships": [
+      {
+        "id": "rel_00000000000a",
+        "sourceId": "cpt_000000000005",
+        "targetId": "cpt_000000000004",
+        "typeId": "rlt_000000000003",
+        "directed": true,
+        "label": "caches in",
+        "createdAt": "2026-01-04T08:00:00.000Z",
+        "updatedAt": "2026-01-04T08:00:00.000Z"
+      },
+      {
+        "id": "rel_00000000000b",
+        "sourceId": "cpt_000000000004",
+        "targetId": "cpt_000000000006",
+        "typeId": "rlt_related",
+        "directed": false,
+        "label": "",
+        "createdAt": "2026-01-04T08:00:00.000Z",
+        "updatedAt": "2026-01-04T08:00:00.000Z"
+      }
+    ],
+    "boards": [
+      {
+        "description": "How it fits together",
+        "topicIds": ["top_000000000001"],
+        "hiddenRelationshipIds": ["rel_00000000000b"],
+        "name": "Overview",
+        "id": "brd_00000000000c",
+        "createdAt": "2026-01-04T08:00:00.000Z",
+        "updatedAt": "2026-01-04T08:00:00.000Z"
+      }
+    ],
+    "boardNodes": [
+      {
+        "shape": "rounded",
+        "color": null,
+        "width": 160,
+        "height": 42,
+        "x": 0,
+        "y": 0,
+        "id": "nod_00000000000d",
+        "boardId": "brd_00000000000c",
+        "conceptId": "cpt_000000000004",
+        "createdAt": "2026-01-04T08:00:00.000Z",
+        "updatedAt": "2026-01-04T08:00:00.000Z"
+      },
+      {
+        "shape": "ellipse",
+        "color": "green",
+        "width": 200,
+        "height": 60,
+        "x": 240,
+        "y": -80,
+        "id": "nod_00000000000e",
+        "boardId": "brd_00000000000c",
+        "conceptId": "cpt_000000000005",
+        "createdAt": "2026-01-04T08:00:00.000Z",
+        "updatedAt": "2026-01-04T08:00:00.000Z"
+      }
+    ],
+    "questions": [
+      {
+        "answerDocumentId": "doc_qst_00000000000f",
+        "topicIds": ["top_000000000001"],
+        "conceptIds": ["cpt_000000000004"],
+        "priority": "high",
+        "difficulty": "hard",
+        "confidence": 4,
+        "lastReviewedAt": "2026-01-09T08:00:00.000Z",
+        "reviewCount": 2,
+        "archivedAt": null,
+        "title": "Why is Redis fast?",
+        "id": "qst_00000000000f",
+        "createdAt": "2026-01-05T08:00:00.000Z",
+        "updatedAt": "2026-01-05T08:00:00.000Z"
+      },
+      {
+        "answerDocumentId": null,
+        "topicIds": [],
+        "conceptIds": [],
+        "priority": "medium",
+        "difficulty": "medium",
+        "confidence": null,
+        "lastReviewedAt": null,
+        "reviewCount": 0,
+        "archivedAt": "2026-01-09T08:00:00.000Z",
+        "title": "How do consumer groups work?",
+        "id": "qst_00000000000g",
+        "createdAt": "2026-01-05T08:00:00.000Z",
+        "updatedAt": "2026-01-09T08:00:00.000Z"
+      }
+    ],
+    "questionReviews": [
+      {
+        "id": "rev_00000000000h",
+        "questionId": "qst_00000000000f",
+        "reviewedAt": "2026-01-06T08:00:00.000Z",
+        "confidence": 2,
+        "previousConfidence": null
+      },
+      {
+        "id": "rev_00000000000i",
+        "questionId": "qst_00000000000f",
+        "reviewedAt": "2026-01-09T08:00:00.000Z",
+        "confidence": 4,
+        "previousConfidence": 2
+      }
+    ],
+    "savedViews": [
+      {
+        "scope": "concepts",
+        "name": "To write",
+        "filter": {
+          "text": "",
+          "topicIds": ["top_000000000002"],
+          "statuses": ["needs-review"],
+          "priorities": [],
+          "document": "any",
+          "connections": "any",
+          "archived": false
+        },
+        "layout": {
+          "sorting": [
+            {
+              "id": "title",
+              "desc": false
+            }
+          ],
+          "hiddenColumns": [],
+          "columnOrder": [],
+          "columnWidths": {},
+          "groupBy": "status"
+        },
+        "id": "viw_00000000000j",
+        "order": 0,
+        "createdAt": "2026-01-10T08:00:00.000Z",
+        "updatedAt": "2026-01-10T08:00:00.000Z"
+      },
+      {
+        "scope": "questions",
+        "name": "Weak ones",
+        "filter": {
+          "text": "",
+          "topicIds": [],
+          "conceptIds": [],
+          "priorities": [],
+          "difficulties": ["hard"],
+          "confidences": [0, 1, 2],
+          "notReviewedForDays": null,
+          "answer": "any",
+          "archived": false
+        },
+        "layout": {
+          "sorting": [
+            {
+              "id": "difficulty",
+              "desc": true
+            },
+            {
+              "id": "title",
+              "desc": false
+            }
+          ],
+          "hiddenColumns": ["difficulty"],
+          "columnOrder": [],
+          "columnWidths": {
+            "difficulty": 80,
+            "title": 300
+          },
+          "groupBy": null
+        },
+        "id": "viw_00000000000k",
+        "order": 1,
+        "createdAt": "2026-01-10T08:00:00.000Z",
+        "updatedAt": "2026-01-10T08:00:00.000Z"
+      }
+    ]
+  },
+  "documents": [
+    {
+      "id": "doc_cpt_000000000004",
+      "format": "blocks",
+      "formatVersion": 1,
+      "blocks": [
+        {
+          "id": "b1",
+          "type": "heading",
+          "props": {
+            "level": 1
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Redis in one page",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "b2",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Plain, ",
+              "styles": {}
+            },
+            {
+              "type": "text",
+              "text": "bold",
+              "styles": {
+                "bold": true
+              }
+            },
+            {
+              "type": "text",
+              "text": "italic",
+              "styles": {
+                "italic": true
+              }
+            },
+            {
+              "type": "text",
+              "text": "underlined",
+              "styles": {
+                "underline": true
+              }
+            },
+            {
+              "type": "text",
+              "text": "struck",
+              "styles": {
+                "strike": true
+              }
+            },
+            {
+              "type": "text",
+              "text": "code",
+              "styles": {
+                "code": true
+              }
+            },
+            {
+              "type": "text",
+              "text": "red",
+              "styles": {
+                "textColor": "red"
+              }
+            },
+            {
+              "type": "text",
+              "text": "marked",
+              "styles": {
+                "backgroundColor": "yellow"
+              }
+            },
+            {
+              "type": "link",
+              "href": "https://redis.io",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "link",
+                  "styles": {}
+                }
+              ]
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "b3",
+          "type": "bulletListItem",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Bullet",
+              "styles": {}
+            }
+          ],
+          "children": [
+            {
+              "id": "b4",
+              "type": "bulletListItem",
+              "props": {},
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Nested bullet",
+                  "styles": {}
+                }
+              ],
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "b5",
+          "type": "numberedListItem",
+          "props": {
+            "start": 3
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Third",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "b6",
+          "type": "checkListItem",
+          "props": {
+            "checked": true
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Done",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "b7",
+          "type": "toggleListItem",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Toggle",
+              "styles": {}
+            }
+          ],
+          "children": [
+            {
+              "id": "b8",
+              "type": "paragraph",
+              "props": {},
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Inside",
+                  "styles": {}
+                }
+              ],
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "b9",
+          "type": "quote",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Quoted",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "b10",
+          "type": "codeBlock",
+          "props": {
+            "language": "lua"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "return redis.call('GET', KEYS[1])",
+              "styles": {}
+            }
+          ],
+          "children": [
+            {
+              "id": "b11",
+              "type": "paragraph",
+              "props": {},
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Below the code",
+                  "styles": {}
+                }
+              ],
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "b12",
+          "type": "divider",
+          "props": {},
+          "children": []
+        },
+        {
+          "id": "b13",
+          "type": "table",
+          "props": {
+            "textColor": "default"
+          },
+          "content": {
+            "type": "tableContent",
+            "columnWidths": [null, 180],
+            "headerRows": 1,
+            "rows": [
+              {
+                "cells": [
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Command",
+                        "styles": {}
+                      }
+                    ],
+                    "props": {}
+                  },
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Cost",
+                        "styles": {}
+                      }
+                    ],
+                    "props": {}
+                  }
+                ]
+              },
+              {
+                "cells": [
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "GET",
+                        "styles": {}
+                      }
+                    ],
+                    "props": {}
+                  },
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "O(1)",
+                        "styles": {}
+                      }
+                    ],
+                    "props": {
+                      "textAlignment": "right"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "children": []
+        },
+        {
+          "id": "b14",
+          "type": "image",
+          "props": {
+            "url": "attachment:att_000000000007",
+            "name": "diagram.png",
+            "caption": "Cluster",
+            "previewWidth": 200
+          },
+          "children": []
+        },
+        {
+          "id": "b15",
+          "type": "drawing",
+          "props": {
+            "drawingId": "drw_000000000009",
+            "caption": "Replication"
+          },
+          "children": []
+        },
+        {
+          "id": "b16",
+          "type": "file",
+          "props": {
+            "url": "attachment:att_000000000008",
+            "name": "redis.conf",
+            "caption": ""
+          },
+          "children": []
+        },
+        {
+          "id": "b17",
+          "type": "paragraph",
+          "props": {},
+          "content": [],
+          "children": []
+        }
+      ],
+      "plainText": "Redis in one page\nPlain, bolditalicunderlinedstruckcoderedmarkedlink\nBullet\nNested bullet\nThird\nDone\nToggle\nInside\nQuoted\nreturn redis.call('GET', KEYS[1])\nBelow the code\nCommand | Cost\nGET | O(1)\nCluster\nReplication",
+      "createdAt": "2026-01-03T08:00:00.000Z",
+      "updatedAt": "2026-01-03T08:00:00.000Z"
+    },
+    {
+      "id": "doc_qst_00000000000f",
+      "format": "blocks",
+      "formatVersion": 1,
+      "blocks": [
+        {
+          "id": "a1",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "It keeps everything in memory.",
+              "styles": {}
+            }
+          ],
+          "children": []
+        }
+      ],
+      "plainText": "It keeps everything in memory.",
+      "createdAt": "2026-01-05T08:00:00.000Z",
+      "updatedAt": "2026-01-05T08:00:00.000Z"
+    }
+  ],
+  "drawings": [
+    {
+      "id": "drw_000000000009",
+      "content": {
+        "format": "excalidraw",
+        "formatVersion": 2,
+        "scene": {
+          "elements": [
+            {
+              "id": "box",
+              "type": "rectangle",
+              "x": 0,
+              "y": 0,
+              "width": 80,
+              "height": 40
+            }
+          ],
+          "appState": {}
+        },
+        "files": {},
+        "plainText": "Leader"
+      },
+      "preview": null,
+      "conflicts": [],
+      "createdAt": "2026-01-03T08:00:00.000Z",
+      "updatedAt": "2026-01-03T08:00:00.000Z"
+    }
+  ],
+  "attachments": [
+    {
+      "id": "att_000000000007",
+      "name": "diagram.png",
+      "mimeType": "image/png",
+      "size": 80,
+      "createdAt": "2026-01-03T08:00:00.000Z",
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mNk+M/wn4GBgYGJAQoYGRkBAB4AAwEAW1cAAAAASUVORK5CYII="
+    },
+    {
+      "id": "att_000000000008",
+      "name": "redis.conf",
+      "mimeType": "text/plain",
+      "size": 16,
+      "createdAt": "2026-01-03T08:00:00.000Z",
+      "data": "bWF4bWVtb3J5IDEwMG1iCg=="
+    }
+  ]
+}

@@ -7,7 +7,7 @@ import {
 import { receiveDocument } from './documents';
 import { receiveDrawing } from './drawings';
 import type { TableName } from './gateway/types';
-import { journal, persistence } from './persistence';
+import { getGateway, journal, persistence } from './persistence';
 import { currentSnapshot } from './snapshot';
 import { isOnlyTab } from './tab-sync';
 import { clearHistory } from './transactions';
@@ -40,6 +40,7 @@ export async function findUnusedContent(now: number = Date.now()): Promise<Unuse
   const shown = new Set(used.flatMap(({ blocks }) => referencedDrawingIds(blocks)));
   const isUnused = (drawing: (typeof drawings)[number]) => !shown.has(drawing.id) && isOld(drawing);
   const referenced = new Set([
+    ...(await getGateway().getKeptFileIds()),
     ...used.flatMap(({ blocks }) => referencedAttachmentIds(blocks)),
     ...drawings.filter((drawing) => !isUnused(drawing)).flatMap(drawingAttachmentIds),
   ]);

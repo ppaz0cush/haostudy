@@ -54,6 +54,8 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
   free. Fields that were changed again since then are left alone.
 - **A failed save never loses work.** Changes stay in memory and are retried. A journal in localStorage brings
   them back after a restart.
+- **Nothing that concerns all data is final.** What is replaced, and what an update is about to change, is put aside in the
+  same step and can be brought back. Data of a newer version is not opened ([decision](decisions/0009-backups-and-updates.md)).
 - **Several tabs can work at the same time.** Every change knows the version it was made from. The gateway compares it
   with the stored one in the write transaction and combines both. Afterwards the tab tells the others.
 

@@ -1,10 +1,5 @@
 import { create } from 'zustand';
-import {
-  ensureFallbackRelationshipType,
-  summarizeReviews,
-  type Id,
-  type IsoDateTime,
-} from '@/domain';
+import { ensureFallbackRelationshipType, summarizeReviews, type Id } from '@/domain';
 import {
   applyEntityChanges,
   createRecordingTx,
@@ -14,6 +9,7 @@ import {
 import {
   isContentTable,
   type DataGateway,
+  type KeptWorkspace,
   type StorageChange,
   type UnsavedChange,
   type WorkspaceCollections,
@@ -38,8 +34,8 @@ interface StartOptions {
 }
 
 let workspaceId = '';
-/** When the previous workspace was replaced; null when there is nothing to go back to. */
-export const useReplacedAt = create<{ at: IsoDateTime | null }>()(() => ({ at: null }));
+/** Earlier states of the data, latest first. */
+export const useKeptWorkspaces = create<{ kept: readonly KeptWorkspace[] }>()(() => ({ kept: [] }));
 
 /** Loads everything the app needs before its first screen. */
 export async function startWorkspace({
@@ -56,7 +52,7 @@ export async function startWorkspace({
   if (!stored) throw new Error('The workspace could not be created');
   workspaceId = stored.id;
   journal.open(workspaceId);
-  useReplacedAt.setState({ at: stored.replacedAt });
+  useKeptWorkspaces.setState({ kept: stored.kept });
   showWorkspace(stored.collections);
   await recoverUnsavedChanges();
   const onReplaced = () => void leaveReplacedWorkspace();
@@ -91,7 +87,7 @@ async function recoverUnsavedChanges(): Promise<void> {
     try {
       const { workspaceId: id, changes } = outdated;
       // Otherwise it stays, in case that data is brought back.
-      if (await getGateway().amendPrevious(id, changes)) journal.forget([outdated]);
+      if (await getGateway().amendKept(id, changes)) journal.forget([outdated]);
     } catch {
       // Not worth refusing to start; the next start tries again.
     }
@@ -166,9 +162,14 @@ function secureChangesWhenLeaving(): void {
 export const replaceWorkspace = (snapshot: WorkspaceSnapshot): Promise<void> =>
   exchangeWorkspace(() => getGateway().replaceAll(snapshot));
 
-/** Goes back to the data from before the last replacement; the current data takes its place. */
-export const bringBackPreviousWorkspace = (): Promise<void> =>
-  exchangeWorkspace(() => getGateway().restorePrevious());
+/** Goes back to an earlier state of the data; the current one is kept in its place. */
+export const bringBackWorkspace = (keptId: string): Promise<void> =>
+  exchangeWorkspace(() => getGateway().bringBack(keptId));
+
+export async function deleteKeptWorkspace(keptId: string): Promise<void> {
+  await getGateway().deleteKept(keptId);
+  useKeptWorkspaces.setState(({ kept }) => ({ kept: kept.filter(({ id }) => id !== keptId) }));
+}
 
 async function exchangeWorkspace(exchange: () => Promise<string>): Promise<void> {
   await persistence.pause();
@@ -189,7 +190,7 @@ async function exchangeWorkspace(exchange: () => Promise<string>): Promise<void>
 async function leaveReplacedWorkspace(): Promise<void> {
   await persistence.pause();
   try {
-    if (await getGateway().amendPrevious(workspaceId, persistence.pending())) {
+    if (await getGateway().amendKept(workspaceId, persistence.pending())) {
       persistence.discard();
     }
   } catch {

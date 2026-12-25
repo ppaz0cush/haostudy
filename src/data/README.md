@@ -12,8 +12,12 @@ from `index.ts` only.
 | `persistence/queue.ts`, `persistence/journal.ts` | Coalesced atomic writes, retries, and the recovery copy in localStorage    |
 | `gateway/types.ts`                               | `DataGateway`, the only contract with the storage                          |
 | `gateway/indexeddb.ts`, `gateway/simulated.ts`   | The browser's database, and a wrapper that delays or breaks it for testing |
+| `gateway/database.ts`                            | Opening it: upgrades it, copies it before that, and refuses newer data     |
+| `gateway/kept-workspaces.ts`                     | Earlier data that can be brought back                                      |
 | `merge.ts`, `tab-sync.ts`                        | Combining concurrent changes, and showing what other tabs saved            |
-| `workspace.ts`, `backup.ts`                      | Start, recovery, replacing all data; backup files                          |
+| `workspace.ts`                                   | Start, recovery, replacing all data                                        |
+| `backup.ts`, `zip.ts`                            | Backup files, which are ZIP archives                                       |
+| `rescue.ts`                                      | Downloads everything when the app cannot start                             |
 | `schemas.ts`, `migrations.ts`                    | Validation of imported data; upgrades of stored data and old backups       |
 | `cleanup.ts`                                     | Deletes documents, drawings and files that nothing refers to, on request   |
 
@@ -36,17 +40,27 @@ from `index.ts` only.
 - Never write a record without its `base`, and never compare versions outside of the transaction. That is how
   changes of another tab get lost.
 - A workspace has an id. After it was replaced, tabs that still show the old one cannot write any more; what they
-  had not saved is added to the previous workspace, which can be brought back. Messages between tabs carry the id, too.
+  had not saved is added to the data that was put aside. Messages between tabs carry the id, too. Two states of a workspace must
+  never share an id.
+- What was put aside is never changed. Late changes are stored beside it and applied when it is brought back.
+- A copy from before an update is made without files, which never change. They are looked up when it is brought back, and
+  `cleanup.ts` leaves them alone (`getKeptFileIds`).
 - The journal is only forgotten once its changes are stored. What fits to no workspace stays in it.
 - `updatedAt` is what the user sees and may have been set by hand. When something was really changed is the later of
   `updatedAt` and `datesSetAt`.
-- Recognize a stored version by its `fingerprint`, not by `updatedAt`: a merged record can carry the same time.
+- Recognize a stored version by its `fingerprint`, not by `updatedAt`: a merged record can carry the same time. Times only decide
+  between two real changes, because clocks are set back now and then.
 - Queue a drawing and its new files in one call, so that none is stored without the other. Only one tab changes a drawing at
   a time (`reserveDrawing`).
 - Deleting a concept keeps its document, so that undo stays simple. `cleanup.ts` removes it later, and only when no other
   tab is open (`TAB_LOCK`), because that tab could still undo the deletion.
 - Changing a stored type needs a migration. Follow `.agents/skills/change-data-model`.
 
-Tests: `drawings.test.ts`, `tabs.test.ts` (several tabs, closing, replacing), `workspace.test.ts` (restart, backup, upgrade),
-`transactions.test.ts` (undo), `persistence/queue.test.ts` (retry, coalescing), `merge.test.ts`.
-`testing-tabs.ts` opens several tabs in one test. A change here needs a test that fails without it.
+Tests: `drawings.test.ts`, `tabs.test.ts` (several tabs, closing, replacing), `workspace.test.ts` (restart, backup),
+`kept-workspaces.test.ts` (bringing back, upgrades), `earlier-versions.test.ts` (data of every version so far), `rescue.test.ts`,
+`zip.test.ts`, `transactions.test.ts` (undo), `persistence/queue.test.ts` (retry, coalescing), `merge.test.ts`.
+`testing-tabs.ts` opens several tabs in one test. A change here needs a test that fails without it. Messages between tabs take as
+long as the computer needs, so wait for their effect and never for a fixed time.
+
+Why it is like this: [decision 0001](../../docs/decisions/0001-local-first-data-layer.md) and
+[0009](../../docs/decisions/0009-backups-and-updates.md).

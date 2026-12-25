@@ -50,13 +50,26 @@ export interface WorkspaceSnapshot {
   attachments: Attachment[];
 }
 
+/** A complete workspace that was put aside, so that it can be brought back or downloaded. */
+export interface KeptWorkspace {
+  id: string;
+  /** Which workspace it was. Null for data from before workspaces had an id. */
+  workspaceId: string | null;
+  /** All data was replaced, or a new version of the app was about to change how it is stored. */
+  reason: 'replaced' | 'upgraded';
+  at: IsoDateTime;
+  /** It stays as it was. Bringing it back upgrades it. */
+  schemaVersion: number;
+  counts: { concepts: number; questions: number; boards: number };
+}
+
 export interface StoredWorkspace {
   /** Different after all data was replaced. */
   id: string;
   /** Grows with every saved batch. */
   revision: number;
-  /** When the previous workspace was replaced; null when there is nothing to go back to. */
-  replacedAt: IsoDateTime | null;
+  /** Earlier states of the data, latest first. */
+  kept: KeptWorkspace[];
   collections: WorkspaceCollections;
 }
 
@@ -68,9 +81,24 @@ export interface SavedBatch {
 
 /** Another tab replaced all data. Changes to the old data must not get into the new one. */
 export class WorkspaceReplacedError extends Error {
+  // The build shortens the names of classes, and the browser would report an error called "b7".
+  override name = 'WorkspaceReplacedError';
   constructor() {
     super('The workspace was replaced in another tab');
   }
+}
+
+/** A newer version wrote the data. This one would damage it without anybody noticing. */
+export class NewerDataError extends Error {
+  override name = 'NewerDataError';
+  constructor() {
+    super('The data was last used with a newer version of HaoStudy');
+  }
+}
+
+/** The data could not be brought into the form that this version needs, and stayed as it was. */
+export class UpgradeError extends Error {
+  override name = 'UpgradeError';
 }
 
 /**
@@ -78,7 +106,10 @@ export class WorkspaceReplacedError extends Error {
  * endpoints; nothing above this interface has to change.
  */
 export interface DataGateway {
-  /** All metadata, or null when nothing was ever stored. */
+  /**
+   * All metadata, or null when nothing was ever stored. Fails with `NewerDataError` or `UpgradeError`
+   * when this version of the app does not fit to the data.
+   */
   loadWorkspace(): Promise<StoredWorkspace | null>;
   /** Stores the very first workspace, unless another tab was faster. */
   initialize(snapshot: WorkspaceSnapshot): Promise<void>;
@@ -93,16 +124,18 @@ export interface DataGateway {
   getAll<K extends ContentTable | 'attachments'>(table: K): Promise<StoredRecords[K][]>;
   /** The complete workspace including documents and files, for backups. */
   exportAll(): Promise<WorkspaceSnapshot>;
-  /**
-   * Replaces everything and returns the id of the new workspace. What was stored becomes the
-   * previous workspace, in one step.
-   */
+  /** Replaces everything and returns the id of the new workspace. The old one is kept, in one step. */
   replaceAll(snapshot: WorkspaceSnapshot): Promise<string>;
-  /** Exchanges the current and the previous workspace, in one step. Both keep their id. */
-  restorePrevious(): Promise<string>;
+  /** Exchanges the current workspace with a kept one, in one step. Returns the id it has now. */
+  bringBack(keptId: string): Promise<string>;
   /**
-   * Adds late changes to the previous workspace. Returns false, and stores nothing, when that is
-   * not the workspace they were made in.
+   * Stores late changes with the kept workspace they were made in, for when it is brought back.
+   * Returns false, and stores nothing, when that workspace is not kept.
    */
-  amendPrevious(workspaceId: string, changes: readonly UnsavedChange[]): Promise<boolean>;
+  amendKept(workspaceId: string, changes: readonly UnsavedChange[]): Promise<boolean>;
+  /** A kept workspace with all its files, for a backup. */
+  readKept(keptId: string): Promise<{ snapshot: WorkspaceSnapshot; schemaVersion: number }>;
+  deleteKept(keptId: string): Promise<void>;
+  /** The files that kept workspaces refer to without having a copy of their own. */
+  getKeptFileIds(): Promise<ReadonlySet<Id>>;
 }

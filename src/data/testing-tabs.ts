@@ -6,9 +6,26 @@ import type { DataGateway } from './gateway/types';
 let database = 0;
 export const nextDatabase = (): string => `test-${++database}`;
 
+const { BroadcastChannel: Channel } = globalThis;
+let browser = 0;
+const openTabs: { persistence: { pause: () => Promise<void> } }[] = [];
+
 /** Call before each test. Tabs share localStorage and databases, as they do in a browser. */
 export function resetBrowser(): void {
+  // Nothing ends the tabs of the test before. Those that cannot save would try again during this one
+  // and leave their recovery copies here, and their last messages may still be on the way.
+  for (const { persistence } of openTabs.splice(0)) void persistence.pause();
+  const profile = ++browser;
+  vi.restoreAllMocks();
   localStorage.clear();
+  vi.stubGlobal(
+    'BroadcastChannel',
+    class extends Channel {
+      constructor(name: string) {
+        super(`${name}-${profile}`);
+      }
+    },
+  );
   vi.stubGlobal('document', { addEventListener: () => {}, visibilityState: 'visible' });
   vi.stubGlobal('window', {
     addEventListener: () => {},
@@ -37,6 +54,7 @@ export async function openTab() {
     import('./tab-sync'),
     import('./gateway/indexeddb'),
   ]);
+  openTabs.push(data);
   return { ...data, ...testing, ...snapshot, ...sync, createIndexedDbGateway };
 }
 
@@ -54,5 +72,7 @@ export async function openApp(name: string, { fail = false } = {}) {
     },
   };
   await tab.startWorkspace({ gateway, createInitialWorkspace: async () => tab.emptySnapshot() });
-  return { ...tab, gateway: stored, control };
+  const bringBackLatest = () =>
+    tab.bringBackWorkspace(tab.useKeptWorkspaces.getState().kept[0]!.id);
+  return { ...tab, gateway: stored, control, bringBackLatest };
 }

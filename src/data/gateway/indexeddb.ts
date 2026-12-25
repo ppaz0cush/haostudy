@@ -1,16 +1,16 @@
-import { Dexie } from 'dexie';
-import { COLLECTION_NAMES, nowIso, type IsoDateTime } from '@/domain';
+import { COLLECTION_NAMES, type IsoDateTime } from '@/domain';
 import { resolveChange } from '../merge';
+import { currentSchemaVersion, MIGRATIONS } from '../migrations';
+import { openDatabase, TABLES, type DatabaseOptions } from './database';
 import {
-  currentSchemaVersion,
-  INITIAL_SCHEMA_VERSION,
-  INITIAL_TABLES,
-  migrateSnapshot,
-  MIGRATIONS,
-  type Migration,
-} from '../migrations';
+  addLateChanges,
+  keepWorkspace,
+  listKept,
+  listKeptFileIds,
+  readKeptWorkspace,
+  removeKept,
+} from './kept-workspaces';
 import {
-  CONTENT_TABLES,
   WorkspaceReplacedError,
   type DataGateway,
   type StorageChange,
@@ -21,61 +21,22 @@ import {
   type WorkspaceSnapshot,
 } from './types';
 
-const TABLES: readonly TableName[] = [...COLLECTION_NAMES, ...CONTENT_TABLES, 'attachments'];
-
 type Row = StoredRecords[TableName];
 
 /** Single records about the workspace as a whole, by key. */
 interface Meta {
-  workspace: { id: string; replacedAt: IsoDateTime | null };
+  workspace: { id: string; replacedAt?: IsoDateTime | null };
   revision: { value: number };
-  previous: { id: string; schemaVersion: number; snapshot: WorkspaceSnapshot };
   /** Written by the first version, whose workspaces had no id. */
   initialized: object;
+  /** The only workspace that earlier versions kept. */
+  previous: { id: string; schemaVersion: number; snapshot: WorkspaceSnapshot };
 }
 
-function openDatabase(name: string, migrations: readonly Migration[]): Dexie {
-  const db = new Dexie(name);
-  // Metadata is filtered in memory, so records only need their primary key.
-  db.version(INITIAL_SCHEMA_VERSION).stores({
-    ...Object.fromEntries(INITIAL_TABLES.map((table) => [table, 'id'])),
-    meta: 'key',
-  });
-  for (const { version, newTables = [], tables } of migrations) {
-    const schema = Object.fromEntries(newTables.map((table) => [table, 'id']));
-    db.version(version)
-      .stores(schema)
-      .upgrade(async (transaction) => {
-        for (const [table, upgrade] of Object.entries(tables)) {
-          await transaction
-            .table(table)
-            .toCollection()
-            .modify((record: unknown, ref: { value: unknown }) => {
-              ref.value = upgrade(record);
-            });
-        }
-      });
-  }
-  return db;
-}
-
-interface IndexedDbOptions {
-  name?: string;
-  migrations?: readonly Migration[];
-  /** Called when a newer version of the app needs this tab to let go of the database. */
-  onOutdated?: () => void;
-}
-
-export function createIndexedDbGateway({
-  name = 'haostudy',
-  migrations = MIGRATIONS,
-  onOutdated,
-}: IndexedDbOptions = {}): DataGateway {
-  const db = openDatabase(name, migrations);
-  db.on('versionchange', () => {
-    db.close();
-    onOutdated?.();
-  });
+export function createIndexedDbGateway(options: DatabaseOptions = {}): DataGateway {
+  const { migrations = MIGRATIONS } = options;
+  const schemaVersion = currentSchemaVersion(migrations);
+  const db = openDatabase({ ...options, migrations });
   /**
    * The workspace this tab has loaded; writes to any other one are refused. Replacing it does not
    * change this, because what this tab has in memory still belongs to the old one.
@@ -105,44 +66,59 @@ export function createIndexedDbGateway({
       drawings: await table('drawings').toArray(),
       attachments: await table('attachments').toArray(),
     }) as WorkspaceSnapshot;
-  const writeSnapshot = async (
-    id: string,
-    snapshot: WorkspaceSnapshot,
-    replacedAt: IsoDateTime | null,
-  ) => {
+  const writeSnapshot = async (id: string, snapshot: WorkspaceSnapshot) => {
     const rows = { ...snapshot.collections, ...snapshot } as unknown as Record<TableName, Row[]>;
     for (const tableName of TABLES) {
       await table(tableName).clear();
       await table(tableName).bulkPut(rows[tableName]);
     }
-    await writeMeta('workspace', { id, replacedAt });
+    await writeMeta('workspace', { id });
   };
-  const keepAsPrevious = async (id: string) =>
-    writeMeta('previous', {
-      id,
-      schemaVersion: currentSchemaVersion(migrations),
-      snapshot: await readSnapshot(),
+  const keepCurrent = async (workspaceId: string) =>
+    keepWorkspace(db, { workspaceId, reason: 'replaced', schemaVersion }, await readSnapshot());
+
+  /** Whenever there is one, because an older version of the app may be used in between. */
+  const adoptPreviousWorkspace = async () => {
+    if ((await db.table('meta').where('key').equals('previous').count()) === 0) return;
+    await db.transaction('rw', ['meta'], async () => {
+      const previous = await readMeta('previous');
+      if (!previous) return;
+      const { id: workspaceId, snapshot, schemaVersion: version } = previous;
+      const at = (await readMeta('workspace'))?.replacedAt ?? undefined;
+      await keepWorkspace(
+        db,
+        { workspaceId, reason: 'replaced', schemaVersion: version, ...(at ? { at } : {}) },
+        snapshot,
+      );
+      await db.table('meta').delete('previous');
     });
+  };
 
   return {
-    loadWorkspace: () =>
-      db.transaction('r', everything, async () => {
+    loadWorkspace: async () => {
+      // Opening it here reports the real reason when it fails; other calls would hide it.
+      await db.open();
+      // Not worth refusing to start. The next start tries again.
+      await adoptPreviousWorkspace().catch(console.warn);
+      return db.transaction('r', everything, async () => {
         const workspace = await readMeta('workspace');
         if (!workspace) return null;
         openedId = workspace.id;
         return {
-          ...workspace,
+          id: workspace.id,
           revision: (await readMeta('revision'))?.value ?? 0,
+          kept: await listKept(db),
           collections: await readCollections(),
         };
-      }),
+      });
+    },
 
     initialize: (snapshot) =>
       db.transaction('rw', everything, async () => {
         if (await readMeta('workspace')) return;
         const id = crypto.randomUUID();
-        if (await readMeta('initialized')) await writeMeta('workspace', { id, replacedAt: null });
-        else await writeSnapshot(id, snapshot, null);
+        if (await readMeta('initialized')) await writeMeta('workspace', { id });
+        else await writeSnapshot(id, snapshot);
       }),
 
     applyChanges: (changes) =>
@@ -181,54 +157,44 @@ export function createIndexedDbGateway({
     replaceAll: (snapshot) =>
       db.transaction('rw', everything, async () => {
         const workspace = await readMeta('workspace');
-        if (workspace) await keepAsPrevious(workspace.id);
+        if (workspace) await keepCurrent(workspace.id);
         const id = crypto.randomUUID();
-        await writeSnapshot(id, snapshot, workspace ? nowIso() : null);
+        await writeSnapshot(id, snapshot);
         return id;
       }),
 
-    restorePrevious: () =>
+    bringBack: (keptId) =>
       db.transaction('rw', everything, async () => {
         const workspace = await readMeta('workspace');
-        const previous = await readMeta('previous');
-        if (!workspace || !previous) throw new Error('There is no previous data');
-        await keepAsPrevious(workspace.id);
-        await writeSnapshot(
-          previous.id,
-          migrateSnapshot(previous.snapshot, previous.schemaVersion, migrations),
-          nowIso(),
-        );
-        return previous.id;
+        if (!workspace) throw new Error('There is no data to exchange it with');
+        const { info, snapshot } = await readKeptWorkspace(db, keptId, migrations, true);
+        await keepCurrent(workspace.id);
+        // An original of an older version stays, because upgrading it may turn out to be wrong.
+        const isExchanged = info.reason === 'replaced' && info.schemaVersion === schemaVersion;
+        if (isExchanged) await removeKept(db, keptId);
+        // Open tabs and late changes recognize their data by the id. Two states of one workspace
+        // must therefore not share it.
+        const others = await listKept(db);
+        const isUsed = others.some(({ workspaceId }) => workspaceId === info.workspaceId);
+        const id = info.workspaceId && !isUsed ? info.workspaceId : crypto.randomUUID();
+        await writeSnapshot(id, snapshot);
+        return id;
       }),
 
-    amendPrevious: (workspaceId, changes) =>
-      db.transaction('rw', ['meta'], async () => {
-        const previous = await readMeta('previous');
-        if (previous?.id !== workspaceId) return false;
-        const { collections, ...content } = migrateSnapshot(
-          previous.snapshot,
-          previous.schemaVersion,
-          migrations,
-        );
-        const rows = { ...collections, ...content } as unknown as Record<TableName, Row[]>;
-        for (const [tableName, group] of groupByTable(changes)) {
-          const records = new Map(rows[tableName].map((row) => [row.id, row]));
-          for (const change of group) {
-            const value = resolveChange(change, records.get(change.id));
-            if (value) records.set(change.id, value);
-            else records.delete(change.id);
-          }
-          rows[tableName] = [...records.values()];
-        }
-        const { documents, drawings, attachments, ...others } = rows;
-        const snapshot = { collections: others, documents, drawings, attachments };
-        await writeMeta('previous', {
-          ...previous,
-          schemaVersion: currentSchemaVersion(migrations),
-          snapshot: snapshot as unknown as WorkspaceSnapshot,
-        });
-        return true;
-      }),
+    amendKept: (workspaceId, changes) =>
+      db.transaction('rw', ['meta'], () => addLateChanges(db, workspaceId, changes, schemaVersion)),
+
+    readKept: async (keptId) => {
+      const { snapshot, schemaVersion: version } = await db.transaction(
+        'r',
+        ['meta', 'attachments'],
+        () => readKeptWorkspace(db, keptId, migrations, false),
+      );
+      return { snapshot, schemaVersion: version };
+    },
+
+    deleteKept: (keptId) => db.transaction('rw', ['meta'], () => removeKept(db, keptId)),
+    getKeptFileIds: () => db.transaction('r', ['meta'], () => listKeptFileIds(db)),
   };
 }
 

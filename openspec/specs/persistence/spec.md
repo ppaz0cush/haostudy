@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Knowledge collected over years must never be lost. This capability covers saving, recovery, several tabs, backups and replacing the workspace.
+Knowledge collected over years must never be lost. This capability covers saving, recovery, several tabs, backups, replacing the workspace, and updates of the app.
 
 ## Requirements
 
@@ -14,6 +14,11 @@ The app SHALL save every change without an explicit action and SHALL show whethe
 
 - **WHEN** the page is closed immediately after the last keystroke
 - **THEN** that keystroke is present on the next start
+
+#### Scenario: The clock was set back
+
+- **WHEN** something is changed or deleted after the clock of the computer was set back
+- **THEN** that counts, although what is stored seems to be newer
 
 ### Requirement: Recovery from failed saves
 
@@ -63,28 +68,95 @@ The app SHALL delete unused documents, drawings and files only on request, and o
 - **WHEN** the user asks to clean up while another tab is open
 - **THEN** nothing is deleted and the app asks to close the other tabs
 
+#### Scenario: Files of earlier data
+
+- **WHEN** only data that was put aside before an update still needs a file
+- **THEN** the file is not deleted
+
 ### Requirement: Backup and restore
 
-The app SHALL export the complete workspace into one file and restore files from this and earlier versions after validating them.
+The app SHALL export the complete workspace into one file that can also be opened without the app, and restore files from this and earlier versions after validating them. It SHALL try to restore every backup before handing it over.
+
+#### Scenario: Many images
+
+- **WHEN** the workspace contains more than half a gigabyte of images
+- **THEN** the backup is created, and every image is a file of its own in it
+
+#### Scenario: A backup that is of no use
+
+- **WHEN** a backup cannot be created, or could not be restored
+- **THEN** the user is told why, and can still download what there is
+
+#### Scenario: An image that cannot be read
+
+- **WHEN** the browser cannot read a stored image any more
+- **THEN** the backup contains everything else, and the user is told what is missing
 
 #### Scenario: Wrong file
 
 - **WHEN** the chosen file is not a valid backup
 - **THEN** nothing is changed and the reason is stated
 
+### Requirement: Reminder of backups
+
+The app SHALL mention in the sidebar when changes that are older than a week are in no backup, and SHALL show whether the browser protects the data from automatic deletion.
+
+#### Scenario: A week without a backup
+
+- **WHEN** a week has passed since the first change after the last backup, and the user changes something
+- **THEN** the sidebar shows when the last backup was made, until there is a new one
+
 ### Requirement: Replacing all data is reversible
 
-The app SHALL ask before replacing the workspace with a backup, the demo content or an empty one, and SHALL keep the previous data.
+The app SHALL ask before replacing the workspace with a backup, the demo content or an empty one, and SHALL keep the earlier data until the user deletes it.
 
 #### Scenario: Bring back
 
 - **WHEN** the workspace was replaced
-- **THEN** the previous data can be brought back in Settings, including changes that were not saved yet
+- **THEN** the earlier data can be brought back in Settings, including changes that were not saved yet
+
+#### Scenario: Replaced several times
+
+- **WHEN** the user restores a wrong file, and then the right one
+- **THEN** both earlier states can be brought back, downloaded as a backup, or deleted
 
 #### Scenario: Another tab is open
 
 - **WHEN** the workspace is replaced while another tab still shows the old data
 - **THEN** that tab restarts with the new data, and nothing from the old data gets into the new one
+
+### Requirement: Updates are reversible
+
+The app SHALL copy all data before an update changes how it is stored, and SHALL not open data that a newer version has changed.
+
+#### Scenario: After an update
+
+- **WHEN** a new version has changed how the data is stored
+- **THEN** the data from before can be brought back or downloaded in Settings
+
+#### Scenario: The update fails
+
+- **WHEN** the data cannot be brought into its new form
+- **THEN** nothing is changed, and the user is told why and can download everything
+
+#### Scenario: Going back to an older version
+
+- **WHEN** the data was last used with a newer version
+- **THEN** it is not opened, and the user is told to start the newer version and can download everything
+
+#### Scenario: Another tab keeps the data
+
+- **WHEN** an update has to wait for another tab
+- **THEN** the user is asked to close the other tabs, and the app goes on by itself afterwards
+
+### Requirement: Data is within reach when something is broken
+
+The app SHALL offer to download all data, including unsaved changes, whenever it cannot start or a page fails.
+
+#### Scenario: A page fails
+
+- **WHEN** a page cannot be shown because of an error
+- **THEN** the message offers to reload and to download everything
 
 ### Requirement: Demo content
 

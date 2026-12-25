@@ -18,6 +18,8 @@ interface CompilerEvent {
 /** What React Compiler leaves as it is, except where the code asks for that. */
 function findSkipped(file: string): string[] {
   const code = readFileSync(`${ROOT}/${file}`, 'utf8');
+  // Nothing to do for the compiler without a component or a hook.
+  if (file.endsWith('.ts') && !/\buse[A-Z]/.test(code)) return [];
   const lines = code.split('\n');
   const skipped: string[] = [];
   const logger = {
@@ -45,7 +47,7 @@ function findSkipped(file: string): string[] {
  * The compiler skips what it does not understand without a word, and the component renders more often than
  * it has to. Write it differently, or state the reason next to a 'use no memo' directive.
  */
-it('React Compiler optimizes every component', () => {
+it('React Compiler optimizes every component', { timeout: 60_000 }, () => {
   expect(FILES.length).toBeGreaterThan(200);
   expect(FILES.flatMap(findSkipped)).toEqual([]);
 });

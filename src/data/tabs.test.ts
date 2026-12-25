@@ -25,9 +25,23 @@ const remove = (app: App, { id }: Concept) =>
 const shown = (app: App, { id }: Concept) => app.useEntities.getState().concepts.get(id);
 const stored = async (app: App, { id }: Concept) =>
   (await app.gateway.loadWorkspace())?.collections.concepts.find((concept) => concept.id === id);
-const messagesArrive = () => new Promise((resolve) => setTimeout(resolve, 30));
 const journals = () => Object.entries(localStorage as unknown as Record<string, string>);
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+/** Messages take as long as the computer needs, so tests wait for what they lead to. */
+const eventually = (check: () => void) => vi.waitFor(check, { timeout: 4000, interval: 5 });
+const everythingIsPutAside = (app: App) =>
+  eventually(() => expect(app.persistence.pending()).toEqual([]));
+/** For a message that must have no effect. */
+const nextMessage = () =>
+  new Promise<void>((resolve) => {
+    const witness = new BroadcastChannel('haostudy');
+    witness.onmessage = () => {
+      witness.close();
+      // The other tabs were told in the same moment.
+      setTimeout(resolve, 5);
+    };
+  });
 
 /** Two tabs that show the same concept, and the name of their database. */
 async function openTwoTabs() {
@@ -45,11 +59,12 @@ describe('two tabs', () => {
     edit(a, redis, { title: 'Redis 8' });
     edit(b, redis, { description: 'In-memory' });
     await Promise.all([a.persistence.flush(), b.persistence.flush()]);
-    await messagesArrive();
     const both = { title: 'Redis 8', description: 'In-memory' };
     expect(await stored(a, redis)).toMatchObject(both);
-    expect(shown(a, redis)).toMatchObject(both);
-    expect(shown(b, redis)).toMatchObject(both);
+    await eventually(() => {
+      expect(shown(a, redis)).toMatchObject(both);
+      expect(shown(b, redis)).toMatchObject(both);
+    });
   });
 
   it('do not bring back what the other one deleted', async () => {
@@ -59,8 +74,7 @@ describe('two tabs', () => {
     await a.persistence.flush();
     remove(b, redis);
     await b.persistence.flush();
-    await messagesArrive();
-    expect(shown(a, redis)).toBeUndefined();
+    await eventually(() => expect(shown(a, redis)).toBeUndefined());
     a.control.fail = false;
     await a.persistence.flush();
     expect(await stored(a, redis)).toBeUndefined();
@@ -75,8 +89,7 @@ describe('two tabs', () => {
     await tick();
     edit(b, redis, { title: 'Redis 8' });
     await b.persistence.flush();
-    await messagesArrive();
-    expect(shown(a, redis)?.title).toBe('Redis 8');
+    await eventually(() => expect(shown(a, redis)?.title).toBe('Redis 8'));
     a.control.fail = false;
     await a.persistence.flush();
     expect((await stored(a, redis))?.title).toBe('Redis 8');
@@ -86,7 +99,7 @@ describe('two tabs', () => {
     const { a, b, redis } = await openTwoTabs();
     edit(a, redis, { title: 'Newest' });
     await a.persistence.flush();
-    await messagesArrive();
+    await eventually(() => expect(shown(b, redis)?.title).toBe('Newest'));
     b.applyRemoteChanges({
       revision: 1,
       changes: [{ table: 'concepts', id: redis.id, value: { ...redis, title: 'Late message' } }],
@@ -106,12 +119,10 @@ describe('two tabs', () => {
     await a.persistence.flush();
     b.saveDocument('doc_1', markdownToBlocks('One\n\nTwo from B'));
     await b.persistence.flush();
-    await messagesArrive();
-    expect(text(a)).toEqual(['One from A', 'Two from B']);
+    await eventually(() => expect(text(a)).toEqual(['One from A', 'Two from B']));
     a.control.fail = false;
     await a.persistence.flush();
-    await messagesArrive();
-    expect(text(b)).toEqual(['One from A', 'Two from B']);
+    await eventually(() => expect(text(b)).toEqual(['One from A', 'Two from B']));
   });
 
   it('share one document when both start writing about a concept', async () => {
@@ -136,11 +147,11 @@ describe('replacing all data while another tab is open', () => {
     edit(b, redis, { description: 'Not saved yet' });
     await b.persistence.flush();
     await a.replaceWorkspace(a.emptySnapshot());
-    await messagesArrive();
+    await everythingIsPutAside(b);
 
     const next = await openApp(name);
     expect(next.useEntities.getState().concepts.size).toBe(0);
-    await next.bringBackPreviousWorkspace();
+    await next.bringBackLatest();
     expect((await stored(next, redis))?.description).toBe('Not saved yet');
   });
 
@@ -150,11 +161,11 @@ describe('replacing all data while another tab is open', () => {
     // The database changes hands without a message, as when messages are delayed.
     await a.gateway.replaceAll(a.emptySnapshot());
     expect(await b.persistence.flush()).toBe(false);
-    await vi.waitFor(() => expect(b.persistence.pending()).toEqual([]));
+    await everythingIsPutAside(b);
 
     const next = await openApp(name);
     expect(next.useEntities.getState().concepts.size).toBe(0);
-    await next.bringBackPreviousWorkspace();
+    await next.bringBackLatest();
     expect((await stored(next, redis))?.description).toBe('Too late');
   });
 
@@ -168,7 +179,7 @@ describe('replacing all data while another tab is open', () => {
 
     const next = await openApp(name);
     expect(next.useEntities.getState().concepts.size).toBe(0);
-    await next.bringBackPreviousWorkspace();
+    await next.bringBackLatest();
     const titles = (await next.gateway.loadWorkspace())?.collections.concepts.map((c) => c.title);
     expect(titles?.toSorted()).toEqual(['From a closed tab', 'Redis']);
   });
@@ -183,20 +194,36 @@ describe('changes that no longer fit to the data in the database', () => {
     const backup = a.emptySnapshot({ concepts: [redis] });
     await a.gateway.replaceAll(backup);
     const c = await openApp(name);
+    const delivered = nextMessage();
     edit(c, redis, { title: 'Later title' });
     await c.persistence.flush();
-    await messagesArrive();
+    await delivered;
     expect(b.persistence.pending()).toMatchObject([{ value: { title: 'Draft' } }]);
     expect(shown(b, redis)?.title).toBe('Draft');
   });
 
-  it('stay in the journal when their data is neither the current nor the previous one', async () => {
+  it('are added to their data even when it was replaced twice since', async () => {
     const { name, a, b } = await openTwoTabs();
     b.control.fail = true;
     b.addConcept('From long ago');
     await b.persistence.flush();
     await a.gateway.replaceAll(a.emptySnapshot());
     await a.gateway.replaceAll(a.emptySnapshot());
+    const next = await openApp(name);
+    expect(JSON.stringify(journals())).not.toContain('From long ago');
+    await next.bringBackWorkspace(next.useKeptWorkspaces.getState().kept[1]!.id);
+    const titles = (await next.gateway.loadWorkspace())?.collections.concepts.map((c) => c.title);
+    expect(titles?.toSorted()).toEqual(['From long ago', 'Redis']);
+  });
+
+  it('stay in the journal when their data is not kept any more', async () => {
+    const { name, a, b } = await openTwoTabs();
+    b.control.fail = true;
+    b.addConcept('From long ago');
+    await b.persistence.flush();
+    await a.gateway.replaceAll(a.emptySnapshot());
+    const [kept] = (await a.gateway.loadWorkspace())!.kept;
+    await a.gateway.deleteKept(kept!.id);
     await openApp(name);
     expect(JSON.stringify(journals())).toContain('From long ago');
   });
@@ -207,7 +234,8 @@ describe('changes that no longer fit to the data in the database', () => {
     edit(b, redis, { description: 'Draft' });
     await b.persistence.flush();
     await a.gateway.replaceAll(a.emptySnapshot());
-    await a.gateway.restorePrevious();
+    const [kept] = (await a.gateway.loadWorkspace())!.kept;
+    await a.gateway.bringBack(kept!.id);
     const next = await openApp(name);
     expect(shown(next, redis)?.description).toBe('Draft');
   });
@@ -306,7 +334,8 @@ describe('closing a tab', () => {
     a.saveDocument('doc_1', markdownToBlocks('One\n\nTwo'));
     await a.persistence.flush();
     await b.loadDocument('doc_1');
-    a.control.gate = new Promise((resolve) => setTimeout(resolve, 20));
+    let openGate = () => {};
+    a.control.gate = new Promise((resolve) => (openGate = resolve));
     b.saveDocument('doc_1', markdownToBlocks('One\n\nTwo from B'));
     await tick();
     a.saveDocument('doc_1', markdownToBlocks('One from A\n\nTwo'));
@@ -316,6 +345,7 @@ describe('closing a tab', () => {
     // The page closes here: its journal does not know what the running save has stored.
     a.persistence.secure();
     const journaled = journals();
+    openGate();
     await flushing;
     for (const [key, value] of journaled) localStorage.setItem(key, value);
 
@@ -354,10 +384,10 @@ describe('cleaning up', () => {
     a.saveDocument('doc_1', markdownToBlocks('Important'));
     edit(a, redis, { documentId: 'doc_1' });
     await a.persistence.flush();
-    await messagesArrive();
+    await eventually(() => expect(shown(b, redis)?.documentId).toBe('doc_1'));
     remove(b, redis);
     await b.persistence.flush();
-    await messagesArrive();
+    await eventually(() => expect(shown(a, redis)).toBeUndefined());
 
     const later = Date.now() + 2 * 60 * 60_000;
     const unused = await a.findUnusedContent(later);

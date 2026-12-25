@@ -1,12 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  createSavedView,
-  EMPTY_CONCEPT_FILTER,
-  EMPTY_QUESTION_FILTER,
-  FALLBACK_RELATIONSHIP_TYPE_ID,
-  markdownToBlocks,
-  updateConcepts,
-} from '@/domain';
+import { FALLBACK_RELATIONSHIP_TYPE_ID, markdownToBlocks, updateConcepts } from '@/domain';
 import type { DataGateway } from './gateway/types';
 import { MIGRATIONS, type Migration } from './migrations';
 import { nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
@@ -267,40 +260,6 @@ describe('schema evolution', () => {
     expect(migrateRecord('questions', recent, 5)).toEqual(recent);
   });
 
-  it('restores a backup from before questions had a status', async () => {
-    const app = await openApp(nextDatabase());
-    app.addQuestion('Why?', { confidence: 5 });
-    app.transact({ label: 'Save view' }, (tx) => {
-      const layout = {
-        sorting: [],
-        hiddenColumns: [],
-        columnOrder: [],
-        columnWidths: {},
-        groupBy: null,
-      };
-      createSavedView(tx, {
-        scope: 'questions',
-        name: 'All',
-        filter: EMPTY_QUESTION_FILTER,
-        layout,
-      });
-      createSavedView(tx, { scope: 'concepts', name: 'All', filter: EMPTY_CONCEPT_FILTER, layout });
-    });
-    const backup = JSON.parse(await (await app.createBackup()).text());
-    const [question] = backup.collections.questions;
-    const [view] = backup.collections.savedViews;
-    delete question.status;
-    delete view.filter.statuses;
-    const file = new Blob([JSON.stringify({ ...backup, schemaVersion: 5 })]);
-
-    const { collections } = await app.readBackup(file);
-    expect(collections.questions).toEqual([{ ...question, status: 'new' }]);
-    expect(collections.savedViews).toMatchObject([
-      { id: view.id, filter: EMPTY_QUESTION_FILTER },
-      { filter: EMPTY_CONCEPT_FILTER },
-    ]);
-  });
-
   it('upgrades backups with the same migration', async () => {
     const tab = await openTab();
     const { migrateSnapshot } = await import('./migrations');
@@ -321,7 +280,9 @@ describe('backup', () => {
     tab.saveDocument('doc_1', markdownToBlocks('Note'));
     tab.addAttachment(new File([new Uint8Array([1, 2, 255])], 'a.png', { type: 'image/png' }));
 
-    const restored = await tab.readBackup(await tab.createBackup());
+    const { file: backup, problem } = await tab.createBackup();
+    expect(problem).toBeNull();
+    const restored = await tab.readBackup(backup);
     expect(restored.collections.concepts).toEqual([concept]);
     expect(restored.documents[0]?.plainText).toBe('Note');
     const [file] = restored.attachments;
@@ -329,9 +290,45 @@ describe('backup', () => {
     expect([...new Uint8Array(await file!.blob.arrayBuffer())]).toEqual([1, 2, 255]);
   });
 
+  it('is reported when it could not be restored, or lacks something', async () => {
+    const app = await openApp(nextDatabase());
+    const unreadable = new File(['png'], 'diagram.png', { type: 'image/png' });
+    app.addAttachment(new File(['png'], 'fine.png', { type: 'image/png' }));
+    app.persistence.enqueue([
+      {
+        table: 'attachments',
+        id: 'att_broken',
+        value: {
+          id: 'att_broken',
+          name: 'diagram.png',
+          mimeType: 'image/png',
+          size: 3,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          blob: Object.assign(unreadable, {
+            arrayBuffer: () => Promise.reject(new Error('The disk is broken')),
+          }),
+        },
+      },
+    ]);
+    const incomplete = await app.createBackup();
+    expect(incomplete).toMatchObject({ problem: null, missingFiles: ['diagram.png'] });
+    // One broken image must not take everything else with it.
+    const restored = await app.readBackup(incomplete.file);
+    expect(restored.attachments.map(({ name }) => name)).toEqual(['fine.png']);
+    expect(restored.missingFiles).toEqual(['diagram.png']);
+
+    // As after going back to a version that did not know a field yet.
+    const { status: _, ...question } = app.addQuestion('Asked with an older version');
+    app.persistence.enqueue([{ table: 'questions', id: question.id, value: question as never }]);
+    expect((await app.createBackup()).problem).toMatch(/questions #1, status/);
+  });
+
   it('explains why a file cannot be restored', async () => {
     const tab = await openTab();
     await expect(tab.readBackup(new Blob(['{}']))).rejects.toThrow('not a HaoStudy backup');
+    const complete = await (await openApp(nextDatabase())).createBackup();
+    const cutOff = complete.file.slice(0, complete.file.size - 40);
+    await expect(tab.readBackup(cutOff)).rejects.toThrow('not downloaded completely');
     const backup = {
       app: 'haostudy',
       schemaVersion: 1,
@@ -349,32 +346,7 @@ describe('backup', () => {
   });
 });
 
-describe('replacing and cleaning up', () => {
-  it('keeps replaced data aside, including unsaved changes, and can bring it back', async () => {
-    const name = nextDatabase();
-    const open = async () => {
-      const app = await openApp(name);
-      const titles = () =>
-        [...app.useEntities.getState().concepts.values()].map((concept) => concept.title);
-      return { ...app, titles };
-    };
-    const first = await open();
-    expect(first.useReplacedAt.getState().at).toBeNull();
-    first.addConcept('Years of knowledge');
-    await first.replaceWorkspace(first.emptySnapshot());
-
-    const second = await open();
-    expect(second.titles()).toEqual([]);
-    expect(second.useReplacedAt.getState().at).not.toBeNull();
-    second.addConcept('Something else');
-    await second.bringBackPreviousWorkspace();
-
-    const third = await open();
-    expect(third.titles()).toEqual(['Years of knowledge']);
-    await third.bringBackPreviousWorkspace();
-    expect((await open()).titles()).toEqual(['Something else']);
-  });
-
+describe('cleaning up', () => {
   it('finds and deletes only content that nothing refers to', async () => {
     const tab = await openTab();
     const gateway = tab.createIndexedDbGateway({ name: nextDatabase() });

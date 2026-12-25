@@ -1,11 +1,11 @@
 import type { UnsavedChange } from '../gateway/types';
-import { currentSchemaVersion, migrateRecord } from '../migrations';
+import { currentSchemaVersion, migrateChange } from '../migrations';
 
 const PREFIX = 'haostudy:unsaved:';
 const ownKey = `${PREFIX}${Math.random().toString(36).slice(2)}`;
 let ownWorkspaceId = '';
 
-interface Entry {
+export interface JournalEntry {
   version: number;
   workspaceId?: string;
   entries: UnsavedChange[];
@@ -19,7 +19,11 @@ export interface JournalContent {
 }
 
 function tryToStore(entries: UnsavedChange[]): boolean {
-  const content: Entry = { version: currentSchemaVersion(), workspaceId: ownWorkspaceId, entries };
+  const content: JournalEntry = {
+    version: currentSchemaVersion(),
+    workspaceId: ownWorkspaceId,
+    entries,
+  };
   try {
     localStorage.setItem(ownKey, JSON.stringify(content));
     return true;
@@ -59,19 +63,18 @@ export const journal = {
     localStorage.removeItem(ownKey);
   },
 
+  /** Exactly as it was written, for when it cannot be understood. */
+  readRaw(): { key: string; text: string }[] {
+    const keys = Object.keys(localStorage).filter((key) => key.startsWith(PREFIX));
+    return keys.map((key) => ({ key, text: localStorage.getItem(key) ?? '' }));
+  },
+
   /** What earlier sessions left behind, in the current schema. */
   readAll(): JournalContent[] {
-    const keys = Object.keys(localStorage).filter((key) => key.startsWith(PREFIX));
-    return keys.flatMap((key) => {
+    return this.readRaw().flatMap(({ key, text }) => {
       try {
-        const { version, workspaceId, entries } = JSON.parse(
-          localStorage.getItem(key) ?? '',
-        ) as Entry;
-        const changes = entries.map((entry) => ({
-          ...entry,
-          value: entry.value && migrateRecord(entry.table, entry.value, version),
-          base: entry.base && migrateRecord(entry.table, entry.base, version),
-        })) as UnsavedChange[];
+        const { version, workspaceId, entries } = JSON.parse(text) as JournalEntry;
+        const changes = entries.map((entry) => migrateChange(entry, version));
         // The first version did not note the workspace, and only knew one.
         return [{ key, workspaceId: workspaceId ?? ownWorkspaceId, changes }];
       } catch {

@@ -1,7 +1,7 @@
 import { Check, CloudAlert, LoaderCircle } from 'lucide-react';
-import { createBackup, persistence, useSaveStatus } from '@/data';
+import { persistence, useSaveStatus } from '@/data';
+import { downloadBackup } from '@/features/settings';
 import { plural } from '@/shared/lib/format';
-import { downloadFile } from '@/shared/lib/download';
 import { Button } from '@/shared/ui/Button';
 
 /** Quiet while everything works. Problems are shown by SaveErrorBar instead. */
@@ -35,6 +35,10 @@ export function SaveIndicator() {
 export function SaveErrorBar() {
   const { phase, unsaved, error } = useSaveStatus();
   if (phase !== 'error' && !(error && unsaved > 0)) return null;
+  // The recovery copy has no room for files. Everything else survives a restart.
+  const hasNewFile = persistence
+    .pending()
+    .some(({ table, value, isDerived }) => table === 'attachments' && value && !isDerived);
   return (
     <div
       role="alert"
@@ -42,18 +46,15 @@ export function SaveErrorBar() {
     >
       <CloudAlert size={15} aria-hidden />
       <span className="min-w-0 flex-1 truncate">
-        {plural(unsaved, 'change')} could not be saved ({error}). Nothing is lost: saving is retried
-        automatically, even after a restart.
+        {plural(unsaved, 'change')} could not be saved ({error}).{' '}
+        {hasNewFile
+          ? 'Keep this tab open: a new image would be lost with it. Saving is retried automatically.'
+          : 'Nothing is lost: saving is retried automatically, even after a restart.'}
       </span>
       <Button size="sm" onClick={() => void persistence.flush()}>
         Retry now
       </Button>
-      <Button
-        size="sm"
-        onClick={() =>
-          void createBackup().then((backup) => downloadFile(backup, 'haostudy-backup'))
-        }
-      >
+      <Button size="sm" onClick={() => void downloadBackup()}>
         Download backup
       </Button>
     </div>

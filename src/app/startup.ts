@@ -1,16 +1,21 @@
 import { createIndexedDbGateway, startWorkspace, withSimulation } from '@/data';
+import { watchForChanges } from '@/features/settings';
 import { confirm } from '@/shared/ui/overlays';
 
-/** Opens the database, fills it on first use, and loads the workspace into memory. */
-export async function startApp(): Promise<void> {
+/**
+ * Opens the database, fills it on first use, and loads the workspace into memory. `onBlocked` is
+ * called when that has to wait until other tabs are closed.
+ */
+export async function startApp(onBlocked: () => void): Promise<void> {
   await startWorkspace({
     // Replace this gateway to move the data to a server.
-    gateway: withSimulation(createIndexedDbGateway({ onOutdated })),
+    gateway: withSimulation(createIndexedDbGateway({ onOutdated, onBlocked })),
     createInitialWorkspace: async () => {
       const { generateMockWorkspace } = await import('@/mock-data/generate');
       return generateMockWorkspace();
     },
   });
+  watchForChanges();
   // Asks the browser not to evict the database when disk space runs low.
   void navigator.storage?.persist?.();
 }

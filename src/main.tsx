@@ -8,7 +8,7 @@ import { startApp } from './app/startup';
 const root = createRoot(document.getElementById('root')!);
 root.render(<StartupScreen />);
 
-startApp().then(
+startApp(() => root.render(<StartupScreen isBlocked />)).then(
   () =>
     root.render(
       <StrictMode>
