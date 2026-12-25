@@ -5,6 +5,7 @@ Drawings inside documents: the picture in the text, and the canvas that covers t
 | File                                    | Responsibility                                                                  |
 | --------------------------------------- | ------------------------------------------------------------------------------- |
 | `DrawingView.tsx`                       | The picture. Works without the drawing library                                  |
+| `DrawingPicture.tsx`                    | The picture of any content, for example of an earlier version                   |
 | `DrawingHost.tsx`                       | The full-screen dialog, mounted once in the app shell. Reserves the drawing     |
 | `DrawingCanvas.tsx`, `collect-files.ts` | Saving while drawing, new images, and the choice between two versions           |
 | `picture.ts`                            | Makes outdated pictures again, and adapts them to the dark theme                |

@@ -682,25 +682,3 @@ describe('closing a tab', () => {
     expect((await collections(next)).questions).toMatchObject([{ reviewCount: 2, confidence: 4 }]);
   });
 });
-
-describe('cleaning up', () => {
-  it('is refused while another tab could still bring back the owner of a document', async () => {
-    const { a, b, redis } = await openTwoTabs();
-    write(a, 'Important');
-    edit(a, redis, { documentId: 'doc_1' });
-    await a.persistence.flush();
-    await eventually(() => expect(shown(b, redis)?.documentId).toBe('doc_1'));
-    remove(b, redis);
-    await b.persistence.flush();
-    await eventually(() => expect(shown(a, redis)).toBeUndefined());
-
-    const later = Date.now() + 2 * 60 * 60_000;
-    const unused = await a.findUnusedContent(later);
-    expect(unused.documentIds).toEqual(['doc_1']);
-    b.control.fail = true;
-    b.undo();
-    await b.persistence.flush();
-    expect(await a.deleteUnusedContent(unused, later)).toBe(false);
-    expect(await a.gateway.getContent('documents', 'doc_1')).toBeDefined();
-  });
-});

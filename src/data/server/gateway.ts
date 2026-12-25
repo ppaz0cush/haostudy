@@ -21,11 +21,13 @@ import {
   type DataGateway,
   type LoadedRecords,
   type SaveResult,
+  type SentChange,
   type StorageChange,
 } from '../gateway/types';
 import { RequestError, type Connection } from './connection';
 import type { CopyStore, WorkspaceCopy } from './copy';
 import { checksumOf, downloadFile, PARALLEL_FILES, uploadFile } from './files';
+import { createHistoryGateway } from './history';
 import { importSnapshot } from './import';
 import { mapInParallel } from './parallel';
 import {
@@ -171,6 +173,7 @@ export function createServerGateway(
     async deleteKept(keptId) {
       await connection.send('DELETE', pathOf(keptId));
     },
+    history: createHistoryGateway(connection, () => currentId),
 
     loadSettings: async () => (await connection.get<SettingsAnswer>('/settings')).settings,
     saveSettings: async (settings) =>
@@ -220,10 +223,12 @@ async function saveBatch(
   });
   if (refused.length > 0) return { type: 'refused', refused };
 
-  const toChange = ({ table, id, value }: StorageChange): RecordChange => ({
+  const toChange = ({ table, id, value, step, keepsVersion }: SentChange): RecordChange => ({
     table,
     id,
     value: value && toWire(table, value, checksums.get(id)),
+    step,
+    keepsVersion,
   });
   try {
     const position = await connection.send<Position>('POST', pathOf(workspaceId, 'changes'), {

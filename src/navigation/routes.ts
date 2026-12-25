@@ -21,6 +21,7 @@ export const routes = {
   topic: (id: Id, tab: TopicTab = 'fundamentals') => `/topics/${id}/${tab}`,
   revision: '/revision',
   practice: '/revision/practice',
+  trash: '/trash',
   settings: (section: SettingsSection = 'appearance') => `/settings/${section}`,
 } as const;
 

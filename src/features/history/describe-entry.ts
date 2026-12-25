@@ -1,0 +1,106 @@
+import type { RestoreResult, TrashEntry } from '@/data';
+import type { CollectionName } from '@/domain';
+import { capitalize, plural } from '@/shared/lib/format';
+
+type Counts = Partial<Record<CollectionName, number>>;
+
+/** Singular and plural, in the order in which they are named. */
+const NOUNS: Record<CollectionName, [string, string]> = {
+  concepts: ['concept', 'concepts'],
+  questions: ['question', 'questions'],
+  boards: ['board', 'boards'],
+  topics: ['topic', 'topics'],
+  relationshipTypes: ['kind of connection', 'kinds of connection'],
+  savedViews: ['view', 'views'],
+  relationships: ['connection', 'connections'],
+  boardNodes: ['place on a board', 'places on boards'],
+  questionReviews: ['review', 'reviews'],
+};
+const TABLES = Object.keys(NOUNS) as CollectionName[];
+/** What a user never deletes on its own, only together with something else. */
+const BELONGINGS: readonly CollectionName[] = ['relationships', 'boardNodes', 'questionReviews'];
+
+const sayAll = (parts: readonly string[]): string =>
+  parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+
+const partsOf = (counts: Counts, tables = TABLES): string[] =>
+  tables.flatMap((table) => {
+    const count = counts[table] ?? 0;
+    return count > 0 ? [plural(count, ...NOUNS[table])] : [];
+  });
+
+/** For example “Kafka”, “Redis” and 3 more. */
+export function entryTitle({ items, itemCount }: Pick<TrashEntry, 'items' | 'itemCount'>): string {
+  const names = items.map(({ name }) => `“${name || 'Untitled'}”`);
+  const more = itemCount - items.length;
+  return sayAll(more > 0 ? [...names, `${more.toLocaleString('en')} more`] : names);
+}
+
+/** What it was, and what belonged to it. */
+export function describeEntry(entry: TrashEntry): string {
+  const { items, itemCount, deleted, changed, texts } = entry;
+  const kinds = new Set(items.map(({ table }) => table as CollectionName));
+  const isOwn = (table: CollectionName) =>
+    kinds.has('relationships') ? table === 'relationships' : !BELONGINGS.includes(table);
+
+  const own = partsOf(deleted, TABLES.filter(isOwn));
+  const places = deleted.boardNodes ?? 0;
+  const isBoard = kinds.has('boards') && places > 0;
+  const belongings = [
+    ...(texts > 0 ? [texts === 1 ? 'its text' : plural(texts, 'text')] : []),
+    ...(isBoard ? [`the places of ${plural(places, 'concept')}`] : []),
+    ...partsOf(
+      deleted,
+      TABLES.filter((table) => !isOwn(table) && !(isBoard && table === 'boardNodes')),
+    ),
+  ];
+  if (items.some(({ isBack }) => isBack)) {
+    const what = itemCount === 1 ? 'Exists again' : 'Some of it exists again';
+    return `${what}, still missing: ${sayAll([...own, ...belongings])}`;
+  }
+
+  const [kind] = kinds;
+  const isLabel = kinds.has('topics') || kinds.has('relationshipTypes');
+  // That a connection was hidden on a board is not worth mentioning, unlike the topic of a board.
+  const links = partsOf(
+    changed,
+    TABLES.filter((table) => table !== 'boards' || isLabel),
+  );
+  return capitalize(
+    [
+      itemCount === 1 && kind ? NOUNS[kind][0] : sayAll(own),
+      ...(belongings.length > 0 ? [`with ${sayAll(belongings)}`] : []),
+      ...(links.length > 0 ? [`${isLabel ? 'used by' : 'linked from'} ${sayAll(links)}`] : []),
+    ].join(', '),
+  );
+}
+
+/** What the user has to know after something was restored, or nothing when everything is as before. */
+export function describeProblems({
+  incomplete,
+  replaced,
+  lostLinks,
+}: Pick<RestoreResult, 'incomplete' | 'replaced' | 'lostLinks'>): string | undefined {
+  const sentences: string[] = [];
+  if (partsOf(incomplete).length > 0) {
+    const belongs = isOne(incomplete) ? 'it belongs' : 'they belong';
+    sentences.push(
+      `Still in the trash: ${sayAll(partsOf(incomplete))}, because ${belongs} to something that is still deleted. Restore that, and then this entry again.`,
+    );
+  }
+  if (partsOf(replaced).length > 0) {
+    sentences.push(
+      `Still in the trash: ${sayAll(partsOf(replaced))}, because the same was created again since.`,
+    );
+  }
+  if (lostLinks > 0) {
+    const [is, them] = lostLinks === 1 ? ['is', 'it'] : ['are', 'them'];
+    sentences.push(
+      `${plural(lostLinks, 'link')} to something that is still deleted ${is} missing. To keep ${them}, undo this and first restore what was deleted later.`,
+    );
+  }
+  return sentences.length > 0 ? sentences.join(' ') : undefined;
+}
+
+const isOne = (counts: Counts): boolean =>
+  Object.values(counts).reduce((sum, count) => sum + count, 0) === 1;

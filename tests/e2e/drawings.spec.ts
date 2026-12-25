@@ -241,29 +241,72 @@ test.describe('drawings', () => {
     await expect(other).toContainText('This drawing is no longer stored');
   });
 
-  test('do not come back as empty shells after cleaning up', async ({ page, server }) => {
+  test('return to an earlier version', async ({ page, server }) => {
+    const editor = await openEditor(page);
+    await insertDrawing(page);
+    await drawBox(page, 400, 'Kept');
+    await finish(page);
+    await waitUntilSaved(page);
+    await changeRows(server, "UPDATE drawings SET created_at = '2026-01-01T00:00:00.000Z'");
+    await open(page, 'Kept').click();
+    await waitForCanvas(page);
+    await drawBox(page, 700, 'Added');
+    await finish(page);
+    await expect(open(page, 'Kept, Added')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Concept actions' }).click();
+    await page.getByRole('menuitem', { name: 'Version history…' }).click();
+    const history = page.getByRole('dialog', { name: 'Version history' });
+    await history.getByRole('tab', { name: 'Drawings' }).click();
+    await history.getByRole('list', { name: 'Versions' }).getByRole('button').nth(1).click();
+    await history.getByRole('button', { name: 'Restore this version' }).click();
+    await expect(history).toHaveCount(0);
+    await expect(open(page, 'Kept')).toBeVisible();
+    await expect(picture(editor)).toBeVisible();
+    await waitUntilSaved(page);
+    expect(await storedTexts(server)).toEqual(['Kept']);
+
+    await page.getByRole('button', { name: 'Undo' }).last().click();
+    await expect(open(page, 'Kept, Added')).toBeVisible();
+  });
+
+  test('say that they are gone when undo finds them deleted for good in another tab', async ({
+    page,
+    context,
+    server,
+  }) => {
     await openEditor(page);
+    // Removing most of a text keeps a version of it, and the drawing with it.
+    await page.keyboard.insertText('Functions are kept with the data. '.repeat(20));
+    await page.keyboard.press('Enter');
     await insertDrawing(page);
     await drawBox(page, 500, 'Old');
     await finish(page);
     await expect(picture(page)).toBeVisible();
-    await waitUntilSaved(page);
-    await changeRows(server, "UPDATE drawings SET created_at = '2026-01-01T00:00:00.000Z'");
-    await page.goto('/settings/data?peek=concept:cpt_redis-functions');
     const editor = page.locator('.bn-editor');
-    await expect(picture(editor)).toBeVisible();
     await editor.locator('.bn-block-outer').last().click();
     await page.keyboard.press('Backspace');
     await page.keyboard.press('Backspace');
     await expect(picture(editor)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Clean up…' }).click();
-    await expect(page.getByText(/1 drawing and/)).toBeVisible();
-    await page.getByRole('button', { name: 'Delete them' }).click();
-    await expect(page.getByText('Cleaned up')).toBeVisible();
+    await waitUntilSaved(page);
+    await changeRows(server, "UPDATE drawings SET updated_at = '2026-01-01T00:00:00.000Z'");
+
+    const other = await context.newPage();
+    await other.goto('/trash');
+    const row = other.getByRole('listitem', { name: 'Drawing' });
+    await expect(row).toContainText('Old');
+    await row.getByRole('button', { name: 'Delete for good…' }).click();
+    await other.getByRole('dialog').getByRole('button', { name: 'Delete for good' }).click();
+    await expect(other.getByText('The trash is empty')).toBeVisible();
+    await other.close();
+
     await editor.click();
     await page.keyboard.press('Control+z');
-    await page.waitForTimeout(300);
+    await expect(editor.getByText('This drawing is no longer stored')).toBeVisible();
+    await expect(editor).toContainText('Functions are kept with the data.');
+    await page.keyboard.press('Control+Shift+z');
     await expect(editor.locator('.doc-drawing')).toHaveCount(0);
+    await waitUntilSaved(page);
   });
 
   test('say so when they cannot be saved', async ({ page }) => {

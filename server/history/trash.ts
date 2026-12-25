@@ -1,0 +1,162 @@
+import type { TableName, TrashEntry, TrashItem, TrashPage } from '@/contract';
+import { ApiError } from '../http/errors';
+import type { WorkspaceRow } from '../workspaces/workspaces';
+import { DELETED_RECORD, deletions, DOCUMENT_OF_DELETED } from './deleted';
+
+const PAGE_SIZE = 100;
+/** An entry names this many of the things that were deleted. */
+const ITEMS_SHOWN = 5;
+
+/** What the user deletes on purpose comes first. Places on boards and reviews only ever belong to something. */
+const RANK = `CASE d.table_name WHEN 'relationships' THEN 1 WHEN 'boardNodes' THEN 2 WHEN 'questionReviews' THEN 2 ELSE 0 END`;
+
+interface EntryRow {
+  step: string;
+  revision: number;
+  at: string;
+  actor: string;
+  total: number;
+}
+
+/**
+ * What was deleted, latest first: one entry for each step. A step stays here until everything in it exists again or
+ * was deleted for good. Taking something off a board is no entry of its own.
+ */
+export async function readTrash(
+  db: D1Database,
+  { id, revision }: Pick<WorkspaceRow, 'id' | 'revision'>,
+  after: string | undefined,
+): Promise<TrashPage> {
+  const { results: rows } = await db
+    .prepare(
+      `WITH steps AS MATERIALIZED (
+         SELECT d.step_id AS step, max(d.revision) AS revision, d.at, d.actor FROM (${deletions()}) d
+         GROUP BY d.step_id HAVING sum(NOT d.is_back) > 0 AND min(${RANK}) < 2)
+       SELECT s.*, (SELECT count(*) FROM steps) AS total FROM steps s
+       WHERE (s.revision, s.step) < (?2, ?3) ORDER BY s.revision DESC, s.step DESC LIMIT ?4`,
+    )
+    .bind(id, ...positionIn(after), PAGE_SIZE + 1)
+    .all<EntryRow>();
+  const page = rows.slice(0, PAGE_SIZE);
+  const last = rows.length > PAGE_SIZE ? page.at(-1) : undefined;
+  return {
+    revision,
+    entries: await describeEntries(db, id, page),
+    total: rows[0]?.total ?? 0,
+    next: last ? `${last.revision}:${last.step}` : null,
+  };
+}
+
+function positionIn(after: string | undefined): [revision: number, step: string] {
+  if (after === undefined) return [Number.MAX_SAFE_INTEGER, ''];
+  const [, revision, step] = /^(\d+):(.+)$/.exec(after) ?? [];
+  if (!revision || !step) throw new ApiError('bad_request', 'query.after: not from this list');
+  return [Number(revision), step];
+}
+
+interface CountRow {
+  step: string;
+  name: TableName;
+  number: number;
+  texts?: number;
+}
+
+type ItemRow = Omit<TrashItem, 'isBack'> & { step: string; isBack: number; itemCount: number };
+
+async function describeEntries(
+  db: D1Database,
+  workspaceId: string,
+  rows: readonly EntryRow[],
+): Promise<TrashEntry[]> {
+  if (rows.length === 0) return [];
+  const inSteps = 'c.step_id IN (SELECT value FROM json_each(?2))';
+  const run = (sql: string) =>
+    db.prepare(sql).bind(workspaceId, JSON.stringify(rows.map(({ step }) => step)));
+  const [deleted, changed, items] = (await db.batch([
+    run(
+      `SELECT d.step_id AS step, d.table_name AS name, count(*) AS number, count(${DOCUMENT_OF_DELETED}) AS texts
+       FROM (${deletions(inSteps, 'changes_by_step')}) d JOIN ${DELETED_RECORD} WHERE NOT d.is_back GROUP BY d.step_id, d.table_name`,
+    ),
+    run(
+      `SELECT c.step_id AS step, c.table_name AS name, count(*) AS number FROM changes c
+       WHERE c.workspace_id = ?1 AND c.kind = 'update' AND c.before IS NOT NULL AND ${inSteps}
+       GROUP BY c.step_id, c.table_name`,
+    ),
+    run(
+      `SELECT d.step_id AS step, d.table_name AS "table", d.record_id AS id, d.is_back AS isBack, d.itemCount, ${NAME} AS name
+       FROM (
+         SELECT d.*, count(*) OVER (PARTITION BY d.step_id) AS itemCount,
+           row_number() OVER (PARTITION BY d.step_id ORDER BY d.is_back, d.table_name, d.record_id) AS number
+         FROM (SELECT d.*, ${RANK} AS rank, min(${RANK}) OVER (PARTITION BY d.step_id) AS lowest
+               FROM (${deletions(inSteps, 'changes_by_step')}) d) d
+         WHERE d.rank = d.lowest) d
+       JOIN ${DELETED_RECORD} WHERE d.number <= ${ITEMS_SHOWN} ORDER BY d.step_id, d.number`,
+    ),
+  ])) as unknown as [D1Result<CountRow>, D1Result<CountRow>, D1Result<ItemRow>];
+  const deletedIn = Map.groupBy(deleted.results, ({ step }) => step);
+  const changedIn = Map.groupBy(changed.results, ({ step }) => step);
+  const itemsIn = Map.groupBy(items.results, ({ step }) => step);
+  const counts = (found: readonly CountRow[] = []) =>
+    Object.fromEntries(found.map(({ name, number }) => [name, number]));
+  return rows.map(({ step, at, actor }) => {
+    const named = itemsIn.get(step) ?? [];
+    return {
+      step,
+      at,
+      actor,
+      items: named.map(({ table, id, name, isBack }) => ({
+        table,
+        id,
+        name,
+        isBack: isBack === 1,
+      })),
+      itemCount: named[0]?.itemCount ?? 0,
+      deleted: counts(deletedIn.get(step)),
+      changed: counts(changedIn.get(step)),
+      texts: (deletedIn.get(step) ?? []).reduce((sum, { texts = 0 }) => sum + texts, 0),
+    };
+  });
+}
+
+/** A connection has no name. The concepts at its ends may be in the trash as well. */
+const titleOf = (field: string) => `coalesce(
+  (SELECT t.title FROM concepts t WHERE t.workspace_id = ?1 AND t.id = r.before->>'$.${field}'),
+  (SELECT c.before->>'$.title' FROM changes c
+   WHERE c.workspace_id = ?1 AND c.table_name = 'concepts' AND c.record_id = r.before->>'$.${field}'
+     AND c.kind = 'delete' AND c.before IS NOT NULL ORDER BY c.revision DESC LIMIT 1),
+  'a deleted concept')`;
+
+const NAME = `iif(d.table_name = 'relationships',
+  ${titleOf('sourceId')} || iif(r.before->>'$.directed', ' → ', ' – ') || ${titleOf('targetId')},
+  coalesce(r.before->>'$.title', r.before->>'$.name', ''))`;
+
+/**
+ * Everything that is needed to bring back one entry: what is still deleted, and how the records were that have been
+ * changed with it. Two deletions can follow each other so quickly that both are saved at once and a record only
+ * remembers the second, so everything that was changed in the same batch counts.
+ */
+export async function readEntry(
+  db: D1Database,
+  workspaceId: string,
+  step: string,
+): Promise<string> {
+  const { results } = await db
+    .prepare(
+      `SELECT d.table_name AS "table", d.record_id AS id, 'delete' AS kind, r.data_version AS version, r.before
+       FROM (${deletions('c.step_id = ?2', 'changes_by_step')}) d JOIN ${DELETED_RECORD} WHERE NOT d.is_back
+       UNION ALL
+       SELECT r.table_name, r.record_id, 'update', r.data_version, r.before FROM changes r
+       WHERE r.workspace_id = ?1 AND r.kind = 'update' AND r.before IS NOT NULL AND (r.step_id = ?2
+         OR r.revision IN (SELECT c.revision FROM changes c WHERE c.workspace_id = ?1 AND c.step_id = ?2 AND c.kind = 'delete'))`,
+    )
+    .bind(workspaceId, step)
+    .all<{ table: TableName; id: string; kind: string; version: number; before: string }>();
+  if (!results.some(({ kind }) => kind === 'delete')) {
+    throw new ApiError('not_found', 'This is not in the trash any more');
+  }
+  const records = results.map(
+    ({ table, id, kind, version, before }) =>
+      `${JSON.stringify({ table, id, kind, dataVersion: version }).slice(0, -1)},"value":${before}}`,
+  );
+  return `{"records":[${records.join(',')}]}`;
+}

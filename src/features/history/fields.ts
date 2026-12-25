@@ -1,0 +1,58 @@
+import type { EntityState } from '@/data';
+import { confidenceLabel, type Concept, type Id, type Question } from '@/domain';
+import { capitalize, formatDateTime } from '@/shared/lib/format';
+
+/** What a concept or a question says about itself, apart from its text. */
+export type Details = Partial<Concept & Question>;
+
+/** The fields that a user can lose something in, in the order in which they are listed. */
+const LABELS = {
+  title: 'Title',
+  description: 'Description',
+  note: 'Note',
+  status: 'Status',
+  priority: 'Priority',
+  confidence: 'Confidence',
+  topicIds: 'Topics',
+  conceptIds: 'Related knowledge',
+  references: 'References',
+  archivedAt: 'Archived',
+  createdAt: 'Created',
+} as const satisfies Partial<Record<keyof Details, string>>;
+
+export type FieldName = keyof typeof LABELS;
+
+export const FIELD_NAMES = Object.keys(LABELS) as FieldName[];
+
+export const fieldLabel = (field: FieldName): string => LABELS[field];
+
+type Names = Pick<EntityState, 'topics' | 'concepts'>;
+
+/** The value of a field in words. Empty when there is none. */
+export function describeValue(field: FieldName, details: Details, names: Names): string {
+  switch (field) {
+    case 'status':
+    case 'priority':
+      return capitalize(details[field] ?? '');
+    case 'confidence':
+      return confidenceLabel(details.confidence ?? null);
+    case 'topicIds':
+      return listOf(details.topicIds, (id) => names.topics.get(id)?.name ?? 'a deleted topic');
+    case 'conceptIds':
+      return listOf(
+        details.conceptIds,
+        (id) => names.concepts.get(id)?.title ?? 'a deleted concept',
+      );
+    case 'references':
+      return (details.references ?? []).map(({ title, url }) => `${title} (${url})`).join('\n');
+    case 'archivedAt':
+      return details.archivedAt ? `Since ${formatDateTime(details.archivedAt)}` : 'Not archived';
+    case 'createdAt':
+      return details.createdAt ? formatDateTime(details.createdAt) : '';
+    default:
+      return details[field] ?? '';
+  }
+}
+
+const listOf = (ids: readonly Id[] = [], nameOf: (id: Id) => string): string =>
+  ids.map(nameOf).join(', ');

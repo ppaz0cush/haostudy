@@ -11,7 +11,7 @@ There are two histories to continue: the **data format** (records as the app and
 1. **Type.** Change the entity in `src/domain/entities`. Give the field a value that means "not set" instead of making it optional.
 2. **Data format.** Change `src/contract/schemas.ts`; the compiler reports when both do not agree. Append an entry to `MIGRATIONS` in
    `src/contract/migrations.ts` with the next version. It receives a record in the old shape and returns the new one, and upgrades old
-   backups, data from the browser, and changes that a tab had not saved before the update.
+   backups, data from the browser, changes that a tab had not saved before the update, and what the version history and the trash show.
    - Never change or remove an existing entry. Two branches must not use the same version for different changes.
    - Treat the input as unknown: a field may be missing.
 3. **Database.** Add a file to `server/migrations` with the next number. The rules are at the top of the first one: add columns with a
@@ -26,11 +26,12 @@ There are two histories to continue: the **data format** (records as the app and
    changes the meaning of something, state in the test what must come out. `server/records/records.test.ts` stores and reads one record
    of every kind; add the new field there.
 6. **Demo content.** Adjust `src/mock-data/generate.ts` if the field should be visible there.
-7. **Documentation.** `docs/domain.md` when a rule changes.
+7. **Version history.** A new field of a concept or question gets its name and its words in `src/features/history/fields.ts`.
+8. **Documentation.** `docs/domain.md` when a rule changes.
 
 A **new kind of record** additionally needs: `COLLECTION_NAMES` and `Collections` in `src/domain/transaction.ts`, its schema, its place in
 `PARENTS_FIRST` (`src/contract/stored.ts`), and a check in `src/domain/queries/integrity.ts` and `src/domain/operations/restoring.ts` if it
-refers to other records.
+refers to other records, and its words in the trash (`src/features/history/describe-entry.ts`).
 
 **Content that is loaded on demand** (like documents and drawings) goes into `CONTENT_TABLES` in `src/contract/stored.ts` instead. Follow
 `drawings` through `src/data` and `server`: wire format, versions, snapshot, backup, merge, sync.

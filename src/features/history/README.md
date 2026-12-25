@@ -1,0 +1,30 @@
+# history
+
+Earlier versions of what still exists, and the trash for what does not.
+
+| Looking for                                        | File                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------- |
+| The dialog "Version history", opened from any menu | `HistoryHost.tsx`, `HistoryDialog.tsx`                        |
+| Earlier texts and drawings, with a preview         | `TextHistory.tsx`, `DrawingHistory.tsx`, `VersionBrowser.tsx` |
+| Earlier values of the other fields                 | `DetailHistory.tsx`, `field-history.ts`, `fields.ts`          |
+| Putting something back                             | `version-actions.ts`, `detail-actions.ts`                     |
+| The page "Trash"                                   | `TrashPage.tsx`, `TrashRow.tsx`, `trash-actions.ts`           |
+| How an entry of the trash is described             | `describe-entry.ts`                                           |
+| Loading, again whenever something has changed      | `use-loaded.ts`, `use-pages.ts`                               |
+
+## Rules
+
+- Nothing here decides what may come back. The server says what was deleted together (`server/history`), and the rules are those of
+  undo: `src/domain/operations/restoring.ts` and `src/data/revert.ts`.
+- Restoring is a normal change with Undo, and the present text becomes a version before it is replaced. Only "Delete for good" cannot
+  be taken back, so it asks first, and only covers what the user has seen in the list (`revision`).
+- An overruled edit is stored as the whole record that the other computer wanted. `field-history.ts` shows only the fields in
+  which it differed, otherwise old values would look like edits.
+- A new field of a concept or question needs a line in `fields.ts`, otherwise nobody sees its earlier values.
+- The dialog lies above the drawing canvas. A click on a picture in a preview therefore shows the versions of that drawing instead of
+  opening it.
+
+Where the data comes from: `src/data/history.ts`, `src/data/trash.ts` and `src/data/ownerless.ts`.
+
+Spec: `openspec/specs/history`. Tests: `describe-entry.test.ts`, `field-history.test.ts`, `tests/e2e/history.spec.ts`, and for the rules
+`src/data/trash.test.ts`, `src/data/history.test.ts` and `server/history`.

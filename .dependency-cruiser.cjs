@@ -13,16 +13,17 @@ const FEATURE_DEPENDENCIES = {
   drawings: [],
   documents: ['drawings'],
   'table-views': [],
+  history: ['documents', 'drawings'],
   'graph-canvas': [],
   account: [],
   welcome: [],
   settings: ['topics', 'ai-access', 'account'],
   'ai-access': ['knowledge', 'drawings'],
-  knowledge: ['topics', 'documents', 'table-views'],
-  questions: ['topics', 'documents', 'table-views', 'knowledge'],
-  boards: ['topics', 'knowledge', 'graph-canvas'],
+  knowledge: ['topics', 'documents', 'table-views', 'history'],
+  questions: ['topics', 'documents', 'table-views', 'history', 'knowledge'],
+  boards: ['topics', 'knowledge', 'graph-canvas', 'history'],
   exploration: ['knowledge', 'questions', 'graph-canvas'],
-  revision: ['topics', 'documents', 'knowledge', 'questions', 'boards'],
+  revision: ['topics', 'documents', 'history', 'knowledge', 'questions', 'boards'],
 };
 
 /** Third-party libraries that must stay replaceable: only the listed folders may import them. */

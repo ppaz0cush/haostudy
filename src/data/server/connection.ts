@@ -37,8 +37,8 @@ interface Options {
   origin?: string;
   headers?: Record<string, string>;
   fetch?: typeof fetch;
-  /** Called when nothing works any more until the user signs in or reloads the page. */
-  onBlocked?: (error: SignedOutError | OutdatedAppError) => void;
+  /** Called when nothing works any more until the user signs in or reloads the page. `sentAt` as in `performance.now`. */
+  onBlocked?: (error: SignedOutError | OutdatedAppError, sentAt: number) => void;
 }
 
 export interface Connection {
@@ -65,6 +65,7 @@ export function createConnection({
       document.visibilityState === 'hidden' &&
       typeof body === 'string' &&
       body.length < MAX_KEEPALIVE;
+    const sentAt = performance.now();
     let response: Response;
     try {
       response = await request(`${origin}${API_PATH}${path}`, {
@@ -83,7 +84,9 @@ export function createConnection({
     }
     if (response.ok) return response;
     const error = await explain(response);
-    if (error instanceof SignedOutError || error instanceof OutdatedAppError) onBlocked?.(error);
+    if (error instanceof SignedOutError || error instanceof OutdatedAppError) {
+      onBlocked?.(error, sentAt);
+    }
     throw error;
   };
   const parse = async <T>(response: Response): Promise<T> => {

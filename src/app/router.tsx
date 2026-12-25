@@ -22,6 +22,7 @@ const questions = () => import('@/features/questions/pages');
 const boards = () => import('@/features/boards/pages');
 const exploration = () => import('@/features/exploration/pages');
 const revision = () => import('@/features/revision/pages');
+const history = () => import('@/features/history/pages');
 const settings = () => import('@/features/settings/pages');
 
 export const router = createBrowserRouter([
@@ -41,6 +42,7 @@ export const router = createBrowserRouter([
       page('topics/:topicId/:tab?', revision, 'TopicPage'),
       page('revision', revision, 'RevisionPage'),
       page('revision/practice', revision, 'PracticePage'),
+      page('trash', history, 'TrashPage'),
       page('settings/:section?', settings, 'SettingsPage'),
       { path: '*', element: <RouteError notFound /> },
     ],

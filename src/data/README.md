@@ -23,7 +23,9 @@ from `index.ts` only.
 | `content-summary.ts`, `storage-use.ts`                   | What is in some data, for comparing it, and how much space is used               |
 | `fit-snapshot.ts`                                        | Makes data from elsewhere follow the rules of the database before it is imported |
 | `legacy/`                                                | Reads what versions until December 2026 kept in the browser. It never changes it |
-| `cleanup.ts`                                             | Deletes documents, drawings and files that nothing refers to, on request         |
+| `history.ts`                                             | Earlier versions of a text or drawing, earlier values, and putting them back     |
+| `trash.ts`, `ownerless.ts`                               | What was deleted, texts without an owner, restoring, and deleting for good       |
+| `publish.ts`                                             | Shows changes and queues them, as one step when something is deleted             |
 
 ## How a change is saved
 
@@ -84,9 +86,9 @@ from `index.ts` only.
 
 - Queue a drawing and its new files in one call, so that none is stored without the other. Only one tab changes a drawing at
   a time (`reserveDrawing`). `fingerprint` is stored with every picture, so it must never change.
-- What must not be deleted is found by looking for ids in the text of the records (`ids-in.ts`), because records can be damaged or of
-  another version.
-- Deleting a concept keeps its document, so that undo stays simple.
+- Deleting a concept keeps its document, so that undo and the trash can bring it back. Only deleting for good removes it.
+- Deleting for good must not take a text that some tab of this browser still has to save. `trash.ts` finds those by looking for ids in
+  the text of the records (`ids-in.ts`), because records can be damaged or of another version.
 
 Changing a stored type needs a migration. Follow `.agents/skills/change-data-model`.
 

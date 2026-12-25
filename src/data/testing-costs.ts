@@ -83,12 +83,12 @@ function metered(db: Database) {
  */
 export async function measureCosts(dataset: Dataset, runs: number, d1?: Database): Promise<Cost[]> {
   const costs: Cost[] = [];
-  const { fetch, env, key } = await createServer(d1 as Parameters<typeof createServer>[0]);
+  const { fetch, env, session, key } = await createServer(d1 as Parameters<typeof createServer>[0]);
   const { meter, db } = metered(env.DB as unknown as Database);
   let action = '';
   let queue: Promise<unknown> = Promise.resolve();
   const measure = async (url: string, init: RequestInit): Promise<Response> => {
-    const request = asSent(url, init);
+    const request = asSent(url, init, session);
     Object.assign(meter, { time: 0, rowsRead: 0, rowsWritten: 0 });
     const start = performance.now();
     const response = await fetch(request, { ...env, DB: db });
@@ -107,7 +107,6 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
   const gateway = createServerGateway(
     createConnection({
       origin: 'http://localhost',
-      headers: { Authorization: `Bearer ${key}` },
       // One after the other, because the time of two requests at once cannot be told apart.
       fetch: (url, init) => {
         const response = queue.then(() => measure(url as string, init!));
@@ -137,9 +136,14 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
   };
   const change = (table: TableName, record: object & { id: string }) =>
     ({ table, id: record.id, value: { ...record, updatedAt: now } }) as unknown as StorageChange;
-  const { concepts, questions, boardNodes, relationships } = collections;
+  const { concepts, questions, questionReviews, boardNodes, relationships } = collections;
   const typical = snapshot.documents.find(({ id }) => id === 'doc_rate-limiting')!;
   const long = snapshot.documents.toSorted((a, b) => b.blocks.length - a.blocks.length)[0]!;
+  const removal = (table: TableName, id: string): StorageChange => ({ table, id, value: null });
+  const { history } = gateway;
+  const latestVersion = async (id: string) =>
+    (await history.readVersions('documents', id)).earlier[0]!.revision;
+  const deleted = async () => (await history.readTrash()).entries[0]!;
   const nodes = boardNodes.toSorted((a, b) => a.boardId.localeCompare(b.boardId));
 
   const actions: [string, (run: number) => Promise<unknown>][] = [
@@ -157,7 +161,42 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
       () => save(relationships.slice(0, 400).map((it) => change('relationships', it))),
     ],
   ];
-  for (const [name, act] of actions) {
+  const past: typeof actions = [
+    [
+      'Delete a question',
+      (run) => {
+        const { id } = questions.at(-1 - run)!;
+        const lost = questionReviews.filter(({ questionId }) => questionId === id);
+        return save([
+          ...lost.map((it) => removal('questionReviews', it.id)),
+          removal('questions', id),
+        ]);
+      },
+    ],
+    ['Open the trash', () => history.readTrash()],
+    ['Look for texts without an owner', () => history.readOwnerless()],
+    ['Read what restoring needs', async () => history.readTrashEntry((await deleted()).step)],
+    ['Open the history of a concept', () => history.readHistory('concepts', concepts[0]!.id)],
+    ['Open the versions of a document', () => history.readVersions('documents', typical.id)],
+    [
+      'Read a version of a document',
+      async () => history.readVersion('documents', typical.id, await latestVersion(typical.id)),
+    ],
+    [
+      'Read a version of the longest document',
+      async () => history.readVersion('documents', long.id, await latestVersion(long.id)),
+    ],
+    [
+      'Delete a question for good',
+      async () => {
+        const { step } = await deleted();
+        await history.deleteForGood({ until: position.revision, step, keep: [] });
+        ({ position } = (await gateway.loadWorkspace())!);
+      },
+    ],
+    ['Empty the trash', () => history.deleteForGood({ until: position.revision, keep: [] })],
+  ];
+  for (const [name, act] of [...actions, ...past]) {
     action = name;
     for (let run = 0; run < runs; run++) await act(run);
   }

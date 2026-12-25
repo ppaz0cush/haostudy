@@ -1,4 +1,4 @@
-import type { TableName, WireRecords } from '@/contract';
+import { isContentTable, type TableName, type WireRecords } from '@/contract';
 import type { Id } from '@/domain';
 import { ApiError } from '../http/errors';
 import { requireValid } from '../records/validate';
@@ -76,7 +76,10 @@ async function tryEdit<T extends object>(
     load.map(({ table }, index) => [table, parseRows(found[index])] as const),
   );
   const answer = change(copy);
-  const changes = copy.changes();
+  // A program changes a text several times within seconds, and the user has seen none of the states in between.
+  const changes = copy
+    .changes()
+    .map((it) => (isContentTable(it.table) ? { ...it, keepsVersion: true } : it));
   if (changes.length === 0) return answer;
   // A small request can make a large text even larger, so its own size says nothing.
   requireValid(changes, Number.POSITIVE_INFINITY);

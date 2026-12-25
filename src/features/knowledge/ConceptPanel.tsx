@@ -7,6 +7,7 @@ import {
   useEntities,
 } from '@/data';
 import type { Id } from '@/domain';
+import { TrashLink } from '@/features/history';
 import { createPersistedStore } from '@/shared/lib/persisted-store';
 import { EmptyState } from '@/shared/ui/feedback';
 import { Tabs } from '@/shared/ui/Tabs';
@@ -68,6 +69,7 @@ export function MissingConcept() {
       icon={FileQuestion}
       title="This concept no longer exists"
       description="It was deleted, or the link belongs to different data."
+      action={<TrashLink />}
     />
   );
 }

@@ -15,23 +15,24 @@ somebody has seen it work.
 
 ## Features
 
-- [ ] BE-05 Knowledge, topics and connections in the API
-- [ ] BE-06 Documents, drawings and files: versions, limits, private access
-- [ ] BE-07 Boards and graph in the API
-- [ ] BE-08 Questions and reviews in the API
-- [ ] BE-09 Preferences on the server, trash
+- [x] BE-05 Knowledge, topics and connections in the API
+- [x] BE-06 Documents, drawings and files in the API: limits, private access (screens for earlier versions: with the trash)
+- [x] BE-07 Boards and graph in the API
+- [x] BE-08 Questions and reviews in the API
+- [ ] BE-09 Preferences on the server (done), screens for keys and sessions (done), trash and earlier versions
 - [x] BE-11 Import from the browser, and tests with data of every earlier version
 
 ## Operation
 
 - [ ] BE-12 Backup, restore, and proof that a backup can be restored
-- [ ] BE-13 Inspection and integrity tools, OpenAPI
+- [ ] BE-13 Inspection and integrity tools; OpenAPI and the guide for agents are done
 - [x] BE-14 Browser scenarios on the server
 - [ ] BE-15 Performance with the expected and the stress dataset
-- [ ] BE-16 CI and deployment, prepared but not switched on
+- [x] BE-16 CI and deployment, prepared but not switched on. Nothing was tried at the real Cloudflare or GitHub
 - [ ] BE-17 Independent audit, and its findings fixed
 - [ ] BE-18 Local environment for acceptance
 
 ## Waiting for the user
 
-- The repository on GitHub is public. Nothing is pushed until the user confirms that or makes it private.
+- For the real publication: a Cloudflare account and the settings at GitHub, step by step in `docs/deployment.md`. The code itself was
+  pushed on 2026-12-25, when the user asked for it.

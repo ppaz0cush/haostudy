@@ -11,6 +11,7 @@ import {
   Search,
   Settings,
   Sun,
+  Trash2,
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
@@ -261,6 +262,12 @@ function useCommands(): Result[] {
       icon: GraduationCap,
       shortcut: SHORTCUTS.goRevision.keys,
       run: visit(routes.revision),
+    },
+    {
+      id: 'go-trash',
+      label: 'Open trash',
+      icon: Trash2,
+      run: visit(routes.trash),
     },
     {
       id: 'go-settings',
