@@ -22,7 +22,7 @@
     "typecheck": "tsc -b",
     "lint": "oxlint --deny-warnings",
     "format": "prettier --write . --log-level warn",
-    "format:check": "prettier --check . --log-level warn",
+    "format:check": "prettier --check . --cache --log-level warn",
     "boundaries": "depcruise src server --config .dependency-cruiser.cjs",
     "boundaries:map": "depcruise src --config .dependency-cruiser.cjs --collapse \"^src/(features/)?[^/]+\" --output-type mermaid",
     "unused": "knip",
