@@ -21,7 +21,8 @@ const MEANING = {
   status:
     'How far a concept or question is. Only the user decides: new is only noted down, editing is still being written, learning is ready and being learned, solid is known well',
   priority: 'How important it is for the user: high, medium or low',
-  archived: 'Put away: hidden in the lists of the app, but complete and still connected',
+  archived:
+    'Put away: hidden in the lists of the app, but complete and still connected. Whatever refers to it says so with archivedAt. The graph and the numbers of the topics leave it out',
   dates: 'All in UTC. The user can correct createdAt and updatedAt by hand',
 };
 

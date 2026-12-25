@@ -1,19 +1,19 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { createDocument, transact } from '@/data';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { connection, createDocument, persistence, transact } from '@/data';
 import { replaceEntities } from '@/data/entity-store';
 import { emptySnapshot } from '@/data/snapshot';
 import { addConcept, addQuestion } from '@/data/testing';
 import {
   createBoard,
-  createRelationship,
   createTopic,
   markdownToBlocks,
   setConceptsArchived,
   setQuestionsArchived,
+  updateTopic,
   type Concept,
   type Topic,
 } from '@/domain';
-import { getGraph, getOverview, getRecord, listRecords } from './read-tools';
+import { getRecord, listRecords, search } from './read-tools';
 import type { ReadableCollection, ToolContent } from './tools';
 
 let topic: Topic;
@@ -21,23 +21,7 @@ let redis: Concept;
 let slots: Concept;
 
 beforeEach(() => {
-  const { collections } = emptySnapshot();
-  replaceEntities({
-    ...collections,
-    relationshipTypes: [
-      {
-        id: 'rlt_uses',
-        name: 'uses',
-        inverseName: 'used by',
-        directed: true,
-        color: 'blue',
-        line: 'solid',
-        order: 1,
-        createdAt: '2026-12-01T09:30:00.000Z',
-        updatedAt: '2026-12-01T09:30:00.000Z',
-      },
-    ],
-  });
+  replaceEntities(emptySnapshot().collections);
   topic = transact({ label: 'Add topic' }, (tx) => createTopic(tx, { name: 'Databases' }));
   redis = addConcept('Redis', { topicIds: [topic.id] });
   slots = addConcept('Hash slots', { topicIds: [topic.id] });
@@ -47,16 +31,6 @@ const read = async (content: ToolContent[] | Promise<ToolContent[]>) => {
   const [first] = await content;
   return JSON.parse(first?.type === 'text' ? first.text : '') as Record<string, never>;
 };
-const connect = (label = '') =>
-  transact({ label: 'Connect' }, (tx) =>
-    createRelationship(tx, {
-      sourceId: redis.id,
-      targetId: slots.id,
-      typeId: 'rlt_uses',
-      label,
-    }),
-  );
-
 describe('listing the records of a topic', () => {
   it.each(['concepts', 'questions', 'boards'] as const)('works for %s', async (collection) => {
     addConcept('Elsewhere');
@@ -86,106 +60,70 @@ describe('listing the records of a topic', () => {
   });
 });
 
-describe('the connections of a concept', () => {
-  it('read the same from both of its ends, with the words of the user', async () => {
-    const id = connect('spreads its keys over')?.id;
-    const connection = {
-      id,
-      reads: 'Redis spreads its keys over Hash slots',
-      source: { id: redis.id, title: 'Redis' },
-      target: { id: slots.id, title: 'Hash slots' },
-      kindId: 'rlt_uses',
-      directed: true,
-      label: 'spreads its keys over',
-    };
-    expect((await read(getRecord({ id: redis.id }))).connections).toEqual([connection]);
-    expect((await read(getRecord({ id: slots.id }))).connections).toEqual([connection]);
+it('names everything that belongs to a topic, and marks what is archived', async () => {
+  const old = addQuestion('Old?', { topicIds: [topic.id] });
+  addQuestion('New?', { topicIds: [topic.id] });
+  transact({ label: 'Change topic' }, (tx) =>
+    updateTopic(tx, topic.id, { fundamentalConceptIds: [slots.id] }),
+  );
+  transact({ label: 'Archive' }, (tx) => {
+    setQuestionsArchived(tx, [old.id], true);
+    setConceptsArchived(tx, [slots.id], true);
   });
-
-  it('say of which kind they are in a graph, whatever words they have', async () => {
-    const id = connect('spreads its keys over')?.id;
-    expect((await read(getGraph({ id: redis.id }))).connections).toEqual([
-      {
-        id,
-        sourceId: redis.id,
-        says: 'spreads its keys over',
-        targetId: slots.id,
-        kindId: 'rlt_uses',
-        directed: true,
-      },
-    ]);
+  const isArchived = { archivedAt: expect.any(String) };
+  const isNotArchived = { archivedAt: null };
+  expect(await read(getRecord({ id: topic.id }))).toMatchObject({
+    name: 'Databases',
+    fundamentals: [{ title: 'Hash slots', ...isArchived }],
+    concepts: [
+      { title: 'Redis', ...isNotArchived },
+      { title: 'Hash slots', ...isArchived },
+    ],
+    questions: [
+      { title: 'Old?', ...isArchived },
+      { title: 'New?', ...isNotArchived },
+    ],
+    boards: [],
   });
 });
 
-describe('what is archived', () => {
-  it('is there, and marked, wherever something refers to it', async () => {
-    const old = addQuestion('Old?', { conceptIds: [redis.id, slots.id], topicIds: [topic.id] });
-    addQuestion('New?', { conceptIds: [redis.id], topicIds: [topic.id] });
-    connect();
-    const board = transact({ label: 'Add board' }, (tx) =>
-      createBoard(tx, { name: 'Cluster' }, new Map([[slots.id, { x: 0, y: 0 }]])),
-    );
-    transact({ label: 'Archive' }, (tx) => {
-      setQuestionsArchived(tx, [old.id], true);
-      setConceptsArchived(tx, [slots.id], true);
-    });
-
-    const concept = await read(getRecord({ id: redis.id }));
-    expect(concept.questions).toEqual([
-      expect.objectContaining({ title: 'Old?', archived: true }),
-      expect.not.objectContaining({ archived: true }),
-    ]);
-    expect(concept.connections).toEqual([
-      expect.objectContaining({ target: { id: slots.id, title: 'Hash slots', archived: true } }),
-    ]);
-    const { concepts } = await read(getRecord({ id: old.id }));
-    expect(concepts).toEqual([
-      { id: redis.id, title: 'Redis' },
-      { id: slots.id, title: 'Hash slots', archived: true },
-    ]);
-    const { nodes } = await read(getRecord({ id: board.id }));
-    expect(nodes).toEqual([
-      expect.objectContaining({ concept: { id: slots.id, title: 'Hash slots', archived: true } }),
-    ]);
-    const all = await read(getRecord({ id: topic.id }));
-    expect(all.questions).toHaveLength(2);
-    expect(all.concepts).toEqual([
-      expect.objectContaining({ title: 'Redis' }),
-      expect.objectContaining({ title: 'Hash slots', archived: true }),
-    ]);
-  });
-
-  it('is counted on its own in the overview', async () => {
-    transact({ label: 'Archive' }, (tx) => setConceptsArchived(tx, [slots.id], true));
-    const { counts, topics } = await read(getOverview());
-    expect(counts).toMatchObject({ concepts: 2, archivedConcepts: 1, archivedQuestions: 0 });
-    expect(topics).toEqual([expect.objectContaining({ concepts: 1 })]);
-  });
-});
-
-describe('a text', () => {
-  const colored = markdownToBlocks('Red').map((block) => ({
+it('returns the stored blocks of a text, which Markdown cannot always express', async () => {
+  const blocks = markdownToBlocks('Red').map((block) => ({
     ...block,
     props: { textColor: 'red' },
   }));
+  const id = createDocument('cpt_1', blocks);
+  expect((await read(getRecord({ id, raw: true }))).blocks).toEqual(blocks);
+});
 
-  it.each([
-    ['everything is there', markdownToBlocks('```\na\n\n\nb\n```'), true],
-    ['something is missing', colored, false],
-  ])('comes as Markdown that says when %s', async (_, blocks, isComplete) => {
-    const documentId = createDocument('cpt_1', blocks);
-    const answerDocumentId = createDocument('qst_1', blocks);
-    const concept = addConcept('Loss', { documentId });
-    const question = addQuestion('What is lost?', { answerDocumentId });
+describe('what the server is asked for', () => {
+  afterEach(() => vi.restoreAllMocks());
 
-    const about = { follows: 'as Markdown', isComplete };
-    expect((await read(getRecord({ id: concept.id }))).document).toEqual(about);
-    expect((await read(getRecord({ id: question.id }))).answer).toEqual(about);
-    expect((await read(getRecord({ id: documentId }))).text).toEqual(about);
-    expect((await read(getRecord({ id: documentId, raw: true }))).blocks).toEqual(blocks);
+  it('is saved before', async () => {
+    const order: string[] = [];
+    vi.spyOn(persistence, 'flush').mockImplementation(async () => {
+      await Promise.resolve();
+      order.push('saved');
+      return true;
+    });
+    const get = vi.spyOn(connection, 'get').mockImplementation(() => {
+      order.push('asked');
+      return Promise.resolve({ items: [] });
+    });
+    expect(await read(search({ query: 'a b', types: ['concept', 'board'] }))).toEqual({
+      items: [],
+    });
+    expect(order).toEqual(['saved', 'asked']);
+    expect(get).toHaveBeenCalledWith('/search?query=a+b&types=concept%2Cboard');
   });
 
-  it('is null when nothing was written', async () => {
-    expect((await read(getRecord({ id: redis.id }))).document).toBeNull();
+  it('says when something is missing because it could not be saved', async () => {
+    vi.spyOn(persistence, 'flush').mockResolvedValue(false);
+    const get = vi.spyOn(connection, 'get').mockResolvedValue({ title: 'Redis', topicIds: [] });
+    const { title, note } = await read(getRecord({ id: redis.id }));
+    expect(title).toBe('Redis');
+    expect(note).toContain('could not be saved');
+    get.mockRejectedValue(new Error('There is no concept with this id'));
+    await expect(getRecord({ id: redis.id })).rejects.toThrow('get_record with raw');
   });
 });
