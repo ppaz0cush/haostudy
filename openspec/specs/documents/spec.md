@@ -41,8 +41,9 @@ The app SHALL keep everything that is written into a document that is open in mo
 
 #### Scenario: Undo
 
-- **WHEN** the user undoes changes after something was written into the document elsewhere
-- **THEN** only what was written here is taken back
+- **WHEN** the user undoes or redoes changes after something was written into the document elsewhere
+- **THEN** only what was written here is taken back or repeated
+- **AND** what was written elsewhere stays, even in a block that was moved, indented or added here
 
 #### Scenario: Go on typing
 

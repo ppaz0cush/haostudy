@@ -1,0 +1,224 @@
+import { createExtension } from '@blocknote/core';
+import { closeHistory, redoDepth, undoDepth } from '@tiptap/pm/history';
+import type { Node } from '@tiptap/pm/model';
+import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { findContents, locate, type Place } from './block-place';
+import { moveLost, putBack, takeLost, type LostPiece } from './put-back';
+import { replaceDifference } from './replace-difference';
+
+/**
+ * Text that was written elsewhere. Steps that were made here before do not know it, so undoing or
+ * redoing them can remove it, for example by bringing back a block as it was before it was moved.
+ */
+interface OutsideText extends Place {
+  /** How many of the steps that can be undone and redone are older than the text. */
+  undoable: number;
+  redoable: number;
+}
+
+/** An undo or redo that has to be corrected. */
+interface Mistake {
+  /** Which of the steps in the history it was, counted from the first one. */
+  step: number;
+  before: Node;
+  /** What to do about it: put back these pieces, or show this document. */
+  lost: LostPiece[];
+  expected: Node | undefined;
+}
+
+/** What an undo or redo has led to. The opposite of it leads back, whatever was corrected. */
+interface Correction {
+  step: number;
+  before: Node;
+  after: Node;
+}
+
+interface OutsideState {
+  texts: OutsideText[];
+  /** The document before each step was made, and after that before it was last undone or redone. */
+  starts: ReadonlyMap<number, Node>;
+  mistake: Mistake | undefined;
+  corrections: Correction[];
+}
+
+const key = new PluginKey<OutsideState>('outsideText');
+
+/** For changes that were not made here: they cannot be undone here, and undo does not remove them. */
+export function markAsOutside(tr: Transaction): Transaction {
+  // What is typed next would otherwise be undone together with what was typed before.
+  closeHistory(tr);
+  // Turning an address into a link is up to the one who writes it.
+  return tr.setMeta(key, true).setMeta('addToHistory', false).setMeta('preventAutolink', true);
+}
+
+/** Puts back what was written elsewhere if undo or redo has removed it. */
+export const keepOutsideText = createExtension({
+  key: 'keepOutsideText',
+  prosemirrorPlugins: [
+    new Plugin<OutsideState>({
+      key,
+      state: {
+        init: () => ({ texts: [], starts: new Map(), mistake: undefined, corrections: [] }),
+        apply: (tr, value, state) => {
+          if (tr.getMeta(key) === true) return followOutside(tr, value, state);
+          if (!tr.docChanged) return value;
+          const history = getHistory(tr);
+          return history
+            ? followHistory(tr, value, state, history.redo)
+            : followTyping(tr, value, state);
+        },
+      },
+      view: () => ({
+        // Not in `appendTransaction`: the history would take the correction for a part of the undo.
+        update(view) {
+          const { mistake } = key.getState(view.state)!;
+          if (!mistake) return;
+          const tr = markAsOutside(view.state.tr);
+          if (mistake.expected) {
+            replaceDifference(tr, 0, tr.doc.firstChild!, mistake.expected.firstChild!);
+          } else {
+            for (const piece of mistake.lost) putBack(tr, piece);
+          }
+          view.dispatch(tr);
+        },
+      }),
+    }),
+  ],
+});
+
+const getHistory = (tr: Transaction) => tr.getMeta('history$') as { redo: boolean } | undefined;
+
+function followOutside(tr: Transaction, value: OutsideState, state: EditorState): OutsideState {
+  const [undoable, redoable] = [undoDepth(state), redoDepth(state)];
+  const { mistake } = value;
+  const { texts } = followTexts(tr, value.texts, state);
+  if (undoable + redoable > 0) {
+    texts.push(...findChanged(tr).map((place) => ({ ...place, undoable, redoable })));
+  }
+  const corrections = [...value.corrections];
+  if (mistake) corrections.push({ step: mistake.step, before: mistake.before, after: tr.doc });
+  return { ...value, texts, mistake: undefined, corrections };
+}
+
+function followTyping(tr: Transaction, value: OutsideState, state: EditorState): OutsideState {
+  const { mistake } = value;
+  const { texts } = followTexts(tr, value.texts, state);
+  if (tr.getMeta('appendedTransaction')) {
+    const lost = mistake?.lost.map((piece) => moveLost(piece, tr));
+    return { ...value, texts, mistake: mistake && { ...mistake, lost: lost! } };
+  }
+  const step = undoDepth(state) + 1;
+  return {
+    texts,
+    starts: new Map(value.starts).set(step, tr.before),
+    mistake,
+    // What was undone before cannot be redone any more.
+    corrections: value.corrections.filter((correction) => correction.step < step),
+  };
+}
+
+function followHistory(
+  tr: Transaction,
+  value: OutsideState,
+  state: EditorState,
+  redo: boolean,
+): OutsideState {
+  const { corrections } = value;
+  const { texts, lost } = followTexts(tr, value.texts, state);
+  const step = undoDepth(state) + (redo ? 1 : 0);
+  const start = value.starts.get(step);
+  if (start) lost.push(...findDropped(tr, start));
+  const expected = corrections.findLast(
+    (correction) => correction.step === step && correction.after.eq(tr.before),
+  )?.before;
+  const isCorrect = expected ? expected.eq(tr.doc) : lost.length === 0;
+  return {
+    texts,
+    starts: new Map(value.starts).set(step, tr.before),
+    mistake: isCorrect ? undefined : { step, before: tr.before, lost, expected },
+    corrections,
+  };
+}
+
+/** Follows what was written elsewhere, and finds what an undo or redo has removed of it. */
+function followTexts(
+  tr: Transaction,
+  known: readonly OutsideText[],
+  state: EditorState,
+): { texts: OutsideText[]; lost: LostPiece[] } {
+  const history = getHistory(tr);
+  const older = new Set<OutsideText>();
+  const texts = known.flatMap((text) => {
+    const undoable = Math.min(text.undoable, undoDepth(state));
+    const redoable = Math.min(text.redoable, redoDepth(state));
+    if (undoable + redoable === 0) return [];
+    const isOlder = history && (history.redo ? redoable > 0 : undoable === undoDepth(state));
+    // A step that is undone can be redone, and the other way around.
+    const moved = !isOlder ? 0 : history.redo ? 1 : -1;
+    const next = { ...text, undoable: undoable + moved, redoable: redoable - moved };
+    if (isOlder) older.add(next);
+    return [next];
+  });
+  const lost: LostPiece[] = [];
+  if (texts.length === 0) return { texts, lost };
+
+  const before = findContents(tr.before);
+  const after = findContents(tr.doc);
+  texts.forEach((text, index) => {
+    const position = after.get(text.blockId);
+    if (position !== undefined && tr.doc.nodeAt(position)!.eq(text.content)) return;
+    const previous = before.get(text.blockId);
+    // It was deleted here before, and may come back.
+    if (previous === undefined || !tr.before.nodeAt(previous)!.eq(text.content)) return;
+
+    const piece = takeLost(tr, text);
+    const { start, end } = piece;
+    const place = start < end && locate(tr.doc, start, end);
+    const isWhole =
+      place &&
+      tr.doc.slice(start, end).eq(tr.before.slice(previous + text.from, previous + text.to));
+    if (older.has(text) && !isWhole) lost.push(piece);
+    else if (place) texts[index] = { ...text, ...place };
+  });
+  return { texts, lost };
+}
+
+/**
+ * Undoing a move takes the block away and brings it back where it was. When that place has changed
+ * elsewhere, the second half fails. A block that is older than a step does not go away with it.
+ */
+function findDropped(tr: Transaction, start: Node): LostPiece[] {
+  const after = findContents(tr.doc);
+  const older = findContents(start);
+  return [...findContents(tr.before)].flatMap(([blockId, position]) => {
+    if (after.has(blockId) || !older.has(blockId)) return [];
+    const content = tr.before.nodeAt(position)!;
+    return [takeLost(tr, { blockId, content, from: 0, to: content.nodeSize })];
+  });
+}
+
+/** The pieces that a transaction has written, one for each paragraph, cell or picture. */
+function findChanged(tr: Transaction): Place[] {
+  const places: Place[] = [];
+  tr.mapping.maps.forEach((map, index) => {
+    const later = tr.mapping.slice(index + 1);
+    map.forEach((oldStart, oldEnd, newStart, newEnd) => {
+      const [start, end] = [later.map(newStart, -1), later.map(newEnd, 1)];
+      tr.doc.nodesBetween(start, end, (node, position) => {
+        if (!node.isTextblock && !(node.isLeaf && node.isBlock)) return true;
+        let from = Math.max(start, position);
+        let to = node.isLeaf ? position + 1 : Math.min(end, position + node.nodeSize - 1);
+        if (oldStart < oldEnd && from > position) {
+          // "The" → "This" replaces only "e", but undo must not remove the first letters either.
+          const text = node.textBetween(0, node.content.size, '', ' ');
+          from -= /[\p{L}\p{N}]*$/u.exec(text.slice(0, from - position - 1))![0].length;
+          to += /^[\p{L}\p{N}]*/u.exec(text.slice(to - position - 1))![0].length;
+        }
+        const place = from < to && locate(tr.doc, from, to);
+        if (place) places.push(place);
+        return false;
+      });
+    });
+  });
+  return places;
+}

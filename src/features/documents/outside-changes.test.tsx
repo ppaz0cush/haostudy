@@ -1,9 +1,11 @@
 import { BlockNoteEditor } from '@blocknote/core';
+import { closeHistory } from '@tiptap/pm/history';
 import { TextSelection } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
 import { documentToPlainText, markdownToBlocks, type DocBlock, type DocTable } from '@/domain';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { showOutsideChange } from './outside-changes';
+import { keepOutsideText } from './outside-text';
 
 const NOTE = `Intro
 
@@ -32,7 +34,11 @@ const drawing: DocBlock = {
 const note = (): DocBlock[] => [...markdownToBlocks(NOTE), drawing];
 
 function openEditor(blocks: DocBlock[]): DocumentEditor {
-  const editor = BlockNoteEditor.create({ schema, initialContent: toEditor(blocks) });
+  const editor = BlockNoteEditor.create({
+    schema,
+    extensions: [keepOutsideText],
+    initialContent: toEditor(blocks),
+  });
   // Undo does nothing in an editor that is not on the page.
   editor.mount(document.body.appendChild(document.createElement('div')));
   return editor;
@@ -40,6 +46,12 @@ function openEditor(blocks: DocBlock[]): DocumentEditor {
 
 const shown = (editor: DocumentEditor) => fromEditor(editor.document);
 const text = (editor: DocumentEditor) => documentToPlainText(shown(editor)).split('\n');
+/** One line for each block, indented like the block. */
+const outline = (blocks: DocBlock[], indentation = ''): string[] =>
+  blocks.flatMap((block) => [
+    indentation + documentToPlainText([{ ...block, children: [] }]),
+    ...outline(block.children, `${indentation}  `),
+  ]);
 /** Replaces words wherever they are, as another editor would have done. */
 const reword = (blocks: DocBlock[], from: string, to: string): DocBlock[] =>
   JSON.parse(JSON.stringify(blocks).replace(from, to)) as DocBlock[];
@@ -116,6 +128,120 @@ describe('showing what was written elsewhere', () => {
     showOutsideChange(editor, reword(shown(editor), 'Intro mine', 'The intro mine'));
     editor.undo();
     expect(text(editor)[0]).toBe('The intro');
+  });
+
+  describe('undo and redo keep what was written elsewhere', () => {
+    const start = [
+      paragraph('a', 'Alpha'),
+      paragraph('b', 'Beta'),
+      { ...paragraph('c', 'Gamma'), children: [paragraph('nested', 'Nested')] },
+    ];
+    const at = (editor: DocumentEditor, id: string) => editor.setTextCursorPosition(id, 'start');
+
+    it.each<{
+      name: string;
+      here: (editor: DocumentEditor) => void;
+      elsewhere: (blocks: DocBlock[]) => DocBlock[];
+      undone: string[];
+    }>([
+      {
+        name: 'in a block that was moved here',
+        here: (editor) => {
+          at(editor, 'c');
+          editor.moveBlocksUp();
+        },
+        elsewhere: (blocks) => reword(blocks, 'Gamma', 'Gamma KEEP'),
+        undone: ['Alpha', 'Beta', 'Gamma KEEP', '  Nested'],
+      },
+      {
+        name: 'in a block with nested blocks that was indented here',
+        here: (editor) => {
+          at(editor, 'c');
+          editor.nestBlock();
+        },
+        elsewhere: (blocks) => reword(reword(blocks, 'Gamma', 'KEEP'), 'Nested', 'KEEP, too'),
+        undone: ['Alpha', 'Beta', 'KEEP', '  KEEP, too'],
+      },
+      {
+        name: 'below a block that was moved here',
+        here: (editor) => {
+          at(editor, 'c');
+          editor.moveBlocksUp();
+        },
+        elsewhere: (blocks) =>
+          blocks.map((block) =>
+            block.id === 'c'
+              ? { ...block, children: [...block.children, paragraph('n', 'KEEP')] }
+              : block,
+          ),
+        undone: ['Alpha', 'Beta', 'Gamma', '  Nested', '  KEEP'],
+      },
+      {
+        name: 'in the place from which a block was moved here',
+        here: (editor) => {
+          at(editor, 'nested');
+          editor.moveBlocksUp();
+        },
+        elsewhere: (blocks) =>
+          blocks.map((block) =>
+            block.id === 'c' ? { ...block, children: [paragraph('n', 'KEEP')] } : block,
+          ),
+        // The block cannot go back below "Gamma" and stays where it is.
+        undone: ['Alpha', 'Beta', 'Nested', 'Gamma', '  KEEP'],
+      },
+      {
+        name: 'within words that were typed here',
+        here: (editor) => type(editor, 'c', ' one two'),
+        elsewhere: (blocks) => reword(blocks, 'one two', 'one KEEP two'),
+        undone: ['Alpha', 'Beta', 'GammaKEEP', '  Nested'],
+      },
+      {
+        name: 'in a block that was added here',
+        here: (editor) => editor.insertBlocks([paragraph('n', 'New') as never], 'c', 'before'),
+        elsewhere: (blocks) => reword(blocks, 'New', 'New KEEP'),
+        undone: ['Alpha', 'Beta', 'New KEEP', 'Gamma', '  Nested'],
+      },
+      {
+        name: 'in a line above, which begins with the letters that were typed here',
+        here: (editor) => {
+          at(editor, 'c');
+          editor.insertInlineContent('The ');
+        },
+        elsewhere: (blocks) =>
+          blocks.flatMap((block) =>
+            block.id === 'c' ? [paragraph('c', 'This is new.'), { ...block, id: 'n' }] : [block],
+          ),
+        undone: ['Alpha', 'Beta', 'This is new.', 'Gamma', '  Nested'],
+      },
+      {
+        name: 'in a word that begins with the letters that were typed here',
+        here: (editor) => {
+          at(editor, 'c');
+          editor.insertInlineContent('The ');
+        },
+        elsewhere: (blocks) => reword(blocks, 'The Gamma', 'This is KEEP'),
+        undone: ['Alpha', 'Beta', 'This is KEEP', '  Nested'],
+      },
+    ])('$name', ({ here, elsewhere, undone }) => {
+      const editor = openEditor(start);
+      // An older step, which must still find its place afterwards.
+      type(editor, 'a', ' mine');
+      editor.transact((tr) => closeHistory(tr));
+      here(editor);
+      showOutsideChange(editor, elsewhere(shown(editor)));
+      const written = outline(shown(editor));
+
+      editor.undo();
+      expect(outline(shown(editor))).toEqual(['Alpha mine', ...undone.slice(1)]);
+      editor.redo();
+      expect(outline(shown(editor))).toEqual(written);
+      editor.undo();
+      editor.undo();
+      expect(outline(shown(editor))).toEqual(undone);
+      editor.redo();
+      editor.redo();
+      expect(outline(shown(editor))).toEqual(written);
+    });
   });
 
   describe('leaves the cursor where it is', () => {

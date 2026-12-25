@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { addParagraph, pageEditor, panelEditor } from './editors';
 import { expect, reload, test } from './fixtures';
 
@@ -69,6 +69,29 @@ test.describe('a document that is open in several places', () => {
     await reload(page);
     await expect(pageEditor(page)).toContainText('From the other tab.');
     await expect(pageEditor(page)).not.toContainText('From this tab.');
+  });
+
+  test('undoing a move leaves what was written elsewhere in the moved block', async ({ page }) => {
+    await page.goto('/concepts/cpt_rate-limiting?peek=concept:cpt_rate-limiting');
+    await addParagraph(page, pageEditor(page), 'To be moved.');
+    const last = (editor: Locator) => editor.locator('.bn-block-content').last();
+    const moved = (editor: Locator) =>
+      editor.locator('.bn-block-content', { hasText: 'To be moved.' });
+    await moved(panelEditor(page)).click();
+    await page.keyboard.press('Control+Shift+ArrowUp');
+    await expect(last(pageEditor(page))).not.toHaveText('To be moved.');
+
+    await moved(pageEditor(page)).click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' KEEP THIS.');
+    await expect(moved(panelEditor(page))).toHaveText('To be moved. KEEP THIS.');
+
+    await moved(panelEditor(page)).click();
+    await page.keyboard.press('Control+z');
+    await expect(last(panelEditor(page))).toHaveText('To be moved. KEEP THIS.');
+    await expect(last(pageEditor(page))).toHaveText('To be moved. KEEP THIS.');
+    await reload(page);
+    await expect(last(pageEditor(page))).toHaveText('To be moved. KEEP THIS.');
   });
 
   test('typing goes on in the same cell while others change elsewhere', async ({
