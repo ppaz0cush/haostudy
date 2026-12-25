@@ -19,7 +19,6 @@ export {
   type Backup,
   type RestoredBackup,
 } from './backup';
-export { canCleanUp, deleteUnusedContent, findUnusedContent, type UnusedContent } from './cleanup';
 export {
   createDocument,
   getCachedDocument,
@@ -45,11 +44,22 @@ export { fitSnapshot } from './fit-snapshot';
 export * from './legacy';
 export { isSame } from './merge';
 export { useEntities, type EntityState } from './entity-store';
+export type { EarlierRecord } from './gateway/history';
 export { useSimulation, withSimulation } from './gateway/simulated';
 export type { WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
 export { OutdatedAppError, SignedOutError, type DataGateway, type FileInfo } from './gateway/types';
+export {
+  readHistory,
+  readVersion,
+  readVersions,
+  restoreDrawingVersion,
+  restoreText,
+  textIdOf,
+  type TextOwner,
+} from './history';
 export * from './indexes';
 export { currentSchemaVersion, migrateRecord, type KeptWorkspace } from '@/contract';
+export { adoptOwnerless, readOwnerless } from './ownerless';
 export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readAttachment, readContent } from './read-content';
 export { rescueData } from './rescue';
@@ -67,6 +77,7 @@ export {
   type TransactOptions,
   type UndoResult,
 } from './transactions';
+export { deleteForGood, readTrash, restoreFromTrash, type RestoreResult } from './trash';
 export {
   bringBackWorkspace,
   createWorkspace,

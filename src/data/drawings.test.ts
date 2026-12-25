@@ -197,29 +197,6 @@ describe('drawings', () => {
     expect(await (await app.readAttachment(preview!.attachmentId)).text()).toContain('original');
     await expect(app.copyDrawing('drw_unknown')).rejects.toThrow('no longer stored');
   });
-
-  it('are cleaned up only when no document shows them, and keep the files they use', async () => {
-    const app = await openApp();
-    const files = ['used', 'shared', 'unused'].map((name) =>
-      app.createAttachment(new Blob([name]), name),
-    );
-    const [used, shared, unused] = files.map((file) => file.id) as [string, string, string];
-    const shownId = app.createDrawing(content(''));
-    draw(app, shownId, content('Shown', { a: used, b: shared }), files);
-    const goneId = app.createDrawing(content('Gone', { b: shared, c: unused }));
-    const block = { id: '1', type: 'drawing', props: { drawingId: shownId }, children: [] };
-    app.saveDocument('doc_1', [{ id: '0', type: 'paragraph', props: {}, children: [block] }]);
-    app.addConcept('Redis', { documentId: 'doc_1' });
-    await app.persistence.flush();
-    expect((await app.findUnusedContent()).drawingIds).toEqual([]);
-    const later = Date.now() + 2 * 60 * 60_000;
-    const found = await app.findUnusedContent(later);
-    expect(found).toEqual({ documentIds: [], drawingIds: [goneId], attachmentIds: [unused] });
-    expect(await app.deleteUnusedContent(found, later)).toBe(true);
-    expect(await stored(app, goneId)).toBeUndefined();
-    expect(await stored(app, shownId)).toBeDefined();
-    expect(app.getCachedDrawing(goneId)).toBeUndefined();
-  });
 });
 
 describe('the safety copy of unsaved changes', () => {

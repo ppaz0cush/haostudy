@@ -25,7 +25,8 @@ import {
   type UnsavedChange,
 } from './gateway/types';
 import { isSame, losesEdit, recognizeOwn, resolveChange } from './merge';
-import { connectHandlers, getGateway, persistence, type QueuedChange } from './persistence';
+import { connectHandlers, getGateway, persistence } from './persistence';
+import { publish } from './publish';
 import { keyOf } from './record-key';
 
 /**
@@ -33,9 +34,6 @@ import { keyOf } from './record-key';
  * these messages.
  */
 const CHANNEL = 'haostudy-sync';
-
-/** Held by every open tab. Unlike messages, it also tells about tabs that the browser froze. */
-const TAB_LOCK = 'haostudy-open';
 
 type Message = { workspaceId: string } &
   /** Saves another request for tabs that know everything up to `previous`. */
@@ -62,7 +60,6 @@ export function startSync(
   ({ onReplaced } = handlers);
   connectHandlers({ save, catchUp, repair, onWorkspaceReplaced: onReplaced });
 
-  void navigator.locks.request(TAB_LOCK, { mode: 'shared' }, () => new Promise(() => {}));
   channel = new BroadcastChannel(CHANNEL);
   channel.onmessage = ({ data }: MessageEvent<Message>) => {
     if (data.workspaceId !== workspaceId) {
@@ -80,11 +77,6 @@ export function startSync(
 /** Tells other tabs that the workspace with this id is the current one now. */
 export const announceReplacement = (id: string): void =>
   channel?.postMessage({ type: 'replaced', workspaceId: id } satisfies Message);
-
-export async function isOnlyTab(): Promise<boolean> {
-  const { held = [] } = await navigator.locks.query();
-  return held.filter(({ name }) => name === TAB_LOCK).length <= 1;
-}
 
 /** Runs a task that needs the position, and leaves it for later when the server is not reachable. */
 async function run(task: () => Promise<void>): Promise<void> {
@@ -242,14 +234,7 @@ export function fitTogether(records: readonly { table: string; id: Id }[]): void
     // A review can be in both versions of a question. Then adding up both has counted it twice.
     if (collection === 'questions' && persistence.get(collection, id)) summarizeReviews(tx, id);
   }
-  const changes = tx.changes().filter(({ before, after }) => !isSame(before, after));
-  applyEntityChanges(changes);
-  persistence.enqueue(
-    changes.map(
-      ({ collection, id, before, after }) =>
-        ({ table: collection, id, value: after ?? null, base: before }) as QueuedChange,
-    ),
-  );
+  publish(tx.changes().filter(({ before, after }) => !isSame(before, after)));
 }
 
 /** The server cannot tell what has changed, so the page is loaded again. Unsaved changes are merged after that. */

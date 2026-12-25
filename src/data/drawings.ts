@@ -30,9 +30,11 @@ function store(
   drawing: Drawing,
   base: Drawing | undefined,
   files: readonly QueuedChange[] = [],
+  keepsVersion?: boolean,
 ): void {
-  cache.put(drawing.id, drawing);
-  persistence.enqueue([...files, { table: 'drawings', id: drawing.id, value: drawing, base }]);
+  const { id } = drawing;
+  cache.put(id, drawing);
+  persistence.enqueue([...files, { table: 'drawings', id, value: drawing, base, keepsVersion }]);
 }
 
 const addFile = (value: Attachment): QueuedChange => ({
@@ -72,6 +74,17 @@ export function saveDrawing(
     ? current.conflicts
     : [...current.conflicts, current.content];
   store({ ...current, content, conflicts, updatedAt: nowIso() }, current, newFiles.map(addFile));
+}
+
+/**
+ * Puts an earlier content back. The present one becomes a version, even if it was drawn a moment ago. Only for a
+ * drawing that is reserved, because nobody may be drawing in it.
+ */
+export function restoreDrawing(id: Id, content: DrawingContent): void {
+  const current = cache.get(id);
+  if (!current) throw new Error('The drawing is not loaded');
+  if (isSame(current.content, content)) return;
+  store({ ...current, content, updatedAt: nowIso() }, current, [], true);
 }
 
 /** Replaces the picture of a drawing and deletes the one before. */

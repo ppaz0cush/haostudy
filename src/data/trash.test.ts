@@ -1,0 +1,329 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  addConceptToBoard,
+  createBoard,
+  createConcept,
+  createRelationship,
+  createRelationshipType,
+  createTopic,
+  deleteBoard,
+  deleteConcepts,
+  deleteQuestions,
+  deleteRelationships,
+  deleteRelationshipType,
+  FALLBACK_RELATIONSHIP_TYPE_ID,
+  markdownToBlocks,
+  recordReview,
+  updateConcepts,
+  updateQuestions,
+  updateTopic,
+  type Id,
+  type Tx,
+} from '@/domain';
+import { runSql } from './testing-server';
+import { openApp, resetBrowser, type App } from './testing-tabs';
+
+beforeEach(resetBrowser);
+
+const act = <T>(app: App, operation: (tx: Tx) => T): T =>
+  app.transact({ label: 'Test' }, operation);
+const state = (app: App) => app.useEntities.getState();
+/** Everything that another computer would see, without the dates of the latest change. */
+const stored = async (app: App) => {
+  await app.persistence.flush();
+  const { collections } = (await app.gateway.loadWorkspace())!;
+  return JSON.parse(
+    JSON.stringify(collections, (key, value) => (key === 'updatedAt' ? undefined : value)),
+  ) as typeof collections;
+};
+const textOf = async (app: App, id: Id) =>
+  (await app.gateway.getContent('documents', id))?.plainText;
+const entries = async (app: App) => (await app.readTrash()).entries;
+const latest = async (app: App) => (await entries(app))[0]!.step;
+const restore = async (app: App, step?: string) =>
+  app.restoreFromTrash(step ?? (await latest(app)), 'Restore');
+/** Nobody wrote this a moment ago, so that it can count as left over. */
+const age = () => runSql("UPDATE documents SET updated_at = '2026-01-01T00:00:00.000Z'");
+
+/** Kafka and Redis, and everything that can refer to a concept. */
+async function openWithKafka() {
+  const app = await openApp();
+  const kafka = app.addConcept('Kafka');
+  const redis = app.addConcept('Redis');
+  app.createDocument(kafka.id, markdownToBlocks('About Kafka'));
+  const made = act(app, (tx) => {
+    updateConcepts(tx, [kafka.id], { documentId: `doc_${kafka.id}` });
+    const topic = createTopic(tx, { name: 'Messaging' });
+    updateTopic(tx, topic.id, { fundamentalConceptIds: [redis.id, kafka.id] });
+    const board = createBoard(tx, { name: 'Overview' });
+    const node = addConceptToBoard(tx, board.id, kafka.id, { x: 30, y: 40 });
+    addConceptToBoard(tx, board.id, redis.id, { x: 300, y: 40 });
+    const uses = createRelationshipType(tx, { name: 'uses' });
+    const connection = createRelationship(tx, {
+      sourceId: kafka.id,
+      targetId: redis.id,
+      typeId: uses.id,
+    })!;
+    return { topic, board, node, uses, connection };
+  });
+  const question = app.addQuestion('Why Kafka?', { conceptIds: [kafka.id, redis.id] });
+  act(app, (tx) => recordReview(tx, question.id, 4));
+  await app.persistence.flush();
+  return { app, kafka, redis, question, ...made };
+}
+
+describe('restoring from the trash', () => {
+  it('brings back a concept with its text, connections, places and links, also on another computer', async () => {
+    const { app, kafka } = await openWithKafka();
+    const before = await stored(app);
+    act(app, (tx) => deleteConcepts(tx, [kafka.id]));
+    await app.persistence.flush();
+
+    const other = await openApp({ on: 2 });
+    expect(await entries(other)).toMatchObject([{ items: [{ name: 'Kafka' }], texts: 1 }]);
+    expect(await restore(other)).toEqual({
+      restored: { concepts: 1, relationships: 1, boardNodes: 1 },
+      incomplete: {},
+      replaced: {},
+      lostLinks: 0,
+    });
+    const after = await stored(other);
+    // Undo does not promise an order in these lists either.
+    const sorted = (value: unknown) =>
+      JSON.stringify(value, (_, item: unknown) =>
+        Array.isArray(item) ? item.map((entry) => JSON.stringify(entry)).toSorted() : item,
+      );
+    expect(sorted(after)).toBe(sorted(before));
+    expect(await textOf(other, `doc_${kafka.id}`)).toBe('About Kafka');
+    expect(await entries(other)).toEqual([]);
+  });
+
+  it('brings back every other kind of record', async () => {
+    const { app, board, uses, connection, question } = await openWithKafka();
+    const before = await stored(app);
+    act(app, (tx) => deleteBoard(tx, board.id));
+    act(app, (tx) => deleteQuestions(tx, [question.id]));
+    act(app, (tx) => deleteRelationshipType(tx, uses.id));
+    expect(state(app).relationships.get(connection.id)?.typeId).toBe(FALLBACK_RELATIONSHIP_TYPE_ID);
+    for (const { step } of await entries(app)) await restore(app, step);
+    expect(state(app).relationships.get(connection.id)?.typeId).toBe(uses.id);
+    const after = await stored(app);
+    for (const table of [
+      'boards',
+      'boardNodes',
+      'questions',
+      'questionReviews',
+      'relationshipTypes',
+    ] as const) {
+      expect(after[table].toSorted((a, b) => a.id.localeCompare(b.id))).toEqual(
+        before[table].toSorted((a, b) => a.id.localeCompare(b.id)),
+      );
+    }
+  });
+
+  it('gives back links, and nothing else, to what has been edited since', async () => {
+    const { app, kafka, redis, question } = await openWithKafka();
+    act(app, (tx) => deleteConcepts(tx, [kafka.id]));
+    act(app, (tx) => updateQuestions(tx, [question.id], { title: 'Why a log?', note: 'New' }));
+    await restore(app);
+    const { title, note, conceptIds } = state(app).questions.get(question.id)!;
+    expect({ title, note }).toEqual({ title: 'Why a log?', note: 'New' });
+    expect(new Set(conceptIds)).toEqual(new Set([kafka.id, redis.id]));
+  });
+
+  it('separates two deletions that were saved together', async () => {
+    const { app, kafka, redis, question } = await openWithKafka();
+    act(app, (tx) => deleteConcepts(tx, [kafka.id]));
+    act(app, (tx) => deleteConcepts(tx, [redis.id]));
+    const [ofRedis, ofKafka] = (await entries(app)).toSorted((a) =>
+      a.items[0]!.name === 'Redis' ? -1 : 1,
+    );
+    await restore(app, ofKafka!.step);
+    expect(state(app).questions.get(question.id)?.conceptIds).toEqual([kafka.id]);
+    await restore(app, ofRedis!.step);
+    expect(new Set(state(app).questions.get(question.id)?.conceptIds)).toEqual(
+      new Set([kafka.id, redis.id]),
+    );
+  });
+
+  it('keeps a connection in the trash until both of its concepts exist', async () => {
+    const { app, kafka, redis, connection } = await openWithKafka();
+    act(app, (tx) => deleteConcepts(tx, [kafka.id]));
+    const ofKafka = await latest(app);
+    act(app, (tx) => deleteConcepts(tx, [redis.id]));
+    const ofRedis = (await entries(app)).find(({ step }) => step !== ofKafka)!.step;
+    expect(await restore(app, ofKafka)).toMatchObject({
+      restored: { concepts: 1 },
+      incomplete: { relationships: 1 },
+    });
+    expect(await entries(app)).toHaveLength(2);
+    await restore(app, ofRedis);
+    expect(await restore(app, ofKafka)).toMatchObject({ restored: { relationships: 1 } });
+    expect(state(app).relationships.has(connection.id)).toBe(true);
+    expect(await entries(app)).toEqual([]);
+  });
+
+  it('does not double a connection that was drawn again', async () => {
+    const { app, kafka, redis, uses, connection } = await openWithKafka();
+    act(app, (tx) => deleteRelationships(tx, [connection.id]));
+    act(app, (tx) =>
+      createRelationship(tx, { sourceId: kafka.id, targetId: redis.id, typeId: uses.id }),
+    );
+    expect(await restore(app)).toMatchObject({ restored: {}, replaced: { relationships: 1 } });
+    expect(state(app).relationships.size).toBe(1);
+  });
+
+  it('tells about links to something that was deleted as well', async () => {
+    const { app, kafka, question } = await openWithKafka();
+    act(app, (tx) => deleteQuestions(tx, [question.id]));
+    const ofQuestion = await latest(app);
+    act(app, (tx) => deleteConcepts(tx, [kafka.id]));
+    expect(await restore(app, ofQuestion)).toMatchObject({ lostLinks: 1 });
+    app.undo();
+    const ofKafka = (await entries(app)).find(({ step }) => step !== ofQuestion)!.step;
+    expect(await restore(app, ofKafka)).toMatchObject({ lostLinks: 0 });
+    expect(await restore(app, ofQuestion)).toMatchObject({ lostLinks: 0 });
+    expect(state(app).questions.get(question.id)?.conceptIds).toContain(kafka.id);
+  });
+
+  it('can be undone, and is refused when somebody else was faster', async () => {
+    const { app, kafka } = await openWithKafka();
+    act(app, (tx) => deleteConcepts(tx, [kafka.id]));
+    const step = await latest(app);
+    await restore(app, step);
+    app.undo();
+    expect(state(app).concepts.has(kafka.id)).toBe(false);
+    expect(await entries(app)).toMatchObject([{ items: [{ name: 'Kafka' }] }]);
+
+    const other = await openApp({ on: 2 });
+    await restore(other);
+    await other.persistence.flush();
+    expect(await restore(app, step)).toBeNull();
+    expect(state(app).concepts.has(kafka.id)).toBe(true);
+  });
+
+  it('ends with one of each when two computers do it at the same moment', async () => {
+    const { app, kafka } = await openWithKafka();
+    const before = await stored(app);
+    act(app, (tx) => deleteConcepts(tx, [kafka.id]));
+    const step = await latest(app);
+    const other = await openApp({ on: 2 });
+    await Promise.all([restore(app, step), restore(other, step)]);
+    await Promise.all([app.persistence.flush(), other.persistence.flush()]);
+    const after = await stored(app);
+    for (const table of ['concepts', 'relationships', 'boardNodes'] as const) {
+      expect(after[table]).toHaveLength(before[table].length);
+    }
+    expect(await entries(app)).toEqual([]);
+  });
+
+  it('works for thousands of records, and for records in an earlier format', async () => {
+    const app = await openApp();
+    const ids = act(app, (tx) => {
+      const board = createBoard(tx, { name: 'Large' });
+      return Array.from({ length: 1200 }, (_, index) => {
+        const { id } = createConcept(tx, { title: `Concept ${index}` });
+        addConceptToBoard(tx, board.id, id, { x: index, y: 0 });
+        return id;
+      });
+    });
+    await app.persistence.flush();
+    act(app, (tx) => deleteConcepts(tx, ids));
+    await app.persistence.flush();
+    await runSql(
+      `UPDATE changes SET data_version = 4, before = json_set(before, '$.status', 'needs-review')
+       WHERE kind = 'delete' AND table_name = 'concepts'`,
+    );
+    const [entry, ...others] = await entries(app);
+    expect(others).toEqual([]);
+    expect(entry).toMatchObject({ itemCount: 1200, deleted: { concepts: 1200, boardNodes: 1200 } });
+    await restore(app);
+    const { concepts, boardNodes } = await stored(app);
+    expect(concepts).toHaveLength(1200);
+    expect(boardNodes).toHaveLength(1200);
+    expect(new Set(concepts.map(({ status }) => status))).toEqual(new Set(['editing']));
+  });
+});
+
+describe('deleting for good', () => {
+  it('removes the text, and a late undo brings back the concept without it', async () => {
+    const { app, kafka } = await openWithKafka();
+    act(app, (tx) => deleteConcepts(tx, [kafka.id]));
+    const { revision } = await app.readTrash();
+    await app.deleteForGood(revision);
+    expect(await entries(app)).toEqual([]);
+    expect(await textOf(app, `doc_${kafka.id}`)).toBeUndefined();
+    app.undo();
+    await app.persistence.flush();
+    expect(app.useSaveStatus.getState()).toMatchObject({ phase: 'saved', error: null });
+    const { concepts } = await stored(app);
+    expect(concepts.find(({ id }) => id === kafka.id)).toMatchObject({
+      title: 'Kafka',
+      documentId: null,
+    });
+  });
+
+  it('spares the text of a concept that another tab is about to bring back', async () => {
+    const { app, kafka } = await openWithKafka();
+    const other = await openApp();
+    other.transact({ label: 'Delete' }, (tx) => deleteConcepts(tx, [kafka.id]));
+    await other.persistence.flush();
+    const { revision } = await app.readTrash();
+    other.control.fail = true;
+    other.undo();
+    await other.persistence.flush();
+    await app.deleteForGood(revision);
+    other.control.fail = false;
+    expect(await other.persistence.flush()).toBe(true);
+    const { concepts } = await stored(app);
+    expect(concepts.find(({ id }) => id === kafka.id)?.documentId).toBe(`doc_${kafka.id}`);
+    expect(await textOf(app, `doc_${kafka.id}`)).toBe('About Kafka');
+  });
+
+  it('is refused when all data was replaced since', async () => {
+    const { app, kafka } = await openWithKafka();
+    act(app, (tx) => deleteConcepts(tx, [kafka.id]));
+    const { revision } = await app.readTrash();
+    await app.gateway.replaceAll(app.emptySnapshot());
+    await expect(app.deleteForGood(revision)).rejects.toThrow('replaced');
+  });
+});
+
+describe('texts and drawings that belong to nothing', () => {
+  it('return to the concept they were written for', async () => {
+    const { app, kafka } = await openWithKafka();
+    act(app, (tx) => updateConcepts(tx, [kafka.id], { documentId: null }));
+    await app.persistence.flush();
+    await age();
+    const { items } = await app.readOwnerless();
+    expect(items).toMatchObject([{ id: `doc_${kafka.id}`, excerpt: 'About Kafka' }]);
+    expect(await app.adoptOwnerless(items[0]!)).toEqual({ collection: 'concepts', id: kafka.id });
+    await app.persistence.flush();
+    expect((await app.readOwnerless()).items).toEqual([]);
+  });
+
+  it('get a concept of their own when there is none', async () => {
+    const app = await openApp();
+    app.saveDocument('doc_1', markdownToBlocks('Lost'));
+    const drawingId = app.createDrawing({
+      format: 'excalidraw',
+      formatVersion: 1,
+      scene: [],
+      files: {},
+      plainText: 'Lost boxes',
+    });
+    await app.persistence.flush();
+    await age();
+    await runSql("UPDATE drawings SET updated_at = '2026-01-01T00:00:00.000Z'");
+    const { items } = await app.readOwnerless();
+    expect(items.map(({ id }) => id).toSorted()).toEqual(['doc_1', drawingId]);
+    for (const item of items) await app.adoptOwnerless(item);
+    await app.persistence.flush();
+    const { concepts } = await stored(app);
+    expect(concepts.map(({ title }) => title).toSorted()).toEqual([
+      'Restored drawing',
+      'Restored text',
+    ]);
+    expect((await app.readOwnerless()).items).toEqual([]);
+  });
+});

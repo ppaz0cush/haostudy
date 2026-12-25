@@ -92,6 +92,9 @@ const supersede = (older: UnsavedChange, newer: UnsavedChange): UnsavedChange =>
   ...newer,
   base: older.base,
   sent: older.sent,
+  // The record goes with what was deleted, and the version is worth keeping, whatever happens afterwards.
+  step: newer.step ?? older.step,
+  keepsVersion: newer.keepsVersion ?? older.keepsVersion,
 });
 
 /** A record can only be stored after what it refers to, and deleted before that. */
@@ -273,8 +276,8 @@ export function createPersistenceQueue({
         secure();
         limit = isComplete ? MAX_BATCH : Math.min(MAX_BATCH, limit * 2);
         // Others may have been refused only because this one was missing.
-        const isRepaired = batch.some((change) => known.has(keyOf(change)));
-        if (isRepaired) retryRefused();
+        const wasHeldUp = (key: string) => known.has(key) || repaired.has(key);
+        if (batch.some((change) => wasHeldUp(keyOf(change)))) retryRefused();
         // What was changed in the meantime waits for the next pause again.
         else if (isComplete) return;
         continue;

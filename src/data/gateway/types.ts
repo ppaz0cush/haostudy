@@ -9,14 +9,23 @@ import type {
   WorkspaceSnapshot,
 } from '@/contract';
 import type { Attachment, Id, IsoDateTime } from '@/domain';
+import type { HistoryGateway } from './history';
 
 /** One record as it should be, or is, stored; null when it is deleted. */
 export type StorageChange = {
   [K in TableName]: { table: K; id: Id; value: StoredRecords[K] | null };
 }[TableName];
 
+/** A change with what the history has to know about it. */
+export type SentChange = StorageChange & {
+  /** Names a deletion. Everything with the same name is one entry in the trash, and comes back together. */
+  step?: string | undefined;
+  /** What this replaces becomes a version of its own, however soon this follows. */
+  keepsVersion?: boolean | undefined;
+};
+
 /** A change that is not stored yet. */
-export type UnsavedChange = StorageChange & {
+export type UnsavedChange = SentChange & {
   /** When it was made, to decide between two edits of the same thing. */
   at: IsoDateTime;
   /** The record that was changed; undefined when the change created it. */
@@ -69,7 +78,7 @@ export interface Batch {
   workspaceId: string;
   /** What this tab knows. */
   since: Position;
-  changes: readonly StorageChange[];
+  changes: readonly SentChange[];
   /** Edits that were overruled, for the history. */
   lost: readonly StorageChange[];
   /** Also save if all data was replaced since. */
@@ -155,4 +164,5 @@ export interface DataGateway {
   /** Exchanges the current workspace with a kept one. */
   bringBack(keptId: string): Promise<void>;
   deleteKept(keptId: string): Promise<void>;
+  history: HistoryGateway;
 }

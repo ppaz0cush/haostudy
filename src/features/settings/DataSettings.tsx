@@ -1,12 +1,4 @@
-import {
-  canCleanUp,
-  deleteUnusedContent,
-  emptySnapshot,
-  findUnusedContent,
-  replaceWorkspace,
-  useEntities,
-  type WorkspaceSnapshot,
-} from '@/data';
+import { emptySnapshot, replaceWorkspace, useEntities, type WorkspaceSnapshot } from '@/data';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
@@ -32,34 +24,6 @@ function StorageSettings() {
   const relationships = useEntities((state) => state.relationships.size);
   const questions = useEntities((state) => state.questions.size);
   const boards = useEntities((state) => state.boards.size);
-  const explainRefusal = () =>
-    toast({
-      title: 'Not possible at the moment',
-      description: 'Close all other HaoStudy tabs, reload this one, and try again.',
-    });
-
-  const cleanUp = async () => {
-    if (!(await canCleanUp())) {
-      explainRefusal();
-      return;
-    }
-    const unused = await findUnusedContent();
-    const { documentIds, drawingIds, attachmentIds } = unused;
-    if (documentIds.length + drawingIds.length + attachmentIds.length === 0) {
-      toast({ title: 'There is nothing to clean up' });
-      return;
-    }
-    const confirmed = await confirm({
-      title: `Delete ${plural(documentIds.length, 'unused document')}, ${plural(drawingIds.length, 'drawing')} and ${plural(attachmentIds.length, 'file')}?`,
-      description:
-        'They belonged to concepts, questions, drawings or images that were deleted. This cannot be undone.',
-      confirmLabel: 'Delete them',
-      danger: true,
-    });
-    if (!confirmed) return;
-    if (await deleteUnusedContent(unused)) toast({ title: 'Cleaned up' });
-    else explainRefusal();
-  };
 
   return (
     <SettingGroup
@@ -70,20 +34,6 @@ function StorageSettings() {
         label="Content"
         description={`${plural(concepts, 'concept')}, ${plural(relationships, 'connection')}, ${plural(questions, 'question')}, ${plural(boards, 'board')}`}
       />
-      <SettingRow
-        label="Unused documents and files"
-        description="Deleting a concept keeps its document, so that it can be undone."
-      >
-        <Button
-          onClick={() =>
-            void cleanUp().catch((error: unknown) =>
-              toast({ title: 'Cleaning up failed', description: reasonOf(error) }),
-            )
-          }
-        >
-          Clean up…
-        </Button>
-      </SettingRow>
     </SettingGroup>
   );
 }

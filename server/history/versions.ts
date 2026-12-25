@@ -1,4 +1,10 @@
-import { isContentTable, type ContentTable, type RecordChange, type WireRecords } from '@/contract';
+import {
+  currentSchemaVersion,
+  isContentTable,
+  type ContentTable,
+  type RecordChange,
+  type WireRecords,
+} from '@/contract';
 import type { Id, IsoDateTime } from '@/domain';
 import { readRecords } from '../records/read';
 
@@ -75,9 +81,7 @@ export async function keepVersions(
   const statements: D1PreparedStatement[] = [];
   for (const [table, group] of Map.groupBy(changes, (change) => change.table)) {
     if (!isContentTable(table)) continue;
-    const next = new Map(
-      group.map(({ id, value }) => [id, value ? sizeOf(value as WireRecords[ContentTable]) : 0]),
-    );
+    const next = new Map(group.map((change) => [change.id, change]));
     const { results } = await db
       .prepare(
         `SELECT t.id, t.revision, t.created_at AS createdAt, t.updated_at AS updatedAt,
@@ -89,9 +93,11 @@ export async function keepVersions(
       )
       .bind(workspaceId, JSON.stringify([...next.keys()]), table)
       .all<Existing>();
-    const worthKeeping = results.filter((existing) =>
-      isWorthKeeping(existing, { at: now, actor, size: next.get(existing.id) ?? 0 }),
-    );
+    const worthKeeping = results.filter((existing) => {
+      const { value, keepsVersion } = next.get(existing.id)!;
+      const size = value ? sizeOf(value as WireRecords[ContentTable]) : 0;
+      return keepsVersion || isWorthKeeping(existing, { at: now, actor, size });
+    });
     if (worthKeeping.length === 0) continue;
     const contents = await readRecords(
       db,
@@ -105,8 +111,8 @@ export async function keepVersions(
         db
           .prepare(
             `INSERT OR IGNORE INTO content_versions
-               (workspace_id, table_name, record_id, revision, written_at, written_by, replaced_at, record, size, refers_to)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
+               (workspace_id, table_name, record_id, revision, written_at, written_by, replaced_at, size, refers_to, data_version, record)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
           )
           .bind(
             workspaceId,
@@ -116,9 +122,10 @@ export async function keepVersions(
             existing.updatedAt,
             existing.writtenBy,
             at,
-            await compress(record),
             record.length,
             JSON.stringify(idsOfContentIn(record)),
+            currentSchemaVersion(),
+            await compress(record),
           ),
         ...(await thinOut(db, workspaceId, table, id, now)),
       );

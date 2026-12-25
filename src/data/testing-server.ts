@@ -94,15 +94,15 @@ const [migrations, { createApp }, { createSession }] = await Promise.all([
 ]);
 const app = createApp();
 let env = { DB: new Database(), FILES: new Files(), ENVIRONMENT: 'local' };
-let key = '';
+let session = '';
 
-/** A new server without any data. The tests have a key for it. */
+/** A new server without any data. The tests are signed in there. */
 export async function resetServer(): Promise<void> {
   env = { DB: new Database(), FILES: new Files(), ENVIRONMENT: 'local' };
   for (const { queries } of migrations) {
     await env.DB.batch(queries.map((sql) => env.DB.prepare(sql)));
   }
-  key = (await createSession(env.DB, 'key', 'Test')).token;
+  session = (await createSession(env.DB, 'browser', 'Test')).token;
 }
 
 /** Looks into the database, or changes it in a way that the server never would. */
@@ -134,6 +134,8 @@ export function connect(
   const send = (url: string, init: RequestInit) => {
     const headers = new Headers(init.headers);
     // Browsers do this on their own.
+    headers.set('Cookie', `haostudy_session=${session}`);
+    headers.set('Origin', 'http://localhost');
     if (init.body instanceof Blob) headers.set('Content-Length', String(init.body.size));
     return app.fetch(new Request(url, { ...init, headers }), env);
   };
@@ -156,7 +158,6 @@ export function connect(
   };
   return createConnection({
     origin: 'http://localhost',
-    headers: { Authorization: `Bearer ${key}` },
     fetch: sendDisturbed,
   });
 }

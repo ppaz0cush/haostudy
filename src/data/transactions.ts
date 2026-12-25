@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Id, Tx } from '@/domain';
-import { applyEntityChanges, createRecordingTx, type EntityChange } from './entity-store';
-import { persistence, type QueuedChange } from './persistence';
+import { createRecordingTx, type EntityChange } from './entity-store';
+import { publish } from './publish';
 import { hasEffect, revert, type ChangeSet } from './revert';
 
 const HISTORY_LIMIT = 200;
@@ -104,17 +104,6 @@ export function transact<T>(options: TransactOptions, operation: (tx: Tx) => T):
   // Every page shows the general history, and there nobody can see what was done on a board since.
   if (scope !== APP_SCOPE) setStacks(APP_SCOPE, { redo: [] });
   return result;
-}
-
-function publish(changes: readonly EntityChange[]): void {
-  if (changes.length === 0) return;
-  applyEntityChanges(changes);
-  persistence.enqueue(
-    changes.map(
-      ({ collection, id, before, after }) =>
-        ({ table: collection, id, value: after ?? null, base: before }) as QueuedChange,
-    ),
-  );
 }
 
 /** Null when something else has changed one of the records in between, which is not to be undone. */

@@ -10,6 +10,7 @@ import {
 import { requireSession } from './auth/access';
 import { accountRoutes, signInRoutes } from './auth/routes';
 import { fileRoutes } from './files/routes';
+import { historyRoutes } from './history/routes';
 import { ApiError, explainDatabaseError } from './http/errors';
 import { createRouter, type AppEnv } from './http/router';
 import { healthRoutes } from './maintenance/health';
@@ -94,6 +95,7 @@ export function createApp() {
   // Whatever is added below needs somebody who has signed in.
   api.use(requireSession, requireCurrentApp);
   api.route('/', workspaceRoutes);
+  api.route('/', historyRoutes);
   api.route('/', fileRoutes);
 
   const app = createRouter();

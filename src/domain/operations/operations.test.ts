@@ -4,6 +4,7 @@ import { emptySnapshot } from '@/data/snapshot';
 import { transact } from '@/data/transactions';
 import {
   addConceptToBoard,
+  afterDeletion,
   changeRelationshipType,
   correctReview,
   createBoard,
@@ -34,6 +35,8 @@ import {
   updateQuestions,
   updateRelationship,
   updateTopic,
+  type CollectionName,
+  type Id,
   type Tx,
 } from '..';
 
@@ -105,6 +108,31 @@ describe('shared concepts', () => {
     const { boards, nodes } = createSample();
     run((tx) => updateBoardNodes(tx, boards[1].id, [{ id: nodes[0]!.id, x: 999 }]));
     expect(state().boardNodes.get(nodes[0]!.id)?.x).toBe(0);
+  });
+});
+
+describe('what a deletion has done to the records that stay', () => {
+  it('can be worked out from how they were before', () => {
+    const { topic, redis, kafka, relationship, question } = createSample();
+    const kind = run((tx) => createRelationshipType(tx, { name: 'feeds' }));
+    run((tx) => changeRelationshipType(tx, relationship.id, kind.id));
+    const before = {
+      topic: state().topics.get(topic.id)!,
+      question: state().questions.get(question.id)!,
+      relationship: state().relationships.get(relationship.id)!,
+      kafka: state().concepts.get(kafka.id)!,
+    };
+    run((tx) => {
+      deleteRelationshipType(tx, kind.id);
+      deleteConcepts(tx, [redis.id]);
+    });
+    const isDeleted = (collection: CollectionName, id: Id) => !state()[collection].has(id);
+    expect(afterDeletion('topics', before.topic, isDeleted).fundamentalConceptIds).toEqual([]);
+    expect(afterDeletion('questions', before.question, isDeleted).conceptIds).toEqual([kafka.id]);
+    expect(afterDeletion('relationships', before.relationship, isDeleted).typeId).toBe(
+      FALLBACK_RELATIONSHIP_TYPE_ID,
+    );
+    expect(afterDeletion('concepts', before.kafka, isDeleted)).toEqual(before.kafka);
   });
 });
 
