@@ -1,4 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
+import type { Context } from 'hono';
 import {
   activateRequestSchema,
   importRequestSchema,
@@ -17,7 +18,7 @@ import {
 } from '@/contract';
 import { actorOf } from '../auth/access';
 import { ApiError } from '../http/errors';
-import { answers, body, createRouter, described, sendJson } from '../http/router';
+import { answers, body, createRouter, described, sendJson, type AppEnv } from '../http/router';
 import { findRecords, readPage, readRecords } from '../records/read';
 import { requireValid } from '../records/validate';
 import { readDelta } from './delta';
@@ -37,6 +38,8 @@ const id = z.string().meta({ description: 'The id of a workspace, see `GET /work
 const table = z.enum(TABLE_NAMES);
 const done = z.object({ done: z.literal(true) });
 const record = described<WireRecord>('A record as it is stored');
+const sizeOf = (c: Context<AppEnv>) =>
+  Number(c.req.header('Content-Length') ?? Number.POSITIVE_INFINITY);
 
 /** What the app itself uses. Programs are better served by the endpoints for concepts, questions and so on. */
 export const workspaceRoutes = createRouter()
@@ -82,7 +85,8 @@ export const workspaceRoutes = createRouter()
       const { table: name, part, records } = c.req.valid('json');
       const values = records as unknown as WireRecord[];
       if (part === 'records') {
-        requireValid(values.map((value) => ({ table: name, id: value.id, value })));
+        const changes = values.map((value) => ({ table: name, id: value.id, value }));
+        requireValid(changes, sizeOf(c));
       }
       const { id: workspaceId } = c.req.valid('param');
       await importRecords(c.env.DB, workspaceId, name, part, values, actorOf(c.get('session')));
@@ -227,7 +231,7 @@ export const workspaceRoutes = createRouter()
     }),
     async (c) => {
       const request = c.req.valid('json') as unknown as SaveRequest;
-      requireValid(request.changes);
+      requireValid(request.changes, sizeOf(c));
       const isTwice = new Set(request.changes.map((change: RecordChange) => change.id)).size;
       if (isTwice < request.changes.length) {
         throw new ApiError('bad_request', 'A batch can only contain one change for each record');

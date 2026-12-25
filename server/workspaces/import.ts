@@ -1,6 +1,6 @@
 import type { TableName, WireRecord } from '@/contract';
 import { ApiError } from '../http/errors';
-import { putLists, putRecords, toJsonLists } from '../records/write';
+import { pack, putLists, putRecords } from '../records/write';
 import { requireWorkspace } from './workspaces';
 
 /**
@@ -20,8 +20,7 @@ export async function importRecords(
     throw new ApiError('forbidden', 'Data can only be imported into a new workspace');
   }
   const target = { db, workspaceId, revision, actor };
-  const statements = toJsonLists(records).flatMap((list) =>
-    part === 'records' ? [putRecords(target, table, list)] : putLists(target, table, list),
-  );
+  const put = part === 'records' ? putRecords : putLists;
+  const statements = put(target, table, pack(table, records));
   if (statements.length > 0) await db.batch(statements);
 }

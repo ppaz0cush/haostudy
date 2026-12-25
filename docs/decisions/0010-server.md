@@ -12,6 +12,9 @@ survive a change of the hosting company. There is one user, but the user has sev
 - _The app keeps everything in memory and saves in batches._ Nothing waits for the server while the user works.
 - _One revision for the whole workspace._ A batch is only stored when the tab knows everything that was stored before. The tab merges,
   because only it knows what the user was doing. The details are in the README of `src/data`.
+- _The browser keeps a copy of the metadata_ and only asks for what has changed since. Loading everything takes five requests one after
+  the other, reads 20,000 rows, and with the data of many years 120,000: 40 starts would use up the 5 million of a day. The change log
+  that keeps tabs up to date makes the copy reliable, and it is made from scratch once a day.
 - _The browser stretches the password._ The free plan allows 10 ms of CPU per request; doing it properly takes 50. The server never sees the
   password, and stores a hash of the result.
 - _Nothing is deleted on the way._ Every change is logged with the record as it was before, and texts have versions.

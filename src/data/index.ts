@@ -53,6 +53,7 @@ export { currentSchemaVersion, migrateRecord, type KeptWorkspace } from '@/contr
 export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readAttachment, readContent } from './read-content';
 export { rescueData } from './rescue';
+export { browserCopy } from './server/copy';
 export { createServerGateway } from './server/gateway';
 export { emptySnapshot } from './snapshot';
 export {

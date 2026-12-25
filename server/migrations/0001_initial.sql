@@ -316,7 +316,7 @@ CREATE TABLE changes (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX changes_deletions ON changes (workspace_id, revision) WHERE kind = 'delete';
 
--- Earlier versions of documents and drawings: the record as JSON, compressed with gzip.
+-- Earlier versions of documents and drawings: the record as JSON, compressed with gzip unless it is very long.
 CREATE TABLE content_versions (
   workspace_id TEXT NOT NULL REFERENCES workspaces (id),
   table_name TEXT NOT NULL,
@@ -325,7 +325,7 @@ CREATE TABLE content_versions (
   written_at TEXT NOT NULL,
   written_by TEXT NOT NULL,
   replaced_at TEXT NOT NULL,
-  record BLOB NOT NULL,
+  record ANY NOT NULL,                   -- a blob when it is compressed, otherwise text
   size INTEGER NOT NULL,                 -- before compression
   refers_to TEXT NOT NULL,               -- ids of the files and drawings in it, which must be kept as well
   PRIMARY KEY (workspace_id, table_name, record_id, revision)

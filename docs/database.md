@@ -31,6 +31,16 @@ DROP TABLE concepts_copy;
 
 All of it has to be in one migration file, which is applied completely or not at all.
 
+## Changing data with SQL
+
+Browsers keep a copy of all metadata and only ask for what the change log says (`src/data/server/copy.ts`), so they do not notice
+what was changed past the server. Whoever does that also gives the workspace a new head, which makes every browser load everything
+again. A migration that changes records needs that, too, unless it also raises the version of the data format:
+
+```sql
+UPDATE workspaces SET head = 'reason-and-date' WHERE status = 'current';
+```
+
 ## When a migration fails
 
 Nothing of it was applied. The app keeps running with the version before, because the new one is only deployed after its migrations.

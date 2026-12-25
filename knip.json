@@ -4,6 +4,7 @@
     "src/main.tsx",
     "src/features/*/index.ts",
     "src/features/*/pages.ts",
+    "src/data/testing-costs.ts",
     "src/data/testing-demo.ts",
     "tests/**/*.ts"
   ],

@@ -294,9 +294,9 @@ describe('a change that the server cannot store', () => {
 
   it('sends a very large operation in several steps, with what is referred to first', async () => {
     const { queue, saved } = setup();
-    queue.enqueue([...many(1500), change('top', 'topic', 'topics')]);
+    queue.enqueue([...many(700), change('top', 'topic', 'topics')]);
     expect(await queue.flush()).toBe(true);
-    expect(saved.map((batch) => batch.length)).toEqual([1000, 501]);
+    expect(saved.map((batch) => batch.length)).toEqual([400, 301]);
     expect(saved[0]?.[0]).toBe('topic');
   });
 });
