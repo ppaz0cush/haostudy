@@ -36,16 +36,15 @@ async function findPlaces(word: string, { tabs, computers }: World): Promise<str
       .filter(({ storage }) => holds(findJournals(storage)))
       .map(({ number }) => `journal on computer ${number}`),
     ...tabs.flatMap(({ name, app }) => {
-      const { changes: waiting, lost } = app.persistence.work();
       return [
         ...(holds(listsOf(app)) ? [`${name}: shown`] : []),
-        ...waiting
+        ...app.persistence
+          .pending()
           .filter(holds)
           .map(
             ({ table, id, value }) =>
               `${name}: unsaved ${value ? 'change' : 'deletion'} of ${table} ${id}`,
           ),
-        ...(holds(lost) ? [`${name}: unsaved, overruled`] : []),
       ];
     }),
   ];

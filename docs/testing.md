@@ -57,8 +57,7 @@ SEED=123 WORD=title4 npx vitest run src/data/simulation   # and where this word 
 
 When one fails, the output has its seed and all that has happened. The same seed leads to the same history, because time is simulated and
 chance comes from the seed. That is only true for the same code: after a change to the app, the seed can lead to another history.
-Keep what you find as a short test of its own, such as those in `found.test.ts`. Those with `it.fails` are known and not repaired yet, so
-a long run reports about one of a hundred histories because of them. A new kind of step belongs into `steps.ts`, with its weight.
+Keep what you find as a short test next to the file that was wrong. A new kind of step belongs into `steps.ts`, with its weight.
 
 Not covered: requests that take too long, backups as ZIP files, drawings within texts, and everything that only a real browser does.
 

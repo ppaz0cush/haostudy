@@ -1,4 +1,5 @@
 import {
+  documentIdFor,
   documentToPlainText,
   mergeBlocks,
   nowIso,
@@ -39,7 +40,9 @@ function save(
   basedOn?: readonly DocBlock[],
   keepsVersion?: boolean,
 ): void {
-  const base = cache.get(id);
+  // What a closed tab has left may wait to be saved without being shown, if its concept does not know of it.
+  const unsaved = persistence.get('documents', id)?.value as RichDocument | null | undefined;
+  const base = cache.get(id) ?? unsaved ?? undefined;
   const content =
     base && basedOn && !isSame(base.blocks, basedOn)
       ? mergeBlocks(basedOn, blocks, base.blocks)
@@ -61,11 +64,10 @@ function save(
 }
 
 /**
- * Creates the document of a concept or question; the caller stores the returned id there. The id
- * follows from the owner, so everybody who starts writing at the same time shares one document.
+ * Creates the document of a concept or question; the caller stores the returned id there.
  */
 export function createDocument(ownerId: Id, blocks: DocBlock[], basedOn?: readonly DocBlock[]): Id {
-  const id = `doc_${ownerId}`;
+  const id = documentIdFor(ownerId);
   saveDocument(id, blocks, basedOn);
   return id;
 }

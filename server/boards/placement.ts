@@ -1,4 +1,5 @@
 import {
+  DEFAULT_NODE_SIZE,
   findFreeSpots,
   forceLayout,
   suggestNodeSize,
@@ -49,8 +50,9 @@ function placeBelow(
   others: readonly (NewNode | BoardNode)[],
   conceptIds: readonly Id[],
 ): ReadonlyMap<Id, NodePlacement> {
-  const boxes = others.flatMap(({ x, y, width = 160, height = 42 }) =>
-    x === undefined || y === undefined ? [] : [{ x, y, width, height }],
+  const boxes = others.flatMap(
+    ({ x, y, width = DEFAULT_NODE_SIZE.width, height = DEFAULT_NODE_SIZE.height }) =>
+      x === undefined || y === undefined ? [] : [{ x, y, width, height }],
   );
   const spots = findFreeSpots(boxes, conceptIds.length);
   return new Map(conceptIds.map((id, index) => [id, spots[index] ?? { x: 0, y: 0 }]));

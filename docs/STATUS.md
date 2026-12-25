@@ -6,6 +6,10 @@ Git has the history. A test limits its length._
 **Phase:** the backend is complete on the branch `feat/backend`, and waits for the user's acceptance. The user still works with the version
 before, which keeps everything in the browser (branch `main`, port 5180).
 
+**What the user wants** (2026-12-26): HaoStudy instead of Notion, on the way to a job at a large technology company. Alone, on his own
+computer, not published anywhere, so security has no priority. It has to stay easy to change every week for five years, by agents who do not know
+each other. His data comes before everything.
+
 ## What there is
 
 Everything in `openspec/specs` works on a local server: knowledge, documents, drawings, boards, questions, practice, exploration,
@@ -15,6 +19,10 @@ data in `~/.haostudy`, and tools look into it, back it up and bring it back ([ma
 scenarios after every push.
 
 ## Now
+
+**In progress on 2026-12-26:** a review of the whole project in five areas, on the branches `ppaz0cush/review-app`, `-server`, `-tools`, `-versions` and
+`-tests`, each in a worktree of its own (`git worktree list`). They are merged into `feat/backend` one by one. New features for the user's preparation
+follow. If this was interrupted: merge what is complete, and give up the rest.
 
 **Next: the user tries it.** An instance with demo content is at http://localhost:5200, with its data in `~/haostudy-acceptance`. If it does not
 run any more, start it in the folder of `feat/backend`: `npm start -- --data ~/haostudy-acceptance --port 5200`. Fix what the user finds first.
@@ -29,12 +37,12 @@ When the user has accepted:
 
 What was built: [tasks](../openspec/changes/add-backend/tasks.md). Why it is built this way: [decision 0010](decisions/0010-server.md) and the
 README of `src/data`. Four independent audits and two security reviews have looked at it. Their findings are fixed or in the
-[backlog](BACKLOG.md), except for those in the first point below.
+[backlog](BACKLOG.md), except for those in the first point below. What goes wrong on the server is in `errors.log` in the folder with the data.
 
 ## Known limitations
 
-- Six findings of the security review are open, one of them high: [SECURITY-REVIEW.md](../SECURITY-REVIEW.md). Until then, check or restore only backups
-  that you have made yourself. The user has decided on 2026-12-25 to have them written down first, not fixed.
+- Four findings of the security review are open: [SECURITY-REVIEW.md](../SECURITY-REVIEW.md). The user has decided that security has no priority. Check
+  or restore only backups that you have made yourself.
 - Search in the app covers titles and descriptions, not the text of documents and drawings. The API for programs has a full-text search.
 - The layout is made for a desktop window. It adapts down to about 1,000 pixels; phones are not supported.
 - AI assistants that use MCP only reach the app while it is open in a tab, and cannot change data. With a key, the API can do both.

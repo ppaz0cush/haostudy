@@ -29,9 +29,9 @@ There are two histories to continue: the **data format** (records as the app and
 6. **Demo content.** Adjust `src/mock-data/generate.ts` if the field should be visible there.
 7. **Version history.** A new field of a concept or question gets its name and its words in `src/features/history/fields.ts`. No test
    notices when that is forgotten.
-8. **Programs and readable backups.** The API in `server/<area>/schema.ts`: `to…` for reading, where the compiler reports the field, and
-   `content` and `New…` for writing, where nothing does. `tools/backup/pages/build-pages.ts`, if somebody who reads a backup without the
-   app should see it.
+8. **Programs and readable backups.** "Where a change goes" in `server/README.md` lists what the API, the search and assistants need, for
+   a field and for a new kind of record, and what nothing reports. `tools/backup/pages/build-pages.ts`, if somebody who reads a backup
+   without the app should see it.
 9. **Documentation.** `docs/domain.md` when a rule changes.
 
 The compiler also names every test that has a complete record. A new column of a table appears in all views that the user has saved; hide it

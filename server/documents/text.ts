@@ -1,6 +1,7 @@
 import {
   attachmentIdFromUrl,
   createId,
+  documentIdFor,
   documentToPlainText,
   markdownToBlocks,
   nowIso,
@@ -14,7 +15,7 @@ import { withIds, type Selection } from '../shared/selection';
 import type { WorkingCopy } from '../shared/working-copy';
 import { acceptBlocks } from './blocks';
 import type { NewText, SentBlock } from './schema';
-import { documentIdFor, drawingsFor } from './target';
+import { drawingsFor } from './target';
 
 /** New for every text, because the blocks of a document that two people extend must not get the same ids. */
 export const newIdPrefix = (): string => `${createId('blk')}-`;

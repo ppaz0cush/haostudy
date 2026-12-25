@@ -55,14 +55,15 @@ const WORTH_LOGGING: readonly ErrorCode[] = [
 
 function handleError(error: Error, context: Context<AppEnv>): Response {
   const requestId = context.get('requestId');
-  const known =
-    error instanceof ApiError ? error : (explainRefusal(error) ?? explainDatabaseError(error));
+  const refusal = error instanceof ApiError ? error : explainRefusal(error);
+  const known = refusal ?? explainDatabaseError(error);
   if (!known || WORTH_LOGGING.includes(known.code)) {
     // Never the content of a request: it is the user's knowledge.
     const { method, path } = context.req;
     const code = known?.code ?? 'internal';
     const entry = { requestId, method, path, code, message: error.message };
-    console.error(JSON.stringify(known ? entry : { ...entry, stack: error.stack }));
+    // What the server refuses on purpose explains itself. For everything else, only the stack says where it is from.
+    console.error(JSON.stringify(refusal ? entry : { ...entry, stack: error.stack }));
   }
   const { code, status, message, details, headers } =
     known ?? new ApiError('internal', 'Something unexpected happened on the server');

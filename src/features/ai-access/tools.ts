@@ -21,7 +21,6 @@ const COLLECTIONS = [
 export type ReadableCollection = (typeof COLLECTIONS)[number];
 
 const SEARCH_TYPES = ['concept', 'question', 'topic', 'board'] as const;
-export type SearchType = (typeof SEARCH_TYPES)[number];
 
 const id = (description: string) => ({ type: 'string', minLength: 1, description });
 const count = (maximum: number, standard: number) => ({
@@ -30,6 +29,11 @@ const count = (maximum: number, standard: number) => ({
   maximum,
   description: `At most ${maximum}. Default: ${standard}.`,
 });
+const offset = {
+  type: 'integer',
+  minimum: 0,
+  description: 'How many to skip: the `next` of the page before.',
+};
 const object = <P extends Record<string, unknown>>(
   properties: P,
   required: (keyof P & string)[] = [],
@@ -47,20 +51,22 @@ export const TOOLS = {
   get_overview: {
     title: 'Overview',
     description:
-      'Start here. How the data is organized, how much there is, all topics and kinds of connection with their ids, and how well the user knows each topic.',
+      'Start here. What the words mean, how much there is, all topics and kinds of connection with their ids, and how well the user knows each topic. collections says how many records list_records can list.',
     changesData: false,
     inputSchema: object({}),
   },
   search: {
     title: 'Search',
     description:
-      'Finds concepts, questions, topics and boards by their titles, descriptions and the full text of their documents, answers and drawings. All words must occur. Returns ids for get_record, best matches first.',
+      'Finds concepts, questions, topics and boards by their titles, descriptions and the full text of their documents, answers and drawings. All words must occur, ten at most. Returns ids for get_record, best matches first.',
     changesData: false,
     inputSchema: object(
       {
         query: { type: 'string', minLength: 1 },
         types: { type: 'array', items: { type: 'string', enum: SEARCH_TYPES } },
-        limit: count(100, 20),
+        archived: { type: 'string', enum: ['any', 'no', 'yes'], description: 'Default: any.' },
+        offset,
+        limit: count(50, 20),
       },
       ['query'],
     ),
@@ -76,7 +82,7 @@ export const TOOLS = {
         topic_id: id(
           'Only records that belong to this topic. Works for concepts, questions and boards.',
         ),
-        offset: { type: 'integer', minimum: 0 },
+        offset,
         limit: count(200, 50),
       },
       ['collection'],
@@ -85,7 +91,7 @@ export const TOOLS = {
   get_record: {
     title: 'Read one item',
     description:
-      'Everything about one item, whatever it is. A concept comes with its document as Markdown, connections, boards and questions; a question with its answer, concepts and reviews; a board with its concepts, positions and connections; a topic with everything that belongs to it. What is archived is included, and marked. isComplete: false says that a text contains something that Markdown cannot express, such as a color or the width of an image; the id of the document with raw returns the original. Works with any id: cpt_, qst_, brd_, top_, doc_, drw_, att_ and so on.',
+      'Everything about one item, whatever it is. A concept comes with its document as Markdown, connections, boards and questions; a question with its answer, concepts and reviews, where a confidence goes from 1 (blank) to 5 (fluent); a board with its concepts, positions and connections; a topic with everything that belongs to it. What is archived is included, and has the date in archivedAt. isComplete: false says that a text contains something that Markdown cannot express, such as a color or the width of an image; the id of the document with raw returns the original. Works with any id: cpt_, qst_, brd_, top_, doc_, drw_, att_ and so on.',
     changesData: false,
     inputSchema: object(
       {
@@ -101,7 +107,7 @@ export const TOOLS = {
   get_graph: {
     title: 'Knowledge graph',
     description:
-      'The concepts around a concept or a question, step by step, and all connections between them. Archived concepts are left out.',
+      'The concepts around a concept or a question, step by step, and all connections between them. The most connected come first when there are more than the limit, and total says how many there are. Archived concepts are left out.',
     changesData: false,
     inputSchema: object(
       {

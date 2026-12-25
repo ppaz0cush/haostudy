@@ -51,7 +51,7 @@ export async function describeCurrentWorkspace(db: D1Database): Promise<Workspac
   const [current, kept] = await db.batch([
     db.prepare("SELECT * FROM workspaces WHERE status = 'current'"),
     db.prepare(
-      `SELECT w.id, w.revision, w.head, w.source, w.kept_at AS at, ${['concepts', 'questions', 'boards'].map(count).join(', ')}
+      `SELECT w.id, w.source, w.kept_at AS at, ${['concepts', 'questions', 'boards'].map(count).join(', ')}
        FROM workspaces w WHERE w.status = 'kept' ORDER BY w.kept_at DESC, w.id`,
     ),
   ]);

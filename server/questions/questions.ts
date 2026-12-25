@@ -9,6 +9,7 @@ import {
 import { firstText } from '../documents/new-text';
 import { textOf, toDocument } from '../documents/read';
 import { targetOf } from '../documents/target';
+import { conceptRefAsJson } from '../shared/concept-ref';
 import { describeDeletion, type Deletion } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import { changeArchived, changeDates, hasOneOf, hasState, ORDERS } from '../shared/fields';
@@ -85,7 +86,7 @@ export const listQuestions = (
 };
 
 /** As JSON, in the order in which the user has put them. */
-const CONCEPTS = `(SELECT json_group_array(json_object('id', c.id, 'title', c.title) ORDER BY q.position)
+const CONCEPTS = `(SELECT json_group_array(${conceptRefAsJson('c')} ORDER BY q.position)
   FROM question_concepts q JOIN concepts c ON c.workspace_id = q.workspace_id AND c.id = q.concept_id
   WHERE q.workspace_id = t.workspace_id AND q.question_id = t.id)`;
 

@@ -1,5 +1,6 @@
 import type { ContentTable, ContentVersions, StoredRecords } from '@/contract';
 import {
+  documentIdFor,
   updateConcepts,
   updateQuestions,
   type CollectionName,
@@ -25,7 +26,7 @@ export function textIdOf({ collection, id }: TextOwner): Id {
   const { concepts, questions } = useEntities.getState();
   const known =
     collection === 'concepts' ? concepts.get(id)?.documentId : questions.get(id)?.answerDocumentId;
-  return known ?? `doc_${id}`;
+  return known ?? documentIdFor(id);
 }
 
 /** The versions of a text or drawing. What this tab has just written is the present one. */

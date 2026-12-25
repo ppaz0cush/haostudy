@@ -1,4 +1,6 @@
-import { createBuilder, preview } from 'vite';
+import { appendFileSync, renameSync, statSync } from 'node:fs';
+import { stripVTControlCharacters } from 'node:util';
+import { createBuilder, createLogger, preview, type Logger } from 'vite';
 import { tellStoppedApp } from '../backup/last-backup.ts';
 import { Refusal, tell, type Command } from '../command.ts';
 import { askWhoIsThere } from '../data/address.ts';
@@ -74,7 +76,33 @@ async function serve(folder: DataFolder, port: number): Promise<void> {
   await updateDatabase(folder);
   await tellStoppedApp(folder);
   // Not "localhost": where that has two addresses, Node may listen at one and look for the app at the other.
-  await preview({ ...options, preview: { host: '127.0.0.1', port, strictPort: true } });
+  await preview({
+    ...options,
+    preview: { host: '127.0.0.1', port, strictPort: true },
+    customLogger: createLog(folder.errors),
+  });
+}
+
+const LARGE = 1024 * 1024;
+
+/** The window with the messages is closed by the time that somebody looks for the reason, so they are in a file as well. */
+function createLog(file: string): Logger {
+  if ((statSync(file, { throwIfNoEntry: false })?.size ?? 0) > LARGE) renameSync(file, `${file}.1`);
+  const logger = createLogger();
+  for (const level of ['warn', 'error'] as const) {
+    const show = logger[level];
+    logger[level] = (message, options) => {
+      const line = `${new Date().toISOString()} ${stripVTControlCharacters(message)}\n`;
+      show(message, options);
+      // At once, because the last message before a crash is the one that matters.
+      try {
+        appendFileSync(file, line);
+      } catch {
+        // A full disk is no reason to stop the app.
+      }
+    };
+  }
+  return logger;
 }
 
 export const untilStopped = (): Promise<void> =>

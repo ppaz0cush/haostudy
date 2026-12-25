@@ -15,7 +15,9 @@ const RealDate = Date;
 const QUIET_TURNS = 8;
 /** Longer than anything that a test waits for, in simulated and in real milliseconds. */
 const PATIENCE = 60 * 60_000;
-const REAL_PATIENCE = 10_000;
+const REAL_PATIENCE = 60_000;
+/** Of the computer itself. Its date can jump by seconds, and this cannot. */
+const realNow = performance.now.bind(performance);
 
 let working = 0;
 const outside = new AsyncLocalStorage<true>();
@@ -42,11 +44,11 @@ function pauseWork(task: () => void): () => void {
 }
 
 async function comeToRest(): Promise<void> {
-  const latest = RealDate.now() + REAL_PATIENCE;
+  const latest = realNow() + REAL_PATIENCE;
   for (let quiet = 0; quiet < QUIET_TURNS; quiet++) {
     await nextTurn();
     if (working > 0) quiet = 0;
-    if (RealDate.now() > latest) throw new Error('This would never end');
+    if (realNow() > latest) throw new Error('This would never end');
   }
 }
 
