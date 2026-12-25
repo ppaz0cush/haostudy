@@ -127,7 +127,7 @@ test.describe('data', () => {
       route.fulfill({
         json: {
           database: { used: 430_000_000, limit: 500_000_000 },
-          files: { used: 9_140_000_000, limit: 10_000_000_000, count: 1200 },
+          files: { used: 9_140_000_000, limit: 9_500_000_000, count: 1200 },
         },
       }),
     );
@@ -138,7 +138,7 @@ test.describe('data', () => {
     // More files are stored nevertheless, and they cost money.
     await expect(
       page.getByText(
-        /1,200 images and files: 9.1 GB of the 10 GB.*Almost full. Cloudflare charges/,
+        /1,200 images and files: 9.1 GB of the 9.5 GB.*Almost full. No new files can be added/,
       ),
     ).toBeVisible();
   });

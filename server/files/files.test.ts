@@ -3,6 +3,7 @@ import { beforeEach, expect, it } from 'vitest';
 import type { Position, WireRecords } from '@/contract';
 import { createClient, signedInClient, type Client } from '../testing/client';
 import { startWorkspace } from '../testing/database';
+import { MAX_TOTAL_BYTES } from './files';
 
 let client: Client;
 let id: string;
@@ -95,4 +96,18 @@ it('a file that is too large is refused before it is read', async () => {
     'Content-Length': String(51 * 1024 * 1024),
   });
   expect(response.status).toBe(413);
+});
+
+it('files stop where they would cost money, and what is stored already stays usable', async () => {
+  const { sha256 } = await attach();
+  await env.DB.prepare("INSERT INTO files (sha256, size, stored_at) VALUES ('large', ?1, '')")
+    .bind(MAX_TOTAL_BYTES)
+    .run();
+  const more = encode('One more file');
+  const response = await upload(await checksum(more), more);
+  expect(response.status).toBe(413);
+  expect(await response.text()).toContain('no space for more files');
+  expect((await env.FILES.list()).objects).toHaveLength(1);
+  expect((await upload(sha256, encode(SVG))).status).toBe(200);
+  expect((await client.send('GET', ADDRESS())).status).toBe(200);
 });

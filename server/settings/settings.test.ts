@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
 import type { Settings, StorageUse } from '@/contract';
+import { MAX_TOTAL_BYTES } from '../files/files';
 import { createClient, signedInClient, type Client } from '../testing/client';
 import { resetDatabase } from '../testing/database';
 
@@ -43,7 +44,7 @@ it('says how much space is used, also to programs with a key', async () => {
   const readUse = () => createClient({ key }).ask<StorageUse>('GET', '/storage');
   const before = await readUse();
   expect(before.database.used).toBeGreaterThan(10_000);
-  expect(before.files).toMatchObject({ used: 0, count: 0, limit: 10_000_000_000 });
+  expect(before.files).toMatchObject({ used: 0, count: 0, limit: MAX_TOTAL_BYTES });
 
   await env.DB.batch([
     env.DB.prepare(
