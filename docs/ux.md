@@ -19,6 +19,7 @@ what the existing screens do.
 | Need                         | Use                                                                               |
 | ---------------------------- | --------------------------------------------------------------------------------- |
 | Choose one of a few values   | `openChoices` or a menu with check marks                                          |
+| Choose where all are visible | `Segmented`, or `RadioGroup` for a look of its own: Tab, then the arrow keys      |
 | Choose from many             | `OptionPicker` in a popover: type, Enter, stays open for more                     |
 | Change what is in that list  | `renderEditor` with an `OptionEditor`: pencil or F2, then back to the list        |
 | Edit text                    | `InlineEdit`: looks like text, Enter or leaving saves, Escape restores            |
@@ -50,6 +51,8 @@ Single letters act on the active row or node, `G` followed by a letter navigates
 ## Look
 
 - All colors, sizes and fonts are tokens in `src/shared/styles/tokens.css`. Components never contain hex values.
+- Text is easy to read on every surface, at least 4.5 to 1. `tokens.test.ts` measures it. `bg-active` and `bg-accent-soft` make faint text
+  on them stronger on their own.
 - Colored things carry meaning: topic, status, priority, kind of connection. Everything else is neutral.
 - One primary button per view. Icons support labels; icon-only buttons need a tooltip with their name.
 - Both themes matter. The user works in the dark one, and the page opts out of the Dark Reader extension.

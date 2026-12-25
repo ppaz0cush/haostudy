@@ -38,6 +38,12 @@ The app SHALL offer shortcuts for frequent actions, list them in one place, and 
 - **WHEN** the user moves to a button with the keyboard and presses Enter, Space or Tab
 - **THEN** the button is pressed or the focus moves on, and no shortcut runs
 
+#### Scenario: Choices next to each other
+
+- **WHEN** the user moves to a choice whose options are all visible, such as the theme, the order of a practice session or the color of a topic, and presses an arrow key
+- **THEN** the next option is chosen at once, and Tab moves on to the next control instead of the next option
+- **AND** colors that were tried right after each other are taken back in one step
+
 ### Requirement: Undo
 
 The app SHALL undo and redo the latest changes with Ctrl+Z and Ctrl+Shift+Z on every page, wherever the focus is except in a text field, and SHALL offer Undo in the message after deleting something. It SHALL say what was undone or redone, in one message that is replaced while the keys are pressed repeatedly.
@@ -74,7 +80,7 @@ The app SHALL undo and redo the latest changes with Ctrl+Z and Ctrl+Shift+Z on e
 
 ### Requirement: Appearance
 
-The app SHALL offer a dark and a light theme, dark by default, and settings for size and density.
+The app SHALL offer a dark and a light theme, dark by default, and settings for size and density. In both themes, text SHALL have a contrast of at least 4.5 to 1, also hints and numbers next to it, unless it is dimmed because something else is in focus.
 
 #### Scenario: Change the theme
 

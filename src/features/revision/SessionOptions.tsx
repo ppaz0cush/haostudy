@@ -10,10 +10,10 @@ import {
 } from '@/domain';
 import { startPractice } from '@/features/questions';
 import { routes } from '@/navigation';
-import { cn } from '@/shared/lib/cn';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { Segmented } from '@/shared/ui/controls';
+import { RadioGroup } from '@/shared/ui/RadioGroup';
 import { usePracticeOptions } from './practice-options';
 
 const FOCUSES: readonly { value: PracticeFocus; label: string; hint: string }[] = [
@@ -69,34 +69,29 @@ export function SessionOptions({ topicIds, onStart }: SessionOptionsProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="radiogroup" aria-label="Which questions" className="flex flex-col gap-px">
-        {FOCUSES.map(({ value, label, hint }) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={value === focus}
-            onClick={() => usePracticeOptions.setState({ focus: value })}
-            className={cn(
-              '-mx-2 flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-hover',
-              value === focus && 'bg-active hover:bg-active',
-            )}
-          >
-            <span
-              aria-hidden
-              className={cn(
-                'size-3.5 shrink-0 rounded-full border border-line-strong',
-                value === focus && 'border-4 border-accent',
-              )}
-            />
-            <span className="min-w-0 flex-1">
-              <span className="font-medium">{label}</span>
-              <span className="block truncate text-xs text-fg-faint">{hint}</span>
-            </span>
-            <span className="text-xs text-fg-muted tabular-nums">{available(value)}</span>
-          </button>
-        ))}
-      </div>
+      <RadioGroup
+        label="Which questions"
+        value={focus}
+        onValueChange={(next) => usePracticeOptions.setState({ focus: next })}
+        options={FOCUSES.map(({ value, label, hint }) => ({
+          value,
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="size-3.5 shrink-0 rounded-full border border-line-strong group-data-checked:border-4 group-data-checked:border-accent"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="font-medium">{label}</span>
+                <span className="block truncate text-xs text-fg-faint">{hint}</span>
+              </span>
+              <span className="text-xs text-fg-muted tabular-nums">{available(value)}</span>
+            </>
+          ),
+        }))}
+        className="flex flex-col gap-px"
+        optionClassName="group -mx-2 flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-hover data-checked:bg-active"
+      />
       <div className="flex flex-col gap-1.5">
         <span className="text-xs font-medium text-fg-faint">Order</span>
         <Segmented

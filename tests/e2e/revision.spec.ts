@@ -29,7 +29,13 @@ test.describe('revision', () => {
     await page.goto('/topics/top_kafka');
     await page.getByRole('button', { name: 'Practice' }).click();
     await page.getByRole('radio', { name: /Everything/ }).click();
-    await page.getByRole('radio', { name: '10' }).click();
+    // The arrow keys choose, and Tab goes on to the next choice.
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('radio', { name: 'Weakest first' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('radio', { name: '20' })).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByRole('radio', { name: '10' })).toBeChecked();
     await page.getByRole('button', { name: 'Practice 10 questions' }).click();
 
     await expect(page.getByText('1 / 10')).toBeVisible();
