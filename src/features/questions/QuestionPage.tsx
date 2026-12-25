@@ -51,7 +51,7 @@ export function QuestionPage() {
         </>
       }
     >
-      <QuestionHeading question={question} large />
+      <QuestionHeading key={question.id} question={question} large />
       <div className="mt-6">
         <AnswerSection key={question.id} question={question} />
       </div>

@@ -60,7 +60,7 @@ export function ConceptPage() {
         </>
       }
     >
-      <ConceptHeading concept={concept} large />
+      <ConceptHeading key={concept.id} concept={concept} large />
       <div className="mt-4">
         <ConceptDocument key={concept.id} concept={concept} />
       </div>

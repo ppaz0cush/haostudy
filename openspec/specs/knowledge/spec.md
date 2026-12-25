@@ -71,7 +71,17 @@ The app SHALL show how far a concept is as New, Editing, Learning or Solid. The 
 
 ### Requirement: Editing in place
 
-The app SHALL let the user edit status, priority and topics directly in the table, for one row or for all selected rows.
+The app SHALL let the user edit the title and the description where they are shown, and status, priority and topics directly in the table, for one row or for all selected rows.
+
+#### Scenario: Leaving while typing
+
+- **WHEN** the user types a title or a description and leaves without pressing Enter, for example by reloading, going back or opening another concept
+- **THEN** the text is saved in the concept it was typed for, as one step that can be undone
+
+#### Scenario: Changing one's mind
+
+- **WHEN** the user presses Escape while typing, or leaves a title empty
+- **THEN** the previous text is shown again, and nothing is saved
 
 #### Scenario: Several rows
 
