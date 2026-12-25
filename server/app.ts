@@ -23,6 +23,7 @@ import { healthRoutes } from './maintenance/health';
 import { overviewRoutes } from './overview/routes';
 import { questionRoutes } from './questions/routes';
 import { searchRoutes } from './search/routes';
+import { settingsRoutes } from './settings/routes';
 import { topicRoutes } from './topics/routes';
 import { viewRoutes } from './views/routes';
 import { workspaceRoutes } from './workspaces/routes';
@@ -105,6 +106,7 @@ export function createApp() {
   api.route('/', questionRoutes);
   api.route('/', documentRoutes);
   api.route('/', drawingRoutes);
+  api.route('/', settingsRoutes);
 
   const app = createRouter();
   app.route(API_PATH, api);

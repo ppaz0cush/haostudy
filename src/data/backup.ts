@@ -12,11 +12,14 @@ import {
   documentSchema,
   drawingSchema,
   migrateSnapshot,
+  settingsSchema,
+  type Settings,
   type WorkspaceCollections,
   type WorkspaceSnapshot,
 } from '@/contract';
 import type { CompleteSnapshot } from './gateway/types';
 import { getGateway } from './persistence';
+import { currentSettings } from './settings';
 import { currentSnapshot } from './snapshot';
 import { createZip, isZip, openZip, type ZipEntry } from './zip';
 
@@ -33,6 +36,8 @@ const content = {
   documents: records,
   /** Since data version 2. */
   drawings: records.default([]),
+  /** Since the server keeps them. One that is damaged must not keep the knowledge from being restored. */
+  settings: z.record(z.string(), z.unknown()).catch({}),
 };
 /** An archive with the records in one file and every image as a file of its own. */
 const archive = z.object({
@@ -58,7 +63,13 @@ export async function createBackup(): Promise<Backup & { at: IsoDateTime }> {
   const at = nowIso();
   let failures = 0;
   const snapshot = await currentSnapshot(() => failures++);
-  return { ...(await createChecked(snapshot, misfits(failures))), at };
+  const problems = misfits(failures);
+  const settings = await currentSettings().catch(() => {
+    // Knowledge matters more than the theme.
+    problems.push('Settings such as the theme could not be read');
+    return {};
+  });
+  return { ...(await createChecked({ ...snapshot, settings }, problems)), at };
 }
 
 /** Data that was put aside. */
@@ -67,7 +78,7 @@ export const createBackupOfKept = async (keptId: string): Promise<Backup> =>
 
 /** Restores it on trial: a backup that turns out to be useless when it is needed is worse than none. */
 async function createChecked(
-  { missingFiles: missing, ...snapshot }: CompleteSnapshot,
+  { missingFiles: missing, ...snapshot }: CompleteSnapshot & Content,
   problems: readonly string[] = [],
 ): Promise<Backup> {
   const { file, missingFiles } = await writeBackup(snapshot, currentSchemaVersion());
@@ -101,9 +112,14 @@ export const misfits = (count: number): string[] =>
         `${count} unsaved ${count === 1 ? 'change does' : 'changes do'} not fit to the stored data, which is damaged there`,
       ];
 
+type Content = WorkspaceSnapshot & {
+  /** What the user has chosen. Missing for data that was put aside, because it does not belong to it. */
+  settings?: Settings;
+};
+
 /** The backup file for data of any version. */
 export async function writeBackup(
-  { collections, documents, drawings, attachments }: WorkspaceSnapshot,
+  { collections, documents, drawings, attachments, settings }: Content,
   schemaVersion: number,
   extraFiles: readonly ZipEntry[] = [],
 ): Promise<Pick<Backup, 'file' | 'missingFiles'>> {
@@ -119,6 +135,7 @@ export async function writeBackup(
     documents,
     drawings,
     attachments: files.map(({ entry }) => entry),
+    settings,
   };
   const { file, skipped } = await createZip([
     { path: DATA_PATH, content: new Blob([JSON.stringify(data)]), compress: true },
@@ -135,6 +152,9 @@ export async function writeBackup(
 export interface RestoredBackup extends WorkspaceSnapshot {
   /** Names of files that are damaged or were not readable any more. The rest is worth restoring. */
   missingFiles: string[];
+  settings: Settings;
+  /** Names the content, to notice when the same is restored twice. */
+  source: string;
 }
 
 /** Reads and checks a backup of this or any earlier version. Throws a readable error. */
@@ -162,6 +182,17 @@ export async function readBackup(backup: Blob): Promise<RestoredBackup> {
     drawings: checkAll('drawings', drawingSchema, migrated.drawings),
     attachments: migrated.attachments,
     missingFiles,
+    settings: {
+      ...Object.fromEntries(
+        Object.entries(data.settings).filter(
+          ([name, value]) => settingsSchema.safeParse({ [name]: value }).success,
+        ),
+      ),
+      // The file was made before it could say so: once it is restored, everything is in a backup, which is this one.
+      'last-backup.at': data.exportedAt,
+      'last-backup.changedSince': null,
+    },
+    source: `backup:${data.exportedAt}`,
   };
 }
 

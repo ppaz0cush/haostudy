@@ -14,6 +14,7 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `history/`                                                                                           | Earlier versions of documents and drawings                                                             |
 | `files/`                                                                                             | Images and other files                                                                                 |
 | `auth/`                                                                                              | Password, sessions, keys for programs, limit of attempts                                               |
+| `settings/`                                                                                          | What the user has chosen, and how much space is used                                                   |
 | `maintenance/`                                                                                       | Health                                                                                                 |
 | `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them          |
 | `overview/`, `search/`, `graph/`                                                                     | Finding one's way                                                                                      |

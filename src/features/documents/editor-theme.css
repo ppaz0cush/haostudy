@@ -124,6 +124,18 @@
     font-size: 0.84em;
     line-height: 1.6;
   }
+  /* Where the reader has the name of the language. BlockNote puts it over the first word of the code, invisible until hover. */
+  [data-content-type='codeBlock'] > div > select {
+    inset: 0.35rem 0.55rem auto auto;
+    text-align: right;
+    font-size: var(--text-2xs);
+    color: var(--fg-muted);
+    background: var(--code-bg);
+  }
+  [data-content-type='codeBlock']:hover > div > select,
+  [data-content-type='codeBlock'] > div > select:focus {
+    opacity: 1;
+  }
 
   [data-content-type='quote'] blockquote {
     border-left: 3px solid var(--line-strong);

@@ -24,4 +24,23 @@ export const formatDateTime = (iso: string): string => dateTime.format(new Date(
 export const plural = (count: number, singular: string, pluralForm = `${singular}s`): string =>
   `${count.toLocaleString('en')} ${count === 1 ? singular : pluralForm}`;
 
+const UNITS = [
+  ['gigabyte', 1e9],
+  ['megabyte', 1e6],
+  ['kilobyte', 1e3],
+] as const;
+
+/** "4.2 MB". A single kilobyte is the smallest that anybody wants to know about. */
+export function formatSize(bytes: number): string {
+  const [unit, size] = UNITS.find(([, minimum]) => bytes >= minimum) ?? UNITS[2];
+  const maximumFractionDigits = unit === 'kilobyte' ? 0 : 1;
+  return new Intl.NumberFormat('en', { style: 'unit', unit, maximumFractionDigits }).format(
+    unit === 'kilobyte' ? Math.ceil(bytes / size) : bytes / size,
+  );
+}
+
 export const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Why something failed, to show it to the user. */
+export const reasonOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);

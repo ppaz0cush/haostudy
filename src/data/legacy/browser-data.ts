@@ -12,6 +12,7 @@ import {
 } from '@/contract';
 import { COLLECTION_NAMES, type Attachment, type IsoDateTime } from '@/domain';
 import { misfits, writeBackup, type Backup } from '../backup';
+import { lastChangeIn } from '../content-summary';
 import { fitSnapshot } from '../fit-snapshot';
 import type { UnsavedChange } from '../gateway/types';
 import { applyChanges, fingerprint } from '../merge';
@@ -25,13 +26,14 @@ export interface BrowserData {
   counts: WorkspaceSize & { documents: number; files: number };
   /** When something was changed last. */
   changedAt: IsoDateTime | null;
+  /** Names this data, to notice when it is imported a second time. */
+  source: string;
   /** Earlier data that was put aside. It is not part of the import, and can be downloaded. */
   kept: LegacyKept[];
 }
 
 export interface PreparedData {
   snapshot: WorkspaceSnapshot;
-  /** Names this data, to notice when it is imported a second time. */
   source: string;
   /** What had to be changed or left out, in words for the user. The original stays as it is. */
   notes: string[];
@@ -50,10 +52,6 @@ export async function findBrowserData(name = LEGACY_DATABASE): Promise<BrowserDa
   const database = await readLegacyDatabase(name);
   if (!database) return null;
   const { tables } = database;
-  const dates = Object.values(tables).flatMap((rows) =>
-    rows.map(({ updatedAt, reviewedAt }) => String(updatedAt ?? reviewedAt ?? '')),
-  );
-  const changedAt = dates.reduce((latest, date) => (date > latest ? date : latest), '');
   const count = (table: TableName) => tables[table]?.length ?? 0;
   const counts = {
     concepts: count('concepts'),
@@ -64,13 +62,17 @@ export async function findBrowserData(name = LEGACY_DATABASE): Promise<BrowserDa
   };
   const kept = listKept(database);
   const isEmpty = Object.values(counts).every((number) => number === 0) && kept.length === 0;
-  return isEmpty ? null : { counts, changedAt: changedAt || null, kept };
+  if (isEmpty) return null;
+  return { counts, changedAt: lastChangeIn(tables), source: sourceOf(database, name), kept };
 }
+
+const sourceOf = ({ meta, tables }: LegacyDatabase, name: string): string =>
+  `browser:${String(meta.get('workspace')?.id ?? `${name} ${tables.concepts?.length ?? 0}`)}`;
 
 /** Everything in the current form, with what was not saved yet, and as the server can store it. */
 export async function prepareBrowserData(name = LEGACY_DATABASE): Promise<PreparedData> {
   const database = await requireDatabase(name);
-  const { version, tables, meta, unreadable } = database;
+  const { version, unreadable } = database;
   if (version > currentSchemaVersion()) {
     throw new Error('This data was last used with a newer version of HaoStudy');
   }
@@ -96,10 +98,9 @@ export async function prepareBrowserData(name = LEGACY_DATABASE): Promise<Prepar
     attachments: await readable(complete.attachments, damaged),
   };
   const { snapshot, repairs } = fitSnapshot(checked);
-  const workspaceId = meta.get('workspace')?.id;
   return {
     snapshot,
-    source: `browser:${String(workspaceId ?? `${name} ${tables.concepts?.length ?? 0}`)}`,
+    source: sourceOf(database, name),
     notes: [
       ...unreadable.map((table) => `The browser could not read ${table}`),
       ...damaged.map((record) => `Damaged and left out: ${record}`),

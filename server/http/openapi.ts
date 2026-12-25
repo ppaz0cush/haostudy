@@ -33,6 +33,7 @@ const TAGS = {
   Files: 'Images and other files that texts show',
   'History and trash': 'Earlier versions, and what was deleted',
   Synchronization: 'How the app itself loads and saves. Programs do not need this',
+  Settings: 'What the user has chosen for the app, and how much space is used',
   Account: 'Signing in, and keys for programs',
   Maintenance: 'Whether the server works',
 };

@@ -1,37 +1,40 @@
 import { useEffect } from 'react';
-import type { NodeShape } from '@/domain';
+import { NODE_SHAPES } from '@/domain';
 import { createPersistedStore } from '../lib/persisted-store';
 
-export interface Preferences {
-  theme: 'dark' | 'light' | 'system';
-  density: 'compact' | 'comfortable';
-  interfaceScale: 'small' | 'default' | 'large';
-  documentWidth: 'normal' | 'wide';
-  documentTextSize: 'small' | 'default' | 'large';
-  boardGrid: boolean;
-  boardSnap: boolean;
-  boardMinimap: boolean;
-  boardLabels: 'auto' | 'always';
-  boardTool: 'hand' | 'select';
-  newNodeShape: NodeShape;
-  explorationDepth: number;
-}
+/** What can be chosen. The first value of each applies until the user chooses another one. */
+const CHOICES = {
+  theme: ['dark', 'light', 'system'],
+  density: ['compact', 'comfortable'],
+  interfaceScale: ['default', 'small', 'large'],
+  documentWidth: ['normal', 'wide'],
+  documentTextSize: ['default', 'small', 'large'],
+  boardGrid: [true, false],
+  boardSnap: [false, true],
+  boardMinimap: [false, true],
+  boardLabels: ['auto', 'always'],
+  boardTool: ['hand', 'select'],
+  newNodeShape: ['rounded', ...NODE_SHAPES],
+  explorationDepth: [1, 2, 3],
+} as const;
 
-const DEFAULT_PREFERENCES: Preferences = {
-  theme: 'dark',
-  density: 'compact',
-  interfaceScale: 'default',
-  documentWidth: 'normal',
-  documentTextSize: 'default',
-  boardGrid: true,
-  boardSnap: false,
-  boardMinimap: false,
-  boardLabels: 'auto',
-  boardTool: 'hand',
-  newNodeShape: 'rounded',
-  explorationDepth: 1,
+export type Preferences = {
+  -readonly [K in keyof typeof CHOICES]: (typeof CHOICES)[K][number];
 };
 
+const DEFAULT_PREFERENCES = Object.fromEntries(
+  Object.entries(CHOICES).map(([name, [first]]) => [name, first]),
+) as Preferences;
+
+/** Whether this version of the app knows a preference that comes from somewhere else, and its value. */
+export const isPreference = (name: string, value: unknown): boolean =>
+  Object.hasOwn(CHOICES, name) &&
+  (CHOICES[name as keyof Preferences] as readonly unknown[]).includes(value);
+
+/**
+ * The same on all computers: `src/data` exchanges them with the server. This copy in the browser is what the first
+ * screen is shown with.
+ */
 export const usePreferences = createPersistedStore('preferences', DEFAULT_PREFERENCES);
 
 export const setPreferences = (patch: Partial<Preferences>): void => usePreferences.setState(patch);

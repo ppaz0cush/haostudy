@@ -23,7 +23,7 @@ interface Document {
 }
 
 /** These are for the app itself. Everything else is for programs that know nothing but this document. */
-const FOR_THE_APP = ['Synchronization', 'Account', 'Maintenance', 'History and trash'];
+const FOR_THE_APP = ['Synchronization', 'Settings', 'Account', 'Maintenance', 'History and trash'];
 
 let document: Document;
 let all: (Operation & { route: string })[];
