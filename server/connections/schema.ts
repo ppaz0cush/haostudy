@@ -182,5 +182,5 @@ export function toConnection(
     label,
     createdAt,
     updatedAt,
-  };
+  } satisfies Complete<'relationships', 'sourceId' | 'targetId' | 'typeId'>;
 }

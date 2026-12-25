@@ -213,4 +213,8 @@ export const NODE_TITLE: Selection['also'] = {
 export const toNode = (
   { conceptId: id, x, y, width, height, shape, color }: Found<'boardNodes'>['value'],
   title = '',
-): NodeAnswer => ({ conceptId: id, title, x, y, width, height, shape, color });
+): NodeAnswer =>
+  ({ conceptId: id, title, x, y, width, height, shape, color }) satisfies Complete<
+    'boardNodes',
+    'id' | 'boardId' | 'createdAt' | 'updatedAt'
+  >;

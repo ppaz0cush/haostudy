@@ -218,5 +218,12 @@ export const toQuestion = ({ version, value }: Found<'questions'>): QuestionAnsw
 
 export const toReview = ({ version, value }: Found<'questionReviews'>): ReviewAnswer => {
   const { id, questionId, reviewedAt, confidence: level, previousConfidence } = value;
-  return { id, version, questionId, reviewedAt, confidence: level, previousConfidence };
+  return {
+    id,
+    version,
+    questionId,
+    reviewedAt,
+    confidence: level,
+    previousConfidence,
+  } satisfies Complete<'questionReviews'>;
 };
