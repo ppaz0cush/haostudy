@@ -19,6 +19,13 @@ export async function changeRows({ db }: TestServer, statement: string): Promise
   await db.prepare(`${statement} WHERE workspace_id = ${CURRENT}`).run();
 }
 
+/** Nobody knows about changes made with SQL. A new head makes every browser load everything again. */
+export async function loadAgain({ db }: TestServer): Promise<void> {
+  await db
+    .prepare("UPDATE workspaces SET head = 'changed with SQL' WHERE status = 'current'")
+    .run();
+}
+
 export async function readStored(server: TestServer, table: string, id: string): Promise<Row> {
   const workspace = await server.request<{ id: string }>('GET', '/workspace');
   const path = `/workspaces/${workspace.id}/records/${table}/${id}`;

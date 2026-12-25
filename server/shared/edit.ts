@@ -74,7 +74,8 @@ async function tryEdit<T extends object>(
   const answer = change(copy);
   const changes = copy.changes();
   if (changes.length === 0) return answer;
-  requireValid(changes);
+  // A small request can make a large text even larger, so its own size says nothing.
+  requireValid(changes, Number.POSITIVE_INFINITY);
   await saveChanges(
     db,
     workspace.id,

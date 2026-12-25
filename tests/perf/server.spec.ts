@@ -1,0 +1,58 @@
+import { loadTypeScript } from '../../tools/typescript.ts';
+import { expect, test } from '../e2e/fixtures';
+
+/**
+ * What the requests of the app cost on the server. Cloudflare's free plan stops a request after 10 ms of CPU. Its
+ * computers are slower than this one, so a request has to be clearly below that here.
+ */
+const CPU_LIMIT = 4;
+const RUNS = 15;
+
+type Cost = Record<'cpu' | 'rowsRead' | 'rowsWritten' | 'sent' | 'received', number> &
+  Record<'action' | 'request', string>;
+
+/** The time without what other programs on this computer add. */
+const typical = (values: number[]) =>
+  values.toSorted((a, b) => a - b)[Math.floor(values.length / 4)]!;
+
+for (const dataset of ['demo', 'stress'] as const) {
+  test(`requests with the ${dataset} data`, async ({ server }) => {
+    test.setTimeout(300_000);
+    const { measureCosts } = await loadTypeScript<{
+      measureCosts: (dataset: string, runs: number, d1?: object) => Promise<Cost[]>;
+    }>('src/data/testing-costs.ts');
+    const keyOf = ({ action, request }: Cost) => `${action.padEnd(36)} ${request.padEnd(48)}`;
+    const times = Map.groupBy(await measureCosts(dataset, RUNS), keyOf);
+    const rows = Map.groupBy(await measureCosts(dataset, 1, server.db), keyOf);
+
+    const lines = [...times].map(([key, costs]) => {
+      const counted = rows.get(key) ?? [];
+      const largest = (list: Cost[], name: keyof Cost) =>
+        Math.max(0, ...list.map((cost) => Number(cost[name])));
+      const cpu = costs.map((cost) => cost.cpu);
+      return {
+        key,
+        cpu: typical(cpu),
+        text: [
+          `${costs.length}`.padStart(5),
+          ...[cpu[0]!, typical(cpu), Math.max(...cpu)].map((time) => time.toFixed(1).padStart(7)),
+          `${largest(counted, 'rowsRead')}`.padStart(8),
+          `${largest(counted, 'rowsWritten')}`.padStart(8),
+          (largest(costs, 'sent') / 1000).toFixed(1).padStart(8),
+          (largest(costs, 'received') / 1000).toFixed(1).padStart(8),
+        ].join(''),
+      };
+    });
+    const total = [...rows.values()].flat().filter(({ action }) => action === 'Import');
+    const sum = (name: 'rowsRead' | 'rowsWritten') =>
+      total.reduce((all, cost) => all + cost[name], 0);
+    process.stdout.write(
+      [
+        `\n${'With the '.concat(dataset, ' data').padEnd(85)} times  first  usual  worst    read written kB sent kB recv`,
+        ...lines.map(({ key, text }) => key + text),
+        `The import reads ${sum('rowsRead')} and writes ${sum('rowsWritten')} rows in ${total.length} requests.\n`,
+      ].join('\n'),
+    );
+    expect(lines.filter(({ cpu }) => cpu > CPU_LIMIT).map(({ key }) => key)).toEqual([]);
+  });
+}

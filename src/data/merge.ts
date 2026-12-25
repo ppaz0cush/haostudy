@@ -211,7 +211,9 @@ export function isSame(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (!isObject(a) || !isObject(b) || Array.isArray(a) !== Array.isArray(b)) return false;
   if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((item, index) => isSame(item, b[index]));
+    return (
+      a.length === b.length && a.every((item, index) => isSame(item ?? null, b[index] ?? null))
+    );
   }
   const present = (record: Fields) =>
     Object.keys(record).filter((key) => record[key] !== undefined);

@@ -1,10 +1,13 @@
-import { PARENTS_FIRST, type TableName } from '@/contract';
+import { isContentTable, PARENTS_FIRST, type TableName } from '@/contract';
 import { DEFINITIONS, type Field, type RecordDefinition } from './definitions';
 
 /**
  * All SQL for records. Lists of records are passed as one JSON parameter and taken apart by SQLite, for two
  * reasons: a statement can have 100 parameters only, and a request on Cloudflare has 10 ms of CPU, which building
  * thousands of objects would use up. For the same reason SQLite returns records as finished JSON.
+ *
+ * Documents and drawings are different: their text is JSON already and can be long. Packing it into JSON once more
+ * takes too much time, so they are written one by one, with a parameter for each value.
  */
 
 /** The record in the row `t` as JSON, with its fields always in the same order. */
@@ -34,16 +37,12 @@ const listOf = ({ table, owner }: { table: string; owner: string }, item: string
   `json((SELECT json_group_array(${item} ORDER BY l.position) FROM ${table} l WHERE l.workspace_id = t.workspace_id AND l.${owner} = t.id))`;
 
 /** What a column gets from the record in the row `r` of `json_each`. */
-function columnsOf({ fields, hasAuthor }: RecordDefinition): [column: string, source: string][] {
-  return [
-    ...Object.entries(fields).flatMap(([name, field]): [string, string][] => {
-      if (field.kind === 'ids' || field.kind === 'parts') return [];
-      const source = `r.value->${field.kind === 'json' ? '' : '>'}'$.${name}'`;
-      return [[field.column, field.kind === 'json' ? `nullif(${source}, 'null')` : source]];
-    }),
-    ...(hasAuthor ? ([['written_by', '?4']] satisfies [string, string][]) : []),
-  ];
-}
+const columnsOf = ({ fields }: RecordDefinition): [column: string, source: string][] =>
+  Object.entries(fields).flatMap(([name, field]): [string, string][] => {
+    if (field.kind === 'ids' || field.kind === 'parts') return [];
+    const source = `r.value->${field.kind === 'json' ? '' : '>'}'$.${name}'`;
+    return [[field.column, field.kind === 'json' ? `nullif(${source}, 'null')` : source]];
+  });
 
 const listsOf = ({ fields }: RecordDefinition) =>
   Object.entries(fields).flatMap(([name, field]) =>
@@ -61,7 +60,10 @@ interface TableSql {
   page: string;
   /** The record in the row `t`. */
   record: string;
-  /** Parameters: workspace, JSON list of records, revision, and the author if the table has that column. */
+  /**
+   * Parameters: workspace, revision, JSON list of records. For documents and drawings: workspace, revision, who writes,
+   * and the fields of one record in the order of its definition.
+   */
   put: string;
   /** Parameters: workspace, JSON list of records. */
   putLists: string[];
@@ -73,19 +75,29 @@ interface TableSql {
   remove: string;
 }
 
-function sqlFor(definition: RecordDefinition): TableSql {
-  const { table } = definition;
-  const record = recordExpression(definition);
+function putFor(definition: RecordDefinition, isContent: boolean): string {
   const columns = columnsOf(definition);
   const names = columns.map(([column]) => column);
+  const written = ['revision', ...(isContent ? ['written_by'] : []), ...names];
+  const source = isContent
+    ? `VALUES (?1, ?2, ?3, ${names.map((_, index) => `?${index + 4}`).join(', ')})`
+    : `SELECT ?1, ?2, ${columns.map(([, value]) => value).join(', ')} FROM json_each(?3) r WHERE true`;
+  return `INSERT INTO ${definition.table} (workspace_id, ${written.join(', ')}) ${source}
+    ON CONFLICT (workspace_id, id) DO UPDATE SET ${written
+      .filter((name) => name !== 'id')
+      .map((name) => `${name} = excluded.${name}`)
+      .join(', ')}`;
+}
+
+function sqlFor(definition: RecordDefinition, isContent: boolean): TableSql {
+  const { table } = definition;
+  const record = recordExpression(definition);
   const select = `SELECT t.id, t.revision, ${record} AS record FROM ${table} t WHERE t.workspace_id = ?1`;
   return {
     read: `${select} AND t.id IN (SELECT value FROM json_each(?2))`,
     page: `${select} AND t.id > ?2 ORDER BY t.id LIMIT ?3`,
     record,
-    put: `INSERT INTO ${table} (workspace_id, ${names.join(', ')}, revision)
-      SELECT ?1, ${columns.map(([, source]) => source).join(', ')}, ?3 FROM json_each(?2) r WHERE true
-      ON CONFLICT (workspace_id, id) DO UPDATE SET ${[...names.filter((name) => name !== 'id'), 'revision'].map((name) => `${name} = excluded.${name}`).join(', ')}`,
+    put: putFor(definition, isContent),
     putLists: listsOf(definition).map(({ name, field }) => {
       const items: [string, string][] =
         field.kind === 'ids'
@@ -115,5 +127,5 @@ function sqlFor(definition: RecordDefinition): TableSql {
 }
 
 export const SQL = Object.fromEntries(
-  PARENTS_FIRST.map((name) => [name, sqlFor(DEFINITIONS[name])]),
+  PARENTS_FIRST.map((name) => [name, sqlFor(DEFINITIONS[name], isContentTable(name))]),
 ) as Record<TableName, TableSql>;
