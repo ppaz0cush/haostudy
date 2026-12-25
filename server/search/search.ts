@@ -1,134 +1,152 @@
-import { queryWords } from '@/domain';
+import type { TableName } from '@/contract';
+import {
+  excerptOf,
+  findPassage,
+  normalizeText,
+  queryWords,
+  rateLine,
+  type DocBlock,
+} from '@/domain';
 import type { Page } from '../shared/pages';
-import { hasState } from '../shared/fields';
-import { allOf, CURRENT_WORKSPACE } from '../shared/selection';
-import { foldText, ONE_BY_ONE } from './folding';
+import { CURRENT_WORKSPACE } from '../shared/selection';
 import { FOUND_TYPES, type SearchRequest, type SearchResult } from './schema';
+import { prepareTexts } from './texts';
 
 type FoundType = SearchResult['type'];
 
-/** Where the words are looked for besides the texts. */
-const SOURCES: Record<FoundType, string> = {
-  concept: `SELECT 'concept' AS type, t.id, t.title, t.description, t.archived_at, t.document_id FROM concepts t`,
-  question: `SELECT 'question', t.id, t.title, t.note, t.archived_at, t.answer_document_id FROM questions t`,
-  topic: `SELECT 'topic', t.id, t.name, t.description, NULL, NULL FROM topics t`,
-  board: `SELECT 'board', t.id, t.name, t.description, NULL, NULL FROM boards t`,
-};
-const canBeArchived = (type: FoundType) => type === 'concept' || type === 'question';
+const TABLES = {
+  concept: 'concepts',
+  question: 'questions',
+  topic: 'topics',
+  board: 'boards',
+} satisfies Record<FoundType, TableName>;
+const TYPES = Object.fromEntries(FOUND_TYPES.map((type) => [TABLES[type], type]));
 
-function selectItems({ types = [...FOUND_TYPES], archived }: SearchRequest): string {
-  const wanted = types.filter((type) => canBeArchived(type) || archived !== 'yes');
-  const parts = wanted.map((type) => {
-    const states = canBeArchived(type) ? hasState(archived) : [];
-    return `${SOURCES[type]} WHERE t.workspace_id = ${CURRENT_WORKSPACE} AND ${allOf(states).sql}`;
-  });
-  // The columns get their names from the first part, which has to be there in any case.
-  return [`${SOURCES.concept} WHERE false`, ...parts].join(' UNION ALL ');
-}
+/** How much of a text to show before the first word that was found, and altogether. */
+const EXCERPT = { before: 120, length: 360 };
 
-const DRAWING = `'"drawingId":"'`;
-const afterDrawing = (blocks: string) =>
-  `substr(${blocks}, instr(${blocks}, ${DRAWING}) + length(${DRAWING}))`;
+/** Without it, SQLite would put a text together again for each word that it looks for. */
+const ONCE = 'LIMIT -1 OFFSET 0';
 
-/**
- * The texts in the drawings of the document `d`. Looking for every drawing in every document would read all drawings
- * for each document that has one, so their ids are cut out of its blocks, one after the other.
- */
-const DRAWN = `CASE WHEN instr(d.blocks, ${DRAWING}) > 0 THEN (
-  WITH RECURSIVE following(blocks) AS (
-    SELECT ${afterDrawing('d.blocks')}
-    UNION ALL SELECT ${afterDrawing('blocks')} FROM following WHERE instr(blocks, ${DRAWING}) > 0
-  )
-  SELECT group_concat(w.plain_text, char(10)) FROM drawings w
-  WHERE w.workspace_id = d.workspace_id
-    AND w.id IN (SELECT substr(blocks, 1, instr(blocks, '"') - 1) FROM following)
-) END`;
-
-/** Control characters that nobody types. Lengths would not do, because folding removes some characters. */
-const AFTER_TITLE = 'char(28)';
-const AFTER_DESCRIPTION = 'char(29)';
-
-/** How much of a text to show before the word that was found, and altogether. */
-const BEFORE = 120;
-const EXCERPT = 360;
+/** Everything that belongs to the item `i`: its own text, that of its document `d`, and what is in the drawings of that. */
+const EVERYTHING = `i.text || coalesce(char(10) || d.text, '') || CASE WHEN d.drawing_ids IS NULL THEN '' ELSE coalesce((
+  SELECT char(10) || group_concat(w.text, char(10)) FROM search_texts w
+  WHERE w.workspace_id = i.workspace_id AND w.table_name = 'drawings'
+    AND w.record_id IN (SELECT value FROM json_each(d.drawing_ids))
+), '') END`;
 
 interface Row {
-  type: FoundType;
+  tableName: string;
   id: string;
-  title: string;
+  title: string | null;
   description: string;
   archivedAt: string | null;
-  excerpt: string | null;
-  isStart: number;
-  isEnd: number;
+  /** JSON, as are the texts of the drawings by their ids. */
+  blocks: string | null;
+  drawn: string | null;
   total: number;
 }
 
 /**
- * Titles that match come first, because they say more than a word somewhere in a text. Everything happens in the
- * database, and only what is on this page comes out of it.
+ * Titles that match come first, because they say more than a word somewhere in a text. The database looks through
+ * everything, and only what is on this page comes out of it.
  */
 export async function search(db: D1Database, request: SearchRequest): Promise<Page<SearchResult>> {
+  await prepareTexts(db);
   const words = queryWords(request.query);
   const phrase = `?${words.length + 1}`;
-  const all = (text: string) =>
-    words.map((_, index) => `instr(${text}, ?${index + 1}) > 0`).join(' AND ');
-  const fields = 'type, id, title, description, archived_at';
-  const { parts, result } = foldText('texts', [fields, 'content'], words);
+  const all = (test: (word: string) => string) =>
+    words.map((_, index) => test(`?${index + 1}`)).join(' AND ');
+  const inTitle = all((word) => `instr(title, ${word}) > 0`);
+  const tables = (request.types ?? FOUND_TYPES).map((type) => `'${TABLES[type]}'`).join(', ');
   const { results } = await db
     .prepare(
       `WITH items AS (
-         SELECT i.*, coalesce(d.plain_text, '') || char(10) || coalesce(${DRAWN}, '') AS content
-         FROM (${selectItems(request)}) i
-         LEFT JOIN documents d ON d.workspace_id = ${CURRENT_WORKSPACE} AND d.id = i.document_id
-         ${ONE_BY_ONE}
+         SELECT i.table_name, i.record_id, i.title, i.document_id, d.drawing_ids, ${EVERYTHING} AS everything
+         FROM search_texts i LEFT JOIN search_texts d ON d.workspace_id = i.workspace_id
+           AND d.table_name = 'documents' AND d.record_id = i.document_id
+         WHERE i.workspace_id = ${CURRENT_WORKSPACE} AND i.table_name IN (${tables}) AND ${stateOf(request)}
+         ${ONCE}
        ),
-       texts AS (
-         SELECT ${fields}, content,
-           title || ${AFTER_TITLE} || description || ${AFTER_DESCRIPTION} || content AS text
-         FROM items ${ONE_BY_ONE}
-       ),
-       ${parts.join(',\n')},
        matching AS (
-         SELECT ${fields}, content,
-           substr(text, 1, instr(text, ${AFTER_TITLE}) - 1) AS foldedTitle,
-           substr(text, instr(text, ${AFTER_DESCRIPTION}) + 1) AS foldedContent
-         FROM ${result} WHERE ${all('text')}
+         SELECT table_name, record_id, title, document_id, drawing_ids,
+           CASE WHEN title = ${phrase} THEN 0 WHEN instr(title, ${phrase}) = 1 THEN 1
+             WHEN instr(title, ${phrase}) > 0 THEN 2 WHEN ${inTitle} THEN 3
+             WHEN instr(everything, ' ' || ${phrase}) > 0 THEN 4
+             WHEN ${all((word) => `instr(everything, ' ' || ${word}) > 0`)} THEN 5 ELSE 6 END AS rank,
+           length(everything) - length(replace(everything, ' ' || ${phrase}, '')) AS mentions
+         FROM items WHERE ${all((word) => `instr(everything, ${word}) > 0`)}
+           ${request.titles === 'no' ? `AND NOT (${inTitle})` : ''} ${ONCE}
        ),
        page AS (
-         SELECT *, count(*) OVER () AS total,
-           CASE WHEN foldedTitle = ${phrase} THEN 0 WHEN instr(foldedTitle, ${phrase}) = 1 THEN 1
-             WHEN instr(foldedTitle, ${phrase}) > 0 THEN 2 WHEN ${all('foldedTitle')} THEN 3 ELSE 4 END AS rank
-         FROM matching ORDER BY rank, title COLLATE NOCASE, id
+         SELECT *, CASE rank WHEN 4 THEN -mentions ELSE 0 END AS rarity, count(*) OVER () AS total
+         FROM matching ORDER BY rank, rarity, title, record_id
          LIMIT ?${words.length + 2} OFFSET ?${words.length + 3}
        )
-       SELECT type, id, title, description, archived_at AS archivedAt, total,
-         substr(content, max(hit - ${BEFORE}, 1), ${EXCERPT}) AS excerpt,
-         hit <= ${BEFORE + 1} AS isStart,
-         max(hit - ${BEFORE}, 1) + ${EXCERPT} > length(content) AS isEnd
-       FROM (
-         SELECT *, (
-           SELECT min(nullif(instr(foldedContent, value), 0)) FROM json_each(?${words.length + 4})
-         ) AS hit FROM page ${ONE_BY_ONE}
-       ) ORDER BY rank, title COLLATE NOCASE, id`,
+       SELECT p.table_name AS tableName, p.record_id AS id, p.total,
+         coalesce(c.title, q.title, t.name, b.name) AS title,
+         coalesce(c.description, q.note, t.description, b.description) AS description,
+         coalesce(c.archived_at, q.archived_at) AS archivedAt,
+         d.blocks, (
+           SELECT json_group_object(w.id, w.plain_text) FROM drawings w
+           WHERE w.workspace_id = d.workspace_id AND w.id IN (SELECT value FROM json_each(p.drawing_ids))
+         ) AS drawn
+       FROM page p
+       ${Object.entries({ c: 'concepts', q: 'questions', t: 'topics', b: 'boards' })
+         .map(
+           ([name, table]) => `LEFT JOIN ${table} ${name} ON p.table_name = '${table}'
+             AND ${name}.workspace_id = ${CURRENT_WORKSPACE} AND ${name}.id = p.record_id`,
+         )
+         .join('\n')}
+       LEFT JOIN documents d ON d.workspace_id = ${CURRENT_WORKSPACE} AND d.id = p.document_id
+       ORDER BY p.rank, p.rarity, p.title, p.record_id`,
     )
-    .bind(...words, words.join(' '), request.limit, request.offset, JSON.stringify(words))
+    .bind(...words, words.join(' '), request.limit, request.offset)
     .all<Row>();
   const total = results[0]?.total ?? 0;
   const end = request.offset + results.length;
   return {
-    items: results.map(({ type, id, title, description, archivedAt, ...found }) => ({
-      type,
-      id,
-      title,
-      description,
-      archivedAt,
-      excerpt: excerptOf(found),
-    })),
+    // Without a title, it was deleted in this very moment.
+    items: results.flatMap(({ title, ...row }) =>
+      title === null ? [] : [toResult({ ...row, title }, words)],
+    ),
     total,
     next: end < total ? end : null,
   };
 }
 
-const excerptOf = ({ excerpt, isStart, isEnd }: Pick<Row, 'excerpt' | 'isStart' | 'isEnd'>) =>
-  excerpt === null ? null : `${isStart ? '' : '…'}${excerpt.trim()}${isEnd ? '' : '…'}`;
+/** Topics and boards cannot be archived. */
+function stateOf({ archived }: SearchRequest): string {
+  if (archived === 'any') return 'true';
+  return archived === 'yes' ? 'i.is_archived = 1' : 'i.is_archived = 0';
+}
+
+/** What a title says already does not need a passage, so the other words decide which one is shown. */
+function toResult(row: Row & { title: string }, words: readonly string[]): SearchResult {
+  const { tableName, id, title, description, archivedAt } = row;
+  const foldedTitle = normalizeText(title);
+  const missing = words.filter((word) => !foldedTitle.includes(word));
+  const wanted = missing.length > 0 ? missing : words;
+  const blocks = JSON.parse(row.blocks ?? '[]') as DocBlock[];
+  const drawn = JSON.parse(row.drawn ?? '{}') as Record<string, string>;
+  const passage = findPassage(blocks, wanted, drawn) ?? findPassage(blocks, words, drawn);
+  const isDescribed =
+    rateLine(description, wanted) > (passage ? rateLine(passage.text, wanted) : 0);
+  return {
+    type: TYPES[tableName]!,
+    id,
+    title,
+    description,
+    archivedAt,
+    foundIn:
+      missing.length === 0
+        ? 'title'
+        : isDescribed || !passage
+          ? 'description'
+          : passage.isDrawn
+            ? 'drawing'
+            : 'text',
+    excerpt: passage && excerptOf(passage.text.trim(), words, EXCERPT),
+    blockId: passage && passage.blockId,
+  };
+}

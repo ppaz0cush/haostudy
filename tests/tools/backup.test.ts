@@ -64,7 +64,7 @@ function valuesOf(folder: DataFolder, sql: string): unknown[] {
   }
 }
 
-/** Data with a password, a key and settings, as every installation has them. */
+/** Data with a password, a key and settings, in which somebody has searched, as every installation has them. */
 async function installation(password: string): Promise<DataFolder> {
   const folder = await filledData();
   changeByHand(folder, `INSERT INTO credentials VALUES (1, 'salt', 1, ?, '2026')`, password);
@@ -74,6 +74,10 @@ async function installation(password: string): Promise<DataFolder> {
     `key of ${password}`,
   );
   changeByHand(folder, `INSERT INTO settings VALUES ('preferences.theme', '"dark"', '2026')`);
+  changeByHand(
+    folder,
+    `INSERT INTO search_texts VALUES ('w', 'topics', 'top_1', 'prepared', 0, NULL, NULL, ' prepared')`,
+  );
   return folder;
 }
 
@@ -106,6 +110,7 @@ describe('a backup', () => {
     expect(verification.findings.filter(({ isProblem }) => isProblem)).toEqual([]);
     expect(manifest.counts).toMatchObject({ workspaces: 2, settings: 1, content_versions: 3 });
     expect(manifest.counts).not.toHaveProperty('sessions');
+    expect(manifest.counts).not.toHaveProperty('search_texts');
 
     const empty = temporaryFolder();
     expect(await runRestore(file, empty)).toMatchObject({ isFine: true, data: { replaced: null } });

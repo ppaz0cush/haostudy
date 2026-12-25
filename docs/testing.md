@@ -111,5 +111,6 @@ a board with 300 nodes). Median and worst time from the input event to the frame
 
 **The server.** Writing for 15 seconds sends 3 requests, dragging a node five times sends one. A usual request needs 0.3 to 2 ms of CPU
 here, and Cloudflare's computers are about 2.5 times slower, for a limit of 10 ms. The exception is a text of 100 pages (680 kB): saving
-it takes 5 ms here, so it may be too much for the free plan when it happens often. Importing the demo content writes 27,000 of the 100,000
+it takes 5 ms here, so it may be too much for the free plan when it happens often. So does the first search after an import, which prepares all
+texts at once; later ones prepare only what was changed. Importing the demo content writes 27,000 of the 100,000
 rows that are free per day. Memory of the page: 11 MB after the start, 20 MB after 15 documents and 3 boards.

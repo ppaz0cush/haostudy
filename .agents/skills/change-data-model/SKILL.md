@@ -20,6 +20,10 @@ There are two histories to continue: the **data format** (records as the app and
    existing rows get the same values as in step 2. Then add the field to `server/records/definitions.ts`; all SQL is made from it, and
    the compiler reports a field that is missing.
    - Removing a field: stop using it, and keep the column for at least one release.
+   - A migration that changes titles, descriptions, notes or texts empties `search_progress` as well, so that the search sees it
+     (`docs/database.md`).
+   - A new table that is private or only derived from others goes into its list in `server/maintenance/tables.ts`, and into `NOT_INCLUDED` in
+     `tools/backup/write.ts`. The user reads there what a backup leaves out.
 4. **Creation.** Set the default in the `create…` operation.
 5. **Tests.** `src/data/earlier-versions.test.ts` restores and imports data of every version. It fails until there is a backup of the new
    one: start the app (`npm run dev`), restore the newest file of `src/data/earlier-versions` in Settings, use what is new on one of

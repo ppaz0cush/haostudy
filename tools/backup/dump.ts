@@ -2,11 +2,11 @@ import { closeSync, openSync, writeSync } from 'node:fs';
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
 import { hasTable } from '../data/migrations.ts';
 import { describeSchema } from '../stored/schema.ts';
-import { PRIVATE_TABLES, quoteName, readTables } from '../stored/tables.ts';
+import { NOT_COPIED_TABLES, PRIVATE_TABLES, quoteName, readTables } from '../stored/tables.ts';
 
 /**
  * Writes a database as SQL that any SQLite can run, also in ten years and without this app. Tables that say who may use
- * the app are created, but stay empty.
+ * the app, or that it fills by itself, are created, but stay empty.
  */
 export function writeDump(db: DatabaseSync, target: string): void {
   // Nobody else on this computer can read it.
@@ -25,7 +25,7 @@ function* statementsOf(db: DatabaseSync): Generator<string> {
   const tables = describeSchema(db);
   for (const { table, about, sql } of tables) {
     yield `\n${about && `-- ${about}\n`}${sql};`;
-    if (PRIVATE_TABLES.includes(table)) continue;
+    if (NOT_COPIED_TABLES.includes(table)) continue;
     yield* rowsOf(db, table);
   }
   yield '';

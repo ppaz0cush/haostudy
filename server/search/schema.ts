@@ -26,6 +26,10 @@ export const searchQuery = z.strictObject({
     description:
       'Whether archived concepts and questions are found. By default they are, so that you do not create something twice',
   }),
+  titles: z.enum(['yes', 'no']).default('yes').meta({
+    description:
+      '"no" leaves out what has all of the words in its title, for somebody who knows the titles already',
+  }),
   ...pageQuery,
   limit: pageQuery.limit.unwrap().max(50).default(20).meta({
     description: 'How many to return at most',
@@ -43,9 +47,17 @@ export const foundSchema = named(
       .string()
       .meta({ description: 'The short description, or the note of a question' }),
     archivedAt: z.string().nullable(),
+    foundIn: z.enum(['title', 'description', 'text', 'drawing']).meta({
+      description:
+        'Where the words are: in the title if it has all of them, otherwise where most of the others are',
+    }),
     excerpt: z.string().nullable().meta({
       description:
-        'The part of the text or of its drawings where the first of the words is. Null if they are only in the title or description',
+        'The part of the text or of its drawings with the most of the words, first of all those that the title does not have. Null if they are only in the title or description',
+    }),
+    blockId: z.string().nullable().meta({
+      description:
+        'The block of the text that the excerpt is from, or that shows the drawing. `/concepts/<id>#<blockId>` in the app leads there',
     }),
   }),
   {
@@ -54,7 +66,9 @@ export const foundSchema = named(
     title: 'Cache-aside',
     description: 'The application fills the cache itself',
     archivedAt: null,
+    foundIn: 'text',
     excerpt: '…so that the invalidation of the cache happens after the transaction…',
+    blockId: 'b_4f1c',
   },
 );
 export type SearchResult = z.output<typeof foundSchema>;

@@ -66,10 +66,12 @@ A text is addressed by the id of its concept or question.
 - **Say who you are** with a header such as `User-Agent: my-script`. At `workers.dev`, Cloudflare refuses Python's default one with error 1010, before the
   app hears of the request.
 - **Errors** say what to do differently. A request that was refused has changed nothing.
-- **A search reads everything**, and Cloudflare's free plan allows 5 million rows a day. When they are used up, the app does not open either
+- **A search looks through everything**, and Cloudflare's free plan allows 5 million rows a day. When they are used up, the app does not open either
   until midnight UTC. With 500 concepts and 1,000 questions, a search costs 3,000 to 8,000 rows, and so do `/overview` and two steps in `/graph`:
-  500 a day are fine. A search and `/overview` grow with the content, so with five times as much, stay below 100. Keep the ids that you have found instead of
+  500 a day are fine. The first search after an import costs up to 20,000 rows, once. A search and `/overview` grow with the content, so with five times as much, stay below 100. Keep the ids that you have found instead of
   searching for them again, because one concept or question costs a few hundred rows at most. On your own computer there is no limit.
+- **A search result says where** the words are (`foundIn`) and names the block (`blockId`). `/concepts/<id>#<blockId>` in the app opens it, and
+  `/documents/<id>/blocks/<blockId>` changes it.
 - **Very long texts** (more than about 300 paragraphs, or 20 pages) can take more time than Cloudflare's free plan allows for a request. Read
   them with `format=text` or `format=blocks`, which reach three times as far. A change that was stopped has changed nothing.
 - An open app shows changes within half a minute, and at once when the user comes back to it. It does not have to be open.

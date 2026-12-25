@@ -50,7 +50,7 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
 ```
 
 - **All metadata is in memory** (concepts, relationships, boards, questions). A personal workspace is a few
-  thousand small records, so search, filters and graph traversal run locally and synchronously.
+  thousand small records, so searching titles, filters and graph traversal run locally and synchronously.
 - **Documents, drawings and attachments load on demand** and are cached (`data/content-cache.ts`).
 - **Writes are optimistic.** `transact` applies a domain operation atomically, notes which records changed, and
   returns immediately. Saving happens afterwards, coalesced per record, in one atomic batch.

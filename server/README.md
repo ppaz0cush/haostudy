@@ -17,7 +17,7 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `settings/`                                                                                          | What the user has chosen, and how much space is used                                                       |
 | `maintenance/`                                                                                       | Health, and everything that is stored, for a backup over the internet (`tools/stored/remote.ts`)           |
 | `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them              |
-| `overview/`, `search/`, `graph/`                                                                     | Finding one's way                                                                                          |
+| `overview/`, `search/`, `graph/`                                                                     | Finding one's way. The app uses `search/` as well, for what is inside of texts                             |
 | `shared/`                                                                                            | What these areas have in common: selecting, reading and changing records                                   |
 | `http/`                                                                                              | Errors, routes, headers and the OpenAPI document, the same everywhere. Refuses addresses that are not safe |
 | `testing/`                                                                                           | Helpers for tests, which run inside of the Workers runtime                                                 |
@@ -37,9 +37,22 @@ The app only synchronizes (`workspaces/`). Programs get routes that explain them
 - **Name the index** for records that belong to others (`belongsTo`). The database has no statistics, believes that there are only a few records,
   and would read all of them. `shared/rows.test.ts` notices that.
 - **Read a table once per request.** A row counts each time it is read, also when it waits in a `MATERIALIZED` part of the query, or is
-  sorted (`ORDER BY`, `GROUP BY`, `OVER`). So the search takes everything it needs with it in one pass (`search/`), and the overview goes
-  from topic to topic along an index. The same test counts both.
+  sorted (`ORDER BY`, `GROUP BY`, `OVER`). So the search only puts together what is on the page that it returns (`search/`), and the overview
+  goes from topic to topic along an index. The same test counts both.
 - A row that is written costs a thousand times more than one that is read, so an index has to be worth it.
+
+## The search
+
+There is one, for programs and for the app. It looks through texts that are prepared for it (`search_texts`): without capital letters and
+accents, by the same `normalizeText` that the app uses for titles. SQLite cannot fold accents, and doing it for every search took seconds.
+
+- **They are derived.** `search/texts.ts` brings them up to date at the beginning of each search, with the log of changes, as a browser
+  does. So nobody who writes records has to think of the search, saving does not get slower, and backups leave them out.
+- **Raise `FORM`** in `texts.ts` when they are prepared in another way. All of them are made again with the next search. A test notices when
+  `normalizeText` has changed.
+- The first search after that, after an import, or after somebody was away for more than 90 days prepares everything: about a second for 2,000 long
+  texts, and more than the 10 ms that Cloudflare's free plan allows.
+- Which passage a result shows is decided by `findPassage` in the domain, only for what is on the page.
 
 ## Rules
 

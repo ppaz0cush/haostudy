@@ -9,7 +9,7 @@ import { tellApp } from '../backup/last-backup.ts';
 import { Refusal, tell } from '../command.ts';
 import { dataFolderAt, userData } from '../data/folder.ts';
 import { sourceFrom, temporaryFolder, type Source } from './source.ts';
-import { PRIVATE_TABLES, quoteName, readTables } from './tables.ts';
+import { NOT_COPIED_TABLES, quoteName, readTables } from './tables.ts';
 
 /** Small enough for the time that a request has at Cloudflare. A page has at least one row, whatever its size. */
 const PAGE_SIZE = 500_000;
@@ -86,7 +86,7 @@ async function copyFrom(connection: Connection, file: string): Promise<void> {
       const isTrigger = (sql: string) => /^CREATE TRIGGER/i.test(sql);
       for (const sql of state.statements) if (!isTrigger(sql)) db.exec(sql);
       for (const { name } of readTables(db)) {
-        if (!PRIVATE_TABLES.includes(name)) await copyTable(connection, db, name);
+        if (!NOT_COPIED_TABLES.includes(name)) await copyTable(connection, db, name);
       }
       // Not before, because they would count again what was counted when it was stored.
       for (const sql of state.statements) if (isTrigger(sql)) db.exec(sql);

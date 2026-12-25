@@ -1,32 +1,6 @@
-import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { normalizeText } from '@/domain';
 import { startProgram, type Program } from '../testing/program';
-import { foldText } from './folding';
 import type { SearchResult } from './schema';
-
-describe('letters that count as the same', () => {
-  it.each([
-    ['Vietnamese', 'Đồng bộ hoá dữ liệu: ẤẦẨẪẬ ắằẳẵặ ƠỚỜỞỠỢ ứừửữự Ỵỷ đĐ'],
-    ['Vietnamese in single marks', 'Đồng bộ hoá dữ liệu, Tiếng Việt'.normalize('NFD')],
-    ['French and German', 'Çà et là, œuvre, Œ, ÿ, Größe ÄÖÜ ß, naïve'],
-    ['Polish, Czech and Turkish', 'Zażółć gęślą jaźń, Příliš žluťoučký kůň, İstanbul ığş'],
-    ['Greek', 'Ελληνικά Άλφα ὕδωρ ᾳ'],
-    ['Cyrillic', 'Ёлка Йод Привет їжак'],
-    ['code', 'a^b `GET` ~x <T> 100% _id "x" \'y\''],
-    ['others', '缓存 キャッシュ 🚀 cache'],
-  ])('%s', async (_, text) => {
-    const words = [normalizeText(text).replace(/\s+/g, '')];
-    const { parts, result } = foldText('source', ['id'], words);
-    const row = await env.DB.prepare(
-      `WITH source AS MATERIALIZED (SELECT 1 AS id, ? AS text), ${parts.join(', ')}
-       SELECT text FROM ${result}`,
-    )
-      .bind(text)
-      .first<{ text: string }>();
-    expect(row!.text).toBe(normalizeText(text));
-  });
-});
 
 describe('a search', () => {
   let program: Program;
@@ -112,6 +86,52 @@ describe('a search', () => {
     expect(await titles('query=100%25')).toEqual(['What is 100% consistency?']);
     expect(await titles('query=e%25t')).toEqual([]);
     expect(await titles(`query=${encodeURIComponent(`' OR "1`)}`)).toEqual([]);
+  });
+
+  it('says where the words are, and which block leads there', async () => {
+    const markdown =
+      '## Seats\n\nA hold avoids overselling.\n\n## Payment\n\nThe hold expires, so no overselling after a payment.';
+    const id = await program.create('/questions', {
+      title: 'Design Ticketmaster',
+      note: 'Forgot the waiting room',
+      answer: { markdown },
+    });
+    const { parts } = await program.ask<{ parts: { id: string; markdown: string }[] }>(
+      'GET',
+      `/documents/${id}?format=parts`,
+    );
+    const blockWith = (text: string) => parts.find((part) => part.markdown.includes(text))!.id;
+    expect(await found('query=payment+oversell')).toMatchObject([
+      { id, foundIn: 'text', blockId: blockWith('expires') },
+    ]);
+    // What the title says already does not have to be in the passage.
+    expect(await found('query=ticketmaster+seats')).toMatchObject([
+      { id, foundIn: 'text', excerpt: 'Seats', blockId: blockWith('Seats') },
+    ]);
+    expect(await found('query=waiting')).toMatchObject([
+      { id, foundIn: 'description', excerpt: null, blockId: null },
+    ]);
+    expect(await found('query=design+ticketmaster')).toMatchObject([{ id, foundIn: 'title' }]);
+  });
+
+  it('puts texts that are about the words before those that only contain them', async () => {
+    const add = (title: string, description: string) =>
+      program.create('/concepts', { title, description });
+    await add('A', 'Precaching');
+    await add('B', 'One lease');
+    await add('C', 'A lease ends before the next lease. What releases it?');
+    await add('D', 'Releases');
+    expect(await titles('query=lease')).toEqual(['C', 'B', 'D']);
+    expect(await titles('query=lease+next')).toEqual(['C']);
+  });
+
+  it('can leave out what somebody finds by its title already', async () => {
+    expect(await titles('query=event&titles=no')).toEqual([
+      'Overview',
+      'Redis',
+      'What is 100% consistency?',
+    ]);
+    expect(await titles('query=event+redis&titles=no')).toEqual(['Redis']);
   });
 
   it('has pages', async () => {

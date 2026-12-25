@@ -9,6 +9,7 @@ import {
 } from '@/contract';
 import { nowIso } from '@/domain';
 import { ApiError } from '../http/errors';
+import { DERIVED_TABLES } from '../maintenance/tables';
 import { DEFINITIONS } from '../records/definitions';
 
 export interface WorkspaceRow {
@@ -173,7 +174,13 @@ export async function deleteWorkspace(db: D1Database, id: string): Promise<void>
   const lists = tables.flatMap(({ fields }) =>
     Object.values(fields).flatMap((field) => ('table' in field ? [field.table] : [])),
   );
-  const everything = [...lists, ...tables.map(({ table }) => table), 'changes', 'content_versions'];
+  const everything = [
+    ...lists,
+    ...tables.map(({ table }) => table),
+    ...DERIVED_TABLES,
+    'changes',
+    'content_versions',
+  ];
   try {
     await db.batch([
       db

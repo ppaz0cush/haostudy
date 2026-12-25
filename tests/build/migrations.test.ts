@@ -15,6 +15,7 @@ const released = files.map((file) => readFileSync(`server/migrations/${file}`, '
  */
 const CHECKSUMS = {
   '0001_initial.sql': '2570ba99e3318d74ad03700d4bacf61f1f854a18f6032ae8d1e9dc8f1c09fac9',
+  '0002_search_texts.sql': 'a838cd5a8ee309b2c36409f7d25be34022e8bd1771036cd60d005c70f7fa5774',
 };
 /** The data format that belongs to the first one. */
 const VERSION_OF_FIRST = 6;

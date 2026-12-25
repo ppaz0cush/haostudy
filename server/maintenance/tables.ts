@@ -10,6 +10,12 @@ export const PRIVATE_TABLES: readonly string[] = [
   'uploads',
 ];
 
+/** What the search has prepared from the records (`search/texts.ts`). It makes that again wherever it is missing. */
+export const DERIVED_TABLES: readonly string[] = ['search_texts', 'search_progress'];
+
+/** What a copy of the data does without. */
+export const NOT_COPIED_TABLES: readonly string[] = [...PRIVATE_TABLES, ...DERIVED_TABLES];
+
 /** Bytes arrive as a list of numbers. */
 export type Value = string | number | null | number[];
 
@@ -44,7 +50,7 @@ export async function readTablePage(
     .prepare('SELECT name, pk FROM pragma_table_info(?1)')
     .bind(table)
     .all<{ name: string; pk: number }>();
-  if (columns.length === 0 || PRIVATE_TABLES.includes(table)) {
+  if (columns.length === 0 || NOT_COPIED_TABLES.includes(table)) {
     throw new ApiError('not_found', `There is no table “${table}” that can be read`);
   }
   const key = columns.filter(({ pk }) => pk > 0).toSorted((a, b) => a.pk - b.pk);
