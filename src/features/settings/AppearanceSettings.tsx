@@ -67,7 +67,10 @@ export function AppearanceSettings() {
   const { newNodeShape, explorationDepth } = usePreferences();
   return (
     <>
-      <SettingGroup title="Interface">
+      <SettingGroup
+        title="Interface"
+        description="Everything on this page is the same on all your computers."
+      >
         <ChoiceRow
           name="theme"
           label="Theme"

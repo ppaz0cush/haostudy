@@ -57,7 +57,7 @@ export function AiAccessSettings() {
     <>
       <SettingGroup
         title="AI access"
-        description="Lets an AI assistant on this computer read your knowledge and open pages here, through the Model Context Protocol (MCP)."
+        description="Lets an AI assistant on this computer read your knowledge and open pages here, through the Model Context Protocol (MCP). HaoStudy has to run on this computer for that. For programs elsewhere, create a key under Account."
       >
         <SettingRow
           label="Allow AI access"
@@ -71,7 +71,7 @@ export function AiAccessSettings() {
               label="Status"
               description={
                 status === 'not-available'
-                  ? 'The server does not answer. Start HaoStudy again. If that does not help, the terminal says what is missing.'
+                  ? 'HaoStudy on this computer does not answer. Start HaoStudy again there. If that does not help, the terminal says what is missing.'
                   : last.at
                     ? `Last used ${formatDateTime(last.at)}: ${isTool(last.tool) ? TOOLS[last.tool].title.toLowerCase() : last.tool}`
                     : 'Not used yet.'

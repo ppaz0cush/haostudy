@@ -3,16 +3,16 @@ import { Button } from '@/shared/ui/Button';
 import { Slider, Switch } from '@/shared/ui/controls';
 import { SettingGroup, SettingRow } from '@/shared/ui/SettingRow';
 
-/** Makes storage behave like a slow or unreliable server. */
+/** Makes the server look slow or out of reach. */
 export function DeveloperSettings() {
   const { latency, failWrites, failReads } = useSimulation();
   const { phase, unsaved } = useSaveStatus();
   return (
     <SettingGroup
-      title="Simulated storage problems"
-      description="For trying out how the app behaves with a server. These switches stay on after a reload until you turn them off."
+      title="Simulated problems with the server"
+      description="For trying out what happens when the server is slow or cannot be reached. The switches apply only in this browser, and stay on after a reload until you turn them off."
     >
-      <SettingRow label="Delay" description="Added to every read and write.">
+      <SettingRow label="Delay" description="Added whenever something is loaded or saved.">
         <Slider
           label="Delay"
           value={latency}
