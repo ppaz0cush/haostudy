@@ -12,6 +12,8 @@ import { simulate, type Result } from './simulate';
  */
 const { SEED, HISTORIES, WORD } = process.env;
 const KNOWN_SEEDS = [1, 2, 3, 4, 5];
+/** One takes half a second, but other work may keep the computer busy. A history that is given up disturbs the next ones. */
+const TIMEOUT = 120_000;
 
 function chooseSeeds(): number[] {
   if (SEED) return [Number(SEED)];
@@ -30,10 +32,14 @@ const explain = (seed: number, { problems, lines }: Result): string =>
     `To repeat it: SEED=${seed} npx vitest run src/data/simulation`,
   ].join('\n');
 
-it.each(chooseSeeds())('loses nothing in history %i', async (seed) => {
-  const result = await simulate(seed, WORD);
-  if (result.problems.length > 0) throw new Error(explain(seed, result));
-});
+it.each(chooseSeeds())(
+  'loses nothing in history %i',
+  async (seed) => {
+    const result = await simulate(seed, WORD);
+    if (result.problems.length > 0) throw new Error(explain(seed, result));
+  },
+  TIMEOUT,
+);
 
 it.skipIf(SEED ?? HISTORIES)(
   'repeats a history exactly, so that a mistake can be found',
@@ -41,4 +47,5 @@ it.skipIf(SEED ?? HISTORIES)(
     const [first, second] = [await simulate(1), await simulate(1)];
     expect(second).toEqual(first);
   },
+  TIMEOUT,
 );

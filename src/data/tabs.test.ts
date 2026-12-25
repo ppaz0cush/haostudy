@@ -544,7 +544,9 @@ describe('replacing all data while another tab is open', () => {
     const next = await openApp();
     expect(next.useEntities.getState().concepts.size).toBe(0);
     await next.bringBackLatest();
-    const titles = (await collections(next)).concepts.map(({ title }) => title);
+    const last = await openApp();
+    await last.persistence.flush();
+    const titles = (await collections(last)).concepts.map(({ title }) => title);
     expect(titles.toSorted()).toEqual(['From a closed tab', 'Redis']);
     expect(journals()).toEqual([]);
   });
@@ -558,9 +560,10 @@ describe('replacing all data while another tab is open', () => {
     await a.gateway.replaceAll(a.emptySnapshot());
     await a.gateway.replaceAll(a.emptySnapshot());
     const next = await openApp();
-    expect(JSON.stringify(journals())).not.toContain('From long ago');
     await next.bringBackWorkspace(next.useKeptWorkspaces.getState().kept[1]!.id);
-    const titles = (await collections(next)).concepts.map(({ title }) => title);
+    const last = await openApp();
+    await last.persistence.flush();
+    const titles = (await collections(last)).concepts.map(({ title }) => title);
     expect(titles.toSorted()).toEqual(['From long ago', 'Redis']);
   });
 

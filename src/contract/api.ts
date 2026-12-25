@@ -176,8 +176,8 @@ export interface WorkspaceSize {
   boards: number;
 }
 
-/** An earlier state of all data. Its position is where changes can be added that came too late. */
-export interface KeptWorkspace extends Position {
+/** An earlier state of all data. */
+export interface KeptWorkspace {
   id: string;
   at: IsoDateTime;
   counts: WorkspaceSize;

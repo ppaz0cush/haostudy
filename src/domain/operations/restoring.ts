@@ -25,6 +25,7 @@ export function fitRestored(tx: Tx, now: Lookup, restored: readonly RecordRef[])
   fitRelationships(tx, now, idsOf('relationships'));
   fitBoardNodes(tx, now, idsOf('boardNodes'));
   fitReviews(tx, now, idsOf('questionReviews'));
+  recountReviews(tx, now, idsOf('questions'));
   // Last, because a connection that was refused must not be hidden on a board either.
   for (const { collection, id } of restored) dropMissingIds(tx, collection, id);
 }
@@ -87,6 +88,18 @@ function fitReviews(tx: Tx, now: Lookup, ids: readonly Id[]): void {
     else if (now.get('questions', questionId)) rated.add(questionId);
   }
   for (const questionId of rated) summarizeReviews(tx, questionId);
+}
+
+/** A review of a question that returns may have been deleted on its own before. Then it does not return with it. */
+function recountReviews(tx: Tx, now: Lookup, questionIds: readonly Id[]): void {
+  const returned = questionIds.flatMap((id) =>
+    now.get('questions', id) ? [] : (tx.get('questions', id) ?? []),
+  );
+  if (returned.length === 0) return;
+  const reviews = indexBy(tx.list('questionReviews'), ({ questionId }) => [questionId]);
+  for (const { id, reviewCount } of returned) {
+    if (reviewCount !== (reviews.get(id)?.length ?? 0)) summarizeReviews(tx, id);
+  }
 }
 
 /**

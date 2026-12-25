@@ -13,7 +13,7 @@ import { idsIn } from './ids-in';
 import { getGateway, journal, persistence } from './persistence';
 import { rememberOriginal } from './publish';
 import { revert } from './revert';
-import { checkNow } from './sync';
+import { checkNow, checkOrFail } from './sync';
 import { transact } from './transactions';
 
 const trash = () => getGateway().history;
@@ -42,8 +42,9 @@ export interface RestoreResult {
  * other and can be undone. Null when the entry has nothing left that could come back.
  */
 export async function restoreFromTrash(step: string, label: string): Promise<RestoreResult | null> {
-  // What others have deleted or created since decides about what fits.
-  await checkNow();
+  // What others have deleted or created since decides about what fits. If this tab did not know that they have deleted the
+  // same, it would take the restored record for an edit of something that is gone, and drop it.
+  await checkOrFail();
   const records = await trash().readTrashEntry(step);
   if (!records) return null;
   const changes = toChanges(records);

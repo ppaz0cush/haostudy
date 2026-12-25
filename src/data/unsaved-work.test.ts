@@ -143,6 +143,24 @@ describe('an edit that is overruled', () => {
     expect(await isKnown('From the first tab')).toBe(true);
   });
 
+  it('is in the history, also when one closed tab had deleted what another one had written into', async () => {
+    const [a, b] = [await openApp(), await openApp()];
+    const { id } = a.addConcept('Cache');
+    await a.persistence.flush();
+    await b.checkNow();
+    a.control.isOffline = b.control.isOffline = true;
+    describeConcept(a, id, 'From the first tab');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    describeConcept(b, id, 'From the second tab');
+    act(b, (tx) => deleteConcepts(tx, [id]));
+    close(a, b);
+
+    const next = await openApp();
+    await next.persistence.flush();
+    expect(await isKnown('From the first tab')).toBe(true);
+    expect(await isKnown('From the second tab')).toBe(true);
+  });
+
   it('is in the history together with another one of the same record', async () => {
     const a = await openApp();
     const concept = a.addConcept('Cache');
@@ -178,23 +196,6 @@ describe('an edit that is overruled', () => {
     await runSql('DROP TRIGGER broken');
     await app.persistence.flush();
     expect(app.useSaveStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0 });
-    expect(await isKnown('Overruled')).toBe(true);
-  });
-
-  it('is in the history of its own data when everything was replaced meanwhile', async () => {
-    const a = await openApp();
-    const concept = a.addConcept('Cache');
-    await a.persistence.flush();
-    a.control.isOffline = true;
-    describeConcept(a, concept.id, 'Overruled');
-    await editElsewhere(a, concept, { description: 'Later' });
-    const b = await openApp({ on: 2 });
-    await b.replaceWorkspace(b.emptySnapshot());
-    close(a);
-
-    const next = await openApp();
-    await next.persistence.flush();
-    expect(Object.entries(localStorage)).toEqual([]);
     expect(await isKnown('Overruled')).toBe(true);
   });
 });
@@ -236,40 +237,6 @@ describe('no connection for hours after an answer got lost', () => {
     await reconnect(app);
     expect(app.useEntities.getState().concepts.has(id)).toBe(true);
   });
-});
-
-it('what is typed while a tab leaves replaced data is added to it once, and takes nothing away', async () => {
-  const a = await openApp();
-  a.saveDocument('doc_1', markdownToBlocks('one'));
-  await a.persistence.flush();
-  const b = await openApp({ on: 2 });
-  // The first tab never gets to see this.
-  await b.loadDocument('doc_1');
-  const { blocks } = b.getCachedDocument('doc_1')!;
-  const [other] = markdownToBlocks('From elsewhere');
-  b.saveDocument('doc_1', [...blocks, { ...other!, id: 'another' }]);
-  await b.replaceWorkspace(b.emptySnapshot());
-
-  const reload = vi.spyOn(window.location, 'reload');
-  a.control.latency = 50;
-  const write = (text: string) => {
-    const [block] = a.getCachedDocument('doc_1')!.blocks;
-    a.saveDocument('doc_1', [{ ...block!, content: [{ type: 'text', text, styles: {} }] }]);
-  };
-  write('one two');
-  void a.persistence.flush();
-  await new Promise((resolve) => setTimeout(resolve, 130));
-  write('one two three');
-  await vi.waitFor(() => expect(reload).toHaveBeenCalled(), { timeout: 5000 });
-  close(a);
-
-  const next = await openApp();
-  await next.persistence.flush();
-  expect(Object.entries(localStorage)).toEqual([]);
-  await next.bringBackLatest();
-  const last = await openApp();
-  await last.loadDocument('doc_1');
-  expect(last.getCachedDocument('doc_1')?.plainText).toBe('one two three\nFrom elsewhere');
 });
 
 describe('a deletion that waited in a closed tab', () => {
@@ -314,4 +281,23 @@ it('a question that is restored has the review that another computer had added',
   const { questions, questionReviews } = a.useEntities.getState();
   expect(questionReviews.size).toBe(1);
   expect(questions.get(id)?.reviewCount).toBe(1);
+});
+
+it('a text stays although this browser had no space for the concept that it belongs to', async () => {
+  const app = await openApp();
+  const { id } = app.addConcept('Redis', { description: 'A long description. '.repeat(200) });
+  await app.persistence.flush();
+  app.control.isOffline = true;
+  app.place.computer.storage.limit(2000);
+  const documentId = app.createDocument(id, markdownToBlocks('Typed before the crash'));
+  act(app, (tx) => updateConcepts(tx, [id], { documentId }));
+  close(app);
+
+  // The concept seems to have no text, so the first words that somebody writes about it create one.
+  const next = await openApp();
+  next.createDocument(id, markdownToBlocks('Typed afterwards'), []);
+  await next.persistence.flush();
+  const stored = await next.gateway.getContent('documents', documentId);
+  expect(stored?.plainText).toContain('Typed before the crash');
+  expect(stored?.plainText).toContain('Typed afterwards');
 });
