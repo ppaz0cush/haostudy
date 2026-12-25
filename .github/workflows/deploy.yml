@@ -1,0 +1,74 @@
+name: Deploy
+
+# Publishes one checked commit. Only starts by hand, and asks the user before it gets access to Cloudflare. How to set it
+# up, and what to do when it fails: docs/deployment.md
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The commit to publish, for example 1a2b3c4. Leave it empty for the latest one.
+        type: string
+      confirmed:
+        description: Publish without asking again. Only for a private repository, where GitHub cannot ask.
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: production
+  # Stopping in the middle of a migration helps nobody.
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    name: May this commit be published?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read # The results of "Check", and whether GitHub asks for an approval
+      contents: read
+    outputs:
+      commit: ${{ steps.decide.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - id: decide
+        run: node tools/release/may-publish.ts
+        env:
+          COMMIT: ${{ inputs.commit }}
+          CONFIRMED: ${{ inputs.confirmed }}
+          GITHUB_TOKEN: ${{ github.token }}
+
+  publish:
+    name: Back up, publish and check
+    needs: decide
+    # GitHub waits here for the approval, and gives the secrets only afterwards.
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.decide.outputs.commit }}
+          persist-credentials: false
+      # Without a cache, because other workflows can write to it.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      # The order of the steps, and what is said when one fails: tools/release/release.ts
+      - run: node tools/release/deploy.ts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HAOSTUDY_DATABASE_ID: ${{ secrets.HAOSTUDY_DATABASE_ID }}
+          HAOSTUDY_URL: ${{ secrets.HAOSTUDY_URL }}

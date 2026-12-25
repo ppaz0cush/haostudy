@@ -7,7 +7,7 @@
     "src/data/testing-costs.ts",
     "src/data/testing-demo.ts",
     "tests/**/*.ts",
-    "tools/release/{deploy,password}.ts"
+    "tools/release/{back-up,deploy,may-publish,password}.ts"
   ],
   "project": [
     "src/**/*.{ts,tsx}",

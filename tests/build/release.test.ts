@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { prepareConfiguration } from '../../tools/release/configuration.ts';
 import { createProduction } from '../../tools/release/production.ts';
 import { release } from '../../tools/release/release.ts';
-import { readSettings } from '../../tools/release/settings.ts';
+import { readDatabaseId, readSettings } from '../../tools/release/settings.ts';
 import { withoutPrivateParts } from '../../tools/release/wrangler.ts';
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
@@ -37,6 +37,14 @@ describe('the settings of a release', () => {
     for (const HAOSTUDY_URL of ['http://haostudy.example', 'https://haostudy.example/topics']) {
       expect(() => readSettings({ ...variables, HAOSTUDY_URL })).toThrow('HAOSTUDY_URL has to');
     }
+  });
+});
+
+describe('the settings of a backup', () => {
+  it('do not need the address of the app', () => {
+    const { HAOSTUDY_URL: _, ...access } = variables;
+    expect(readDatabaseId(access)).toBe(DATABASE_ID);
+    expect(() => readDatabaseId({})).toThrow('HAOSTUDY_DATABASE_ID is missing');
   });
 });
 
