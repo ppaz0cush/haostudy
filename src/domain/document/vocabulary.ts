@@ -1,0 +1,54 @@
+/** The type that a property needs, or the only values that it can have. */
+type PropertyRule = 'text' | 'number' | 'boolean' | readonly (string | number)[];
+
+interface BlockKind {
+  /** Code is plain text. Pictures and lines have no text at all. */
+  content: 'inline' | 'plain' | 'table' | 'none';
+  props: Readonly<Record<string, PropertyRule>>;
+}
+
+const textAlignment = ['left', 'center', 'right', 'justify'] as const;
+const colors = { textColor: 'text', backgroundColor: 'text' } as const;
+const text = { ...colors, textAlignment } as const;
+const file = { backgroundColor: 'text', url: 'text', name: 'text', caption: 'text' } as const;
+const picture = { ...file, textAlignment, previewWidth: 'number' } as const;
+
+/** What this version of the app can edit. A test compares it with the editor. */
+export const BLOCK_KINDS: Readonly<Record<string, BlockKind>> = {
+  paragraph: { content: 'inline', props: text },
+  heading: {
+    content: 'inline',
+    props: { ...text, level: [1, 2, 3, 4, 5, 6], isToggleable: 'boolean' },
+  },
+  bulletListItem: { content: 'inline', props: text },
+  numberedListItem: { content: 'inline', props: { ...text, start: 'number' } },
+  checkListItem: { content: 'inline', props: { ...text, checked: 'boolean' } },
+  toggleListItem: { content: 'inline', props: text },
+  quote: { content: 'inline', props: colors },
+  codeBlock: { content: 'plain', props: { language: 'text' } },
+  table: { content: 'table', props: { textColor: 'text' } },
+  divider: { content: 'none', props: {} },
+  image: { content: 'none', props: picture },
+  video: { content: 'none', props: picture },
+  audio: { content: 'none', props: file },
+  file: { content: 'none', props: file },
+  drawing: { content: 'none', props: { drawingId: 'text', caption: 'text', width: 'number' } },
+};
+
+export const INLINE_KINDS = ['text', 'link'] as const;
+
+export const TEXT_STYLES = {
+  bold: 'boolean',
+  italic: 'boolean',
+  underline: 'boolean',
+  strike: 'boolean',
+  code: 'boolean',
+  textColor: 'text',
+  backgroundColor: 'text',
+} as const satisfies Record<string, PropertyRule>;
+
+export const fitsRule = (value: unknown, rule: PropertyRule): boolean => {
+  if (rule === 'text') return typeof value === 'string';
+  if (rule === 'number' || rule === 'boolean') return typeof value === rule;
+  return rule.some((allowed) => allowed === value);
+};

@@ -79,7 +79,8 @@ async function openDownload(path: string, file: Blob): Promise<Source> {
 
 function openExport(path: string, installation: DataFolder): Source {
   const sql = readFileSync(path, 'utf8');
-  if (sql.startsWith('PRAGMA defer_foreign_keys=TRUE')) {
+  // What the release tools store begins in the same way, but is exact (tools/release/importable.ts).
+  if (/^PRAGMA defer_foreign_keys=TRUE;\s*CREATE TABLE (?!restore_parts )/.test(sql)) {
     tell(
       `${path} comes from “wrangler d1 export”, which does not keep every text: the two characters \\n, which are common in code, become a line break. Use a backup if there is one.\n`,
     );

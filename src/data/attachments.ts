@@ -6,11 +6,26 @@ import {
   type Attachment,
   type Id,
 } from '@/domain';
+import { toDataUrl } from '@/shared/lib/data-url';
 import { persistence } from './persistence';
 import { readAttachment } from './read-content';
 
-/** Object URLs stay valid for the lifetime of the page, so each file is read only once. */
-const objectUrls = new Map<Id, Promise<string>>();
+/** Addresses stay valid for the lifetime of the page, so each file is read only once. */
+const addresses = new Map<Id, Promise<string>>();
+
+/** Browsers show these without running anything that is in them. */
+const HARMLESS = /^(image\/(?!svg)|video\/|audio\/|application\/pdf$)/;
+
+/**
+ * An SVG or a web page can contain scripts. The browser runs them when the user opens the file in a tab of its own,
+ * and with an ordinary object URL they could read and change everything here. The security policy of the page does not
+ * prevent that. So an SVG gets an address that belongs to no website, and other files can only be saved.
+ */
+async function toAddress(blob: Blob): Promise<string> {
+  if (HARMLESS.test(blob.type)) return URL.createObjectURL(blob);
+  if (blob.type.startsWith('image/svg')) return toDataUrl(blob);
+  return URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' }));
+}
 
 export const createAttachment = (blob: Blob, name: string): Attachment => ({
   id: createId('att'),
@@ -26,7 +41,7 @@ export const createAttachment = (blob: Blob, name: string): Attachment => ({
 export function addAttachment(file: File): string {
   const attachment = createAttachment(file, file.name || 'image');
   const { id } = attachment;
-  objectUrls.set(id, Promise.resolve(URL.createObjectURL(attachment.blob)));
+  addresses.set(id, toAddress(attachment.blob));
   persistence.enqueue([{ table: 'attachments', id, value: attachment }]);
   return attachmentUrl(id);
 }
@@ -35,11 +50,11 @@ export function addAttachment(file: File): string {
 export function resolveAttachmentUrl(url: string): Promise<string> {
   const id = attachmentIdFromUrl(url);
   if (!id) return Promise.resolve(url);
-  const existing = objectUrls.get(id);
+  const existing = addresses.get(id);
   if (existing) return existing;
-  const loading = readAttachment(id).then((blob) => URL.createObjectURL(blob));
-  objectUrls.set(id, loading);
+  const loading = readAttachment(id).then(toAddress);
+  addresses.set(id, loading);
   // Allow another attempt after a failure.
-  loading.catch(() => objectUrls.delete(id));
+  loading.catch(() => addresses.delete(id));
   return loading;
 }

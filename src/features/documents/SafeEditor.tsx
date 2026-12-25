@@ -1,6 +1,6 @@
+import { unknownContent } from '@/domain';
 import { BlockEditor, type BlockEditorProps } from './BlockEditor';
 import { DocumentReader } from './DocumentReader';
-import { unknownContent } from './unknown-content';
 
 const names = new Intl.ListFormat('en-GB');
 

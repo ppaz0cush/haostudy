@@ -1,5 +1,6 @@
 import {
   confidenceLabel,
+  connectionPhrase,
   type Concept,
   type Id,
   type Question,
@@ -172,14 +173,12 @@ function connectionsOf(
   types: readonly RelationshipType[],
   itemsFor: (ids: readonly Id[]) => Item[],
 ): Item[] {
-  return relationships.flatMap(({ sourceId, targetId, typeId, directed, label }) => {
+  return relationships.flatMap((relationship) => {
+    const { sourceId, targetId, typeId } = relationship;
     if (sourceId !== id && targetId !== id) return [];
     const isOutgoing = sourceId === id;
     const type = types.find((candidate) => candidate.id === typeId);
-    const phrase =
-      (isOutgoing && label.trim()) ||
-      (isOutgoing || !directed ? type?.name : type?.inverseName) ||
-      'related to';
+    const phrase = connectionPhrase(relationship, type, isOutgoing);
     return itemsFor([isOutgoing ? targetId : sourceId]).map(({ text, url }) => ({
       text: `${phrase}: ${text}`,
       ...(url && { url }),

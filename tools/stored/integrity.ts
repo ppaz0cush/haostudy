@@ -8,7 +8,7 @@ import {
 } from '@/contract';
 import { idsIn } from '@/data/ids-in';
 import type { Drawing, Id, RichDocument } from '@/domain';
-import { unknownContent } from '@/features/documents/unknown-content';
+import { unknownContent } from '@/domain/document/unknown-content';
 import { formatSize, plural } from '@/shared/lib/format';
 import { ApiError } from '../../server/http/errors.ts';
 import { requireValid } from '../../server/records/validate.ts';

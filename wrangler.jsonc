@@ -5,16 +5,16 @@
   "main": "server/index.ts",
   // Behavior of the runtime at this date. Raise it together with the Cloudflare packages.
   "compatibility_date": "2026-12-10",
-  "assets": {
-    // Every address that is no file belongs to the app, which has a router of its own.
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
-  },
+  // Nothing in this file leads to the internet. A release adds the public address and the database, see tools/release/.
+  "workers_dev": false,
+  "preview_urls": false,
+  // The files of the app do not go through the server. Whatever is no file does, see `sendPage` in server/app.ts.
+  "assets": { "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "haostudy",
-      // Not a secret. The deployment puts in the id of the real database.
+      // A release puts in the id of the real database, see tools/release/configuration.ts.
       "database_id": "00000000-0000-0000-0000-000000000000",
       // Decides about the name of the file with the user's data on this computer. Another id is another, empty
       // database, so this one never changes. tests/tools/start.test.ts knows it as well.

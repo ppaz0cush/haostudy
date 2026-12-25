@@ -8,6 +8,7 @@ const waiting = new Map<object, () => void>();
 const useCount = create<{ count: number }>()(() => ({ count: 0 }));
 const publish = () => useCount.setState({ count: waiting.size });
 
+export const hasWaitingInput = (): boolean => waiting.size > 0;
 export const useHasWaitingInput = (): boolean => useCount(({ count }) => count > 0);
 
 export function addWaitingInput(field: object, handOver: () => void): void {

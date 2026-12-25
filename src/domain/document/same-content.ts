@@ -31,7 +31,9 @@ export function isSameContent(a: unknown, b: unknown, key?: string): boolean {
   if (isCell(a) && Array.isArray(b)) return isSameContent(a, { type: 'tableCell', content: b });
   if (isCell(b) && Array.isArray(a)) return isSameContent({ type: 'tableCell', content: a }, b);
   if (!isObject(a) || !isObject(b) || Array.isArray(a) || Array.isArray(b)) return false;
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((name) =>
-    isSameContent(a[name], b[name], name),
+  // Long texts have thousands of these, so nothing is collected first.
+  return (
+    Object.keys(a).every((name) => isSameContent(a[name], b[name], name)) &&
+    Object.keys(b).every((name) => Object.hasOwn(a, name) || isNeutral(b[name], name))
   );
 }

@@ -1,7 +1,12 @@
 import { ApiError } from '../http/errors';
 
-/** Who may use the app. It belongs to one installation, so it never leaves it. */
-export const PRIVATE_TABLES: readonly string[] = ['sessions', 'credentials', 'failed_sign_ins'];
+/** Who may use the app, and what programs were told. It belongs to one installation, so it never leaves it. */
+export const PRIVATE_TABLES: readonly string[] = [
+  'sessions',
+  'credentials',
+  'failed_sign_ins',
+  'remembered_answers',
+];
 
 /** Bytes arrive as a list of numbers. */
 export type Value = string | number | null | number[];

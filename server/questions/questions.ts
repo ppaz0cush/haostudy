@@ -1,0 +1,174 @@
+import {
+  CONFIDENCE_LEVELS,
+  createQuestion,
+  deleteQuestions,
+  isWeak,
+  updateQuestions,
+  type Id,
+} from '@/domain';
+import { firstText } from '../documents/new-text';
+import { textOf, toDocument } from '../documents/read';
+import { targetOf } from '../documents/target';
+import { describeDeletion, type Deletion } from '../shared/deletion';
+import { edit, editRecord, type Editor } from '../shared/edit';
+import { changeArchived, changeDates, hasOneOf, hasState, ORDERS } from '../shared/fields';
+import { listPage, type Page } from '../shared/pages';
+import { read } from '../shared/read';
+import { notFound, requireReferences } from '../shared/references';
+import {
+  belongsTo,
+  type Condition,
+  none,
+  refersTo,
+  select,
+  type Subquery,
+  withIds,
+} from '../shared/selection';
+import { differing } from '../shared/working-copy';
+import {
+  toQuestion,
+  toReview,
+  type NewQuestion,
+  type QuestionAnswer,
+  type QuestionChange,
+  type QuestionDetail,
+  type QuestionFilter,
+  type QuestionPart,
+} from './schema';
+
+const NEEDS_PRACTICE = [0, ...CONFIDENCE_LEVELS.filter((confidence) => isWeak({ confidence }))];
+
+const DAY = 86_400_000;
+
+const notReviewedFor = (days: number): Condition => ({
+  sql: 't.last_reviewed_at IS NULL OR t.last_reviewed_at <= ?',
+  values: [new Date(Date.now() - days * DAY).toISOString()],
+});
+
+const QUESTION_ORDERS = {
+  ...ORDERS,
+  practice: `coalesce(t.confidence, 0), CASE t.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
+    coalesce(t.last_reviewed_at, ''), t.id`,
+};
+
+/** The conditions are those of the filters in the app, see `filterQuestions`. */
+export const listQuestions = (
+  db: D1Database,
+  { sort, ...filter }: QuestionFilter,
+): Promise<Page<QuestionAnswer>> => {
+  const { topicIds, conceptIds, confidence, needsPractice, notReviewedForDays, answer } = filter;
+  return listPage(db, {
+    limit: filter.limit,
+    offset: filter.offset,
+    table: 'questions',
+    conditions: [
+      ...hasState(filter.archived),
+      ...(topicIds ? [refersTo('questions', 'topicIds', topicIds)] : []),
+      ...(conceptIds ? [refersTo('questions', 'conceptIds', conceptIds)] : []),
+      ...hasOneOf('t.status', filter.status),
+      ...hasOneOf('t.priority', filter.priority),
+      ...hasOneOf('coalesce(t.confidence, 0)', confidence?.map(Number)),
+      ...(needsPractice ? hasOneOf('coalesce(t.confidence, 0)', NEEDS_PRACTICE) : []),
+      ...(notReviewedForDays === undefined ? [] : [notReviewedFor(notReviewedForDays)]),
+      ...(answer === 'any'
+        ? []
+        : [
+            {
+              sql: `t.answer_document_id IS ${answer === 'with' ? 'NOT ' : ''}NULL`,
+              values: [],
+            },
+          ]),
+    ],
+    order: QUESTION_ORDERS[sort],
+    convert: toQuestion,
+  });
+};
+
+/** As JSON, in the order in which the user has put them. */
+const CONCEPTS = `(SELECT json_group_array(json_object('id', c.id, 'title', c.title) ORDER BY q.position)
+  FROM question_concepts q JOIN concepts c ON c.workspace_id = q.workspace_id AND c.id = q.concept_id
+  WHERE q.workspace_id = t.workspace_id AND q.question_id = t.id)`;
+
+export async function getQuestion(
+  db: D1Database,
+  id: Id,
+  include: readonly QuestionPart[],
+): Promise<QuestionDetail> {
+  const { questions, documents, reviews } = await read(db, {
+    questions: { ...withIds('questions', [id]), also: { concepts: CONCEPTS } },
+    documents: include.includes('answer') ? targetOf(id).documents : none('documents'),
+    reviews: include.includes('reviews') ? reviewsOf([id]) : none('questionReviews'),
+  });
+  const [question] = questions;
+  if (!question) throw notFound('questions', id);
+  return {
+    ...toQuestion(question),
+    ...(include.includes('answer') && {
+      answer: toDocument(textOf(id, { documents, questions })),
+    }),
+    ...(include.includes('reviews') && { reviews: reviews.map(toReview) }),
+    ...(include.includes('concepts') && {
+      concepts: JSON.parse(question.also.concepts ?? '[]') as QuestionDetail['concepts'],
+    }),
+  };
+}
+
+export const reviewsOf = (questionIds: readonly Id[] | Subquery) =>
+  select(
+    'questionReviews',
+    belongsTo(questionIds, 'question_reviews_by_question'),
+    'ORDER BY t.reviewed_at DESC',
+  );
+
+export const addQuestion = (
+  editor: Editor,
+  { answer, ...draft }: NewQuestion,
+): Promise<QuestionAnswer> => {
+  const text = firstText(answer);
+  return edit(editor, {
+    load: [
+      none('questions'),
+      withIds('topics', draft.topicIds),
+      withIds('concepts', draft.conceptIds),
+      ...text.load,
+    ],
+    change: (copy) => {
+      requireReferences(copy, 'topics', 'body.topicIds', draft.topicIds);
+      requireReferences(copy, 'concepts', 'body.conceptIds', draft.conceptIds);
+      const { id } = createQuestion(copy, draft);
+      text.write(copy, 'questions', id);
+      return toQuestion(copy.found('questions', id));
+    },
+  });
+};
+
+export const changeQuestion = (
+  editor: Editor,
+  id: Id,
+  { archived, createdAt, updatedAt, ...content }: QuestionChange,
+): Promise<QuestionAnswer> =>
+  editRecord(editor, {
+    table: 'questions',
+    id,
+    load: [withIds('topics', content.topicIds), withIds('concepts', content.conceptIds)],
+    change: (copy, question) => {
+      requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
+      requireReferences(copy, 'concepts', 'body.conceptIds', content.conceptIds);
+      const patch = differing(question, content);
+      if (patch) updateQuestions(copy, [id], patch);
+      changeArchived(copy, 'questions', id, archived);
+      changeDates(copy, 'questions', id, { createdAt, updatedAt });
+      return toQuestion(copy.found('questions', id));
+    },
+  });
+
+export const removeQuestion = (editor: Editor, id: Id): Promise<Deletion> =>
+  editRecord(editor, {
+    table: 'questions',
+    id,
+    load: [reviewsOf([id])],
+    change: (copy) => {
+      deleteQuestions(copy, [id]);
+      return describeDeletion(copy);
+    },
+  });

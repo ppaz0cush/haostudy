@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { UI } from '@/shared/config/ui-config';
+import { addWaitingInput, removeWaitingInput } from '@/shared/lib/waiting-input';
 import {
   ServerFailureError,
   UnsuitableBatchError,
@@ -68,7 +70,7 @@ describe('persistence queue', () => {
       await vi.advanceTimersByTimeAsync(500);
     }
     expect(saved).toEqual([]);
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
     expect(saved).toEqual([['c']]);
     expect(queue.useStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0 });
   });
@@ -84,6 +86,25 @@ describe('persistence queue', () => {
     expect(saved.length).toBeLessThanOrEqual(5);
   });
 
+  it('waits a little while somebody is still typing, because the next part follows in a moment', async () => {
+    const { queue, saved, journaled } = setup();
+    const field = {};
+    addWaitingInput(field, () => {});
+    queue.enqueue([change('1', 'first part')]);
+    await vi.advanceTimersByTimeAsync(UI.longestPersistDelay - UI.persistDelay);
+    expect(saved).toEqual([]);
+    expect(journaled()).toEqual(['first part']);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
+    expect(saved).toEqual([['first part']]);
+
+    queue.enqueue([change('1', 'second part')]);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
+    expect(saved).toHaveLength(1);
+    removeWaitingInput(field);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
+    expect(saved).toHaveLength(2);
+  });
+
   it('writes a change down a moment after it was made, long before it is saved', async () => {
     const { queue, journaled } = setup();
     queue.enqueue([change('1', 'typed')]);
@@ -95,7 +116,7 @@ describe('persistence queue', () => {
     const { queue, saved, control, journaled } = setup();
     control.error = new Error('offline');
     queue.enqueue([change('1', 'old'), change('2', 'other')]);
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
     expect(queue.useStatus.getState()).toMatchObject({
       phase: 'error',
       unsaved: 2,
@@ -145,7 +166,7 @@ describe('persistence queue', () => {
     await flushing;
     expect(saved).toEqual([['first']]);
     expect(queue.useStatus.getState().unsaved).toBe(1);
-    await vi.advanceTimersByTimeAsync(1100);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
     expect(saved).toEqual([['first'], ['second']]);
   });
 
@@ -194,7 +215,7 @@ describe('persistence queue', () => {
     expect(await queue.flush()).toBe(false);
     expect(saved).toEqual([]);
     queue.resume();
-    await vi.advanceTimersByTimeAsync(1100);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
     expect(saved).toEqual([['meanwhile']]);
   });
 
@@ -234,7 +255,7 @@ describe('a change that the server cannot store', () => {
     queue.enqueue([change('1', 'bad')]);
     await queue.flush();
     queue.enqueue([change('2', 'good')]);
-    await vi.advanceTimersByTimeAsync(1100);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
     expect(saved).toEqual([['good']]);
     expect(queue.useStatus.getState()).toMatchObject({ phase: 'error', refused: 1 });
     control.poison.clear();
@@ -264,7 +285,7 @@ describe('a change that the server cannot store', () => {
     expect(saved).toEqual([['good']]);
     control.poison.clear();
     queue.enqueue([change('doc', 'shorter', 'documents')]);
-    await vi.advanceTimersByTimeAsync(1100);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
     expect(saved).toEqual([['good'], ['shorter'], ['needs the document']]);
     expect(queue.useStatus.getState()).toMatchObject({ phase: 'saved', refused: 0 });
   });

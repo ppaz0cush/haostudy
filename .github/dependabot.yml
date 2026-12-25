@@ -1,0 +1,31 @@
+# Proposes new versions of what the app is made of. Each proposal goes through "Check", and nothing is merged by itself.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # Most bad versions are noticed within days. Longer than `min-release-age` in .npmrc, which would refuse newer ones.
+    cooldown:
+      default-days: 7
+    # Larger steps come one by one, because they usually need changes in the app.
+    groups:
+      app:
+        dependency-type: production
+        update-types: [minor, patch]
+      tools:
+        dependency-type: development
+        update-types: [minor, patch]
+    commit-message:
+      prefix: chore
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: chore

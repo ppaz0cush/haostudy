@@ -1,6 +1,7 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { PARENTS_FIRST, type TableName } from '@/contract';
 import { UI } from '@/shared/config/ui-config';
+import { hasWaitingInput } from '@/shared/lib/waiting-input';
 import {
   ServerFailureError,
   UnsuitableBatchError,
@@ -176,10 +177,14 @@ export function createPersistenceQueue({
     return result;
   };
 
+  const hasWaitedLong = () => performance.now() - firstWaitingAt >= longestPersistDelay;
   const schedule = (delay: number) => {
     clearTimeout(timer);
     if (paused) return;
     timer = setTimeout(() => {
+      // Somebody is still typing, and the next part follows in a moment. The first one is in the journal.
+      const isMoreToCome = waiting.size > 0 && failures === 0 && hasWaitingInput();
+      if (isMoreToCome && !hasWaitedLong()) return schedule(persistDelay);
       if (waiting.size === 0) retryRefused();
       void saveNow();
     }, delay);
@@ -333,7 +338,7 @@ export function createPersistenceQueue({
     useStatus,
     enqueue(changes) {
       if (changes.length === 0) return;
-      if (waiting.size === 0) firstWaitingAt = Date.now();
+      if (waiting.size === 0) firstWaitingAt = performance.now();
       const now = new Date().toISOString();
       for (const change of changes) {
         const key = keyOf(change);
@@ -351,8 +356,7 @@ export function createPersistenceQueue({
       if (!running) publish({ phase: refused.size > 0 ? 'error' : 'pending' });
       else publish({});
       // Continuous changes are still written every now and then.
-      const waited = Date.now() - firstWaitingAt;
-      schedule(waited > longestPersistDelay ? 0 : persistDelay);
+      schedule(hasWaitedLong() ? 0 : persistDelay);
     },
     async flush() {
       // Whoever asks for it wants everything to be tried again.

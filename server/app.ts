@@ -9,12 +9,25 @@ import {
 } from '@/contract';
 import { requireSession } from './auth/access';
 import { accountRoutes, signInRoutes } from './auth/routes';
+import { boardRoutes } from './boards/routes';
+import { conceptRoutes } from './concepts/routes';
+import { connectionRoutes } from './connections/routes';
+import { documentRoutes } from './documents/routes';
+import { drawingRoutes } from './drawings/routes';
 import { fileRoutes } from './files/routes';
-import { ApiError, explainDatabaseError } from './http/errors';
+import { graphRoutes } from './graph/routes';
+import { ApiError, explainDatabaseError, explainRefusal } from './http/errors';
+import { describeApi } from './http/openapi';
+import { requireSafeAddress, sendHeaders } from './http/protection';
 import { createRouter, type AppEnv } from './http/router';
 import { backupRoutes } from './maintenance/backup';
 import { healthRoutes } from './maintenance/health';
+import { overviewRoutes } from './overview/routes';
+import { questionRoutes } from './questions/routes';
+import { searchRoutes } from './search/routes';
 import { settingsRoutes } from './settings/routes';
+import { topicRoutes } from './topics/routes';
+import { viewRoutes } from './views/routes';
 import { workspaceRoutes } from './workspaces/routes';
 
 /** A tab that was opened before an update would store records in a form that is outdated. */
@@ -40,7 +53,8 @@ const WORTH_LOGGING: readonly ErrorCode[] = [
 
 function handleError(error: Error, context: Context<AppEnv>): Response {
   const requestId = context.get('requestId');
-  const known = error instanceof ApiError ? error : explainDatabaseError(error);
+  const known =
+    error instanceof ApiError ? error : (explainRefusal(error) ?? explainDatabaseError(error));
   if (!known || WORTH_LOGGING.includes(known.code)) {
     // Never the content of a request: it is the user's knowledge.
     const { method, path } = context.req;
@@ -61,35 +75,20 @@ function handleError(error: Error, context: Context<AppEnv>): Response {
   });
 }
 
+/**
+ * The app has a router of its own, so every address is the same page. Except for files that do not exist (any more):
+ * a browser that gets the page instead of a script would keep it in place of the script.
+ */
+const sendPage = createMiddleware<AppEnv>(async (context, next) => {
+  const { pathname, origin } = new URL(context.req.url);
+  if (/^\/(api|assets|excalidraw)\//.test(pathname)) return next();
+  return context.env.ASSETS.fetch(new Request(`${origin}/`, context.req.raw));
+});
+
 export function createApp() {
   const api = createRouter();
-  api.use(async (context, next) => {
-    context.set('requestId', crypto.randomUUID());
-    await next();
-    const { headers } = context.res;
-    headers.set('X-Request-Id', context.get('requestId'));
-    headers.set('X-Content-Type-Options', 'nosniff');
-    headers.set('Referrer-Policy', 'no-referrer');
-    // Everything here belongs to one person. Files say on their own that the browser may keep them.
-    if (!headers.has('Cache-Control')) headers.set('Cache-Control', 'no-store');
-  });
-
   api.route('/', healthRoutes);
-  api.doc31('/openapi.json', {
-    openapi: '3.1.0',
-    info: {
-      title: 'HaoStudy',
-      version: String(currentSchemaVersion()),
-      description:
-        'Everything the app can do. Programs send a key from Settings, Account as "Authorization: Bearer hsk_…".',
-    },
-    servers: [{ url: API_PATH }],
-    security: [{ key: [] }],
-  });
-  api.openAPIRegistry.registerComponent('securitySchemes', 'key', {
-    type: 'http',
-    scheme: 'bearer',
-  });
+  describeApi(api);
   api.route('/', signInRoutes);
   api.route('/', accountRoutes);
 
@@ -97,14 +96,30 @@ export function createApp() {
   api.use(requireSession, requireCurrentApp);
   api.route('/', workspaceRoutes);
   api.route('/', fileRoutes);
+  api.route('/', overviewRoutes);
+  api.route('/', viewRoutes);
+  api.route('/', searchRoutes);
+  api.route('/', topicRoutes);
+  api.route('/', conceptRoutes);
+  api.route('/', connectionRoutes);
+  api.route('/', graphRoutes);
+  api.route('/', boardRoutes);
+  api.route('/', questionRoutes);
+  api.route('/', documentRoutes);
+  api.route('/', drawingRoutes);
   api.route('/', settingsRoutes);
   api.route('/', backupRoutes);
 
   const app = createRouter();
+  app.get('*', sendPage);
+  app.use(sendHeaders, requireSafeAddress);
   app.route(API_PATH, api);
   app.onError(handleError);
-  app.notFound(() => {
-    throw new ApiError('not_found', 'There is nothing at this address');
+  app.notFound((c) => {
+    throw new ApiError(
+      'not_found',
+      `There is no ${c.req.method} at this address. /api/v1/openapi.json lists everything there is`,
+    );
   });
   return app;
 }

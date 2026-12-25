@@ -26,6 +26,7 @@ const NOT_INCLUDED = {
   credentials: 'The password. An installation that is restored keeps its own or asks for a new one',
   sessions: 'Browsers that are signed in, and keys for programs',
   failed_sign_ins: 'Attempts to sign in',
+  remembered_answers: 'What programs were told about their changes, which is kept for a day',
 };
 
 /**

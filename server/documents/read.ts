@@ -1,0 +1,94 @@
+import {
+  blocksToMarkdown,
+  documentToPlainText,
+  fitsMarkdown,
+  type DocBlock,
+  type Id,
+} from '@/domain';
+import { ApiError } from '../http/errors';
+import { read } from '../shared/read';
+import { NAMES, notFound } from '../shared/references';
+import type { Found } from '../shared/selection';
+import { partsOf } from './parts';
+import type { DocumentAnswer, Format } from './schema';
+import { documentIdFor, targetOf } from './target';
+
+interface Records {
+  documents: readonly Found<'documents'>[];
+  concepts?: readonly Found<'concepts'>[];
+  questions?: readonly Found<'questions'>[];
+}
+
+interface Owner {
+  table: 'concepts' | 'questions';
+  id: Id;
+  title: string;
+}
+
+interface Text {
+  documentId: Id;
+  document: Found<'documents'> | undefined;
+  blocks: DocBlock[];
+  owner: Owner | null;
+}
+
+/** Brings together a text and whose it is. One of the two can be missing, but not both. */
+export function textOf(id: Id, { documents, concepts = [], questions = [] }: Records): Text {
+  const concept = concepts[0]?.value;
+  const question = questions[0]?.value;
+  const named = concept?.documentId ?? question?.answerDocumentId;
+  const document = documents.find((found) => found.id === named) ?? documents[0];
+  if (!document && !concept && !question) throw notFound('documents', id);
+  const owner: Owner | null = concept
+    ? { table: 'concepts', id: concept.id, title: concept.title }
+    : question
+      ? { table: 'questions', id: question.id, title: question.title }
+      : null;
+  return {
+    documentId: document?.id ?? named ?? documentIdFor(id),
+    document,
+    blocks: document ? (JSON.parse(document.value.blocks) as DocBlock[]) : [],
+    owner,
+  };
+}
+
+function inFormat(blocks: DocBlock[], format: Format): Partial<DocumentAnswer> {
+  if (format === 'parts') return { parts: partsOf(blocks) };
+  if (format === 'blocks') return { blocks };
+  if (format === 'text') return { text: documentToPlainText(blocks) };
+  return { markdown: blocksToMarkdown(blocks), isComplete: fitsMarkdown(blocks) };
+}
+
+/** Null when nobody has written anything yet. */
+export function toDocument(
+  { document, blocks, owner }: Text,
+  format: Format = 'markdown',
+): DocumentAnswer | null {
+  if (!document) return null;
+  const { createdAt, updatedAt } = document.value;
+  return {
+    id: document.id,
+    version: document.version,
+    owner: owner && { type: NAMES[owner.table], id: owner.id, title: owner.title },
+    ...inFormat(blocks, format),
+    createdAt,
+    updatedAt,
+  };
+}
+
+export async function readDocument(
+  db: D1Database,
+  id: Id,
+  format: Format,
+): Promise<DocumentAnswer> {
+  const { documents, concepts, questions } = targetOf(id);
+  const text = textOf(id, await read(db, { documents, concepts, questions }));
+  const document = toDocument(text, format);
+  if (!document) {
+    throw new ApiError(
+      'not_found',
+      `"${text.owner?.title}" has no text yet. POST /documents/${id}/blocks writes the first`,
+    );
+  }
+  return document;
+}

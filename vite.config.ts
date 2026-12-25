@@ -26,6 +26,22 @@ function excalidrawFontsPlugin(): Plugin {
   const path = '/excalidraw/fonts/';
   return {
     name: 'haostudy:excalidraw-fonts',
+    // Excalidraw also has an address on the internet for each font, in case that its own files are missing. The app must
+    // not load anything from there, and the browser would report each of them.
+    // And it gives its worker one second, which includes the download. Without the worker, pictures contain whole fonts.
+    transform: {
+      filter: {
+        id: /@excalidraw\/excalidraw\/dist\/prod\//,
+        code: /https:\/\/esm\.sh\/|\.ttl\|\|1e3/,
+      },
+      handler: (code) =>
+        code
+          .replace(
+            /`https:\/\/esm\.sh\/.*?\/dist\/prod\/`/,
+            "new URL('/excalidraw/', location.origin).href",
+          )
+          .replace('.ttl||1e3', '.ttl||2e4'),
+    },
     configureServer(server) {
       server.middlewares.use(path, (request, response, next) => {
         const file = join(folder, decodeURIComponent(request.url?.split('?')[0] ?? ''));

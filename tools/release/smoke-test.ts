@@ -1,0 +1,143 @@
+import { setTimeout as wait } from 'node:timers/promises';
+
+/** Cloudflare refuses programs that do not say who they are. */
+const HEADERS = { 'User-Agent': 'HaoStudy smoke test' };
+/** The new version reaches all of Cloudflare's computers within some seconds. */
+const ATTEMPTS = 20;
+const PAUSE = 3_000;
+
+interface Health {
+  commit: string;
+  environment: string;
+}
+
+export interface Expectations {
+  /** The complete name of a commit. Without it, any version is fine. */
+  commit?: string;
+  pause?: number;
+}
+
+/**
+ * Looks at a published server from outside, without signing in and without changing anything. Fails with everything that
+ * is wrong. Never says the address, because the logs of a public repository are public.
+ */
+export async function checkServer(
+  address: URL,
+  { commit, pause = PAUSE }: Expectations = {},
+): Promise<string[]> {
+  const get = (path: string, init?: RequestInit) =>
+    fetch(new URL(path, address), { headers: HEADERS, redirect: 'manual', ...init });
+
+  const health = await waitForVersion(get, commit, pause);
+  const problems: string[] = [];
+  const notes = [`Version: ${health.commit}`];
+  const expect = (isTrue: boolean, problem: string) => {
+    if (!isTrue) problems.push(problem);
+  };
+
+  expect(health.environment === 'production', 'The server was built for a local computer');
+
+  const account = (await (await get('/api/v1/account')).json()) as {
+    canSetUp: boolean;
+    password: object | null;
+  };
+  expect(!account.canSetUp, 'Whoever comes first can choose the password');
+  if (!account.password)
+    notes.push('There is no password yet: docs/deployment.md, "The first password"');
+
+  for (const path of ['workspace', 'workspaces/none/attachments/none/content', 'account/access']) {
+    const { status } = await get(`/api/v1/${path}`);
+    expect(status === 401, `/api/v1/${path} answers ${status} to somebody who has not signed in`);
+  }
+
+  let page = '';
+  for (const path of ['/', '/concepts/none']) {
+    const answer = await get(path);
+    page = await answer.text();
+    expect(answer.ok && page.includes('id="root"'), `${path} is not the page of the app`);
+    for (const problem of findMissingProtection(answer.headers))
+      problems.push(`${path}: ${problem}`);
+    const caching = answer.headers.get('Cache-Control') ?? '';
+    expect(/max-age=0|no-cache/.test(caching), `${path} may be kept without asking: ${caching}`);
+  }
+
+  const script = /src="(\/assets\/[^"]+\.js)"/.exec(page)?.[1];
+  if (script) {
+    const { headers, status } = await get(script);
+    const type = headers.get('Content-Type') ?? '';
+    expect(status === 200 && type.includes('javascript'), 'The script of the page is missing');
+    const caching = headers.get('Cache-Control') ?? '';
+    expect(caching.includes('immutable'), 'Scripts are downloaded again at every visit');
+  } else {
+    problems.push('The page has no script');
+  }
+  const missing = await get('/assets/none.js');
+  expect(missing.status === 404, `A file that does not exist is answered with ${missing.status}`);
+
+  if (address.protocol === 'https:') {
+    const plain = new URL('/api/v1/health', address);
+    plain.protocol = 'http:';
+    const { status } = await get(plain.href);
+    expect(status >= 300, 'The server also answers without encryption');
+  }
+
+  if (problems.length > 0) {
+    throw new Error(
+      `The published app has problems:\n${problems.map((text) => `  - ${text}`).join('\n')}`,
+    );
+  }
+  return notes;
+}
+
+async function waitForVersion(
+  get: (path: string) => Promise<Response>,
+  commit: string | undefined,
+  pause: number,
+): Promise<Health> {
+  let last = 'no answer';
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    if (attempt > 1) await wait(pause);
+    try {
+      const answer = await get('/api/v1/health');
+      if (answer.ok) {
+        const health = (await answer.json()) as Health;
+        if (!commit || commit.startsWith(health.commit)) return health;
+        last = `version ${health.commit} instead of ${commit}`;
+      } else {
+        last = `status ${answer.status}`;
+      }
+    } catch (error) {
+      const { cause, message } = error as Error & { cause?: { code?: string } };
+      last = cause?.code ?? message;
+    }
+  }
+  throw new Error(`The server does not run the expected version. Its last answer: ${last}`);
+}
+
+/** The complete policy is tested before a release (tests/e2e/security.spec.ts). This finds out whether it is sent at all. */
+function findMissingProtection(headers: Headers): string[] {
+  const expected = {
+    'Content-Security-Policy': /default-src 'none'.*frame-ancestors 'none'/,
+    'Strict-Transport-Security': /max-age=\d{8}/,
+    'X-Content-Type-Options': /^nosniff$/,
+    'X-Robots-Tag': /noindex/,
+  };
+  return Object.entries(expected)
+    .filter(([name, pattern]) => !pattern.test(headers.get(name) ?? ''))
+    .map(([name]) => `the header ${name} is missing or wrong`);
+}
+
+if (process.argv[1] === import.meta.filename) {
+  const [address, commit] = process.argv.slice(2);
+  if (!address) {
+    console.error('Usage: node tools/release/smoke-test.ts <address> [commit]');
+    process.exit(2);
+  }
+  try {
+    const notes = await checkServer(new URL(address), { commit });
+    process.stdout.write(['Everything is as it should be.', ...notes, ''].join('\n'));
+  } catch (error) {
+    console.error((error as Error).message);
+    process.exit(1);
+  }
+}

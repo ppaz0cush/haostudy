@@ -15,7 +15,7 @@ shared      design system (ui), generic hooks and helpers, preferences
 contract    what app and server say to each other: records, checks, upgrades, API types
 domain      entities, business operations, queries, document format. Pure TypeScript
 
-server/     next to the app: routes, sign-in, saving, history, files. Uses contract and domain only
+server/     next to the app: sign-in, saving, history, files, the API for programs (api.md). Uses contract and domain only
 ```
 
 A layer may only import from layers below it. `.dependency-cruiser.cjs` defines the exact rules, including

@@ -51,13 +51,16 @@ it('gives the SQL that creates the same database', async () => {
   expect(statements.join('\n')).not.toMatch(/_cf_|sqlite_/);
 });
 
-it.each(['sessions', 'credentials', 'failed_sign_ins', 'x"; DROP TABLE settings; --'])(
-  'never gives away %s',
-  async (table) => {
-    const { error } = await page(encodeURIComponent(table));
-    expect(error?.code).toBe('not_found');
-  },
-);
+it.each([
+  'sessions',
+  'credentials',
+  'failed_sign_ins',
+  'remembered_answers',
+  'x"; DROP TABLE settings; --',
+])('never gives away %s', async (table) => {
+  const { error } = await page(encodeURIComponent(table));
+  expect(error?.code).toBe('not_found');
+});
 
 it.each(['?after=x', '?after={}', '?after=["one"]', '?limit=0'])('refuses %s', async (query) => {
   const { error } = await page('content_versions', query);

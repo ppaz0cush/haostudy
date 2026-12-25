@@ -1,0 +1,57 @@
+import type { TableName } from '@/contract';
+import { DEFINITIONS } from '../records/definitions';
+import {
+  allOf,
+  CURRENT_WORKSPACE,
+  parseRows,
+  prepareSelection,
+  type Condition,
+  type Found,
+  type Selection,
+} from './selection';
+
+export interface PageRequest {
+  limit: number;
+  offset: number;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  next: number | null;
+}
+
+interface List<K extends TableName, T> extends PageRequest {
+  table: K;
+  conditions?: readonly Condition[];
+  /** Has to be unambiguous. Otherwise a record could be on two pages, or on none. */
+  order: string;
+  also?: Selection['also'];
+  convert: (found: Found<K>) => T;
+}
+
+/** One page of the records that meet all conditions. */
+export async function listPage<K extends TableName, T>(
+  db: D1Database,
+  { table, conditions = [], order, also, limit, offset, convert }: List<K, T>,
+): Promise<Page<T>> {
+  const { sql, values } = allOf(conditions);
+  const matching = `FROM ${DEFINITIONS[table].table} t WHERE t.workspace_id = ${CURRENT_WORKSPACE} AND ${sql}`;
+  const [counted, found] = await db.batch([
+    db.prepare(`SELECT count(*) AS total ${matching}`).bind(...values),
+    // Only the records of this page are put together, instead of all before sorting.
+    prepareSelection(db, {
+      table,
+      also,
+      condition: {
+        sql: `t.id IN (SELECT t.id ${matching} ORDER BY ${order} LIMIT ? OFFSET ?)`,
+        values: [...values, limit, offset],
+      },
+      rest: `ORDER BY ${order}`,
+    }),
+  ]);
+  const [{ total } = { total: 0 }] = (counted?.results ?? []) as { total: number }[];
+  const items = parseRows<K>(found).map(convert);
+  const end = offset + items.length;
+  return { items, total, next: items.length > 0 && end < total ? end : null };
+}
