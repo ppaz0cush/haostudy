@@ -10,8 +10,9 @@ before, which keeps everything in the browser (branch `main`, port 5180).
 
 Everything in `openspec/specs` works on a local server: knowledge, documents, drawings, boards, questions, practice, exploration,
 settings, sign-in, several tabs and computers, and taking over the data from the browser. Texts, drawings and details have a version
-history, and what is deleted goes to the trash. Programs and AI agents can use everything with a key ([api.md](api.md)). GitHub runs all
-checks and browser scenarios after every push.
+history, and what is deleted goes to the trash. Programs and AI agents can use everything with a key ([api.md](api.md)). `npm start` keeps the
+data in `~/.haostudy`, and tools look into it, back it up and bring it back ([maintenance.md](maintenance.md)). GitHub runs all checks and browser
+scenarios after every push.
 
 ## Now
 
@@ -26,7 +27,8 @@ Cloudflare; the next step for that is the user's ([deployment.md](deployment.md)
 - AI assistants that use MCP only reach the app while it is open in a tab, and cannot change data. With a key, the API can do both.
 - Texts above about 20 pages can take programs too long on Cloudflare's free plan ([api.md](api.md)).
 - Undo history ends when the app is closed. Ctrl+Z does not undo restoring an earlier text; the message and the history do.
-- Files that nothing uses any more are not deleted.
+- Files that nothing uses any more are only deleted by a command (`npm run tool -- clean-files`), and not in the published app.
+- Automatic backups are prepared but not switched on, because the user has to allow the folder ([backup.md](backup.md#automatic-copies)).
 - The demo content for topics other than Redis was written by a smaller model and only spot-checked. Do not
   learn from it without verifying.
 

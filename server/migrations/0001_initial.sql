@@ -5,6 +5,8 @@
 --     deletes explicitly, and a forgotten reference is an error instead of a loss.
 --   * No CHECK for vocabularies such as statuses. SQLite can only change one by rebuilding the table, so the
 --     application checks them (src/contract/schemas.ts). A CHECK for what can never change is fine.
+--   * An index for the rows that refer to something has only the column of the reference. With the workspace in front,
+--     SQLite would ignore it when it checks references, and read the whole table for each record that is deleted.
 --   * Each table of records has the columns "workspace_id", "id" and "revision". The rest is described once more, for
 --     the code, in server/records/definitions.ts. A test compares both.
 
@@ -141,7 +143,7 @@ CREATE TABLE concept_topics (
   FOREIGN KEY (workspace_id, concept_id) REFERENCES concepts (workspace_id, id),
   FOREIGN KEY (workspace_id, topic_id) REFERENCES topics (workspace_id, id)
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX concept_topics_by_topic ON concept_topics (workspace_id, topic_id);
+CREATE INDEX concept_topics_by_topic ON concept_topics (topic_id);
 
 -- The links to other websites below a concept.
 CREATE TABLE concept_references (
@@ -165,7 +167,7 @@ CREATE TABLE topic_fundamentals (
   FOREIGN KEY (workspace_id, topic_id) REFERENCES topics (workspace_id, id),
   FOREIGN KEY (workspace_id, concept_id) REFERENCES concepts (workspace_id, id)
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX topic_fundamentals_by_concept ON topic_fundamentals (workspace_id, concept_id);
+CREATE INDEX topic_fundamentals_by_concept ON topic_fundamentals (concept_id);
 
 -- The kinds of connections between concepts, for example "is part of".
 CREATE TABLE relationship_types (
@@ -200,8 +202,8 @@ CREATE TABLE relationships (
   FOREIGN KEY (workspace_id, target_id) REFERENCES concepts (workspace_id, id),
   FOREIGN KEY (workspace_id, type_id) REFERENCES relationship_types (workspace_id, id)
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX relationships_by_source ON relationships (workspace_id, source_id);
-CREATE INDEX relationships_by_target ON relationships (workspace_id, target_id);
+CREATE INDEX relationships_by_source ON relationships (source_id);
+CREATE INDEX relationships_by_target ON relationships (target_id);
 
 -- Drawings of concepts and their connections that the user arranges.
 CREATE TABLE boards (
@@ -258,7 +260,7 @@ CREATE TABLE board_nodes (
   FOREIGN KEY (workspace_id, concept_id) REFERENCES concepts (workspace_id, id)
 ) STRICT, WITHOUT ROWID;
 CREATE UNIQUE INDEX board_nodes_once_per_board ON board_nodes (workspace_id, board_id, concept_id);
-CREATE INDEX board_nodes_by_concept ON board_nodes (workspace_id, concept_id);
+CREATE INDEX board_nodes_by_concept ON board_nodes (concept_id);
 
 -- Interview questions, and how well the user knows the answer. The answer is in its document.
 CREATE TABLE questions (
@@ -292,7 +294,7 @@ CREATE TABLE question_topics (
   FOREIGN KEY (workspace_id, question_id) REFERENCES questions (workspace_id, id),
   FOREIGN KEY (workspace_id, topic_id) REFERENCES topics (workspace_id, id)
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX question_topics_by_topic ON question_topics (workspace_id, topic_id);
+CREATE INDEX question_topics_by_topic ON question_topics (topic_id);
 
 -- The concepts that a question is about.
 CREATE TABLE question_concepts (
@@ -304,7 +306,7 @@ CREATE TABLE question_concepts (
   FOREIGN KEY (workspace_id, question_id) REFERENCES questions (workspace_id, id),
   FOREIGN KEY (workspace_id, concept_id) REFERENCES concepts (workspace_id, id)
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX question_concepts_by_concept ON question_concepts (workspace_id, concept_id);
+CREATE INDEX question_concepts_by_concept ON question_concepts (concept_id);
 
 -- The history of recalling an answer. It cannot be reconstructed, and spaced repetition will need it.
 CREATE TABLE question_reviews (
@@ -318,7 +320,7 @@ CREATE TABLE question_reviews (
   PRIMARY KEY (workspace_id, id),
   FOREIGN KEY (workspace_id, question_id) REFERENCES questions (workspace_id, id)
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX question_reviews_by_question ON question_reviews (workspace_id, question_id);
+CREATE INDEX question_reviews_by_question ON question_reviews (question_id);
 
 -- Filters and layouts of tables that the user has given a name. Their shape belongs to the app, so it is JSON.
 CREATE TABLE saved_views (

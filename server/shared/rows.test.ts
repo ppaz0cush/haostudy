@@ -6,9 +6,11 @@ import { addConcept, changeConcept, getConcept } from '../concepts/concepts';
 import { addConnection } from '../connections/connections';
 import { addText } from '../documents/documents';
 import { getGraph } from '../graph/graph';
-import { getQuestion } from '../questions/questions';
+import { getQuestion, removeQuestion } from '../questions/questions';
 import { addReview } from '../questions/reviews';
 import { startProgram } from '../testing/program';
+import { saveChanges } from '../workspaces/save';
+import { describeCurrentWorkspace } from '../workspaces/workspaces';
 import type { Editor } from './edit';
 
 /**
@@ -118,6 +120,14 @@ const editor = (db: D1Database): Editor => ({
   repeatable: null,
 });
 
+async function deleteInApp(db: D1Database, ...records: [TableName, string][]): Promise<void> {
+  const { id: workspaceId, revision, head } = (await describeCurrentWorkspace(env.DB))!;
+  const changes = records.map(([table, id]): RecordChange => ({ table, id, value: null }));
+  const batch = crypto.randomUUID();
+  const request = { since: { revision, head }, batch, changes, lost: [], late: false };
+  await saveChanges(db, workspaceId, request, 'Edge on Windows');
+}
+
 it.each<[string, (db: D1Database) => Promise<unknown>]>([
   [
     'read a concept with everything',
@@ -138,6 +148,25 @@ it.each<[string, (db: D1Database) => Promise<unknown>]>([
   ],
   ['practice a question', (db) => addReview(editor(db), 'qst_11', { confidence: 4 })],
   ['put a concept on a board', (db) => addNodes(editor(db), 'brd_12', [{ conceptId: 'cpt_13' }])],
+  ['delete a question', (db) => removeQuestion(editor(db), 'qst_20')],
+  // With everything that belongs to them, as the app sends it. The database checks all references to them.
+  [
+    'delete a question in the app',
+    (db) => deleteInApp(db, ['questionReviews', 'rev_23'], ['questions', 'qst_23']),
+  ],
+  [
+    'delete a concept in the app',
+    (db) =>
+      deleteInApp(
+        db,
+        ['relationships', 'rel_39'],
+        ['relationships', 'rel_40'],
+        ['boardNodes', 'nod_40'],
+        ['questionReviews', 'rev_40'],
+        ['questions', 'qst_40'],
+        ['concepts', 'cpt_40'],
+      ),
+  ],
 ])('to %s, only a few rows are read', async (_, act) => {
   const { db, rowsRead } = counted();
   await act(db);

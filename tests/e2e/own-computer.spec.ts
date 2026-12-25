@@ -27,8 +27,10 @@ async function freePort(): Promise<string> {
   return String(port);
 }
 
-async function start(data: string): Promise<{ url: string; stop: () => Promise<void> }> {
-  const port = await freePort();
+async function start(
+  data: string,
+  port: string,
+): Promise<{ url: string; stop: () => Promise<void> }> {
   const app = spawn(process.execPath, [...TOOL, 'start', '--data', data, '--port', port]);
   const stop = async () => {
     running.delete(stop);
@@ -63,7 +65,8 @@ test('what was written is there after a restart, and a backup brings it to a new
   browser,
 }) => {
   const data = join(folder, 'mine');
-  const first = await start(data);
+  const port = await freePort();
+  const first = await start(data, port);
   await page.goto(`${first.url}/knowledge`);
   await choosePassword(page);
   await page.getByRole('button', { name: /Start empty/ }).click();
@@ -74,14 +77,15 @@ test('what was written is there after a restart, and a backup brings it to a new
   await expect(page.locator('[data-phase]')).toHaveAttribute('data-phase', 'saved');
   await first.stop();
 
-  const second = await start(data);
-  const again = await run('start', '--data', data, '--port', new URL(second.url).port);
+  const second = await start(data, port);
+  const again = await run('start', '--data', data, '--port', port);
   expect(again.stdout).toContain('is running already');
   const errors: string[] = [];
   page.on('console', (message) => {
     const { url } = message.location();
     if (message.type() === 'error' && url.startsWith(second.url)) errors.push(message.text());
   });
+  // At the same address, the browser is still signed in.
   await page.goto(`${second.url}/knowledge`);
   await expect(idea(page)).toBeVisible();
   expect(errors).toEqual([]);
@@ -91,7 +95,7 @@ test('what was written is there after a restart, and a backup brings it to a new
 
   const computer = join(folder, 'new computer');
   await run('restore', file, '--data', computer);
-  const third = await start(computer);
+  const third = await start(computer, await freePort());
   const other = await (await browser.newContext()).newPage();
   await other.goto(`${third.url}/knowledge`);
   // A backup contains no password, so the new computer gets one of its own.

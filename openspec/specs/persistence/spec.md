@@ -58,6 +58,11 @@ The app SHALL show changes from one tab in all others at once, and those from ot
 - **WHEN** two computers change the same title without knowing of each other
 - **THEN** the later one counts, and the other one is kept in the history
 
+#### Scenario: Deleted without a connection, and edited elsewhere since
+
+- **WHEN** a question or a concept is deleted on a computer without a connection, and edited on another one before that computer is online again
+- **THEN** it stays with the edit, and with its reviews, connections, places on boards and links
+
 #### Scenario: One deletes what the other one uses
 
 - **WHEN** a topic is deleted on one computer while a concept is added to it on another

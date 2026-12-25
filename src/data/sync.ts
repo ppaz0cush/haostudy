@@ -8,6 +8,7 @@ import {
 } from '@/domain';
 import type { Position } from '@/contract';
 import { UI } from '@/shared/config/ui-config';
+import { keepBelongings } from './belongings';
 import { isDocumentKnown, receiveDocument } from './documents';
 import { isDrawingKnown, receiveDrawing } from './drawings';
 import {
@@ -161,6 +162,7 @@ async function catchUp(delta: RemoteDelta | null): Promise<void> {
   const merged = found.map((change) => mergeUnsaved(change));
   const isAlone = persistence.pending().length === 0;
   show(merged.map(({ apply }) => apply()));
+  keepBelongings(merged.flatMap(({ overruled }) => overruled));
   if (!isAlone) fitTogether([...persistence.pending(), ...found]);
   ({ position } = delta);
 }
@@ -185,18 +187,20 @@ async function loadNeeded(changes: readonly RemoteChange[]): Promise<Map<string,
 
 /**
  * Combines a stored record with the unsaved change to it, if there is one. Calculates everything first, so that a
- * record that cannot be combined leaves nothing half done. `apply` returns what to show.
+ * record that cannot be combined leaves nothing half done. `apply` returns what to show, and `overruled` has the change
+ * if it was a deletion of something that stays (`keepBelongings`).
  */
 export function mergeUnsaved(
   found: FoundChange,
   local = persistence.get(found.table, found.id),
-): { apply: () => StorageChange } {
-  if (!local) return { apply: () => found };
+): { apply: () => StorageChange; overruled: UnsavedChange[] } {
+  if (!local) return { apply: () => found, overruled: [] };
   const { table, id } = found;
   const own = recognizeOwn(local, found);
   const value = resolveChange(own, found.value);
   const isLost = losesEdit(own, value);
   return {
+    overruled: !own.value && value ? [own] : [],
     apply() {
       if (isLost) persistence.noteLost(own);
       if (isSame(value, found.value)) persistence.drop(table, id);

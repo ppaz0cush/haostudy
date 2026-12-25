@@ -1,0 +1,140 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  addConceptToBoard,
+  createBoard,
+  createRelationship,
+  deleteConcepts,
+  deleteQuestions,
+  recordReview,
+  setRelationshipsHidden,
+  updateConcepts,
+  updateQuestions,
+  type Tx,
+} from '@/domain';
+import { openApp, resetBrowser, type App } from './testing-tabs';
+
+/**
+ * Something is deleted on a computer without a connection, and edited on another one afterwards. The later one of the
+ * two counts, so it stays. Then everything that would have gone with it has to stay as well.
+ */
+beforeEach(resetBrowser);
+
+const run = <T>(app: App, change: (tx: Tx) => T): T => app.transact({ label: 'Change' }, change);
+const storedIn = async (app: App) => (await app.gateway.loadWorkspace())!.collections;
+const eventually = (check: () => void) => vi.waitFor(check, { timeout: 8000, interval: 5 });
+
+/** Two computers with a question that was answered twice, about a concept that is connected and on a board. */
+async function openTwoComputers() {
+  const a = await openApp();
+  const redis = a.addConcept('Redis');
+  const kafka = a.addConcept('Kafka');
+  const asked = a.addQuestion('What is Redis?', { conceptIds: [redis.id] });
+  const other = a.addQuestion('What is Kafka?', { conceptIds: [kafka.id] });
+  const board = run(a, (tx) => createBoard(tx, { name: 'Systems' }));
+  const link = run(a, (tx) => createRelationship(tx, { sourceId: redis.id, targetId: kafka.id }))!;
+  run(a, (tx) => {
+    for (const [index, { id }] of [redis, kafka].entries()) {
+      addConceptToBoard(tx, board.id, id, { x: index * 300, y: 0 });
+    }
+    setRelationshipsHidden(tx, board.id, [link.id], true);
+    for (const { id } of [asked, asked, other]) recordReview(tx, id, 3);
+  });
+  await a.persistence.flush();
+  const b = await openApp({ on: 2 });
+  return { a, b, redis, kafka, asked, other, board, link };
+}
+type Setup = Awaited<ReturnType<typeof openTwoComputers>>;
+
+/** `a` deletes something, `b` edits it a moment later, and then `a` has a connection again. */
+async function meet({ a, b }: Setup, deletes: () => void, edits: () => void): Promise<void> {
+  a.control.isOffline = true;
+  deletes();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  edits();
+  await b.persistence.flush();
+  a.control.isOffline = false;
+  await a.persistence.flush();
+  await b.checkNow();
+}
+
+describe('a deletion that was overruled', () => {
+  it('leaves a question with its reviews', async () => {
+    const setup = await openTwoComputers();
+    const { a, b, asked } = setup;
+    await meet(
+      setup,
+      () => run(a, (tx) => deleteQuestions(tx, [asked.id])),
+      () => run(b, (tx) => updateQuestions(tx, [asked.id], { title: 'What is Redis for?' })),
+    );
+    const { questions, questionReviews } = await storedIn(b);
+    expect(questions.find(({ id }) => id === asked.id)).toMatchObject({
+      title: 'What is Redis for?',
+      reviewCount: 2,
+    });
+    expect(questionReviews.filter(({ questionId }) => questionId === asked.id)).toHaveLength(2);
+    for (const app of [a, b]) expect(app.useEntities.getState().questionReviews.size).toBe(3);
+    expect(a.useSaveStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0 });
+  });
+
+  it('leaves a concept with its connections, its places and its questions', async () => {
+    const setup = await openTwoComputers();
+    const { a, b, redis, asked, board, link } = setup;
+    const before = await storedIn(a);
+    await meet(
+      setup,
+      () => run(a, (tx) => deleteConcepts(tx, [redis.id])),
+      () => run(b, (tx) => updateConcepts(tx, [redis.id], { description: 'In-memory' })),
+    );
+    const after = await storedIn(b);
+    expect(after.concepts.find(({ id }) => id === redis.id)?.description).toBe('In-memory');
+    expect(after.relationships).toMatchObject(before.relationships);
+    expect(after.boardNodes).toMatchObject(before.boardNodes);
+    expect(after.questions.find(({ id }) => id === asked.id)?.conceptIds).toEqual([redis.id]);
+    // It was hidden there on purpose.
+    expect(after.boards.find(({ id }) => id === board.id)?.hiddenRelationshipIds).toEqual([
+      link.id,
+    ]);
+    await eventually(() => expect(a.useEntities.getState().boardNodes.size).toBe(2));
+  });
+
+  it('still deletes everything else that was chosen with it', async () => {
+    const setup = await openTwoComputers();
+    const { a, b, redis, kafka, asked, other } = setup;
+    await meet(
+      setup,
+      () => {
+        run(a, (tx) => deleteQuestions(tx, [asked.id, other.id]));
+        run(a, (tx) => deleteConcepts(tx, [redis.id, kafka.id]));
+      },
+      () => {
+        run(b, (tx) => updateQuestions(tx, [asked.id], { title: 'What is Redis for?' }));
+        run(b, (tx) => updateConcepts(tx, [redis.id], { description: 'In-memory' }));
+      },
+    );
+    const after = await storedIn(b);
+    expect(after.questions).toMatchObject([{ id: asked.id, conceptIds: [redis.id] }]);
+    expect(after.questionReviews).toHaveLength(2);
+    expect(after.concepts.map(({ id }) => id)).toEqual([redis.id]);
+    expect(after.relationships).toEqual([]);
+    expect(after.boardNodes).toMatchObject([{ conceptId: redis.id }]);
+    expect(a.useSaveStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0 });
+  });
+
+  it('leaves everything as well when the computer was switched off in between', async () => {
+    const setup = await openTwoComputers();
+    const { a, b, asked } = setup;
+    a.control.isOffline = true;
+    run(a, (tx) => deleteQuestions(tx, [asked.id]));
+    a.persistence.secure();
+    a.close();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    run(b, (tx) => updateQuestions(tx, [asked.id], { title: 'What is Redis for?' }));
+    await b.persistence.flush();
+
+    const again = await openApp();
+    await again.persistence.flush();
+    const { questions, questionReviews } = await storedIn(b);
+    expect(questions.find(({ id }) => id === asked.id)?.title).toBe('What is Redis for?');
+    expect(questionReviews.filter(({ questionId }) => questionId === asked.id)).toHaveLength(2);
+  });
+});

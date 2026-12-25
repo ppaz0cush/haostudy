@@ -13,6 +13,7 @@ from `index.ts` only.
 | `persistence/journal.ts`, `persistence/unsaved-files.ts` | A copy of that in the browser, for crashes                                       |
 | `sync.ts`                                                | What this tab knows of the server. Saving, catching up, other tabs, repairs      |
 | `merge.ts`                                               | The rules for combining two versions of a record                                 |
+| `belongings.ts`                                          | What stays with a record whose deletion was overruled                            |
 | `recovery.ts`, `workspace.ts`                            | Unsaved changes of closed tabs, start, replacing all data                        |
 | `gateway/types.ts`, `gateway/simulated.ts`               | `DataGateway`, the only contract with the storage, and a wrapper that breaks it  |
 | `server/`                                                | The gateway for our server: requests, reading, importing                         |
@@ -72,6 +73,8 @@ from `index.ts` only.
 - Times only decide between two real changes, because clocks are set back now and then. When something was really changed is the later
   of `updatedAt`, which the user may have set by hand, and `datesSetAt`.
 - An edit that a later one overrules is noted in the history (`noteLost`).
+- A deletion that was not saved yet gives way to a later edit from elsewhere. Then everything that would have gone with the record stays as well
+  (`belongings.ts`). Once a deletion is saved, it counts, and the record is in the trash.
 
 **Replacing everything**
 

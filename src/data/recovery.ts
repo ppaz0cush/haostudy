@@ -6,6 +6,7 @@ import type {
   StoredWorkspace,
   UnsavedChange,
 } from './gateway/types';
+import { keepBelongings } from './belongings';
 import { isSame, losesEdit, recognizeOwn, resolveChange } from './merge';
 import { getGateway, journal, persistence } from './persistence';
 import { keyOf } from './record-key';
@@ -32,11 +33,14 @@ export async function recoverUnsavedChanges({ id, kept }: StoredWorkspace): Prom
   const stored = await findStored(id, changes);
   const failed = new Set<UnsavedChange>();
   const recovered: StorageChange[] = [];
+  const overruled: UnsavedChange[] = [];
   for (const change of changes) {
     const found = stored.get(keyOf(change))!;
     if (isStoredFile(change, found)) continue;
     try {
-      recovered.push(recover(change, found));
+      const merged = recover(change, found);
+      recovered.push(merged.apply());
+      overruled.push(...merged.overruled);
     } catch (error) {
       // It is damaged. Refusing to start would put everything else out of reach.
       console.warn(error);
@@ -44,6 +48,7 @@ export async function recoverUnsavedChanges({ id, kept }: StoredWorkspace): Prom
     }
   }
   show(recovered);
+  keepBelongings(overruled);
   fitTogether(recovered);
   for (const content of ours) {
     content.lost.forEach(persistence.noteLost);
@@ -54,9 +59,9 @@ export async function recoverUnsavedChanges({ id, kept }: StoredWorkspace): Prom
 }
 
 /** Two tabs may have changed the same record before they were closed. Then both changes are combined. */
-function recover(change: UnsavedChange, found: FoundChange): StorageChange {
+function recover(change: UnsavedChange, found: FoundChange): ReturnType<typeof mergeUnsaved> {
   const earlier = persistence.get(change.table, change.id);
-  if (!earlier) return mergeUnsaved(found, change).apply();
+  if (!earlier) return mergeUnsaved(found, change);
   const own = recognizeOwn(change, found);
   const value = resolveChange(own, earlier.value);
   if (losesEdit(own, value)) persistence.noteLost(own);
@@ -68,7 +73,7 @@ function recover(change: UnsavedChange, found: FoundChange): StorageChange {
     value,
     sent,
     step,
-  } as UnsavedChange).apply();
+  } as UnsavedChange);
 }
 
 /**

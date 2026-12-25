@@ -8,12 +8,8 @@ _Empty until the user has given feedback._
 
 ## Later, when the need is confirmed
 
-- **Backend.** REST gateway, sign-in, sync across devices. To decide then: conflict handling per field or by
-  revision, batch ids for safe retries, storage for images, full-text search on the server. The user plans to use
-  Cloudflare's free tier: records in D1 (at most 2 MB each), files in R2.
-- **AI assistants that write.** Create, edit, connect and delete through MCP, with undo. The user wants this as the next step of AI
-  access. To decide: which changes need a confirmation, and how the user sees what was changed.
-- **Automatic backups** to a file or cloud folder chosen by the user, as long as there is no server. So far there is a reminder.
+- **AI assistants that write through MCP.** With a key, they can do that through the API already ([api.md](api.md)). MCP would make it easier for
+  assistants without a terminal. To decide: which changes need a confirmation, and how the user sees what was changed.
 - **Full-text search** in documents and drawings for the user. `ai-access/search.ts` does it for assistants already.
 - **Diagrams from text** (Mermaid) as another kind of block, when drawing them is too slow.
 - **Spaced repetition.** Suggest due questions from the review history (`QuestionReview`), which is recorded already.
