@@ -18,6 +18,7 @@ import { routes } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { live } from '@/shared/lib/live';
 import { createPersistedStore } from '@/shared/lib/persisted-store';
+import { keyOf, SHORTCUTS } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import {
   arrangeRows,
@@ -173,7 +174,7 @@ export function BoardsPage() {
           {
             label: 'Rename',
             icon: Pencil,
-            shortcut: 'f2',
+            shortcut: SHORTCUTS.tableRename.keys,
             onSelect: () => setRenamingId(board.id),
           },
           { label: 'Topics…', icon: Tags, onSelect: () => chooseTopics(anchor, board.id) },
@@ -196,7 +197,7 @@ export function BoardsPage() {
           },
         ]}
         onRowKey={(event, board) => {
-          if (event.key !== 'F2') return;
+          if (keyOf(event.nativeEvent) !== SHORTCUTS.tableRename.keys) return;
           event.preventDefault();
           setRenamingId(board.id);
         }}
