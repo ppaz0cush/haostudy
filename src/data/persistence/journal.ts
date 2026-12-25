@@ -94,6 +94,8 @@ function parse(key: string, text: string | null): JournalContent | null {
   if (text === null) return null;
   try {
     const { version, workspaceId, entries, lost } = JSON.parse(text) as JournalEntry;
+    if (version > currentSchemaVersion())
+      throw new Error(`Written by a newer version (${version})`);
     const upgrade = (change: UnsavedChange) => migrateChange(change, version);
     return { key, workspaceId, changes: entries.map(upgrade), lost: lost.map(upgrade) };
   } catch (error) {
