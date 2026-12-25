@@ -1,12 +1,13 @@
 # Testing
 
-| Command                 | Runs                                                                | Takes |
-| ----------------------- | ------------------------------------------------------------------- | ----- |
-| `npm run check`         | types, lint, format, module boundaries, unused code, all unit tests | 30 s  |
-| `npm run test:e2e`      | every critical scenario in a real browser, with a real server       | 2 min |
-| `npm run test:perf`     | the performance targets below, and what requests cost               | 1 min |
-| `npm run specs`         | the format of the functional specs                                  | 5 s   |
-| `npx vitest run <path>` | unit tests of one module                                            | 1 s   |
+| Command                          | Runs                                                                | Takes |
+| -------------------------------- | ------------------------------------------------------------------- | ----- |
+| `npm run check`                  | types, lint, format, module boundaries, unused code, all unit tests | 2 min |
+| `npm run test:e2e`               | every critical scenario in a real browser, with a real server       | 2 min |
+| `npm run test:perf`              | the performance targets below, and what requests cost               | 1 min |
+| `npm run specs`                  | the format of the functional specs                                  | 5 s   |
+| `npx vitest run <path>`          | unit tests of one module                                            | 1 s   |
+| `npx vitest run --project tools` | the tools, with databases and backups in temporary folders          | 90 s  |
 
 `check` runs by itself before every commit and merge, and refuses it when something fails (`.githooks`, switched on by
 `npm install`). It looks at the files as they are, not only at what is part of the commit. Git does not ask it for commits that
@@ -27,6 +28,8 @@ changed, and `test:perf` after changes to tables, boards, the editor or the data
   every component. The compiler skips what it does not understand without a word. To leave a component out on purpose, start it with
   `'use no memo'` and give the reason in a comment. It also covers what a release relies on: the security policy, the migrations on a
   database with data, the steps of `tools/release` and what happens when one fails, and the rules for the workflows of GitHub.
+- **The tools:** `tests/tools`, with real databases in temporary folders. Backup and restore are compared value by value, with everything
+  that a document can contain (`awkward-content.ts`). Add new kinds of content there.
 - **What the user does:** `tests/e2e`, one file per spec in `openspec/specs`. This is the safety net for refactoring.
 
 Unit tests get a clock that only goes forward (`src/shared/testing/steady-clock.ts`), because the one of WSL may jump back. Messages
@@ -40,6 +43,7 @@ and a bug a test that failed before the fix. Do not repeat the same case on seve
 - Every worker starts a server of its own (`tests/e2e/server.ts`), and every test gets a fresh browser profile and fresh demo
   content on it. Ids are stable (`cpt_rate-limiting`, `brd_redis-overview`), so tests can open pages directly.
   `test.use({ startWith: 'nothing' })` starts without a password and without data.
+- `own-computer.spec.ts` is the exception: it runs the real `npm start` and the tools, with a data folder and a port of its own.
 - `tests/e2e/stored.ts` looks at what the server has stored, and changes it as another computer would.
 - A test fails when the page logs an error to the console or violates the security policy (`public/_headers`). `allowErrors` takes one expression for errors that are expected.
 - `reload(page)` waits until everything is saved. To test what happens in the last moment, use `page.reload()`.
@@ -51,8 +55,10 @@ and a bug a test that failed before the fix. Do not repeat the same case on seve
 **Ports.** 5180 is the user's own app and data; never test there. 5181 is `npm run dev`; a second worktree needs its own `PORT`. The
 tests take any free port.
 
-**Folders.** `npm start` builds the user's app into `dist-app`, the tests build into `dist-test`, and `npm run build` into
-`dist`. A running server delivers whatever is in its folder, so never build into one that belongs to somebody else.
+**Folders.** `npm start` builds the user's app into the folder with the user's data (`~/.haostudy/app`), the tests build into `dist-test`, and
+`npm run build` into `dist`. A running server delivers whatever is in its folder, so never build into one that belongs to somebody else.
+`npm run dev` keeps its data in `.wrangler`; delete that folder to begin again. To try the real `npm start`, give it both a folder and a port:
+`npm start -- --data <empty folder> --port 5190`.
 Within one worktree, Vite allows one development server, and two test runs at once delete each other's results.
 
 ## Looking at the app

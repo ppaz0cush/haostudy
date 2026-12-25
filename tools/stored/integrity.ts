@@ -14,6 +14,7 @@ import { ApiError } from '../../server/http/errors.ts';
 import { requireValid } from '../../server/records/validate.ts';
 import { sha256Of } from '../checksum.ts';
 import { findDamageIn } from '../data/damage.ts';
+import { findMissingRows } from './missing-rows.ts';
 import { nameFiles, nameOwners } from './owners.ts';
 import { readRecords, readStored, readWorkspaces, type WireTables } from './records.ts';
 import { drawingsInBlocks, filesInBlocks, filesInDrawing } from './references.ts';
@@ -51,23 +52,9 @@ function checkDatabase({ db }: Source): Finding[] {
   if (damage.length > 0) {
     return [problem('database', 'SQLite finds damage in the database', damage)];
   }
-  const broken = db.prepare('PRAGMA foreign_key_check').all() as {
-    table: string;
-    rowid: number | null;
-    parent: string;
-  }[];
-  return broken.length === 0
-    ? []
-    : [
-        problem(
-          'foreign-keys',
-          'Rows refer to something that is not there',
-          broken.map(
-            ({ table, rowid, parent }) =>
-              `${table}${rowid === null ? '' : ` row ${rowid}`} refers to a missing row in ${parent}`,
-          ),
-        ),
-      ];
+  return [
+    problem('foreign-keys', 'Rows refer to something that is not there', findMissingRows(db)),
+  ];
 }
 
 const problem = (check: string, title: string, items: string[]): Finding => ({

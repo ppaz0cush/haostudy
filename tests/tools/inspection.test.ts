@@ -59,6 +59,15 @@ describe('integrity', () => {
     expect(await problemsOf(folder)).toContain(problem);
   });
 
+  it('names what lost something, and what it was', async () => {
+    const folder = await filledData();
+    changeByHand(folder, `DELETE FROM documents WHERE id = 'doc_answer' AND ${CURRENT}`);
+    const lost = (await check(folder)).find(({ check: name }) => name === 'foreign-keys');
+    expect(lost?.items).toEqual([
+      expect.stringMatching(/^questions \S+ \S+: documents \S+ doc_answer is missing$/),
+    ]);
+  });
+
   it('reports files that are missing or damaged, and content that nobody knows', async () => {
     const folder = await filledData();
     const list = async (sql: string) => {
