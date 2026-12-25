@@ -129,6 +129,18 @@ test.describe('questions', () => {
     await expect(rows.nth(1)).not.toContainText('low');
   });
 
+  test('the table scrolls sideways only when its columns do not fit', async ({ page }) => {
+    const hidden = () => grid(page).evaluate((table) => table.scrollWidth - table.clientWidth);
+    expect(await hidden()).toBe(0);
+    const last = grid(page).getByRole('columnheader').last();
+    const { x, y, width } = (await last.boundingBox())!;
+    await page.mouse.move(x + width - 3, y + 10);
+    await page.mouse.down();
+    await page.mouse.move(x + width + 100, y + 10, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(hidden).toBeGreaterThan(0);
+  });
+
   test('a note is edited in the table, found by the filter, and hidden with the answer', async ({
     page,
   }) => {

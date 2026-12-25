@@ -183,7 +183,8 @@ export function DataTableHeader<T>({
                 resize.current = null;
                 onLayoutChange({ columnWidths: { ...layout.columnWidths, [column.id]: width } });
               }}
-              className="absolute top-0 -right-1 z-10 h-full w-2 cursor-col-resize after:absolute after:top-1.5 after:bottom-1.5 after:left-1/2 after:w-px after:bg-line hover:after:w-0.5 hover:after:bg-accent"
+              // Behind the last column it must not stick out, or the table could always be scrolled.
+              className="absolute top-0 -right-1 z-10 h-full w-2 cursor-col-resize group-last/header:right-0 after:absolute after:top-1.5 after:bottom-1.5 after:left-1/2 after:w-px after:bg-line hover:after:w-0.5 hover:after:bg-accent"
             />
           </div>
         );
