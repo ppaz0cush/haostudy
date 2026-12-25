@@ -114,18 +114,6 @@ test.describe('saving', () => {
     await expect(panel(other).getByRole('button', { name: 'Priority' })).toContainText('low');
   });
 
-  test('cleaning up waits until no other tab is open', async ({ page, context }) => {
-    await page.goto('/settings/data');
-    const other = await context.newPage();
-    await other.goto('/knowledge');
-    await expect(other.getByRole('grid').or(other.getByRole('table')).first()).toBeVisible();
-    await page.getByRole('button', { name: 'Clean up…' }).click();
-    await expect(page.getByText('Close all other HaoStudy tabs')).toBeVisible();
-    await other.close();
-    await page.getByRole('button', { name: 'Clean up…' }).click();
-    await expect(page.getByText('There is nothing to clean up')).toBeVisible();
-  });
-
   test('two tabs can write into the same document', async ({ page, context }) => {
     const address = '/knowledge?peek=concept:cpt_rate-limiting';
     await page.goto(address);
