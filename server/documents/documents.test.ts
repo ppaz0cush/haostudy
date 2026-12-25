@@ -312,6 +312,19 @@ describe('content that would not work in the app is refused', () => {
       /the same number in every row/,
     ],
     [
+      'an unknown property of a cell',
+      [
+        {
+          type: 'table',
+          content: {
+            type: 'tableContent',
+            rows: [{ cells: [{ type: 'tableCell', content: [], props: { size: 2 } }] }],
+          },
+        },
+      ],
+      /blocks.0.content: a table has no "size"/,
+    ],
+    [
       'the same id twice',
       [
         { id: 'a', type: 'divider' },

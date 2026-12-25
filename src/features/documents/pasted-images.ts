@@ -56,8 +56,24 @@ export async function storeInsertedImages(
   const before = findLinkedImages(editor);
   await insert();
   const added = [...findLinkedImages(editor)].filter(([id]) => !before.has(id));
-  const results = await Promise.all(added.map(([id, address]) => storeImage(editor, id, address)));
+  await storeImages(editor, added, onStored);
+}
+
+/** An image that is only a link so far: the block and the address. */
+type LinkedImage = [id: Id, address: string];
+
+async function storeImages(
+  editor: DocumentEditor,
+  images: LinkedImage[],
+  onStored: () => void,
+): Promise<void> {
+  const results = await Promise.all(images.map((image) => storeImage(editor, image)));
   if (results.includes('stored')) onStored();
+  storeWhenBack(
+    editor,
+    images.filter((_, index) => results[index] === 'gone'),
+    onStored,
+  );
   const count = results.filter((result) => result === 'linked').length;
   if (count === 0) return;
   toast({
@@ -67,6 +83,24 @@ export async function storeInsertedImages(
         ? 'It disappears when the website removes it. To keep it, copy the image itself and paste it here.'
         : 'They disappear when the website removes them. To keep one, copy the image itself and paste it here.',
   });
+}
+
+/** The user may have undone the insertion before the images had arrived. Redo brings back links. */
+function storeWhenBack(editor: DocumentEditor, images: LinkedImage[], onStored: () => void): void {
+  if (images.length === 0) return;
+  const storeIfBack = () => {
+    if (!images.some((image) => isLinked(editor, image))) return;
+    stop();
+    void storeImages(editor, images, onStored);
+  };
+  const stop = editor.onChange(storeIfBack);
+  // Other images of the same insertion may have taken so long that they are back already.
+  storeIfBack();
+}
+
+function isLinked(editor: DocumentEditor, [id, address]: LinkedImage): boolean {
+  const block = editor.getBlock(id);
+  return block?.type === 'image' && block.props.url === address;
 }
 
 function findLinkedImages(editor: DocumentEditor): Map<Id, string> {
@@ -82,18 +116,16 @@ function findLinkedImages(editor: DocumentEditor): Map<Id, string> {
 
 async function storeImage(
   editor: DocumentEditor,
-  id: Id,
-  address: string,
+  linked: LinkedImage,
 ): Promise<'stored' | 'linked' | 'gone'> {
-  const image = await download(address);
-  const block = editor.getBlock(id);
-  if (block?.type !== 'image' || block.props.url !== address) return 'gone';
+  const image = await download(linked[1]);
+  if (!isLinked(editor, linked)) return 'gone';
   if (!image) return 'linked';
   const url = addAttachment(new File([image], 'image', { type: image.type }));
   editor.transact((tr) => {
     // What the user did was to insert an image, and undo takes back exactly that.
     tr.setMeta('addToHistory', false);
-    editor.updateBlock(id, { type: 'image', props: { url } });
+    editor.updateBlock(linked[0], { type: 'image', props: { url } });
   });
   return 'stored';
 }

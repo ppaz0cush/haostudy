@@ -1,6 +1,6 @@
 import { createReactBlockSpec } from '@blocknote/react';
 import { Copy, CopyPlus } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { copyDrawing } from '@/data';
 import { DRAWING_BLOCK, type Id } from '@/domain';
 import { DrawingView } from '@/features/drawings';
@@ -77,9 +77,11 @@ function DrawingBlock({
 }: DrawingBlockProps) {
   const frame = useRef<HTMLDivElement>(null);
   const [shownWidth, setShownWidth] = useState(0);
+  // It is not wider than the text, whatever was chosen, and resizing starts from what is visible.
   const measure = () => setShownWidth(frame.current?.offsetWidth ?? 0);
+  useLayoutEffect(measure, [width]);
   return (
-    <figure className="doc-drawing group/drawing" contentEditable={false}>
+    <figure className="doc-drawing group/drawing max-w-full" contentEditable={false}>
       <div
         ref={frame}
         onPointerEnter={measure}
@@ -107,7 +109,7 @@ function DrawingBlock({
         <ResizeHandle
           label="Drawing width"
           edge="right"
-          width={width ?? shownWidth}
+          width={shownWidth}
           min={120}
           max={1200}
           defaultWidth={0}

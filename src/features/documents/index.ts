@@ -1,3 +1,3 @@
 export { DocumentReader } from './DocumentReader';
-export { EditableDocument, preloadEditor } from './EditableDocument';
+export { EditableDocument, loadEditor } from './EditableDocument';
 export { StoredReader } from './StoredReader';

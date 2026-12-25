@@ -3,10 +3,11 @@
 Rich text for concepts and answers. This is the only folder that knows BlockNote and Shiki.
 
 - `EditableDocument` is what other features use for editing. It creates the document with the first edit,
-  shows load errors, and loads the editor's code (900 KB) on demand. Give it a `key` with the owner's id. An editor that
-  started empty is never unmounted when the document appears: the user may be typing, and without the editor the letters
-  would be shortcuts.
+  shows load errors, and loads the editor's code (900 KB) on demand. Until that is there, or when it cannot be fetched, the
+  document can be read. Give it a `key` with the owner's id. An editor that is open is never unmounted, whatever happens to the
+  document: the user may be typing, and without the editor the letters would be shortcuts.
 - `StoredReader` and `DocumentReader` show a document without the editor. Many of them fit on one page.
+- `MissingText` is what both show when a concept or question refers to a text that is not stored. That must not look empty.
 - `SafeEditor` starts the editor, or shows the document with the reader and a notice if it contains something that the editor
   does not know (`unknownContent` in the domain). BlockNote fails with such content, and saving would lose it.
 - `BlockEditor` adapts BlockNote: our stored blocks have the same structure, so `toEditor`/`fromEditor` only
@@ -19,16 +20,20 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
 - `outside-changes.ts` puts what was written elsewhere into the editor and leaves the undo history alone. Do not use
   `editor.replaceBlocks` for that: Ctrl+Z would then remove the text of the other tab. `replace-difference.ts` replaces only
   what differs, down to the letters of one cell, because the cursor and the undo steps are lost with the text around them.
+  The empty line of an empty document stays while the cursor waits in it, so that nobody types into the words of others.
 - `outside-text.ts` remembers what was written, deleted and moved elsewhere, because undo and redo can reverse it: they bring back
   a moved block as it was before the move. It then puts the text back and removes blocks that are not wanted (`put-back.ts`), and
-  the opposite of a corrected undo leads to the document from before. A block in which something was written elsewhere stays when
-  the user undoes adding it. `two-editors.test.tsx` does random things in two editors; let it play more rounds after a change here.
+  the opposite of a corrected undo leads to the document from before. If words would still be missing after that, the step stays as
+  it is (`losesText`). A block in which something was written elsewhere stays when the user undoes adding it.
+  `two-editors.test.tsx` does random things in two editors; let it play some thousand rounds after a change here, since 100 do not
+  find everything. A round that fails belongs to its `FORMER_FAILURES`.
 - `editor-schema.ts` lists the kinds of blocks. The reader must show all of them: a new kind needs a case in `DocumentReader`,
   otherwise `DocumentReader.test.tsx` fails. `TableView`, `FileView`, `CodeView` and `InlineContent` are its parts.
 - `DrawingBlock.tsx`, `BlockMenu.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, its
   entry in the “/” menu, and pasting, which creates independent copies.
 - `pasted-images.ts` makes sure that images from websites are stored. BlockNote prefers formatted text to files, so an image
   copied in a browser would only be linked. Images within pasted text are downloaded afterwards, if the website allows it.
+  What was undone at that moment is a link again when redo brings it back, and is downloaded then.
 - `stored-files.ts` saves stored files, and `EditorToolbar.tsx` makes “Download” in BlockNote's toolbar use it. Never open a
   stored file in a tab: a script in it, for example in an SVG, would run with access to the app's data.
 - `highlight.ts` is the shared syntax highlighter. Add a language to both maps there.

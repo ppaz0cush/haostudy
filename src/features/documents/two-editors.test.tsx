@@ -9,6 +9,8 @@ import { openEditor, outline, paragraph, press, setCursor, shown } from './testi
  * who has written and who has removed it, and undo must only ever concern the own steps.
  */
 const ROUNDS = 100;
+/** Rounds in which words were lost once. */
+const FORMER_FAILURES = [20_246, 20_630];
 const STEPS = 14;
 
 /** The same numbers for the same seed, so that a round can be repeated. */
@@ -114,9 +116,10 @@ beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
 afterEach(() => void vi.useRealTimers());
 
 it('undo in one of two editors never reverses what was done in the other one', () => {
-  const failures = Array.from({ length: ROUNDS }, (_, index) => {
+  const seeds = [...Array.from({ length: ROUNDS }, (_, index) => index + 1), ...FORMER_FAILURES];
+  const failures = seeds.map((seed) => {
     const editors = [openEditor(START), openEditor(START)] as const;
-    const failure = play(editors, index + 1);
+    const failure = play(editors, seed);
     for (const editor of editors) editor.unmount();
     return failure;
   });

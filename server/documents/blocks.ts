@@ -4,6 +4,7 @@ import {
   fitsRule,
   isSameContent,
   TEXT_STYLES,
+  unknownContent,
   type DocBlock,
   type DocInline,
   type DocTableCell,
@@ -80,7 +81,13 @@ function acceptOwnPart(
     if (content !== undefined) refuse(inside, `"${type}" has no content, only props`);
     return own;
   }
-  if (kind.content === 'table') return { ...own, content: acceptTable(content, inside) };
+  if (kind.content === 'table') {
+    const table = { ...own, props: {}, content: acceptTable(content, inside), children: [] };
+    // The app would refuse to edit the whole text because of it.
+    const unknown = unknownContent([table]);
+    if (unknown.length > 0) refuse(inside, `a table has no "${unknown.join('", "')}"`);
+    return { ...own, content: table.content };
+  }
   const items = acceptInline(content ?? [], inside);
   const isPlain = items.every((item) => item.type === 'text' && isSameContent(item.styles, {}));
   if (kind.content === 'plain' && !isPlain) refuse(inside, 'code has no formatting and no links');

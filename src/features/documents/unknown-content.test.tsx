@@ -4,12 +4,15 @@ import {
   BLOCK_KINDS,
   fitsRule,
   INLINE_KINDS,
+  PART_FIELDS,
   TEXT_STYLES,
   unknownContent,
   type DocBlock,
   type DocInline,
+  type DocTable,
+  type DocTableCell,
 } from '@/domain';
-import { schema, toEditor } from './editor-schema';
+import { fromEditor, schema, toEditor } from './editor-schema';
 
 const text = (styles = {}) => ({ type: 'text', text: 'Words', styles });
 const link = (styles = {}) => ({ type: 'link', href: '/', content: [text(styles)] });
@@ -22,6 +25,9 @@ const block = (type: string, content?: unknown, children: DocBlock[] = []): DocB
 });
 const table = (cell: unknown) =>
   block('table', { type: 'tableContent', rows: [{ cells: [cell] }] });
+
+const savedByEditor = (blocks: DocBlock[]): DocBlock[] =>
+  fromEditor(BlockNoteEditor.create({ schema, initialContent: toEditor(blocks) }).document);
 
 describe('what the editor does not know', () => {
   it('is found wherever it can be', () => {
@@ -47,6 +53,27 @@ describe('what the editor does not know', () => {
     expect(unknownContent(document)).toEqual(found);
   });
 
+  it('includes every property that the editor would leave out', () => {
+    const extra = { extra: 'Something new' };
+    const cell = { type: 'tableCell', content: [text()] };
+    const rows = [{ cells: [cell] }];
+    const documents = {
+      block: { ...block('paragraph', [text()]), ...extra },
+      props: { ...block('paragraph', [text()]), props: extra },
+      nested: block('quote', [text()], [{ ...block('drawing'), props: extra }]),
+      text: block('paragraph', [{ ...text(), ...extra }]),
+      link: block('paragraph', [{ ...link(), ...extra }]),
+      table: block('table', { type: 'tableContent', rows, ...extra }),
+      row: block('table', { type: 'tableContent', rows: [{ cells: [cell], ...extra }] }),
+      cell: table({ ...cell, ...extra }),
+      cellProps: table({ ...cell, props: extra }),
+    };
+    for (const [place, document] of Object.entries(documents)) {
+      expect(unknownContent([document]), place).toEqual(['extra']);
+      expect(JSON.stringify(savedByEditor([document])), place).not.toContain('extra');
+    }
+  });
+
   it('is nothing in a document that it has written itself', () => {
     const styles = { bold: true, textColor: 'red', backgroundColor: 'blue' };
     expect(
@@ -57,6 +84,15 @@ describe('what the editor does not know', () => {
         table({ type: 'tableCell', content: [link(styles)] }),
       ]),
     ).toEqual([]);
+    const [saved] = savedByEditor([table([text(), link()])]);
+    const content = saved!.content as DocTable;
+    const cell = content.rows[0]!.cells[0] as DocTableCell;
+    const parts = { block: saved!, table: content, row: content.rows[0]!, cell };
+    for (const [part, value] of Object.entries({ ...parts, cellProps: cell.props! })) {
+      const known: readonly string[] = PART_FIELDS[part as keyof typeof PART_FIELDS];
+      expect(Object.keys(value).toSorted(), part).toEqual(known.toSorted());
+    }
+    expect(unknownContent([saved!])).toEqual([]);
   });
 
   it('includes code with other formatting and code in a link', () => {

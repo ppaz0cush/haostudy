@@ -19,6 +19,6 @@ BlockNote uses, because a second copy would not know the documents of the first.
 **Consequences.** Replacing the editor means one adapter and one stylesheet. The typography exists twice, for editor and
 reader; the colors of text exist once. The editor is 900 KB and therefore loaded on demand and ahead of time.
 
-A document with blocks, inline content or formatting that this version does not know, for example from a newer one, is only
-shown, by the reader. It cannot be edited, so nothing of it is lost. This does not cover unknown properties of known blocks:
-the editor leaves them out, and they are gone after the next change.
+A document with blocks, inline content, formatting or properties that this version does not know, for example from a newer
+one, is only shown, by the reader. It cannot be edited, so nothing of it is lost. Taking a property away from the editor
+therefore needs a migration that removes it from the stored documents, or they can never be edited again.

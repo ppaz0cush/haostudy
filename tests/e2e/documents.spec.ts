@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { addParagraph, pageEditor } from './editors';
 import { expect, reload, test, waitUntilSaved } from './fixtures';
-import { addStoredBlocks, readStored } from './stored';
+import { addStoredBlocks, loseText, readStored } from './stored';
 
 /** A 2x2 PNG. */
 const PNG =
@@ -306,6 +306,7 @@ test.describe('documents', () => {
 
 test.describe('documents that the editor cannot open', () => {
   const newer = () => [
+    block('paragraph', { columns: 2 }, styled('In two columns')),
     block('timeline', { scale: 'years' }, styled('Released in 2009'), [
       block('paragraph', {}, styled('Nested in the timeline')),
     ]),
@@ -326,7 +327,7 @@ test.describe('documents that the editor cannot open', () => {
     await page.goto('/knowledge?peek=concept:cpt_rate-limiting');
     const panel = page.getByRole('complementary', { name: 'Concept' });
     const notice = page.getByRole('status').filter({ hasText: 'can only be edited' });
-    await expect(notice).toContainText('“timeline”, “spoiler” and “mention”');
+    await expect(notice).toContainText('“columns”, “timeline”, “spoiler” and “mention”');
     for (const text of ['A limit is a policy', 'Released in 2009', 'Nested in the timeline']) {
       await expect(panel).toContainText(text);
     }
@@ -362,6 +363,57 @@ test.describe('documents that the editor cannot open', () => {
       await expect(main).toContainText('Released in 2009');
       await expect(pageEditor(page)).toHaveCount(0);
     }
+  });
+});
+
+test.describe('texts that are not stored any more', () => {
+  // The browser reports that the server does not have them.
+  test.use({ allowErrors: /status of 404/ });
+
+  test('are announced instead of looking empty, and an earlier version can be restored', async ({
+    page,
+    server,
+  }) => {
+    await addStoredBlocks(server, 'cpt_rate-limiting', [block('paragraph', {}, styled('Later'))]);
+    await page.goto('/knowledge');
+    await waitUntilSaved(page);
+    const id = await loseText(server, 'concepts', 'cpt_rate-limiting');
+    await page.getByLabel('Filter concepts').fill('rate limiting');
+    await page.getByRole('link', { name: 'Rate Limiting', exact: true }).click();
+    const panel = page.getByRole('complementary', { name: 'Concept' });
+    await expect(panel).toContainText('This text is missing');
+    await expect(panel.locator('.bn-editor')).toHaveCount(0);
+
+    await panel.getByRole('button', { name: 'Version history…' }).click();
+    const history = page.getByRole('dialog', { name: 'Version history' });
+    await history.getByRole('button', { name: 'Restore this version' }).click();
+    await expect(panel.locator('.bn-editor')).toContainText('A limit is a policy');
+    await expect(panel).not.toContainText('This text is missing');
+    await waitUntilSaved(page);
+    const { plainText } = await readStored(server, 'documents', id);
+    expect(plainText).toContain('A limit is a policy');
+  });
+
+  test('are announced in a practice session, and can be written again', async ({
+    page,
+    server,
+  }) => {
+    await page.goto('/questions');
+    await waitUntilSaved(page);
+    const id = await loseText(server, 'questions', 'qst_redis-01');
+    await page.getByLabel('Filter questions').fill('commands on a single thread');
+    await page.getByRole('button', { name: 'Practice these' }).click();
+    await page.getByRole('button', { name: 'Reveal answer' }).click();
+    const answer = page.getByRole('region', { name: 'Answer' });
+    await expect(answer).toContainText('This text is missing');
+
+    await answer.getByRole('button', { name: 'Edit' }).click();
+    await answer.getByRole('button', { name: 'Write a new text' }).click();
+    await expect(answer.locator('.bn-editor')).toBeFocused();
+    await page.keyboard.type('Written again');
+    await waitUntilSaved(page);
+    const { plainText } = await readStored(server, 'documents', id);
+    expect(plainText).toBe('Written again');
   });
 });
 
@@ -455,6 +507,39 @@ test.describe('images from websites', () => {
     answer();
     await page.goBack();
     await expect(editor.locator('img')).toHaveAttribute('src', /^blob:/);
+  });
+
+  test('are stored even if they were undone when they arrived, and come back', async ({ page }) => {
+    let answer = () => {};
+    const isAnswered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(`${WEBSITE}/**`, async (route) => {
+      if (route.request().resourceType() !== 'fetch') return route.abort();
+      await isAnswered;
+      const isReadable = route.request().url().endsWith('/slow.png');
+      await route.fulfill({
+        contentType: isReadable ? 'image/png' : 'text/html',
+        body: Buffer.from(PNG, 'base64'),
+      });
+    });
+    const editor = await openEmptyDocument(page);
+    const requests = ['slow.png', 'page.html'].map((name) => page.waitForRequest(`**/${name}`));
+    await insert(editor, 'paste', {
+      html: `<p>First</p><img src="${WEBSITE}/slow.png"><img src="${WEBSITE}/page.html">`,
+    });
+    await Promise.all(requests);
+    await page.keyboard.press('Control+z');
+    await expect(editor.locator('img')).toHaveCount(0);
+
+    const arrived = page.waitForEvent('requestfinished', (request) =>
+      request.url().endsWith('/slow.png'),
+    );
+    answer();
+    await arrived;
+    await expect(page.getByText(/only linked/)).toHaveCount(0);
+    await page.keyboard.press('Control+Shift+z');
+    await expect(editor.locator('img').first()).toHaveAttribute('src', /^blob:/);
+    await expect(page.getByText('1 image is only linked')).toBeVisible();
+    await expect(editor.locator('img').last()).toHaveAttribute('src', /page.html$/);
   });
 
   test('are saved by "Download", and never opened with access to the app', async ({

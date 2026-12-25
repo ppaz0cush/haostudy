@@ -73,7 +73,9 @@ export const TOOLS = {
     inputSchema: object(
       {
         collection: { type: 'string', enum: COLLECTIONS },
-        topic_id: id('Only records that belong to this topic.'),
+        topic_id: id(
+          'Only records that belong to this topic. Works for concepts, questions and boards.',
+        ),
         offset: { type: 'integer', minimum: 0 },
         limit: count(200, 50),
       },
@@ -83,7 +85,7 @@ export const TOOLS = {
   get_record: {
     title: 'Read one item',
     description:
-      'Everything about one item, whatever it is. A concept comes with its document as Markdown, connections, boards and questions; a question with its answer, concepts and reviews; a board with its concepts, positions and connections. Works with any id: cpt_, qst_, brd_, top_, doc_, drw_, att_ and so on.',
+      'Everything about one item, whatever it is. A concept comes with its document as Markdown, connections, boards and questions; a question with its answer, concepts and reviews; a board with its concepts, positions and connections; a topic with everything that belongs to it. What is archived is included, and marked. isComplete: false says that a text contains something that Markdown cannot express, such as a color or the width of an image; the id of the document with raw returns the original. Works with any id: cpt_, qst_, brd_, top_, doc_, drw_, att_ and so on.',
     changesData: false,
     inputSchema: object(
       {
@@ -99,7 +101,7 @@ export const TOOLS = {
   get_graph: {
     title: 'Knowledge graph',
     description:
-      'The concepts around a concept or a question, step by step, and all connections between them.',
+      'The concepts around a concept or a question, step by step, and all connections between them. Archived concepts are left out.',
     changesData: false,
     inputSchema: object(
       {
@@ -157,6 +159,13 @@ export const TOOLS = {
 
 export type ToolName = keyof typeof TOOLS;
 
+/**
+ * A page that was not reloaded after an update still has the tools from before. It would answer
+ * differently from what the server has announced to the assistant.
+ */
+export const TOOLS_VERSION = JSON.stringify(TOOLS);
+export const PAGE_IS_OUTDATED = 'HaoStudy was updated. Ask the user to reload its page.';
+
 /** What the tab returns, in the format of the protocol. */
 export type ToolContent =
   { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
@@ -166,10 +175,13 @@ export const MCP_PATH = '/mcp';
 export const TAB_PATH = '/mcp/tab';
 
 export type TabMessage =
-  | { type: 'hello'; token: string; focusedAt: number }
+  /** Pages from before the version was sent do not have one. */
+  | { type: 'hello'; token: string; focusedAt: number; version?: string }
   | { type: 'focused'; at: number }
   /** The page is awake. It waits for `go`, because the answer may come too late. */
   | { type: 'ready'; id: number }
+  /** It is awake, but cannot answer. Another tab can be asked. */
+  | { type: 'unable'; id: number; reason: string }
   | { type: 'done'; id: number; content: ToolContent[] }
   | { type: 'failed'; id: number; message: string };
 

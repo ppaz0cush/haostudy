@@ -1,11 +1,14 @@
 import { create } from 'zustand';
+import { checkNow, useAccess } from '@/data';
 import { nowIso } from '@/domain';
 import { useAiAccess, useLastAiCall } from './access-store';
 import { getScreen, getSettings, openInApp } from './app-tools';
 import { getAttachment, getGraph, getOverview, getRecord, listRecords } from './read-tools';
 import { search } from './search';
 import {
+  PAGE_IS_OUTDATED,
   TAB_PATH,
+  TOOLS_VERSION,
   type ServerMessage,
   type TabMessage,
   type ToolContent,
@@ -48,6 +51,24 @@ const withoutKey = (content: ToolContent[]): ToolContent[] => {
   );
 };
 
+const UNABLE = {
+  outdated: PAGE_IS_OUTDATED,
+  'signed-out': 'The user is signed out. Ask the user to sign in to HaoStudy again.',
+};
+
+/** Without the server, the page still knows what it has loaded. */
+const LONGEST_CHECK = 2_000;
+
+/**
+ * A page in the background does not look for changes, such as those that a program has made a moment ago. Asking for
+ * them also shows whether the page may still use the server.
+ */
+async function findProblem(): Promise<string | null> {
+  await Promise.race([checkNow(), new Promise((done) => setTimeout(done, LONGEST_CHECK))]);
+  const { problem } = useAccess.getState();
+  return problem && UNABLE[problem];
+}
+
 const RETRY_MIN = 2_000;
 const RETRY_MAX = 30_000;
 
@@ -81,6 +102,11 @@ export function startAiConnection(navigate: Navigate): () => void {
     }
   };
 
+  const prepare = async ({ id }: ToolCall, from: WebSocket) => {
+    const reason = await findProblem();
+    send(reason ? { type: 'unable', id, reason } : { type: 'ready', id }, from);
+  };
+
   const disconnect = () => {
     clearTimeout(retry);
     const previous = socket;
@@ -95,13 +121,14 @@ export function startAiConnection(navigate: Navigate): () => void {
     const current = new WebSocket(`${window.location.origin.replace(/^http/, 'ws')}${TAB_PATH}`);
     socket = current;
     const waiting = new Map<number, ToolCall>();
-    current.onopen = () => send({ type: 'hello', token, focusedAt }, current);
+    current.onopen = () =>
+      send({ type: 'hello', token, focusedAt, version: TOOLS_VERSION }, current);
     current.onmessage = ({ data }: MessageEvent<string>) => {
       const message = JSON.parse(data) as ServerMessage;
       if (current !== socket) return;
       if (message.type === 'call') {
         waiting.set(message.id, message);
-        send({ type: 'ready', id: message.id }, current);
+        void prepare(message, current);
       } else if (message.type === 'go') {
         const call = waiting.get(message.id);
         waiting.delete(message.id);

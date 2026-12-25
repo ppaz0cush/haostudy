@@ -1,20 +1,24 @@
 import type { WebSocket } from 'ws';
-import type {
-  ServerMessage,
-  TabMessage,
-  ToolContent,
-  ToolName,
+import {
+  PAGE_IS_OUTDATED,
+  TOOLS_VERSION,
+  type ServerMessage,
+  type TabMessage,
+  type ToolContent,
+  type ToolName,
 } from '../src/features/ai-access/tools.ts';
 
 interface Tab {
   socket: WebSocket;
   token: string;
   focusedAt: number;
+  isOutdated: boolean;
 }
 
 interface Call {
   tab: Tab;
   onReady: () => void;
+  onUnable: (reason: string) => void;
   resolve: (content: ToolContent[]) => void;
   /** The tab answered that it did not work. */
   reject: (error: Error) => void;
@@ -31,7 +35,7 @@ const NOT_CONNECTED =
 const MAYBE_DONE = 'The call may have been carried out. Check that before you repeat it.';
 
 /** Nothing has happened yet, and another tab may be able to answer. */
-class AsleepError extends Error {}
+class NotStartedError extends Error {}
 
 interface Timeouts {
   hello: number;
@@ -59,7 +63,8 @@ export function createTabs(timeouts: Timeouts = { hello: 5_000, start: 4_000, fi
         return socket.close();
       }
       clearTimeout(tooLate);
-      tab = { socket, token: message.token, focusedAt: message.focusedAt };
+      const { token, focusedAt, version } = message;
+      tab = { socket, token, focusedAt, isOutdated: version !== TOOLS_VERSION };
       tabs.add(tab);
       send(tab, { type: 'welcome' });
     });
@@ -84,6 +89,7 @@ export function createTabs(timeouts: Timeouts = { hello: 5_000, start: 4_000, fi
     // Only the tab that was asked may answer.
     if (call?.tab !== tab) return;
     if (message.type === 'ready') call.onReady();
+    else if (message.type === 'unable') call.onUnable(message.reason);
     else if (message.type === 'done') call.resolve(message.content);
     else call.reject(new Error(message.message));
   }
@@ -95,7 +101,12 @@ export function createTabs(timeouts: Timeouts = { hello: 5_000, start: 4_000, fi
       return await new Promise((resolve, reject) => {
         let started = false;
         const giveUp = (reason: string) =>
-          reject(started ? new Error(`${reason} ${MAYBE_DONE}`) : new AsleepError(reason));
+          reject(
+            started
+              ? new Error(`${reason} ${MAYBE_DONE}`)
+              : new NotStartedError(`${reason} Ask the user to open the HaoStudy tab.`),
+          );
+        const onUnable = (reason: string) => reject(new NotStartedError(reason));
         const giveUpAfter = (delay: number, reason: string) => {
           clearTimeout(timer);
           timer = setTimeout(() => giveUp(reason), delay);
@@ -105,7 +116,7 @@ export function createTabs(timeouts: Timeouts = { hello: 5_000, start: 4_000, fi
           giveUpAfter(timeouts.finish, 'HaoStudy did not answer in time.');
           send(tab, { type: 'go', id });
         };
-        calls.set(id, { tab, onReady, resolve, reject, giveUp });
+        calls.set(id, { tab, onReady, onUnable, resolve, reject, giveUp });
         giveUpAfter(timeouts.start, 'The browser has suspended the tab.');
         send(tab, { type: 'call', id, tool, args: { ...args } });
       });
@@ -120,16 +131,18 @@ export function createTabs(timeouts: Timeouts = { hello: 5_000, start: 4_000, fi
     const candidates = [...tabs]
       .filter((tab) => tab.token === token)
       .toSorted((a, b) => b.focusedAt - a.focusedAt);
-    let problem = NOT_CONNECTED;
+    let problem: string | null = null;
     for (const tab of candidates) {
       try {
+        if (tab.isOutdated) throw new NotStartedError(PAGE_IS_OUTDATED);
         return await callTab(tab, tool, args);
       } catch (error) {
-        if (!(error instanceof AsleepError)) throw error;
-        problem = `${error.message} Ask the user to open the HaoStudy tab.`;
+        if (!(error instanceof NotStartedError)) throw error;
+        // The one that the user looked at last is the easiest to find.
+        problem ??= error.message;
       }
     }
-    throw new Error(problem);
+    throw new Error(problem ?? NOT_CONNECTED);
   }
 
   return { connect, call: callAnyTab };
@@ -152,9 +165,11 @@ function parse(text: string): TabMessage | null {
     typeof message === 'object' &&
     ((message.type === 'hello' &&
       typeof message.token === 'string' &&
-      isNumber(message.focusedAt)) ||
+      isNumber(message.focusedAt) &&
+      ['string', 'undefined'].includes(typeof message.version)) ||
       (message.type === 'focused' && isNumber(message.at)) ||
       (message.type === 'ready' && isNumber(message.id)) ||
+      (message.type === 'unable' && isNumber(message.id) && typeof message.reason === 'string') ||
       (message.type === 'done' && isNumber(message.id) && Array.isArray(message.content)) ||
       (message.type === 'failed' && isNumber(message.id) && typeof message.message === 'string'));
   return isValid ? (message as TabMessage) : null;

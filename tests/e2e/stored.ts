@@ -67,3 +67,26 @@ export async function addStoredBlocks(
   }));
   return JSON.parse(String(blocks));
 }
+
+/**
+ * Removes the text of a concept or question as if it had got lost. The database refuses that while something refers to
+ * it, so the reference goes as well. A page that is open does not know, and still expects the text. Returns its id.
+ */
+export async function loseText(
+  { db }: TestServer,
+  table: 'concepts' | 'questions',
+  id: string,
+): Promise<string> {
+  const column = table === 'concepts' ? 'document_id' : 'answer_document_id';
+  const row = `workspace_id = ${CURRENT} AND id = ?1`;
+  const { results } = await db
+    .prepare(`SELECT ${column} AS text FROM ${table} WHERE ${row}`)
+    .bind(id)
+    .all();
+  const textId = String(results[0]!.text);
+  await db.batch([
+    db.prepare(`UPDATE ${table} SET ${column} = NULL WHERE ${row}`).bind(id),
+    db.prepare(`DELETE FROM documents WHERE ${row}`).bind(textId),
+  ]);
+  return textId;
+}

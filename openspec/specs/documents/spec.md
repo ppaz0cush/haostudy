@@ -37,7 +37,7 @@ The app SHALL keep everything that is written into a document that is open in mo
 #### Scenario: The first words
 
 - **WHEN** the cursor is in an empty document and its first words are written elsewhere
-- **THEN** they appear, and typing goes on in the document without another click
+- **THEN** they appear, and typing goes on below them, in a line of its own, without another click
 - **AND** when they cannot be loaded, the app says so, and what is typed is stored together with them
 
 #### Scenario: The same block
@@ -51,12 +51,13 @@ The app SHALL keep everything that is written into a document that is open in mo
 - **THEN** only what was written here is taken back or repeated
 - **AND** what was written elsewhere stays, even in a block that was moved, indented or added here
 - **AND** what was removed or moved elsewhere does not return to its former place
-- **AND** a step stays as it is when undoing it would lose text, because the place of that text is gone
+- **AND** a step stays as it is when undoing it would lose text, even a single word of a line that was split elsewhere, because the place of that text is gone
 
 #### Scenario: Go on typing
 
 - **WHEN** something is written elsewhere while the cursor is in a paragraph, a nested list or a cell of a table
 - **THEN** the cursor stays between the same words, and typing goes on there
+- **AND** when its line was removed elsewhere, it moves to other text and never selects a drawing or an image, which typing or pasting would replace
 
 ### Requirement: Images
 
@@ -78,6 +79,11 @@ The app SHALL store pasted, dropped and uploaded images with the workspace, sepa
 - **THEN** every image that the website lets others read is stored
 - **AND** a message says how many are only linked, that they disappear when the website removes them, and how to keep them
 
+#### Scenario: Undo while an image is loading
+
+- **WHEN** the user takes back pasting an image from a website before it has arrived, and then brings it back
+- **THEN** the image itself is stored, as if nothing had been undone
+
 #### Scenario: Download
 
 - **WHEN** the user downloads a stored image or file in the editor
@@ -96,6 +102,17 @@ The app SHALL load a document only when it is shown and SHALL keep recently used
 
 - **WHEN** a document cannot be loaded
 - **THEN** the app says so and offers another attempt, and never shows an empty document instead
+
+#### Scenario: Text that got lost
+
+- **WHEN** something was written for a concept or question, and the server does not have it any more
+- **THEN** the app says that the text is missing, wherever it would be shown, instead of looking as if nothing had been written
+- **AND** it offers the version history, and an empty editor only when the user chooses to write a new text
+
+#### Scenario: The editor cannot be loaded
+
+- **WHEN** a document is opened and the editor itself cannot be fetched, for example without a connection
+- **THEN** the document can be read, and "Try again" brings the editor once the server can be reached
 
 ### Requirement: Reading without the editor
 
@@ -132,7 +149,7 @@ The app SHALL show a document that contains something this version does not know
 
 #### Scenario: Unknown content
 
-- **WHEN** a document contains a kind of block, of content within text, or of formatting that this version does not know, or code that also has other formatting or a link
+- **WHEN** a document contains a kind of block, of content within text, of formatting, or a property that this version does not know, or code that also has other formatting or a link
 - **THEN** it is shown for reading, with a notice that names what is unknown
 - **AND** the stored document stays exactly as it is
 
@@ -167,6 +184,17 @@ The app SHALL let the user draw boxes, arrows, lines and text, and place images,
 - **THEN** the canvas opens with everything as it was left
 - **AND** after closing it, the keyboard continues where it was, or at the picture when the text was loaded meanwhile
 
+#### Scenario: Wide drawing
+
+- **WHEN** a drawing, or the width that was chosen for it, is wider than the text around it
+- **THEN** the picture is as wide as the text, on the page and in the side panel
+- **AND** the chosen width is kept for a wider window
+
+#### Scenario: Going back
+
+- **WHEN** the user presses Back in the browser while the canvas is open
+- **THEN** the canvas closes as with "Done", and the page behind it is still the same
+
 #### Scenario: Themes
 
 - **WHEN** the theme is changed
@@ -200,7 +228,12 @@ The app SHALL copy a drawing as a whole, and SHALL make every copy independent.
 
 The app SHALL NOT request anything from other servers for drawing.
 
-#### Scenario: Offline
+#### Scenario: Only the own server can be reached
 
-- **WHEN** a drawing is opened without a network connection
+- **WHEN** a drawing is opened and nothing but the server of HaoStudy can be reached
 - **THEN** all tools and fonts are available
+
+#### Scenario: The canvas cannot be loaded
+
+- **WHEN** a drawing is opened without a connection, and the canvas was not used since the page was opened
+- **THEN** the app says so, and "Try again" opens the drawing once the server can be reached

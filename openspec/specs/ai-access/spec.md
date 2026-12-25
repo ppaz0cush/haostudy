@@ -44,6 +44,21 @@ The app SHALL let an assistant read all records, documents, drawings and files, 
 - **WHEN** an assistant searches for words that occur in a document only
 - **THEN** the concept or question it belongs to is found, with the passage
 
+#### Scenario: Same answer as the API
+
+- **WHEN** an assistant reads an item through an open tab or through the API for programs
+- **THEN** both describe its connections in the same way, include what is archived and mark it as archived, and say whether the Markdown of a text is complete
+
+#### Scenario: A question that cannot be answered
+
+- **WHEN** an assistant lists a collection by topic although it has no topics, or names a topic that does not exist
+- **THEN** it is told so, instead of receiving an empty list
+
+#### Scenario: Changed elsewhere
+
+- **WHEN** a program or another computer has changed something a moment ago, and an assistant asks for it through a tab in the background
+- **THEN** the answer contains the change
+
 #### Scenario: Nothing is disturbed
 
 - **WHEN** an assistant reads all documents while the user is writing in one
@@ -81,6 +96,11 @@ The app SHALL answer from any open tab and explain what to do when none can answ
 
 - **WHEN** no tab with the key is open or awake
 - **THEN** the assistant is told within seconds to ask the user to open HaoStudy
+
+#### Scenario: Not reloaded after an update
+
+- **WHEN** the page the user looked at last is from before an update, or is signed out
+- **THEN** it does not answer, another tab is asked, and if there is none, the assistant is told to ask the user to reload the page or to sign in
 
 #### Scenario: A tab closes in the middle of a call
 

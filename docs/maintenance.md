@@ -74,16 +74,16 @@ such files. `clean-files` is the only command that deletes something, and it is 
 
 Begin with `npm run tool -- health`. Change nothing before there is a copy.
 
-| What you see                         | What to do                                                                                                                                                          |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The app does not start               | Read the message, then [below](#it-refuses-to-start)                                                                                                                |
-| "The database is damaged"            | [Below](#the-database-is-damaged)                                                                                                                                   |
-| A text or a concept is gone          | The history and the trash in the app. Then `integrity`, because the app shows a text that was lost as an empty one, and a backup: `compare` shows what is different |
-| An image is missing                  | `integrity` names it. It may be in an older backup, in the folder `files`                                                                                           |
-| The password was forgotten           | Stop the app, `npm run tool -- password`. All browsers have to sign in again; keys stay valid                                                                       |
-| An update went wrong                 | [Below](#going-back-to-the-version-before-an-update)                                                                                                                |
-| The app is slow, or a limit is close | `stats`                                                                                                                                                             |
-| The page is empty or fails           | The console of the browser, then _Download my data_ on the page itself                                                                                              |
+| What you see                         | What to do                                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| The app does not start               | Read the message, then [below](#it-refuses-to-start)                                                    |
+| "The database is damaged"            | [Below](#the-database-is-damaged)                                                                       |
+| A text or a concept is gone          | The history and the trash in the app. Then `integrity`, and a backup: `compare` shows what is different |
+| An image is missing                  | `integrity` names it. It may be in an older backup, in the folder `files`                               |
+| The password was forgotten           | Stop the app, `npm run tool -- password`. All browsers have to sign in again; keys stay valid           |
+| An update went wrong                 | [Below](#going-back-to-the-version-before-an-update)                                                    |
+| The app is slow, or a limit is close | `stats`                                                                                                 |
+| The page is empty or fails           | The console of the browser, then _Download my data_ on the page itself                                  |
 
 ### It refuses to start
 

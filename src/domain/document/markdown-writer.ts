@@ -2,10 +2,12 @@ import type { DocBlock, DocInline, DocTable, DocText } from '../entities/documen
 import { DRAWING_BLOCK, drawingUrl } from './drawings';
 import { cellContent, inlineContent, inlineToText, isTable } from './plain-text';
 
-/** Portable export. Formatting that Markdown cannot express (colors, sizes) is dropped. */
-export function blocksToMarkdown(blocks: readonly DocBlock[]): string {
-  return `${writeBlocks(blocks, '').join('\n').trim()}\n`;
-}
+/**
+ * Portable export. Formatting that Markdown cannot express (colors, sizes) is dropped. It knows nesting only within
+ * lists: what is nested below any other block follows it.
+ */
+export const blocksToMarkdown = (blocks: readonly DocBlock[]): string =>
+  `${writeBlocks(blocks).join('\n').trim()}\n`;
 
 const LIST_TYPES = new Set([
   'bulletListItem',
@@ -13,49 +15,59 @@ const LIST_TYPES = new Set([
   'checkListItem',
   'toggleListItem',
 ]);
+const isListItem = (block: DocBlock | undefined) => LIST_TYPES.has(block?.type ?? '');
 
-function writeBlocks(blocks: readonly DocBlock[], indent: string): string[] {
+function writeBlocks(blocks: readonly DocBlock[]): string[] {
   const lines: string[] = [];
   let number = 0;
-  blocks.forEach((block, index) => {
-    number = block.type === 'numberedListItem' ? number + 1 : 0;
-    const isList = LIST_TYPES.has(block.type);
-    const previous = blocks[index - 1];
-    // Only between blocks. The empty lines in code belong to it.
-    const isApart = previous && !(isList && LIST_TYPES.has(previous.type));
-    if (isApart && lines.at(-1) !== '') lines.push('');
-    const written = writeBlock(block, number);
-    if (written.some(Boolean)) lines.push(...written.map((line) => (line ? indent + line : line)));
-    if (block.children.length > 0) {
-      const childIndent = indent + (block.type === 'numberedListItem' ? '   ' : '  ');
-      lines.push(...writeBlocks(block.children, isList ? childIndent : indent));
-    }
-  });
+  let previous: DocBlock | undefined;
+  for (const block of blocks) {
+    if (block.type !== 'numberedListItem') number = 0;
+    else number = number > 0 ? number + 1 : Number(block.props.start) || 1;
+    const written = writeWithChildren(block, number);
+    if (written.length === 0) continue;
+    if (previous && !(isListItem(previous) && isListItem(block))) lines.push('');
+    lines.push(...written);
+    previous = block;
+  }
   return lines;
 }
 
-function writeBlock(block: DocBlock, number: number): string[] {
+function writeWithChildren(block: DocBlock, number: number): string[] {
+  const lines = writeBlock(block);
+  const children = writeBlocks(block.children);
+  // Without an empty line, a paragraph would continue the text above it.
+  const isInnerList = isListItem(block) && isListItem(block.children[0]);
+  if (lines.length > 0 && children.length > 0 && !isInnerList) lines.push('');
+  lines.push(...children);
+  if (!isListItem(block)) return lines;
+  const marker = number > 0 ? `${number}. ` : '- ';
+  const indent = ' '.repeat(marker.length);
+  return lines.map((line, index) => (index === 0 ? marker : line && indent) + line);
+}
+
+/** Without the marker of a list. Nothing for a paragraph without text, which is only an empty line in the editor. */
+function writeBlock(block: DocBlock): string[] {
   const { type, props, content } = block;
   if (isTable(content)) return writeTable(content);
   const inline = writeInline(inlineContent(block));
+  const lines = inline.split('\n').map(escapeStart);
   switch (type) {
     case 'heading':
-      return [`${'#'.repeat(Number(props.level ?? 1))} ${inline}`];
+      return [`${'#'.repeat(Number(props.level ?? 1))} ${escapeEnd(inline.replace(/\n/g, ' '))}`];
     case 'bulletListItem':
-    case 'toggleListItem':
-      return [`- ${inline}`];
     case 'numberedListItem':
-      return [`${number}. ${inline}`];
+    case 'toggleListItem':
+      return lines;
     case 'checkListItem':
-      return [`- [${props.checked ? 'x' : ' '}] ${inline}`];
+      return [`[${props.checked ? 'x' : ' '}] ${lines[0]}`, ...lines.slice(1)];
     case 'quote':
-      return inline.split('\n').map((line) => `> ${line}`);
-    case 'codeBlock': {
-      const language = props.language === 'text' ? '' : (props.language ?? '');
-      const code = inlineToText(inlineContent(block));
-      const fence = '`'.repeat(Math.max(3, longestRun(code) + 1));
-      return [fence + String(language), ...code.split('\n'), fence];
-    }
+      return lines.map((line) => `> ${line}`);
+    case 'codeBlock':
+      return writeCode(
+        inlineToText(inlineContent(block)),
+        props.language === 'text' ? '' : String(props.language ?? ''),
+      );
     case 'image':
       return [`![${String(props.caption ?? props.name ?? '')}](${String(props.url ?? '')})`];
     case DRAWING_BLOCK:
@@ -67,13 +79,27 @@ function writeBlock(block: DocBlock, number: number): string[] {
     case 'file':
       return [`[${String(props.name || props.caption || type)}](${String(props.url ?? '')})`];
     default:
-      return inline.split('\n');
+      return inline ? lines : [];
   }
 }
 
-/** Code ends at as many backticks as it starts with, so there have to be more than in the code itself. */
-const longestRun = (code: string): number =>
-  Math.max(0, ...(code.match(/`+/g) ?? []).map((run) => run.length));
+/** More backticks than the code has in a row, because as many would end it. */
+const longerThanIn = (code: string, atLeast: number): string =>
+  '`'.repeat(Math.max(atLeast, ...(code.match(/`+/g) ?? []).map((run) => run.length + 1)));
+
+function writeCode(code: string, language: string): string[] {
+  const fence = longerThanIn(code, 3);
+  return [fence + language, ...code.split('\n'), fence];
+}
+
+/** Text such as "1. " or "# " at the start of a line would become a list or a heading. */
+const escapeStart = (line: string): string =>
+  line
+    .replace(/^(\s*)(#{1,6}(?=\s|$)|>|[-+](?=\s|$)|-{3,}\s*$)/, '$1\\$2')
+    .replace(/^(\s*\d+)([.)])(?=\s|$)/, '$1\\$2');
+
+/** A heading may be closed by as many signs as it was opened with. */
+const escapeEnd = (heading: string): string => heading.replace(/(^|\s)(#+)$/, '$1\\$2');
 
 function writeTable(table: DocTable): string[] {
   const rows = table.rows.map(
@@ -94,19 +120,25 @@ const writeInline = (content: readonly DocInline[]): string =>
 
 function writeText({ text, styles }: DocText): string {
   if (!text) return '';
-  if (styles.code) {
-    const mark = '`'.repeat(longestRun(text) + 1);
-    return mark + text + mark;
-  }
+  if (styles.code) return writeInlineCode(text);
   const core = text.trim();
   if (!core) return text;
   // Spaces stay outside of the marks: Markdown ignores marks that have a space inside.
   const start = text.indexOf(core);
   const before = text.slice(0, start);
   const after = text.slice(start + core.length);
-  let result = core.replace(/([\\`*_[\]])/g, '\\$1');
+  // One "~" often stands for "about", and is only a mark together with another one.
+  const marks = styles.strike ? /[\\`*_[\]~]/g : /[\\`*_[\]]|~(?=~)/g;
+  let result = core.replace(marks, '\\$&');
   if (styles.strike) result = `~~${result}~~`;
   if (styles.italic) result = `*${result}*`;
   if (styles.bold) result = `**${result}**`;
   return before + result + after;
+}
+
+function writeInlineCode(code: string): string {
+  const marks = longerThanIn(code, 1);
+  // One space at each end belongs to the marks. Backticks need it, and spaces of the code would be taken for it.
+  const space = /^`|`$|^ .*[^ ].* $/.test(code) ? ' ' : '';
+  return marks + space + code + space + marks;
 }

@@ -91,6 +91,12 @@ The app SHALL notice that the server has a newer version than the open page.
 - **WHEN** a page from before an update wants to save
 - **THEN** the server refuses it, the app asks to reload, and what was written is still there afterwards
 
+#### Scenario: An old page needs another part of the app
+
+- **WHEN** a page from before an update needs a part of the app that is not on the server any more
+- **THEN** the app asks to reload
+- **AND** it does not ask when only the connection is missing, because a reload would then take away the page
+
 ### Requirement: Private by default
 
 The server SHALL refuse every request for data or files without a session or a key.

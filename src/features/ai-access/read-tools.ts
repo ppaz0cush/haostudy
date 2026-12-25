@@ -7,7 +7,6 @@ import {
   selectConceptsByTopic,
   selectNodesByBoard,
   selectNodesByConcept,
-  selectQuestionsByConcept,
   selectQuestionsByTopic,
   selectRelationshipTypes,
   selectReviewsByQuestion,
@@ -20,10 +19,13 @@ import {
   confidenceLabel,
   connectionPhrase,
   exploreFrom,
+  fitsMarkdown,
   readinessOf,
+  type Archivable,
   type CollectionName,
   type Concept,
   type Direction,
+  type DocBlock,
   type Id,
   type Question,
   type Relationship,
@@ -44,7 +46,24 @@ const topicsOf = (ids: readonly Id[]) =>
     const topic = state().topics.get(id);
     return topic ? [{ id, name: topic.name }] : [];
   });
-const conceptRef = (id: Id) => ({ id, title: state().concepts.get(id)?.title });
+
+/** The app leaves out what is archived. An assistant has to know that it is there, and that it is put away. */
+const markArchived = (record: Archivable | undefined) =>
+  record?.archivedAt ? { archived: true } : {};
+
+const conceptRef = (id: Id) => {
+  const concept = state().concepts.get(id);
+  return { id, title: concept?.title, ...markArchived(concept) };
+};
+const conceptsWith = (isMeant: (concept: Concept) => boolean) =>
+  [...state().concepts.values()]
+    .filter(isMeant)
+    .map(({ id, status }) => ({ ...conceptRef(id), status }));
+const questionsWith = (isMeant: (question: Question) => boolean) =>
+  [...state().questions.values()].filter(isMeant).map((question) => {
+    const { id, title, status, confidence } = question;
+    return { id, title, status, confidence, ...markArchived(question) };
+  });
 
 export function getOverview(): ToolContent[] {
   const entities = state();
@@ -68,10 +87,15 @@ export function getOverview(): ToolContent[] {
         board: 'Concepts arranged by hand. Each boardNode places one concept.',
         topic:
           'A label for concepts, questions and boards. Its fundamentals are an ordered list for revision.',
-        archived: 'Hidden from tables and search in the app, but not deleted.',
+        archived:
+          'Put away: hidden in the tables and the search of the app, but complete and still connected. Whatever refers to it says archived: true. Graphs and the numbers of the topics leave it out.',
         dates: 'UTC. updatedAt can be set by hand by the user.',
       },
-      counts: Object.fromEntries(COLLECTION_NAMES.map((name) => [name, entities[name].size])),
+      counts: {
+        ...Object.fromEntries(COLLECTION_NAMES.map((name) => [name, entities[name].size])),
+        archivedConcepts: countArchived(entities.concepts),
+        archivedQuestions: countArchived(entities.questions),
+      },
       topics: selectTopics(entities).map(({ id, name, description }) => ({
         id,
         name,
@@ -86,6 +110,23 @@ export function getOverview(): ToolContent[] {
   ];
 }
 
+const countArchived = (records: ReadonlyMap<Id, Archivable>): number =>
+  [...records.values()].filter(({ archivedAt }) => archivedAt !== null).length;
+
+const WITH_TOPICS: readonly ReadableCollection[] = ['concepts', 'questions', 'boards'];
+
+/** Finding nothing would tell the assistant that the topic is empty. */
+function requireTopic(collection: ReadableCollection, topicId: Id): void {
+  if (!WITH_TOPICS.includes(collection)) {
+    throw new Error(
+      `Only these collections belong to topics: ${WITH_TOPICS.join(', ')}. List "${collection}" without topic_id.`,
+    );
+  }
+  if (!state().topics.has(topicId)) {
+    throw new Error(`There is no topic with the id "${topicId}". get_overview lists all of them.`);
+  }
+}
+
 export async function listRecords(args: {
   collection: ReadableCollection;
   topic_id?: Id;
@@ -93,6 +134,7 @@ export async function listRecords(args: {
   limit?: number;
 }): Promise<ToolContent[]> {
   const { collection, topic_id: topicId, offset = 0, limit = 50 } = args;
+  if (topicId) requireTopic(collection, topicId);
   const all = await allRecords(collection);
   const records = topicId
     ? all.filter((record) => (record as Partial<Concept>).topicIds?.includes(topicId))
@@ -146,7 +188,8 @@ export async function getRecord({ id, raw }: { id: Id; raw?: boolean }): Promise
   if (document) {
     if (raw) return [json({ collection: 'documents', ...document })];
     const { blocks, plainText: _, ...details } = document;
-    return [json({ collection: 'documents', ...details }), text(blocksToMarkdown(blocks))];
+    const { about, content } = asMarkdown(blocks);
+    return [json({ collection: 'documents', ...details, text: about }), ...content];
   }
   const drawing = await readContent('drawings', id);
   if (drawing) return [json({ collection: 'drawings', ...drawing })];
@@ -157,9 +200,15 @@ export async function getRecord({ id, raw }: { id: Id; raw?: boolean }): Promise
 
 const text = (value: string): ToolContent => ({ type: 'text', text: value });
 
-async function documentOf(id: Id | null): Promise<ToolContent[]> {
+/** `isComplete` as in the API of the server: whether Markdown can express everything in this text. */
+const asMarkdown = (blocks: readonly DocBlock[]) => ({
+  about: { follows: 'as Markdown', isComplete: fitsMarkdown(blocks) },
+  content: [text(blocksToMarkdown(blocks))],
+});
+
+async function documentOf(id: Id | null) {
   const document = id ? await readContent('documents', id) : undefined;
-  return document ? [text(blocksToMarkdown(document.blocks))] : [];
+  return document ? asMarkdown(document.blocks) : { about: null, content: [] };
 }
 
 async function describeConcept(concept: Concept): Promise<ToolContent[]> {
@@ -171,27 +220,17 @@ async function describeConcept(concept: Concept): Promise<ToolContent[]> {
       collection: 'concepts',
       ...properties,
       topics: topicsOf(topicIds),
-      connections: (selectAdjacency(entities).get(concept.id) ?? []).map(
-        ({ relationship, otherId }) => ({
-          id: relationship.id,
-          kind: connectionPhrase(
-            relationship,
-            entities.relationshipTypes.get(relationship.typeId),
-            relationship.sourceId === concept.id,
-          ),
-          concept: conceptRef(otherId),
-        }),
+      connections: (selectAdjacency(entities).get(concept.id) ?? []).map(({ relationship }) =>
+        describeConnection(relationship),
       ),
-      questions: (selectQuestionsByConcept(entities).get(concept.id) ?? []).map(
-        ({ id, title, status, confidence }) => ({ id, title, status, confidence }),
-      ),
+      questions: questionsWith(({ conceptIds }) => conceptIds.includes(concept.id)),
       boards: (selectNodesByConcept(entities).get(concept.id) ?? []).map(({ boardId }) => ({
         id: boardId,
         name: entities.boards.get(boardId)?.name,
       })),
-      document: document.length > 0 ? 'follows as Markdown' : null,
+      document: document.about,
     }),
-    ...document,
+    ...document.content,
   ];
 }
 
@@ -209,9 +248,9 @@ async function describeQuestion(question: Question): Promise<ToolContent[]> {
       reviews: (selectReviewsByQuestion(state()).get(question.id) ?? []).map(
         ({ reviewedAt, confidence }) => ({ reviewedAt, confidence }),
       ),
-      answer: answer.length > 0 ? 'follows as Markdown' : null,
+      answer: answer.about,
     }),
-    ...answer,
+    ...answer.content,
   ];
 }
 
@@ -235,9 +274,9 @@ function describeBoard(id: Id): ToolContent[] {
         shape,
         color,
       })),
-      connections: connectionsBetween(new Set(nodes.map(({ conceptId }) => conceptId))).filter(
-        (connection) => !hidden.has(connection.id),
-      ),
+      connections: connectionsBetween(new Set(nodes.map(({ conceptId }) => conceptId)))
+        .filter((relationship) => !hidden.has(relationship.id))
+        .map(describeConnection),
       hiddenConnectionIds: hiddenRelationshipIds,
     }),
   ];
@@ -251,21 +290,8 @@ function describeTopic(id: Id): ToolContent[] {
       collection: 'topics',
       ...properties,
       fundamentals: fundamentalConceptIds.map(conceptRef),
-      concepts: (selectConceptsByTopic(entities).get(id) ?? []).map(
-        ({ id: conceptId, title, status }) => ({
-          id: conceptId,
-          title,
-          status,
-        }),
-      ),
-      questions: (selectQuestionsByTopic(entities).get(id) ?? []).map(
-        ({ id: questionId, title, status, confidence }) => ({
-          id: questionId,
-          title,
-          status,
-          confidence,
-        }),
-      ),
+      concepts: conceptsWith(({ topicIds }) => topicIds.includes(id)),
+      questions: questionsWith(({ topicIds }) => topicIds.includes(id)),
       boards: [...entities.boards.values()]
         .filter(({ topicIds }) => topicIds.includes(id))
         .map(({ id: boardId, name }) => ({ id: boardId, name })),
@@ -273,18 +299,22 @@ function describeTopic(id: Id): ToolContent[] {
   ];
 }
 
-const describeConnection = (relationship: Relationship) => ({
-  id: relationship.id,
-  from: relationship.sourceId,
-  kind: connectionPhrase(relationship, state().relationshipTypes.get(relationship.typeId), true),
-  to: relationship.targetId,
-  directed: relationship.directed,
-});
+const phraseOf = (relationship: Relationship) =>
+  connectionPhrase(relationship, state().relationshipTypes.get(relationship.typeId), true);
+
+/** In the same form as in the API of the server, see `toConnection` there. */
+function describeConnection(relationship: Relationship) {
+  const { id, sourceId, targetId, typeId, directed, label } = relationship;
+  const source = conceptRef(sourceId);
+  const target = conceptRef(targetId);
+  const reads = `${source.title} ${phraseOf(relationship)} ${target.title}`;
+  return { id, reads, source, target, kindId: typeId, directed, label };
+}
 
 const connectionsBetween = (ids: ReadonlySet<Id>) =>
-  [...state().relationships.values()]
-    .filter(({ sourceId, targetId }) => ids.has(sourceId) && ids.has(targetId))
-    .map(describeConnection);
+  [...state().relationships.values()].filter(
+    ({ sourceId, targetId }) => ids.has(sourceId) && ids.has(targetId),
+  );
 
 export function getGraph(args: {
   id: Id;
@@ -312,7 +342,15 @@ export function getGraph(args: {
       center: { id, title: (question ?? concepts.get(id))?.title },
       about: question?.conceptIds,
       concepts: shown.map(([conceptId, steps]) => ({ ...conceptRef(conceptId), steps })),
-      connections: connectionsBetween(new Set(distances.keys())),
+      // Without the titles, which are in the list of concepts already.
+      connections: connectionsBetween(new Set(distances.keys())).map((relationship) => ({
+        id: relationship.id,
+        sourceId: relationship.sourceId,
+        says: phraseOf(relationship),
+        targetId: relationship.targetId,
+        kindId: relationship.typeId,
+        directed: relationship.directed,
+      })),
       leftOut: total - distances.size,
     }),
   ];

@@ -122,4 +122,67 @@ test.describe('while the user is working', () => {
     await expect(editor).toContainText('Written with the old version.');
     await waitUntilSaved(page);
   });
+
+  test.describe('and a part of the app cannot be fetched', () => {
+    // The browser reports every file that it does not get.
+    test.use({ allowErrors: /Failed to (load resource|fetch)|unload is not allowed/ });
+    const updated = (page: Page) => page.getByRole('dialog', { name: 'HaoStudy was updated' });
+    const canvas = (page: Page) => page.getByRole('dialog', { name: 'Drawing', exact: true });
+
+    async function insertDrawing(page: Page): Promise<void> {
+      await page.goto('/concepts/cpt_redis-functions');
+      await page.locator('.bn-editor').click();
+      await page.keyboard.type('/whiteboard');
+      await expect(page.getByRole('option', { name: /Drawing/ })).toBeVisible();
+      await page.keyboard.press('Enter');
+    }
+
+    test('because of an update, it asks to be loaded again', async ({ page }) => {
+      await page.route('**/assets/excalidraw-*.js', (route) => route.fulfill({ status: 404 }));
+      await insertDrawing(page);
+      // Only now, because the page itself comes from the same address.
+      const failure = canvas(page).getByText('The drawing could not be opened');
+      await expect(failure).toBeVisible();
+      await expect(updated(page)).toHaveCount(0);
+      await page.route('/', (route) =>
+        route.fulfill({ body: '<script type="module" src="/assets/index-new.js"></script>' }),
+      );
+      await canvas(page).getByRole('button', { name: 'Try again' }).click();
+      await expect(updated(page).getByRole('button', { name: 'Reload' })).toBeVisible();
+      await page.unrouteAll();
+      await updated(page).getByRole('button', { name: 'Reload' }).click();
+      await page.getByRole('button', { name: /^Open/ }).click();
+      await expect(canvas(page).locator('canvas.interactive')).toBeVisible();
+    });
+
+    test('without a connection, it can be fetched later', async ({ page, context }) => {
+      await page.route('**/assets/SafeEditor-*.js', (route) => route.abort());
+      await page.goto('/concepts/cpt_redis');
+      await expect(page.getByText('The editor could not be loaded')).toBeVisible();
+      // What was written can be read meanwhile.
+      await expect(page.locator('.doc')).toContainText('Redis');
+      await expect(page.locator('.bn-editor')).toHaveCount(0);
+      await page.unrouteAll();
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await expect(page.locator('.bn-editor')).toContainText('Redis');
+
+      // The search was fetched in advance, and the canvas was not.
+      await page.waitForLoadState('networkidle');
+      await context.setOffline(true);
+      await page.keyboard.press('Control+k');
+      await expect(page.getByRole('dialog', { name: 'Search' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await page.locator('.bn-editor').click();
+      await page.keyboard.press('Control+End');
+      await page.keyboard.press('Enter');
+      await page.keyboard.type('/whiteboard');
+      await expect(page.getByRole('option', { name: /Drawing/ })).toBeVisible();
+      await page.keyboard.press('Enter');
+      await expect(canvas(page).getByText('The drawing could not be opened')).toBeVisible();
+      await expect(updated(page)).toHaveCount(0);
+      await context.setOffline(false);
+      await canvas(page).getByRole('button', { name: 'Try again' }).click();
+      await expect(canvas(page).locator('canvas.interactive')).toBeVisible();
+    });
+  });
 });

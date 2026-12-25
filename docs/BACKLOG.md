@@ -25,14 +25,14 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **Documents and drawings**
 
-- After an update, "Try again" cannot load the editor or a drawing until the page is reloaded (`features/drawings/DrawingHost.tsx`).
-- The Back button of the browser changes the page underneath an open drawing (`drawing-session.ts`).
-- Properties of a block that the editor does not know are lost with the first edit ([decision](decisions/0003-rich-text.md)).
-- An image that is pasted, undone before its download has finished, and redone stays a link without a message.
-- When the first words of a document arrive from another tab while the cursor waits in the empty editor, typing continues that
-  paragraph (`features/documents/outside-changes.ts`).
-- Undoing a new block keeps it, with the user's own words, when another tab has written into it (`features/documents/put-back.ts`).
-- Undo can leave words there twice after two editors have joined, split or moved the same lines (`features/documents/outside-text.ts`).
+- When the page is closed or reloaded before a pasted image has been downloaded from its website, the image stays a link, without a
+  message (`features/documents/pasted-images.ts`).
+- Undoing a new block keeps it, with the user's own words, when another tab has written into it (`features/documents/put-back.ts`). Left on
+  purpose: undo would have to guess which words in it are whose, and a wrong guess loses text. What is too much can be deleted by hand.
+- Undo can leave words there twice, or bring back words that were deleted elsewhere, after two editors have joined, split or moved the
+  same lines (`features/documents/outside-text.ts`). Left on purpose: it happens in about 2 of 1000 random rounds of
+  `two-editors.test.tsx`, and none of 9000 rounds lost text. The history of ProseMirror silently skips the half of a step whose place is
+  gone. Only a history of our own could undo a step completely or not at all.
 
 **Boards and exploration**
 
@@ -53,13 +53,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
   saved in another tab or on another computer. Nothing is lost except for the steps to undo. The server counts the deletion of what it never had
   as a change, but does not note it, so it cannot tell what is new since (`logChanges` in `server/workspaces/save.ts`, `delta.ts`). Either the
   queue drops such a change (`data/persistence/queue.ts`), or the server notes it.
-
-**AI access**
-
-- `list_records` with a topic returns nothing for most collections instead of an error (`read-tools.ts`).
-- `get_record` leaves out labels of connections and archived questions without saying so (`read-tools.ts`).
-- The Markdown for assistants changes code blocks and nesting (`domain/document/markdown-writer.ts`).
-- A tab that was not reloaded after an update answers with old code (`connection.ts`).
 
 ## Technical debt
 

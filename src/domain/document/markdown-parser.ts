@@ -21,60 +21,70 @@ export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
   });
 
   const root: DocBlock[] = [];
-  /** Open list items by indentation, so deeper items become children of shallower ones. */
-  let openItems: { indent: number; block: DocBlock }[] = [];
-  let paragraph: string[] = [];
+  /** Points of lists that can still get something nested, which is whatever is indented more. */
+  const openItems: { indent: number; block: DocBlock }[] = [];
+  /** Whether an indented line still belongs to the text of the last point. */
+  let isInItem = false;
+  let paragraph: { indent: number; lines: string[] } | null = null;
 
+  /** Where a block with this indentation belongs. Closes the points that it does not belong to. */
+  const siblingsAt = (indent: number): DocBlock[] => {
+    while (openItems.length > 0 && openItems.at(-1)!.indent >= indent) openItems.pop();
+    return openItems.at(-1)?.block.children ?? root;
+  };
   const flushParagraph = () => {
-    if (paragraph.length === 0) return;
-    root.push(block('paragraph', parseInline(paragraph.join(' '))));
-    paragraph = [];
+    if (!paragraph) return;
+    const { indent, lines: text } = paragraph;
+    paragraph = null;
+    siblingsAt(indent).push(block('paragraph', parseInline(text.join(' '))));
   };
-  const add = (item: DocBlock) => {
+  const add = (item: DocBlock, indent: number) => {
     flushParagraph();
-    openItems = [];
-    root.push(item);
+    isInItem = false;
+    siblingsAt(indent).push(item);
   };
+
+  /** "The answer is\n5." has no list. Within a point, a bullet or the number 1 begins one. */
+  const continuesText = (marker: string, indent: number): boolean =>
+    paragraph
+      ? indent >= paragraph.indent
+      : isInItem && indent > openItems.at(-1)!.indent && Number.parseInt(marker, 10) > 1;
 
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index] ?? '';
     const trimmed = line.trim();
+    const [space = ''] = /^\s*/.exec(line) ?? [];
+    const indent = space.replace(/\t/g, '    ').length;
 
-    const fence = /^(\s*)(```+|~~~+)\s*([\w+#.-]*)/.exec(line);
+    const fence = FENCE.exec(trimmed);
     if (fence) {
-      const [, indent = '', marker = '```', language = ''] = fence;
+      const [, marker = '', language = ''] = fence;
+      const isEnd = (raw: string) =>
+        raw.startsWith(marker) && raw.replaceAll(marker[0]!, '') === '';
       const code: string[] = [];
-      while (++index < lines.length && !(lines[index] ?? '').trim().startsWith(marker)) {
+      while (++index < lines.length && !isEnd((lines[index] ?? '').trim())) {
         const raw = lines[index] ?? '';
-        code.push(raw.startsWith(indent) ? raw.slice(indent.length) : raw.trimStart());
+        code.push(raw.startsWith(space) ? raw.slice(space.length) : raw.trimStart());
       }
-      const codeBlock = block('codeBlock', [text(code.join('\n'))], {
-        language: language || 'text',
-      });
-      const parent = openItems.at(-1);
-      if (parent && indent.length > parent.indent) parent.block.children.push(codeBlock);
-      else add(codeBlock);
+      add(block('codeBlock', [text(code.join('\n'))], { language: language || 'text' }), indent);
       continue;
     }
 
     if (trimmed === '') {
       flushParagraph();
-      if (!/^\s+\S/.test(lines[index + 1] ?? '') && !LIST_ITEM.test(lines[index + 1] ?? '')) {
-        openItems = [];
-      }
+      isInItem = false;
       continue;
     }
 
-    const heading = /^(#{1,6})\s+(.+?)\s*#*$/.exec(trimmed);
-    if (heading && !/^\s/.test(line)) {
-      add(
-        block('heading', parseInline(heading[2] ?? ''), { level: Math.min(heading[1]!.length, 3) }),
-      );
+    const heading = /^(#{1,6})(?:\s+(.*?))?(?:\s+#+)?$/.exec(trimmed);
+    if (heading && (indent === 0 || openItems.some((item) => item.indent < indent))) {
+      const level = Math.min(heading[1]!.length, 3);
+      add(block('heading', parseInline(heading[2] ?? ''), { level }), indent);
       continue;
     }
 
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-      add(block('divider'));
+      add(block('divider'), indent);
       continue;
     }
 
@@ -86,6 +96,7 @@ export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
         drawingId
           ? block(DRAWING_BLOCK, undefined, { drawingId, caption })
           : block('image', undefined, { url, caption }),
+        indent,
       );
       continue;
     }
@@ -94,7 +105,7 @@ export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
       const rows: string[] = [trimmed];
       index++;
       while ((lines[index + 1] ?? '').trim().startsWith('|')) rows.push(lines[++index]!.trim());
-      add(block('table', parseTable(rows)));
+      add(block('table', parseTable(rows)), indent);
       continue;
     }
 
@@ -103,40 +114,53 @@ export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
       while ((lines[index + 1] ?? '').trim().startsWith('>')) {
         quote.push(lines[++index]!.trim().replace(/^>\s?/, ''));
       }
-      add(block('quote', parseInline(quote.join(' ').trim())));
+      add(block('quote', parseInline(quote.join(' ').trim())), indent);
       continue;
     }
 
-    const item = LIST_ITEM.exec(line);
-    if (item) {
+    const item = LIST_ITEM.exec(trimmed);
+    if (item && !(isMarkerOnly(item) && continuesText(item[1]!, indent))) {
       flushParagraph();
-      const [, indentText = '', marker = '-', checkbox, body = ''] = item;
-      const indent = indentText.replace(/\t/g, '    ').length;
+      const [, marker = '-', checkbox, body = ''] = item;
+      const siblings = siblingsAt(indent);
       const listBlock = checkbox
         ? block('checkListItem', parseInline(body), { checked: checkbox.toLowerCase() === '[x]' })
-        : block(/\d/.test(marker) ? 'numberedListItem' : 'bulletListItem', parseInline(body));
-      while (openItems.length > 0 && openItems.at(-1)!.indent >= indent) openItems.pop();
-      const parent = openItems.at(-1);
-      if (parent) parent.block.children.push(listBlock);
-      else root.push(listBlock);
+        : /\d/.test(marker)
+          ? block('numberedListItem', parseInline(body), startOf(marker, siblings))
+          : block('bulletListItem', parseInline(body));
+      siblings.push(listBlock);
       openItems.push({ indent, block: listBlock });
+      isInItem = true;
       continue;
     }
 
     const openItem = openItems.at(-1);
-    if (openItem && /^\s/.test(line) && Array.isArray(openItem.block.content)) {
+    if (isInItem && indent > 0 && Array.isArray(openItem?.block.content)) {
       openItem.block.content.push(...parseInline(` ${trimmed}`));
       continue;
     }
 
-    openItems = [];
-    paragraph.push(trimmed);
+    isInItem = false;
+    if (!paragraph) siblingsAt(indent);
+    paragraph ??= { indent, lines: [] };
+    paragraph.lines.push(trimmed);
   }
   flushParagraph();
   return root;
 }
 
-const LIST_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(?:(\[[ xX]\])\s+)?(.*)$/;
+/** Backticks after the first ones mean code within a line. */
+const FENCE = /^(`{3,}(?!.*`)|~{3,})\s*([\w+#.-]*)/;
+const LIST_ITEM = /^([-*+]|\d+[.)])(?:\s+(?:(\[[ xX]\])(?:\s+|$))?(.*))?$/;
+
+const isMarkerOnly = ([, , checkbox, body]: RegExpExecArray): boolean => !checkbox && !body;
+
+/** Only the first number of a list counts, as in the editor. */
+function startOf(marker: string, siblings: readonly DocBlock[]): DocBlock['props'] {
+  const start = Number.parseInt(marker, 10);
+  return start > 1 && siblings.at(-1)?.type !== 'numberedListItem' ? { start } : {};
+}
+
 const TABLE_DIVIDER = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/;
 
 const text = (value: string, styles: DocText['styles'] = {}): DocText => ({
@@ -162,23 +186,43 @@ function parseTable(rows: string[]): DocTable {
   };
 }
 
-const INLINE =
-  /(`+)(.+?)\1|\[([^\]]+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|(?<![\w*])\*([^\s*](?:[^*]*[^\s*])?)\*(?![\w*])|(?<!\w)_([^\s_](?:[^_]*[^\s_])?)_(?!\w)/;
+/** A character with its backslash is one, so that "\*" never ends what a "*" has begun. */
+const INLINE = new RegExp(
+  [
+    /\\([\\`*_{}[\]()#+\-.!|>~])/,
+    /(?<!`)(`+)(?!`)(.+?)(?<!`)\2(?!`)/,
+    /\[((?:\\.|[^\]\\])+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/,
+    /\*\*\*((?:\\.|[^\\])+?)\*\*\*/,
+    /\*\*((?:\\.|[^\\])+?)\*\*/,
+    /__((?:\\.|[^\\])+?)__/,
+    /~~((?:\\.|[^\\])+?)~~/,
+    /(?<![\w*])\*((?:\\.|[^\s*\\])(?:(?:\\.|[^*\\])*(?:\\.|[^\s*\\]))?)\*(?![\w*])/,
+    /(?<!\w)_((?:\\.|[^\s_\\])(?:(?:\\.|[^_\\])*(?:\\.|[^\s_\\]))?)_(?!\w)/,
+  ]
+    .map(({ source }) => source)
+    .join('|'),
+);
 
 /** Code gets no other formatting and is not part of links, because the editor cannot open that. */
 function parseInline(source: string, styles: DocText['styles'] = {}): DocInline[] {
   const result: DocInline[] = [];
   let rest = source;
+  let plain = '';
+  const flushPlain = () => {
+    if (plain) result.push(text(plain, styles));
+    plain = '';
+  };
   while (rest) {
     const match = INLINE.exec(rest);
-    if (!match) {
-      result.push(text(unescape(rest), styles));
-      break;
-    }
-    if (match.index > 0) result.push(text(unescape(rest.slice(0, match.index)), styles));
-    const [whole, , code, label, href, bold, boldAlt, strike, italic, italicAlt] = match;
+    if (!match) break;
+    const [whole, escaped, , code, label, href, both, bold, boldAlt, strike, italic, italicAlt] =
+      match;
+    plain += rest.slice(0, match.index) + (escaped ?? '');
+    rest = rest.slice(match.index + whole.length);
+    if (escaped !== undefined) continue;
+    flushPlain();
     if (code !== undefined) {
-      result.push(text(code, { code: true }));
+      result.push(text(withoutPadding(code), { code: true }));
     } else if (label !== undefined && href !== undefined) {
       const content = parseInline(label, styles).filter((item) => item.type === 'text');
       result.push({
@@ -186,6 +230,8 @@ function parseInline(source: string, styles: DocText['styles'] = {}): DocInline[
         href,
         content: content.map((item) => (item.styles.code ? text(item.text, styles) : item)),
       });
+    } else if (both !== undefined) {
+      result.push(...parseInline(both, { ...styles, bold: true, italic: true }));
     } else if ((bold ?? boldAlt) !== undefined) {
       result.push(...parseInline((bold ?? boldAlt)!, { ...styles, bold: true }));
     } else if (strike !== undefined) {
@@ -193,9 +239,10 @@ function parseInline(source: string, styles: DocText['styles'] = {}): DocInline[
     } else {
       result.push(...parseInline((italic ?? italicAlt)!, { ...styles, italic: true }));
     }
-    rest = rest.slice(match.index + whole.length);
   }
+  plain += rest;
+  flushPlain();
   return result;
 }
 
-const unescape = (value: string): string => value.replace(/\\([\\`*_{}[\]()#+\-.!|>~])/g, '$1');
+const withoutPadding = (code: string): string => /^ (.*[^ ].*) $/.exec(code)?.[1] ?? code;

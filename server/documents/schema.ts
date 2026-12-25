@@ -82,7 +82,7 @@ export const partSchema = named(
     }),
     markdown: z.string().meta({
       description:
-        'Of this block alone, without what is nested below. A point of a numbered list always begins with 1',
+        'Of this block alone, without what is nested below. A point of a numbered list begins with 1, or with the number that its list starts with',
     }),
     isComplete,
   }),

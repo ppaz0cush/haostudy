@@ -41,21 +41,35 @@ export async function startApp(): Promise<StartState> {
   }
   watchForChanges();
   startSettings();
-  // Parts of the app are loaded when they are needed. After an update, the old ones are gone from the server.
-  window.addEventListener('vite:preloadError', () =>
-    useAccess.setState({ problem: 'outdated', isAsking: true }),
-  );
+  window.addEventListener('vite:preloadError', () => void askToReload().catch(console.warn));
   return { step: 'ready' };
 }
 
-/** Loads the remaining code while the browser is idle, so that later navigation is instant. */
+/**
+ * Parts of the app are loaded when they are needed. After an update, the old ones are gone from the server. Without a
+ * connection they are missing as well, but then a reload would only take away the page.
+ */
+async function askToReload(): Promise<void> {
+  const page = await fetch('/', { cache: 'no-store' });
+  const start = document.querySelector('script[type="module"][src]')?.getAttribute('src');
+  if (!page.ok || !start || (await page.text()).includes(start)) return;
+  useAccess.setState({ problem: 'outdated', isAsking: true });
+}
+
+/**
+ * Loads the remaining code while the browser is idle, so that later navigation is instant, also without a connection.
+ * What fails now is tried again when it is needed.
+ */
 export function preloadFeatures(): void {
-  const load = () => {
-    void import('@/features/questions/pages');
-    void import('@/features/boards/pages');
-    void import('@/features/revision/pages');
-    void import('@/features/documents').then(({ preloadEditor }) => preloadEditor());
-  };
+  const load = () =>
+    void Promise.allSettled([
+      import('@/features/questions/pages'),
+      import('@/features/boards/pages'),
+      import('@/features/revision/pages'),
+      import('@/features/documents').then(({ loadEditor }) => loadEditor()),
+      import('./command-palette/CommandPalette'),
+      import('./shell/ShortcutsDialog'),
+    ]);
   if ('requestIdleCallback' in window) window.requestIdleCallback(load, { timeout: 4000 });
   else setTimeout(load, 1500);
 }
