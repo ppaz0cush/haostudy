@@ -33,14 +33,12 @@ jobs:
       - run: npm ci --ignore-scripts
       # Also applies later migrations to a database with data (tests/build/migrations.test.ts).
       - run: npm run check
-      # Too slow for every commit: backup, restore and updates with real databases.
+      # Too slow for every commit: backup, restore and updates with real databases, also with an empty one.
       - run: npx vitest run --project tools
       - name: Build for production
         run: npm run build
       - name: Try the upload to Cloudflare, without uploading
         run: npx wrangler deploy --dry-run --config dist/haostudy/wrangler.json
-      - name: Apply all migrations to an empty database
-        run: npx wrangler d1 migrations apply haostudy --local
       - name: Look for known vulnerabilities in what reaches the user
         run: npm audit --omit=dev --audit-level=high
       # Not worth stopping a release for: these programs never reach the user.
@@ -48,10 +46,15 @@ jobs:
         run: npm audit --audit-level=high || echo "::warning::A tool for development has a known vulnerability."
 
   scenarios:
-    name: Scenarios in the browser
+    name: Scenarios in the browser, part ${{ matrix.part }} of 2
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # They need the longest by far, so two computers share them.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     permissions:
       contents: read
     steps:
@@ -64,7 +67,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.part }}/2
         env:
           E2E_WORKERS: 2
       # Shows the demo content and nothing of the user.
@@ -72,6 +75,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: scenarios
+          name: scenarios-${{ matrix.part }}
           path: playwright-report/
           retention-days: 3
