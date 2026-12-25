@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { UI } from '@/shared/config/ui-config';
 import {
   ServerFailureError,
   UnsuitableBatchError,
@@ -68,7 +69,7 @@ describe('persistence queue', () => {
       await vi.advanceTimersByTimeAsync(500);
     }
     expect(saved).toEqual([]);
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
     expect(saved).toEqual([['c']]);
     expect(queue.useStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0 });
   });
@@ -95,7 +96,7 @@ describe('persistence queue', () => {
     const { queue, saved, control, journaled } = setup();
     control.error = new Error('offline');
     queue.enqueue([change('1', 'old'), change('2', 'other')]);
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
     expect(queue.useStatus.getState()).toMatchObject({
       phase: 'error',
       unsaved: 2,
@@ -145,7 +146,7 @@ describe('persistence queue', () => {
     await flushing;
     expect(saved).toEqual([['first']]);
     expect(queue.useStatus.getState().unsaved).toBe(1);
-    await vi.advanceTimersByTimeAsync(1100);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
     expect(saved).toEqual([['first'], ['second']]);
   });
 
@@ -194,7 +195,7 @@ describe('persistence queue', () => {
     expect(await queue.flush()).toBe(false);
     expect(saved).toEqual([]);
     queue.resume();
-    await vi.advanceTimersByTimeAsync(1100);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
     expect(saved).toEqual([['meanwhile']]);
   });
 
@@ -234,7 +235,7 @@ describe('a change that the server cannot store', () => {
     queue.enqueue([change('1', 'bad')]);
     await queue.flush();
     queue.enqueue([change('2', 'good')]);
-    await vi.advanceTimersByTimeAsync(1100);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
     expect(saved).toEqual([['good']]);
     expect(queue.useStatus.getState()).toMatchObject({ phase: 'error', refused: 1 });
     control.poison.clear();
@@ -264,7 +265,7 @@ describe('a change that the server cannot store', () => {
     expect(saved).toEqual([['good']]);
     control.poison.clear();
     queue.enqueue([change('doc', 'shorter', 'documents')]);
-    await vi.advanceTimersByTimeAsync(1100);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
     expect(saved).toEqual([['good'], ['shorter'], ['needs the document']]);
     expect(queue.useStatus.getState()).toMatchObject({ phase: 'saved', refused: 0 });
   });
