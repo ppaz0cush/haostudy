@@ -3,9 +3,9 @@
 Rich text for concepts and answers. This is the only folder that knows BlockNote and Shiki.
 
 - `EditableDocument` is what other features use for editing. It creates the document with the first edit,
-  shows load errors, and loads the editor's code (900 KB) on demand. Give it a `key` with the owner's id. An editor that
-  started empty is never unmounted when the document appears: the user may be typing, and without the editor the letters
-  would be shortcuts.
+  shows load errors, and loads the editor's code (900 KB) on demand. Until that is there, or when it cannot be fetched, the
+  document can be read. Give it a `key` with the owner's id. An editor that started empty is never unmounted when the document
+  appears: the user may be typing, and without the editor the letters would be shortcuts.
 - `StoredReader` and `DocumentReader` show a document without the editor. Many of them fit on one page.
 - `SafeEditor` starts the editor, or shows the document with the reader and a notice if it contains something that the editor
   does not know (`unknownContent` in the domain). BlockNote fails with such content, and saving would lose it.

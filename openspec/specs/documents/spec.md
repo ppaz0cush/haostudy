@@ -97,6 +97,11 @@ The app SHALL load a document only when it is shown and SHALL keep recently used
 - **WHEN** a document cannot be loaded
 - **THEN** the app says so and offers another attempt, and never shows an empty document instead
 
+#### Scenario: The editor cannot be loaded
+
+- **WHEN** a document is opened and the editor itself cannot be fetched, for example without a connection
+- **THEN** the document can be read, and "Try again" brings the editor once the server can be reached
+
 ### Requirement: Reading without the editor
 
 The app SHALL show documents in reading contexts, such as fundamentals and practice, completely and with the same appearance as in the editor.
@@ -200,7 +205,12 @@ The app SHALL copy a drawing as a whole, and SHALL make every copy independent.
 
 The app SHALL NOT request anything from other servers for drawing.
 
-#### Scenario: Offline
+#### Scenario: Only the own server can be reached
 
-- **WHEN** a drawing is opened without a network connection
+- **WHEN** a drawing is opened and nothing but the server of HaoStudy can be reached
 - **THEN** all tools and fonts are available
+
+#### Scenario: The canvas cannot be loaded
+
+- **WHEN** a drawing is opened without a connection, and the canvas was not used since the page was opened
+- **THEN** the app says so, and "Try again" opens the drawing once the server can be reached

@@ -14,9 +14,12 @@ export const EMPTY_DRAWING: DrawingContent = {
   plainText: '',
 };
 
-export function loadEngine(format: string): Promise<DrawingEngine> {
+export async function loadEngine(format: string): Promise<DrawingEngine> {
   const load = ENGINES[format];
-  return load
-    ? load()
-    : Promise.reject(new Error(`This version of HaoStudy cannot open “${format}” drawings.`));
+  if (!load) throw new Error(`This version of HaoStudy cannot open “${format}” drawings.`);
+  try {
+    return await load();
+  } catch (cause) {
+    throw new Error('HaoStudy needs a connection for that. Your data is safe.', { cause });
+  }
 }

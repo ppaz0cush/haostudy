@@ -1,15 +1,34 @@
-import { lazy, Suspense, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createDocument, retryDocument, saveDocument, useDocument, useHistoryEpoch } from '@/data';
 import { isEmptyDocument, type Id } from '@/domain';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
 import { DocumentReader } from './DocumentReader';
+import type SafeEditor from './SafeEditor';
 
-const loadEditor = () => import('./SafeEditor');
-const SafeEditor = lazy(loadEditor);
+let loadedEditor: typeof SafeEditor | null = null;
 
-/** Fetches the editor's code ahead of time, so opening the first document is fast. */
-export const preloadEditor = (): void => void loadEditor();
+/** Also used to fetch the editor's code ahead of time, so opening the first document is fast. */
+export async function loadEditor(): Promise<void> {
+  loadedEditor = (await import('./SafeEditor')).default;
+}
+
+/** React's `lazy` would remember a download that failed until the page is loaded again. */
+function useEditor() {
+  const [{ Editor, hasFailed }, setState] = useState({ Editor: loadedEditor, hasFailed: false });
+  const isLoading = !Editor && !hasFailed;
+  useEffect(() => {
+    if (!isLoading) return;
+    loadEditor().then(
+      () => setState({ Editor: loadedEditor, hasFailed: false }),
+      (error: unknown) => {
+        console.warn(error);
+        setState({ Editor: null, hasFailed: true });
+      },
+    );
+  }, [isLoading]);
+  return { Editor, hasFailed, retry: () => setState({ Editor: null, hasFailed: false }) };
+}
 
 interface EditableDocumentProps {
   /** The concept or question that the document belongs to. */
@@ -42,6 +61,7 @@ function OpenDocument({
   // Then the user may be writing already when the document appears, because its first words were
   // written elsewhere. The editor stays whatever happens, and shows the document once it is there.
   const [startedEmpty] = useState(documentId === null);
+  const { Editor, hasFailed, retry } = useEditor();
 
   if (entry.status === 'loading' && !startedEmpty) return <Loading label="Loading document…" />;
   const failure = documentId && entry.status === 'error' && (
@@ -57,10 +77,15 @@ function OpenDocument({
   return (
     <>
       {failure}
-      <Suspense
-        fallback={stored ? <DocumentReader blocks={stored} className="doc-pending" /> : <Loading />}
-      >
-        <SafeEditor
+      {hasFailed && (
+        <EmptyState
+          title="The editor could not be loaded"
+          description="HaoStudy needs a connection for that. Your data is safe."
+          action={<Button onClick={retry}>Try again</Button>}
+        />
+      )}
+      {Editor ? (
+        <Editor
           stored={stored}
           placeholder={placeholder}
           autoFocus={autoFocus}
@@ -73,7 +98,11 @@ function OpenDocument({
             }
           }}
         />
-      </Suspense>
+      ) : stored ? (
+        <DocumentReader blocks={stored} className={hasFailed ? undefined : 'doc-pending'} />
+      ) : (
+        !hasFailed && <Loading />
+      )}
     </>
   );
 }
