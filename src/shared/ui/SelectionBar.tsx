@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { SHORTCUTS, useShortcut } from '../shortcuts';
 import { IconButton } from './Button';
 
 /** Replaces a table's filter row while rows are selected. */
@@ -12,6 +13,7 @@ export function SelectionBar({
   onClear: () => void;
   children: ReactNode;
 }) {
+  useShortcut(SHORTCUTS.closePanel.keys, onClear, { outsidePanel: true });
   return (
     <div
       role="toolbar"
@@ -23,7 +25,7 @@ export function SelectionBar({
       <IconButton
         icon={X}
         label="Clear selection"
-        shortcut="escape"
+        shortcut={SHORTCUTS.closePanel.keys}
         onClick={onClear}
         className="ml-auto"
       />

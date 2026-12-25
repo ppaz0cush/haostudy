@@ -99,6 +99,11 @@ The app SHALL let the user edit the title and the description where they are sho
 - **WHEN** the user opens the menu of a row that belongs to the selection
 - **THEN** the menu acts on all selected rows, as the bar for the selection does, including those in collapsed groups
 
+#### Scenario: Clear the selection
+
+- **WHEN** the user presses Escape while rows are selected, also right after ticking them with the mouse
+- **THEN** no row is selected any more
+
 #### Scenario: An edit that moves a row out of the filter
 
 - **WHEN** a row disappears because it no longer matches the filter, and the user presses an arrow key

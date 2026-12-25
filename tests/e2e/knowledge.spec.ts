@@ -348,10 +348,15 @@ test.describe('knowledge', () => {
       await expect(title).toHaveCount(0);
     });
 
-    test('the menu acts on what the bar for the selection says', async ({ page }) => {
+    test('the menu and Escape act on what the bar for the selection says', async ({ page }) => {
       await page.getByLabel('Filter concepts').fill('Rate Limiting');
-      await page.getByRole('checkbox', { name: 'Select all' }).click();
+      const all = page.getByRole('checkbox', { name: 'Select all' });
       const bar = page.getByRole('toolbar', { name: 'Actions for the selection' });
+      await all.click();
+      await expect(bar).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(bar).toHaveCount(0);
+      await all.click();
       await expect(bar).toContainText(/\d+ concepts/);
       const selected = /\d+ concepts/.exec((await bar.textContent())!)![0];
       const menu = page.getByRole('menu');
