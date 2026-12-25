@@ -4,6 +4,13 @@ import { expect, reload, test } from './fixtures';
 const grid = (page: Page) => page.getByRole('grid', { name: 'Concepts' });
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Concept' });
 
+/** What a page notices of another window or tab: the field loses the focus, but remains the active element. */
+const switchWindow = (page: Page) =>
+  page.evaluate(() => {
+    document.activeElement!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+  });
+
 test.describe('knowledge', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/knowledge');
@@ -78,6 +85,45 @@ test.describe('knowledge', () => {
       await expect(title).toHaveValue(`${titleOfA} (mine)`);
     });
   }
+
+  test('looking something up in another window does not interrupt renaming', async ({ page }) => {
+    const names = grid(page).getByRole('link');
+    const field = grid(page).getByLabel('Title');
+    const first = await names.first().innerText();
+    await grid(page).focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('F2');
+    // The table is sorted by name, so the row moves to its end as soon as this is saved.
+    await page.keyboard.type('Zero');
+    await switchWindow(page);
+    await expect(names.first()).not.toHaveText(first);
+    await expect(field).toBeFocused();
+    await page.keyboard.type(' downtime');
+    await expect(field).toHaveValue('Zero downtime');
+    await expect(field).toBeInViewport();
+
+    await page.keyboard.press('Escape');
+    await expect(field).toHaveCount(0);
+    await expect(grid(page)).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(names.first()).toHaveText(first);
+  });
+
+  test('a renamed row that leaves the table does not take the keyboard when it is back', async ({
+    page,
+  }) => {
+    const filter = page.getByLabel('Filter concepts');
+    await filter.fill('Redis Cluster');
+    await grid(page).focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('F2');
+    await page.keyboard.type('Sharding');
+    await switchWindow(page);
+    await expect(grid(page).getByLabel('Title')).toHaveCount(0);
+    await filter.fill('Shard');
+    await expect(grid(page).getByRole('link', { name: 'Sharding', exact: true })).toBeVisible();
+    await expect(filter).toBeFocused();
+  });
 
   test('typing an existing name opens that concept instead of a duplicate', async ({ page }) => {
     await grid(page).focus();

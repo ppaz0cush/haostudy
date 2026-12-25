@@ -35,7 +35,8 @@ what the existing screens do.
 In tables, a click on the title opens the item; a click on any other cell edits it.
 
 Text is never lost, however the user leaves it: with a click elsewhere, by going to another record or by closing the tab. A field that
-saves on its own uses `useWhenLeaving`. Where the same place shows one record after the other, give the field the record's id as `key`.
+saves on its own uses `useWhenLeaving`. Switching to another window saves as well, but the field stays open: coming back, the user types
+on, and Escape still restores what was there before. Where the same place shows one record after the other, give the field the record's id as `key`.
 Otherwise the text ends up in the next record.
 
 Nothing moves while the user is busy with something else. What comes and goes, such as "Update view", has its space reserved, and

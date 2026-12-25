@@ -57,7 +57,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **App and settings**
 
-- After switching to another window and back, Escape in a field restores the text that was saved by the switch, not the one before.
 - Faint text has slightly less contrast than recommended (`tokens.css`), and segmented choices ignore the arrow keys (`controls.tsx`).
 - Whoever creates something and undoes that before it was saved, within about a second, sees the page reload by itself as soon as something is
   saved in another tab or on another computer. Nothing is lost except for the steps to undo. The server counts the deletion of what it never had

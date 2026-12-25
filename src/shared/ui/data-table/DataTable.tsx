@@ -1,4 +1,4 @@
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import {
   useEffect,
   useEffectEvent,
@@ -80,6 +80,7 @@ export function DataTable<T extends { id: string }>({
   const rangeAnchor = useRef<string | null>(null);
   const columns = useMemo(() => visibleColumns(allColumns, layout), [allColumns, layout]);
 
+  const activeIndex = items.findIndex((item) => item.key === activeKey);
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scroller.current,
@@ -87,11 +88,16 @@ export function DataTable<T extends { id: string }>({
     overscan: UI.table.overscan,
     initialOffset: () => scrollPositions.get(scrollKey) ?? 0,
     getItemKey: (index) => items[index]?.key ?? index,
+    // The active row is always there, however far it is away: somebody may be typing in it.
+    rangeExtractor: (range) => {
+      const indexes = defaultRangeExtractor(range);
+      if (activeIndex < 0 || indexes.includes(activeIndex)) return indexes;
+      return [...indexes, activeIndex].toSorted((a, b) => a - b);
+    },
     scrollMargin: 0,
   });
   useEffect(() => virtualizer.measure(), [virtualizer, rowHeight]);
 
-  const activeIndex = items.findIndex((item) => item.key === activeKey);
   /** The rows when the active one was last among them. An edit can move it out of the table. */
   const itemsWithActive = useRef(items);
   useEffect(() => {

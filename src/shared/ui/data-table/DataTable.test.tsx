@@ -125,6 +125,16 @@ describe('DataTable', () => {
     expect(active()).toBe('Redis');
   });
 
+  it('keeps the active row, however far away it is', async () => {
+    const many = Array.from({ length: 100 }, (_, index) => ({ id: `${index}`, title: `${index}` }));
+    render(<Table shown={many} />);
+    screen.getByRole('grid').focus();
+    await userEvent.keyboard('{End}');
+    // Nothing scrolls here, so this row is not among the visible ones.
+    expect(titles()).not.toContain('50');
+    expect(active()).toBe('99');
+  });
+
   it('goes on behind a group that was collapsed around the active row', async () => {
     const { rerender } = render(<Table groupBy="length" />);
     screen.getByRole('grid').focus();
