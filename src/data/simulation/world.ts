@@ -134,7 +134,7 @@ export class World {
   async crash(tab: OpenTab): Promise<void> {
     const { app } = tab;
     const { computer } = app.place;
-    const work = app.persistence.work();
+    const work = app.stopSaving();
     this.#remove(tab);
     this.log('crashes', tab.name);
 

@@ -29,7 +29,7 @@ interface JournalEntry {
 }
 
 export interface JournalContent {
-  /** Identifies what was read; pass the content to `adopt`, `forget` or `leave`. */
+  /** Identifies what was read; pass the content to `adopt` or `leave`. */
   key: string;
   workspaceId: string;
   changes: UnsavedChange[];
@@ -153,7 +153,7 @@ export const journal = {
     return keys.map((key) => ({ key, text: localStorage.getItem(key) ?? '' }));
   },
 
-  /** What closed tabs have left. It is reserved for this tab until `forget` or `leave` is called. */
+  /** What closed tabs have left. It is reserved for this tab until `leave` is called, or until the tab is closed. */
   async takeAbandoned(): Promise<JournalContent[]> {
     const unsavedFiles = await readUnsavedFiles().catch((error: unknown): UnsavedFile[] => {
       console.warn(error);
@@ -206,14 +206,6 @@ export const journal = {
     }
     // Without space for the shorter one, the longer one stays.
     tryToStore(key, { workspaceId, entries, lost: [] });
-    this.leave(content);
-  },
-
-  /** Its changes are safe somewhere else. */
-  forget(content: JournalContent): void {
-    localStorage.removeItem(content.key);
-    const ids = content.changes.filter(isFile).map(({ id }) => id);
-    if (ids.length > 0) forgetUnsavedFiles(ids).catch(console.warn);
     this.leave(content);
   },
 

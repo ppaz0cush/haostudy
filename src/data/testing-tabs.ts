@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { StorageChange } from './gateway/types';
+import type { StorageChange, UnsavedChange } from './gateway/types';
 import type { CopyStore, WorkspaceCopy } from './server/copy';
 import { outsideOfTime } from './testing-clock';
 import {
@@ -109,6 +109,16 @@ export async function openApp({
     place,
     control,
     bringBackLatest: () => app.bringBackWorkspace(app.useKeptWorkspaces.getState().kept[0]!.id),
+    /** Returns everything that waits to be saved, with edits that were overruled. Only for a tab that ends now. */
+    stopSaving() {
+      let work: { changes: readonly UnsavedChange[]; lost: readonly UnsavedChange[] } | undefined;
+      tab.journal.write = (changes, lost = []) => {
+        work ??= { changes, lost };
+        return false;
+      };
+      tab.persistence.secure();
+      return work!;
+    },
     /**
      * Ends the tab without any warning, as a crash does. What it has not written down is lost. A browser can take a
      * moment to give back what the tab had reserved.
