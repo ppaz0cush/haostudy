@@ -140,3 +140,8 @@ The app SHALL apply the keys of a board only while the focus is on the board, in
 
 - **WHEN** the user removes concepts from the board and keeps holding the key
 - **THEN** nothing else is removed, and no connection is deleted
+
+#### Scenario: Connection that is not shown any more
+
+- **WHEN** a connection was selected, then hidden or left without its concepts, and the user presses Delete
+- **THEN** the connection is kept

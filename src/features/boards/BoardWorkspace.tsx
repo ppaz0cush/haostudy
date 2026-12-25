@@ -80,7 +80,16 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
     .filter((node) => node.selected)
     .map((node) => node.data.conceptId)
     .join(' ');
-  if (nextKey !== selectedKey) setSelectedKey(nextKey);
+  if (nextKey !== selectedKey) {
+    setSelectedKey(nextKey);
+    if (nextKey) setSelectedEdgeId(null);
+  }
+  // It may have been hidden, deleted or left without its concepts since. Keys must not act on it then.
+  const shownEdgeId = graph.edges.some(({ id }) => id === selectedEdgeId) ? selectedEdgeId : null;
+  const selectEdge = (id: Id | null) => {
+    select([]);
+    setSelectedEdgeId(id);
+  };
 
   /** Opens the name field at the place where the new node will appear, inside the canvas. */
   const startAdding = (request: AddRequest | null) => {
@@ -106,10 +115,6 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
   });
   const { actions } = commands;
   const isTemporary = view.kind !== 'all' || suggestions.length > 0;
-  const clearSelection = () => {
-    select([]);
-    setSelectedEdgeId(null);
-  };
   const canvasCenter = () => {
     const { left, top, width, height } = container.current!.getBoundingClientRect();
     return { x: left + width / 2, y: top + height / 2 };
@@ -120,11 +125,11 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
     area,
     commands,
     nodes,
-    selectedEdgeId,
+    selectedEdgeId: shownEdgeId,
     canvasCenter,
     onFind: () => setSearching(true),
     isTemporary,
-    clearSelection,
+    clearSelection: () => selectEdge(null),
   });
 
   const revealFocus = useEffectEvent((conceptId: Id) => {
@@ -180,7 +185,7 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
       const known = useEntities.getState().relationships;
       const connect = (kind: Id) => {
         const relationshipId = actions.connect(source, targetId, kind);
-        setSelectedEdgeId(relationshipId);
+        selectEdge(relationshipId);
         return relationshipId;
       };
       const relationshipId = connect(typeId);
@@ -278,7 +283,6 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
               setAdding(null);
               setSelectedEdgeId(null);
             }}
-            onNodeClick={() => setSelectedEdgeId(null)}
             onNodeDoubleClick={(_, node) => {
               if (renamingId !== node.id) commands.open(node.data.conceptId);
             }}
@@ -286,10 +290,7 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
             onSelectionDragStop={(_, moved) => onDragStop(moved)}
             onConnectEnd={onConnectEnd}
             connectOnClick={false}
-            onEdgeClick={(_, edge) => {
-              select([]);
-              setSelectedEdgeId(edge.id);
-            }}
+            onEdgeClick={(_, edge) => selectEdge(edge.id)}
             onEdgeDoubleClick={(event, edge) =>
               editConnectionLabel(edge.id, { x: event.clientX, y: event.clientY }, board.id)
             }
@@ -328,7 +329,7 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
             }}
             onEdgeContextMenu={(event, edge) => {
               event.preventDefault();
-              setSelectedEdgeId(edge.id);
+              selectEdge(edge.id);
               const point = { x: event.clientX, y: event.clientY };
               openMenu(point, edgeMenu(board.id, edge.id, point));
             }}

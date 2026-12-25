@@ -294,6 +294,29 @@ test.describe('boards', () => {
     await expect(target).toHaveCount(0);
   });
 
+  test('Delete leaves a connection alone that is not on the board any more', async ({ page }) => {
+    const line = page.locator('[data-id="rel_redis--redis-session-store"]');
+    const clickLine = async (button: 'left' | 'right') => {
+      const middle = await centerOf(line.locator('text'));
+      await page.mouse.click(middle.x, middle.y, { button });
+    };
+    await openBoard(page, 'redis-overview');
+    await clickLine('right');
+    await page.getByRole('menuitem', { name: 'Hide on this board' }).click();
+    await expect(line).toHaveCount(0);
+    await page.keyboard.press('Delete');
+    await openBoard(page, 'redis-in-practice');
+    await expect(line).toHaveCount(1);
+
+    await clickLine('left');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Delete');
+    await expect(page.locator('.react-flow__node')).toHaveCount(0);
+    await page.keyboard.press('Delete');
+    await page.goto('/explore/cpt_redis-session-store');
+    await expect(line).toHaveCount(1);
+  });
+
   test('holding Delete removes concepts from the board, but no connection', async ({ page }) => {
     const line = page.locator('[data-id="rel_redis--redis-session-store"]');
     await openBoard(page, 'redis-overview');
