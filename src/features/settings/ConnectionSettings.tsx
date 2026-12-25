@@ -18,7 +18,7 @@ import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { moveBy } from './move-by';
-import { SettingGroup } from './SettingRow';
+import { SettingGroup } from '@/shared/ui/SettingRow';
 
 const update = (id: Id, patch: Parameters<typeof updateRelationshipType>[2], label: string) =>
   transact({ label }, (tx) => updateRelationshipType(tx, id, patch));

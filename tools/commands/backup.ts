@@ -1,5 +1,6 @@
 import { readdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { formatSize, plural } from '@/shared/lib/format';
 import { describeVerification, isGood } from '../backup/describe.ts';
 import { noteBackup } from '../backup/last-backup.ts';
 import { makeBackup } from '../backup/make.ts';
@@ -8,7 +9,6 @@ import { Refusal, type Command } from '../command.ts';
 import { dataFolderAt } from '../data/folder.ts';
 import { PLACES, withSource } from '../places.ts';
 import type { Source } from '../stored/source.ts';
-import { count, formatSize } from '../text.ts';
 
 export const backup: Command = {
   name: 'backup',
@@ -38,7 +38,7 @@ ${PLACES}`,
           `${file}  ${formatSize(size)}`,
           describeVerification(verification),
           ...(removed.length > 0
-            ? [`${count(removed.length, 'older backup')} deleted:\n  ${removed.join('\n  ')}`]
+            ? [`${plural(removed.length, 'older backup')} deleted:\n  ${removed.join('\n  ')}`]
             : []),
         ].join('\n\n'),
         data: { file, size, removed, verification },

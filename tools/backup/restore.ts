@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { plural } from '@/shared/lib/format';
 import { sha256Of } from '../checksum.ts';
 import { Refusal } from '../command.ts';
 import { requireAllData } from '../data/check.ts';
@@ -13,7 +14,7 @@ import { compare, type Comparison } from '../stored/compare.ts';
 import { openLocal } from '../stored/local.ts';
 import type { Source } from '../stored/source.ts';
 import { countRows, PRIVATE_TABLES, quoteName, readTables } from '../stored/tables.ts';
-import { count, timeStamp } from '../text.ts';
+import { timeStamp } from '../text.ts';
 import { knownFiles } from './files.ts';
 
 /** Builds a complete installation in an empty folder, reads all of it back, and compares it with the source. */
@@ -68,7 +69,7 @@ export async function restore(
     const { missingFiles, comparison } = await build(source, next);
     if (missingFiles.length > 0 && !acceptsMissingFiles) {
       throw new Refusal(
-        `Nothing was restored, because ${count(missingFiles.length, 'file')} in ${source.description} ${missingFiles.length === 1 ? 'is' : 'are'} missing or damaged. Look for a better backup, or use --despite-damage to restore everything else.`,
+        `Nothing was restored, because ${plural(missingFiles.length, 'file')} in ${source.description} ${missingFiles.length === 1 ? 'is' : 'are'} missing or damaged. Look for a better backup, or use --despite-damage to restore everything else.`,
       );
     }
     if (!comparison.isSame) {

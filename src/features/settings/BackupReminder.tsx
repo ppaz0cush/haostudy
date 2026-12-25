@@ -1,9 +1,8 @@
 import { ArchiveRestore } from 'lucide-react';
 import { NavLink } from 'react-router';
-import { useSaveStatus } from '@/data';
+import { isBackupDue, useLastBackup, useSaveStatus } from '@/data';
 import { routes } from '@/navigation';
 import { formatRelative } from '@/shared/lib/format';
-import { isBackupDue, useLastBackup } from './last-backup';
 
 /** Only appears when work of more than a week exists nowhere else. */
 export function BackupReminder() {

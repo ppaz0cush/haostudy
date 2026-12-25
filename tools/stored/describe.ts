@@ -1,4 +1,5 @@
-import { count, formatTable } from '../text.ts';
+import { plural } from '@/shared/lib/format';
+import { formatTable } from '../text.ts';
 import type { Comparison } from './compare.ts';
 import type { Finding } from './integrity.ts';
 
@@ -15,7 +16,7 @@ ${shown.map((item) => `  ${item}`).join('\n')}${rest > 0 ? `\n  … and ${rest} 
   const conclusion =
     problems === 0
       ? 'No problems found.'
-      : `${count(problems, 'problem')} found. Nothing was changed.`;
+      : `${plural(problems, 'problem')} found. Nothing was changed.`;
   return [...lists, conclusion].join('\n\n');
 }
 
@@ -38,7 +39,7 @@ export function describeComparison(result: Comparison): string {
   const total = tables.reduce((sum, { before }) => sum + before, 0);
   if (isSame) {
     return [
-      `The same: ${count(total, 'row')} in ${count(tables.length, 'table')} and ${count(files.checked, 'file')}.`,
+      `The same: ${plural(total, 'row')} in ${plural(tables.length, 'table')} and ${plural(files.checked, 'file')}.`,
       ...list('New in this version', [...newTables, ...newColumns]),
     ].join('\n');
   }

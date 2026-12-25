@@ -1,6 +1,6 @@
+import { plural } from '@/shared/lib/format';
 import { describeFindings } from '../stored/describe.ts';
 import type { Finding } from '../stored/integrity.ts';
-import { count } from '../text.ts';
 import type { Verification } from './verify.ts';
 
 const isProblem = (finding: Finding): boolean => finding.isProblem;
@@ -45,5 +45,5 @@ export const describeCounts = (counts: Readonly<Record<string, number>>): string
       ['content_versions', 'earlier version'],
     ] as const
   )
-    .map(([table, noun]) => count(counts[table] ?? 0, noun))
+    .map(([table, noun]) => plural(counts[table] ?? 0, noun))
     .join(', ');

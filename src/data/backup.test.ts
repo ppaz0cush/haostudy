@@ -88,6 +88,15 @@ describe('a backup', () => {
     expect(await data.text()).toContain('Redis');
   });
 
+  it('contains all knowledge when only the settings cannot be read', async () => {
+    const app = await openApp();
+    app.addConcept('Redis');
+    app.disturbed.loadSettings = () => Promise.reject(new Error('The server is not reachable'));
+    const { file, problem } = await app.createBackup();
+    expect(problem).toContain('Settings such as the theme could not be read');
+    expect((await app.readBackup(file)).collections.concepts).toHaveLength(1);
+  });
+
   it('of earlier data is tried as well', async () => {
     const app = await openApp();
     app.addAttachment(new File(['x'], 'a.png', { type: 'image/png' }));

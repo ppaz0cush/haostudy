@@ -81,6 +81,17 @@ The app SHALL offer a dark and a light theme, dark by default, and settings for 
 - **WHEN** the user switches the theme
 - **THEN** it applies at once everywhere, including editor and canvas, and is remembered
 
+#### Scenario: Another computer
+
+- **WHEN** the user opens the app on another computer, or returns to it there
+- **THEN** it looks and behaves as chosen last, on whatever computer that was
+- **AND** what belongs to one screen, such as filters, zoom and widths, stays as it was there
+
+#### Scenario: Without a connection
+
+- **WHEN** the server cannot be reached while the user changes a setting
+- **THEN** it applies at once, and the server is told later
+
 ### Requirement: Running version
 
 The app SHALL show in the settings which version is running: the commit it was built from, whether it contains changes that are in no commit, and when it was built.

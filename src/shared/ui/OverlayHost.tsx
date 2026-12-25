@@ -4,10 +4,11 @@ import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { MENU_POPUP, MenuEntries } from './MenuEntries';
 import { closeOverlay, useOverlays } from './overlays';
+import { ProgressDialog } from './ProgressDialog';
 
-/** Renders the shared menu, popover and confirmation. Mounted once, next to the app. */
+/** Renders the shared menu, popover, confirmation and progress. Mounted once, next to the app. */
 export function OverlayHost() {
-  const { menu, popover, confirm } = useOverlays();
+  const { menu, popover, confirm, progress } = useOverlays();
   return (
     <>
       {menu && (
@@ -69,7 +70,7 @@ export function OverlayHost() {
           description={confirm.description}
           footer={
             <>
-              <Button onClick={() => confirm.resolve(false)}>Cancel</Button>
+              {!confirm.isMessage && <Button onClick={() => confirm.resolve(false)}>Cancel</Button>}
               <Button
                 variant={confirm.danger ? 'danger' : 'primary'}
                 autoFocus
@@ -81,6 +82,7 @@ export function OverlayHost() {
           }
         />
       )}
+      {progress && <ProgressDialog {...progress} />}
     </>
   );
 }

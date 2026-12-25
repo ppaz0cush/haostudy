@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { formatSize, plural } from '@/shared/lib/format';
 import { describeCounts } from '../backup/describe.ts';
 import { readLastBackup } from '../backup/last-backup.ts';
 import type { Command } from '../command.ts';
@@ -11,7 +12,6 @@ import { PLACES, withSource } from '../places.ts';
 import type { Source } from '../stored/source.ts';
 import { readStatistics } from '../stored/statistics.ts';
 import { countAll } from '../stored/tables.ts';
-import { count, formatSize } from '../text.ts';
 import { PORT } from './start.ts';
 
 interface Check {
@@ -111,7 +111,7 @@ function checkMigrations({ db }: Source): Check {
     text:
       waiting.length > 0
         ? `The next start applies ${waiting.join(', ')}.`
-        : `${count(applied.length, 'migration')} applied, none is waiting.`,
+        : `${plural(applied.length, 'migration')} applied, none is waiting.`,
   };
 }
 
@@ -140,6 +140,6 @@ function checkLastBackup(home: string, description: string): Check {
   return {
     name,
     isFine: days <= LONGEST_WITHOUT_BACKUP,
-    text: `${days < 1 ? 'Less than a day' : count(days, 'day')} ago: ${last.file}`,
+    text: `${days < 1 ? 'Less than a day' : plural(days, 'day')} ago: ${last.file}`,
   };
 }

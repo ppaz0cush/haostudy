@@ -1,12 +1,20 @@
 # settings
 
-- `AppearanceSettings` edits `shared/preferences`. A new preference needs a default there and a row here.
+- `AppearanceSettings` edits `shared/preferences`. A new preference needs its choices there and a row here. It is then the same on all
+  computers and part of every backup (`src/data/settings.ts`).
 - `TopicSettings` and `ConnectionSettings` manage topics and kinds of connection. Both are workspace data.
-- `DataSettings` shows how much is stored, cleans up unused documents, and replaces the workspace. `BackupSettings` downloads and
-  restores backups. `EarlierData` lists everything that was replaced.
-- `BackupReminder` is shown in the sidebar. `last-backup.ts` notes when the first change was made that is in no backup.
+- `DataSettings` shows how much is stored, cleans up unused documents, and replaces the workspace. `StorageUse` shows how much space is
+  left. `BackupSettings` downloads and restores backups. `EarlierData` lists everything that was replaced. `BrowserDataSettings` offers
+  what versions until December 2026 have left in the browser, and never offers to delete it.
+- `ImportDialog` compares a backup or the data of the browser with the current data before it replaces anything, and warns when the same
+  was imported before (`findEarlierImport` in `src/data/workspace.ts`).
+- **Whatever replaces the workspace goes through `replaceData`.** It blocks the app meanwhile, because a change made then would not be
+  in the new data, and says that nothing has changed when it fails.
+- A button that opens a dialog after some work must not be `disabled` meanwhile: it would lose the focus, and the dialog could not give it
+  back. Use `aria-busy` and ignore the second click.
+- `BackupReminder` is shown in the sidebar. `src/data/last-backup.ts` notes when the first change was made that is in no backup.
 - `AiAccessSettings` switches AI access on and copies the configuration for assistants (`features/ai-access`).
-- `DeveloperSettings` simulates a slow and failing server.
+- `DeveloperSettings` makes the server look slow or out of reach, in this browser only.
 - The page itself shows the running version (`shared/config/build-info.ts`).
 - `ShortcutList` is generated from the shortcut registry and also shown by the help dialog.
 

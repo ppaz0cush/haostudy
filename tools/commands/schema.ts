@@ -1,7 +1,8 @@
+import { plural } from '@/shared/lib/format';
 import { Refusal, type Command } from '../command.ts';
 import { PLACES, withSource } from '../places.ts';
 import { describeSchema } from '../stored/schema.ts';
-import { count, formatTable } from '../text.ts';
+import { formatTable } from '../text.ts';
 
 export const schema: Command = {
   name: 'schema',
@@ -19,7 +20,7 @@ ${PLACES}`,
       const text = name
         ? tables
             .map(({ about, sql, indexes, rows }) =>
-              [about, `${sql};`, ...indexes.map((it) => `${it};`), count(rows, 'row')]
+              [about, `${sql};`, ...indexes.map((it) => `${it};`), plural(rows, 'row')]
                 .filter(Boolean)
                 .join('\n\n'),
             )

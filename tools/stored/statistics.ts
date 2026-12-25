@@ -1,14 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { DATABASE_LIMIT, MAX_TOTAL_BYTES } from '../../server/limits.ts';
+import { MAX_PARAMETER_BYTES } from '../../server/records/write.ts';
 import { nameOwners } from './owners.ts';
 import { readRecords, readWorkspaces } from './records.ts';
 import { countRows, quoteName, readTables } from './tables.ts';
-
-/** The free plan of Cloudflare, and what the server refuses (`server/records/write.ts`). */
-const LIMITS = {
-  database: 500 * 1024 ** 2,
-  files: 10 * 1024 ** 3,
-  record: 1_900_000,
-};
 
 export interface Statistics {
   tables: { table: string; rows: number; bytes: number }[];
@@ -45,9 +40,9 @@ export function readStatistics(db: DatabaseSync): Statistics {
     largest,
     files: { ...files },
     limits: [
-      { name: 'Database', used: pages, limit: LIMITS.database },
-      { name: 'Files', used: files.bytes, limit: LIMITS.files },
-      { name: 'Largest record', used: largest[0]?.bytes ?? 0, limit: LIMITS.record },
+      { name: 'Database', used: pages, limit: DATABASE_LIMIT },
+      { name: 'Files', used: files.bytes, limit: MAX_TOTAL_BYTES },
+      { name: 'Largest record', used: largest[0]?.bytes ?? 0, limit: MAX_PARAMETER_BYTES },
     ],
   };
 }

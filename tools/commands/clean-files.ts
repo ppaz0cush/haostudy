@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { isatty } from 'node:tty';
+import { formatSize, plural } from '@/shared/lib/format';
 import { Refusal, type Command } from '../command.ts';
 import { readDatabase } from '../data/check.ts';
 import { userData, type DataFolder } from '../data/folder.ts';
@@ -10,7 +11,7 @@ import { keyOfFile, openRuntime } from '../data/runtime.ts';
 import { openLocal } from '../stored/local.ts';
 import type { StoredFile } from '../stored/source.ts';
 import { findUnusedFiles, findUsedFiles } from '../stored/unused-files.ts';
-import { count, formatSize, formatTable } from '../text.ts';
+import { formatTable } from '../text.ts';
 
 export const cleanFiles: Command = {
   name: 'clean-files',
@@ -33,7 +34,7 @@ count as use. Lists the files first and asks. Works only while the app is stoppe
       const list = `${formatTable(
         ['Checksum', 'Size', 'Stored'],
         files.map((file) => [file.sha256, formatSize(file.size), file.storedAt!.toISOString()]),
-      )}\n\n${count(files.length, 'file')}, ${formatSize(size)}.`;
+      )}\n\n${plural(files.length, 'file')}, ${formatSize(size)}.`;
       const deleted = has('yes') || (isAsked && (await isConfirmed(list)));
       if (deleted) await deleteFiles(folder, files);
       const result = deleted

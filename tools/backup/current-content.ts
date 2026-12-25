@@ -2,9 +2,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import { currentSchemaVersion, type WorkspaceSnapshot } from '@/contract';
 import { writeBackup } from '@/data/backup';
 import { openZip, type ZipEntry } from '@/data/zip';
+import { plural } from '@/shared/lib/format';
 import { hasTable } from '../data/migrations.ts';
 import { readStored, type WireTables } from '../stored/records.ts';
-import { count } from '../text.ts';
 import { DATA_PATH, readText } from './contents.ts';
 import { writePages } from './pages/write-pages.ts';
 
@@ -50,7 +50,7 @@ export async function writeCurrentContent(
   const pages = writePages(
     snapshot,
     paths,
-    `${about} ${count(collections.concepts.length, 'concept')} and ${count(collections.questions.length, 'question')}. These pages are for reading. Boards, saved views and everything else are in data.json and database.sql.`,
+    `${about} ${plural(collections.concepts.length, 'concept')} and ${plural(collections.questions.length, 'question')}. These pages are for reading. Boards, saved views and everything else are in data.json and database.sql.`,
   );
   return [
     ...pages.map(({ path, text }) => ({ path, content: new Blob([text]), compress: true })),

@@ -5,6 +5,7 @@ import {
   type Position,
   type RecordChange,
   type RefusedRecord,
+  type Settings,
   type StartOver,
   type StoredRecords,
   type TableName,
@@ -40,6 +41,10 @@ import { fromWire, toWire } from './wire';
 
 /** Others can replace everything, or change very much, while it is read. */
 const ATTEMPTS = 3;
+
+interface SettingsAnswer {
+  settings: Settings;
+}
 
 const DAY = 24 * 60 * 60_000;
 
@@ -107,7 +112,7 @@ export function createServerGateway(
       const known = copy && (await readFromCopy(copy));
       const read = known ?? (await readCurrent(COLLECTION_NAMES));
       if (!read) return null;
-      const { id, position, kept, tables: collections } = read;
+      const { id, createdAt, source, position, kept, tables: collections } = read;
       currentId = id;
       const loadedAt = (known && copy?.loadedAt) ?? Date.now();
       const isOld = Math.abs(Date.now() - loadedAt) > DAY;
@@ -124,7 +129,7 @@ export function createServerGateway(
           });
         });
       }
-      return { id, position, kept, collections };
+      return { id, createdAt, source, position, kept, collections };
     },
 
     save: (batch) => saveBatch(connection, batch),
@@ -166,6 +171,10 @@ export function createServerGateway(
     async deleteKept(keptId) {
       await connection.send('DELETE', pathOf(keptId));
     },
+
+    loadSettings: async () => (await connection.get<SettingsAnswer>('/settings')).settings,
+    saveSettings: async (settings) =>
+      (await connection.send<SettingsAnswer>('POST', '/settings', { settings })).settings,
   };
 }
 

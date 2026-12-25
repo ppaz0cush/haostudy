@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
+import { plural } from '@/shared/lib/format';
 import { tell } from '../command.ts';
-import { count } from '../text.ts';
 import { readDatabase } from './check.ts';
 import { keepCopy } from './copies.ts';
 import { databaseIn, type DataFolder } from './folder.ts';
@@ -29,6 +29,8 @@ export async function updateDatabase(folder: DataFolder): Promise<void> {
   }
   const left = existsSync(file) ? readDatabase(file, readMigrations).waiting : waiting;
   if (left.length > 0) {
-    throw new Error(`${count(left.length, 'migration')} did not reach ${file}: ${left.join(', ')}`);
+    throw new Error(
+      `${plural(left.length, 'migration')} did not reach ${file}: ${left.join(', ')}`,
+    );
   }
 }

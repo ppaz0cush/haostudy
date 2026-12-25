@@ -73,7 +73,7 @@ async function installation(password: string): Promise<DataFolder> {
     `INSERT INTO sessions VALUES ('ses_1', ?, 'key', 'Agent', '2026', '2026', NULL)`,
     `key of ${password}`,
   );
-  changeByHand(folder, `INSERT INTO settings VALUES ('theme', '"dark"', '2026')`);
+  changeByHand(folder, `INSERT INTO settings VALUES ('preferences.theme', '"dark"', '2026')`);
   return folder;
 }
 
@@ -129,6 +129,9 @@ describe('a backup', () => {
       files: { checked: 4 },
     });
     expect(valuesOf(empty, 'SELECT record_id FROM content_versions')).toEqual([]);
+    expect(valuesOf(empty, "SELECT value FROM settings WHERE name = 'preferences.theme'")).toEqual([
+      '"dark"',
+    ]);
   });
 
   it('brings back the demo content, which is much more', async () => {

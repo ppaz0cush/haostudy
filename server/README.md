@@ -14,6 +14,7 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `history/`     | Earlier versions of documents and drawings                                                             |
 | `files/`       | Images and other files                                                                                 |
 | `auth/`        | Password, sessions, keys for programs, limit of attempts                                               |
+| `settings/`    | What the user has chosen, and how much space is used                                                   |
 | `maintenance/` | Health                                                                                                 |
 | `http/`        | Errors and routes, the same everywhere                                                                 |
 | `testing/`     | Helpers for tests, which run inside of the Workers runtime                                             |

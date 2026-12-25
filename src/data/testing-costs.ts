@@ -1,9 +1,8 @@
 import type { TableName } from '@/contract';
-import { generateMockWorkspace } from '@/mock-data/generate';
-import { generateStressWorkspace } from '@/mock-data/testing-stress';
 import type { StorageChange } from './gateway/types';
 import { createConnection } from './server/connection';
 import { createServerGateway } from './server/gateway';
+import { generate, type Dataset } from './testing-demo';
 import { asSent, createServer } from './testing-server';
 
 /**
@@ -81,11 +80,7 @@ function metered(db: Database) {
  * Does what a user does all day, with each action `runs` times, and returns the cost of every single request. Only a
  * D1 database counts rows. Without one, everything happens in this process, which shows how much CPU is needed.
  */
-export async function measureCosts(
-  dataset: 'demo' | 'stress',
-  runs: number,
-  d1?: Database,
-): Promise<Cost[]> {
+export async function measureCosts(dataset: Dataset, runs: number, d1?: Database): Promise<Cost[]> {
   const costs: Cost[] = [];
   const { fetch, env, key } = await createServer(d1 as Parameters<typeof createServer>[0]);
   const { meter, db } = metered(env.DB as unknown as Database);
@@ -121,7 +116,7 @@ export async function measureCosts(
     }),
   );
 
-  const snapshot = dataset === 'stress' ? generateStressWorkspace() : generateMockWorkspace();
+  const snapshot = generate(dataset);
   action = 'Import';
   await gateway.replaceAll(snapshot);
 

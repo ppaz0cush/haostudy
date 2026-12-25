@@ -1,7 +1,8 @@
+import { formatSize, plural } from '@/shared/lib/format';
 import type { Command } from '../command.ts';
 import { PLACES, withSource } from '../places.ts';
 import { readStatistics } from '../stored/statistics.ts';
-import { count, formatSize, formatTable } from '../text.ts';
+import { formatTable } from '../text.ts';
 
 export const stats: Command = {
   name: 'stats',
@@ -26,7 +27,7 @@ ${PLACES}`,
           ['Table', 'Id', 'Size', 'Belongs to'],
           largest.map(({ table, id, bytes, name }) => [table, id, formatSize(bytes), name]),
         )}`,
-        `Free plan of Cloudflare (${count(files.count, 'file')})\n${formatTable(
+        `Free plan of Cloudflare (${plural(files.count, 'file')})\n${formatTable(
           ['What', 'Used', 'Limit', 'Share'],
           limits.map(({ name, used, limit }) => [
             name,

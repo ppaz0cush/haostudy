@@ -11,21 +11,6 @@ export function timeStamp(at = new Date()): string {
   return `${year}-${month}-${day}-${hour}${minute}-${second}`;
 }
 
-/** "1 file", "2 files". */
-export const count = (number: number, noun: string): string =>
-  `${number.toLocaleString('en')} ${noun}${number === 1 ? '' : 's'}`;
-
-const UNITS = ['bytes', 'KB', 'MB', 'GB'];
-
-export function formatSize(bytes: number): string {
-  const power = Math.min(
-    UNITS.length - 1,
-    Math.floor(Math.log(Math.max(1, bytes)) / Math.log(1024)),
-  );
-  const digits = power === 0 ? 0 : 1;
-  return `${(bytes / 1024 ** power).toFixed(digits)} ${UNITS[power]}`;
-}
-
 /** Columns that are as wide as their longest cell. Numbers are aligned to the right. */
 export function formatTable(
   head: readonly string[],

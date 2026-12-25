@@ -7,7 +7,7 @@ import {
   type RelationshipType,
 } from '@/domain';
 import type { WorkspaceSnapshot } from '@/contract';
-import { count } from '../../text.ts';
+import { plural } from '@/shared/lib/format';
 import { createNames } from './file-names.ts';
 import type { Item, Page } from './page.ts';
 
@@ -60,7 +60,7 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
   for (const question of questions) {
     const { id, title, note, answerDocumentId, confidence, reviewCount, lastReviewedAt } = question;
     const reviewed = lastReviewedAt
-      ? `${count(reviewCount, 'time')}, last on ${dayOf(lastReviewedAt)}`
+      ? `${plural(reviewCount, 'time')}, last on ${dayOf(lastReviewedAt)}`
       : 'Never';
     pages.set(addressOfQuestion(id), {
       path: `questions/${nameOfQuestion(title)}`,
