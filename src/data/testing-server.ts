@@ -89,29 +89,47 @@ const [migrations, { createApp }, { createSession }] = await Promise.all([
     createApp: () => { fetch: (request: Request, env: object) => Promise<Response> };
   }>('app.ts'),
   load<{
-    createSession: (db: Database, kind: string, name: string) => Promise<{ token: string }>;
+    createSession: (db: object, kind: string, name: string) => Promise<{ token: string }>;
   }>('auth/sessions.ts'),
 ]);
 const app = createApp();
-let env = { DB: new Database(), FILES: new Files(), ENVIRONMENT: 'local' };
-let session = '';
 
-/** A new server without any data. The tests are signed in there. */
-export async function resetServer(): Promise<void> {
-  env = { DB: new Database(), FILES: new Files(), ENVIRONMENT: 'local' };
-  for (const { queries } of migrations) {
-    await env.DB.batch(queries.map((sql) => env.DB.prepare(sql)));
+/** A server of its own, and a browser that is signed in there. Its database is new, unless one is ready to use. */
+export async function createServer(ready?: Pick<Database, 'prepare' | 'batch'>) {
+  const env = { DB: ready ?? new Database(), FILES: new Files(), ENVIRONMENT: 'local' };
+  if (!ready) {
+    for (const { queries } of migrations) {
+      await env.DB.batch(queries.map((sql) => env.DB.prepare(sql)));
+    }
   }
-  session = (await createSession(env.DB, 'browser', 'Test')).token;
+  const { token } = await createSession(env.DB, 'browser', 'Test');
+  return { fetch: app.fetch, env, session: token };
+}
+
+let server = await createServer();
+
+/** A new server without any data for the next test. */
+export async function resetServer(): Promise<void> {
+  server = await createServer();
 }
 
 /** Looks into the database, or changes it in a way that the server never would. */
 export const runSql = async (sql: string, ...values: SQLInputValue[]) =>
   (
-    await env.DB.prepare(sql)
+    await server.env.DB.prepare(sql)
       .bind(...values)
       .all()
   ).results;
+
+/** A request as it arrives at a server. Browsers add all of this on their own. */
+export function asSent(url: string, init: RequestInit, session: string): Request {
+  const headers = new Headers(init.headers);
+  headers.set('Cookie', `haostudy_session=${session}`);
+  headers.set('Origin', new URL(url).origin);
+  const { body } = init;
+  if (body) headers.set('Content-Length', String(new Blob([body as string | Blob]).size));
+  return new Request(url, { ...init, headers });
+}
 
 /** What a test does to the way between a tab and the server. */
 export interface Network {
@@ -131,14 +149,8 @@ export function connect(
   createConnection: (options: object) => Connection,
   network?: Network,
 ): Connection {
-  const send = (url: string, init: RequestInit) => {
-    const headers = new Headers(init.headers);
-    // Browsers do this on their own.
-    headers.set('Cookie', `haostudy_session=${session}`);
-    headers.set('Origin', 'http://localhost');
-    if (init.body instanceof Blob) headers.set('Content-Length', String(init.body.size));
-    return app.fetch(new Request(url, { ...init, headers }), env);
-  };
+  const send = (url: string, init: RequestInit) =>
+    server.fetch(asSent(url, init, server.session), server.env);
   const travel = () => new Promise((resolve) => setTimeout(resolve, network?.latency));
   const sendDisturbed = async (url: string, init: RequestInit) => {
     if (network?.isOffline) throw new TypeError('Failed to fetch');
@@ -156,8 +168,5 @@ export function connect(
     if (network.losesAnswers) throw new TypeError('Failed to fetch');
     return answer;
   };
-  return createConnection({
-    origin: 'http://localhost',
-    fetch: sendDisturbed,
-  });
+  return createConnection({ origin: 'http://localhost', fetch: sendDisturbed });
 }

@@ -24,18 +24,32 @@ import {
   type StorageChange,
 } from '../gateway/types';
 import { RequestError, type Connection } from './connection';
+import type { CopyStore, WorkspaceCopy } from './copy';
 import { checksumOf, downloadFile, PARALLEL_FILES, uploadFile } from './files';
 import { createHistoryGateway } from './history';
 import { importSnapshot } from './import';
 import { mapInParallel } from './parallel';
-import { lookUp, pathOf, readChanges, readTable, readTogether, toDelta } from './reading';
+import {
+  bringUpToDate,
+  lookUp,
+  pathOf,
+  readChanges,
+  readTable,
+  readTogether,
+  toDelta,
+} from './reading';
 import { fromWire, toWire } from './wire';
 
 /** Others can replace everything, or change very much, while it is read. */
 const ATTEMPTS = 3;
 
-/** The data on the server of this app. */
-export function createServerGateway(connection: Connection): DataGateway {
+const DAY = 24 * 60 * 60_000;
+
+/** The data on the server of this app. `copies` keeps a copy of the metadata, so that the next start is faster. */
+export function createServerGateway(
+  connection: Connection,
+  copies: CopyStore | null = null,
+): DataGateway {
   let currentId = '';
 
   const readInfo = async (): Promise<WorkspaceInfo | null> => {
@@ -63,6 +77,21 @@ export function createServerGateway(connection: Connection): DataGateway {
     }
   };
 
+  /** The current workspace as this browser knows it, with everything that has changed since. */
+  const readFromCopy = async (copy: WorkspaceCopy) => {
+    const [info, read] = await Promise.all([
+      readInfo(),
+      bringUpToDate(connection, copy.id, copy.position, copy.collections).catch((error) => {
+        const isGone =
+          error instanceof WorkspaceReplacedError ||
+          (error instanceof RequestError && error.code === 'not_found');
+        if (!isGone) throw error;
+        return null;
+      }),
+    ]);
+    return info?.id === copy.id && read ? { ...info, ...read } : null;
+  };
+
   const readRecord = async <K extends keyof LoadedRecords>(table: K, id: Id) => {
     try {
       const path = pathOf(currentId, 'records', table, id);
@@ -76,10 +105,27 @@ export function createServerGateway(connection: Connection): DataGateway {
 
   return {
     async loadWorkspace() {
-      const read = await readCurrent(COLLECTION_NAMES);
+      const copy = (await copies?.read().catch(() => null)) ?? null;
+      const known = copy && (await readFromCopy(copy));
+      const read = known ?? (await readCurrent(COLLECTION_NAMES));
       if (!read) return null;
       const { id, position, kept, tables: collections } = read;
       currentId = id;
+      const loadedAt = (known && copy?.loadedAt) ?? Date.now();
+      const isOld = Math.abs(Date.now() - loadedAt) > DAY;
+      if (copies && (isOld || position.head !== copy?.position.head)) {
+        whenIdle(async () => {
+          // Once a day from scratch, so that a mistake in the copy could not last.
+          const fresh = isOld ? await readCurrent(COLLECTION_NAMES) : read;
+          if (!fresh) return;
+          await copies.write({
+            id: fresh.id,
+            position: fresh.position,
+            collections: fresh.tables,
+            loadedAt: isOld ? Date.now() : loadedAt,
+          });
+        });
+      }
       return { id, position, kept, collections };
     },
 
@@ -124,6 +170,13 @@ export function createServerGateway(connection: Connection): DataGateway {
     },
     history: createHistoryGateway(connection, () => currentId),
   };
+}
+
+/** For work that must not delay the start. */
+function whenIdle(task: () => Promise<void>): void {
+  const run = () => void task().catch(console.warn);
+  if ('requestIdleCallback' in globalThis) requestIdleCallback(run, { timeout: 10_000 });
+  else setTimeout(run);
 }
 
 /** Nobody works with earlier data, so its tables do not have to be read at the same moment. */

@@ -7,6 +7,7 @@ import {
 } from '@/contract';
 import type { Id, IsoDateTime } from '@/domain';
 import { readRecords } from '../records/read';
+import { SQL } from '../records/statements';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -15,6 +16,11 @@ const INTERVAL = 10 * MINUTE;
 /** All versions of the last days are kept, then the last one of a day, and finally the last one of a month. */
 const KEEP_ALL = 2 * DAY;
 const KEEP_DAILY = 60 * DAY;
+/**
+ * So many characters are compressed in one request, which takes about 2 of the 10 ms that it has. What is longer is
+ * copied by the database as it is.
+ */
+const MAX_COMPRESSED = 150_000;
 
 interface Existing {
   id: Id;
@@ -79,6 +85,7 @@ export async function keepVersions(
 ): Promise<D1PreparedStatement[]> {
   const now = Date.parse(at);
   const statements: D1PreparedStatement[] = [];
+  let left = MAX_COMPRESSED;
   for (const [table, group] of Map.groupBy(changes, (change) => change.table)) {
     if (!isContentTable(table)) continue;
     const next = new Map(group.map((change) => [change.id, change]));
@@ -98,15 +105,25 @@ export async function keepVersions(
       const size = value ? sizeOf(value as WireRecords[ContentTable]) : 0;
       return keepsVersion || isWorthKeeping(existing, { at: now, actor, size });
     });
-    if (worthKeeping.length === 0) continue;
-    const contents = await readRecords(
-      db,
-      workspaceId,
-      table,
-      worthKeeping.map(({ id }) => id),
-    );
-    for (const { id, revision, record } of contents) {
-      const existing = worthKeeping.find((candidate) => candidate.id === id)!;
+    const short = worthKeeping.filter(({ size }) => (left -= size) >= 0);
+    const contents =
+      short.length === 0
+        ? []
+        : await readRecords(
+            db,
+            workspaceId,
+            table,
+            short.map(({ id }) => id),
+          );
+    for (const existing of worthKeeping) {
+      const { id } = existing;
+      const content = contents.find((candidate) => candidate.id === id);
+      if (!content) {
+        statements.push(copyVersion(db, workspaceId, table, id, at));
+        statements.push(...(await thinOut(db, workspaceId, table, id, now)));
+        continue;
+      }
+      const { revision, record } = content;
       statements.push(
         db
           .prepare(
@@ -133,6 +150,26 @@ export async function keepVersions(
   }
   return statements;
 }
+
+const copyVersion = (
+  db: D1Database,
+  workspaceId: string,
+  table: ContentTable,
+  id: Id,
+  at: IsoDateTime,
+): D1PreparedStatement =>
+  db
+    .prepare(
+      `INSERT OR IGNORE INTO content_versions
+         (workspace_id, table_name, record_id, revision, written_at, written_by, replaced_at, size, refers_to, data_version, record)
+       SELECT ?1, ?2, v.id, v.revision, v.updated_at, v.written_by, ?4, length(v.record),
+         (SELECT json_group_array(id) FROM (
+            SELECT id FROM attachments WHERE workspace_id = ?1 UNION ALL SELECT id FROM drawings WHERE workspace_id = ?1
+          ) WHERE instr(v.record, id) > 0), ?5, v.record
+       FROM (SELECT t.*, ${SQL[table].record} AS record FROM ${CONTENT[table].table} t
+             WHERE t.workspace_id = ?1 AND t.id = ?3) v`,
+    )
+    .bind(workspaceId, table, id, at, currentSchemaVersion());
 
 async function thinOut(
   db: D1Database,
@@ -168,8 +205,12 @@ const idsOfContentIn = (text: string): Id[] => [
 const compress = (text: string): Promise<ArrayBuffer> =>
   new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
 
-/** D1 returns binary data as a list of numbers. */
-export const decompress = (content: ArrayBuffer | readonly number[]): Promise<string> =>
-  new Response(
-    new Blob([new Uint8Array(content)]).stream().pipeThrough(new DecompressionStream('gzip')),
-  ).text();
+/** The record of a version as JSON. Long ones are not compressed. D1 returns binary data as a list of numbers. */
+export const decompress = async (
+  content: ArrayBuffer | readonly number[] | string,
+): Promise<string> =>
+  typeof content === 'string'
+    ? content
+    : new Response(
+        new Blob([new Uint8Array(content)]).stream().pipeThrough(new DecompressionStream('gzip')),
+      ).text();

@@ -4,7 +4,7 @@
 | ----------------------- | ------------------------------------------------------------------- | ----- |
 | `npm run check`         | types, lint, format, module boundaries, unused code, all unit tests | 30 s  |
 | `npm run test:e2e`      | every critical scenario in a real browser, with a real server       | 2 min |
-| `npm run test:perf`     | the performance targets below                                       | 30 s  |
+| `npm run test:perf`     | the performance targets below, and what requests cost               | 1 min |
 | `npm run specs`         | the format of the functional specs                                  | 5 s   |
 | `npx vitest run <path>` | unit tests of one module                                            | 1 s   |
 

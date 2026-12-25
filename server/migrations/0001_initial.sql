@@ -320,7 +320,7 @@ CREATE INDEX changes_deletions ON changes (workspace_id, table_name, record_id, 
 CREATE INDEX changes_by_record ON changes (workspace_id, table_name, record_id, revision) WHERE before IS NOT NULL;
 CREATE INDEX changes_by_step ON changes (workspace_id, step_id) WHERE step_id IS NOT NULL;
 
--- Earlier versions of documents and drawings: the record as JSON, compressed with gzip.
+-- Earlier versions of documents and drawings: the record as JSON, compressed with gzip unless it is very long.
 CREATE TABLE content_versions (
   workspace_id TEXT NOT NULL REFERENCES workspaces (id),
   table_name TEXT NOT NULL,
@@ -332,7 +332,7 @@ CREATE TABLE content_versions (
   size INTEGER NOT NULL,                 -- before compression
   refers_to TEXT NOT NULL,               -- ids of the files and drawings in it, which must be kept as well
   data_version INTEGER NOT NULL,         -- of the data format in which "record" is written
-  record BLOB NOT NULL,                  -- last, so that nobody has to read past it
+  record ANY NOT NULL,                   -- a blob when it is compressed, otherwise text. Last, so that nobody reads past it
   PRIMARY KEY (workspace_id, table_name, record_id, revision)
 ) STRICT;
 

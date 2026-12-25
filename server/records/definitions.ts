@@ -12,8 +12,6 @@ export interface RecordDefinition {
   table: string;
   /** In the order in which the fields appear in the record. */
   fields: Readonly<Record<string, Field>>;
-  /** Has the column "written_by", which the server fills in for its own use. */
-  hasAuthor: boolean;
 }
 
 const value = (column: string): Field => ({ kind: 'value', column });
@@ -35,9 +33,8 @@ const datesSetAt = value('dates_set_at');
 function define<K extends TableName>(
   table: string,
   fields: Record<keyof WireRecords[K], Field>,
-  hasAuthor = false,
 ): RecordDefinition {
-  return { table, fields, hasAuthor };
+  return { table, fields };
 }
 
 /**
@@ -53,30 +50,22 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     sha256: value('sha256'),
     createdAt: value('created_at'),
   }),
-  drawings: define<'drawings'>(
-    'drawings',
-    {
-      id,
-      content: value('content'),
-      preview: json('preview'),
-      conflicts: value('conflicts'),
-      plainText: value('plain_text'),
-      ...timestamps,
-    },
-    true,
-  ),
-  documents: define<'documents'>(
-    'documents',
-    {
-      id,
-      format: value('format'),
-      formatVersion: value('format_version'),
-      blocks: value('blocks'),
-      plainText: value('plain_text'),
-      ...timestamps,
-    },
-    true,
-  ),
+  drawings: define<'drawings'>('drawings', {
+    id,
+    content: value('content'),
+    preview: json('preview'),
+    conflicts: value('conflicts'),
+    plainText: value('plain_text'),
+    ...timestamps,
+  }),
+  documents: define<'documents'>('documents', {
+    id,
+    format: value('format'),
+    formatVersion: value('format_version'),
+    blocks: value('blocks'),
+    plainText: value('plain_text'),
+    ...timestamps,
+  }),
   topics: define<'topics'>('topics', {
     id,
     name: value('name'),

@@ -43,7 +43,7 @@ export async function readVersion(
        WHERE workspace_id = ?1 AND table_name = ?2 AND record_id = ?3 AND revision = ?4`,
     )
     .bind(workspaceId, table, id, revision)
-    .first<{ record: number[]; dataVersion: number }>();
+    .first<{ record: number[] | string; dataVersion: number }>();
   if (!version) throw new ApiError('not_found', 'This version is no longer kept');
   return `{"dataVersion":${version.dataVersion},"value":${await decompress(version.record)}}`;
 }
