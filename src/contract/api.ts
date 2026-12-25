@@ -9,6 +9,9 @@ export const API_PATH = '/api/v1';
 /** Names the version of the data format (`currentSchemaVersion`) that the app was built for. */
 export const DATA_VERSION_HEADER = 'X-HaoStudy-Data-Version';
 
+/** The half of a session that the page keeps, see `sendSession` in server/auth/access.ts. */
+export const SESSION_HEADER = 'X-HaoStudy-Session';
+
 export const TABLE_NAMES = [
   ...COLLECTION_NAMES,
   'documents',

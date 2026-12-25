@@ -4,7 +4,7 @@ import { edit, type Editor } from '../shared/edit';
 import { listPage, type Page, type PageRequest } from '../shared/pages';
 import { readRecord } from '../shared/read';
 import { none } from '../shared/selection';
-import { storeFile } from './files';
+import { storeFile, type Storage } from './files';
 import { toFile, type FileAnswer } from './schema';
 
 export const listFiles = (db: D1Database, page: PageRequest): Promise<Page<FileAnswer>> =>
@@ -23,7 +23,7 @@ const MOST_WITHOUT_CHECKSUM = 4 * 1024 * 1024;
 
 /** Stores the content of a file, and says under which checksum. */
 export async function receiveContent(
-  storage: { DB: D1Database; FILES: R2Bucket },
+  storage: Storage,
   request: Request,
   checksum: string | undefined,
 ): Promise<{ sha256: string; size: number }> {

@@ -25,6 +25,11 @@ The app SHALL ask for a password before it shows anything, SHALL never send the 
 - **WHEN** the password is wrong
 - **THEN** the app says so, and after several attempts the server refuses more for a while
 
+#### Scenario: Somebody else tries passwords
+
+- **WHEN** the server refuses all attempts because there were too many wrong ones from elsewhere
+- **THEN** a browser in which the user has signed in before still accepts the right password
+
 #### Scenario: Changing the password
 
 - **WHEN** the user enters the current and a new password in the settings
@@ -48,6 +53,11 @@ The settings SHALL list every signed-in browser and every key with its name and 
 - **WHEN** the user signs out another browser from the list
 - **THEN** that browser needs the password for its next request, and what it had not saved yet stays in it until then
 
+#### Scenario: Signing out
+
+- **WHEN** the user signs out of the browser in use
+- **THEN** whoever uses this browser next finds neither texts nor images in it
+
 #### Scenario: Signing out while something is not saved
 
 - **WHEN** the user signs out of the browser in use, and the server does not have all changes
@@ -59,8 +69,13 @@ The user SHALL be able to give AI agents and scripts access without the password
 
 #### Scenario: Creating a key
 
-- **WHEN** the user names a program and creates a key
+- **WHEN** the user names a program and enters the password
 - **THEN** the app shows the key exactly once, says that it gives access to everything, and offers to copy it
+
+#### Scenario: Somebody else at an open browser
+
+- **WHEN** somebody who does not know the password wants to create a key
+- **THEN** the server refuses it
 
 #### Scenario: Taking a key back
 
@@ -97,8 +112,13 @@ images, videos and audio that the user has linked or pasted.
 
 #### Scenario: A stored file contains a script
 
-- **WHEN** the user opens a stored image or file in a tab of its own, and it contains a script
+- **WHEN** the user opens a stored image, a picture of a drawing or a file in a tab of its own, and it contains a script
 - **THEN** the script has no access to the app or its data
+
+#### Scenario: Another server on the same computer
+
+- **WHEN** the user opens a page of another local server while HaoStudy runs on the same computer
+- **THEN** what the browser sends to that server is not enough to use HaoStudy
 
 #### Scenario: Search engines
 

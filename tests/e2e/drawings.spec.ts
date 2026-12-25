@@ -218,6 +218,37 @@ test.describe('drawings', () => {
     await expect(other).toContainText('This drawing is no longer stored');
   });
 
+  test('have pictures without access to the app, even if one of them contains a script', async ({
+    page,
+    context,
+    server,
+  }) => {
+    const editor = await openEditor(page);
+    await insertDrawing(page);
+    await drawBox(page, 500, 'Harmless');
+    await finish(page);
+    await expect(picture(editor)).toBeVisible();
+    await waitUntilSaved(page);
+    // Such a picture can come with a backup from somebody else, or from a program.
+    const id = await page.evaluate(async () => {
+      const body = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><script/></svg>';
+      const headers = { 'Content-Type': 'image/svg+xml' };
+      const response = await fetch('/api/v1/files?name=x.svg', { method: 'POST', headers, body });
+      return ((await response.json()) as { id: string }).id;
+    });
+    await changeRows(
+      server,
+      `UPDATE drawings SET preview = json_set(preview, '$.attachmentId', '${id}')`,
+    );
+    await page.reload();
+    await expect.poll(() => widthOf(picture(editor))).toBe(9);
+
+    // The menu of the browser offers to open an image in a new tab.
+    const tab = await context.newPage();
+    await tab.goto((await picture(editor).getAttribute('src'))!);
+    expect(await tab.evaluate(() => window.origin)).toBe('null');
+  });
+
   test('return to an earlier version', async ({ page, server }) => {
     const editor = await openEditor(page);
     await insertDrawing(page);

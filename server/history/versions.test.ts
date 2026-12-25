@@ -42,7 +42,11 @@ it('versions get fewer with age, but some of every time stay', () => {
     ago(400 * DAY),
   ]
     .toSorted((a, b) => a.localeCompare(b))
-    .map((replacedAt, index) => ({ revision: index + 1, replacedAt }));
+    .map((replacedAt, index) => ({
+      revision: index + 1,
+      replacedAt,
+      writtenBy: 'Edge on Windows',
+    }));
   const dropped = new Set(versionsToDrop(versions, NOW));
   const kept = versions.filter(({ revision }) => !dropped.has(revision));
   expect(kept.map(({ replacedAt }) => replacedAt)).toEqual([
@@ -51,6 +55,25 @@ it('versions get fewer with age, but some of every time stay', () => {
     ago(30 * DAY),
     ...Array.from({ length: 12 }, (_, index) => ago((11 - index) * 10 * MINUTE)),
   ]);
+});
+
+it('what the user had written last stays, however often a program changes it afterwards', () => {
+  const written = (days: number, revision: number, writtenBy: string) => ({
+    revision,
+    replacedAt: ago(days * DAY - revision * MINUTE),
+    writtenBy,
+  });
+  const byUser = 'Edge on Windows';
+  const byProgram = 'key: Copilot';
+  for (const days of [3, 100]) {
+    const versions = [
+      written(days, 1, byUser),
+      written(days, 2, byUser),
+      written(days, 3, byProgram),
+      written(days, 4, byProgram),
+    ];
+    expect(versionsToDrop(versions, NOW)).toEqual([3, 1]);
+  }
 });
 
 describe('saving a document', () => {

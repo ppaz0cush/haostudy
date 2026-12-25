@@ -31,7 +31,8 @@ DROP TABLE concepts_copy;
 -- and all indexes of the table again
 ```
 
-All of it has to be in one migration file, which is applied completely or not at all.
+All of it has to be in one migration file, which is applied completely or not at all. Triggers disappear with their table. The only ones are
+those of `files`: empty `files_total` before the rows are inserted again.
 
 ## Changing data with SQL
 

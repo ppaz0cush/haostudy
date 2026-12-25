@@ -1,19 +1,35 @@
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
 import type { Context } from 'hono';
+import { SESSION_HEADER } from '@/contract';
 import { ApiError } from '../http/errors';
 import type { AppEnv } from '../http/router';
 import { findSession, type Session } from './sessions';
 
 const YEAR = 365 * 24 * 60 * 60;
-const isSecure = (context: Context) => new URL(context.req.url).protocol === 'https:';
-/** With this prefix, browsers make sure that no other website or subdomain can set the cookie. */
-const cookieName = (context: Context) =>
-  isSecure(context) ? '__Host-haostudy_session' : 'haostudy_session';
+/** So many characters of a token are in the cookie of a local server, and almost as many in the page. */
+const HALF = 22;
 
-/** No script can read the cookie, and no other website can make the browser send it. */
-export function sendCookie(context: Context, token: string): void {
-  setCookie(context, cookieName(context), token, {
+export const isSecure = (context: Context) => new URL(context.req.url).protocol === 'https:';
+
+function cookieName(context: Context): string {
+  // With this prefix, browsers make sure that no other website or subdomain can set the cookie.
+  if (isSecure(context)) return '__Host-haostudy_session';
+  // Two servers on the same computer would overwrite the cookie of each other.
+  const { port } = new URL(context.req.url);
+  return port ? `haostudy_session_${port}` : 'haostudy_session';
+}
+
+/**
+ * Gives a browser its session. No script can read the cookie, and no other website can make the browser send it.
+ *
+ * But browsers send the cookie of a local server to every other server on the computer, because they do not look at the
+ * port. So the cookie has only one half of the token there. The page keeps the other one where only its own address can
+ * read it, and sends it along with every request. In production, nobody else can have the address, and the cookie is enough.
+ */
+export function sendSession(context: Context, token: string): { done: true; half: string | null } {
+  const isWhole = isSecure(context);
+  setCookie(context, cookieName(context), isWhole ? token : token.slice(0, HALF), {
     path: '/',
     httpOnly: true,
     secure: isSecure(context),
@@ -21,6 +37,7 @@ export function sendCookie(context: Context, token: string): void {
     // The session itself decides when it ends.
     maxAge: YEAR,
   });
+  return { done: true, half: isWhole ? null : token.slice(HALF) };
 }
 
 export const removeCookie = (context: Context): void =>
@@ -29,7 +46,8 @@ export const removeCookie = (context: Context): void =>
 /** Who sends the request; null when nobody has signed in. */
 export async function readSession(context: Context<AppEnv>): Promise<Session | null> {
   const [, key] = /^Bearer (\S+)$/i.exec(context.req.header('Authorization') ?? '') ?? [];
-  const token = key ?? getCookie(context, cookieName(context));
+  const cookie = getCookie(context, cookieName(context));
+  const token = key ?? (cookie && cookie + (context.req.header(SESSION_HEADER) ?? ''));
   const session = token ? await findSession(context.env.DB, token) : null;
   // A key in a cookie, or the other way round, is no mistake that anybody makes by accident.
   return session?.kind === (key ? 'key' : 'browser') ? session : null;
@@ -63,7 +81,10 @@ export const requireSession = createMiddleware<AppEnv>(async (context, next) => 
   await next();
 });
 
-/** For what decides who has access. A program with a key must not be able to lock the user out. */
+/**
+ * For what decides who has access, and for what cannot be undone. A program with a key must not be able to lock the user
+ * out or to destroy anything for good, even if somebody has hidden instructions in a text that it reads.
+ */
 export const requireBrowser = createMiddleware<AppEnv>(async (context, next) => {
   if (context.get('session').kind !== 'browser') {
     throw new ApiError(

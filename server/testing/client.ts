@@ -2,6 +2,7 @@ import { env, exports } from 'cloudflare:workers';
 import {
   API_PATH,
   createPasswordParameters,
+  SESSION_HEADER,
   toBase64Url,
   type AccountStatus,
   type ErrorBody,
@@ -24,9 +25,20 @@ interface Options {
   address?: string;
 }
 
-/** Something that talks to the server and remembers its cookies, like a browser. */
+/** Something that talks to the server like the app in a browser, and remembers what both of them would. */
 export function createClient({ origin = 'http://localhost', key, address }: Options = {}) {
-  let cookie = '';
+  let cookies = new Map<string, string>();
+  let half: string | null = null;
+  const remember = async (response: Response) => {
+    for (const cookie of response.headers.getSetCookie()) {
+      const [, name = '', value] = /^([^=]+)=([^;]*)/.exec(cookie) ?? [];
+      if (value) cookies.set(name, value);
+      else cookies.delete(name);
+    }
+    if (response.headers.getSetCookie().length === 0) return;
+    ({ half = null } = await response.clone().json<{ half?: string | null }>());
+  };
+  const cookieHeader = () => [...cookies].map(([name, value]) => `${name}=${value}`).join('; ');
   const send = async (
     method: string,
     path: string,
@@ -39,7 +51,8 @@ export function createClient({ origin = 'http://localhost', key, address }: Opti
         headers: {
           Origin: origin,
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Edg/140.0',
-          ...(cookie ? { Cookie: cookie } : {}),
+          ...(cookies.size > 0 ? { Cookie: cookieHeader() } : {}),
+          ...(half ? { [SESSION_HEADER]: half } : {}),
           ...(key ? { Authorization: `Bearer ${key}` } : {}),
           ...(address ? { 'CF-Connecting-IP': address } : {}),
           ...(body !== undefined && !(body instanceof ArrayBuffer)
@@ -50,8 +63,7 @@ export function createClient({ origin = 'http://localhost', key, address }: Opti
         body: body === undefined || body instanceof ArrayBuffer ? body : JSON.stringify(body),
       }),
     );
-    const received = response.headers.get('Set-Cookie');
-    if (received) cookie = received.split(';')[0] ?? '';
+    await remember(response);
     return response;
   };
   /** The answer as an object, with the code when it is an error. */
@@ -66,15 +78,22 @@ export function createClient({ origin = 'http://localhost', key, address }: Opti
     ask,
     signIn: (password: string) => ask('POST', '/account/sign-in', { proof: proofOf(password) }),
     status: () => ask<AccountStatus>('GET', '/account'),
-    get cookie() {
-      return cookie;
-    },
-    set cookie(value: string) {
-      cookie = value;
+    /** What it would show or give away: its cookies by name, and the half of the session that the page keeps. */
+    memory: () => ({ cookies: new Map(cookies), half }),
+    /** Goes on with what somebody else has remembered. */
+    takeOver(memory: { cookies: Map<string, string>; half?: string | null }) {
+      cookies = new Map(memory.cookies);
+      half = memory.half ?? null;
     },
   };
 }
 export type Client = ReturnType<typeof createClient>;
+
+/** A key for a program, from somebody whose password is "first". */
+export async function createKey(client: Client, name: string): Promise<string> {
+  const request = { name, proof: proofOf('first') };
+  return (await client.ask<{ key: string }>('POST', '/account/keys', request)).key;
+}
 
 /** Somebody who has just chosen the first password. */
 export async function signedInClient(options?: Options): Promise<Client> {

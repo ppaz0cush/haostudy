@@ -22,5 +22,6 @@
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "haostudy-files" }],
   // "local" is set by vite.config.ts, for everything that is not a build for production.
   "vars": { "ENVIRONMENT": "production" },
-  "observability": { "enabled": true },
+  // Only what the server writes itself. Cloudflare would add the complete address of every request, with what was searched for.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
 }

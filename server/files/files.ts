@@ -3,48 +3,94 @@ import { ApiError } from '../http/errors';
 
 /** Cloudflare accepts requests of up to 100 MB on the free plan. */
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
-/** Cloudflare charges for what is beyond 10 GB. Several files can arrive at once, so it stops a little earlier. */
-export const MAX_TOTAL_BYTES = 9_500_000_000;
+/** Cloudflare charges for what is beyond 10 GB, and the backups of the database are there as well. */
+export const MAX_TOTAL_BYTES = 9_000_000_000;
 
 const keyOf = (sha256: string) => `files/${sha256}`;
+
+export interface Storage {
+  DB: D1Database;
+  FILES: R2Bucket;
+}
 
 /**
  * Stores the content of a file under its checksum. The storage compares both while it receives the content, so
  * what arrives damaged is refused. Equal files are stored once, and none can ever be overwritten.
  */
-export async function storeFile(
-  { DB, FILES }: { DB: D1Database; FILES: R2Bucket },
-  sha256: string,
-  request: Request,
-): Promise<void> {
+export async function storeFile(storage: Storage, sha256: string, request: Request): Promise<void> {
+  const { DB: db, FILES: files } = storage;
   const size = Number(request.headers.get('Content-Length') ?? Number.NaN);
   if (Number.isNaN(size)) throw new ApiError('bad_request', 'The header Content-Length is missing');
   if (size > MAX_FILE_BYTES) {
     throw new ApiError('too_large', 'A file can have 50 MB at most');
   }
-  if (await isStored(DB, sha256)) return;
-  const total = await DB.prepare('SELECT coalesce(sum(size), 0) AS total FROM files').first<number>(
-    'total',
-  );
-  if (total! + size > MAX_TOTAL_BYTES) {
-    throw new ApiError(
-      'too_large',
-      'There is no space for more files. All files together can have 9.5 GB, because more would cost money',
-    );
-  }
+  if (await isStored(db, sha256)) return;
+  const upload = await reserveSpace(storage, sha256, size);
   try {
-    await FILES.put(keyOf(sha256), request.body ?? '', { sha256 });
+    await files.put(keyOf(sha256), request.body ?? '', { sha256 });
   } catch (error) {
+    // After any other failure, the file may be stored nevertheless. Then its space stays taken.
     if (!/checksum|sha-?256/i.test(String(error))) throw error;
+    await db.prepare('DELETE FROM uploads WHERE id = ?1').bind(upload).run();
     throw new ApiError('bad_request', 'The file did not arrive as it was sent');
   }
-  await DB.prepare('INSERT OR IGNORE INTO files (sha256, size, stored_at) VALUES (?1, ?2, ?3)')
-    .bind(sha256, size, nowIso())
-    .run();
+  await db.batch(noteStored(db, sha256, size));
 }
 
 const isStored = async (db: D1Database, sha256: string): Promise<boolean> =>
   (await db.prepare('SELECT 1 FROM files WHERE sha256 = ?1').bind(sha256).first()) !== null;
+
+const noteStored = (db: D1Database, sha256: string, size: number): D1PreparedStatement[] => [
+  db
+    .prepare('INSERT OR IGNORE INTO files (sha256, size, stored_at) VALUES (?1, ?2, ?3)')
+    .bind(sha256, size, nowIso()),
+  db.prepare('DELETE FROM uploads WHERE sha256 = ?1').bind(sha256),
+];
+
+/** Takes the space for a file before it arrives, and returns the id of the upload. Fails when there is not enough. */
+async function reserveSpace(storage: Storage, sha256: string, size: number): Promise<string> {
+  const id = crypto.randomUUID();
+  const reserve = async () => {
+    const { results } = await storage.DB.prepare(
+      `INSERT INTO uploads (id, sha256, size, started_at) SELECT ?1, ?2, ?3, ?4
+       WHERE coalesce((SELECT bytes FROM files_total), (SELECT sum(size) FROM files), 0)
+         + (SELECT coalesce(sum(size), 0) FROM uploads) + ?3 <= ?5
+       RETURNING id`,
+    )
+      .bind(id, sha256, size, nowIso(), MAX_TOTAL_BYTES)
+      .all();
+    return results.length > 0;
+  };
+  if (await reserve()) return id;
+  await settleOldUploads(storage);
+  if (await reserve()) return id;
+  throw new ApiError(
+    'too_large',
+    'There is no space for more files. All files together can have 9 GB, because more would cost money',
+  );
+}
+
+/** No upload takes that long. */
+const OLD = 24 * 60 * 60_000;
+/** One request may only ask the storage so often. */
+const MOST_AT_ONCE = 40;
+
+/** Finds out whether files are stored whose upload has never ended, for example because the server was stopped. */
+async function settleOldUploads({ DB: db, FILES: files }: Storage): Promise<void> {
+  const { results: old } = await db
+    .prepare('SELECT DISTINCT sha256 FROM uploads WHERE started_at < ?1 LIMIT ?2')
+    .bind(new Date(Date.now() - OLD).toISOString(), MOST_AT_ONCE)
+    .all<{ sha256: string }>();
+  const statements = await Promise.all(
+    old.map(async ({ sha256 }) => {
+      const file = await files.head(keyOf(sha256));
+      return file
+        ? noteStored(db, sha256, file.size)
+        : [db.prepare('DELETE FROM uploads WHERE sha256 = ?1').bind(sha256)];
+    }),
+  );
+  if (old.length > 0) await db.batch(statements.flat());
+}
 
 interface AttachmentRow {
   name: string;
@@ -53,15 +99,18 @@ interface AttachmentRow {
   sha256: string;
 }
 
-/** Browsers show these themselves. Everything else is only offered for download. */
-const SHOWN = /^(image|video|audio)\/|^application\/pdf$/;
+/**
+ * Browsers show these themselves. Everything else is only offered for download, and without its type: the security policy
+ * of the app allows scripts from its own address, so a stored file must never look like one. A list of types is no type.
+ */
+const SHOWN = /^((image|video|audio)\/[^,]*|application\/pdf)$/;
 
 /**
  * The content of a file for whoever is signed in. It can come from anywhere, for example an SVG from a website, so
  * the browser must neither run scripts in it nor guess that it is something else.
  */
 export async function sendFile(
-  { DB, FILES }: { DB: D1Database; FILES: R2Bucket },
+  { DB, FILES }: Storage,
   workspaceId: string,
   id: string,
   request: Request,
@@ -73,12 +122,13 @@ export async function sendFile(
     .first<AttachmentRow>();
   if (!file) throw new ApiError('not_found', 'This file is not stored');
   const etag = `"${file.sha256}"`;
+  const isShown = SHOWN.test(file.mime_type);
   const headers = {
     ETag: etag,
     // Content never changes under the same address. "private" keeps it out of shared caches.
     'Cache-Control': 'private, max-age=31536000, immutable',
-    'Content-Type': file.mime_type,
-    'Content-Disposition': `${SHOWN.test(file.mime_type) ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+    'Content-Type': isShown ? file.mime_type : 'application/octet-stream',
+    'Content-Disposition': `${isShown ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
     'Content-Security-Policy':
       "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
     'Cross-Origin-Resource-Policy': 'same-origin',
@@ -98,7 +148,7 @@ export async function sendFile(
 
 /** For programs, which know nothing about workspaces. */
 export async function sendCurrentFile(
-  storage: { DB: D1Database; FILES: R2Bucket },
+  storage: Storage,
   id: string,
   request: Request,
 ): Promise<Response> {

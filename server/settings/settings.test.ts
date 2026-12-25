@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
 import type { Settings, StorageUse } from '@/contract';
 import { MAX_TOTAL_BYTES } from '../files/files';
-import { createClient, signedInClient, type Client } from '../testing/client';
+import { createClient, createKey, signedInClient, type Client } from '../testing/client';
 import { resetDatabase } from '../testing/database';
 
 let client: Client;
@@ -40,7 +40,7 @@ it('refuses what is no setting, and changes nothing then', async () => {
 });
 
 it('says how much space is used, also to programs with a key', async () => {
-  const { key } = await client.ask<{ key: string }>('POST', '/account/keys', { name: 'Tool' });
+  const key = await createKey(client, 'Tool');
   const readUse = () => createClient({ key }).ask<StorageUse>('GET', '/storage');
   const before = await readUse();
   expect(before.database.used).toBeGreaterThan(10_000);

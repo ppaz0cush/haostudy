@@ -7,7 +7,7 @@ import {
   type RecordHistory,
   type TrashPage,
 } from '@/contract';
-import { createClient, signedInClient } from '../testing/client';
+import { createClient, createKey, signedInClient } from '../testing/client';
 import { concept, drawing, question, removal, startSaving, text } from '../testing/records';
 import { requireWorkspace } from '../workspaces/workspaces';
 import { readHistory, readVersion, readVersions } from './records';
@@ -191,10 +191,7 @@ describe('the addresses', () => {
     await user.save([text('doc_1', 'First'), concept('cpt_1', { documentId: 'doc_1' })]);
     await user.save([text('doc_1', 'Second')], { actor: 'key: Copilot' });
     await user.save([removal('concepts', 'cpt_1', 'step-1')]);
-    const { key } = await browser.ask<{ key: string }>('POST', '/account/keys', {
-      name: 'Copilot',
-    });
-    const program = createClient({ key });
+    const program = createClient({ key: await createKey(browser, 'Copilot') });
     const path = `/workspaces/${user.id}`;
 
     const versions = await program.ask<ContentVersions>(

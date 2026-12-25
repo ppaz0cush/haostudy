@@ -16,7 +16,7 @@ import {
   type WireRecord,
   type WorkspaceInfo,
 } from '@/contract';
-import { actorOf } from '../auth/access';
+import { actorOf, requireBrowser } from '../auth/access';
 import { ApiError } from '../http/errors';
 import { answers, body, createRouter, described, sendJson, type AppEnv } from '../http/router';
 import { findRecords, readPage, readRecords } from '../records/read';
@@ -98,7 +98,9 @@ export const workspaceRoutes = createRouter()
       method: 'post',
       path: '/workspaces/{id}/activate',
       tags,
-      summary: 'Makes a workspace the current one, and keeps the one before',
+      summary:
+        'Makes a workspace the current one, and keeps the one before. Not possible with a key',
+      middleware: requireBrowser,
       request: { params: z.object({ id }), body: body(activateRequestSchema) },
       responses: answers(done, 'It is the current workspace now'),
     }),
@@ -112,7 +114,8 @@ export const workspaceRoutes = createRouter()
       method: 'delete',
       path: '/workspaces/{id}',
       tags,
-      summary: 'Deletes an earlier state of the data for good',
+      summary: 'Deletes an earlier state of the data for good. Not possible with a key',
+      middleware: requireBrowser,
       request: { params: z.object({ id }) },
       responses: answers(done, 'It is deleted'),
     }),

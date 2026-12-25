@@ -1,23 +1,26 @@
 import { createRoute, z } from '@hono/zod-openapi';
+import type { Context } from 'hono';
 import {
   changePasswordSchema,
   newKeySchema,
   newPasswordSchema,
   signInSchema,
+  SESSION_HEADER,
   type AccessEntry,
   type AccountStatus,
 } from '@/contract';
 import { ApiError } from '../http/errors';
-import { answers, body, createRouter, described } from '../http/router';
+import { answers, body, createRouter, described, type AppEnv } from '../http/router';
 import {
   readSession,
   removeCookie,
   requireBrowser,
   requireOwnOrigin,
   requireSession,
-  sendCookie,
+  sendSession,
 } from './access';
-import { clientOf, forgetFailures, noteFailure, requireFewAttempts } from './attempts';
+import { countAttempt, forgetAttempts } from './attempts';
+import { identifyClient, rememberBrowser } from './known-browsers';
 import { isProofOf, readCredentials, replacePassword, setFirstPassword } from './password';
 import {
   createSession,
@@ -29,19 +32,35 @@ import {
 
 const tags = ['Account'];
 const done = z.object({ done: z.literal(true) });
+const signedIn = z.object({
+  done: z.literal(true),
+  half: z
+    .string()
+    .nullable()
+    .meta({
+      description: `On a local server, the cookie is not enough: this has to be sent with every request as ${SESSION_HEADER}`,
+    }),
+});
 const status = described<AccountStatus>('Whether somebody is signed in, and how to do that');
 
 /** Fails when the proof is wrong, and after too many of those also when it is right. */
-async function checkPassword(db: D1Database, headers: Headers, proof: string): Promise<void> {
-  const client = clientOf(headers);
-  await requireFewAttempts(db, client);
+async function checkPassword(c: Context<AppEnv>, proof: string): Promise<void> {
+  const { DB: db } = c.env;
   const credentials = await readCredentials(db);
   if (!credentials) throw new ApiError('setup_required', 'There is no password yet');
+  const client = await identifyClient(c);
+  await countAttempt(db, client);
   if (!(await isProofOf(proof, credentials))) {
-    await noteFailure(db, client);
     throw new ApiError('wrong_password', 'The password is not correct');
   }
-  await forgetFailures(db, client);
+  await forgetAttempts(db, client);
+}
+
+async function startSession(c: Context<AppEnv>) {
+  const name = describeBrowser(c.req.header('User-Agent'));
+  const { token } = await createSession(c.env.DB, 'browser', name);
+  await rememberBrowser(c);
+  return sendSession(c, token);
 }
 
 /** Signing in and out. These routes can be used by everybody. */
@@ -80,14 +99,12 @@ export const signInRoutes = createRouter()
       summary: 'Signs in with the password. Programs use a key instead',
       security: [],
       request: { body: body(signInSchema) },
-      responses: answers(done, 'Signed in. The answer sets a cookie'),
+      responses: answers(signedIn, 'Signed in. The answer sets a cookie'),
     }),
     async (c) => {
       requireOwnOrigin(c);
-      await checkPassword(c.env.DB, c.req.raw.headers, c.req.valid('json').proof);
-      const name = describeBrowser(c.req.header('User-Agent'));
-      sendCookie(c, (await createSession(c.env.DB, 'browser', name)).token);
-      return c.json({ done: true as const }, 200);
+      await checkPassword(c, c.req.valid('json').proof);
+      return c.json(await startSession(c), 200);
     },
   )
   .openapi(
@@ -98,7 +115,7 @@ export const signInRoutes = createRouter()
       summary: 'Chooses the first password. Only on a local server that has none',
       security: [],
       request: { body: body(newPasswordSchema) },
-      responses: answers(done, 'The password is set, and this browser is signed in'),
+      responses: answers(signedIn, 'The password is set, and this browser is signed in'),
     }),
     async (c) => {
       requireOwnOrigin(c);
@@ -107,9 +124,7 @@ export const signInRoutes = createRouter()
         throw new ApiError('forbidden', 'The first password is set with the tools of the project');
       }
       await setFirstPassword(c.env.DB, c.req.valid('json'));
-      const name = describeBrowser(c.req.header('User-Agent'));
-      sendCookie(c, (await createSession(c.env.DB, 'browser', name)).token);
-      return c.json({ done: true as const }, 200);
+      return c.json(await startSession(c), 200);
     },
   );
 
@@ -128,6 +143,8 @@ accountRoutes
     async (c) => {
       await deleteSession(c.env.DB, c.get('session').id);
       removeCookie(c);
+      // The browser keeps images for a year, so that they appear at once. Whoever uses it next must not find them.
+      c.header('Clear-Site-Data', '"cache"');
       return c.json({ done: true as const }, 200);
     },
   )
@@ -142,7 +159,7 @@ accountRoutes
     }),
     async (c) => {
       const { current, next } = c.req.valid('json');
-      await checkPassword(c.env.DB, c.req.raw.headers, current);
+      await checkPassword(c, current);
       await c.env.DB.batch([
         await replacePassword(c.env.DB, next),
         deleteOtherBrowsers(c.env.DB, c.get('session').id),
@@ -190,7 +207,8 @@ accountRoutes
       method: 'post',
       path: '/account/keys',
       tags,
-      summary: 'Creates a key with which a program can do everything except managing access',
+      summary:
+        'Creates a key with which a program can do everything except for managing access and deleting for good',
       request: { body: body(newKeySchema) },
       responses: answers(
         z.object({ key: z.string().meta({ description: 'Shown only this once' }) }),
@@ -198,7 +216,10 @@ accountRoutes
       ),
     }),
     async (c) => {
-      const { token } = await createSession(c.env.DB, 'key', c.req.valid('json').name);
+      const { name, proof } = c.req.valid('json');
+      // Whoever finds an open browser could otherwise give himself access that lasts.
+      await checkPassword(c, proof);
+      const { token } = await createSession(c.env.DB, 'key', name);
       return c.json({ key: token }, 200);
     },
   );

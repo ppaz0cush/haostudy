@@ -1,15 +1,22 @@
-import { nowIso } from '@/domain';
 import { ApiError } from '../http/errors';
 
 const MINUTE = 60_000;
 /** Enough for somebody who has forgotten which password it was. */
-const PER_CLIENT = { attempts: 10, within: 15 * MINUTE };
+const PER_CLIENT = { most: 10, within: 15 * MINUTE };
 /** Whoever attacks from many addresses must not get further either. */
-const IN_TOTAL = { attempts: 100, within: 60 * MINUTE };
+const IN_TOTAL = { most: 100, within: 60 * MINUTE };
+const EVERYBODY = '*';
+
+export interface Client {
+  /** Where the attempt comes from. */
+  id: string;
+  /** Somebody has signed in there before, so what others do does not matter. */
+  isKnown: boolean;
+}
 
 /**
- * Where an attempt comes from. Cloudflare sets the header itself. Whoever has an IPv6 address has billions of
- * them, so only the part that belongs to the connection counts.
+ * The address of whoever sends a request. Cloudflare sets the header itself. Whoever has an IPv6 address has billions
+ * of them, so only the part that belongs to the connection counts.
  */
 export function clientOf(headers: Headers): string {
   const address = headers.get('CF-Connecting-IP') ?? 'local';
@@ -18,37 +25,55 @@ export function clientOf(headers: Headers): string {
   return `${start.split(':').slice(0, 4).join(':')}::/64`;
 }
 
-/** Fails while there were too many wrong attempts. That is only read, so it costs no writes, which are limited. */
-export async function requireFewAttempts(db: D1Database, client: string): Promise<void> {
-  const since = (duration: number) => new Date(Date.now() - duration).toISOString();
-  const [own, all] = await db.batch<{ attempts: number }>([
+const EXCEEDED = `
+  SELECT f.until FROM json_each(?1) AS counter JOIN failed_sign_ins AS f ON f.client = counter.value ->> 'client'
+  WHERE f.attempts >= counter.value ->> 'most'`;
+
+/**
+ * Counts an attempt, and fails when there were too many. That happens in one step and before the password is checked:
+ * otherwise, a hundred attempts at the same moment would all see that there was none before. Refusing writes nothing and
+ * reads a handful of rows, because both are limited per day, and anybody can make the server do it.
+ */
+export async function countAttempt(db: D1Database, { id, isKnown }: Client): Promise<void> {
+  const now = Date.now();
+  const counters = [
+    { client: id, ...PER_CLIENT },
+    ...(isKnown ? [] : [{ client: EVERYBODY, ...IN_TOTAL }]),
+  ].map(({ client, most, within }) => ({
+    client,
+    most,
+    until: new Date(now + within).toISOString(),
+  }));
+  const list = JSON.stringify(counters);
+  const [, counted, exceeded] = await db.batch<{ until: string }>([
+    db.prepare('DELETE FROM failed_sign_ins WHERE until <= ?1').bind(new Date(now).toISOString()),
     db
-      .prepare('SELECT count(*) AS attempts FROM failed_sign_ins WHERE at > ?1 AND client = ?2')
-      .bind(since(PER_CLIENT.within), client),
-    db
-      .prepare('SELECT count(*) AS attempts FROM failed_sign_ins WHERE at > ?1')
-      .bind(since(IN_TOTAL.within)),
+      .prepare(
+        `INSERT INTO failed_sign_ins (client, attempts, until)
+         SELECT value ->> 'client', 1, value ->> 'until' FROM json_each(?1) WHERE NOT EXISTS (${EXCEEDED})
+         ON CONFLICT (client) DO UPDATE SET attempts = attempts + 1
+         RETURNING until`,
+      )
+      .bind(list),
+    db.prepare(`${EXCEEDED} ORDER BY f.until DESC`).bind(list),
   ]);
-  const isTooMany = (result: typeof own, { attempts }: { attempts: number }) =>
-    (result?.results[0]?.attempts ?? 0) >= attempts;
-  const exceeded = isTooMany(own, PER_CLIENT) ? PER_CLIENT : isTooMany(all, IN_TOTAL) && IN_TOTAL;
-  if (!exceeded) return;
+  if (counted!.results.length > 0) return;
+  const wait = Math.max(Date.parse(exceeded?.results[0]?.until ?? '') - now || MINUTE, 1000);
+  const minutes = Math.ceil(wait / MINUTE);
   throw new ApiError(
     'too_many_attempts',
-    `There were too many wrong passwords. Try again in ${exceeded.within / MINUTE} minutes`,
+    `There were too many wrong passwords. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`,
     undefined,
-    { 'Retry-After': String(exceeded.within / 1000) },
+    { 'Retry-After': String(Math.ceil(wait / 1000)) },
   );
 }
 
-export async function noteFailure(db: D1Database, client: string): Promise<void> {
-  const outdated = new Date(Date.now() - IN_TOTAL.within).toISOString();
-  await db.batch([
-    db.prepare('DELETE FROM failed_sign_ins WHERE at <= ?1').bind(outdated),
-    db.prepare('INSERT INTO failed_sign_ins (client, at) VALUES (?1, ?2)').bind(client, nowIso()),
-  ]);
-}
-
-export async function forgetFailures(db: D1Database, client: string): Promise<void> {
-  await db.prepare('DELETE FROM failed_sign_ins WHERE client = ?1').bind(client).run();
+/** The password was right, so the attempt was no wrong one after all. */
+export async function forgetAttempts(db: D1Database, { id, isKnown }: Client): Promise<void> {
+  const statements = [db.prepare('DELETE FROM failed_sign_ins WHERE client = ?1').bind(id)];
+  if (!isKnown) {
+    const uncount = 'UPDATE failed_sign_ins SET attempts = attempts - 1 WHERE client = ?1';
+    statements.push(db.prepare(uncount).bind(EVERYBODY));
+  }
+  await db.batch(statements);
 }

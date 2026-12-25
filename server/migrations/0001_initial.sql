@@ -30,6 +30,30 @@ CREATE TABLE files (
   stored_at TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
 
+-- How much all files take up together. Adding them up again for every new file would use up the reads of a day when a
+-- backup with thousands of images is restored. The triggers keep it right, whoever changes "files".
+CREATE TABLE files_total (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  bytes INTEGER NOT NULL
+) STRICT;
+CREATE TRIGGER files_total_grows AFTER INSERT ON files BEGIN
+  UPDATE files_total SET bytes = bytes + new.size;
+  -- The first file, or the first one in a copy that was made without this table.
+  INSERT INTO files_total (id, bytes) SELECT 1, (SELECT sum(size) FROM files) WHERE NOT EXISTS (SELECT 1 FROM files_total);
+END;
+CREATE TRIGGER files_total_shrinks AFTER DELETE ON files BEGIN
+  UPDATE files_total SET bytes = bytes - old.size;
+END;
+
+-- Files on their way into the storage. Their space is taken already, so that many at once cannot exceed the limit
+-- together. An entry that stays belongs to an upload that has never ended: its file may be stored or not.
+CREATE TABLE uploads (
+  id TEXT PRIMARY KEY,
+  sha256 TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  started_at TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE attachments (
   workspace_id TEXT NOT NULL REFERENCES workspaces (id),
   id TEXT NOT NULL,
@@ -363,12 +387,19 @@ CREATE TABLE sessions (
 ) STRICT, WITHOUT ROWID;
 CREATE UNIQUE INDEX sessions_by_token ON sessions (token_hash);
 
+-- Browsers in which somebody has signed in before. Wrong passwords that others try do not keep the user out there.
+CREATE TABLE known_browsers (
+  token_hash TEXT PRIMARY KEY,
+  expires_at TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
+-- How many wrong passwords were tried lately. One row for each place, so that refusing more of them reads almost nothing.
 CREATE TABLE failed_sign_ins (
-  id INTEGER PRIMARY KEY,
-  client TEXT NOT NULL,
-  at TEXT NOT NULL
-) STRICT;
-CREATE INDEX failed_sign_ins_by_time ON failed_sign_ins (at);
+  client TEXT PRIMARY KEY,               -- an address, the hash of a known browser, or * for all others together
+  attempts INTEGER NOT NULL,
+  until TEXT NOT NULL                    -- when counting starts again
+) STRICT, WITHOUT ROWID;
+CREATE INDEX failed_sign_ins_by_time ON failed_sign_ins (until);
 
 -- What a program was told about a change it made, for the case that the answer got lost and it asks again. Only for a day,
 -- and never needed in a backup.

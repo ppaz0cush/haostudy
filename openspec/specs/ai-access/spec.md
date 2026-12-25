@@ -30,6 +30,11 @@ The app SHALL give assistants access only after the user has switched it on, and
 - **WHEN** an assistant reads the settings or the page that shows the key
 - **THEN** the answer does not contain it
 
+#### Scenario: Passwords stay secret
+
+- **WHEN** an assistant looks at the screen while the user types a password, visible or not
+- **THEN** the answer does not contain it
+
 ### Requirement: Reading everything
 
 The app SHALL let an assistant read all records, documents, drawings and files, the settings, and what is on the screen, including changes that are not saved yet.

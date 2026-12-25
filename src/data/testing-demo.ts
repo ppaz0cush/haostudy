@@ -10,7 +10,8 @@ export const generate = (dataset: Dataset) =>
   dataset === 'stress' ? generateStressWorkspace() : generateMockWorkspace();
 
 /** Fills a server, for tests in a browser (`tests/e2e/server.ts`). Returns the id of the workspace. */
-export const fillServer = (origin: string, key: string, dataset: Dataset): Promise<string> =>
+export const fillServer = (origin: string, cookie: string, dataset: Dataset): Promise<string> =>
   createServerGateway(
-    createConnection({ origin, headers: { Authorization: `Bearer ${key}` } }),
+    // Only a browser may replace all data.
+    createConnection({ origin, headers: { Cookie: cookie, Origin: origin } }),
   ).replaceAll(generate(dataset));
