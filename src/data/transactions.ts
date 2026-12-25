@@ -25,13 +25,15 @@ interface Stacks {
   redo: readonly HistoryEntry[];
   /** The turn of the latest new step. */
   changedAt: number;
+  /** The step of the latest action, for "Undo" in its message. None if the action changed nothing. */
+  latestId: number | null;
 }
 
 interface HistoryState {
   scopes: ReadonlyMap<string, Stacks>;
 }
 
-const EMPTY: Stacks = { undo: [], redo: [], changedAt: 0 };
+const EMPTY: Stacks = { undo: [], redo: [], changedAt: 0, latestId: null };
 const useHistoryStore = create<HistoryState>()(() => ({ scopes: new Map() }));
 
 const stacksOf = (scope: string) => useHistoryStore.getState().scopes.get(scope) ?? EMPTY;
@@ -67,20 +69,28 @@ export function transact<T>(options: TransactOptions, operation: (tx: Tx) => T):
   const tx = createRecordingTx();
   const result = operation(tx);
   const changes = tx.changes();
-  if (changes.length === 0) return result;
+  const { label, scope = APP_SCOPE, mergeKey, undoable = true, restoresDates } = options;
+  if (changes.length === 0) {
+    if (undoable) setStacks(scope, { latestId: null });
+    return result;
+  }
   publish(changes);
-  if (options.undoable === false) return result;
+  if (!undoable) return result;
 
-  const { label, scope = APP_SCOPE, mergeKey, restoresDates } = options;
   const { undo } = stacksOf(scope);
   const last = undo.at(-1);
   const at = Date.now();
   const turn = ++lastTurn;
   const isExtension = last && mergeKey && last.mergeKey === mergeKey && at - last.at < MERGE_WINDOW;
-  const entries = isExtension
-    ? [...undo.slice(0, -1), { ...last, changes: mergeChanges(last.changes, changes), at, turn }]
-    : [...undo, { id: nextEntryId++, label, changes, mergeKey, restoresDates, at, turn }];
-  setStacks(scope, { undo: entries, redo: [], changedAt: turn });
+  const entry = isExtension
+    ? { ...last, changes: mergeChanges(last.changes, changes), at, turn }
+    : { id: nextEntryId++, label, changes, mergeKey, restoresDates, at, turn };
+  setStacks(scope, {
+    undo: [...(isExtension ? undo.slice(0, -1) : undo), entry],
+    redo: [],
+    changedAt: turn,
+    latestId: entry.id,
+  });
   return result;
 }
 
@@ -167,7 +177,7 @@ export const redo = (scopes: Scopes = APP_SCOPE, openId?: Id): UndoResult | null
 
 /** For "Undo" in a toast: reverses the latest action of the scope, even if others followed. */
 export function undoHandle(scope: string = APP_SCOPE): () => UndoResult | null {
-  const id = stacksOf(scope).undo.at(-1)?.id;
+  const id = stacksOf(scope).latestId;
   return () => {
     const { undo: entries } = stacksOf(scope);
     const entry = entries.find((candidate) => candidate.id === id);

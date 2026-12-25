@@ -124,6 +124,16 @@ describe('undo and redo', () => {
     expect(concept(redis.id)?.topicIds).toEqual(['b', 'c', 'a']);
   });
 
+  it('takes back nothing for an action that changed nothing', () => {
+    const redis = addConcept('Redis');
+    rename(redis.id, 'Redis 8');
+    // For example adding a concept to a board that contains it already.
+    transact({ label: 'Add to board' }, () => null);
+    expect(undoHandle()()).toBeNull();
+    expect(concept(redis.id)?.title).toBe('Redis 8');
+    expect(undo()).toEqual({ label: 'Rename', done: true });
+  });
+
   it('does not bring back a connection whose concept is gone', () => {
     const [a, b] = [addConcept('A'), addConcept('B')];
     const relationship = transact({ label: 'Connect' }, (tx) =>
