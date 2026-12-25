@@ -73,7 +73,8 @@ async function serve(folder: DataFolder, port: number): Promise<void> {
   // Not before: when building fails, the version from yesterday can still use the data.
   await updateDatabase(folder);
   await tellStoppedApp(folder);
-  await preview({ ...options, preview: { port, strictPort: true } });
+  // Not "localhost": where that has two addresses, Node may listen at one and look for the app at the other.
+  await preview({ ...options, preview: { host: '127.0.0.1', port, strictPort: true } });
 }
 
 export const untilStopped = (): Promise<void> =>

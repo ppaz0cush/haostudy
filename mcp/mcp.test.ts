@@ -174,14 +174,14 @@ describe('the server', () => {
       configFile: false,
       logLevel: 'silent',
       plugins: [mcpPlugin(), answersAll],
-      server: { port: 0, ws: false },
+      server: { host: '127.0.0.1', port: 0, ws: false },
     });
     await server.listen();
     const { port } = server.httpServer!.address() as AddressInfo;
     const connect = (path: string) =>
       new Promise((resolve) => {
-        const socket = new WebSocketClient(`ws://localhost:${port}${path}`, {
-          origin: `http://localhost:${port}`,
+        const socket = new WebSocketClient(`ws://127.0.0.1:${port}${path}`, {
+          origin: `http://127.0.0.1:${port}`,
         });
         socket.on('error', ({ message }) => resolve(message));
         socket.on('open', () => socket.ping());
