@@ -34,6 +34,10 @@ exists; when another kind is deleted, its relationships become "related to".
 Documents of deleted owners remain until the user cleans up in Settings, which keeps undo simple. The same holds for drawings
 whose block was deleted.
 
+**Taking back that something was created** removes it only while nothing else depends on it (`isInUse`) and nobody has changed it.
+A question with an answer, a rearranged board, or a topic that something is filed under stays, and with it everything that was
+created in the same step. Dates do not count as a change.
+
 **Drawings** belong to the documents that show them. Copying or pasting a drawing creates an independent one. Its images are
 shared, because files never change. When a drawing was changed in two places at the same time, both versions are kept until
 the user has chosen.
@@ -43,8 +47,10 @@ hand. Practicing does not change it: how well an answer was recalled is the conf
 
 **Recall.** Confidence goes from 1 (blank) to 5 (fluent); null means not rated. Rating a recall appends a
 `QuestionReview` and updates the question. It is not an edit: `updatedAt` stays, so "recently modified" means the
-content. Below 4, or without a rating, a question "needs practice". A review can be corrected or taken back right after rating, and is never
-touched later, because future spaced repetition depends on it. `reviewCount`, `lastReviewedAt` and `confidence` of the
+content. Below 4, or without a rating, a question "needs practice". A review can be taken back right after rating. Rating again within
+five minutes corrects it; hiding the answer or waiting longer makes the next rating a new review. Going back to a question in the
+running practice session is an explicit correction, so it changes that review at any time. Otherwise a review is never touched
+later, because future spaced repetition depends on it. `reviewCount`, `lastReviewedAt` and `confidence` of the
 question are a summary of its reviews; confidence can also be set by hand.
 
 **Note.** One per question, for what to remember next time. Writing it is an edit, not a review. It can give hints, so it is hidden

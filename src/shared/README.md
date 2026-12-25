@@ -17,6 +17,8 @@ Building blocks without any knowledge of concepts, questions or boards.
 - One menu, one popover and one dialog exist for the whole app. Open them with `openMenu`,
   `openPopover` and `confirm` from `ui/overlays.ts`; do not render your own.
 - Popover content stays open while data changes, so pass a `Live` value (`lib/live.ts`) or read the store.
+- An action in a `toast` that undoes something returns what `undoHandle` returned, so that the user is told when it was kept.
 - Components take `tone` (a palette name) instead of colors. `data-tone` maps it to theme colors.
 - View state that should survive a restart uses `createPersistedStore(name)`. Knowledge never does.
 - App-wide shortcuts are fallbacks: a page or panel can use the same key for something more specific.
+- Keys that act on a selection pass `within` to `useShortcut`: they are for the part of the page that shows the selection.

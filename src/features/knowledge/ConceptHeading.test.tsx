@@ -12,5 +12,5 @@ it('leaves no trace of a title that was typed for a concept that is deleted by t
   await userEvent.type(screen.getByLabelText('Title'), ' Cluster');
   act(() => transact({ label: 'Delete concept' }, (tx) => deleteConcepts(tx, [concept.id])));
   unmount();
-  expect(undo()).toBe('Delete concept');
+  expect(undo()).toEqual({ label: 'Delete concept', done: true });
 });

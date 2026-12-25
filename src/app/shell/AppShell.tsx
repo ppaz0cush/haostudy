@@ -7,7 +7,7 @@ import { openNewConcept, openNewQuestion } from '@/features/knowledge';
 import { routes, usePeek } from '@/navigation';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { OverlayHost } from '@/shared/ui/OverlayHost';
-import { toast } from '@/shared/ui/toast';
+import { toastUndo } from '@/shared/ui/toast';
 import { PeekPanel } from './PeekPanel';
 import { SaveErrorBar } from './SaveIndicator';
 import { toggleSidebar, useDialogs } from './shell-store';
@@ -61,8 +61,8 @@ function useGlobalShortcuts(): void {
   });
   useShortcut(SHORTCUTS.toggleSidebar.keys, toggleSidebar, { ...fallback, inInputs: true });
   useShortcut(SHORTCUTS.help.keys, () => useDialogs.setState({ open: 'shortcuts' }), fallback);
-  useShortcut(SHORTCUTS.undo.keys, () => announce('Undone', undo()), fallback);
-  useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => announce('Redone', redo()), fallback);
+  useShortcut(SHORTCUTS.undo.keys, () => toastUndo('undone', undo()), fallback);
+  useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => toastUndo('redone', redo()), fallback);
   useShortcut(
     SHORTCUTS.newConcept.keys,
     () => openNewConcept({ open: (id) => open({ type: 'concept', id }) }),
@@ -79,7 +79,3 @@ function useGlobalShortcuts(): void {
   useShortcut(SHORTCUTS.goRevision.keys, () => void navigate(routes.revision), fallback);
   useShortcut(SHORTCUTS.goSettings.keys, () => void navigate(routes.settings()), fallback);
 }
-
-const announce = (verb: string, label: string | null): void => {
-  if (label) toast({ title: `${verb}: ${label.toLowerCase()}` });
-};

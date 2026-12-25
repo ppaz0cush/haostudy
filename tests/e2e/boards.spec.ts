@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import {
   centerOf,
   drag,
@@ -10,6 +11,41 @@ import {
   reload,
   test,
 } from './fixtures';
+
+type Layout = Record<string, { x: number; y: number; width: number; height: number }>;
+
+/** Place and size of every concept on the board, independent of zoom and scrolling. */
+const layoutOf = (page: Page): Promise<Layout> =>
+  page.locator('.react-flow__node').evaluateAll((nodes) =>
+    Object.fromEntries(
+      (nodes as HTMLElement[]).map((element) => {
+        const { offsetWidth: width, offsetHeight: height, style, dataset } = element;
+        const { e: x, f: y } = new DOMMatrix(style.transform);
+        return [dataset.id!.split('--')[1], { x, y, width, height }];
+      }),
+    ),
+  );
+
+const changedIn = (before: Layout, after: Layout) =>
+  Object.keys(before)
+    .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+    .toSorted();
+
+const overlapsIn = (layout: Layout) =>
+  Object.entries(layout)
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .flatMap(([a, one], index, all) =>
+      all
+        .slice(index + 1)
+        .filter(
+          ([, two]) =>
+            one.x < two.x + two.width &&
+            two.x < one.x + one.width &&
+            one.y < two.y + two.height &&
+            two.y < one.y + one.height,
+        )
+        .map(([b]) => `${a} and ${b}`),
+    );
 
 test.describe('boards', () => {
   test('creating a concept takes a double-click, a name and Enter', async ({ page }) => {
@@ -25,7 +61,8 @@ test.describe('boards', () => {
     // It is a real concept in the board's topic, not just a drawing.
     await page.goto('/knowledge');
     await page.getByLabel('Filter concepts').fill('redis vector sets');
-    await expect(page.getByRole('row', { name: /Redis Vector Sets/ })).toContainText('Redis');
+    const row = page.getByRole('row', { name: /Redis Vector Sets/ });
+    await expect(row.locator('[data-column=topics]')).toHaveText('Redis');
   });
 
   test('suggests an existing concept instead of creating a duplicate', async ({ page }) => {
@@ -37,6 +74,30 @@ test.describe('boards', () => {
     await expect(page.getByRole('option', { name: /Create another/ })).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(node(page, 'rate-limiting')).toBeVisible();
+  });
+
+  test('a board opens in its place and does not move under the pointer', async ({ page }) => {
+    await page.goto('/boards');
+    const places = page.evaluate(
+      (id) =>
+        new Promise<string[]>((resolve) => {
+          const seen: string[] = [];
+          const eachFrame = () => {
+            const element = document.querySelector(`[data-testid="${id}"]`);
+            // The timer runs after the frame has been painted, so this is what the user sees.
+            setTimeout(() => {
+              const box = element?.getBoundingClientRect();
+              if (box) seen.push(`${Math.round(box.x)}, ${Math.round(box.y)}`);
+              if (seen.length < 40) requestAnimationFrame(eachFrame);
+              else resolve([...new Set(seen)]);
+            });
+          };
+          requestAnimationFrame(eachFrame);
+        }),
+      'node-cpt_redis-pubsub',
+    );
+    await page.getByRole('link', { name: 'Redis Overview' }).first().click();
+    expect(await places).toHaveLength(1);
   });
 
   test('moved nodes keep their position, independently of other boards', async ({ page }) => {
@@ -55,6 +116,74 @@ test.describe('boards', () => {
     expect(await positionOnBoard(target)).toBe(moved);
     await openBoard(page, 'redis-in-practice');
     expect(await positionOnBoard(node(page, 'rate-limiting'))).toBe(elsewhere);
+  });
+
+  test('several selected concepts move together, as one step', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const before = await layoutOf(page);
+    await node(page, 'valkey').click();
+    await node(page, 'memcached').click({ modifiers: ['Shift'] });
+    const start = await centerOf(node(page, 'valkey'));
+    await drag(page, start, { x: start.x + 40, y: start.y + 60 });
+    const after = await layoutOf(page);
+    expect(changedIn(before, after)).toEqual(['memcached', 'valkey']);
+    const stepOf = (key: string) => [
+      after[key]!.x - before[key]!.x,
+      after[key]!.y - before[key]!.y,
+    ];
+    expect(stepOf('memcached')).toEqual(stepOf('valkey'));
+
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => layoutOf(page)).toEqual(before);
+  });
+
+  test('a concept is resized at its corner and keeps its size', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const before = await layoutOf(page);
+    await node(page, 'valkey').click();
+    const corner = await centerOf(page.locator('.concept-resize-handle.bottom.right'));
+    await drag(page, corner, { x: corner.x + 50, y: corner.y + 40 });
+    const after = await layoutOf(page);
+    expect(changedIn(before, after)).toEqual(['valkey']);
+    const [old, now] = [before.valkey!, after.valkey!];
+    expect([now.x, now.y]).toEqual([old.x, old.y]);
+    expect(now.width).toBeGreaterThan(old.width + 40);
+    expect(now.height).toBeGreaterThan(old.height + 30);
+
+    await reload(page);
+    await expect.poll(() => layoutOf(page)).toEqual(after);
+  });
+
+  test('arranging a selection leaves the other concepts where they are', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const before = await layoutOf(page);
+    const chosen = ['memcached', 'redis-pubsub', 'valkey'];
+    for (const key of chosen) await node(page, key).click({ modifiers: ['Shift'] });
+    await node(page, 'valkey').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Arrange selection' }).click();
+    await page.getByRole('menuitem', { name: 'In layers' }).click();
+    await expect.poll(async () => changedIn(before, await layoutOf(page))).not.toEqual([]);
+    const after = await layoutOf(page);
+    expect(chosen).toEqual(expect.arrayContaining(changedIn(before, after)));
+    const partOf = (layout: Layout) => Object.fromEntries(chosen.map((key) => [key, layout[key]!]));
+    expect(overlapsIn(partOf(after))).toEqual([]);
+
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => layoutOf(page)).toEqual(before);
+  });
+
+  test('arranging all concepts ends overlaps, and can be undone', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    await drag(page, await centerOf(node(page, 'valkey')), await centerOf(node(page, 'memcached')));
+    const before = await layoutOf(page);
+    expect(overlapsIn(before)).toEqual(['memcached and valkey']);
+    await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'By closeness' }).click();
+    await expect.poll(async () => overlapsIn(await layoutOf(page))).toEqual([]);
+    expect(Object.keys(await layoutOf(page))).toHaveLength(Object.keys(before).length);
+
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => layoutOf(page)).toEqual(before);
   });
 
   test('undo and redo cover moving and removing', async ({ page }) => {
@@ -99,6 +228,34 @@ test.describe('boards', () => {
     expect(await positionOnBoard(target)).toBe(moved);
   });
 
+  test('undo on a board also covers what was done elsewhere, newest first', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const target = node(page, 'redis-pubsub');
+    const before = await positionOnBoard(target);
+    const start = await centerOf(target);
+    await drag(page, start, { x: start.x - 20, y: start.y + 70 });
+    const moved = await positionOnBoard(target);
+    await node(page, 'valkey').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Delete concept everywhere' }).click();
+    await expect(node(page, 'valkey')).toHaveCount(0);
+    await page.getByLabel('Dismiss').click();
+
+    await page.keyboard.press('Control+z');
+    await expect(node(page, 'valkey')).toBeVisible();
+    await expect(page.getByText('Undone: delete concept')).toBeVisible();
+    expect(await positionOnBoard(target)).toBe(moved);
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => positionOnBoard(target)).toBe(before);
+    await expect(page.getByText(/^Undone: /)).toHaveText('Undone: move concept');
+
+    // The buttons do the same, and leave the focus in the header.
+    await page.getByRole('button', { name: 'Redo: Move concept' }).click();
+    await expect.poll(() => positionOnBoard(target)).toBe(moved);
+    await expect(page.getByText('Redone: move concept')).toBeVisible();
+    await page.keyboard.press('Control+Shift+z');
+    await expect(node(page, 'valkey')).toHaveCount(0);
+  });
+
   test('removing a node keeps the concept and its document', async ({ page }) => {
     await openBoard(page, 'redis-in-practice');
     await node(page, 'rate-limiting').click({ button: 'right' });
@@ -112,6 +269,43 @@ test.describe('boards', () => {
     await expect(node(page, 'rate-limiting')).toBeVisible();
     await page.goto('/concepts/cpt_rate-limiting');
     await expect(page.getByTestId('document-editor')).toContainText('A limit is a policy');
+  });
+
+  test('keys in the side panel leave the selected concept alone', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const target = node(page, 'valkey');
+    const place = await positionOnBoard(target);
+    await target.dblclick();
+    const panel = page.getByRole('complementary', { name: 'Concept' });
+    await panel.getByRole('tab', { name: 'Connections' }).click();
+    for (const key of ['Delete', 'Backspace', 'ArrowRight', 'F2', 'f']) {
+      await page.keyboard.press(key);
+    }
+    await expect(target).toBeVisible();
+    expect(await positionOnBoard(target)).toBe(place);
+    await expect(page.getByLabel('Concept name')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Back to board' })).toHaveCount(0);
+
+    // A click on the concept is enough to go on with the board.
+    await target.click();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => positionOnBoard(target)).not.toBe(place);
+    await page.keyboard.press('Delete');
+    await expect(target).toHaveCount(0);
+  });
+
+  test('holding Delete removes concepts from the board, but no connection', async ({ page }) => {
+    const line = page.locator('[data-id="rel_redis--redis-session-store"]');
+    await openBoard(page, 'redis-overview');
+    const middle = await centerOf(line.locator('text'));
+    await page.mouse.click(middle.x, middle.y);
+    await page.keyboard.press('Control+a');
+    await page.keyboard.down('Delete');
+    await expect(page.locator('.react-flow__node')).toHaveCount(0);
+    await page.keyboard.down('Delete');
+    await page.keyboard.up('Delete');
+    await openBoard(page, 'redis-in-practice');
+    await expect(line).toHaveCount(1);
   });
 
   test('dragging between nodes connects them and offers the kind of connection', async ({
@@ -131,6 +325,59 @@ test.describe('boards', () => {
     await panel.getByRole('tab', { name: 'Connections 1' }).click();
     await expect(panel.getByRole('heading', { name: 'alternative to' })).toBeVisible();
     await expect(panel.getByRole('link', { name: 'Hash Tags' })).toBeVisible();
+  });
+
+  test('connecting two concepts again adds a second kind of connection', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const source = node(page, 'valkey');
+    const box = (await source.boundingBox())!;
+    const target = await centerOf(node(page, 'redis-hash-tags'));
+    const connect = () => drag(page, { x: box.x + box.width / 2, y: box.y - 1 }, target);
+    const header = page.locator('header').filter({ hasText: 'Redis Overview' });
+    await expect(header).toContainText(', 90 connections');
+    await source.hover();
+    await connect();
+    await page.keyboard.press('Escape');
+    await expect(header).toContainText(', 91 connections');
+
+    // Drawing a hidden connection shows it again, and only looking at the menu adds nothing.
+    const middle = await centerOf(page.locator('.react-flow__edge.selected text'));
+    await page.mouse.click(middle.x, middle.y, { button: 'right' });
+    await page.getByRole('menuitem', { name: 'Hide on this board' }).click();
+    await expect(header).toContainText(', 90 connections');
+    await connect();
+    const kinds = page.getByRole('menuitem');
+    await expect(kinds.filter({ has: page.getByLabel('Selected') })).toHaveText(['related to']);
+    await page.keyboard.press('Escape');
+    await expect(kinds).toHaveCount(0);
+    await expect(header).toContainText(', 91 connections');
+
+    await connect();
+    await page.getByRole('menuitem', { name: 'alternative to' }).click();
+    await expect(header).toContainText(', 92 connections');
+    await source.dblclick();
+    const panel = page.getByRole('complementary', { name: 'Concept' });
+    await panel.getByRole('tab', { name: 'Connections 2' }).click();
+    await expect(panel.getByRole('heading', { name: 'related to' })).toBeVisible();
+    await expect(panel.getByRole('heading', { name: 'alternative to' })).toBeVisible();
+  });
+
+  test('a connection hidden on one board stays on others', async ({ page }) => {
+    const line = page.locator('[data-id="rel_redis--redis-session-store"]');
+    await openBoard(page, 'redis-overview');
+    const middle = await centerOf(line.locator('text'));
+    await page.mouse.click(middle.x, middle.y, { button: 'right' });
+    await page.getByRole('menuitem', { name: 'Hide on this board' }).click();
+    await expect(line).toHaveCount(0);
+    await openBoard(page, 'redis-in-practice');
+    await expect(line).toHaveCount(1);
+
+    await openBoard(page, 'redis-overview');
+    await expect(line).toHaveCount(0);
+    const spot = await emptySpot(page);
+    await page.mouse.click(spot.x, spot.y, { button: 'right' });
+    await page.getByRole('menuitem', { name: 'Show 1 hidden connection' }).click();
+    await expect(line).toHaveCount(1);
   });
 
   test('dropping a connection on empty space creates a connected concept', async ({ page }) => {

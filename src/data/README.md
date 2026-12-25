@@ -7,6 +7,7 @@ from `index.ts` only.
 | ------------------------------------------------ | -------------------------------------------------------------------------- |
 | `entity-store.ts`, `indexes.ts`                  | All metadata in memory, and derived lookups such as "questions by concept" |
 | `transactions.ts`                                | `transact`, undo and redo per scope                                        |
+| `revert.ts`                                      | What undoing a step changes, and what it leaves alone                      |
 | `documents.ts`, `drawings.ts`, `attachments.ts`  | Content that is loaded on demand                                           |
 | `content-cache.ts`                               | Loading, caching and outside changes, the same for documents and drawings  |
 | `persistence/queue.ts`, `persistence/journal.ts` | Coalesced atomic writes, retries, and the recovery copy in localStorage    |
@@ -35,7 +36,11 @@ from `index.ts` only.
 ## Rules
 
 - Change data with `transact({ label, scope? }, (tx) => operation(tx, …))`. The label appears in undo
-  messages. Use `boardScope(id)` for anything that is undone with Ctrl+Z on a board.
+  messages. Use `boardScope(id)` for what is done on a board, so that Ctrl+Z on other boards leaves it alone.
+- `undo` and `redo` take one history or several, and then the newest step of all of them. Redo is over in all of them as
+  soon as something new happens in one.
+- `undo`, `redo` and `undoHandle` return an `UndoResult`. With `done: false` nothing was taken back; `toast` and
+  `toastUndo` say so.
 - An unsaved change is newer than what is stored. Everything that loads by id asks the queue first.
 - Never write a record without its `base`, and never compare versions outside of the transaction. That is how
   changes of another tab get lost.

@@ -55,6 +55,7 @@ export {
   useHistory,
   useHistoryEpoch,
   type TransactOptions,
+  type UndoResult,
 } from './transactions';
 export {
   bringBackWorkspace,

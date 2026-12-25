@@ -4,7 +4,6 @@ import { boardScope, useEntities } from '@/data';
 import type { Board, Id } from '@/domain';
 import {
   CanvasActionsContext,
-  FIT_VIEW,
   GraphCanvas,
   useCanvasState,
   ZoomControls,
@@ -21,6 +20,7 @@ import {
 import { createPersistedStore } from '@/shared/lib/persisted-store';
 import { usePreferences } from '@/shared/preferences';
 import { openMenu } from '@/shared/ui/overlays';
+import { anotherConnectionMenu } from './another-connection-menu';
 import { edgeMenu, nodeMenu, paneMenu, selectionMenu, suggestionMenu } from './board-menus';
 import { ALL, type BoardView, type Suggestion } from './board-view';
 import { BoardHeader } from './BoardHeader';
@@ -56,6 +56,7 @@ export function BoardWorkspace(props: BoardWorkspaceProps) {
 
 function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
   const flow = useReactFlow<ConceptNode, RelationshipEdge>();
+  const area = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const tool = usePreferences((state) => state.boardTool);
   const [view, setView] = useState<BoardView>(ALL);
@@ -116,6 +117,7 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
 
   useBoardShortcuts({
     board,
+    area,
     commands,
     nodes,
     selectedEdgeId,
@@ -175,12 +177,22 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
     const targetId = state.toNode && conceptOf(state.toNode.id);
     if (targetId) {
       if (targetId === source) return;
-      const relationshipId = actions.connect(source, targetId, typeId);
+      const known = useEntities.getState().relationships;
+      const connect = (kind: Id) => {
+        const relationshipId = actions.connect(source, targetId, kind);
+        setSelectedEdgeId(relationshipId);
+        return relationshipId;
+      };
+      const relationshipId = connect(typeId);
       if (!relationshipId) return;
-      setSelectedEdgeId(relationshipId);
-      // The usual type is applied already; the menu offers to change it right away.
+      // The usual kind is applied already; the menu offers to choose another one right away.
       const point = { x: event.clientX, y: event.clientY };
-      openMenu(point, connectionTypeMenu(relationshipId, boardScope(board.id)));
+      openMenu(
+        point,
+        known.has(relationshipId)
+          ? anotherConnectionMenu(source, targetId, connect)
+          : connectionTypeMenu(relationshipId, boardScope(board.id)),
+      );
       return;
     }
     const from = flow.flowToScreenPosition(state.from ?? { x: 0, y: 0 });
@@ -199,7 +211,7 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div ref={area} className="flex min-h-0 flex-1 flex-col">
       <BoardHeader
         board={board}
         heading={heading}
@@ -254,7 +266,6 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
             onNodesChange={canvas.onNodesChange}
             defaultViewport={savedViewport}
             fitView={!savedViewport}
-            fitViewOptions={FIT_VIEW}
             onInit={() => setReady(true)}
             onMoveStart={(event) => event && setAdding(null)}
             onMoveEnd={(_, viewport) => {

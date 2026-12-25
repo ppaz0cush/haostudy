@@ -52,6 +52,15 @@ The app SHALL not change any board while exploring, and SHALL offer the way back
 - **WHEN** the user saves an exploration
 - **THEN** a new board contains the visible concepts in the same arrangement
 
+### Requirement: Keys while exploring
+
+The app SHALL apply keys to the selected concepts only while the focus is on the graph, in its header or nowhere.
+
+#### Scenario: Focus in the panel
+
+- **WHEN** a concept is selected in the graph and the user presses Delete on a button in the side panel
+- **THEN** the concept stays in the graph
+
 ### Requirement: Graph of a question
 
 The app SHALL show a question together with the concepts it is about and the connections between them, and let the user explore further from there.

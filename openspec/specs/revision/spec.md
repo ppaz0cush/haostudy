@@ -52,6 +52,11 @@ The app SHALL show one question at a time, with a field for sketching an attempt
 - **WHEN** the app is closed during a session
 - **THEN** the session can be continued at the same question later
 
+#### Scenario: Going back
+
+- **WHEN** the user goes back to a question that was rated in this session and rates it again
+- **THEN** its review is corrected, however long ago it was made, and no second one is recorded
+
 ### Requirement: Session result
 
 The app SHALL summarize a finished session and offer to practice the weak and skipped questions again.

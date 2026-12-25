@@ -57,6 +57,11 @@ The app SHALL record a review with a rating from 1 (blank) to 5 (fluent) and upd
 - **WHEN** the user rates again right after rating
 - **THEN** the review is corrected and no second one is recorded
 
+#### Scenario: Another attempt
+
+- **WHEN** the user hides the answer, reveals it and rates again, or rates again more than five minutes later
+- **THEN** a second review is recorded and the first one stays as it is
+
 #### Scenario: Undo
 
 - **WHEN** the user chooses Undo in the message after rating

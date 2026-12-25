@@ -1,59 +1,61 @@
 import { create } from 'zustand';
-import {
-  canExist,
-  isConceptInUse,
-  nowIso,
-  type CollectionName,
-  type Collections,
-  type Id,
-  type Tx,
-} from '@/domain';
+import type { Id, Tx } from '@/domain';
 import { applyEntityChanges, createRecordingTx, type EntityChange } from './entity-store';
 import { persistence, type QueuedChange } from './persistence';
+import { revert, type ChangeSet } from './revert';
 
 const HISTORY_LIMIT = 200;
 const MERGE_WINDOW = 1500;
 let nextEntryId = 1;
+/** Orders steps of different histories. The clock cannot: several happen within one millisecond. */
+let lastTurn = 0;
 
-interface HistoryEntry {
+interface HistoryEntry extends ChangeSet {
   id: number;
   label: string;
-  changes: readonly EntityChange[];
   mergeKey?: string;
-  restoresDates?: boolean;
   at: number;
+  /** When it was done, extended, undone or redone, whichever was last. */
+  turn: number;
+}
+
+interface Stacks {
+  /** Newest last. */
+  undo: readonly HistoryEntry[];
+  redo: readonly HistoryEntry[];
+  /** The turn of the latest new step. */
+  changedAt: number;
 }
 
 interface HistoryState {
-  /** Undo and redo stacks by scope, newest last. */
-  scopes: ReadonlyMap<string, { undo: readonly HistoryEntry[]; redo: readonly HistoryEntry[] }>;
+  scopes: ReadonlyMap<string, Stacks>;
 }
 
-const EMPTY = { undo: [], redo: [] } as const;
+const EMPTY: Stacks = { undo: [], redo: [], changedAt: 0 };
 const useHistoryStore = create<HistoryState>()(() => ({ scopes: new Map() }));
 
 const stacksOf = (scope: string) => useHistoryStore.getState().scopes.get(scope) ?? EMPTY;
 
-function setStacks(scope: string, undo: readonly HistoryEntry[], redo: readonly HistoryEntry[]) {
+function setStacks(scope: string, patch: Partial<Stacks>) {
   const scopes = new Map(useHistoryStore.getState().scopes);
-  scopes.set(scope, { undo: undo.slice(-HISTORY_LIMIT), redo });
+  const stacks = { ...stacksOf(scope), ...patch };
+  scopes.set(scope, { ...stacks, undo: stacks.undo.slice(-HISTORY_LIMIT) });
   useHistoryStore.setState({ scopes });
 }
 
 export interface TransactOptions {
   /** Names the action in undo messages, for example "Delete concept". */
   label: string;
-  /** Undo stack to use. A board passes its own so Ctrl+Z there only affects that board. */
+  /** The history it belongs to. Each board has its own, so that boards stay independent. */
   scope?: string;
   /** Consecutive transactions with the same key within a moment become one undo step. */
   mergeKey?: string;
   /** Set to false for bookkeeping that is not an action of its own. */
   undoable?: boolean;
-  /** The dates are what the user changed. Undoing anything else is a modification of its own. */
-  restoresDates?: boolean;
+  restoresDates?: ChangeSet['restoresDates'];
 }
 
-/** The scope for actions that are undone from their toast instead of by keyboard. */
+/** The general history, for everything that is not done on a board. */
 export const APP_SCOPE = 'app';
 export const boardScope = (boardId: Id): string => `board:${boardId}`;
 
@@ -72,17 +74,13 @@ export function transact<T>(options: TransactOptions, operation: (tx: Tx) => T):
   const { label, scope = APP_SCOPE, mergeKey, restoresDates } = options;
   const { undo } = stacksOf(scope);
   const last = undo.at(-1);
-  const now = Date.now();
-  if (last && mergeKey && last.mergeKey === mergeKey && now - last.at < MERGE_WINDOW) {
-    const merged = { ...last, changes: mergeChanges(last.changes, changes), at: now };
-    setStacks(scope, [...undo.slice(0, -1), merged], []);
-  } else {
-    setStacks(
-      scope,
-      [...undo, { id: nextEntryId++, label, changes, mergeKey, restoresDates, at: now }],
-      [],
-    );
-  }
+  const at = Date.now();
+  const turn = ++lastTurn;
+  const isExtension = last && mergeKey && last.mergeKey === mergeKey && at - last.at < MERGE_WINDOW;
+  const entries = isExtension
+    ? [...undo.slice(0, -1), { ...last, changes: mergeChanges(last.changes, changes), at, turn }]
+    : [...undo, { id: nextEntryId++, label, changes, mergeKey, restoresDates, at, turn }];
+  setStacks(scope, { undo: entries, redo: [], changedAt: turn });
   return result;
 }
 
@@ -109,107 +107,90 @@ function mergeChanges(
   return [...merged.values()];
 }
 
+type Direction = 'undo' | 'redo';
+type Scopes = string | readonly string[];
+
 /**
- * Reverses an entry on top of the current state instead of restoring old snapshots:
- * - edits: only fields that still hold the value from this entry go back, so later edits survive;
- * - deletions: the record returns, unless something it points to is gone by now;
- * - creations: the record is removed, except a concept that has been edited or used since,
- *   because that would destroy work that is not part of this step.
+ * The step that is next in any of these histories. There is none when it would remove what the page
+ * shows (`openId`), or when something new was done after it was undone.
  */
-function revert(entry: HistoryEntry): EntityChange[] {
-  const tx = createRecordingTx();
-  const ownIds = new Set(entry.changes.map((change) => change.id));
-  // Restore concepts and boards first, because other records refer to them.
-  const parentsFirst = entry.changes.toSorted((a, b) => rank(a.collection) - rank(b.collection));
-  for (const { collection, id, before, after } of parentsFirst) {
-    const current = tx.get(collection, id);
-    if (!before) {
-      const keep =
-        collection === 'concepts' && (current !== after || isConceptInUse(tx, id, ownIds));
-      if (!keep) tx.remove(collection, id);
-    } else if (!after) {
-      if (!current && canExist(tx, collection, before)) tx.put(collection, before);
-    } else if (current) {
-      tx.update(collection, id, revertedFields(before, after, current, entry.restoresDates));
-    }
-  }
-  return tx.changes();
+function nextStep({ scopes }: HistoryState, names: Scopes, direction: Direction, openId?: Id) {
+  const histories = [names].flat().map((scope) => ({ scope, ...(scopes.get(scope) ?? EMPTY) }));
+  const [next] = histories
+    .flatMap(({ scope, [direction]: entries }) =>
+      entries.slice(-1).map((entry) => ({ scope, entry })),
+    )
+    .toSorted((a, b) => b.entry.turn - a.entry.turn);
+  if (!next) return null;
+  const { changes, turn } = next.entry;
+  if (direction === 'redo' && histories.some(({ changedAt }) => changedAt > turn)) return null;
+  return changes.some(({ id, before }) => !before && id === openId) ? null : next;
 }
 
-const rank = (collection: CollectionName): number =>
-  ['topics', 'concepts', 'boards', 'questions'].includes(collection) ? 0 : 1;
-
-function revertedFields<T extends Collections[CollectionName]>(
-  before: T,
-  after: T,
-  current: T,
-  restoresDates = false,
-): Partial<T> {
-  const patch: Partial<T> = {};
-  for (const key of new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof T>) {
-    if (before[key] === after[key]) continue;
-    if (key === 'datesSetAt') Object.assign(patch, { datesSetAt: nowIso() });
-    else if (key === 'updatedAt' && !restoresDates) Object.assign(patch, { updatedAt: nowIso() });
-    else if (current[key] === after[key]) patch[key] = before[key];
-    else if (isIdList(before[key]) && isIdList(after[key]) && isIdList(current[key])) {
-      patch[key] = revertedIds(before[key], after[key], current[key]) as T[keyof T];
-    }
-  }
-  return patch;
-}
-
-const isIdList = (value: unknown): value is readonly Id[] =>
-  Array.isArray(value) && value.every((item) => typeof item === 'string');
-
-/** Takes back what was added and returns what was removed, keeping additions made since. */
-const revertedIds = (before: readonly Id[], after: readonly Id[], current: readonly Id[]): Id[] => [
-  ...current.filter((id) => before.includes(id) || !after.includes(id)),
-  ...before.filter((id) => !after.includes(id) && !current.includes(id)),
-];
-
-/** Moves the newest entry from one stack to the other; the reversal itself is the opposite step. */
-function step(scope: string, direction: 'undo' | 'redo'): string | null {
-  const stacks = stacksOf(scope);
-  const entry = stacks[direction].at(-1);
-  if (!entry) return null;
+/** Moves the next entry from one stack to the other; the reversal itself is the opposite step. */
+function step(direction: Direction, scopes: Scopes, openId?: Id): UndoResult | null {
+  const next = nextStep(useHistoryStore.getState(), scopes, direction, openId);
+  if (!next) return null;
+  const { scope, entry } = next;
   const changes = revert(entry);
-  if (changes.length > 0) publish(changes);
-  const rest = stacks[direction].slice(0, -1);
-  const opposite = { ...entry, changes, mergeKey: undefined };
-  if (direction === 'undo') {
-    setStacks(scope, rest, changes.length > 0 ? [...stacks.redo, opposite] : stacks.redo);
-  } else {
-    setStacks(scope, changes.length > 0 ? [...stacks.undo, opposite] : stacks.undo, rest);
-  }
-  return entry.label;
+  const done = changes.length > 0;
+  if (done) publish(changes);
+  const opposite = direction === 'undo' ? 'redo' : 'undo';
+  const stacks = stacksOf(scope);
+  setStacks(scope, {
+    [direction]: stacks[direction].slice(0, -1),
+    ...(done && {
+      [opposite]: [
+        ...stacks[opposite],
+        { ...entry, changes, mergeKey: undefined, turn: ++lastTurn },
+      ],
+    }),
+  });
+  return { label: entry.label, done };
 }
 
-/** Returns the label of the undone action, or null when there was nothing to undo. */
-export const undo = (scope: string = APP_SCOPE): string | null => step(scope, 'undo');
-export const redo = (scope: string = APP_SCOPE): string | null => step(scope, 'redo');
+export interface UndoResult {
+  label: string;
+  /** False: nothing was taken back, because it has been changed or used since. */
+  done: boolean;
+}
+
+/**
+ * Undoes the newest step of these histories. Returns null when there is nothing to undo, which
+ * includes that the creation of `openId`, the board on the screen, comes next.
+ */
+export const undo = (scopes: Scopes = APP_SCOPE, openId?: Id): UndoResult | null =>
+  step('undo', scopes, openId);
+/** Redoes what was undone last, unless something new was done since in one of these histories. */
+export const redo = (scopes: Scopes = APP_SCOPE, openId?: Id): UndoResult | null =>
+  step('redo', scopes, openId);
 
 /** For "Undo" in a toast: reverses the latest action of the scope, even if others followed. */
-export function undoHandle(scope: string = APP_SCOPE): () => void {
+export function undoHandle(scope: string = APP_SCOPE): () => UndoResult | null {
   const id = stacksOf(scope).undo.at(-1)?.id;
   return () => {
-    const { undo: entries, redo: undone } = stacksOf(scope);
+    const { undo: entries } = stacksOf(scope);
     const entry = entries.find((candidate) => candidate.id === id);
-    if (!entry) return;
+    if (!entry) return null;
     const changes = revert(entry);
-    if (changes.length > 0) publish(changes);
-    setStacks(
-      scope,
-      entries.filter((candidate) => candidate !== entry),
-      undone,
-    );
+    if (changes.length > 0) {
+      publish(changes);
+      setStacks(scope, { undo: entries.filter((candidate) => candidate !== entry) });
+    }
+    return { label: entry.label, done: changes.length > 0 };
   };
 }
 
-export function useHistory(scope: string): { undoLabel: string | null; redoLabel: string | null } {
-  const stacks = useHistoryStore((state) => state.scopes.get(scope)) ?? EMPTY;
+/** What `undo` and `redo` with the same arguments would do. */
+export function useHistory(
+  scopes: Scopes,
+  openId?: Id,
+): { undoLabel: string | null; redoLabel: string | null } {
+  const labelOf = (direction: Direction) => (state: HistoryState) =>
+    nextStep(state, scopes, direction, openId)?.entry.label ?? null;
   return {
-    undoLabel: stacks.undo.at(-1)?.label ?? null,
-    redoLabel: stacks.redo.at(-1)?.label ?? null,
+    undoLabel: useHistoryStore(labelOf('undo')),
+    redoLabel: useHistoryStore(labelOf('redo')),
   };
 }
 

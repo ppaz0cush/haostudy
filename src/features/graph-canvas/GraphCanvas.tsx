@@ -11,6 +11,7 @@ import {
 import { cn } from '@/shared/lib/cn';
 import { usePreferences } from '@/shared/preferences';
 import { ConceptNodeView } from './ConceptNodeView';
+import { FIRST_VIEW } from './fit-view';
 import { RelationshipEdgeView } from './RelationshipEdgeView';
 import type { ConceptNode, RelationshipEdge } from './types';
 
@@ -37,6 +38,7 @@ export function GraphCanvas({ tool = 'hand', className, children, ...props }: Gr
       edgeTypes={edgeTypes}
       minZoom={0.1}
       maxZoom={3}
+      fitViewOptions={FIRST_VIEW}
       zoomOnDoubleClick={false}
       panOnDrag={selecting ? [1, 2] : [0, 1, 2]}
       selectionOnDrag={selecting}

@@ -34,6 +34,11 @@ The app SHALL let the user move, resize, recolor and reshape nodes, select sever
 - **WHEN** the user leaves a board and returns
 - **THEN** zoom and position are restored
 
+#### Scenario: Opening a board
+
+- **WHEN** a board appears
+- **THEN** everything is in its place at once, so that an early click meets what is under the pointer
+
 ### Requirement: Connecting
 
 The app SHALL connect concepts by dragging from one to another, and SHALL offer the kind of connection right after.
@@ -43,10 +48,17 @@ The app SHALL connect concepts by dragging from one to another, and SHALL offer 
 - **WHEN** a connection is dropped on empty space
 - **THEN** the app asks for a concept, creates or places it there, and connects it
 
+#### Scenario: Connect again in another way
+
+- **WHEN** the two concepts are connected with the usual kind already
+- **THEN** the kinds that connect them are marked, and choosing another one adds a second connection
+- **AND** closing the menu adds nothing
+
 #### Scenario: Hide on one board
 
 - **WHEN** the user hides a connection on a board
 - **THEN** it remains part of the knowledge and visible elsewhere
+- **AND** drawing it again on that board shows it again
 
 ### Requirement: Removing is not deleting
 
@@ -78,9 +90,43 @@ The app SHALL highlight, hide and expand connections without changing the stored
 
 ### Requirement: Undo per board
 
-The app SHALL undo and redo everything done on a board, including renaming and connecting, independently of other boards.
+The app SHALL undo and redo everything done on a board, including renaming and connecting, and everything done outside of boards, such as deleting a concept or editing it in the panel. It SHALL take the newest step first and SHALL leave steps of other boards alone. The buttons in the header SHALL name and do the same as the keys.
 
 #### Scenario: Undo a move
 
 - **WHEN** the user moves a concept and presses Ctrl+Z
 - **THEN** it returns to its previous position
+
+#### Scenario: Undo a deletion
+
+- **WHEN** the user moves a concept, deletes another one everywhere, and presses Ctrl+Z
+- **THEN** the deleted concept is back, and the moved one stays where it is until Ctrl+Z is pressed again
+
+#### Scenario: Redo ends with something new
+
+- **WHEN** the user undoes a step on a board and then does something new, on the board or outside of boards
+- **THEN** the undone step cannot be redone any more
+
+#### Scenario: The beginning of a board
+
+- **WHEN** the user creates a board and undoes everything done on it
+- **THEN** the open board stays, and nothing older is undone from there
+
+### Requirement: Keys on a board
+
+The app SHALL apply the keys of a board only while the focus is on the board, in its header or nowhere, and SHALL leave them to the side panel while the focus is there. Undo, redo and finding a concept on the board work from everywhere.
+
+#### Scenario: Focus in the panel
+
+- **WHEN** a concept is selected on the board and the user presses Delete on a button in the side panel
+- **THEN** the concept stays on the board
+
+#### Scenario: Back to the board
+
+- **WHEN** the user then clicks a concept on the board and presses Delete
+- **THEN** that concept is removed from the board
+
+#### Scenario: Holding Delete
+
+- **WHEN** the user removes concepts from the board and keeps holding the key
+- **THEN** nothing else is removed, and no connection is deleted

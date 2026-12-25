@@ -1,4 +1,4 @@
-import { expect, node, openBoard, positionOnBoard, reload, test } from './fixtures';
+import { centerOf, drag, expect, node, openBoard, positionOnBoard, reload, test } from './fixtures';
 
 test.describe('exploration', () => {
   test('finds related concepts across all boards and returns to the untouched board', async ({
@@ -138,5 +138,23 @@ test.describe('exploration', () => {
     await expect(page.locator('.react-flow__node')).toHaveCount(count);
     await reload(page);
     await expect(page.locator('.react-flow__node')).toHaveCount(count);
+  });
+
+  test('"Undo" in a message keeps a new board that was rearranged, and says so', async ({
+    page,
+  }) => {
+    await page.goto('/explore/cpt_consistent-hashing');
+    await expect(node(page, 'consistent-hashing')).toBeVisible();
+    await page.getByRole('button', { name: 'Save as board' }).click();
+    await page.getByRole('menuitem', { name: 'New board, arranged like this' }).click();
+    await expect(page).toHaveURL(/\/boards\//);
+    const concept = node(page, 'consistent-hashing');
+    const before = await positionOnBoard(concept);
+    const { x, y } = await centerOf(concept);
+    await drag(page, { x, y }, { x, y: y + 90 });
+    await expect.poll(() => positionOnBoard(concept)).not.toBe(before);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(page.getByText('Not undone: create board')).toBeVisible();
+    await expect(concept).toBeVisible();
   });
 });

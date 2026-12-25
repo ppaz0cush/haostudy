@@ -69,6 +69,22 @@ test.describe('questions', () => {
     await expect(panel(page).getByRole('button', { name: /Reveal answer/ })).toBeVisible();
   });
 
+  test('hiding the answer ends the attempt, so rating again is a second review', async ({
+    page,
+  }) => {
+    await page.getByLabel('Filter questions').fill('fan out invoices');
+    await grid(page).getByRole('link').first().click();
+    await expect(panel(page)).toContainText('3 times in total');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('2');
+    await expect(panel(page)).toContainText('4 times in total');
+    await panel(page).getByRole('button', { name: 'Hide' }).click();
+    await page.keyboard.press('Space');
+    await expect(panel(page).getByRole('button', { name: 'Weak', pressed: true })).toHaveCount(0);
+    await page.keyboard.press('5');
+    await expect(panel(page)).toContainText('5 times in total');
+  });
+
   test('stepping through questions and closing the panel keeps the list as it was', async ({
     page,
   }) => {
@@ -99,12 +115,40 @@ test.describe('questions', () => {
     await page.keyboard.press('Escape');
 
     await reload(page);
-    await expect(panel(page)).toContainText('Redis');
+    await expect(panel(page).getByRole('button', { name: 'Topics' })).toHaveText('Redis');
     await expect(panel(page)).not.toContainText('memory is fast');
     await panel(page)
       .getByRole('button', { name: /Reveal answer/ })
       .click();
     await expect(panel(page)).toContainText('memory is fast');
+  });
+
+  test('undo keeps a new question once its answer has been written, and says so', async ({
+    page,
+  }) => {
+    await page.keyboard.press('q');
+    await page.keyboard.type('Why is Lua atomic?');
+    await page.keyboard.press('Enter');
+    await panel(page).locator('.bn-editor').click();
+    await page.keyboard.type('One script runs at a time.');
+    await grid(page).focus();
+    await page.keyboard.press('Control+z');
+    await expect(page.getByText('Not undone: add question')).toBeVisible();
+    await expect(page.getByText('Everything was kept')).toBeVisible();
+    await expect(panel(page)).toContainText('One script runs at a time.');
+    await expect(panel(page).getByLabel('Question', { exact: true })).toHaveValue(
+      'Why is Lua atomic?',
+    );
+
+    await page.keyboard.press('q');
+    await page.keyboard.type('Never mind');
+    await page.keyboard.press('Enter');
+    await expect(panel(page).getByLabel('Question', { exact: true })).toHaveValue('Never mind');
+    await grid(page).focus();
+    await page.keyboard.press('Control+z');
+    await expect(page.getByText('Undone: add question', { exact: true })).toBeVisible();
+    await expect(page.getByText('Everything was kept')).toHaveCount(0);
+    await expect(grid(page).getByRole('link', { name: 'Never mind' })).toHaveCount(0);
   });
 
   test('properties are edited in the table, for one row or many, and can be undone', async ({
@@ -237,15 +281,27 @@ test.describe('questions', () => {
 
   test('archived and deleted questions disappear and can be brought back', async ({ page }) => {
     const all = await count(page);
-    await grid(page).getByRole('row').nth(1).click({ button: 'right' });
+    const first = grid(page).getByRole('row').nth(1);
+    const called = (title: string) => grid(page).getByRole('link', { name: title });
+    const archived = (await first.getByRole('link').textContent())!;
+    await first.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Archive' }).click();
-    await expect.poll(() => count(page)).toBe(all - 1);
-    await grid(page).getByRole('row').nth(1).click({ button: 'right' });
+    await expect(called(archived)).toHaveCount(0);
+    const deleted = (await first.getByRole('link').textContent())!;
+    await first.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     await expect.poll(() => count(page)).toBe(all - 2);
-    await page.getByRole('button', { name: 'Undo' }).last().click();
+    const message = page.getByRole('dialog').filter({ hasText: 'Deleted 1 question' });
+    await message.getByRole('button', { name: 'Undo' }).click();
+    await expect(called(deleted)).toBeVisible();
     await expect.poll(() => count(page)).toBe(all - 1);
+
     await page.getByRole('button', { name: 'Filter by archived' }).click();
-    await expect.poll(() => count(page)).toBeGreaterThan(0);
+    await called(archived).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Restore' }).click();
+    await expect(called(archived)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Clear archived filter' }).click();
+    await expect(called(archived)).toBeVisible();
+    await expect.poll(() => count(page)).toBe(all);
   });
 });

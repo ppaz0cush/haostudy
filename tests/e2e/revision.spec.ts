@@ -41,13 +41,16 @@ test.describe('revision', () => {
     await expect(page.getByText('2 / 10')).toBeVisible();
     await expect(answer).toHaveCount(0);
 
-    // Going back shows the rating, and rating again corrects it.
+    // Going back shows the rating, and rating again corrects it, however long ago that was.
+    await page.clock.setFixedTime(Date.now() + 10 * 60_000);
     await page.keyboard.press('ArrowLeft');
-    await expect(page.getByRole('button', { name: 'Weak' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await expect(page.getByRole('button', { name: 'Weak', pressed: true })).toBeVisible();
     await page.keyboard.press('4');
+    await expect(page.getByText('2 / 10')).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByRole('button', { name: 'Good', pressed: true })).toBeVisible();
+    await expect(page.getByText('10m ago')).toBeVisible();
+    await page.keyboard.press('s');
     await page.keyboard.press('s');
     await expect(page.getByText('3 / 10')).toBeVisible();
 

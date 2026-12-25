@@ -26,21 +26,36 @@ The app SHALL give every concept, question, board, topic tab and exploration an 
 
 ### Requirement: Keyboard use
 
-The app SHALL offer shortcuts for frequent actions, list them in one place, and ignore them while the user is typing.
+The app SHALL offer shortcuts for frequent actions, list them in one place, and ignore them while the user is typing. A button or link that has the focus SHALL keep the keys that press it or move on from it.
 
 #### Scenario: Help
 
 - **WHEN** the user presses the question mark key
 - **THEN** all shortcuts are listed by area
 
+#### Scenario: Focused button
+
+- **WHEN** the user moves to a button with the keyboard and presses Enter, Space or Tab
+- **THEN** the button is pressed or the focus moves on, and no shortcut runs
+
 ### Requirement: Undo
 
-The app SHALL undo and redo the latest changes with Ctrl+Z and Ctrl+Shift+Z on every page, and SHALL offer Undo in the message after deleting something.
+The app SHALL undo and redo the latest changes with Ctrl+Z and Ctrl+Shift+Z on every page, wherever the focus is except in a text field, and SHALL offer Undo in the message after deleting something. It SHALL say what was undone or redone, in one message that is replaced while the keys are pressed repeatedly.
 
 #### Scenario: Text fields
 
 - **WHEN** the user presses Ctrl+Z inside a document
 - **THEN** only the text in that document is undone
+
+#### Scenario: Something new that was worked on since
+
+- **WHEN** the user takes back that a concept, question, board, topic or kind of connection was created, with Ctrl+Z or with Undo in a message, after it was changed or used
+- **THEN** all of it stays, and a message says that it was kept and why
+
+#### Scenario: Back to the beginning
+
+- **WHEN** the user creates something, changes it, and undoes all of this step by step
+- **THEN** it is gone, as before
 
 ### Requirement: Appearance
 
