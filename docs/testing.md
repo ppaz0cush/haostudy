@@ -70,6 +70,7 @@ Not covered: requests that take too long, backups as ZIP files, drawings within 
 - `tests/e2e/stored.ts` looks at what the server has stored, and changes it as another computer would.
 - A test fails when the page logs an error to the console or violates the security policy (`public/_headers`). `allowErrors` takes one expression for errors that are expected.
 - `reload(page)` waits until everything is saved. To test what happens in the last moment, use `page.reload()`.
+- Keys go nowhere before the app has started. Use `visit(page, path)` instead of `page.goto` when a test begins with one.
 - Find elements by role and name. A name matches as part of a longer one, so add `exact: true` for short words.
 - One file: `npx playwright test --project=e2e boards.spec`. It builds the app first, which takes six seconds. `E2E_BUILD=keep` uses
   the build from before, when only a test has changed. The filter applies to the whole path, so `boards` alone runs everything in a

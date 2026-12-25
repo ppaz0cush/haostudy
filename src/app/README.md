@@ -8,7 +8,9 @@ Puts the features together. Nothing imports from here.
   asks to reload when one is missing because the app was updated.
 - `shell/` is the frame: sidebar, side panel, save state, app-wide shortcuts. `StartupError.tsx` and `RouteError.tsx` appear when
   something is broken. They must not need what may be the reason, and always offer to download the data (`RescueButton.tsx`).
-- `command-palette/` searches everything by title and runs commands.
+- `command-palette/` searches and runs commands. Titles are in memory and appear at once (`results.ts`). Texts are searched by the server
+  (`text-search.ts`) and arrive later, so they come last, and nothing that was seen moves. A hit in an answer or a note never shows its
+  words: `describe` in `results.ts` decides that.
 
 `features/drawings` puts its canvas on top of the shell, which is `inert` meanwhile.
 

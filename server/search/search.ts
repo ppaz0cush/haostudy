@@ -1,4 +1,4 @@
-import type { TableName } from '@/contract';
+import { FOUND_TYPES, type FoundItem, type FoundPage, type TableName } from '@/contract';
 import {
   excerptOf,
   findPassage,
@@ -7,12 +7,11 @@ import {
   rateLine,
   type DocBlock,
 } from '@/domain';
-import type { Page } from '../shared/pages';
 import { CURRENT_WORKSPACE } from '../shared/selection';
-import { FOUND_TYPES, type SearchRequest, type SearchResult } from './schema';
+import type { SearchRequest } from './schema';
 import { prepareTexts } from './texts';
 
-type FoundType = SearchResult['type'];
+type FoundType = FoundItem['type'];
 
 const TABLES = {
   concept: 'concepts',
@@ -51,7 +50,7 @@ interface Row {
  * Titles that match come first, because they say more than a word somewhere in a text. The database looks through
  * everything, and only what is on this page comes out of it.
  */
-export async function search(db: D1Database, request: SearchRequest): Promise<Page<SearchResult>> {
+export async function search(db: D1Database, request: SearchRequest): Promise<FoundPage> {
   await prepareTexts(db);
   const words = queryWords(request.query);
   const phrase = `?${words.length + 1}`;
@@ -122,7 +121,7 @@ function stateOf({ archived }: SearchRequest): string {
 }
 
 /** What a title says already does not need a passage, so the other words decide which one is shown. */
-function toResult(row: Row & { title: string }, words: readonly string[]): SearchResult {
+function toResult(row: Row & { title: string }, words: readonly string[]): FoundItem {
   const { tableName, id, title, description, archivedAt } = row;
   const foldedTitle = normalizeText(title);
   const missing = words.filter((word) => !foldedTitle.includes(word));

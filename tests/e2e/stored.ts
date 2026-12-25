@@ -32,6 +32,18 @@ export async function readStored(server: TestServer, table: string, id: string):
   return (await server.request<{ value: Row }>('GET', path)).value;
 }
 
+/** Stores a record that is new, as another computer does. Programs cannot create drawings. */
+export async function createElsewhere(
+  server: TestServer,
+  table: string,
+  value: Row,
+): Promise<void> {
+  const { id, ...since } = await server.request<{ id: string }>('GET', '/workspace');
+  const changes = [{ table, id: value['id'], value }];
+  const body = { since, batch: crypto.randomUUID(), changes };
+  await server.request('POST', `/workspaces/${id}/changes`, body);
+}
+
 /** Stores a record as another computer does. The page learns about it when it saves or asks the next time. */
 export async function saveElsewhere(
   server: TestServer,

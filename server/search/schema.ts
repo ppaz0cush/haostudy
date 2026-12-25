@@ -1,16 +1,12 @@
 import { z } from '@hono/zod-openapi';
+import { FOUND_TYPES, LONGEST_QUERY, MOST_WORDS } from '@/contract';
 import { queryWords } from '@/domain';
 import { listOf, named, pageOf, pageQuery } from '../http/schemas';
-
-/** Every word is looked for in every text, one after the other. */
-const MOST_WORDS = 10;
-
-export const FOUND_TYPES = ['concept', 'question', 'topic', 'board'] as const;
 
 export const searchQuery = z.strictObject({
   query: z
     .string()
-    .max(200)
+    .max(LONGEST_QUERY)
     .refine((text) => queryWords(text).length > 0, 'needs at least one word')
     .refine(
       (text) => queryWords(text).length <= MOST_WORDS,
@@ -37,7 +33,7 @@ export const searchQuery = z.strictObject({
 });
 export type SearchRequest = z.output<typeof searchQuery>;
 
-export const foundSchema = named(
+const foundSchema = named(
   'SearchResult',
   z.object({
     type: z.enum(FOUND_TYPES),
@@ -71,5 +67,4 @@ export const foundSchema = named(
     blockId: 'b_4f1c',
   },
 );
-export type SearchResult = z.output<typeof foundSchema>;
 export const foundPageSchema = pageOf(foundSchema);

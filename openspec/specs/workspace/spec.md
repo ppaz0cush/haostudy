@@ -8,12 +8,43 @@ The frame around all capabilities: navigation, search, side panel, keyboard and 
 
 ### Requirement: Search and commands
 
-The app SHALL find concepts, topics, boards and questions by title from any page and run common commands, opened with Ctrl+K.
+The app SHALL find concepts, topics, boards and questions from any page and run common commands, opened with Ctrl+K. It SHALL find them by
+title, and by what is written in their texts, drawings, descriptions and notes, as people type words: upper or lower case, with or without
+accents, only the beginning of a word, several words in any order.
 
 #### Scenario: Open a result
 
 - **WHEN** the user chooses a concept or question
 - **THEN** it opens in the side panel on top of the current page
+
+#### Scenario: Words inside of a text
+
+- **WHEN** the words are only in the text of a concept, or in a drawing there
+- **THEN** the result shows the passage around the words with the words emphasized
+- **AND** choosing it opens the concept at this passage, which is marked for a moment, also in a new tab with Ctrl+Enter
+- **AND** when that concept is the page itself, the page goes to the passage instead of opening the same text beside it
+
+#### Scenario: Words in an answer
+
+- **WHEN** the words are only in the answer or in the note of a question
+- **THEN** the result says so without showing the passage
+- **AND** the question opens with its answer hidden as always, and shows the passage as soon as the user reveals the answer
+
+#### Scenario: Results from texts arrive later
+
+- **WHEN** results from texts arrive while the user already looks at titles
+- **THEN** they come after everything that was there, nothing moves, and the selected result stays selected
+- **AND** something that is found by title does not appear a second time
+
+#### Scenario: What was written just now
+
+- **WHEN** the user searches for something typed a moment ago
+- **THEN** it is found, because the app saves before it searches
+
+#### Scenario: No connection
+
+- **WHEN** the server cannot be reached
+- **THEN** titles are still found, and one line says that texts cannot be searched now
 
 #### Scenario: Typing at once
 

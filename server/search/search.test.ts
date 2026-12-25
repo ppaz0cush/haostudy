@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import type { FoundItem } from '@/contract';
 import { startProgram, type Program } from '../testing/program';
-import type { SearchResult } from './schema';
 
 describe('a search', () => {
   let program: Program;
@@ -28,7 +28,7 @@ describe('a search', () => {
   });
 
   const found = async (query: string) => {
-    const page = await program.ask<{ items: SearchResult[]; total: number }>(
+    const page = await program.ask<{ items: FoundItem[]; total: number }>(
       'GET',
       `/search?${query}`,
     );
@@ -45,7 +45,7 @@ describe('a search', () => {
       document: { markdown: text },
     });
     const search = (query: string) =>
-      program.ask<{ items: SearchResult[] }>('GET', `/search?query=${encodeURIComponent(query)}`);
+      program.ask<{ items: FoundItem[] }>('GET', `/search?query=${encodeURIComponent(query)}`);
     const { items } = await search(words);
     expect(items).toMatchObject([{ id, excerpt: expect.stringContaining('here it is: one') }]);
     expect((await search(`${words} eleven`)).error?.message).toContain('10 words at most');
@@ -73,7 +73,7 @@ describe('a search', () => {
   });
 
   it('shows the place in the text', async () => {
-    const [{ excerpt }] = (await found('query=happens')) as [SearchResult];
+    const [{ excerpt }] = (await found('query=happens')) as [FoundItem];
     expect(excerpt).toMatch(/^….*word then the event happens more .*…$/);
     expect((await found('query=sourcing'))[0]!.excerpt).toBeNull();
     const [answer] = await found('query=same&types=question');

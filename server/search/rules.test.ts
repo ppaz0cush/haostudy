@@ -1,5 +1,11 @@
 import { beforeAll, expect, it } from 'vitest';
-import type { RecordChange, TableName, WireRecord } from '@/contract';
+import {
+  FOUND_TYPES,
+  type FoundItem,
+  type RecordChange,
+  type TableName,
+  type WireRecord,
+} from '@/contract';
 import {
   containsWords,
   documentToPlainText,
@@ -8,7 +14,6 @@ import {
   type DocBlock,
 } from '@/domain';
 import { startProgram, type Program } from '../testing/program';
-import { FOUND_TYPES, type SearchResult } from './schema';
 import { foldForSearch } from './texts';
 
 const T = '2026-01-02T03:04:05.678Z';
@@ -30,7 +35,7 @@ const words = (count: number) => Array.from({ length: count }, () => WORDS[upTo(
 const text = (most: number) => words(upTo(most + 1)).join(' ');
 
 /** What can be found, with the texts in its document and in the drawings of that. */
-interface Item extends Pick<SearchResult, 'type' | 'id' | 'title' | 'description' | 'archivedAt'> {
+interface Item extends Pick<FoundItem, 'type' | 'id' | 'title' | 'description' | 'archivedAt'> {
   texts: string[];
 }
 const items: Item[] = [];
@@ -178,7 +183,7 @@ it('finds what has all words, in the order of its rules', async () => {
       limit: '10',
     });
     if (types.length > 0) parameters.set('types', types.join(','));
-    const answer = await program.ask<{ items: SearchResult[]; total: number }>(
+    const answer = await program.ask<{ items: FoundItem[]; total: number }>(
       'GET',
       `/search?${parameters.toString()}`,
     );

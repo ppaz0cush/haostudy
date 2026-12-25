@@ -8,11 +8,13 @@ const MARK_TIME = 2600;
 const hasBlock = (blocks: readonly DocBlock[], id: Id): boolean =>
   blocks.some((block) => block.id === id || hasBlock(block.children, id));
 
-/** What a block shows itself, without the blocks that are nested below it. */
+/** What a block shows itself, without the blocks that are nested below it. A drawing is empty for a moment. */
 function contentOf(text: HTMLElement, id: Id): HTMLElement | null {
   const name = CSS.escape(id);
-  const block = text.querySelector(`.bn-block-outer[data-id="${name}"], [data-block="${name}"]`);
-  return block?.querySelector<HTMLElement>('.bn-block-content, [data-block] > *') ?? null;
+  const block = text.querySelector<HTMLElement>(
+    `.bn-block-outer[data-id="${name}"], [data-block="${name}"]`,
+  );
+  return block?.querySelector<HTMLElement>('.bn-block-content, [data-block] > *') ?? block;
 }
 
 /** Whether a toggle is open belongs to the editor, and only its button knows how to open it. */

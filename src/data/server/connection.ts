@@ -45,7 +45,7 @@ interface Options {
 }
 
 export interface Connection {
-  get: <T>(path: string) => Promise<T>;
+  get: <T>(path: string, timeout?: number) => Promise<T>;
   send: <T>(method: 'POST' | 'DELETE', path: string, body?: unknown) => Promise<T>;
   getFile: (path: string) => Promise<Blob>;
   putFile: (path: string, content: Blob) => Promise<void>;
@@ -103,7 +103,7 @@ export function createConnection({
     }
   };
   return {
-    get: async (path) => parse(await send('GET', path, {})),
+    get: async (path, timeout) => parse(await send('GET', path, { timeout })),
     send: async (method, path, body) =>
       parse(
         await send(

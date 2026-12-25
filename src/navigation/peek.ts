@@ -1,7 +1,7 @@
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { create } from 'zustand';
 import type { Id } from '@/domain';
-import { blockIn, type PassageTarget } from './passage';
+import { askAgain, blockIn, useRequests, type PassageTarget } from './passage';
 import { routes } from './routes';
 
 export type PeekType = 'concept' | 'question';
@@ -32,9 +32,6 @@ export function peekTargetOf(href: string): PeekTarget | null {
   return id ? { type: type as PeekType, id, blockId: blockIn(hash) } : null;
 }
 
-/** Counts how often a passage was chosen, because choosing the same one again leaves the address as it is. */
-const useRequests = create<{ count: number }>()(() => ({ count: 0 }));
-
 /**
  * The side panel. What it shows is part of the URL (?peek=concept:<id>), so it survives a
  * reload, works with the browser's back button, and the page behind it stays as it is.
@@ -42,11 +39,11 @@ const useRequests = create<{ count: number }>()(() => ({ count: 0 }));
 export function usePeek() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { state } = useLocation() as { state: unknown };
-  const { count } = useRequests();
+  const { state, pathname } = useLocation() as { state: unknown; pathname: string };
+  const request = useRequests(({ panel }) => panel);
   const target = parsePeek(params.get(PARAM));
   const passage: PassageTarget | null = target?.blockId
-    ? { blockId: target.blockId, request: count }
+    ? { blockId: target.blockId, request }
     : null;
 
   const update = (next: PeekTarget | null, replace: boolean) => {
@@ -63,7 +60,15 @@ export function usePeek() {
     /** Where to go in the text of the target. */
     passage,
     open: (next: PeekTarget, options: { replace?: boolean } = {}) => {
-      if (next.blockId) useRequests.setState(({ count: before }) => ({ count: before + 1 }));
+      const isPage = pathname === peekHref({ type: next.type, id: next.id });
+      if (next.blockId) askAgain(isPage ? 'page' : 'panel');
+      if (next.blockId && isPage) {
+        // The text is in front of the reader already, and a second one beside it would only confuse.
+        const { search, hash } = window.location;
+        const { hash: nextHash } = new URL(peekHref(next), window.location.origin);
+        void navigate({ search, hash: nextHash }, { replace: nextHash === hash, state });
+        return;
+      }
       const isOpen = next.type === target?.type && next.id === target.id;
       const isElsewhere = next.blockId !== undefined && next.blockId !== target?.blockId;
       if (!isOpen || isElsewhere) update(next, options.replace ?? false);
