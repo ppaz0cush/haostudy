@@ -11,11 +11,8 @@ export const UI = {
   drawingSaveDelay: 800,
   /** Without any pause, what was typed or drawn is handed over after this time. A crash before that would lose it. */
   longestInputDelay: 2000,
-  /**
-   * Pause after the last change before a batch is sent, and how long it can wait while changes never pause. The pause
-   * is longer than `longestInputDelay`, so that writing without a pause is combined, too.
-   */
-  persistDelay: 2500,
+  /** Pause after the last change before a batch is sent, and how long it can wait while changes never pause. */
+  persistDelay: 1000,
   longestPersistDelay: 8000,
   /** Until then, unsaved changes are only in memory. After that, they survive a crash. */
   journalDelay: 200,
