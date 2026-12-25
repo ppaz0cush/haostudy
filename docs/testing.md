@@ -67,14 +67,26 @@ After visual changes take screenshots in both themes and look at them. `.agents/
 
 ## Performance
 
-Measured on 2026-12-24 with the production build, the complete demo workspace (539 concepts, 2,379 connections,
-1,021 questions) and a board with 100 nodes. Time from the input event to the frame that shows the result:
+Measured on 2026-12-25 with the production build and `npm run test:perf`, on a fast PC with nothing else to do. "Demo" is the complete demo
+workspace (539 concepts, 2,379 connections, 1,021 questions, a board with 100 nodes), "stress" what many years could lead to (5,000 questions,
+a board with 300 nodes). Median and worst time from the input event to the frame that shows the result:
 
-| Interaction                            | Target  | Median  | Worst   |
-| -------------------------------------- | ------- | ------- | ------- |
-| Create a concept on a board            | 50 ms   | 9 ms    | 21 ms   |
-| Open a context menu                    | 50 ms   | 13 ms   | 34 ms   |
-| Open a cached document                 | 100 ms  | 51 ms   | 56 ms   |
-| Filter 1,000 questions                 | 100 ms  | 9 ms    | 16 ms   |
-| Restore a board                        | 100 ms  | 39 ms   | 48 ms   |
-| Frame time while moving canvas or node | 16.7 ms | 16.7 ms | 16.8 ms |
+| Interaction                                      | Target  | Demo          | Stress      |
+| ------------------------------------------------ | ------- | ------------- | ----------- |
+| Create a concept on a board                      | 50 ms   | 12 / 29 ms    | 25 / 64 ms  |
+| Open a context menu                              | 50 ms   | 15 / 54 ms    | 21 / 75 ms  |
+| Open a cached document                           | 100 ms  | 61 / 74 ms    | 72 / 78 ms  |
+| Filter all questions                             | 100 ms  | 8 / 11 ms     | 12 / 20 ms  |
+| Restore a board                                  | 100 ms  | 42 / 59 ms    | 79 / 97 ms  |
+| Frame time while moving canvas or node           | 16.7 ms | 16.7 / 16.8   | 16.7 / 16.8 |
+| Type a letter in a document of 100 pages         | 50 ms   |               | 21 / 60 ms  |
+| Start for the first time in a browser¹           | 4 s     | 2.2 s         |             |
+| Every other start¹                               | 1.5 s   | 0.41 / 0.42 s |             |
+| Open a document that is not in this browser yet¹ | 0.5 s   | 0.24 / 0.39 s |             |
+
+¹ With 150 ms of delay for every request, as if the server was far away.
+
+**The server.** Writing for 15 seconds sends 3 requests, dragging a node five times sends one. A usual request needs 0.3 to 2 ms of CPU
+here, and Cloudflare's computers are about 2.5 times slower, for a limit of 10 ms. The exception is a text of 100 pages (680 kB): saving
+it takes 5 ms here, so it may be too much for the free plan when it happens often. Importing the demo content writes 27,000 of the 100,000
+rows that are free per day. Memory of the page: 11 MB after the start, 20 MB after 15 documents and 3 boards.

@@ -27,7 +27,7 @@ somebody has seen it work.
 - [x] BE-12 Backup, restore, and proof that a backup can be restored. The folder for automatic copies is up to the user
 - [x] BE-13 Inspection and integrity tools, OpenAPI and the guide for agents
 - [x] BE-14 Browser scenarios on the server
-- [ ] BE-15 Performance with the expected and the stress dataset
+- [x] BE-15 Performance with the expected and the stress dataset (`docs/testing.md`)
 - [x] BE-16 CI and deployment, prepared but not switched on. Nothing was tried at the real Cloudflare or GitHub
 - [ ] BE-17 Independent audit, and its findings fixed
 - [ ] BE-18 Local environment for acceptance

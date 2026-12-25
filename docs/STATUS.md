@@ -25,7 +25,8 @@ Cloudflare; the next step for that is the user's ([deployment.md](deployment.md)
 - Search in the app covers titles and descriptions, not the text of documents and drawings. The API for programs has a full-text search.
 - The layout is made for a desktop window. It adapts down to about 1,000 pixels; phones are not supported.
 - AI assistants that use MCP only reach the app while it is open in a tab, and cannot change data. With a key, the API can do both.
-- Texts above about 20 pages can take programs too long on Cloudflare's free plan ([api.md](api.md)).
+- Texts above about 20 pages can take programs too long on Cloudflare's free plan ([api.md](api.md)), and saving one of 100 pages in the app may as
+  well ([testing.md](testing.md#performance)). On the own computer there is no such limit.
 - Undo history ends when the app is closed. Ctrl+Z does not undo restoring an earlier text; the message and the history do.
 - Files that nothing uses any more are only deleted by a command (`npm run tool -- clean-files`), and not in the published app.
 - Automatic backups are prepared but not switched on, because the user has to allow the folder ([backup.md](backup.md#automatic-copies)).

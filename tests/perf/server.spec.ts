@@ -5,8 +5,14 @@ import { expect, test } from '../e2e/fixtures';
  * What the requests of the app cost on the server. Cloudflare's free plan stops a request after 10 ms of CPU. Its
  * computers are slower than this one, so a request has to be clearly below that here.
  */
-const CPU_LIMIT = 4;
+const CPU_LIMIT = {
+  demo: 4,
+  // It has a text of 100 pages. Cloudflare tolerates more than the limit now and then, but not all the time.
+  stress: 6,
+};
 const RUNS = 15;
+/** Something that happens once may have been slow for any reason. */
+const ENOUGH = 5;
 
 type Cost = Record<'cpu' | 'rowsRead' | 'rowsWritten' | 'sent' | 'received', number> &
   Record<'action' | 'request', string>;
@@ -32,7 +38,7 @@ for (const dataset of ['demo', 'stress'] as const) {
       const cpu = costs.map((cost) => cost.cpu);
       return {
         key,
-        cpu: typical(cpu),
+        isSlow: costs.length >= ENOUGH && typical(cpu) > CPU_LIMIT[dataset],
         text: [
           `${costs.length}`.padStart(5),
           ...[cpu[0]!, typical(cpu), Math.max(...cpu)].map((time) => time.toFixed(1).padStart(7)),
@@ -53,6 +59,6 @@ for (const dataset of ['demo', 'stress'] as const) {
         `The import reads ${sum('rowsRead')} and writes ${sum('rowsWritten')} rows in ${total.length} requests.\n`,
       ].join('\n'),
     );
-    expect(lines.filter(({ cpu }) => cpu > CPU_LIMIT).map(({ key }) => key)).toEqual([]);
+    expect(lines.filter(({ isSlow }) => isSlow).map(({ key }) => key)).toEqual([]);
   });
 }

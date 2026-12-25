@@ -159,7 +159,7 @@ it does not count: look at them when files come close to that. At a daily limit 
 | Free at Cloudflare                   | HaoStudy                                                    |
 | ------------------------------------ | ----------------------------------------------------------- |
 | 100,000 requests to the server a day | A few when it opens, then one for each save or image        |
-| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 40,000 |
+| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000 |
 | 500 MB for the database              | The complete demo content needs 6 MB                        |
 | 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                   |
 | 10 ms of computing per request       | Measured with every request (`server/README.md`)            |

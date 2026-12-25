@@ -19,7 +19,7 @@ wrong soon.
 - **OpenSpec:** adopted for the format and validation of specs. Its generated agent commands are not installed. The CLI is
   run with a pinned version through `npx`, because as a dependency it brings packages with known vulnerabilities.
 - **AGENTS.md:** the canonical instructions. `CLAUDE.md` and `.gemini/settings.json` only point to it.
-- **Agent Skills:** four short ones for tasks that are easy to get wrong. Claude Code looks for them only in `.claude/skills`, so
+- **Agent Skills:** short ones for tasks that are easy to get wrong. Claude Code looks for them only in `.claude/skills`, so
   that folder contains a link to each. Copilot CLI and Gemini CLI read `.agents/skills` themselves.
 - **Git hook** in `.githooks`: runs `npm run check` before every commit and merge, so that it does not depend on anybody
   remembering it. `npm install` switches it on with one Git setting, which does not justify a dependency such as Husky.

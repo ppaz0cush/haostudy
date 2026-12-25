@@ -26,8 +26,9 @@ using it and does not review code, so **you** are responsible for quality.
 | `tests/e2e`, `tests/perf` | Scenarios in a real browser, performance targets                                                                                                                                                                                                                                                                                                                |
 | `docs`                    | [architecture](docs/architecture.md), [domain rules](docs/domain.md), [UX](docs/ux.md), [testing](docs/testing.md), [database](docs/database.md), [API for programs](docs/api.md), [running and repairing](docs/maintenance.md), [backups](docs/backup.md), [deployment](docs/deployment.md), [decisions](docs/decisions/README.md), [backlog](docs/BACKLOG.md) |
 
-Skills for recurring tasks are in `.agents/skills`: `verify-app`, `add-feature`, `change-data-model`, `investigate-problem`, `maintain-repo`,
-`back-up-and-restore`, `release`, and `work-with-knowledge` for changing what the user has written instead of the app.
+Skills for recurring tasks are in `.agents/skills`: `continue-work` when something is unfinished, `add-feature`, `change-data-model`,
+`investigate-problem`, `verify-app`, `review-changes`, `maintain-repo`, `back-up-and-restore`, `release`, and `work-with-knowledge` for changing what the
+user has written instead of the app.
 
 ## Rules
 
@@ -74,4 +75,4 @@ port of its own: `npm start -- --data <empty folder> --port 5190`. In a second w
 6. **Commit** with a message that says what changes for the user (`feat(boards): …`). When a check refuses it, fix the cause; never use
    `--no-verify`. Do not push or publish without being asked.
 
-If you cannot finish, describe the state and the next step in `docs/STATUS.md` so that the next agent can continue.
+If you cannot finish, leave the work so that the next agent can go on (`continue-work`).

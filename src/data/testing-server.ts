@@ -127,9 +127,10 @@ export function asSent(url: string, init: RequestInit, session: string): Request
   const headers = new Headers(init.headers);
   headers.set('Cookie', `haostudy_session=${session}`);
   headers.set('Origin', new URL(url).origin);
-  const { body } = init;
-  if (body) headers.set('Content-Length', String(new Blob([body as string | Blob]).size));
-  return new Request(url, { ...init, headers });
+  // Text travels as bytes. Turning it into them is no work of the server, whose time is measured (testing-costs.ts).
+  const body = typeof init.body === 'string' ? new TextEncoder().encode(init.body) : init.body;
+  if (body) headers.set('Content-Length', String(new Blob([body as Blob]).size));
+  return new Request(url, { ...init, body: body ?? null, headers });
 }
 
 /** What a test does to the way between a tab and the server. */
