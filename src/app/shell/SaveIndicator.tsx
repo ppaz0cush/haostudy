@@ -6,7 +6,7 @@ import { useHasWaitingInput } from '@/shared/lib/waiting-input';
 import { Button } from '@/shared/ui/Button';
 
 /** Quiet while everything works. Problems are shown by SaveErrorBar instead. */
-export function SaveIndicator() {
+export function SaveIndicator({ iconOnly = false }: { iconOnly?: boolean }) {
   const status = useSaveStatus();
   const isTyping = useHasWaitingInput();
   const phase = isTyping && status.phase === 'saved' ? 'pending' : status.phase;
@@ -29,8 +29,8 @@ export function SaveIndicator() {
           : 'flex items-center gap-1.5 text-xs text-fg-faint'
       }
     >
-      <Icon size={13} aria-hidden />
-      {saved ? 'Saved' : label}
+      <Icon size={iconOnly ? 16 : 13} aria-hidden />
+      <span className={iconOnly ? 'sr-only' : undefined}>{saved ? 'Saved' : label}</span>
     </span>
   );
 }

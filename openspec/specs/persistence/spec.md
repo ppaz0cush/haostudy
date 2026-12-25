@@ -8,7 +8,7 @@ Knowledge collected over years must never be lost. This capability covers saving
 
 ### Requirement: Automatic saving
 
-The app SHALL save every change on the server without an explicit action, SHALL never let the user wait for that, and SHALL show whether everything is saved. Ctrl+S SHALL save at once.
+The app SHALL save every change on the server without an explicit action, SHALL never let the user wait for that, and SHALL show whether everything is saved, also while the sidebar is collapsed. Ctrl+S SHALL save at once.
 
 #### Scenario: Leaving right after typing
 
@@ -142,6 +142,7 @@ The app SHALL mention in the sidebar when changes that are older than a week are
 
 - **WHEN** a week has passed since the first change after the last backup, and the user changes something
 - **THEN** the sidebar shows when the last backup was made, until there is a new one
+- **AND** a collapsed sidebar shows an icon for it that says the same and opens the same page
 
 ### Requirement: Replacing all data is reversible
 

@@ -103,6 +103,10 @@ export function Sidebar() {
           </Tooltip>
         ))}
         <div className="mt-auto flex flex-col items-center gap-1">
+          <BackupReminder iconOnly />
+          <span className="flex h-7 items-center">
+            <SaveIndicator iconOnly />
+          </span>
           {themeButton}
           <Tooltip label="Settings" side="right">
             <NavLink
