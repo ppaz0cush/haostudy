@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import {
   centerOf,
   drag,
@@ -10,6 +11,41 @@ import {
   reload,
   test,
 } from './fixtures';
+
+type Layout = Record<string, { x: number; y: number; width: number; height: number }>;
+
+/** Place and size of every concept on the board, independent of zoom and scrolling. */
+const layoutOf = (page: Page): Promise<Layout> =>
+  page.locator('.react-flow__node').evaluateAll((nodes) =>
+    Object.fromEntries(
+      (nodes as HTMLElement[]).map((element) => {
+        const { offsetWidth: width, offsetHeight: height, style, dataset } = element;
+        const { e: x, f: y } = new DOMMatrix(style.transform);
+        return [dataset.id!.split('--')[1], { x, y, width, height }];
+      }),
+    ),
+  );
+
+const changedIn = (before: Layout, after: Layout) =>
+  Object.keys(before)
+    .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+    .toSorted();
+
+const overlapsIn = (layout: Layout) =>
+  Object.entries(layout)
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .flatMap(([a, one], index, all) =>
+      all
+        .slice(index + 1)
+        .filter(
+          ([, two]) =>
+            one.x < two.x + two.width &&
+            two.x < one.x + one.width &&
+            one.y < two.y + two.height &&
+            two.y < one.y + one.height,
+        )
+        .map(([b]) => `${a} and ${b}`),
+    );
 
 test.describe('boards', () => {
   test('creating a concept takes a double-click, a name and Enter', async ({ page }) => {
@@ -25,7 +61,8 @@ test.describe('boards', () => {
     // It is a real concept in the board's topic, not just a drawing.
     await page.goto('/knowledge');
     await page.getByLabel('Filter concepts').fill('redis vector sets');
-    await expect(page.getByRole('row', { name: /Redis Vector Sets/ })).toContainText('Redis');
+    const row = page.getByRole('row', { name: /Redis Vector Sets/ });
+    await expect(row.locator('[data-column=topics]')).toHaveText('Redis');
   });
 
   test('suggests an existing concept instead of creating a duplicate', async ({ page }) => {
@@ -79,6 +116,74 @@ test.describe('boards', () => {
     expect(await positionOnBoard(target)).toBe(moved);
     await openBoard(page, 'redis-in-practice');
     expect(await positionOnBoard(node(page, 'rate-limiting'))).toBe(elsewhere);
+  });
+
+  test('several selected concepts move together, as one step', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const before = await layoutOf(page);
+    await node(page, 'valkey').click();
+    await node(page, 'memcached').click({ modifiers: ['Shift'] });
+    const start = await centerOf(node(page, 'valkey'));
+    await drag(page, start, { x: start.x + 40, y: start.y + 60 });
+    const after = await layoutOf(page);
+    expect(changedIn(before, after)).toEqual(['memcached', 'valkey']);
+    const stepOf = (key: string) => [
+      after[key]!.x - before[key]!.x,
+      after[key]!.y - before[key]!.y,
+    ];
+    expect(stepOf('memcached')).toEqual(stepOf('valkey'));
+
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => layoutOf(page)).toEqual(before);
+  });
+
+  test('a concept is resized at its corner and keeps its size', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const before = await layoutOf(page);
+    await node(page, 'valkey').click();
+    const corner = await centerOf(page.locator('.concept-resize-handle.bottom.right'));
+    await drag(page, corner, { x: corner.x + 50, y: corner.y + 40 });
+    const after = await layoutOf(page);
+    expect(changedIn(before, after)).toEqual(['valkey']);
+    const [old, now] = [before.valkey!, after.valkey!];
+    expect([now.x, now.y]).toEqual([old.x, old.y]);
+    expect(now.width).toBeGreaterThan(old.width + 40);
+    expect(now.height).toBeGreaterThan(old.height + 30);
+
+    await reload(page);
+    await expect.poll(() => layoutOf(page)).toEqual(after);
+  });
+
+  test('arranging a selection leaves the other concepts where they are', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const before = await layoutOf(page);
+    const chosen = ['memcached', 'redis-pubsub', 'valkey'];
+    for (const key of chosen) await node(page, key).click({ modifiers: ['Shift'] });
+    await node(page, 'valkey').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Arrange selection' }).click();
+    await page.getByRole('menuitem', { name: 'In layers' }).click();
+    await expect.poll(async () => changedIn(before, await layoutOf(page))).not.toEqual([]);
+    const after = await layoutOf(page);
+    expect(chosen).toEqual(expect.arrayContaining(changedIn(before, after)));
+    const partOf = (layout: Layout) => Object.fromEntries(chosen.map((key) => [key, layout[key]!]));
+    expect(overlapsIn(partOf(after))).toEqual([]);
+
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => layoutOf(page)).toEqual(before);
+  });
+
+  test('arranging all concepts ends overlaps, and can be undone', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    await drag(page, await centerOf(node(page, 'valkey')), await centerOf(node(page, 'memcached')));
+    const before = await layoutOf(page);
+    expect(overlapsIn(before)).toEqual(['memcached and valkey']);
+    await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'By closeness' }).click();
+    await expect.poll(async () => overlapsIn(await layoutOf(page))).toEqual([]);
+    expect(Object.keys(await layoutOf(page))).toHaveLength(Object.keys(before).length);
+
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => layoutOf(page)).toEqual(before);
   });
 
   test('undo and redo cover moving and removing', async ({ page }) => {

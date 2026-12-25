@@ -115,7 +115,7 @@ test.describe('questions', () => {
     await page.keyboard.press('Escape');
 
     await reload(page);
-    await expect(panel(page)).toContainText('Redis');
+    await expect(panel(page).getByRole('button', { name: 'Topics' })).toHaveText('Redis');
     await expect(panel(page)).not.toContainText('memory is fast');
     await panel(page)
       .getByRole('button', { name: /Reveal answer/ })
@@ -281,15 +281,27 @@ test.describe('questions', () => {
 
   test('archived and deleted questions disappear and can be brought back', async ({ page }) => {
     const all = await count(page);
-    await grid(page).getByRole('row').nth(1).click({ button: 'right' });
+    const first = grid(page).getByRole('row').nth(1);
+    const called = (title: string) => grid(page).getByRole('link', { name: title });
+    const archived = (await first.getByRole('link').textContent())!;
+    await first.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Archive' }).click();
-    await expect.poll(() => count(page)).toBe(all - 1);
-    await grid(page).getByRole('row').nth(1).click({ button: 'right' });
+    await expect(called(archived)).toHaveCount(0);
+    const deleted = (await first.getByRole('link').textContent())!;
+    await first.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     await expect.poll(() => count(page)).toBe(all - 2);
-    await page.getByRole('button', { name: 'Undo' }).last().click();
+    const message = page.getByRole('dialog').filter({ hasText: 'Deleted 1 question' });
+    await message.getByRole('button', { name: 'Undo' }).click();
+    await expect(called(deleted)).toBeVisible();
     await expect.poll(() => count(page)).toBe(all - 1);
+
     await page.getByRole('button', { name: 'Filter by archived' }).click();
-    await expect.poll(() => count(page)).toBeGreaterThan(0);
+    await called(archived).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Restore' }).click();
+    await expect(called(archived)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Clear archived filter' }).click();
+    await expect(called(archived)).toBeVisible();
+    await expect.poll(() => count(page)).toBe(all);
   });
 });
