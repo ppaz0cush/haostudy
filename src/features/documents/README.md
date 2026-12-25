@@ -29,6 +29,7 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   entry in the “/” menu, and pasting, which creates independent copies.
 - `pasted-images.ts` makes sure that images from websites are stored. BlockNote prefers formatted text to files, so an image
   copied in a browser would only be linked. Images within pasted text are downloaded afterwards, if the website allows it.
+  What was undone at that moment is a link again when redo brings it back, and is downloaded then.
 - `stored-files.ts` saves stored files, and `EditorToolbar.tsx` makes “Download” in BlockNote's toolbar use it. Never open a
   stored file in a tab: a script in it, for example in an SVG, would run with access to the app's data.
 - `highlight.ts` is the shared syntax highlighter. Add a language to both maps there.

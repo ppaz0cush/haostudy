@@ -458,6 +458,39 @@ test.describe('images from websites', () => {
     await expect(editor.locator('img')).toHaveAttribute('src', /^blob:/);
   });
 
+  test('are stored even if they were undone when they arrived, and come back', async ({ page }) => {
+    let answer = () => {};
+    const isAnswered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(`${WEBSITE}/**`, async (route) => {
+      if (route.request().resourceType() !== 'fetch') return route.abort();
+      await isAnswered;
+      const isReadable = route.request().url().endsWith('/slow.png');
+      await route.fulfill({
+        contentType: isReadable ? 'image/png' : 'text/html',
+        body: Buffer.from(PNG, 'base64'),
+      });
+    });
+    const editor = await openEmptyDocument(page);
+    const requests = ['slow.png', 'page.html'].map((name) => page.waitForRequest(`**/${name}`));
+    await insert(editor, 'paste', {
+      html: `<p>First</p><img src="${WEBSITE}/slow.png"><img src="${WEBSITE}/page.html">`,
+    });
+    await Promise.all(requests);
+    await page.keyboard.press('Control+z');
+    await expect(editor.locator('img')).toHaveCount(0);
+
+    const arrived = page.waitForEvent('requestfinished', (request) =>
+      request.url().endsWith('/slow.png'),
+    );
+    answer();
+    await arrived;
+    await expect(page.getByText(/only linked/)).toHaveCount(0);
+    await page.keyboard.press('Control+Shift+z');
+    await expect(editor.locator('img').first()).toHaveAttribute('src', /^blob:/);
+    await expect(page.getByText('1 image is only linked')).toBeVisible();
+    await expect(editor.locator('img').last()).toHaveAttribute('src', /page.html$/);
+  });
+
   test('are saved by "Download", and never opened with access to the app', async ({
     page,
     context,

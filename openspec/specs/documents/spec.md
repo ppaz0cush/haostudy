@@ -78,6 +78,11 @@ The app SHALL store pasted, dropped and uploaded images with the workspace, sepa
 - **THEN** every image that the website lets others read is stored
 - **AND** a message says how many are only linked, that they disappear when the website removes them, and how to keep them
 
+#### Scenario: Undo while an image is loading
+
+- **WHEN** the user takes back pasting an image from a website before it has arrived, and then brings it back
+- **THEN** the image itself is stored, as if nothing had been undone
+
 #### Scenario: Download
 
 - **WHEN** the user downloads a stored image or file in the editor
