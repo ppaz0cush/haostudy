@@ -7,7 +7,6 @@ import {
   type ErrorBody,
   type ErrorCode,
 } from '@/contract';
-import { nowIso } from '@/domain';
 import { requireSession } from './auth/access';
 import { accountRoutes, signInRoutes } from './auth/routes';
 import { boardRoutes } from './boards/routes';
@@ -62,7 +61,7 @@ function handleError(error: Error, context: Context<AppEnv>): Response {
     // Never the content of a request: it is the user's knowledge.
     const { method, path } = context.req;
     const code = known?.code ?? 'internal';
-    const entry = { at: nowIso(), requestId, method, path, code, message: error.message };
+    const entry = { requestId, method, path, code, message: error.message };
     // What the server refuses on purpose explains itself. For everything else, only the stack says where it is from.
     console.error(JSON.stringify(refusal ? entry : { ...entry, stack: error.stack }));
   }

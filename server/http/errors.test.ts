@@ -51,7 +51,7 @@ it.each<[string, () => Promise<{ error?: { code: string; message: string } }>, s
 it.each([
   ['nobody expected', 'x is not a function', 'internal'],
   ['the database reports', 'UNIQUE constraint failed: concepts.id', 'inconsistent'],
-])('writes down when and where an error happened that %s', async (_, message, code) => {
+])('writes down where an error happened that %s', async (_, message, code) => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const failing = () => {
     throw new Error(message);
@@ -62,7 +62,6 @@ it.each([
   expect(error).toMatchObject({ code });
   expect(log).toHaveBeenCalledOnce();
   expect(JSON.parse(String(log.mock.lastCall))).toEqual({
-    at: expect.stringMatching(/^20\d\d-.*Z$/),
     requestId: error.requestId,
     method: 'GET',
     path: '/api/v1/health',
