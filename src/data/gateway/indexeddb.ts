@@ -196,12 +196,10 @@ export function createIndexedDbGateway(options: DatabaseOptions = {}): DataGatew
       db.transaction('rw', ['meta'], () => addLateChanges(db, workspaceId, changes, schemaVersion)),
 
     readKept: async (keptId) => {
-      const { snapshot, schemaVersion: version } = await db.transaction(
-        'r',
-        ['meta', 'attachments'],
-        () => readKeptWorkspace(db, keptId, migrations, false),
+      const { info: _, ...content } = await db.transaction('r', ['meta', 'attachments'], () =>
+        readKeptWorkspace(db, keptId, migrations, false),
       );
-      return { snapshot, schemaVersion: version };
+      return content;
     },
 
     deleteKept: (keptId) =>

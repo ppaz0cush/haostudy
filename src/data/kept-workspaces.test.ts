@@ -130,6 +130,63 @@ describe('several kept workspaces', () => {
     db.close();
   });
 
+  it('store an image once, however many of them need it', async () => {
+    const name = nextDatabase();
+    const { imageId } = await createNotes(name);
+    const steps = Array.from({ length: 4 }, (_, index) => ({
+      version: next + index,
+      description: '',
+      tables: {},
+    }));
+    for (let count = 1; count < 4; count++) {
+      await openWith(name, [...MIGRATIONS, ...steps.slice(0, count)]);
+    }
+    const { gateway } = await openWith(name, [...MIGRATIONS, ...steps]);
+    await gateway.replaceAll((await openTab()).emptySnapshot());
+    const stored = async () => {
+      const { Dexie } = await import('dexie');
+      const db = await new Dexie(name).open();
+      const records = await db.table('meta').where('key').startsWith('kept').toArray();
+      db.close();
+      const files = records.flatMap(
+        ({ attachments, snapshot }) => attachments ?? snapshot?.attachments ?? [],
+      ) as { id: string }[];
+      return files.map(({ id }) => id);
+    };
+    expect(await stored()).toEqual([imageId]);
+    // However the user deletes them, those that are left stay complete, and nothing is stored twice.
+    for (const index of [0, 2, 0, 1, 0]) {
+      const { kept: copies } = (await gateway.loadWorkspace())!;
+      await gateway.deleteKept(copies[index]!.id);
+      const left = (await gateway.loadWorkspace())!.kept;
+      expect(await stored()).toEqual(left.length > 0 ? [imageId] : []);
+      for (const { id } of left) {
+        const { attachments } = (await gateway.readKept(id)).snapshot;
+        expect(attachments.map((file) => file.id)).toEqual([imageId]);
+      }
+    }
+  });
+
+  it('can be downloaded although a late change does not survive the update', async () => {
+    const name = nextDatabase();
+    const { app } = await createNotes(name);
+    app.control.fail = true;
+    app.addConcept('Not saved yet');
+    await app.persistence.flush();
+    await app.gateway.replaceAll(app.emptySnapshot());
+    await openApp(name);
+    const strict = migration((concept) => {
+      if (concept.title === 'Not saved yet') throw new Error('cannot read this');
+      return concept;
+    });
+    const { gateway, workspace } = await openWith(name, strict);
+    const replaced = workspace.kept.find(({ reason }) => reason === 'replaced')!;
+    const { snapshot, schemaVersion, isComplete } = await gateway.readKept(replaced.id);
+    expect(snapshot.collections.concepts.map(({ title }) => title)).toEqual(['Redis']);
+    expect(schemaVersion).toBe(next - 1);
+    expect(isComplete).toBe(false);
+  });
+
   it('give back images in the form that their version knows', async () => {
     const name = nextDatabase();
     await createNotes(name);

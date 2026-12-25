@@ -379,10 +379,34 @@ describe('backup', () => {
     expect(restored.attachments.map(({ name }) => name)).toEqual(['fine.png']);
     expect(restored.missingFiles).toEqual(['diagram.png']);
 
+    // One that becomes unreadable while the backup is tried is named as well.
+    const { arrayBuffer } = Blob.prototype;
+    let reads = 0;
+    vi.spyOn(Blob.prototype, 'arrayBuffer').mockImplementation(function (this: Blob) {
+      const isLate = this.size === 3 && ++reads > 1;
+      return isLate ? Promise.reject(new Error('disk')) : arrayBuffer.call(this);
+    });
+    expect((await app.createBackup()).missingFiles.toSorted()).toEqual(['diagram.png', 'fine.png']);
+    vi.restoreAllMocks();
+
     // As after going back to a version that did not know a field yet.
     const { status: _, ...question } = app.addQuestion('Asked with an older version');
     app.persistence.enqueue([{ table: 'questions', id: question.id, value: question as never }]);
     expect((await app.createBackup()).problem).toMatch(/questions #1, status/);
+  });
+
+  it('contains everything else when an unsaved change does not fit to a damaged record', async () => {
+    const name = nextDatabase();
+    const app = await openApp(name);
+    app.saveDocument('doc_1', markdownToBlocks('Note'));
+    app.addConcept('Redis');
+    await app.persistence.flush();
+    await damage(name, 'documents', { id: 'doc_1', blocks: null, plainText: '', updatedAt: '' });
+    app.saveDocument('doc_1', markdownToBlocks('Note, and one more'));
+    const { file, problem } = await app.createBackup();
+    expect(problem).toContain('1 unsaved change');
+    const data = await (await openZip(file)).get('data.json')!();
+    expect(await data.text()).toContain('Redis');
   });
 
   it('of earlier data is tried as well, and says what it lacks', async () => {
@@ -489,6 +513,32 @@ describe('cleaning up', () => {
     expect(await tab.deleteUnusedContent(unused, later)).toBe(true);
     expect(await gateway.getContent('documents', 'doc_unused')).toBeUndefined();
     expect(await gateway.getContent('documents', 'doc_used')).toBeDefined();
+  });
+
+  it('leaves alone what a change needs that could not be recovered yet', async () => {
+    const name = nextDatabase();
+    const app = await openApp(name);
+    const [image, unused] = ['a.png', 'b.png'].map((file) =>
+      app.addAttachment(new File(['png'], file, { type: 'image/png' })).replace('attachment:', ''),
+    );
+    app.saveDocument('doc_1', markdownToBlocks('Note'));
+    app.addConcept('Redis', { documentId: 'doc_1' });
+    await app.persistence.flush();
+    app.control.fail = true;
+    app.saveDocument('doc_1', [
+      { id: 'b1', type: 'image', props: { url: `attachment:${image}` }, children: [] },
+    ]);
+    await app.persistence.flush();
+    await damage(name, 'documents', { id: 'doc_1', blocks: null, plainText: '', updatedAt: '' });
+
+    const next = await openApp(name);
+    const later = Date.now() + 2 * 60 * 60_000;
+    // The damaged document is in use, and must not prevent cleaning up the rest either.
+    expect(await next.findUnusedContent(later)).toEqual({
+      documentIds: [],
+      drawingIds: [],
+      attachmentIds: [unused],
+    });
   });
 
   it('works when the clock of the computer was set back since', async () => {

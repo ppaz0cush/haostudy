@@ -82,7 +82,15 @@ function StorageSettings() {
         label="Unused documents and files"
         description="Deleting a concept keeps its document, so that it can be undone."
       >
-        <Button onClick={() => void cleanUp()}>Clean up…</Button>
+        <Button
+          onClick={() =>
+            void cleanUp().catch((error: unknown) =>
+              toast({ title: 'Cleaning up failed', description: reasonOf(error) }),
+            )
+          }
+        >
+          Clean up…
+        </Button>
       </SettingRow>
       <ProtectionSetting />
     </SettingGroup>

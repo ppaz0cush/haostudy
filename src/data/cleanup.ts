@@ -1,12 +1,8 @@
-import {
-  drawingAttachmentIds,
-  referencedAttachmentIds,
-  referencedDrawingIds,
-  type Id,
-} from '@/domain';
+import type { Id } from '@/domain';
 import { receiveDocument } from './documents';
 import { receiveDrawing } from './drawings';
 import type { TableName, WorkspaceSnapshot } from './gateway/types';
+import { idsIn } from './ids-in';
 import { getGateway, journal, persistence } from './persistence';
 import { currentSnapshot } from './snapshot';
 import { isOnlyTab } from './tab-sync';
@@ -37,26 +33,29 @@ export async function findUnusedContent(now?: number): Promise<UnusedContent> {
 
 async function findUnused(now = Date.now()): Promise<Omit<WorkspaceSnapshot, 'collections'>> {
   const { collections, documents, drawings, attachments } = await currentSnapshot();
-  const owned = new Set<Id | null>([
-    ...collections.concepts.map(({ documentId }) => documentId),
-    ...collections.questions.map(({ answerDocumentId }) => answerDocumentId),
-  ]);
+  // Changes that this start could not recover. A later one may.
+  const unsaved = journal.readRaw();
   const isOld = ({ createdAt }: { createdAt: string }) =>
     now - Date.parse(createdAt) > GRACE_PERIOD;
 
-  const unused = documents.filter((document) => !owned.has(document.id) && isOld(document));
-  const unusedIds = new Set(unused.map(({ id }) => id));
-  const used = documents.filter(({ id }) => !unusedIds.has(id));
-  const shown = new Set(used.flatMap(({ blocks }) => referencedDrawingIds(blocks)));
-  const isUnused = (drawing: (typeof drawings)[number]) => !shown.has(drawing.id) && isOld(drawing);
+  const owned = new Set<Id | null>([
+    ...collections.concepts.map(({ documentId }) => documentId),
+    ...collections.questions.map(({ answerDocumentId }) => answerDocumentId),
+    ...idsIn(['document'], unsaved),
+  ]);
+  const unusedDocuments = new Set(documents.filter((it) => !owned.has(it.id) && isOld(it)));
+  const usedDocuments = documents.filter((document) => !unusedDocuments.has(document));
+  const shown = idsIn(['drawing', 'file'], [usedDocuments, unsaved]);
+  const unusedDrawings = new Set(drawings.filter((it) => !shown.has(it.id) && isOld(it)));
+  const usedDrawings = drawings.filter((drawing) => !unusedDrawings.has(drawing));
   const referenced = new Set([
     ...(await getGateway().getKeptFileIds()),
-    ...used.flatMap(({ blocks }) => referencedAttachmentIds(blocks)),
-    ...drawings.filter((drawing) => !isUnused(drawing)).flatMap(drawingAttachmentIds),
+    ...shown,
+    ...idsIn(['file'], usedDrawings),
   ]);
   return {
-    documents: unused,
-    drawings: drawings.filter(isUnused),
+    documents: [...unusedDocuments],
+    drawings: [...unusedDrawings],
     attachments: attachments.filter((file) => !referenced.has(file.id) && isOld(file)),
   };
 }

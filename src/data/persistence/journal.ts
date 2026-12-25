@@ -79,7 +79,9 @@ export const journal = {
         const changes = entries.map((entry) => migrateChange(entry, version));
         // The first version did not note the workspace, and only knew one.
         return [{ key, workspaceId: workspaceId ?? ownWorkspaceId, changes }];
-      } catch {
+      } catch (error) {
+        // It stays, because a later version may understand it.
+        console.warn(error);
         return [];
       }
     });
@@ -104,8 +106,12 @@ export const journal = {
         continue;
       }
       const text = JSON.stringify({ version: currentSchemaVersion(), workspaceId, entries });
-      localStorage.setItem(key, text);
-      leftOut.set(key, text);
+      try {
+        localStorage.setItem(key, text);
+      } catch {
+        // Without space for the shorter one, the longer one stays.
+      }
+      leftOut.set(key, localStorage.getItem(key) ?? '');
     }
   },
 };

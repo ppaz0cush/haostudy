@@ -49,25 +49,50 @@ export interface Backup {
 /** Everything, including changes that are not saved yet. Changes after `at` are not part of it. */
 export async function createBackup(): Promise<Backup & { at: IsoDateTime }> {
   const at = nowIso();
-  return { ...(await createChecked(await currentSnapshot(), currentSchemaVersion())), at };
+  let failures = 0;
+  const snapshot = await currentSnapshot(() => failures++);
+  return { ...(await createChecked(snapshot, currentSchemaVersion(), misfits(failures))), at };
 }
 
 /** Data that was put aside, in the version it was put aside in. */
 export async function createBackupOfKept(keptId: string): Promise<Backup> {
-  const { snapshot, schemaVersion } = await getGateway().readKept(keptId);
-  return createChecked(snapshot, schemaVersion);
+  const { snapshot, schemaVersion, isComplete } = await getGateway().readKept(keptId);
+  const problems = isComplete ? [] : ['The changes that were made last are not in it'];
+  return createChecked(snapshot, schemaVersion, problems);
 }
 
 /** Restores it on trial: a backup that turns out to be useless when it is needed is worse than none. */
-async function createChecked(snapshot: WorkspaceSnapshot, schemaVersion: number): Promise<Backup> {
+async function createChecked(
+  snapshot: WorkspaceSnapshot,
+  schemaVersion: number,
+  problems: readonly string[],
+): Promise<Backup> {
   const { file, missingFiles } = await writeBackup(snapshot, schemaVersion);
+  const trial = await tryToRestore(file);
+  return {
+    file,
+    problem: [...problems, ...trial.problems].join('. ') || null,
+    missingFiles: [...new Set([...missingFiles, ...trial.missingFiles])],
+  };
+}
+
+export async function tryToRestore(
+  file: Blob,
+): Promise<{ problems: string[]; missingFiles: string[] }> {
   try {
-    await readBackup(file);
-    return { file, problem: null, missingFiles };
+    return { problems: [], missingFiles: (await readBackup(file)).missingFiles };
   } catch (error) {
-    return { file, problem: error instanceof Error ? error.message : String(error), missingFiles };
+    return { problems: [error instanceof Error ? error.message : String(error)], missingFiles: [] };
   }
 }
+
+/** What to say about changes that `applyChanges` had to leave out. */
+export const misfits = (count: number): string[] =>
+  count === 0
+    ? []
+    : [
+        `${count} unsaved ${count === 1 ? 'change does' : 'changes do'} not fit to the stored data, which is damaged there`,
+      ];
 
 /** The backup file for data of any version. */
 export async function writeBackup(

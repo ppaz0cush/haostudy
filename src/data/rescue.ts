@@ -1,5 +1,5 @@
 import { COLLECTION_NAMES } from '@/domain';
-import { readBackup, writeBackup, type Backup } from './backup';
+import { misfits, tryToRestore, writeBackup, type Backup } from './backup';
 import type { UnsavedChange, WorkspaceSnapshot } from './gateway/types';
 import { applyChanges } from './merge';
 import { currentSchemaVersion, migrateChange, MIGRATIONS } from './migrations';
@@ -47,25 +47,11 @@ export async function rescueData(name = 'haostudy'): Promise<Rescue> {
   );
   const problems = [
     ...(unreadable.length > 0 ? [`This part could not be read: ${unreadable.join(', ')}`] : []),
-    ...(failures > 0
-      ? [
-          `${failures} unsaved ${failures === 1 ? 'change does' : 'changes do'} not fit to the stored data, which is damaged there`,
-        ]
-      : []),
-    ...(await findObstacle(file, version)),
+    ...misfits(failures),
+    // Whether a newer version can restore it is not for this one to say.
+    ...(version > currentSchemaVersion() ? [] : (await tryToRestore(file)).problems),
   ];
   return { file, problem: problems.join('. ') || null, missingFiles, hasEarlierData };
-}
-
-/** Why this version could not restore the file. Data of a newer version is not its business. */
-async function findObstacle(file: Blob, version: number): Promise<string[]> {
-  if (version > currentSchemaVersion()) return [];
-  try {
-    await readBackup(file);
-    return [];
-  } catch (error) {
-    return [error instanceof Error ? error.message : String(error)];
-  }
 }
 
 /**

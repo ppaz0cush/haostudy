@@ -1,6 +1,5 @@
 import type { Id } from '../entities/common';
 import type { DocBlock } from '../entities/document';
-import type { Drawing } from '../entities/drawing';
 
 export const DRAWING_BLOCK = 'drawing';
 
@@ -20,9 +19,3 @@ export function referencedDrawingIds(blocks: readonly DocBlock[]): Id[] {
     ...referencedDrawingIds(block.children),
   ]);
 }
-
-/** The files that a drawing needs, including those of versions the user has not decided about. */
-export const drawingAttachmentIds = ({ content, conflicts, preview }: Drawing): Id[] => [
-  ...[content, ...conflicts].flatMap(({ files }) => Object.values(files)),
-  ...(preview ? [preview.attachmentId] : []),
-];

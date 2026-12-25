@@ -1,5 +1,6 @@
 import type { Table } from 'dexie';
 import { nowIso, type Attachment, type Id } from '@/domain';
+import { idsIn } from '../ids-in';
 import { applyChanges } from '../merge';
 import {
   currentSchemaVersion,
@@ -131,7 +132,8 @@ export async function addLateChanges(
 
 /**
  * A kept workspace with its files and late changes, as it is or in the current version. It is not
- * complete when late changes did not fit to a damaged record and were left out.
+ * complete when late changes were left out, because they did not fit to a damaged record or could not
+ * be brought into the same version.
  */
 export async function readKeptWorkspace(
   storage: Storage,
@@ -153,23 +155,32 @@ export async function readKeptWorkspace(
   const snapshot = { ...content.snapshot, attachments };
   const { batches = [] } = (await read<Late>(storage, LATE + id)) ?? {};
   // Late changes were made with a newer version than the workspace, and need it in that version.
-  if (!upgrade && batches.length === 0) {
-    return { info, snapshot, schemaVersion: info.schemaVersion, isComplete: true };
-  }
+  const unchanged = { info, snapshot, schemaVersion: info.schemaVersion };
+  if (!upgrade && batches.length === 0) return { ...unchanged, isComplete: true };
   let isComplete = true;
-  const complete = applyChanges(
-    migrateSnapshot(snapshot, info.schemaVersion, migrations),
-    batches.flatMap(({ schemaVersion, changes }) =>
-      changes.map((change) => migrateChange(change, schemaVersion, migrations)),
-    ),
-    () => (isComplete = false),
-  );
-  return { info, snapshot: complete, schemaVersion: currentSchemaVersion(migrations), isComplete };
+  try {
+    const complete = applyChanges(
+      migrateSnapshot(snapshot, info.schemaVersion, migrations),
+      batches.flatMap(({ schemaVersion, changes }) =>
+        changes.map((change) => migrateChange(change, schemaVersion, migrations)),
+      ),
+      () => (isComplete = false),
+    );
+    return {
+      info,
+      snapshot: complete,
+      schemaVersion: currentSchemaVersion(migrations),
+      isComplete,
+    };
+  } catch (error) {
+    // It cannot be brought back with this version, but everything else is worth downloading.
+    if (upgrade) throw error;
+    return { ...unchanged, isComplete: false };
+  }
 }
 
-/** Looks for ids in the text, because records of an old version can have any shape. */
 const fileIdsIn = ({ documents, drawings }: WorkspaceSnapshot): Set<Id> =>
-  new Set(JSON.stringify([documents, drawings]).match(/\batt_[\w-]+/g));
+  idsIn(['file'], [documents, drawings]);
 
 /**
  * The files that a workspace refers to without having them. A copy from before an update is made
@@ -201,10 +212,13 @@ async function findFiles(
     ({ version, tables }) => version > info.schemaVersion && tables.attachments,
   );
   if (!isOutdated && missing.size > 0) take(await current());
-  // The earliest one after this has them in the form that this version knows.
-  for (const { id } of kept.filter(({ at }) => at > info.at).toReversed()) {
+  // The earliest one after this has them in the form that this version knows. One before it only has
+  // them when the clock was wrong.
+  const later = kept.filter(({ at }) => at > info.at).toReversed();
+  for (const { id } of [...later, ...kept.filter(({ at }) => at < info.at)]) {
     if (missing.size === 0) break;
     take((await read<Content>(storage, CONTENT + id))?.snapshot.attachments, id);
+    take((await read<Files>(storage, FILES + id))?.attachments, id);
   }
   if (missing.size > 0) take(await current());
   return found;

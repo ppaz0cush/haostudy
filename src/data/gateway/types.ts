@@ -133,8 +133,10 @@ export interface DataGateway {
    * Returns false, and stores nothing, when that workspace is not kept.
    */
   amendKept(workspaceId: string, changes: readonly UnsavedChange[]): Promise<boolean>;
-  /** A kept workspace with all its files, for a backup. */
-  readKept(keptId: string): Promise<{ snapshot: WorkspaceSnapshot; schemaVersion: number }>;
+  /** A kept workspace with all its files, for a backup. Not complete: without some late changes. */
+  readKept(
+    keptId: string,
+  ): Promise<{ snapshot: WorkspaceSnapshot; schemaVersion: number; isComplete: boolean }>;
   deleteKept(keptId: string): Promise<void>;
   /** The files that kept workspaces refer to without having a copy of their own. */
   getKeptFileIds(): Promise<ReadonlySet<Id>>;
