@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { listAccess, type AccessEntry } from '@/data';
-import { reasonOf } from '@/shared/lib/format';
+import { listAccess } from '@/data';
+import { useLoaded } from '@/shared/hooks/use-loaded';
 import { Button } from '@/shared/ui/Button';
 import { Loading } from '@/shared/ui/feedback';
 import { SettingGroup } from '@/shared/ui/SettingRow';
@@ -9,20 +8,7 @@ import { ChangePassword } from './ChangePassword';
 import { KeyList } from './KeyList';
 
 export function AccountSettings() {
-  const [entries, setEntries] = useState<readonly AccessEntry[] | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const load = useCallback(
-    () =>
-      listAccess().then(
-        (latest) => {
-          setEntries(latest);
-          setProblem(null);
-        },
-        (error: unknown) => setProblem(reasonOf(error)),
-      ),
-    [],
-  );
-  useEffect(() => void load(), [load]);
+  const { value: entries, problem, reload } = useLoaded(null, listAccess);
 
   return (
     <>
@@ -30,12 +16,12 @@ export function AccountSettings() {
         title="Password"
         description="You need it in every new browser. Nobody can send you a forgotten one, so keep it in your password manager."
       >
-        <ChangePassword onChanged={() => void load()} />
+        <ChangePassword onChanged={reload} />
       </SettingGroup>
       {problem && (
         <div role="alert" className="mb-8 rounded-md bg-danger-soft px-3 py-2.5">
           <p className="text-danger">Browsers and keys could not be loaded. {problem}</p>
-          <Button className="mt-2" onClick={() => void load()}>
+          <Button className="mt-2" onClick={reload}>
             Try again
           </Button>
         </div>
@@ -44,12 +30,9 @@ export function AccountSettings() {
         <>
           <BrowserList
             browsers={entries.filter(({ kind }) => kind === 'browser')}
-            onChanged={() => void load()}
+            onChanged={reload}
           />
-          <KeyList
-            keys={entries.filter(({ kind }) => kind === 'key')}
-            onChanged={() => void load()}
-          />
+          <KeyList keys={entries.filter(({ kind }) => kind === 'key')} onChanged={reload} />
         </>
       ) : (
         !problem && <Loading label="Loading browsers and keys…" />

@@ -10,7 +10,7 @@ Earlier versions of what still exists, and the trash for what does not.
 | Putting something back                             | `version-actions.ts`, `detail-actions.ts`                     |
 | The page "Trash"                                   | `TrashPage.tsx`, `TrashRow.tsx`, `trash-actions.ts`           |
 | How an entry of the trash is described             | `describe-entry.ts`                                           |
-| Loading, again whenever something has changed      | `use-loaded.ts`, `use-pages.ts`                               |
+| Loading a long list, again when something changes  | `use-pages.ts`, a relative of `shared/hooks/use-loaded.ts`    |
 
 ## Rules
 

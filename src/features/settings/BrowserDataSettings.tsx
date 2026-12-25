@@ -1,5 +1,5 @@
 import { Download, HardDriveDownload } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   closeLegacyTabs,
   exportBrowserData,
@@ -10,6 +10,7 @@ import {
   type BrowserData,
   type LegacyKept,
 } from '@/data';
+import { useLoaded } from '@/shared/hooks/use-loaded';
 import { formatDateTime, reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { SettingGroup, SettingRow } from '@/shared/ui/SettingRow';
@@ -17,37 +18,22 @@ import { toast } from '@/shared/ui/toast';
 import { describeSize, downloadBrowserData } from './backup-actions';
 import { ImportDialog, type ImportPlan } from './ImportDialog';
 
-type State = { data: BrowserData | null } | { problem: string };
-
 /** For the data from the time before the server. Only visible in a browser that has some. */
 export function BrowserDataSettings() {
-  const [state, setState] = useState<State>({ data: null });
-  useEffect(() => {
-    findBrowserData().then(
-      (data) => setState({ data }),
-      (error: unknown) => setState({ problem: reasonOf(error) }),
-    );
-  }, []);
-
-  if ('data' in state && !state.data) return null;
+  const { value: data, problem } = useLoaded(null, () => findBrowserData());
+  if (!data && !problem) return null;
   return (
     <SettingGroup
       title="Data of earlier versions in this browser"
       description="Until December 2026, HaoStudy kept everything in the browser. That data is still here, and the app never changes or deletes it."
     >
-      {'problem' in state ? (
-        <SettingRow
-          label="Data in this browser"
-          description={`It could not be read. ${state.problem}`}
-        />
-      ) : (
-        <>
-          {hasContent(state.data!) && <CurrentRow data={state.data!} />}
-          {state.data!.kept.map((entry) => (
-            <KeptRow key={entry.id} entry={entry} />
-          ))}
-        </>
+      {problem && (
+        <SettingRow label="Data in this browser" description={`It could not be read. ${problem}`} />
       )}
+      {data && hasContent(data) && <CurrentRow data={data} />}
+      {data?.kept.map((entry) => (
+        <KeptRow key={entry.id} entry={entry} />
+      ))}
     </SettingGroup>
   );
 }
