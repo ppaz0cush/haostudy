@@ -59,6 +59,18 @@ describe('the versions of a text', () => {
     expect((await readVersions(db, user.id, 'documents', 'doc_1')).earlier).toHaveLength(1);
   });
 
+  it('can be read when they are too long to be compressed', async () => {
+    const long = 'Many "words". '.repeat(20_000);
+    await user.save([text('doc_1', long)]);
+    await user.save([text('doc_1', 'Short')], { actor: 'key: Copilot' });
+    const [version] = (await readVersions(db, user.id, 'documents', 'doc_1')).earlier;
+    const read = await readVersion(db, user.id, 'documents', 'doc_1', version!.revision);
+    expect(JSON.parse(read)).toMatchObject({
+      dataVersion: currentSchemaVersion(),
+      value: { plainText: long },
+    });
+  });
+
   it('exist for drawings as well', async () => {
     await user.save([drawing('drw_1', '{"a":1}')]);
     await user.save([drawing('drw_1', '{"a":2}')], { actor: 'Firefox on Linux' });
