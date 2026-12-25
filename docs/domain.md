@@ -49,14 +49,15 @@ the user has chosen.
 **Status** of a concept or question: new (only noted down), editing (still being written), learning, solid (known well). It is set by
 hand. Practicing does not change it: how well an answer was recalled is the confidence, and the user decides what that means.
 
-**Recall.** Confidence goes from 1 (blank) to 5 (fluent); null means not rated. Rating a recall appends a
-`QuestionReview` and updates the question. It is not an edit: `updatedAt` stays, so "recently modified" means the
-content. Below 4, or without a rating, a question "needs practice". A review can be taken back right after rating. Rating again within
-five minutes corrects it; hiding the answer or waiting longer makes the next rating a new review. Going back to a question in the
-running practice session is an explicit correction, so it changes that review at any time. Otherwise a review is never touched
-later, because future spaced repetition depends on it. Taking a review back leaves no trace of it: the review after it then started
-from the confidence before both, unless another one was set by hand in between. `reviewCount`, `lastReviewedAt` and `confidence` of the
-question are a summary of its reviews; confidence can also be set by hand.
+**Recall.** Confidence goes from 1 (blank) to 5 (fluent); null means not rated. Rating a recall appends a `QuestionReview` and
+updates the question. It is never dated before the review it follows, even if the clock was set back. It is not an edit:
+`updatedAt` stays, so "recently modified" means the content. Below 4, or without a rating, a question "needs practice". A review
+can be taken back right after rating. Rating again within five minutes corrects it; hiding the answer or waiting longer makes the
+next rating a new review. Going back to a question in the running practice session is an explicit correction, so it changes that
+review at any time. Otherwise a review is never touched later, because future spaced repetition depends on it. Taking a review
+back leaves no trace of it: the review after it then started from the confidence before both, unless another one was set by hand
+in between. `reviewCount`, `lastReviewedAt` and `confidence` of the question are a summary of its reviews; confidence can also be
+set by hand.
 
 **Note.** One per question, for what to remember next time. Writing it is an edit, not a review. It can give hints, so it is hidden
 together with the answer, except in the table.

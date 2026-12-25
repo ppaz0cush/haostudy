@@ -12,6 +12,7 @@ import {
   ensureFallbackRelationshipType,
   recordReview,
   removeNodesFromBoard,
+  removeReview,
   setDates,
   updateBoard,
   updateBoardNodes,
@@ -232,6 +233,27 @@ describe('undo and redo', () => {
     undo();
     expect(state().questions.get(id)).toMatchObject({ note: '', answerDocumentId: 'doc_1' });
   });
+
+  it('does not merge over a step of another history', () => {
+    const [redis, kafka] = [addConcept('Redis'), addConcept('Kafka')];
+    const { board, nodes } = transact({ label: 'Board' }, (tx) => {
+      const created = createBoard(tx, { name: 'Board' });
+      const add = (id: string) => addConceptToBoard(tx, created.id, id, { x: 0, y: 0 })!;
+      return { board: created, nodes: [add(redis.id), add(kafka.id)] };
+    });
+    const scope = boardScope(board.id);
+    const nudge = (id: string) =>
+      transact({ label: 'Move', scope, mergeKey: 'nudge' }, (tx) =>
+        updateBoardNodes(tx, board.id, [{ id, x: 8 }]),
+      );
+    nudge(nodes[0]!.id);
+    transact({ label: 'Delete concept' }, (tx) => deleteConcepts(tx, [redis.id]));
+    nudge(nodes[1]!.id);
+    for (const label of ['Move', 'Delete concept', 'Move']) {
+      expect(undo([APP_SCOPE, scope])).toEqual({ label, done: true });
+    }
+    expect(nodes.map(({ id }) => state().boardNodes.get(id)?.x)).toEqual([0, 0]);
+  });
 });
 
 describe('undoing that something was created', () => {
@@ -343,6 +365,15 @@ describe('undoing that something was created', () => {
     expect(collections.some((records) => records.has(id))).toBe(false);
   });
 
+  it('takes back a rating although another tab has taken back the one before it', () => {
+    const { id } = addQuestion('Why?');
+    const earlier = step('Rate', (tx) => recordReview(tx, id, 2)!);
+    step('Rate', (tx) => recordReview(tx, id, 4));
+    transact({ label: 'From another tab', undoable: false }, (tx) => removeReview(tx, earlier));
+    expect(undo()).toEqual({ label: 'Rate', done: true });
+    expect(state().questions.get(id)).toMatchObject({ confidence: null, reviewCount: 0 });
+  });
+
   it.each([
     [
       'rearranged',
@@ -402,19 +433,6 @@ describe('undo over several histories', () => {
       undefined,
     ]);
     expect(labels([undo(TWO)])).toEqual(['3 other board']);
-  });
-
-  it('counts a step from when it was last extended', () => {
-    const redis = addConcept('Redis');
-    const nudge = (title: string) =>
-      transact({ label: 'Nudge', scope: ONE, mergeKey: 'nudge' }, (tx) =>
-        updateConcepts(tx, [redis.id], { title }),
-      );
-    nudge('Redis 1');
-    add('In between');
-    nudge('Redis 2');
-    expect(labels([undo(BOTH), undo(BOTH)])).toEqual(['Nudge', 'In between']);
-    expect(titles()).toEqual(['Redis']);
   });
 
   it.each([

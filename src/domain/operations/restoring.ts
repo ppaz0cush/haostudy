@@ -2,7 +2,7 @@ import { FALLBACK_RELATIONSHIP_TYPE_ID, type Id, type Relationship } from '../en
 import { indexBy } from '../queries/indexes';
 import type { CollectionName, Collections, Tx } from '../transaction';
 import { summarizeReviews } from './questions';
-import { indexedDuplicateFinder } from './relationships';
+import { deleteRelationships, indexedDuplicateFinder } from './relationships';
 
 type RecordRef = { collection: CollectionName; id: Id };
 type Lookup = Pick<Tx, 'get'>;
@@ -17,7 +17,7 @@ export function fitRestored(tx: Tx, now: Lookup, restored: readonly RecordRef[])
     restored.filter((record) => record.collection === collection).map(({ id }) => id);
 
   fitRelationships(tx, now, idsOf('relationships'));
-  fitBoardNodes(tx, idsOf('boardNodes'));
+  fitBoardNodes(tx, now, idsOf('boardNodes'));
   fitReviews(tx, now, idsOf('questionReviews'));
   // Last, because a connection that was refused must not be hidden on a board either.
   for (const { collection, id } of restored) dropMissingIds(tx, collection, id);
@@ -26,6 +26,10 @@ export function fitRestored(tx: Tx, now: Lookup, restored: readonly RecordRef[])
 function fitRelationships(tx: Tx, now: Lookup, ids: readonly Id[]): void {
   if (ids.length === 0) return;
   const findDuplicate = indexedDuplicateFinder(tx);
+  const isComplete = ({ typeId, sourceId, targetId }: Relationship) =>
+    tx.get('relationshipTypes', typeId) &&
+    tx.get('concepts', sourceId) &&
+    tx.get('concepts', targetId);
   for (const id of ids) {
     const current = now.get('relationships', id);
     // This is what happened to the other connections of its kind when the kind was deleted.
@@ -34,14 +38,10 @@ function fitRelationships(tx: Tx, now: Lookup, ids: readonly Id[]): void {
     }
     const relationship = tx.get('relationships', id);
     if (!relationship || (current && isUnchanged(relationship, current))) continue;
-    const canExist =
-      tx.get('relationshipTypes', relationship.typeId) &&
-      tx.get('concepts', relationship.sourceId) &&
-      tx.get('concepts', relationship.targetId) &&
-      !findDuplicate(relationship, id);
-    if (canExist) continue;
-    if (current) tx.put('relationships', current);
-    else tx.remove('relationships', id);
+    if (isComplete(relationship) && !findDuplicate(relationship, id)) continue;
+    // Redo of deleting a kind takes away what the connection has now, too.
+    if (current && isComplete(current)) tx.put('relationships', current);
+    else deleteRelationships(tx, [id]);
   }
 }
 
@@ -52,17 +52,20 @@ const isUnchanged = (a: Relationship, b: Relationship): boolean =>
   a.sourceId === b.sourceId &&
   a.targetId === b.targetId;
 
-function fitBoardNodes(tx: Tx, ids: readonly Id[]): void {
+function fitBoardNodes(tx: Tx, now: Lookup, ids: readonly Id[]): void {
   if (ids.length === 0) return;
   const byConcept = indexBy(tx.list('boardNodes'), ({ conceptId }) => [conceptId]);
   for (const id of ids) {
     const node = tx.get('boardNodes', id);
-    if (!node) continue;
+    if (!node || now.get('boardNodes', id)) continue;
     const { boardId, conceptId } = node;
-    const isElsewhere = byConcept
+    // Two tabs can have added the concept at the same moment. Then one of the two returns.
+    const isThere = byConcept
       .get(conceptId)
-      ?.some((other) => other.boardId === boardId && other.id !== id);
-    if (isElsewhere || !tx.get('boards', boardId) || !tx.get('concepts', conceptId)) {
+      ?.some(
+        (other) => other.boardId === boardId && other.id !== id && tx.get('boardNodes', other.id),
+      );
+    if (isThere || !tx.get('boards', boardId) || !tx.get('concepts', conceptId)) {
       tx.remove('boardNodes', id);
     }
   }

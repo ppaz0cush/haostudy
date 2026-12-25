@@ -82,7 +82,13 @@ export function transact<T>(options: TransactOptions, operation: (tx: Tx) => T):
   const last = undo.at(-1);
   const at = Date.now();
   const turn = ++lastTurn;
-  const isExtension = last && mergeKey && last.mergeKey === mergeKey && at - last.at < MERGE_WINDOW;
+  // Undo goes back step by step, so nothing may have happened in between, in no history.
+  const isExtension =
+    last &&
+    mergeKey &&
+    last.mergeKey === mergeKey &&
+    last.turn === turn - 1 &&
+    at - last.at < MERGE_WINDOW;
   const merged = isExtension ? mergeChanges(last.changes, changes) : null;
   const entry = merged
     ? { ...last!, changes: merged, at, turn }

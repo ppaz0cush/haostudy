@@ -63,6 +63,9 @@ function removeCreated(tx: RecordingTx, changes: readonly EntityChange[]): Reado
 
 const NO_DATES = { createdAt: null, updatedAt: null, datesSetAt: null };
 
+/** Changes without an edit: undoing a later one sets a new date, and the review before it can go. */
+const NOT_EDITED = { ...NO_DATES, previousConfidence: null };
+
 /** Whether the user can see a difference. New dates alone are none, unless they were set by hand. */
 export function hasEffect({ changes, restoresDates }: ChangeSet): boolean {
   const ignored = restoresDates ? { datesSetAt: null } : NO_DATES;
@@ -83,8 +86,7 @@ function isWorkedOnSince(tx: RecordingTx, changes: readonly EntityChange[]): boo
     const current = tx.get(collection, id);
     // What is gone needs no protection, except that a new board was changed by removing something.
     if (!current) return collection === 'boardNodes' && newIds.has(after.boardId);
-    // The dates do not count: undoing a later edit sets a new one.
-    const isEdited = !isSame({ ...current, ...NO_DATES }, { ...after, ...NO_DATES });
+    const isEdited = !isSame({ ...current, ...NOT_EDITED }, { ...after, ...NOT_EDITED });
     return isEdited || usedElsewhere.has(id);
   });
 }

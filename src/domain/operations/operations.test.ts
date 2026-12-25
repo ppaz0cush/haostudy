@@ -272,6 +272,17 @@ describe('questions and topics', () => {
     vi.useRealTimers();
   });
 
+  it('takes back the last review, also when the clock was set back before it', () => {
+    vi.useFakeTimers();
+    const { question } = createSample();
+    run((tx) => recordReview(tx, question.id, 2));
+    vi.setSystemTime(Date.now() - 60_000);
+    const last = run((tx) => recordReview(tx, question.id, 5))!;
+    run((tx) => removeReview(tx, last));
+    expect(state().questions.get(question.id)).toMatchObject({ confidence: 2, reviewCount: 1 });
+    vi.useRealTimers();
+  });
+
   it('corrects a review only right after rating, unless someone went back to it', () => {
     vi.useFakeTimers();
     const { question } = createSample();

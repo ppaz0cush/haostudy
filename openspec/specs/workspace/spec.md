@@ -69,7 +69,7 @@ The app SHALL undo and redo the latest changes with Ctrl+Z and Ctrl+Shift+Z on e
 
 #### Scenario: Redo ends with something new
 
-- **WHEN** the user undoes a step and then does something new, there or on a board
+- **WHEN** the user undoes a step that was not done on a board, and then does something new, there or on a board
 - **THEN** the undone step cannot be redone any more, on any page
 
 ### Requirement: Appearance

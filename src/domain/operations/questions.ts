@@ -70,10 +70,13 @@ export function summarizeReviews(tx: Tx, questionId: Id): void {
 export function recordReview(tx: Tx, questionId: Id, confidence: Confidence): Id | null {
   const question = tx.get('questions', questionId);
   if (!question) return null;
+  const now = nowIso();
+  const latest = question.lastReviewedAt;
   const review: QuestionReview = {
     id: createId('rev'),
     questionId,
-    reviewedAt: nowIso(),
+    // The order of reviews tells what the confidence comes from, also when the clock was set back.
+    reviewedAt: latest && latest >= now ? new Date(Date.parse(latest) + 1).toISOString() : now,
     confidence,
     previousConfidence: question.confidence,
   };

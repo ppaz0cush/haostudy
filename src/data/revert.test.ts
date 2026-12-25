@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  addConceptToBoard,
   changeRelationshipType,
   createBoard,
   createConcept,
@@ -16,6 +17,7 @@ import {
   ensureFallbackRelationshipType,
   FALLBACK_RELATIONSHIP_TYPE_ID,
   setRelationshipsHidden,
+  updateBoardNodes,
   updateConcepts,
   updateRelationship,
   updateTopic,
@@ -118,6 +120,22 @@ describe('an edited connection', () => {
     ]);
   });
 
+  it('is merged when redo takes away its kind and the two are connected with the generic one', () => {
+    const uses = addKind('uses');
+    const { id } = transact({ label: 'Connect' }, connect(uses.id));
+    const generic = transact({ label: 'Connect' }, connect());
+    const board = transact({ label: 'Add board' }, (tx) => createBoard(tx, { name: 'Board' }));
+    transact({ label: 'Hide' }, (tx) => setRelationshipsHidden(tx, board.id, [id], true));
+    step((tx) => deleteRelationships(tx, [generic.id]), 'one');
+    step((tx) => deleteRelationshipType(tx, uses.id));
+    undo();
+    undo('one');
+    expect(redo()?.done).toBe(true);
+    expect(state().relationshipTypes.has(uses.id)).toBe(false);
+    expect(connections()).toEqual([generic]);
+    expect(state().boards.get(board.id)?.hiddenRelationshipIds).toEqual([]);
+  });
+
   it('gets its label back even if two tabs have drawn it twice', () => {
     const { id } = transact({ label: 'Connect' }, connect());
     step((tx) => tx.put('relationships', { ...tx.get('relationships', id)!, id: 'rel_twin' }));
@@ -169,5 +187,25 @@ describe('a record that returns', () => {
     step((tx) => deleteTopic(tx, topic.id));
     undoFiling();
     expect(state().concepts.get(a.id)).toMatchObject({ title: 'A', topicIds: [] });
+  });
+
+  it('is on its board once, even if two tabs have added it at the same moment', () => {
+    const node = transact({ label: 'Add' }, (tx) => {
+      const board = createBoard(tx, { name: 'Board' });
+      const added = addConceptToBoard(tx, board.id, a.id, { x: 0, y: 0 })!;
+      tx.put('boardNodes', { ...added, id: 'nod_twin' });
+      return added;
+    });
+    const nodes = () => [...state().boardNodes.values()];
+    step((tx) => updateBoardNodes(tx, node.boardId, [{ id: node.id, x: 50 }]));
+    undo();
+    expect(nodes().map(({ id, x }) => [id, x])).toEqual([
+      [node.id, 0],
+      ['nod_twin', 0],
+    ]);
+
+    step((tx) => deleteConcepts(tx, [a.id]));
+    expect(undo()?.done).toBe(true);
+    expect(nodes()).toMatchObject([{ boardId: node.boardId, conceptId: a.id }]);
   });
 });
