@@ -34,6 +34,12 @@ The app SHALL keep everything that is written into a document that is open in mo
 - **WHEN** the user opens the side panel as a page right after typing in it
 - **THEN** the page shows the last words, too
 
+#### Scenario: The first words
+
+- **WHEN** the cursor is in an empty document and its first words are written elsewhere
+- **THEN** they appear, and typing goes on in the document without another click
+- **AND** when they cannot be loaded, the app says so, and what is typed is stored together with them
+
 #### Scenario: The same block
 
 - **WHEN** a block was changed in two places before either knew of the other

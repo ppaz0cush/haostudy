@@ -118,4 +118,67 @@ test.describe('a document that is open in several places', () => {
     await page.keyboard.type(' for each key');
     await expect(cell(other, 'More state')).toHaveText('More state to keep for each key');
   });
+
+  test('typing goes on when somebody else writes the first words', async ({ page, context }) => {
+    const address = '/concepts/cpt_redis-functions';
+    await page.goto(address);
+    await pageEditor(page).click();
+    const other = await context.newPage();
+    await other.goto(address);
+    await pageEditor(other).click();
+    await other.keyboard.type('Written first.');
+    await expect(pageEditor(page)).toContainText('Written first.');
+
+    // The cursor was in the empty document. Outside of it, the first “c” would open “New concept”.
+    await page.bringToFront();
+    await page.keyboard.type('Such words go on for a while.');
+    for (const tab of [page, other]) {
+      await expect(pageEditor(tab)).toContainText('Written first.');
+      await expect(pageEditor(tab)).toContainText('Such words go on for a while.');
+    }
+    await reload(page);
+    await expect(pageEditor(page)).toContainText('Written first.');
+    await expect(pageEditor(page)).toContainText('Such words go on for a while.');
+  });
+
+  test('the first words on the page leave the cursor in the side panel', async ({ page }) => {
+    await page.goto('/concepts/cpt_redis-functions?peek=concept:cpt_redis-functions');
+    await pageEditor(page).click();
+    await page.keyboard.type('Written first.');
+    // Leaving the page's editor saves its text, just when the panel gets the cursor.
+    await panelEditor(page).click();
+    await page.keyboard.type('Such words go on for a while.');
+    for (const editor of [pageEditor(page), panelEditor(page)]) {
+      await expect(editor).toContainText('Written first.');
+      await expect(editor).toContainText('Such words go on for a while.');
+    }
+    await reload(page);
+    await expect(pageEditor(page)).toContainText('Written first.');
+    await expect(pageEditor(page)).toContainText('Such words go on for a while.');
+  });
+
+  test('first words that cannot be loaded are announced and do not stop the typing', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/settings/developer');
+    await page.getByRole('switch', { name: 'Loading fails' }).click();
+    const address = '/concepts/cpt_redis-functions';
+    await page.goto(address);
+    await pageEditor(page).click();
+    const other = await context.newPage();
+    await other.goto(address);
+    await pageEditor(other).click();
+    await other.keyboard.type('Written first.');
+    await expect(page.getByText('The document could not be loaded')).toBeVisible();
+
+    await page.bringToFront();
+    await page.keyboard.type('Such words go on for a while.');
+    // Saving combines both, although this tab has never seen the other text.
+    for (const tab of [page, other]) {
+      await expect(pageEditor(tab)).toContainText('Written first.');
+      await expect(pageEditor(tab)).toContainText('Such words go on for a while.');
+    }
+    await expect(page.getByText('The document could not be loaded')).toHaveCount(0);
+  });
 });
