@@ -4,7 +4,11 @@ import type { AddressInfo } from 'node:net';
 import { WebSocket as WebSocketClient, type WebSocket } from 'ws';
 import { createLogger, createServer, type Plugin } from 'vite';
 import { describe, expect, it, vi } from 'vitest';
-import type { ServerMessage, TabMessage } from '../src/features/ai-access/tools.ts';
+import {
+  TOOLS_VERSION,
+  type ServerMessage,
+  type TabMessage,
+} from '../src/features/ai-access/tools.ts';
 import { mayCall, mayConnectTab, tokenOf } from './access.ts';
 import { mcpPlugin } from './plugin.ts';
 import { createTabs } from './tabs.ts';
@@ -12,12 +16,18 @@ import { createTabs } from './tabs.ts';
 const KEY = 'a'.repeat(48);
 const OTHER_KEY = 'b'.repeat(48);
 
-/** A browser tab as the server sees it. `answer` null means that it is suspended. */
+/** A browser tab as the server sees it. `answer` null means that it is suspended, `unable` why it cannot answer. */
 function openTab(
   tabs: ReturnType<typeof createTabs>,
-  options: { token?: string; focusedAt?: number; answer?: string | null } = {},
+  options: {
+    token?: string;
+    focusedAt?: number;
+    answer?: string | null;
+    unable?: string;
+    version?: string;
+  } = {},
 ) {
-  const { token = KEY, focusedAt = 0, answer = 'ok' } = options;
+  const { token = KEY, focusedAt = 0, answer = 'ok', unable, version = TOOLS_VERSION } = options;
   const received: ServerMessage[] = [];
   const socket = new EventEmitter() as EventEmitter & { closed: boolean };
   const say = (message: TabMessage) => socket.emit('message', JSON.stringify(message));
@@ -35,13 +45,13 @@ function openTab(
       const { id } = message;
       queueMicrotask(() =>
         message.type === 'call'
-          ? say({ type: 'ready', id })
+          ? say(unable ? { type: 'unable', id, reason: unable } : { type: 'ready', id })
           : say({ type: 'done', id, content: [{ type: 'text', text: answer }] }),
       );
     },
   });
   tabs.connect(socket as unknown as WebSocket);
-  say({ type: 'hello', token, focusedAt });
+  say({ type: 'hello', token, focusedAt, version });
   const calls = () => received.filter(({ type }) => type === 'call');
   return { socket, say, close, received, calls };
 }
@@ -81,6 +91,27 @@ describe('calls to open tabs', () => {
     const waiting = tabs.call(KEY, 'get_screen', {});
     asleep.close();
     await expect(waiting).rejects.toThrow('closed');
+  });
+
+  it('go to another tab when one cannot answer, and say what the user has to do about it', async () => {
+    const tabs = quick();
+    openTab(tabs, { focusedAt: 3, version: 'before the update' });
+    const signedOut = openTab(tabs, { focusedAt: 2, unable: 'Ask the user to sign in.' });
+    const working = openTab(tabs, { focusedAt: 1, answer: 'working' });
+    expect(await textOf(tabs.call(KEY, 'get_screen', {}))).toEqual(['working']);
+    expect(signedOut.received).not.toContainEqual(expect.objectContaining({ type: 'go' }));
+    working.close();
+    await expect(tabs.call(KEY, 'get_screen', {})).rejects.toThrow('reload its page');
+    signedOut.say({ type: 'focused', at: 4 });
+    await expect(tabs.call(KEY, 'get_screen', {})).rejects.toThrow('Ask the user to sign in.');
+  });
+
+  it('are not answered by a page from before pages had a version', async () => {
+    const tabs = quick();
+    const socket = Object.assign(new EventEmitter(), { send: vi.fn(), close: vi.fn() });
+    tabs.connect(socket as unknown as WebSocket);
+    socket.emit('message', JSON.stringify({ type: 'hello', token: KEY, focusedAt: 1 }));
+    await expect(tabs.call(KEY, 'get_screen', {})).rejects.toThrow('reload its page');
   });
 
   it('are never repeated in another tab once one was told to go', async () => {

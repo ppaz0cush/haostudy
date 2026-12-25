@@ -66,6 +66,7 @@ export { createServerGateway } from './server/gateway';
 export { startSettings } from './settings';
 export { readStorageUse, type StorageUse } from './storage-use';
 export { emptySnapshot } from './snapshot';
+export { checkNow } from './sync';
 export {
   APP_SCOPE,
   boardScope,

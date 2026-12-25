@@ -113,6 +113,51 @@ test.describe('AI access', () => {
     await client.close();
   });
 
+  test('an assistant reads what a program has written a moment ago', async ({
+    page,
+    server,
+    baseURL,
+  }) => {
+    const { client, call } = await connectClient(baseURL!, await switchOn(page));
+    const { id } = await server.request<{ id: string }>('POST', '/concepts', {
+      title: 'Written by a program',
+      document: { markdown: 'With `code`.' },
+    });
+    const concept = await call('get_record', { id });
+    expect(concept.json).toMatchObject({
+      title: 'Written by a program',
+      document: { isComplete: true },
+    });
+    expect(concept.text).toContain('With `code`.');
+    await client.close();
+  });
+
+  test('a page from before an update leaves the answer to another one', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const { client, call } = await connectClient(baseURL!, await switchOn(page));
+    await page.route('**/api/v1/**', (route) =>
+      route.fulfill({
+        status: 409,
+        json: { error: { code: 'outdated_app', message: 'HaoStudy was updated' } },
+      }),
+    );
+    await expect(call('get_overview')).rejects.toThrow('Ask the user to reload its page');
+    await expect(page.getByRole('dialog', { name: 'HaoStudy was updated' })).toBeVisible();
+
+    const reloaded = await context.newPage();
+    await reloaded.goto('/boards');
+    await expect(reloaded.getByRole('main').getByRole('link').first()).toBeVisible();
+    // The page from before the update is the one that the user looked at last.
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect
+      .poll(async () => call('get_screen').then(({ json }) => json, String))
+      .toMatchObject({ path: '/boards' });
+    await client.close();
+  });
+
   test('nothing is opened while the user is writing', async ({ page, baseURL }) => {
     const { client, call } = await connectClient(baseURL!, await switchOn(page));
     await call('navigate', { id: 'qst_redis-05' });

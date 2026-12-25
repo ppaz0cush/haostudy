@@ -159,6 +159,13 @@ export const TOOLS = {
 
 export type ToolName = keyof typeof TOOLS;
 
+/**
+ * A page that was not reloaded after an update still has the tools from before. It would answer
+ * differently from what the server has announced to the assistant.
+ */
+export const TOOLS_VERSION = JSON.stringify(TOOLS);
+export const PAGE_IS_OUTDATED = 'HaoStudy was updated. Ask the user to reload its page.';
+
 /** What the tab returns, in the format of the protocol. */
 export type ToolContent =
   { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
@@ -168,10 +175,13 @@ export const MCP_PATH = '/mcp';
 export const TAB_PATH = '/mcp/tab';
 
 export type TabMessage =
-  | { type: 'hello'; token: string; focusedAt: number }
+  /** Pages from before the version was sent do not have one. */
+  | { type: 'hello'; token: string; focusedAt: number; version?: string }
   | { type: 'focused'; at: number }
   /** The page is awake. It waits for `go`, because the answer may come too late. */
   | { type: 'ready'; id: number }
+  /** It is awake, but cannot answer. Another tab can be asked. */
+  | { type: 'unable'; id: number; reason: string }
   | { type: 'done'; id: number; content: ToolContent[] }
   | { type: 'failed'; id: number; message: string };
 

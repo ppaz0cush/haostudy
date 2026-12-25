@@ -63,10 +63,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 - After switching to another window and back, Escape in a field restores the text that was saved by the switch, not the one before.
 - Faint text has slightly less contrast than recommended (`tokens.css`), and segmented choices ignore the arrow keys (`controls.tsx`).
 
-**AI access**
-
-- A tab that was not reloaded after an update answers with old code (`connection.ts`).
-
 ## Technical debt
 
 - `Question.difficulty` is stored, but not shown since schema version 5. The user was told that the values are kept, so ask before

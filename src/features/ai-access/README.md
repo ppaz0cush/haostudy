@@ -27,6 +27,9 @@ On the server: `mcp/plugin.ts` (protocol), `mcp/access.ts` (who may connect), `m
 - `get_settings` has a list of what may be read. Never return all of localStorage: it holds the key and unsaved records.
 - Mark elements that show a secret with `data-private`.
 - `navigate` is refused while the user is drawing or writing, because the next keys would act on the new page.
+- Before a tab says that it is ready, it asks our server for changes. A page in the background would not know what a program has just
+  written, nor that it is signed out or from before an update. Then it is `unable`, and another tab is asked.
+- `TOOLS_VERSION` finds pages from before an update that changed the tools. A page that only looks different is still good enough.
 - Once the server has told a tab to `go`, the call may have been carried out. It is never repeated in another tab.
 
 ## Before a tool may write
