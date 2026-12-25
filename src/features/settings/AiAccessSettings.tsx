@@ -13,7 +13,7 @@ import { Button } from '@/shared/ui/Button';
 import { Switch } from '@/shared/ui/controls';
 import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { SettingGroup, SettingRow } from './SettingRow';
+import { SettingGroup, SettingRow } from '@/shared/ui/SettingRow';
 
 const STATUS = {
   connecting: 'Connecting…',

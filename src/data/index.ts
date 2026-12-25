@@ -50,7 +50,12 @@ export { useSimulation, withSimulation } from './gateway/simulated';
 export type { WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
 export { OutdatedAppError, SignedOutError, type DataGateway, type FileInfo } from './gateway/types';
 export * from './indexes';
-export { currentSchemaVersion, migrateRecord, type KeptWorkspace } from '@/contract';
+export {
+  currentSchemaVersion,
+  migrateRecord,
+  type AccessEntry,
+  type KeptWorkspace,
+} from '@/contract';
 export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readAttachment, readContent } from './read-content';
 export { rescueData } from './rescue';

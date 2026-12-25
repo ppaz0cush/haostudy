@@ -5,13 +5,13 @@ import {
   useKeptWorkspaces,
   type KeptWorkspace,
 } from '@/data';
-import { formatDateTime } from '@/shared/lib/format';
+import { formatDateTime, reasonOf } from '@/shared/lib/format';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { confirm, openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { downloadEarlierData, reasonOf } from './backup-actions';
+import { downloadEarlierData } from './backup-actions';
 import { describeSize, KEPT } from './BackupSettings';
-import { SettingGroup, SettingRow } from './SettingRow';
+import { SettingGroup, SettingRow } from '@/shared/ui/SettingRow';
 
 const describe = ({ at }: KeptWorkspace): string => `Replaced on ${formatDateTime(at)}`;
 

@@ -1,7 +1,7 @@
 import { persistence, useSaveStatus, useSimulation } from '@/data';
 import { Button } from '@/shared/ui/Button';
 import { Slider, Switch } from '@/shared/ui/controls';
-import { SettingGroup, SettingRow } from './SettingRow';
+import { SettingGroup, SettingRow } from '@/shared/ui/SettingRow';
 
 /** Makes storage behave like a slow or unreliable server. */
 export function DeveloperSettings() {

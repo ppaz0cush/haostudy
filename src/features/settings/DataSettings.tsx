@@ -7,14 +7,13 @@ import {
   useEntities,
   type WorkspaceSnapshot,
 } from '@/data';
-import { plural } from '@/shared/lib/format';
+import { plural, reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { reasonOf } from './backup-actions';
 import { BackupSettings, KEPT } from './BackupSettings';
 import { EarlierData } from './EarlierData';
-import { SettingGroup, SettingRow } from './SettingRow';
+import { SettingGroup, SettingRow } from '@/shared/ui/SettingRow';
 
 export function DataSettings() {
   return (

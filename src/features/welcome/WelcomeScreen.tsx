@@ -1,7 +1,7 @@
 import { FileUp, FilePlus2, HardDriveDownload, Telescope, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { findBrowserData, type BrowserData } from '@/data';
-import { formatDateTime, plural } from '@/shared/lib/format';
+import { formatDateTime, plural, reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { ProgressBar } from '@/shared/ui/ProgressBar';
 import { StartPanel } from '@/shared/ui/StartPanel';
@@ -17,8 +17,6 @@ const describe = ({ counts, changedAt }: BrowserData): string =>
     `${plural(counts.concepts, 'concept')}, ${plural(counts.questions, 'question')} and ${plural(counts.boards, 'board')}`,
     ...(changedAt ? [`last changed on ${formatDateTime(changedAt)}`] : []),
   ].join(', ');
-
-const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Shown when the server has no data yet. `onReady` opens the workspace that was created. */
 export function WelcomeScreen({ onReady }: { onReady: () => void }) {

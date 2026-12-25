@@ -1,12 +1,9 @@
 import { createBackup, createBackupOfKept, useLastBackup, type Backup } from '@/data';
 import type { Id } from '@/domain';
 import { downloadFile } from '@/shared/lib/download';
-import { plural } from '@/shared/lib/format';
+import { plural, reasonOf } from '@/shared/lib/format';
 import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-
-export const reasonOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 /** "One image" is worth a few words, two hundred are not. */
 export const describeMissing = (names: readonly string[]): string =>

@@ -25,3 +25,7 @@ export const plural = (count: number, singular: string, pluralForm = `${singular
   `${count.toLocaleString('en')} ${count === 1 ? singular : pluralForm}`;
 
 export const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Why something failed, to show it to the user. */
+export const reasonOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);

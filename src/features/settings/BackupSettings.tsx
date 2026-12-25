@@ -7,12 +7,12 @@ import {
   useLastBackup,
   type KeptWorkspace,
 } from '@/data';
-import { formatDateTime, plural } from '@/shared/lib/format';
+import { formatDateTime, plural, reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { describeMissing, downloadBackup, reasonOf } from './backup-actions';
-import { SettingGroup, SettingRow } from './SettingRow';
+import { describeMissing, downloadBackup } from './backup-actions';
+import { SettingGroup, SettingRow } from '@/shared/ui/SettingRow';
 
 export const KEPT = 'The current data is kept, and you can bring it back here afterwards.';
 

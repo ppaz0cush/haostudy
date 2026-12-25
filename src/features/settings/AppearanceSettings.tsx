@@ -2,7 +2,7 @@ import { NODE_SHAPES, type NodeShape } from '@/domain';
 import { capitalize, plural } from '@/shared/lib/format';
 import { setPreferences, usePreferences, type Preferences } from '@/shared/preferences';
 import { Segmented, Stepper, Switch } from '@/shared/ui/controls';
-import { SettingGroup, SettingRow } from './SettingRow';
+import { SettingGroup, SettingRow } from '@/shared/ui/SettingRow';
 
 /** Keys whose value is one of a few words. */
 type ChoiceKey = {
