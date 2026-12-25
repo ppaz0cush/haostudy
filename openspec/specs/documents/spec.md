@@ -177,6 +177,12 @@ The app SHALL let the user draw boxes, arrows, lines and text, and place images,
 - **THEN** the canvas opens with everything as it was left
 - **AND** after closing it, the keyboard continues where it was, or at the picture when the text was loaded meanwhile
 
+#### Scenario: Wide drawing
+
+- **WHEN** a drawing, or the width that was chosen for it, is wider than the text around it
+- **THEN** the picture is as wide as the text, on the page and in the side panel
+- **AND** the chosen width is kept for a wider window
+
 #### Scenario: Going back
 
 - **WHEN** the user presses Back in the browser while the canvas is open

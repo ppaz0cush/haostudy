@@ -421,6 +421,33 @@ test.describe('drawings', () => {
     await expect(open(page, 'Early')).toBeFocused();
   });
 
+  test('are never wider than the text', async ({ page }) => {
+    const editor = await openEditor(page);
+    await insertDrawing(page);
+    await drawBox(page, 250, 'Client');
+    await drawBox(page, 1150, 'Server');
+    await finish(page);
+    const width = async (element: Locator) => Math.round((await element.boundingBox())!.width);
+    const expectToFill = async () =>
+      expect.poll(async () => (await width(picture(editor))) - (await width(editor))).toBe(0);
+    await expectToFill();
+
+    // A larger width can be chosen, for a wider window. Making it smaller works at once.
+    const handle = page.getByRole('separator', { name: 'Drawing width' });
+    await handle.focus();
+    for (let step = 0; step < 3; step++) await page.keyboard.press('ArrowRight');
+    await expectToFill();
+    await page.keyboard.press('ArrowLeft');
+    await expect
+      .poll(async () => (await width(editor)) - (await width(picture(editor))))
+      .toBeGreaterThan(0);
+
+    await waitUntilSaved(page);
+    await page.goto('/knowledge?peek=concept:cpt_redis-functions');
+    await expect(picture(editor)).toBeVisible();
+    await expectToFill();
+  });
+
   test('can have a caption and another width', async ({ page }) => {
     const editor = await openEditor(page);
     await insertDrawing(page);
