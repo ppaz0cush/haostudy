@@ -36,18 +36,10 @@ function ChoiceRow<K extends ChoiceKey>({
   );
 }
 
-function SwitchRow({
-  name,
-  label,
-  description,
-}: {
-  name: SwitchKey;
-  label: string;
-  description?: string;
-}) {
+function SwitchRow({ name, label }: { name: SwitchKey; label: string }) {
   const checked = usePreferences((state) => state[name]);
   return (
-    <SettingRow label={label} description={description}>
+    <SettingRow label={label}>
       <Switch
         label={label}
         checked={checked}

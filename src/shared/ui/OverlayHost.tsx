@@ -48,7 +48,7 @@ export function OverlayHost() {
           <Popover.Portal>
             <Popover.Positioner
               anchor={popover.place}
-              side={popover.side ?? 'bottom'}
+              side="bottom"
               align="start"
               sideOffset={4}
               className="z-50"

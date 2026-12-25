@@ -13,7 +13,6 @@ interface MenuRequest {
 interface PopoverRequest {
   place: ReturnType<typeof placeOf>;
   render: (close: () => void) => ReactNode;
-  side?: 'top' | 'bottom' | 'left' | 'right';
 }
 
 interface ConfirmRequest {
@@ -55,13 +54,9 @@ export function openMenu(anchor: PopupAnchor, entries: readonly MenuEntry[]): vo
 }
 
 /** The content should read live data itself (by id), because it stays open while data changes. */
-export function openPopover(
-  anchor: PopupAnchor,
-  render: PopoverRequest['render'],
-  options: Pick<PopoverRequest, 'side'> = {},
-): void {
+export function openPopover(anchor: PopupAnchor, render: PopoverRequest['render']): void {
   useOverlays.setState({
-    popover: { place: placeOf(anchor), render, ...options, key: ++nextKey },
+    popover: { place: placeOf(anchor), render, key: ++nextKey },
     menu: null,
   });
 }
