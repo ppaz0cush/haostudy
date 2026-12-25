@@ -170,12 +170,11 @@ export type NodesAnswer = z.output<typeof nodesSchema>;
 
 export const newBoardSchema = named(
   'NewBoard',
-  z.strictObject({
-    name: content.name,
-    description: content.description.optional(),
-    topicIds: content.topicIds.optional(),
-    nodes: eachOnce(z.array(newNodeSchema)).optional(),
-  }),
+  z
+    .strictObject(content)
+    .omit({ hiddenConnectionIds: true })
+    .partial()
+    .extend({ name: content.name, nodes: eachOnce(z.array(newNodeSchema)).optional() }),
   {
     name: 'Reading fast',
     topicIds: ['top_caching'],

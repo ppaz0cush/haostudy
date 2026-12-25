@@ -171,15 +171,10 @@ export type QuestionDetail = z.output<typeof questionDetailSchema>;
 
 export const newQuestionSchema = named(
   'NewQuestion',
-  z.strictObject({
-    title: content.title,
-    note: content.note.optional(),
-    topicIds: content.topicIds.optional(),
-    conceptIds: content.conceptIds.optional(),
-    status: content.status.optional(),
-    priority: content.priority.optional(),
-    answer: newTextSchema.optional(),
-  }),
+  z
+    .strictObject(content)
+    .partial()
+    .extend({ title: content.title, answer: newTextSchema.optional() }),
   {
     title: 'When does cache-aside return old data?',
     conceptIds: ['cpt_cache_aside'],
