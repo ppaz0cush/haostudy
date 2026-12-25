@@ -21,6 +21,9 @@ changed, and `test:perf` after changes to tables, boards, the editor or the data
 - **Demo content:** `src/mock-data/content.test.ts` checks completeness, references and copied wording.
 - **Documentation:** `tests/docs/docs.test.ts` fails when a document names a file that no longer exists, or when an AI
   tool no longer finds `AGENTS.md` and the skills.
+- **The build:** `tests/build` checks the version that Settings shows, the Git hooks, and that React Compiler optimizes
+  every component. The compiler skips what it does not understand without a word. To leave a component out on purpose, start it with
+  `'use no memo'` and give the reason in a comment.
 - **What the user does:** `tests/e2e`, one file per spec in `openspec/specs`. This is the safety net for refactoring.
 
 Test behavior, not implementation. A new rule gets a unit test, a new user-visible behavior an end-to-end scenario,
@@ -30,14 +33,20 @@ and a bug a test that failed before the fix. Do not repeat the same case on seve
 
 - Each test has its own browser profile and therefore starts with fresh demo content. Ids are stable
   (`cpt_rate-limiting`, `brd_redis-overview`), so tests can open pages directly.
-- A test fails when the page logs an error to the console.
+- A test fails when the page logs an error to the console. `allowErrors` takes one expression for errors that are expected.
 - `reload(page)` waits until everything is saved. To test what happens in the last moment, use `page.reload()`.
 - Find elements by role and name. A name matches as part of a longer one, so add `exact: true` for short words.
 - For quick feedback, run them against the dev server: `PORT=5191 npm run dev`, then
-  `E2E_PORT=5191 npx playwright test --project=e2e boards`.
+  `E2E_PORT=5191 npx playwright test --project=e2e boards.spec`. The filter applies to the whole path, so `boards` alone
+  runs everything in a folder with that name.
 
 **Ports.** 5180 is the user's own app and data; never test there. 5181 is `npm run dev`, 5190 the test build.
-Browser storage belongs to a port, which keeps these worlds apart.
+Browser storage belongs to a port, which keeps these worlds apart. A second worktree needs its own `PORT` for `npm run dev`
+and its own `E2E_PORT` for the tests. A server that already runs at `E2E_PORT` is tested as it is, so stop a production build
+there after changing code. Without `E2E_PORT` the tests refuse a port in use, because the server may be another worktree's.
+
+**Folders.** `npm start` builds the user's app into `dist-app`, the tests build into `dist-test`, and `npm run build` into
+`dist`. A running server delivers whatever is in its folder, so never build into one that belongs to somebody else.
 
 ## Looking at the app
 

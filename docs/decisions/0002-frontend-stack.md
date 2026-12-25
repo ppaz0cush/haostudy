@@ -6,6 +6,8 @@
 
 - **React 19 with React Compiler, TypeScript 7, Vite 8, React Router 8.** The combination agents know best. The compiler
   removes manual memoization.
+- **Babel 7, only for the compiler.** Babel 8 describes default values in a way that React Compiler 1.0 does not understand, and it
+  skips such a component without a word. `tests/build/react-compiler.test.ts` reports that. When it passes with Babel 8, update.
 - **Tailwind CSS 4 with tokens in one file.** Styles stay next to the markup, and the look is changed in one place.
 - **Base UI for behavior** (focus, menus, dialogs, pickers), wrapped in `shared/ui`. BlockNote depends on it already, so
   Radix would be a second library for the same job. It also covers what `cmdk` and `sonner` would add.

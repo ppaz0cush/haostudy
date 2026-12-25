@@ -47,12 +47,13 @@ Skills for recurring tasks are in `.agents/skills`: `verify-app`, `add-feature`,
 npm run dev                         # http://localhost:5181 (PORT=5191 for a second instance)
 npm run check                       # runs by itself before every commit
 npx vitest run src/domain           # unit tests of one module
-E2E_PORT=5191 npx playwright test --project=e2e boards   # scenarios against a running dev server
+E2E_PORT=5191 npx playwright test --project=e2e boards.spec   # scenarios against a running dev server
 npm run test:e2e                    # all scenarios on a production build
 npm run test:perf                   # after changes to tables, boards, editor or data layer
 ```
 
-Port 5180 belongs to the user and holds real data. Never use it for development or tests.
+Port 5180 and the folder `dist-app` are the user's running app with real data. Never use them, and never run `npm start`. In a second
+worktree, choose your own `PORT` and `E2E_PORT` ([testing](docs/testing.md)).
 
 ## Workflow
 

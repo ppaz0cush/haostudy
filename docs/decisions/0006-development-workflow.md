@@ -29,7 +29,8 @@ wrong soon.
   which always matches the installed version.
 - **Playwright Test:** regression and performance tests. For looking at the app, a short script using the same library replaces
   the separate Playwright CLI.
-- **Git worktrees:** fine for independent work, for example content. Give each worktree its own `PORT`.
+- **Git worktrees:** fine for independent work, for example content. Give each worktree its own
+  `PORT` for the development server and `E2E_PORT` for the tests.
 
 **Consequences.** Documentation is part of a change, not an afterthought: behavior changes its spec, structure changes the module
 README, progress changes the status.
