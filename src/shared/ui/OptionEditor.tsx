@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
-import { useWhenLeaving } from '../hooks/use-when-leaving';
+import { useUncommittedInput } from '../hooks/use-uncommitted-input';
 import { IconButton } from './Button';
 import { Input } from './Input';
 
@@ -40,9 +40,11 @@ export function OptionEditor({
     if (replaced.current === null) replaced.current = saved.current;
     saved.current = next;
     onRename(next);
+    // Typing on would create another one.
+    if (!name) onDone();
   };
   // A click elsewhere removes the popover before the field is told that it lost the focus.
-  useWhenLeaving(save);
+  const input = useUncommittedInput(save);
 
   return (
     <form
@@ -56,6 +58,7 @@ export function OptionEditor({
         event.preventDefault();
         event.stopPropagation();
         isDiscarded.current = true;
+        input.clear();
         // Unless it was changed elsewhere in the meantime.
         if (replaced.current && name === saved.current) onRename(replaced.current);
         onDone();
@@ -71,12 +74,13 @@ export function OptionEditor({
           autoFocus
           value={draft}
           onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            input.note();
+          }}
           onBlur={(event) => {
-            save();
+            input.commit();
             if (document.activeElement !== event.currentTarget) replaced.current = null;
-            // Typing on would create another one.
-            if (!name && saved.current) onDone();
           }}
         />
       </div>

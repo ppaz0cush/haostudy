@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from 'react';
-import { useWhenLeaving } from '../hooks/use-when-leaving';
+import { useUncommittedInput } from '../hooks/use-uncommitted-input';
 import { cn } from '../lib/cn';
+
+const PAUSE = 1500;
 
 interface InlineEditProps {
   label: string;
@@ -10,6 +12,7 @@ interface InlineEditProps {
   /** Grows with its content and keeps line breaks out of titles. */
   multiline?: boolean;
   required?: boolean;
+  /** For a field that is only there while something is renamed. */
   autoFocus?: boolean;
   /** The field has lost the focus or has disappeared, for example together with its row in a table. */
   onDone?: () => void;
@@ -19,7 +22,8 @@ interface InlineEditProps {
 /**
  * Text that is edited where it is shown. Enter or leaving in any way commits, also when the field
  * disappears, the page is closed or the user switches to another window. Whoever comes back from there goes on in the
- * field. Escape restores what was there before.
+ * field. Escape restores what was there before. A field that is always there also commits when the user stops typing. One
+ * for renaming does not: its row would move to another place in the table meanwhile.
  */
 export function InlineEdit({
   label,
@@ -36,7 +40,7 @@ export function InlineEdit({
   const field = useRef<HTMLTextAreaElement>(null);
   /** What is typed, but not committed yet. Enter ends the field twice: it loses the focus and disappears. */
   const uncommitted = useRef<string | null>(null);
-  /** What was committed while the user was still in the field, by switching to another window. */
+  /** What was committed while the user was still in the field, for example by switching to another window. */
   const replaced = useRef<{ before: string; by: string } | null>(null);
   /** What had the focus before the field opened. The keys go on there, for example in a table. */
   const cameFrom = useRef<HTMLElement | null>(null);
@@ -51,7 +55,7 @@ export function InlineEdit({
     });
   }, [autoFocus]);
 
-  const commit = () => {
+  const takeOver = () => {
     const next = uncommitted.current?.replace(/\s*\n\s*/g, ' ').trim();
     uncommitted.current = null;
     if (next === undefined || next === value || (!next && required)) return;
@@ -59,7 +63,7 @@ export function InlineEdit({
     replaced.current = { before, by: next };
     onCommit(next);
   };
-  useWhenLeaving(commit);
+  const input = useUncommittedInput(takeOver, autoFocus ? undefined : PAUSE);
 
   // Without this, whoever shows the field would show it again as soon as its row is back, and it takes the focus.
   const onDisappeared = useEffectEvent(() => onDone?.());
@@ -83,6 +87,7 @@ export function InlineEdit({
       event.preventDefault();
       event.stopPropagation();
       uncommitted.current = null;
+      input.clear();
       // Unless it was changed elsewhere in the meantime.
       if (replaced.current?.by === value) onCommit(replaced.current.before);
       leave();
@@ -100,9 +105,10 @@ export function InlineEdit({
       onChange={(event) => {
         uncommitted.current = event.target.value;
         setDraft(event.target.value);
+        input.note();
       }}
       onBlur={(event) => {
-        commit();
+        input.commit();
         const isComingBack = document.activeElement === event.currentTarget;
         // A space at the end is not committed, but the next word follows after it.
         setDraft(isComingBack && draft?.endsWith(' ') ? draft : null);

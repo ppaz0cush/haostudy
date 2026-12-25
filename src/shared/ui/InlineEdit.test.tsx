@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useState, type ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { handOverInput, hasWaitingInput } from '../lib/waiting-input';
 import { InlineEdit } from './InlineEdit';
 
 /** A field whose text really changes. It stays open until it loses the focus. */
@@ -98,6 +99,39 @@ describe('InlineEdit', () => {
     expect(screen.getByLabelText('Title')).toHaveValue('Redis Cluster');
     unmount();
     expect(onCommit.mock.calls).toEqual([['Redis Clu'], ['Redis Cluster']]);
+  });
+
+  it('is not saved until it has handed over what was typed, which Ctrl+S makes it do', async () => {
+    const { onCommit } = await edit(' Clu');
+    expect(hasWaitingInput()).toBe(true);
+    act(() => handOverInput());
+    expect(hasWaitingInput()).toBe(false);
+    await userEvent.keyboard('ster');
+    act(() => handOverInput());
+    expect(onCommit.mock.calls).toEqual([['Redis Clu'], ['Redis Cluster']]);
+    await userEvent.keyboard('s{Escape}');
+    expect(hasWaitingInput()).toBe(false);
+  });
+
+  it('saves when the user stops typing, unless it is only there for renaming', () => {
+    vi.useFakeTimers();
+    const saved = [false, true].map((autoFocus) => {
+      const onCommit = vi.fn();
+      const view = render(<Renaming onCommit={onCommit} autoFocus={autoFocus} />);
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Redis Cluster' } });
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      const { calls } = onCommit.mock;
+      const before = [...calls];
+      view.unmount();
+      return [before, calls];
+    });
+    vi.useRealTimers();
+    expect(saved).toEqual([
+      [[['Redis Cluster']], [['Redis Cluster']]],
+      [[], [['Redis Cluster']]],
+    ]);
   });
 
   it('never saves after Escape', async () => {

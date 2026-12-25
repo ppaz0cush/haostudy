@@ -73,6 +73,25 @@ test.describe('saving', () => {
     expect(plainText).toContain('The end.');
   });
 
+  test('a title or description that is being typed is stored with Ctrl+S, and typing goes on', async ({
+    page,
+    server,
+  }) => {
+    await page.goto('/knowledge?peek=concept:cpt_rate-limiting');
+    const description = page.getByRole('complementary').last().getByLabel('Description');
+    await description.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' Protects');
+    await expect(page.locator('[data-phase]')).not.toHaveAttribute('data-phase', 'saved');
+    await waitUntilSaved(page);
+    const stored = async () =>
+      (await readStored(server, 'concepts', 'cpt_rate-limiting')).description;
+    expect(await stored()).toMatch(/ Protects$/);
+    await page.keyboard.type(' the server.');
+    await waitUntilSaved(page);
+    expect(await stored()).toMatch(/ Protects the server\.$/);
+  });
+
   test('failed saves are reported, survive a reload and are saved later', async ({ page }) => {
     await simulate(page, 'Saving fails');
     await page.goto('/knowledge');
