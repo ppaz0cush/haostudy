@@ -26,6 +26,7 @@ import { usePreferences } from '@/shared/preferences';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import { openMenu } from '@/shared/ui/overlays';
+import { toastUndo } from '@/shared/ui/toast';
 import { ExplorationHeader } from './ExplorationHeader';
 import type { ExplorationCenter } from './exploration-center';
 import {
@@ -34,6 +35,7 @@ import {
   questionNodeMenu,
   type ExplorationCommands,
 } from './exploration-menus';
+import { EMPTY_PICTURE, redoIn, undoIn, withStep, type Picture } from './exploration-history';
 import { explorationMemory } from './exploration-memory';
 import type { Placement } from './place-concepts';
 import { openSaveMenu } from './save-as-board';
@@ -75,6 +77,24 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
   if (nextKey !== selectedKey) setSelectedKey(nextKey);
 
   const { placement, expandedIds, hiddenIds } = state;
+  const change = (label: string, picture: Partial<Picture>) =>
+    setState(withStep(state, label, picture));
+  const move = (moved: readonly ConceptNode[]) => {
+    const next = movedTo(placement, moved);
+    if (next === placement) return;
+    const what = moved.length > 1 ? 'concepts' : isQuestion(moved[0]!.id) ? 'question' : 'concept';
+    change(`Move ${what}`, { placement: next });
+  };
+  useShortcut(SHORTCUTS.undo.keys, () => {
+    const undone = undoIn(state);
+    setState(undone.state);
+    toastUndo('undone', undone.result);
+  });
+  useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => {
+    const redone = redoIn(state);
+    setState(redone.state);
+    toastUndo('redone', redone.result);
+  });
   useRevealArrivals(placement, ready, (added, wasRearranged) => {
     if (wasRearranged) fitBoxes(flow, [...placement.values()]);
     else
@@ -95,14 +115,18 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
     exploreFrom: (id) => {
       if (id !== centerId) url.exploreFrom(id);
     },
-    expand: (id) => setState({ ...state, expandedIds: [...expandedIds, id] }),
+    expand: (id) => change('Expand connections', { expandedIds: [...expandedIds, id] }),
     collapse: (id) =>
-      setState({ ...state, expandedIds: expandedIds.filter((expanded) => expanded !== id) }),
-    hide: (ids) =>
-      setState({
-        ...state,
-        hiddenIds: [...hiddenIds, ...ids.filter((id) => id !== centerId)],
+      change('Collapse connections', {
+        expandedIds: expandedIds.filter((expanded) => expanded !== id),
       }),
+    hide: (ids) => {
+      const others = ids.filter((id) => id !== centerId);
+      if (others.length > 0)
+        change(others.length === 1 ? 'Hide concept' : `Hide ${others.length} concepts`, {
+          hiddenIds: [...hiddenIds, ...others],
+        });
+    },
     connect: (id) =>
       isQuestion(id)
         ? questionActions.chooseConcepts(elementOf(id), [id])
@@ -111,7 +135,7 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
     showBoard: (boardId, conceptId) => void navigate(routes.board(boardId, conceptId)),
     reset: () => {
       setTopicId(null);
-      setState({ expandedIds: [], hiddenIds: [], placement: new Map() });
+      change('Start over', EMPTY_PICTURE);
       setTimeout(commands.fit);
     },
     fit: () => void flow.fitView(FIT_VIEW),
@@ -164,12 +188,8 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
             onInit={() => setReady(true)}
             onMoveEnd={(_, viewport) => explorationMemory.keepViewport(centerId, viewport)}
             onNodeDoubleClick={(_, node) => commands.open(node.id)}
-            onNodeDragStop={(_, __, moved) =>
-              setState({ ...state, placement: movedTo(placement, moved) })
-            }
-            onSelectionDragStop={(_, moved) =>
-              setState({ ...state, placement: movedTo(placement, moved) })
-            }
+            onNodeDragStop={(_, __, moved) => move(moved)}
+            onSelectionDragStop={(_, moved) => move(moved)}
             onNodeContextMenu={(event, node) => {
               event.preventDefault();
               canvas.select([node.id]);
@@ -246,13 +266,18 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
   );
 }
 
+/** The same placement when everything was put down where it was. */
 function movedTo(placement: Placement, moved: readonly ConceptNode[]): Placement {
   const next = new Map(placement);
+  let hasMoved = false;
   for (const { id, position } of moved) {
     const box = next.get(id);
-    if (box) next.set(id, { ...box, x: Math.round(position.x), y: Math.round(position.y) });
+    const [x, y] = [Math.round(position.x), Math.round(position.y)];
+    if (!box || (box.x === x && box.y === y)) continue;
+    next.set(id, { ...box, x, y });
+    hasMoved = true;
   }
-  return next;
+  return hasMoved ? next : placement;
 }
 
 /** Reports concepts that appeared since the last render, and whether others had to move. */

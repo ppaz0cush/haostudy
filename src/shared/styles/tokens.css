@@ -15,11 +15,11 @@
   --line-strong: oklch(0.3 0.03 264 / 24%);
   --fg: oklch(0.25 0.012 264);
   --fg-muted: oklch(0.46 0.014 264);
-  --fg-faint: oklch(0.58 0.012 264);
-  --accent: oklch(0.52 0.16 253);
+  --fg-faint: oklch(0.52 0.012 264);
+  --accent: oklch(0.505 0.16 253);
   --accent-soft: oklch(0.52 0.16 253 / 12%);
   --accent-solid: oklch(0.53 0.17 253);
-  --danger: oklch(0.53 0.19 25);
+  --danger: oklch(0.52 0.19 25);
   --danger-soft: oklch(0.53 0.19 25 / 10%);
   --shadow: 0 0 0 1px oklch(0.3 0.03 264 / 10%), 0 6px 20px oklch(0.2 0.03 264 / 14%);
   --scrim: oklch(0.2 0.02 264 / 28%);
@@ -43,11 +43,11 @@
   --line-strong: oklch(0.95 0.01 264 / 19%);
   --fg: oklch(0.925 0.004 264);
   --fg-muted: oklch(0.725 0.01 264);
-  --fg-faint: oklch(0.585 0.012 264);
+  --fg-faint: oklch(0.666 0.012 264);
   --accent: oklch(0.74 0.115 245);
   --accent-soft: oklch(0.7 0.13 245 / 17%);
   --accent-solid: oklch(0.55 0.15 250);
-  --danger: oklch(0.71 0.15 22);
+  --danger: oklch(0.72 0.15 22);
   --danger-soft: oklch(0.71 0.15 22 / 14%);
   --shadow: 0 0 0 1px oklch(0.95 0.01 264 / 11%), 0 8px 24px oklch(0.05 0 0 / 50%);
   --scrim: oklch(0.05 0 0 / 50%);
@@ -135,6 +135,14 @@
   --color-tone-line: var(--tone-line);
   --color-tone-fg: var(--tone-fg);
   --shadow-popup: var(--shadow);
+}
+
+/* Faint text would be too weak on what is highlighted or selected. */
+@utility bg-active {
+  --fg-faint: var(--fg-muted);
+}
+@utility bg-accent-soft {
+  --fg-faint: var(--fg-muted);
 }
 
 /* Compact type scale. text-base (13px) is the default for all interface text. */

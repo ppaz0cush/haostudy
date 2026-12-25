@@ -52,11 +52,19 @@ export const boardQuery = z.strictObject({
 });
 export type BoardFilter = z.output<typeof boardQuery>;
 
+/** Nobody would find a node that is further away. */
+const position = z.number().min(-1_000_000).max(1_000_000);
+const MOST_WIDE = 10_000;
+
 const appearance = {
-  x: z.number().meta({ description: 'The left edge. Larger is further to the right' }),
-  y: z.number().meta({ description: 'The upper edge. Larger is further down' }),
-  width: z.number().min(MIN_NODE_SIZE.width).meta({ description: 'Usually 104 to 230' }),
-  height: z.number().min(MIN_NODE_SIZE.height).meta({ description: 'Usually 42' }),
+  x: position.meta({ description: 'The left edge. Larger is further to the right' }),
+  y: position.meta({ description: 'The upper edge. Larger is further down' }),
+  width: z
+    .number()
+    .min(MIN_NODE_SIZE.width)
+    .max(MOST_WIDE)
+    .meta({ description: 'Usually 104 to 230' }),
+  height: z.number().min(MIN_NODE_SIZE.height).max(MOST_WIDE).meta({ description: 'Usually 42' }),
   shape: z.enum(NODE_SHAPES),
   color: z.enum(COLORS).nullable().meta({
     description: 'Null: the color of the first topic of the concept',

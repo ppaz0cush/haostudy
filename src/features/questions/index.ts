@@ -6,6 +6,7 @@ export {
   startPractice,
   sketchAttempt,
   usePracticeSession,
+  useSessionReviews,
   type PracticeSession,
 } from './practice-session';
 export { questionActions } from './question-actions';

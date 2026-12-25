@@ -8,6 +8,7 @@ import type { DataTableColumn, TableItem } from './table-model';
 
 interface RowProps<T> {
   id: string;
+  itemKey: string;
   row: T;
   columns: readonly DataTableColumn<T>[];
   offset: number;
@@ -24,6 +25,7 @@ const INTERACTIVE = 'a, button, input, textarea, [role=checkbox]';
 
 function Row<T>({
   id,
+  itemKey,
   row,
   columns,
   offset,
@@ -81,7 +83,7 @@ function Row<T>({
             column.edit && 'hover:bg-active',
           )}
         >
-          {column.render(row)}
+          {column.render(row, itemKey)}
         </div>
       ))}
     </div>

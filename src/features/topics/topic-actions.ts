@@ -5,7 +5,9 @@ import { toast } from '@/shared/ui/toast';
 /** Changes to topics made from the interface, with their wording and undo. */
 export const topicActions = {
   update(id: Id, patch: TopicPatch, label: string): void {
-    transact({ label }, (tx) => updateTopic(tx, id, patch));
+    // The arrow keys try one color after the other.
+    const mergeKey = patch.color && `topic-color:${id}`;
+    transact({ label, mergeKey }, (tx) => updateTopic(tx, id, patch));
   },
 
   remove(topic: Topic): void {

@@ -3,20 +3,38 @@ import { NavLink } from 'react-router';
 import { isBackupDue, useLastBackup, useSaveStatus } from '@/data';
 import { routes } from '@/navigation';
 import { formatRelative } from '@/shared/lib/format';
+import { Tooltip } from '@/shared/ui/Tooltip';
 
 /** Only appears when work of more than a week exists nowhere else. */
-export function BackupReminder() {
+export function BackupReminder({ iconOnly = false }: { iconOnly?: boolean }) {
   const backup = useLastBackup();
   // The app may stay open for weeks, so every change is a reason to look at the clock again.
   const lastSavedAt = useSaveStatus((state) => state.lastSavedAt);
   if (!isBackupDue(backup, lastSavedAt ?? undefined)) return null;
+  const text = backup.at ? `Last backup ${formatRelative(backup.at)}` : 'No backup yet';
+  const icon = (
+    <ArchiveRestore size={iconOnly ? 16 : 14} aria-hidden className="shrink-0 text-danger" />
+  );
+  if (iconOnly) {
+    return (
+      <Tooltip label={text} side="right">
+        <NavLink
+          to={routes.settings('data')}
+          aria-label={text}
+          className="flex size-7 items-center justify-center rounded-md bg-hover"
+        >
+          {icon}
+        </NavLink>
+      </Tooltip>
+    );
+  }
   return (
     <NavLink
       to={routes.settings('data')}
       className="mx-2 mb-1.5 flex min-h-7 items-center gap-2 rounded-md bg-hover px-2 py-1 text-xs text-fg-muted hover:text-fg"
     >
-      <ArchiveRestore size={14} aria-hidden className="shrink-0 text-danger" />
-      {backup.at ? `Last backup ${formatRelative(backup.at)}` : 'No backup yet'}
+      {icon}
+      {text}
     </NavLink>
   );
 }

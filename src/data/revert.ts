@@ -2,8 +2,10 @@ import {
   deleteRelationships,
   fitRestored,
   idsInUse,
+  isLatestReview,
   nowIso,
   removeReview,
+  takeBackCorrection,
   type CollectionName,
   type Collections,
   type Id,
@@ -19,7 +21,8 @@ export interface ChangeSet {
 
 /**
  * Reverses a step on top of the current state instead of restoring old snapshots:
- * - edits: only fields that still hold the value from this step go back, so later edits survive;
+ * - edits: only fields that still hold the value from this step go back, so later edits survive. A question keeps
+ *   the confidence that a later review has given it;
  * - deletions: the record returns, as far as it fits to what has changed since;
  * - creations: the records are removed, unless one of them has been changed or used since. Then the
  *   whole step stays, because the rest belongs to it, like the concepts on a new board.
@@ -29,13 +32,13 @@ export interface ChangeSet {
 export function revert({ changes, restoresDates = false }: ChangeSet): EntityChange[] {
   const tx = createRecordingTx();
   if (isWorkedOnSince(tx, changes)) return [];
-  const withoutReview = removeCreated(tx, changes);
+  const settled = new Set([...removeCreated(tx, changes), ...revertRatings(tx, changes)]);
   for (const { collection, id, before, after } of changes) {
-    if (!before || withoutReview.has(id)) continue;
+    if (!before) continue;
     const current = tx.get(collection, id);
     if (!after) {
       if (!current) tx.put(collection, before);
-    } else if (current) {
+    } else if (current && !settled.has(id)) {
       tx.update(collection, id, revertedFields(before, after, current, restoresDates));
     }
   }
@@ -58,6 +61,23 @@ function removeCreated(tx: RecordingTx, changes: readonly EntityChange[]): Reado
     } else tx.remove(collection, id);
   }
   deleteRelationships(tx, relationshipIds);
+  return questionIds;
+}
+
+/** Returns the questions whose confidence comes from something else by now, like a review made since. */
+function revertRatings(tx: RecordingTx, changes: readonly EntityChange[]): ReadonlySet<Id> {
+  const questionIds = new Set<Id>();
+  for (const { collection, id, before, after } of changes) {
+    if (collection !== 'questionReviews' || !before) continue;
+    const { questionId } = before;
+    if (after) {
+      const isCorrection = before.confidence !== after.confidence;
+      if (isCorrection && !takeBackCorrection(tx, before, after)) questionIds.add(questionId);
+    } else if (!tx.get(collection, id) && tx.get('questions', questionId)) {
+      tx.put(collection, before);
+      if (!isLatestReview(tx, before)) questionIds.add(questionId);
+    }
+  }
   return questionIds;
 }
 

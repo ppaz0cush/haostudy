@@ -83,10 +83,37 @@ The app SHALL let the user edit the title and the description where they are sho
 - **WHEN** the user presses Escape while typing, or leaves a title empty
 - **THEN** the previous text is shown again, and nothing is saved
 
+#### Scenario: Looking something up in between
+
+- **WHEN** the user goes to another window or tab in the middle of a name, and comes back
+- **THEN** what was typed is saved, and the user types on in the same field, wherever its row is by now
+- **AND** Escape brings back the text from before, unless that was changed elsewhere in the meantime
+
 #### Scenario: Several rows
 
 - **WHEN** the user selects rows and sets a property
 - **THEN** all of them change in one step that can be undone as one
+
+#### Scenario: Menu of a selected row
+
+- **WHEN** the user opens the menu of a row that belongs to the selection
+- **THEN** the menu acts on all selected rows, as the bar for the selection does, including those in collapsed groups
+
+#### Scenario: Clear the selection
+
+- **WHEN** the user presses Escape while rows are selected, also right after ticking them with the mouse
+- **THEN** no row is selected any more
+
+#### Scenario: An edit that moves a row out of the filter
+
+- **WHEN** a row disappears because it no longer matches the filter, and the user presses an arrow key
+- **THEN** the table goes on at the place where the row was, and until then no other row is active
+
+#### Scenario: Rename a row that is listed more than once
+
+- **WHEN** the table is grouped by topic and the user renames a concept with the menu or F2
+- **THEN** the field opens at the place that was chosen, and the new name appears at all of them
+- **AND** after Enter the keys of the table go on working for that row
 
 ### Requirement: Topics
 

@@ -157,42 +157,38 @@ export function BoardsPage() {
         onOpen={visit}
         selection={selection}
         onSelectionChange={setSelection}
-        getMenu={([board], anchor) =>
-          board
-            ? [
-                { label: 'Open', icon: Workflow, onSelect: () => visit(board) },
-                {
-                  label: 'Open in new tab',
-                  icon: ExternalLink,
-                  onSelect: () => window.open(routes.board(board.id), '_blank'),
-                },
-                {
-                  label: 'Rename',
-                  icon: Pencil,
-                  shortcut: 'f2',
-                  onSelect: () => setRenamingId(board.id),
-                },
-                { label: 'Topics…', icon: Tags, onSelect: () => chooseTopics(anchor, board.id) },
-                {
-                  label: 'Change dates…',
-                  icon: CalendarClock,
-                  onSelect: () => openDatesEditor(anchor, 'boards', board.id),
-                },
-                {
-                  label: 'Duplicate',
-                  icon: CopyPlus,
-                  onSelect: () => boardActions.duplicate(board),
-                },
-                { type: 'separator' },
-                {
-                  label: 'Delete board',
-                  icon: Trash2,
-                  danger: true,
-                  onSelect: () => boardActions.remove(board),
-                },
-              ]
-            : []
-        }
+        getMenu={(board, anchor) => [
+          { label: 'Open', icon: Workflow, onSelect: () => visit(board) },
+          {
+            label: 'Open in new tab',
+            icon: ExternalLink,
+            onSelect: () => window.open(routes.board(board.id), '_blank'),
+          },
+          {
+            label: 'Rename',
+            icon: Pencil,
+            shortcut: 'f2',
+            onSelect: () => setRenamingId(board.id),
+          },
+          { label: 'Topics…', icon: Tags, onSelect: () => chooseTopics(anchor, board.id) },
+          {
+            label: 'Change dates…',
+            icon: CalendarClock,
+            onSelect: () => openDatesEditor(anchor, 'boards', board.id),
+          },
+          {
+            label: 'Duplicate',
+            icon: CopyPlus,
+            onSelect: () => boardActions.duplicate(board),
+          },
+          { type: 'separator' },
+          {
+            label: 'Delete board',
+            icon: Trash2,
+            danger: true,
+            onSelect: () => boardActions.remove(board),
+          },
+        ]}
         onRowKey={(event, board) => {
           if (event.key !== 'F2') return;
           event.preventDefault();

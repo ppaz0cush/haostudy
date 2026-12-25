@@ -94,6 +94,10 @@ export function Sidebar() {
           <IconLink key={to} to={to} label={label} icon={icon} shortcut={shortcut} side="right" />
         ))}
         <div className="mt-auto flex flex-col items-center gap-1">
+          <BackupReminder iconOnly />
+          <span className="flex h-7 items-center">
+            <SaveIndicator iconOnly />
+          </span>
           {themeButton}
           <IconLink to={routes.trash} label="Trash" icon={Trash2} side="right" />
           <IconLink to={routes.settings()} label="Settings" icon={Settings} side="right" />

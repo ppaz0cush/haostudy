@@ -382,6 +382,38 @@ describe('an answer that gets lost', () => {
     expect(questionReviews).toHaveLength(3);
     expect(questions).toMatchObject([{ reviewCount: 3, confidence: 3 }]);
   });
+
+  it('counts the reviews that exist after taking back a rating, or bringing it back', async () => {
+    const { a } = await openTwoTabs();
+    const { id } = a.transact({ label: 'Add' }, (tx) => createQuestion(tx, { title: 'Why?' }));
+    await a.persistence.flush();
+    const other = await openApp({ on: 2 });
+    const rateElsewhere = async () => {
+      await other.checkNow();
+      other.transact({ label: 'Rate' }, (tx) => recordReview(tx, id, 4));
+      await other.persistence.flush();
+    };
+    const expectReviews = async (count: number) => {
+      expect(await a.persistence.flush()).toBe(true);
+      const { questions, questionReviews } = await collections(a);
+      expect(questionReviews).toHaveLength(count);
+      expect(questions).toMatchObject([{ reviewCount: count }]);
+      expect(a.useEntities.getState().questions.get(id)?.reviewCount).toBe(count);
+    };
+    a.transact({ label: 'Rate' }, (tx) => recordReview(tx, id, 2));
+    await saveWithoutAnswer(a);
+    await rateElsewhere();
+    a.undo();
+    await expectReviews(1);
+
+    a.redo();
+    await a.persistence.flush();
+    a.undo();
+    await saveWithoutAnswer(a);
+    await rateElsewhere();
+    a.redo();
+    await expectReviews(3);
+  });
 });
 
 describe('a database that was set back to an earlier state', () => {

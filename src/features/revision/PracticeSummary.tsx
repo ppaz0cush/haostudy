@@ -2,7 +2,12 @@ import { RotateCcw } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useEntities } from '@/data';
 import { confidenceLabel, isWeak, readinessOf } from '@/domain';
-import { startPractice, usePracticeSession, type PracticeSession } from '@/features/questions';
+import {
+  startPractice,
+  usePracticeSession,
+  useSessionReviews,
+  type PracticeSession,
+} from '@/features/questions';
 import { PeekLink, routes, setPeekList } from '@/navigation';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
@@ -13,12 +18,10 @@ import { ConfidenceBar } from './ConfidenceBar';
 export function PracticeSummary({ session }: { session: PracticeSession }) {
   const navigate = useNavigate();
   const questions = useEntities((state) => state.questions);
+  const reviews = useSessionReviews(session);
   const items = session.questionIds.flatMap((id) => {
     const question = questions.get(id);
-    const result = session.results[id];
-    return question
-      ? [{ question, confidence: result && result !== 'skipped' ? result.confidence : null }]
-      : [];
+    return question ? [{ question, confidence: reviews.get(id)?.confidence ?? null }] : [];
   });
   const again = items.filter(isWeak).map(({ question }) => question.id);
   const skipped = items.filter(({ confidence }) => confidence === null).length;

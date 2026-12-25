@@ -36,12 +36,26 @@ The app SHALL let the user expand or hide single concepts and make another conce
 #### Scenario: Expand
 
 - **WHEN** a concept is expanded
-- **THEN** its further connections appear, and everything that was visible keeps its place
+- **THEN** its further connections appear, cover nothing, and everything that was visible keeps its place
 
 #### Scenario: Go back
 
 - **WHEN** the user has moved on to another concept and presses the browser's back button
 - **THEN** the previous exploration is shown as it was
+
+### Requirement: Undo while exploring
+
+The app SHALL undo and redo expanding, hiding, moving and starting over together with the changes to the knowledge itself, newest first, and SHALL say what was undone or redone.
+
+#### Scenario: Undo hiding
+
+- **WHEN** the user renames a concept, hides another one while exploring, and presses Ctrl+Z
+- **THEN** the hidden concept is back at its place, and the new name stays until Ctrl+Z is pressed again
+
+#### Scenario: Redo ends with something new
+
+- **WHEN** the user undoes a step while exploring and then does something new, in the exploration or to the knowledge
+- **THEN** the undone step cannot be redone there any more
 
 ### Requirement: Leaving without traces
 

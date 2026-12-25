@@ -1,8 +1,9 @@
-import { nowIso, type Confidence, type Id, type IsoDateTime } from '@/domain';
+import { useEntities } from '@/data';
+import { nowIso, type Id, type IsoDateTime, type QuestionReview } from '@/domain';
 import { createPersistedStore } from '@/shared/lib/persisted-store';
 
 /** The review is remembered, so that rating a question again corrects exactly this attempt. */
-type PracticeResult = { confidence: Confidence; reviewId: Id } | 'skipped';
+type PracticeResult = { reviewId: Id } | 'skipped';
 
 export interface PracticeSession {
   title: string;
@@ -15,11 +16,29 @@ export interface PracticeSession {
   attempt?: string;
 }
 
-/** One session at a time. It survives a reload, so an interrupted revision can be continued. */
+/**
+ * One session at a time, the same in every tab. It survives a reload, so an interrupted revision can be
+ * continued.
+ */
 export const usePracticeSession = createPersistedStore<{ session: PracticeSession | null }>(
   'practice-session',
   { session: null },
+  { syncTabs: true },
 );
+
+/**
+ * The reviews that were made in a session and still exist, by question. A rating can be undone, corrected
+ * or removed elsewhere, so what the session shows comes from the review itself.
+ */
+export function useSessionReviews({ results }: PracticeSession): Map<Id, QuestionReview> {
+  const reviews = useEntities((state) => state.questionReviews);
+  const made = new Map<Id, QuestionReview>();
+  for (const [questionId, result] of Object.entries(results)) {
+    const review = result === 'skipped' ? undefined : reviews.get(result.reviewId);
+    if (review) made.set(questionId, review);
+  }
+  return made;
+}
 
 export function startPractice(title: string, questionIds: readonly Id[]): void {
   usePracticeSession.setState({

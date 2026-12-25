@@ -48,22 +48,56 @@ const star = () => {
   return { nodes, links };
 };
 
+type Layout = ReturnType<typeof forceLayout>;
+const overlapsIn = (layout: Layout) => {
+  const boxes = [...layout];
+  return boxes.flatMap(([id, a], index) =>
+    boxes.slice(index + 1).flatMap(([otherId, b]) => {
+      const isApart =
+        a.x + a.width <= b.x ||
+        b.x + b.width <= a.x ||
+        a.y + a.height <= b.y ||
+        b.y + b.height <= a.y;
+      return isApart ? [] : [`${id} and ${otherId}`];
+    }),
+  );
+};
+
 describe('force layout', () => {
   it('places every node without overlaps', () => {
     const { nodes, links } = star();
-    const boxes = [...forceLayout(nodes, links).values()];
-    expect(boxes).toHaveLength(25);
-    for (const a of boxes) {
-      for (const b of boxes) {
-        const apart =
-          a === b ||
-          a.x + a.width <= b.x ||
-          b.x + b.width <= a.x ||
-          a.y + a.height <= b.y ||
-          b.y + b.height <= a.y;
-        expect(apart).toBe(true);
-      }
+    const layout = forceLayout(nodes, links);
+    expect(layout.size).toBe(25);
+    expect(overlapsIn(layout)).toEqual([]);
+  });
+
+  it('finds room for new nodes in the middle of a crowded board', () => {
+    const size = { width: 150, height: 42 };
+    const board: LayoutNode[] = Array.from({ length: 49 }, (_, index) => ({
+      id: String(index),
+      ...size,
+      x: ((index % 7) - 3) * 190,
+      y: (Math.floor(index / 7) - 3) * 80,
+      fixed: true,
+    }));
+    const added = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const layout = forceLayout(
+      [...board, ...added.map((id) => ({ id, ...size }))],
+      added.map((id) => ({ source: '24', target: id })),
+    );
+    expect(overlapsIn(layout)).toEqual([]);
+    for (const { id, x = 0, y = 0 } of board) {
+      expect(layout.get(id)).toEqual({ ...size, x: x - 75, y: y - 21 });
     }
+  });
+
+  it('ends when boxes are so far away that numbers become imprecise', { timeout: 5000 }, () => {
+    const far = { ...box(), x: 1e308, y: 1e308, fixed: true, id: 'far' };
+    const others = Array.from({ length: 6 }, (_, index) => ({ ...box(), id: `new-${index}` }));
+    const links = others.map(({ id }) => ({ source: 'far', target: id }));
+    // Their places are not defined, so they begin around the one that is far away.
+    const added = others.map(({ id, width, height }) => ({ id, width, height }));
+    expect(forceLayout([far, ...added], links).size).toBe(7);
   });
 
   it('is deterministic', () => {

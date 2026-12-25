@@ -14,11 +14,11 @@ import {
   RecallRating,
   RelatedKnowledge,
   sketchAttempt,
+  useSessionReviews,
   type PracticeSession,
 } from '@/features/questions';
 import { TopicTags } from '@/features/topics';
 import { routes } from '@/navigation';
-import { formatRelative } from '@/shared/lib/format';
 import { formatShortcut, SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/feedback';
@@ -26,19 +26,21 @@ import { Textarea } from '@/shared/ui/Input';
 import { Kbd } from '@/shared/ui/Kbd';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
 import { ValueButton } from '@/shared/ui/Property';
+import { RelativeTime } from '@/shared/ui/RelativeTime';
 
 interface PracticeQuestionProps {
   session: PracticeSession;
   questionId: Id;
 }
 
-/** One question: think, reveal, rate. Give it a `key` with the position in the session. */
+/** One question: think, reveal, rate. Give it a `key` with the session and the position in it. */
 export function PracticeQuestion({ session, questionId }: PracticeQuestionProps) {
   const navigate = useNavigate();
   const question = useQuestion(questionId);
+  const earlierReview = useSessionReviews(session).get(questionId);
   const earlier = session.results[questionId];
-  const earlierReview = earlier && earlier !== 'skipped' ? earlier : null;
-  const [revealed, setRevealed] = useState(earlierReview !== null);
+  // Also when the rating was undone: whoever goes back then wants to rate again.
+  const [revealed, setRevealed] = useState(earlier !== undefined && earlier !== 'skipped');
   const { index, questionIds, attempt = '' } = session;
   usePrefetchedAnswers(questionIds.slice(index, index + 2));
 
@@ -46,10 +48,10 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
   const skip = () => finishQuestion('skipped');
   const rate = (confidence: Confidence) => {
     // Going back to a question is meant to correct it, and its answer is visible already.
-    const reviewId = questionActions.rate(questionId, confidence, earlierReview?.reviewId, {
+    const reviewId = questionActions.rate(questionId, confidence, earlierReview?.id, {
       atAnyTime: true,
     });
-    if (reviewId) finishQuestion({ confidence, reviewId });
+    if (reviewId) finishQuestion({ reviewId });
   };
   useShortcut(SHORTCUTS.reveal.keys, reveal, { enabled: !revealed });
   useShortcut(SHORTCUTS.revealWhileWriting.keys, reveal, { enabled: !revealed, inInputs: true });
@@ -167,7 +169,11 @@ function QuestionFacts({ question }: { question: Question }) {
         >
           <StatusBadge status={question.status} />
         </ValueButton>
-        {question.lastReviewedAt ? formatRelative(question.lastReviewedAt) : 'Not reviewed yet'}
+        {question.lastReviewedAt ? (
+          <RelativeTime at={question.lastReviewedAt} />
+        ) : (
+          'Not reviewed yet'
+        )}
         <LevelMeter level={question.confidence} label={confidenceLabel(question.confidence)} />
       </span>
     </div>

@@ -33,8 +33,8 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
   const topics = useEntities((state) => state.topics);
   const view = useTableView(topicId ? topicQuestionTableView : questionTableView);
   const { filter } = view;
-  const [renamingId, setRenamingId] = useState<Id | null>(null);
-  const columns = useQuestionColumns({ renamingId, onRenamed: () => setRenamingId(null) });
+  const [renamingKey, setRenamingKey] = useState<string | null>(null);
+  const columns = useQuestionColumns({ renamingKey, onRenamed: () => setRenamingKey(null) });
   const groupings = useQuestionGroupings();
 
   const rows = useMemo(
@@ -78,16 +78,16 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
           <span className="@max-xl:sr-only">Practice these</span>
         </Button>
       )}
-      getMenu={(menuRows, anchor) =>
+      getMenu={(menuRows, anchor, key) =>
         questionMenu(menuRows, {
           anchor,
           open: openQuestion,
-          rename: setRenamingId,
+          rename: () => setRenamingKey(key),
           navigate: (path) => void navigate(path),
         })
       }
       rowKeys={{
-        F2: ({ id }) => setRenamingId(id),
+        F2: (_, __, key) => setRenamingKey(key),
         s: ({ id, status }, cell) => questionActions.chooseStatus(cell('status'), [id], status),
         p: ({ id, priority }, cell) =>
           questionActions.choosePriority(cell('priority'), [id], priority),

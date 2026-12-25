@@ -35,7 +35,12 @@ const QUICK_ADD_WIDTH = 288;
 /** Each board resumes at the position and zoom it was left at. */
 const useViewports = createPersistedStore<{
   byBoard: Record<Id, { x: number; y: number; zoom: number }>;
-}>('board-viewports', { byBoard: {} });
+}>(
+  'board-viewports',
+  { byBoard: {} },
+  // Each tab stores the views of all boards, so it has to know those from other tabs.
+  { syncTabs: true },
+);
 
 interface BoardWorkspaceProps {
   board: Board;
@@ -147,19 +152,14 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
       const stored = storedNode(node.id);
       return stored && (stored.x !== node.position.x || stored.y !== node.position.y);
     });
-    actions.update(
+    // Moving a suggestion means that it is wanted: it becomes part of the board.
+    const adopted = moved.filter((node) => isSuggestionNode(node.id));
+    const placed = actions.drop(
       changed.map((node) => ({
         id: node.id,
         x: Math.round(node.position.x),
         y: Math.round(node.position.y),
       })),
-      changed.length === 1 ? 'Move concept' : 'Move concepts',
-    );
-    // Moving a suggestion means that it is wanted: it becomes part of the board.
-    const adopted = moved.filter((node) => isSuggestionNode(node.id));
-    if (adopted.length === 0) return;
-    const adoptedIds = new Set(adopted.map((node) => node.data.conceptId));
-    const placed = actions.place(
       adopted.map((node) => ({
         conceptId: node.data.conceptId,
         center: {
@@ -168,6 +168,8 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
         },
       })),
     );
+    if (adopted.length === 0) return;
+    const adoptedIds = new Set(adopted.map((node) => node.data.conceptId));
     setSuggestions(suggestions.filter(({ conceptId }) => !adoptedIds.has(conceptId)));
     select(placed);
   };

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { selectReviewsByQuestion, useEntities } from '@/data';
 import { confidenceLabel, type Id, type QuestionReview } from '@/domain';
-import { formatDateTime, formatRelative } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
+import { RelativeTime } from '@/shared/ui/RelativeTime';
 
 const NONE: readonly QuestionReview[] = [];
 const INITIALLY_SHOWN = 4;
@@ -18,9 +18,7 @@ export function ReviewHistory({ questionId }: { questionId: Id }) {
     <ul>
       {(showAll ? sorted : sorted.slice(0, INITIALLY_SHOWN)).map((review) => (
         <li key={review.id} className="flex h-6 items-center gap-3">
-          <span title={formatDateTime(review.reviewedAt)} className="w-20 text-fg-muted">
-            {formatRelative(review.reviewedAt)}
-          </span>
+          <RelativeTime at={review.reviewedAt} className="w-20 text-fg-muted" />
           <LevelMeter level={review.confidence} label={confidenceLabel(review.confidence)} />
           {confidenceLabel(review.confidence)}
         </li>

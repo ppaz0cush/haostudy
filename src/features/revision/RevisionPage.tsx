@@ -7,11 +7,11 @@ import { usePracticeSession } from '@/features/questions';
 import { routes } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { cn } from '@/shared/lib/cn';
-import { formatRelative } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { Checkbox } from '@/shared/ui/controls';
 import { EmptyState } from '@/shared/ui/feedback';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { Dot } from '@/shared/ui/Tag';
 import { ConfidenceBar } from './ConfidenceBar';
 import { SessionOptions } from './SessionOptions';
@@ -95,9 +95,11 @@ export function RevisionPage() {
                         {readiness.total}
                       </span>
                       <span className="text-fg-muted">
-                        {readiness.lastReviewedAt
-                          ? formatRelative(readiness.lastReviewedAt)
-                          : 'Never'}
+                        {readiness.lastReviewedAt ? (
+                          <RelativeTime at={readiness.lastReviewedAt} />
+                        ) : (
+                          'Never'
+                        )}
                       </span>
                       <Link
                         to={routes.topic(topic.id)}
