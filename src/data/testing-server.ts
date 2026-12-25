@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { readD1Migrations } from '@cloudflare/vitest-plugin';
 import type { Connection } from './server/connection';
+import { outsideOfTime } from './testing-clock';
+import { onNoComputer } from './testing-computer';
 
 /**
  * The real server within the process of a test, so that everything a test does goes through the same requests as
@@ -133,6 +135,9 @@ export function asSent(url: string, init: RequestInit, session: string): Request
   return new Request(url, { ...init, body: body ?? null, headers });
 }
 
+const ask = (request: Request): Promise<Response> =>
+  outsideOfTime(() => onNoComputer(() => server.fetch(request, server.env)));
+
 /** What a test does to the way between a tab and the server. */
 export interface Network {
   /** Requests never arrive. */
@@ -145,17 +150,19 @@ export interface Network {
   gate: Promise<void> | null;
   /** The way to the server and back, each, in milliseconds. */
   latency: number;
+  /** Decides about each request on its own instead, reading included. `arrive` lets the server answer it. */
+  travel?: (arrive: () => Promise<Response>, isReading: boolean) => Promise<Response>;
 }
 
 export function connect(
   createConnection: (options: object) => Connection,
   network?: Network,
 ): Connection {
-  const send = (url: string, init: RequestInit) =>
-    server.fetch(asSent(url, init, server.session), server.env);
+  const send = (url: string, init: RequestInit) => ask(asSent(url, init, server.session));
   const travel = () => new Promise((resolve) => setTimeout(resolve, network?.latency));
   const sendDisturbed = async (url: string, init: RequestInit) => {
     if (network?.isOffline) throw new TypeError('Failed to fetch');
+    if (network?.travel) return network.travel(() => send(url, init), init.method === 'GET');
     const isSave = init.method === 'POST' && url.endsWith('/changes');
     if (!network || !isSave) return send(url, init);
     await network.gate;
@@ -171,4 +178,25 @@ export function connect(
     return answer;
   };
   return createConnection({ origin: 'http://localhost', fetch: sendDisturbed });
+}
+
+/** Asks like a program with a key. */
+export async function askAsProgram(
+  method: string,
+  path: string,
+  content?: object,
+): Promise<{ status: number; answer: unknown }> {
+  const body = content && new TextEncoder().encode(JSON.stringify(content));
+  const headers = new Headers({ Authorization: `Bearer ${server.key}` });
+  if (body) {
+    headers.set('Content-Type', 'application/json');
+    headers.set('Content-Length', String(body.length));
+  }
+  const request = new Request(`http://localhost/api/v1${path}`, {
+    method,
+    headers,
+    body: body ?? null,
+  });
+  const response = await ask(request);
+  return { status: response.status, answer: await response.json() };
 }
