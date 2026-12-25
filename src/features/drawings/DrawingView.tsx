@@ -1,11 +1,12 @@
-import { ImageOff, PenTool } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { PenTool } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { hasCurrentPreview, retryDrawing, useDrawing } from '@/data';
 import type { Drawing, Id } from '@/domain';
 import { useResolvedTheme } from '@/shared/preferences';
 import { Button } from '@/shared/ui/Button';
 import { openDrawing, useOpenDrawing } from './drawing-session';
 import { pictureUrl, updatePicture } from './picture';
+import { Unavailable } from './Unavailable';
 
 interface DrawingViewProps {
   id: Id;
@@ -104,14 +105,5 @@ function Picture({ drawing, caption, width }: Omit<DrawingViewProps, 'id'> & { d
         <span className="block h-40 w-80 max-w-full rounded-md bg-hover" />
       )}
     </button>
-  );
-}
-
-function Unavailable({ message, children }: { message: string; children?: ReactNode }) {
-  return (
-    <span className="flex min-h-24 items-center justify-center gap-2 rounded-md border border-dashed border-line px-4 text-fg-faint">
-      <ImageOff size={16} aria-hidden /> {message}
-      {children}
-    </span>
   );
 }

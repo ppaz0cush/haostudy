@@ -1,5 +1,11 @@
 import type { Position } from '@/contract';
-import type { FoundChange, StorageChange, StoredWorkspace, UnsavedChange } from './gateway/types';
+import type {
+  FoundChange,
+  SentChange,
+  StorageChange,
+  StoredWorkspace,
+  UnsavedChange,
+} from './gateway/types';
 import { isSame, losesEdit, recognizeOwn, resolveChange } from './merge';
 import { getGateway, journal, persistence } from './persistence';
 import { keyOf } from './record-key';
@@ -55,7 +61,14 @@ function recover(change: UnsavedChange, found: FoundChange): StorageChange {
   const value = resolveChange(own, earlier.value);
   if (losesEdit(own, value)) persistence.noteLost(own);
   const sent = [...(earlier.sent ?? []), ...(change.sent ?? [])];
-  return mergeUnsaved(found, { ...earlier, at: change.at, value, sent } as UnsavedChange).apply();
+  const step = change.step ?? earlier.step;
+  return mergeUnsaved(found, {
+    ...earlier,
+    at: change.at,
+    value,
+    sent,
+    step,
+  } as UnsavedChange).apply();
 }
 
 /**
@@ -71,12 +84,14 @@ export async function saveLate(
   try {
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const stored = await findStored(workspaceId, changes);
-      const late = changes.flatMap((change): StorageChange[] => {
+      const late = changes.flatMap((change): SentChange[] => {
         const found = stored.get(keyOf(change))!;
         if (isStoredFile(change, found)) return [];
         const value = resolveChange(recognizeOwn(change, found), found.value);
-        const { table, id } = change;
-        return isSame(value, found.value) ? [] : [{ table, id, value } as StorageChange];
+        const { table, id, step, keepsVersion } = change;
+        return isSame(value, found.value)
+          ? []
+          : [{ table, id, value, step, keepsVersion } as SentChange];
       });
       if (late.length === 0) return true;
       const result = await getGateway().save({

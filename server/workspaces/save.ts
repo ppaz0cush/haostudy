@@ -1,22 +1,20 @@
 import {
+  currentSchemaVersion,
   isContentTable,
   type Position,
   type RecordChange,
   type SaveRequest,
   type TableName,
 } from '@/contract';
-import { nowIso, type Id } from '@/domain';
+import { COLLECTION_NAMES, nowIso } from '@/domain';
 import { ApiError } from '../http/errors';
+import { tidyUp } from '../history/retention';
 import { keepVersions } from '../history/versions';
 import { DEFINITIONS } from '../records/definitions';
 import { SQL } from '../records/statements';
 import { toJsonLists, writeRecords } from '../records/write';
 import { readDelta } from './delta';
 import { findWorkspace, isRefusedByGuard, positionOf, type WorkspaceRow } from './workspaces';
-
-const DAY = 24 * 60 * 60_000;
-/** How long the change log can say what was changed. Deletions stay, because the trash consists of them. */
-const LOG_KEPT_FOR = 90 * DAY;
 
 /**
  * Stores changes if the client knows everything that has happened before, all of them or none. Otherwise it
@@ -78,29 +76,47 @@ function logChanges(
   batch: string,
   at: string,
 ): D1PreparedStatement[] {
+  // Everything that a program deletes at once is one entry of the trash, unless it says otherwise.
+  const deletesWithoutStep = changes.some(
+    ({ table, value, step }) => value === null && !step && isMetadata(table),
+  );
+  const stepOf = ({ step }: RecordChange) => step ?? (deletesWithoutStep ? batch : null);
   return [...Map.groupBy(changes, ({ table }) => table)].flatMap(([table, group]) => {
-    const log = (ids: readonly Id[], kind: string, join: string) =>
-      ids.length === 0
+    const log = (logged: readonly RecordChange[], kind: string, join: string) =>
+      logged.length === 0
         ? []
         : [
             db
               .prepare(
-                `INSERT INTO changes (workspace_id, revision, table_name, record_id, kind, before, batch_id, at, actor)
-                 SELECT ?1, ?2, ?3, r.value, ${kind}, iif(t.id IS NULL, NULL, ${before(table)}), ?5, ?6, ?7
+                `INSERT INTO changes (workspace_id, revision, table_name, record_id, kind, batch_id, step_id, at, actor, data_version, before)
+                 SELECT ?1, ?2, ?3, r.key, ${kind}, ?5, r.value, ?6, ?7, ?8, iif(t.id IS NULL, NULL, ${before(table)})
                  FROM json_each(?4) r ${join} JOIN ${DEFINITIONS[table].table} t
-                 ON t.workspace_id = ?1 AND t.id = r.value WHERE true`,
+                 ON t.workspace_id = ?1 AND t.id = r.key WHERE true`,
               )
-              .bind(workspaceId, revision, table, JSON.stringify(ids), batch, at, actor),
+              .bind(
+                workspaceId,
+                revision,
+                table,
+                JSON.stringify(Object.fromEntries(logged.map((one) => [one.id, stepOf(one)]))),
+                batch,
+                at,
+                actor,
+                currentSchemaVersion(),
+              ),
           ];
-    const idsWhere = (isRemoval: boolean) =>
-      group.filter(({ value }) => (value === null) === isRemoval).map(({ id }) => id);
+    const [removed, stored] = [true, false].map((isRemoval) =>
+      group.filter(({ value }) => (value === null) === isRemoval),
+    ) as [RecordChange[], RecordChange[]];
     return [
-      ...log(idsWhere(false), `iif(t.id IS NULL, 'create', 'update')`, 'LEFT'),
+      ...log(stored, `iif(t.id IS NULL, 'create', 'update')`, 'LEFT'),
       // Deleting what is gone already is no change. "CROSS" makes SQLite begin with the ids, and not read the whole table.
-      ...log(idsWhere(true), `'delete'`, 'CROSS'),
+      ...log(removed, `'delete'`, 'CROSS'),
     ];
   });
 }
+
+const isMetadata = (table: TableName): boolean =>
+  (COLLECTION_NAMES as readonly TableName[]).includes(table);
 
 /** Documents and drawings have versions of their own, and would make the log too large. */
 const before = (table: TableName): string => (isContentTable(table) ? 'NULL' : SQL[table].record);
@@ -115,31 +131,9 @@ const logLost = (
   toJsonLists(lost).map((list) =>
     db
       .prepare(
-        `INSERT OR IGNORE INTO changes (workspace_id, revision, table_name, record_id, kind, before, batch_id, at, actor)
-         SELECT ?1, ?2, r.value->>'$.table', r.value->>'$.id', 'lost', r.value->'$.value', ?4, ?5, ?6
+        `INSERT OR IGNORE INTO changes (workspace_id, revision, table_name, record_id, kind, batch_id, at, actor, data_version, before)
+         SELECT ?1, ?2, r.value->>'$.table', r.value->>'$.id', 'lost', ?4, ?5, ?6, ?7, r.value->'$.value'
          FROM json_each(?3) r`,
       )
-      .bind(workspaceId, revision, list, batch, at, actor),
+      .bind(workspaceId, revision, list, batch, at, actor, currentSchemaVersion()),
   );
-
-/** Once a day, forgets changes that are so old that nobody will ask for them. */
-function tidyUp(db: D1Database, { id, tidied_at }: WorkspaceRow): D1PreparedStatement[] {
-  const now = Date.now();
-  if (tidied_at && now - Date.parse(tidied_at) < DAY) return [];
-  const limit = new Date(now - LOG_KEPT_FOR).toISOString();
-  const latest = (column: string) =>
-    `coalesce((SELECT ${column} FROM changes WHERE workspace_id = ?1 AND at < ?2 ORDER BY revision DESC LIMIT 1), log_${column === 'batch_id' ? 'head' : 'revision'})`;
-  return [
-    db
-      .prepare(
-        `UPDATE workspaces SET log_revision = ${latest('revision')}, log_head = ${latest('batch_id')}, tidied_at = ?3 WHERE id = ?1`,
-      )
-      .bind(id, limit, new Date(now).toISOString()),
-    db
-      .prepare(
-        `DELETE FROM changes WHERE workspace_id = ?1 AND kind <> 'delete'
-         AND revision <= (SELECT log_revision FROM workspaces WHERE id = ?1)`,
-      )
-      .bind(id),
-  ];
-}

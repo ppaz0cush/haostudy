@@ -10,6 +10,7 @@ import {
 import { readinessOf, type Topic } from '@/domain';
 import { ConceptTable } from '@/features/knowledge';
 import { QuestionTable } from '@/features/questions';
+import { TrashLink } from '@/features/history';
 import { topicMenu } from '@/features/topics';
 import { routes, TOPIC_TABS, type TopicTab } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
@@ -38,6 +39,7 @@ export function TopicPage() {
         icon={TagIcon}
         title="This topic no longer exists"
         description="Its concepts and questions are still available under Knowledge and Questions."
+        action={<TrashLink />}
         className="flex-1"
       />
     );

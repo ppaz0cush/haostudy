@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   FALLBACK_RELATIONSHIP_TYPE_ID,
   markdownToBlocks,
@@ -279,68 +279,5 @@ describe('importing', () => {
       'refers to something that does not exist',
     );
     expect(titles(await openApp())).toContain('Years of knowledge');
-  });
-});
-
-describe('cleaning up', () => {
-  const HOURS = 2 * 60 * 60_000;
-
-  it('finds and deletes only content that nothing refers to', async () => {
-    const app = await openApp();
-    const [used, unused] = ['used.png', 'unused.png'].map((name) =>
-      app.addAttachment(new File([name], name, { type: 'image/png' })).replace('attachment:', ''),
-    ) as [string, string];
-    app.saveDocument('doc_used', [image(used)]);
-    app.saveDocument('doc_unused', [image(unused)]);
-    app.addConcept('Redis', { documentId: 'doc_used' });
-    await app.persistence.flush();
-
-    // Something written just now may belong to another tab's unsaved concept.
-    expect((await app.findUnusedContent()).documentIds).toEqual([]);
-    const later = Date.now() + HOURS;
-    const found = await app.findUnusedContent(later);
-    expect(found).toEqual({
-      documentIds: ['doc_unused'],
-      drawingIds: [],
-      attachmentIds: [unused],
-    });
-    expect(await app.deleteUnusedContent(found, later)).toBe(true);
-    expect(await app.gateway.getContent('documents', 'doc_unused')).toBeUndefined();
-    expect(await app.gateway.getContent('documents', 'doc_used')).toBeDefined();
-  });
-
-  it('leaves alone what a change needs that could not be recovered yet', async () => {
-    const app = await openApp();
-    const [needed, unused] = ['a.png', 'b.png'].map((name) =>
-      app.addAttachment(new File([name], name, { type: 'image/png' })).replace('attachment:', ''),
-    ) as [string, string];
-    app.saveDocument('doc_1', markdownToBlocks('Note'));
-    app.addConcept('Redis', { documentId: 'doc_1' });
-    await app.persistence.flush();
-    app.control.fail = true;
-    app.saveDocument('doc_1', [image(needed)]);
-    await app.persistence.flush();
-    app.close();
-    await runSql("UPDATE documents SET blocks = 'null'");
-
-    const next = await openApp();
-    // The damaged document is in use, and must not prevent cleaning up the rest either.
-    expect(await next.findUnusedContent(Date.now() + HOURS)).toEqual({
-      documentIds: [],
-      drawingIds: [],
-      attachmentIds: [unused],
-    });
-  });
-
-  it('works when the clock of the computer was set back since', async () => {
-    const app = await openApp();
-    app.saveDocument('doc_unused', markdownToBlocks('Not needed'));
-    await app.persistence.flush();
-    const later = Date.now() + HOURS;
-    const unused = await app.findUnusedContent(later);
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 60_000 });
-    expect(await app.deleteUnusedContent(unused, later)).toBe(true);
-    vi.useRealTimers();
-    expect(await app.gateway.getContent('documents', 'doc_unused')).toBeUndefined();
   });
 });

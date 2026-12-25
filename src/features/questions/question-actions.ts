@@ -5,6 +5,7 @@ import {
   Copy,
   ExternalLink,
   Flag,
+  History,
   Lightbulb,
   PanelRight,
   Pencil,
@@ -26,6 +27,7 @@ import {
   type Question,
   type QuestionPatch,
 } from '@/domain';
+import { openHistory } from '@/features/history';
 import { openConceptPicker, PRIORITY_CHOICES, STATUS_CHOICES } from '@/features/knowledge';
 import { openTopicPicker } from '@/features/topics';
 import { routes } from '@/navigation';
@@ -72,7 +74,7 @@ export const questionActions = {
     transact({ label: 'Delete question' }, (tx) => deleteQuestions(tx, ids));
     toast({
       title: `Deleted ${plural(ids.length, 'question')}`,
-      description: 'The related knowledge was kept.',
+      description: `${ids.length === 1 ? 'It is' : 'They are'} in the trash. The related knowledge was kept.`,
       action: { label: UNDO, onClick: undoHandle() },
     });
   },
@@ -243,6 +245,11 @@ export function questionMenu(
               void navigator.clipboard.writeText(
                 window.location.origin + routes.question(first.id),
               ),
+          },
+          {
+            label: 'Version history…',
+            icon: History,
+            onSelect: () => openHistory({ collection: 'questions', id: first.id }),
           },
           { type: 'separator' },
         ] satisfies MenuEntry[])

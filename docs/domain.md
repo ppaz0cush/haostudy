@@ -31,8 +31,8 @@ exists; when another kind is deleted, its relationships become "related to".
 | Delete a topic      | Deletes the label. Everything filed under it stays                                 |
 | Delete a board      | Deletes its nodes. Concepts and relationships stay                                 |
 
-Documents of deleted owners remain until the user cleans up in Settings, which keeps undo simple. The same holds for drawings
-whose block was deleted.
+What was deleted stays in the trash, with its text, until the user deletes it there for good. Texts and drawings that lost their owner
+in another way are listed there as well, for example a drawing whose block was deleted.
 
 **Taking back that something was created** removes it only while nothing else uses it (`idsInUse`) and nobody has changed it.
 A question with an answer, a rearranged board, or a topic that something is filed under stays, and with it everything that was

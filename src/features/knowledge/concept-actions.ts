@@ -5,6 +5,7 @@ import {
   CopyPlus,
   Copy,
   ExternalLink,
+  History,
   PanelRight,
   Pencil,
   Tags,
@@ -21,6 +22,7 @@ import {
   type ConceptPatch,
   type Id,
 } from '@/domain';
+import { openHistory } from '@/features/history';
 import { openTopicPicker } from '@/features/topics';
 import { routes } from '@/navigation';
 import { live } from '@/shared/lib/live';
@@ -60,7 +62,7 @@ export const conceptActions = {
     transact({ label: 'Delete concept' }, (tx) => deleteConcepts(tx, ids));
     toast({
       title,
-      description: 'Also removed from its boards, connections and questions.',
+      description: `${ids.length === 1 ? 'It is' : 'They are'} in the trash, with ${ids.length === 1 ? 'its' : 'their'} connections and places on boards.`,
       action: { label: 'Undo', onClick: undoHandle() },
     });
   },
@@ -179,6 +181,11 @@ export function conceptMenu(
             icon: Copy,
             onSelect: () =>
               void navigator.clipboard.writeText(window.location.origin + routes.concept(first.id)),
+          },
+          {
+            label: 'Version history…',
+            icon: History,
+            onSelect: () => openHistory({ collection: 'concepts', id: first.id }),
           },
           { type: 'separator' },
         ] satisfies MenuEntry[])

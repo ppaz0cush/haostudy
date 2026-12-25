@@ -25,6 +25,20 @@ export const retryDocument = (id: Id): void => void cache.load(id);
  * tab, both changes are combined, so that saving never deletes what somebody else wrote.
  */
 export function saveDocument(id: Id, blocks: DocBlock[], basedOn?: readonly DocBlock[]): void {
+  save(id, blocks, basedOn);
+}
+
+/** Exchanges the whole text. What it was before becomes a version, even if somebody has just written it. */
+export function replaceDocument(id: Id, blocks: DocBlock[]): void {
+  save(id, blocks, undefined, true);
+}
+
+function save(
+  id: Id,
+  blocks: DocBlock[],
+  basedOn?: readonly DocBlock[],
+  keepsVersion?: boolean,
+): void {
   const base = cache.get(id);
   const content =
     base && basedOn && !isSame(base.blocks, basedOn)
@@ -43,7 +57,7 @@ export function saveDocument(id: Id, blocks: DocBlock[], basedOn?: readonly DocB
     updatedAt: now,
   };
   cache.put(id, document);
-  persistence.enqueue([{ table: 'documents', id, value: document, base }]);
+  persistence.enqueue([{ table: 'documents', id, value: document, base, keepsVersion }]);
 }
 
 /**

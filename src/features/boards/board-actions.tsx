@@ -59,7 +59,7 @@ export const boardActions = {
     transact({ label: 'Delete board' }, (tx) => deleteBoard(tx, board.id));
     toast({
       title: `Deleted board “${board.name}”`,
-      description: 'Its concepts are still in Knowledge.',
+      description: 'It is in the trash. Its concepts are still in Knowledge.',
       action: { label: 'Undo', onClick: undoHandle() },
     });
   },

@@ -12,7 +12,7 @@ export const topicActions = {
     transact({ label: 'Delete topic' }, (tx) => deleteTopic(tx, topic.id));
     toast({
       title: `Deleted topic “${topic.name}”`,
-      description: 'Its concepts, questions and boards were kept.',
+      description: 'It is in the trash. Its concepts, questions and boards were kept.',
       action: { label: 'Undo', onClick: undoHandle() },
     });
   },
