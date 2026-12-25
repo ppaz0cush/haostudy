@@ -42,6 +42,16 @@ The app SHALL undo and redo the latest changes with Ctrl+Z and Ctrl+Shift+Z on e
 - **WHEN** the user presses Ctrl+Z inside a document
 - **THEN** only the text in that document is undone
 
+#### Scenario: Something new that was worked on since
+
+- **WHEN** the user takes back that a concept, question, board, topic or kind of connection was created, with Ctrl+Z or with Undo in a message, after it was changed or used
+- **THEN** all of it stays, and a message says that it was kept and why
+
+#### Scenario: Back to the beginning
+
+- **WHEN** the user creates something, changes it, and undoes all of this step by step
+- **THEN** it is gone, as before
+
 ### Requirement: Appearance
 
 The app SHALL offer a dark and a light theme, dark by default, and settings for size and density.

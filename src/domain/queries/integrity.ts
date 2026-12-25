@@ -33,14 +33,37 @@ export function canExist<K extends CollectionName>(
   }
 }
 
-/** Whether anything other than the ignored records refers to this concept. */
-export function isConceptInUse(tx: Tx, conceptId: Id, ignored: ReadonlySet<Id>): boolean {
-  const counts = (record: { id: Id }) => !ignored.has(record.id);
-  return (
-    tx
-      .list('relationships')
-      .some((r) => (r.sourceId === conceptId || r.targetId === conceptId) && counts(r)) ||
-    tx.list('boardNodes').some((node) => node.conceptId === conceptId && counts(node)) ||
-    tx.list('questions').some((question) => question.conceptIds.includes(conceptId))
-  );
+/**
+ * Whether anything other than the ignored records refers to this one. Undo uses this so that taking
+ * back a creation never destroys what has been built on it since.
+ */
+export function isInUse(
+  tx: Tx,
+  collection: CollectionName,
+  id: Id,
+  ignored: ReadonlySet<Id>,
+): boolean {
+  const others = <K extends CollectionName>(name: K) =>
+    tx.list(name).filter((record) => !ignored.has(record.id));
+  switch (collection) {
+    case 'concepts':
+      return (
+        others('relationships').some((r) => r.sourceId === id || r.targetId === id) ||
+        others('boardNodes').some((node) => node.conceptId === id) ||
+        others('questions').some((question) => question.conceptIds.includes(id)) ||
+        others('topics').some((topic) => topic.fundamentalConceptIds.includes(id))
+      );
+    case 'topics':
+      return [...others('concepts'), ...others('questions'), ...others('boards')].some((record) =>
+        record.topicIds.includes(id),
+      );
+    case 'relationshipTypes':
+      return others('relationships').some((relationship) => relationship.typeId === id);
+    case 'questions':
+      return others('questionReviews').some((review) => review.questionId === id);
+    case 'boards':
+      return others('boardNodes').some((node) => node.boardId === id);
+    default:
+      return false;
+  }
 }

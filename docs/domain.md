@@ -34,6 +34,10 @@ exists; when another kind is deleted, its relationships become "related to".
 Documents of deleted owners remain until the user cleans up in Settings, which keeps undo simple. The same holds for drawings
 whose block was deleted.
 
+**Taking back that something was created** removes it only while nothing else depends on it (`isInUse`) and nobody has changed it.
+A question with an answer, a rearranged board, or a topic that something is filed under stays, and with it everything that was
+created in the same step. Dates do not count as a change.
+
 **Drawings** belong to the documents that show them. Copying or pasting a drawing creates an independent one. Its images are
 shared, because files never change. When a drawing was changed in two places at the same time, both versions are kept until
 the user has chosen.

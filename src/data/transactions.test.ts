@@ -1,15 +1,23 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addConceptToBoard,
   createBoard,
   createConcept,
+  createQuestion,
   createRelationship,
+  createRelationshipType,
+  createTopic,
   deleteConcepts,
   deleteRelationships,
   ensureFallbackRelationshipType,
+  recordReview,
+  removeNodesFromBoard,
   setDates,
   updateBoardNodes,
   updateConcepts,
+  updateQuestions,
+  updateTopic,
+  type Tx,
 } from '@/domain';
 import { replaceEntities, useEntities } from './entity-store';
 import { emptySnapshot } from './snapshot';
@@ -63,12 +71,12 @@ describe('undo and redo', () => {
       createRelationship(tx, { sourceId: redis.id, targetId: lua.id });
     });
     transact({ label: 'Delete concept' }, (tx) => deleteConcepts(tx, [redis.id]));
-    expect(undo()).toBe('Delete concept');
+    expect(undo()).toEqual({ label: 'Delete concept', done: true });
     expect(concept(redis.id)?.title).toBe('Redis');
     expect(state().boardNodes.size).toBe(1);
     expect(state().relationships.size).toBe(1);
     expect(state().questions.get(question.id)?.conceptIds).toEqual([redis.id]);
-    expect(redo()).toBe('Delete concept');
+    expect(redo()).toEqual({ label: 'Delete concept', done: true });
     expect(concept(redis.id)).toBeUndefined();
     expect(state().relationships.size).toBe(0);
   });
@@ -78,7 +86,7 @@ describe('undo and redo', () => {
     rename(redis.id, 'Redis on board', boardScope('one'));
     addConcept('Kafka');
     expect(undo(boardScope('two'))).toBeNull();
-    expect(undo(boardScope('one'))).toBe('Rename');
+    expect(undo(boardScope('one'))).toEqual({ label: 'Rename', done: true });
     expect(concept(redis.id)?.title).toBe('Redis');
     expect(state().concepts.size).toBe(2);
   });
@@ -87,8 +95,9 @@ describe('undo and redo', () => {
     const redis = addConcept('Redis');
     rename(redis.id, 'Renamed on board', boardScope('one'));
     rename(redis.id, 'Renamed in panel');
-    undo(boardScope('one'));
-    expect(concept(redis.id)?.title).toBe('Renamed in panel');
+    const renamed = concept(redis.id);
+    expect(undo(boardScope('one'))).toEqual({ label: 'Rename', done: false });
+    expect(concept(redis.id)).toBe(renamed);
   });
 
   it('keeps list items that were added after the undone change', () => {
@@ -102,24 +111,6 @@ describe('undo and redo', () => {
     );
     undoRemoval();
     expect(concept(redis.id)?.topicIds).toEqual(['b', 'c', 'a']);
-  });
-
-  it('keeps a new concept that has been edited or used since', () => {
-    const add = () => {
-      const created = addConcept('New');
-      return { id: created.id, undoAdd: undoHandle() };
-    };
-    const untouched = add();
-    const edited = add();
-    const connected = add();
-    rename(edited.id, 'Edited');
-    transact({ label: 'Connect' }, (tx) =>
-      createRelationship(tx, { sourceId: connected.id, targetId: edited.id }),
-    );
-    for (const { undoAdd } of [untouched, edited, connected]) undoAdd();
-    expect(concept(untouched.id)).toBeUndefined();
-    expect(concept(edited.id)).toBeDefined();
-    expect(concept(connected.id)).toBeDefined();
   });
 
   it('does not bring back a connection whose concept is gone', () => {
@@ -178,5 +169,143 @@ describe('undo and redo', () => {
     expect(state().boardNodes.get(node.id)?.x).toBe(0);
     redo(scope);
     expect(state().boardNodes.get(node.id)?.x).toBe(30);
+  });
+});
+
+describe('undoing that something was created', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
+  afterEach(() => void vi.useRealTimers());
+
+  const BOARD = boardScope('open');
+  /** Runs a step a minute after the one before, so that every edit has a date of its own. */
+  function step<T>(label: string, operation: (tx: Tx) => T, scope?: string): T {
+    vi.advanceTimersByTime(60_000);
+    return transact({ label, scope }, operation);
+  }
+  const boardWithTwo = () =>
+    step('Create board', (tx) => {
+      const ids = ['A', 'B'].map((title) => createConcept(tx, { title }).id);
+      return createBoard(tx, { name: 'Board' }, new Map(ids.map((id, x) => [id, { x, y: 0 }])));
+    });
+  const nodesOf = (boardId: string) =>
+    [...state().boardNodes.values()].filter((node) => node.boardId === boardId);
+
+  it('is possible after the later steps have been undone one by one', () => {
+    const topic = step('Create topic', (tx) => createTopic(tx, { name: 'Redis' }));
+    const created = step('Create concept', (tx) => createConcept(tx, { title: 'New' }));
+    step('Rename', (tx) => updateConcepts(tx, [created.id], { title: 'Lua' }));
+    step('Set topics', (tx) => updateConcepts(tx, [created.id], { topicIds: [topic.id] }));
+    const undone = [undo(), undo(), undo(), undo()];
+    expect(undone.map((result) => result?.done)).toEqual([true, true, true, true]);
+    expect([state().concepts.size, state().topics.size]).toEqual([0, 0]);
+  });
+
+  it('keeps a question whose answer was written since, and says so', () => {
+    const question = step('Add question', (tx) => createQuestion(tx, { title: 'Why?' }));
+    transact({ label: 'Write answer', undoable: false }, (tx) =>
+      updateQuestions(tx, [question.id], { answerDocumentId: 'doc_1' }),
+    );
+    expect(undoHandle()()).toEqual({ label: 'Add question', done: false });
+    expect(undo()).toEqual({ label: 'Add question', done: false });
+    expect(state().questions.get(question.id)?.answerDocumentId).toBe('doc_1');
+    // It does not stand in the way of older steps.
+    expect(undo()).toBeNull();
+  });
+
+  const conceptIn = (use: (tx: Tx, id: string) => unknown) => ({
+    create: (tx: Tx) => createConcept(tx, { title: 'New' }).id,
+    use,
+  });
+  const topicOf = (use: (tx: Tx, topicIds: string[]) => unknown) => ({
+    create: (tx: Tx) => createTopic(tx, { name: 'New' }).id,
+    use: (tx: Tx, id: string) => use(tx, [id]),
+  });
+  it.each([
+    [
+      'a concept on a board',
+      conceptIn((tx, id) => createBoard(tx, { name: 'B' }, new Map([[id, { x: 0, y: 0 }]]))),
+    ],
+    [
+      'a connected concept',
+      conceptIn((tx, sourceId) =>
+        createRelationship(tx, { sourceId, targetId: createConcept(tx, { title: 'Other' }).id }),
+      ),
+    ],
+    [
+      'a concept that a question is about',
+      conceptIn((tx, id) => createQuestion(tx, { title: 'Why?', conceptIds: [id] })),
+    ],
+    [
+      'a fundamental of a topic',
+      conceptIn((tx, id) =>
+        updateTopic(tx, createTopic(tx, { name: 'Redis' }).id, { fundamentalConceptIds: [id] }),
+      ),
+    ],
+    [
+      'the topic of a concept',
+      topicOf((tx, topicIds) => createConcept(tx, { title: 'A', topicIds })),
+    ],
+    [
+      'the topic of a question',
+      topicOf((tx, topicIds) => createQuestion(tx, { title: 'Why?', topicIds })),
+    ],
+    ['the topic of a board', topicOf((tx, topicIds) => createBoard(tx, { name: 'B', topicIds }))],
+    [
+      'a kind that a connection has',
+      {
+        create: (tx: Tx) => createRelationshipType(tx, { name: 'New' }).id,
+        use: (tx: Tx, typeId: string) => {
+          const [sourceId, targetId] = ['A', 'B'].map((title) => createConcept(tx, { title }).id);
+          createRelationship(tx, { sourceId: sourceId!, targetId: targetId!, typeId });
+        },
+      },
+    ],
+    [
+      'a question that was rated',
+      {
+        create: (tx: Tx) => createQuestion(tx, { title: 'Why?' }).id,
+        use: (tx: Tx, id: string) => recordReview(tx, id, 4),
+      },
+    ],
+  ])('keeps %s', (_, { create, use }) => {
+    const id = step('Create', create);
+    const undoCreate = undoHandle();
+    step('Use', (tx) => use(tx, id));
+    const before = state();
+    expect(undoCreate()).toEqual({ label: 'Create', done: false });
+    expect(state()).toEqual(before);
+
+    undo();
+    expect(undo()).toEqual({ label: 'Create', done: true });
+    const collections = Object.values(state()) as ReadonlyMap<string, unknown>[];
+    expect(collections.some((records) => records.has(id))).toBe(false);
+  });
+
+  it.each([
+    [
+      'rearranged',
+      (tx: Tx, boardId: string, nodeId: string) =>
+        updateBoardNodes(tx, boardId, [{ id: nodeId, x: 999 }]),
+    ],
+    [
+      'reduced',
+      (tx: Tx, boardId: string, nodeId: string) => removeNodesFromBoard(tx, boardId, [nodeId]),
+    ],
+    [
+      'extended',
+      (tx: Tx, boardId: string) =>
+        addConceptToBoard(tx, boardId, createConcept(tx, { title: 'C' }).id, { x: 0, y: 99 }),
+    ],
+  ])('keeps a board that was %s since, with everything on it', (_, change) => {
+    const board = boardWithTwo();
+    step('Change', (tx) => change(tx, board.id, nodesOf(board.id)[0]!.id), BOARD);
+    const before = nodesOf(board.id);
+    expect(undoHandle()()).toEqual({ label: 'Create board', done: false });
+    expect(state().boards.has(board.id)).toBe(true);
+    expect(nodesOf(board.id)).toEqual(before);
+
+    undo(BOARD);
+    expect(undo()).toEqual({ label: 'Create board', done: true });
+    expect([state().boards.size, state().boardNodes.size]).toEqual([0, 0]);
   });
 });

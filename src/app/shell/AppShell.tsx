@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Outlet, useNavigate } from 'react-router';
-import { redo, undo } from '@/data';
+import { redo, undo, type UndoResult } from '@/data';
 import { useAiClients } from '@/features/ai-access';
 import { DrawingHost, useOpenDrawing } from '@/features/drawings';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
@@ -8,6 +8,7 @@ import { routes, usePeek } from '@/navigation';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { OverlayHost } from '@/shared/ui/OverlayHost';
 import { toast } from '@/shared/ui/toast';
+import { undoMessage } from '@/shared/ui/undo-message';
 import { PeekPanel } from './PeekPanel';
 import { SaveErrorBar } from './SaveIndicator';
 import { toggleSidebar, useDialogs } from './shell-store';
@@ -61,8 +62,8 @@ function useGlobalShortcuts(): void {
   });
   useShortcut(SHORTCUTS.toggleSidebar.keys, toggleSidebar, { ...fallback, inInputs: true });
   useShortcut(SHORTCUTS.help.keys, () => useDialogs.setState({ open: 'shortcuts' }), fallback);
-  useShortcut(SHORTCUTS.undo.keys, () => announce('Undone', undo()), fallback);
-  useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => announce('Redone', redo()), fallback);
+  useShortcut(SHORTCUTS.undo.keys, () => announce('undone', undo()), fallback);
+  useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => announce('redone', redo()), fallback);
   useShortcut(
     SHORTCUTS.newConcept.keys,
     () => openNewConcept({ open: (id) => open({ type: 'concept', id }) }),
@@ -80,6 +81,6 @@ function useGlobalShortcuts(): void {
   useShortcut(SHORTCUTS.goSettings.keys, () => void navigate(routes.settings()), fallback);
 }
 
-const announce = (verb: string, label: string | null): void => {
-  if (label) toast({ title: `${verb}: ${label.toLowerCase()}` });
+const announce = (verb: 'undone' | 'redone', result: UndoResult | null): void => {
+  if (result) toast(undoMessage(verb, result));
 };

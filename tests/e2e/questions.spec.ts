@@ -107,6 +107,34 @@ test.describe('questions', () => {
     await expect(panel(page)).toContainText('memory is fast');
   });
 
+  test('undo keeps a new question once its answer has been written, and says so', async ({
+    page,
+  }) => {
+    await page.keyboard.press('q');
+    await page.keyboard.type('Why is Lua atomic?');
+    await page.keyboard.press('Enter');
+    await panel(page).locator('.bn-editor').click();
+    await page.keyboard.type('One script runs at a time.');
+    await grid(page).focus();
+    await page.keyboard.press('Control+z');
+    await expect(page.getByText('Not undone: add question')).toBeVisible();
+    await expect(page.getByText('Everything was kept')).toBeVisible();
+    await expect(panel(page)).toContainText('One script runs at a time.');
+    await expect(panel(page).getByLabel('Question', { exact: true })).toHaveValue(
+      'Why is Lua atomic?',
+    );
+
+    await page.keyboard.press('q');
+    await page.keyboard.type('Never mind');
+    await page.keyboard.press('Enter');
+    await expect(panel(page).getByLabel('Question', { exact: true })).toHaveValue('Never mind');
+    await grid(page).focus();
+    await page.keyboard.press('Control+z');
+    await expect(page.getByText('Undone: add question', { exact: true })).toBeVisible();
+    await expect(page.getByText('Everything was kept')).toHaveCount(0);
+    await expect(grid(page).getByRole('link', { name: 'Never mind' })).toHaveCount(0);
+  });
+
   test('properties are edited in the table, for one row or many, and can be undone', async ({
     page,
   }) => {
