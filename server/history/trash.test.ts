@@ -16,6 +16,7 @@ import {
 import { startProgram } from '../testing/program';
 import { createWorkspace, activateWorkspace, requireWorkspace } from '../workspaces/workspaces';
 import { readDelta } from '../workspaces/delta';
+import { TEXT_FIELDS } from './deleted';
 import { readOwnerless } from './ownerless';
 import { deleteForGood } from './purge';
 import { readHistory, readVersions } from './records';
@@ -231,6 +232,17 @@ describe('texts and drawings without an owner', () => {
 });
 
 describe('deleting for good', () => {
+  it('knows all owners of texts, because it deletes a text that has none', async () => {
+    const { results } = await db
+      .prepare(
+        `SELECT t.name AS "table", k."from" AS "column" FROM sqlite_schema t JOIN pragma_foreign_key_list(t.name) k
+         WHERE t.type = 'table' AND k."table" = 'documents' AND k."to" = 'id'`,
+      )
+      .all();
+    const known = TEXT_FIELDS.map(({ table, column }) => ({ table, column }));
+    expect(new Set(known)).toEqual(new Set(results));
+  });
+
   it('removes one entry with its text, drawings, versions and earlier states', async () => {
     await user.save([drawing('drw_1'), text('doc_kafka', 'Draft', ['drw_1'])]);
     await user.save([{ ...text('doc_kafka', 'About Kafka'), keepsVersion: true }]);
