@@ -9,6 +9,7 @@ import { openNewConcept, openNewQuestion } from '@/features/knowledge';
 import { routes, usePeek } from '@/navigation';
 import { handOverInput } from '@/shared/lib/waiting-input';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
+import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { OverlayHost } from '@/shared/ui/OverlayHost';
 import { toastUndo } from '@/shared/ui/toast';
 import CommandPalette from '../command-palette/CommandPalette';
@@ -48,9 +49,11 @@ export function AppShell() {
       <OverlayHost />
       <HistoryHost />
       <AccessDialog />
-      {/* Never loaded on demand: what is typed until it appears would end up in the document behind it. */}
-      {dialog === 'palette' && <CommandPalette onClose={closeDialog} />}
-      <Suspense>{dialog === 'shortcuts' && <ShortcutsDialog onClose={closeDialog} />}</Suspense>
+      <ErrorBoundary inDialog onClose={closeDialog}>
+        {/* Never loaded on demand: what is typed until it appears would end up in the document behind it. */}
+        {dialog === 'palette' && <CommandPalette onClose={closeDialog} />}
+        <Suspense>{dialog === 'shortcuts' && <ShortcutsDialog onClose={closeDialog} />}</Suspense>
+      </ErrorBoundary>
     </>
   );
 }

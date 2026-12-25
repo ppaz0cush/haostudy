@@ -2,6 +2,7 @@ import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
+import { ErrorBoundary } from './ErrorBoundary';
 import { MENU_POPUP, MenuEntries } from './MenuEntries';
 import { closeOverlay, useOverlays } from './overlays';
 import { ProgressDialog } from './ProgressDialog';
@@ -56,7 +57,9 @@ export function OverlayHost() {
                 data-overlay
                 className="max-h-(--available-height) overflow-hidden rounded-lg bg-raised shadow-popup outline-none"
               >
-                {popover.render(() => closeOverlay(popover.key))}
+                <ErrorBoundary onClose={() => closeOverlay(popover.key)}>
+                  {popover.render(() => closeOverlay(popover.key))}
+                </ErrorBoundary>
               </Popover.Popup>
             </Popover.Positioner>
           </Popover.Portal>

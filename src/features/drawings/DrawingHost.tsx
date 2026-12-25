@@ -4,6 +4,7 @@ import { reserveDrawing, retryDrawing, useDrawing } from '@/data';
 import type { Id } from '@/domain';
 import { reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
+import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
 import { DrawingCanvas } from './DrawingCanvas';
 import { DrawingHeader } from './DrawingHeader';
@@ -90,14 +91,16 @@ function FullScreen({ id, notice }: { id: Id; notice: ReactNode }) {
       className="fixed inset-0 z-30 flex flex-col bg-bg"
     >
       {notice}
-      <OpenDrawing
-        key={attempt}
-        id={id}
-        onRetry={() => {
-          retryDrawing(id);
-          setAttempt(attempt + 1);
-        }}
-      />
+      <ErrorBoundary onClose={closeDrawing}>
+        <OpenDrawing
+          key={attempt}
+          id={id}
+          onRetry={() => {
+            retryDrawing(id);
+            setAttempt(attempt + 1);
+          }}
+        />
+      </ErrorBoundary>
     </div>
   );
 }

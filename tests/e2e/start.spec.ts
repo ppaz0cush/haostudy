@@ -78,7 +78,7 @@ test.describe('the first start', () => {
 });
 
 test.describe('while the user is working', () => {
-  test.use({ allowErrors: /status of 401/ });
+  test.use({ allowErrors: /status of 401|The clipboard is locked/ });
 
   test('the session ends, and nothing gets lost', async ({ page, server }) => {
     await page.goto('/knowledge?peek=concept:cpt_redis-functions');
@@ -123,6 +123,17 @@ test.describe('while the user is working', () => {
     await waitUntilSaved(page);
   });
 
+  test('an action that fails unexpectedly says so', async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new Error('The clipboard is locked'));
+    });
+    await page.goto('/knowledge');
+    await page.getByRole('row').nth(3).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Copy link' }).click();
+    await expect(page.getByText('That did not work')).toBeVisible();
+    await expect(page.getByText('The clipboard is locked.')).toBeVisible();
+  });
+
   test.describe('and a part of the app cannot be fetched', () => {
     // The browser reports every file that it does not get.
     test.use({ allowErrors: /Failed to (load resource|fetch)|unload is not allowed/ });
@@ -136,6 +147,37 @@ test.describe('while the user is working', () => {
       await expect(page.getByRole('option', { name: /Drawing/ })).toBeVisible();
       await page.keyboard.press('Enter');
     }
+
+    test('a dialog that is missing leaves the page alone', async ({ page }) => {
+      await page.route('**/assets/ShortcutsDialog-*.js', (route) => route.abort());
+      await page.goto('/questions');
+      await expect(page.getByRole('row').nth(3)).toBeVisible();
+      await page.keyboard.press('Shift+?');
+      const failure = page.getByRole('dialog', { name: 'This could not be shown' });
+      await failure.getByRole('button', { name: 'Close', exact: true }).last().click();
+      await expect(failure).toHaveCount(0);
+      await expect(page.getByRole('row').nth(3)).toBeVisible();
+    });
+
+    test('every page was fetched in advance', async ({ page, context }) => {
+      const last = page.waitForResponse(/\/ShortcutsDialog-/);
+      await page.goto('/knowledge');
+      await last;
+      await page.waitForLoadState('networkidle');
+      await context.setOffline(true);
+      const row = page.getByRole('row').nth(3);
+      await row.click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Version history' }).click();
+      const history = page.getByRole('dialog', { name: 'Version history' });
+      await history.getByRole('button', { name: 'Close' }).click();
+      await row.click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Explore connections' }).click();
+      await expect(page.locator('.react-flow__node').first()).toBeVisible();
+      for (const name of ['Questions', 'Boards', 'Revision', 'Trash', 'Settings']) {
+        await main(page).getByRole('link', { name, exact: true }).click();
+        await expect(page).toHaveTitle(new RegExp(name));
+      }
+    });
 
     test('because of an update, it asks to be loaded again', async ({ page }) => {
       await page.route('**/assets/excalidraw-*.js', (route) => route.fulfill({ status: 404 }));
