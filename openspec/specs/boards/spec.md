@@ -34,6 +34,11 @@ The app SHALL let the user move, resize, recolor and reshape nodes, select sever
 - **WHEN** the user leaves a board and returns
 - **THEN** zoom and position are restored
 
+#### Scenario: Opening a board
+
+- **WHEN** a board appears
+- **THEN** everything is in its place at once, so that an early click meets what is under the pointer
+
 ### Requirement: Connecting
 
 The app SHALL connect concepts by dragging from one to another, and SHALL offer the kind of connection right after.

@@ -159,7 +159,6 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
             onNodesChange={canvas.onNodesChange}
             defaultViewport={initialViewport}
             fitView={!initialViewport}
-            fitViewOptions={FIT_VIEW}
             onInit={() => setReady(true)}
             onMoveEnd={(_, viewport) => explorationMemory.keepViewport(centerId, viewport)}
             onNodeDoubleClick={(_, node) => commands.open(node.id)}

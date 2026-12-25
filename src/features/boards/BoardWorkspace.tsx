@@ -4,7 +4,6 @@ import { boardScope, useEntities } from '@/data';
 import type { Board, Id } from '@/domain';
 import {
   CanvasActionsContext,
-  FIT_VIEW,
   GraphCanvas,
   useCanvasState,
   ZoomControls,
@@ -254,7 +253,6 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
             onNodesChange={canvas.onNodesChange}
             defaultViewport={savedViewport}
             fitView={!savedViewport}
-            fitViewOptions={FIT_VIEW}
             onInit={() => setReady(true)}
             onMoveStart={(event) => event && setAdding(null)}
             onMoveEnd={(_, viewport) => {

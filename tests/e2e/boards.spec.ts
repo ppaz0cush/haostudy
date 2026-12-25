@@ -39,6 +39,30 @@ test.describe('boards', () => {
     await expect(node(page, 'rate-limiting')).toBeVisible();
   });
 
+  test('a board opens in its place and does not move under the pointer', async ({ page }) => {
+    await page.goto('/boards');
+    const places = page.evaluate(
+      (id) =>
+        new Promise<string[]>((resolve) => {
+          const seen: string[] = [];
+          const eachFrame = () => {
+            const element = document.querySelector(`[data-testid="${id}"]`);
+            // The timer runs after the frame has been painted, so this is what the user sees.
+            setTimeout(() => {
+              const box = element?.getBoundingClientRect();
+              if (box) seen.push(`${Math.round(box.x)}, ${Math.round(box.y)}`);
+              if (seen.length < 40) requestAnimationFrame(eachFrame);
+              else resolve([...new Set(seen)]);
+            });
+          };
+          requestAnimationFrame(eachFrame);
+        }),
+      'node-cpt_redis-pubsub',
+    );
+    await page.getByRole('link', { name: 'Redis Overview' }).first().click();
+    expect(await places).toHaveLength(1);
+  });
+
   test('moved nodes keep their position, independently of other boards', async ({ page }) => {
     await openBoard(page, 'redis-in-practice');
     const elsewhere = await positionOnBoard(node(page, 'rate-limiting'));
