@@ -1,5 +1,6 @@
 import {
   blocksToMarkdown,
+  documentIdFor,
   documentToPlainText,
   fitsMarkdown,
   type DocBlock,
@@ -11,7 +12,7 @@ import { NAMES, notFound } from '../shared/references';
 import type { Found } from '../shared/selection';
 import { partsOf } from './parts';
 import type { DocumentAnswer, Format } from './schema';
-import { documentIdFor, targetOf } from './target';
+import { targetOf } from './target';
 
 interface Records {
   documents: readonly Found<'documents'>[];

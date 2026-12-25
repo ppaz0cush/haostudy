@@ -1,4 +1,5 @@
 import {
+  documentIdFor,
   documentToPlainText,
   mergeBlocks,
   nowIso,
@@ -61,11 +62,10 @@ function save(
 }
 
 /**
- * Creates the document of a concept or question; the caller stores the returned id there. The id
- * follows from the owner, so everybody who starts writing at the same time shares one document.
+ * Creates the document of a concept or question; the caller stores the returned id there.
  */
 export function createDocument(ownerId: Id, blocks: DocBlock[], basedOn?: readonly DocBlock[]): Id {
-  const id = `doc_${ownerId}`;
+  const id = documentIdFor(ownerId);
   saveDocument(id, blocks, basedOn);
   return id;
 }
