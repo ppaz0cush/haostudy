@@ -129,6 +129,6 @@ function requireSame(
   if (different.length === 0) return;
   const [first] = different;
   throw new Error(
-    `The server did not store everything as it is: ${different.length} of ${records.length} ${table}, for example ${first!.id}. Nothing was changed`,
+    `The server did not store everything as it is: ${different.length} of ${records.length} ${table}, for example ${first!.id}`,
   );
 }

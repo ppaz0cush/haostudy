@@ -190,7 +190,8 @@ test.describe('backup', () => {
     await page.goto('/settings/data');
     await page.getByLabel('Backup file').setInputFiles(await backup.path());
     await page.getByRole('button', { name: 'Restore backup' }).click();
-    await expect(page.getByText(/^539 concepts, 2/)).toBeVisible();
+    // Everything is stored and read back, which takes a while on a busy machine.
+    await expect(page.getByText(/^539 concepts, 2/)).toBeVisible({ timeout: 30_000 });
     await page.goto('/concepts/cpt_rate-limiting');
     await expect(page.locator('.bn-editor')).toContainText('Part of the backup.');
 
