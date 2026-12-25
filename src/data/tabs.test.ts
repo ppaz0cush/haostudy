@@ -125,6 +125,42 @@ describe('two tabs', () => {
     await eventually(() => expect(text(b)).toEqual(['One from A', 'Two from B']));
   });
 
+  it.each([5, 20, 60])(
+    'do not repeat text when saving takes longer than writing (%i ms each way)',
+    async (latency) => {
+      const { a, b } = await openTwoTabs();
+      a.saveDocument('doc_1', markdownToBlocks('A:\n\nB:'));
+      await a.persistence.flush();
+      await b.loadDocument('doc_1');
+      const text = (app: App) => app.getCachedDocument('doc_1')?.plainText.split('\n') ?? [];
+      const write = (app: App, start: string, word: string) => {
+        const blocks = app.getCachedDocument('doc_1')!.blocks.map((block) => {
+          const [first] = block.content as { type: 'text'; text: string; styles: object }[];
+          if (!first?.text.startsWith(start)) return block;
+          return { ...block, content: [{ ...first, text: `${first.text} ${word}` }] };
+        });
+        app.saveDocument('doc_1', blocks);
+        void app.persistence.flush();
+      };
+      const words = Array.from({ length: 15 }, (_, index) => String(index));
+      for (const app of [a, b]) app.control.latency = latency;
+      for (const word of words) {
+        write(a, 'A:', word);
+        await tick();
+        write(b, 'B:', word);
+        await tick();
+      }
+      const all = [`A: ${words.join(' ')}`, `B: ${words.join(' ')}`];
+      await eventually(() => {
+        expect(text(a)).toEqual(all);
+        expect(text(b)).toEqual(all);
+      });
+      for (const app of [a, b]) expect(await app.persistence.flush()).toBe(true);
+      const document = await a.gateway.getContent('documents', 'doc_1');
+      expect(document?.plainText.split('\n')).toEqual(all);
+    },
+  );
+
   it('share one document when both start writing about a concept', async () => {
     const { a, b, redis } = await openTwoTabs();
     const start = (app: App, text: string, prefix: string) => {

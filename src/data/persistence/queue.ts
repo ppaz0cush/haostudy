@@ -18,6 +18,8 @@ export interface SaveStatus {
 interface QueueOptions {
   save: (changes: readonly UnsavedChange[]) => Promise<SavedBatch>;
   onSaved: (saved: SavedBatch, sent: readonly UnsavedChange[]) => void;
+  /** Called after every attempt, whether it was successful or not. `isSaving` is false again then. */
+  onSettled?: () => void;
   /** The changes belong to data that is gone. The queue keeps them until it is told otherwise. */
   onWorkspaceReplaced: () => void;
   journal: { write: (changes: readonly UnsavedChange[]) => boolean; clear: () => void };
@@ -29,6 +31,8 @@ export interface PersistenceQueue {
   /** Saves everything now. Resolves to false when saving failed; the changes stay queued. */
   flush: () => Promise<boolean>;
   get: (table: StorageChange['table'], id: string) => UnsavedChange | undefined;
+  /** Whether a change of this record is on its way to the storage. */
+  isSaving: (table: StorageChange['table'], id: string) => boolean;
   /** Replaces an unsaved change after it was merged with a newer stored version (`base`). */
   rebase: (change: UnsavedChange) => void;
   /** Forgets one change because it turned out to be stored or obsolete. */
@@ -70,6 +74,7 @@ const markSent = (change: UnsavedChange): UnsavedChange =>
 export function createPersistenceQueue({
   save,
   onSaved,
+  onSettled = () => {},
   onWorkspaceReplaced,
   journal,
 }: QueueOptions): PersistenceQueue {
@@ -122,6 +127,7 @@ export function createPersistenceQueue({
       waiting = all();
       inFlight = new Map();
       failures++;
+      onSettled();
       journal.write([...waiting.values()]);
       publish({ phase: 'error', error: error instanceof Error ? error.message : String(error) });
       if (error instanceof WorkspaceReplacedError) onWorkspaceReplaced();
@@ -131,6 +137,7 @@ export function createPersistenceQueue({
     inFlight = new Map();
     failures = 0;
     onSaved(saved, batch);
+    onSettled();
     if (waiting.size === 0) {
       journal.clear();
       publish({ phase: 'saved', error: null, lastSavedAt: Date.now() });
@@ -186,6 +193,7 @@ export function createPersistenceQueue({
     },
     flush,
     get: (table, id) => get(keyOf({ table, id })),
+    isSaving: (table, id) => inFlight.has(keyOf({ table, id })),
     rebase(change) {
       waiting.set(keyOf(change), change);
       if (failures === 0) schedule(persistDelay);

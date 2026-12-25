@@ -4,7 +4,7 @@ import { receiveDrawing } from './drawings';
 import { applyEntityChanges, type EntityChange } from './entity-store';
 import type { SavedBatch, StorageChange, UnsavedChange } from './gateway/types';
 import { isSame, resolveChange } from './merge';
-import { onChangesSaved, persistence } from './persistence';
+import { onChangesSaved, onSaveSettled, persistence } from './persistence';
 
 type Message = { workspaceId: string } & (({ type: 'saved' } & SavedBatch) | { type: 'replaced' });
 
@@ -43,6 +43,11 @@ export function openTabChannel(): {
 
   return {
     start({ workspaceId, loadedRevision, onReplaced }) {
+      onSaveSettled(() => {
+        const batches = postponed.toSorted((a, b) => a.revision - b.revision);
+        postponed = [];
+        batches.forEach(applyRemoteChanges);
+      });
       handle = (message) => {
         const isOurs = message.workspaceId === workspaceId;
         if (message.type === 'replaced') {
@@ -69,22 +74,34 @@ export async function isOnlyTab(): Promise<boolean> {
   return held.filter(({ name }) => name === TAB_LOCK).length <= 1;
 }
 
-/** Shows what other tabs saved. A record with unsaved changes here is merged and saved again. */
-export function applyRemoteChanges(saved: SavedBatch): void {
+/** What other tabs saved of records that this tab is saving at the moment. */
+let postponed: SavedBatch[] = [];
+
+/**
+ * Shows what other tabs saved. A record with unsaved changes here is merged and saved again. One that
+ * is on its way to the storage is combined there, so it has to come back first: until then, nobody
+ * here knows whether the other version contains it already, and the same text would be kept twice.
+ */
+export function applyRemoteChanges({ revision, changes }: SavedBatch): void {
+  const isSaving = ({ table, id }: StorageChange) => persistence.isSaving(table, id);
+  const later = changes.filter(isSaving);
+  if (later.length > 0) postponed.push({ revision, changes: later });
   show(
-    takeNewer(saved).map((change) => {
-      const local = persistence.get(change.table, change.id);
-      if (!local) return change;
-      const value = resolveChange(local, change.value);
-      if (isSame(value, change.value)) {
-        persistence.drop(change.table, change.id);
-        return change;
-      }
-      const { table, id, at } = local;
-      const base = change.value ?? undefined;
-      persistence.rebase({ table, id, at, value, base } as UnsavedChange);
-      return { ...change, value } as StorageChange;
-    }),
+    takeNewer({ revision, changes: changes.filter((change) => !isSaving(change)) }).map(
+      (change) => {
+        const local = persistence.get(change.table, change.id);
+        if (!local) return change;
+        const value = resolveChange(local, change.value);
+        if (isSame(value, change.value)) {
+          persistence.drop(change.table, change.id);
+          return change;
+        }
+        const { table, id, at } = local;
+        const base = change.value ?? undefined;
+        persistence.rebase({ table, id, at, value, base } as UnsavedChange);
+        return { ...change, value } as StorageChange;
+      },
+    ),
   );
 }
 

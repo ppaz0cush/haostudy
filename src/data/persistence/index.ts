@@ -7,6 +7,7 @@ export type { QueuedChange } from './queue';
 let gateway: DataGateway | null = null;
 type SavedListener = (saved: SavedBatch, sent: readonly UnsavedChange[]) => void;
 const savedListeners = new Set<SavedListener>();
+let settledListener = (): void => {};
 let replacedListener = (): void => {};
 
 export function getGateway(): DataGateway {
@@ -23,6 +24,11 @@ export function onChangesSaved(listener: SavedListener): () => void {
   return () => savedListeners.delete(listener);
 }
 
+/** Called after every attempt to save, whether it was successful or not. */
+export function onSaveSettled(listener: () => void): void {
+  settledListener = listener;
+}
+
 /** Called when a save is refused because another tab has replaced all data. */
 export function onWorkspaceReplaced(listener: () => void): void {
   replacedListener = listener;
@@ -33,6 +39,7 @@ export const persistence = createPersistenceQueue({
   onSaved: (saved, sent) => {
     for (const listener of savedListeners) listener(saved, sent);
   },
+  onSettled: () => settledListener(),
   onWorkspaceReplaced: () => replacedListener(),
   journal,
 });

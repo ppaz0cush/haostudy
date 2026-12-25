@@ -48,6 +48,7 @@ The app SHALL show changes from one tab in all others and SHALL combine changes 
 - **WHEN** text is written into the same document in two tabs at the same time
 - **THEN** both tabs show the text from both
 - **AND** if both changed the same paragraph, both versions of it are kept
+- **AND** nothing is repeated, also when saving takes longer than writing
 
 #### Scenario: Two tabs open one drawing
 

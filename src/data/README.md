@@ -33,6 +33,9 @@ from `index.ts` only.
    be combined; the later one counts and the other is kept in `conflicts`.
 4. The result comes back with a `revision`. This tab shows it if it differs, and tells the other tabs.
 
+A message about a record that is just being saved waits until step 4 (`postponed` in `tab-sync.ts`). Until then nobody here knows whether
+the other version contains the own change already, and combining both would keep the same text twice.
+
 ## Rules
 
 - Change data with `transact({ label, scope? }, (tx) => operation(tx, …))`. The label appears in undo
@@ -59,6 +62,8 @@ from `index.ts` only.
   between two real changes, because clocks are set back now and then.
 - Queue a drawing and its new files in one call, so that none is stored without the other. Only one tab changes a drawing at
   a time (`reserveDrawing`).
+- What must not be deleted is found by looking for ids in the text of the records (`ids-in.ts`), because records can be damaged or of
+  another version.
 - Deleting a concept keeps its document, so that undo stays simple. `cleanup.ts` removes it later, and only when no other
   tab is open (`TAB_LOCK`), because that tab could still undo the deletion.
 - Changing a stored type needs a migration. Follow `.agents/skills/change-data-model`.

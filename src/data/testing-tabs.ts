@@ -70,13 +70,18 @@ export async function damage(name: string, table: string, record: object): Promi
 export async function openApp(name: string, { fail = false } = {}) {
   const tab = await openTab();
   const stored = tab.createIndexedDbGateway({ name });
-  const control = { fail, gate: null as Promise<void> | null };
+  const control = { fail, gate: null as Promise<void> | null, latency: 0 };
+  /** The way to the storage and back, each. */
+  const travel = () => new Promise((resolve) => setTimeout(resolve, control.latency));
   const gateway: DataGateway = {
     ...stored,
     applyChanges: async (changes) => {
       await control.gate;
+      if (control.latency > 0) await travel();
       if (control.fail) throw new Error('disk full');
-      return stored.applyChanges(changes);
+      const saved = await stored.applyChanges(changes);
+      if (control.latency > 0) await travel();
+      return saved;
     },
   };
   await tab.startWorkspace({ gateway, createInitialWorkspace: async () => tab.emptySnapshot() });
