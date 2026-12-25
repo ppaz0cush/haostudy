@@ -9,10 +9,21 @@ import {
 } from '@/contract';
 import { requireSession } from './auth/access';
 import { accountRoutes, signInRoutes } from './auth/routes';
+import { boardRoutes } from './boards/routes';
+import { conceptRoutes } from './concepts/routes';
+import { connectionRoutes } from './connections/routes';
+import { documentRoutes } from './documents/routes';
+import { drawingRoutes } from './drawings/routes';
 import { fileRoutes } from './files/routes';
+import { graphRoutes } from './graph/routes';
 import { ApiError, explainDatabaseError } from './http/errors';
 import { createRouter, type AppEnv } from './http/router';
 import { healthRoutes } from './maintenance/health';
+import { overviewRoutes } from './overview/routes';
+import { questionRoutes } from './questions/routes';
+import { searchRoutes } from './search/routes';
+import { topicRoutes } from './topics/routes';
+import { viewRoutes } from './views/routes';
 import { workspaceRoutes } from './workspaces/routes';
 
 /** A tab that was opened before an update would store records in a form that is outdated. */
@@ -95,6 +106,17 @@ export function createApp() {
   api.use(requireSession, requireCurrentApp);
   api.route('/', workspaceRoutes);
   api.route('/', fileRoutes);
+  api.route('/', overviewRoutes);
+  api.route('/', viewRoutes);
+  api.route('/', searchRoutes);
+  api.route('/', topicRoutes);
+  api.route('/', conceptRoutes);
+  api.route('/', connectionRoutes);
+  api.route('/', graphRoutes);
+  api.route('/', boardRoutes);
+  api.route('/', questionRoutes);
+  api.route('/', documentRoutes);
+  api.route('/', drawingRoutes);
 
   const app = createRouter();
   app.route(API_PATH, api);

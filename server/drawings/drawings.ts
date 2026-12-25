@@ -1,0 +1,81 @@
+import type { Id } from '@/domain';
+import type { Page, PageRequest } from '../shared/pages';
+import { notFound } from '../shared/references';
+import { CURRENT_WORKSPACE, VERSION } from '../shared/selection';
+import type { DrawingAnswer } from './schema';
+
+/** Few documents show a drawing, so finding these first is much faster than searching all for each drawing. */
+const SHOWN = `
+  showing AS MATERIALIZED (
+    SELECT id, blocks FROM documents
+    WHERE workspace_id = ${CURRENT_WORKSPACE} AND instr(blocks, '"drawingId"') > 0
+  ),
+  owners AS MATERIALIZED (
+    SELECT 'concept' AS type, id, title, document_id FROM concepts
+    WHERE workspace_id = ${CURRENT_WORKSPACE} AND document_id IN (SELECT id FROM showing)
+    UNION ALL
+    SELECT 'question', id, title, answer_document_id FROM questions
+    WHERE workspace_id = ${CURRENT_WORKSPACE} AND answer_document_id IN (SELECT id FROM showing)
+  )`;
+
+/** Without the content, which can be large and which only the drawing program understands. */
+const DRAWING = `json_object(
+  'id', t.id,
+  'version', ${VERSION},
+  'text', t.plain_text,
+  'shownIn', (
+    SELECT json_object('type', o.type, 'id', o.id, 'title', o.title)
+    FROM showing s JOIN owners o ON o.document_id = s.id
+    WHERE instr(s.blocks, '"' || t.id || '"') > 0 LIMIT 1
+  ),
+  'picture', iif(t.preview IS NULL, NULL, json_object(
+    'fileId', t.preview ->> 'attachmentId',
+    'width', t.preview -> 'width',
+    'height', t.preview -> 'height'
+  )),
+  'otherVersions', json_array_length(t.conflicts),
+  'createdAt', t.created_at,
+  'updatedAt', t.updated_at
+)`;
+
+const toDrawing = ({ drawing }: { drawing: string }) => JSON.parse(drawing) as DrawingAnswer;
+
+export async function listDrawings(
+  db: D1Database,
+  { limit, offset }: PageRequest,
+): Promise<Page<DrawingAnswer>> {
+  const { results } = await db
+    .prepare(
+      `WITH ${SHOWN}
+       SELECT ${DRAWING} AS drawing, count(*) OVER () AS total FROM drawings t
+       WHERE t.workspace_id = ${CURRENT_WORKSPACE}
+       ORDER BY t.updated_at DESC, t.id LIMIT ? OFFSET ?`,
+    )
+    .bind(limit, offset)
+    .all<{ drawing: string; total: number }>();
+  const total = results[0]?.total ?? 0;
+  const end = offset + results.length;
+  return { items: results.map(toDrawing), total, next: end < total ? end : null };
+}
+
+export async function getDrawing(db: D1Database, id: Id): Promise<DrawingAnswer> {
+  const row = await db
+    .prepare(
+      `WITH ${SHOWN} SELECT ${DRAWING} AS drawing FROM drawings t
+       WHERE t.workspace_id = ${CURRENT_WORKSPACE} AND t.id = ?`,
+    )
+    .bind(id)
+    .first<{ drawing: string }>();
+  if (!row) throw notFound('drawings', id);
+  return toDrawing(row);
+}
+
+/** As JSON, exactly as it was stored. */
+export async function getDrawingContent(db: D1Database, id: Id): Promise<string> {
+  const row = await db
+    .prepare(`SELECT content FROM drawings WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ?`)
+    .bind(id)
+    .first<{ content: string }>();
+  if (!row) throw notFound('drawings', id);
+  return row.content;
+}

@@ -1,0 +1,64 @@
+import type { TableName, WireRecords } from '@/contract';
+import type { Id } from '@/domain';
+import { ApiError } from '../http/errors';
+import type { WorkingCopy } from './working-copy';
+
+/** What programs call the records, in singular. */
+export const NAMES = {
+  topics: 'topic',
+  concepts: 'concept',
+  relationshipTypes: 'connection kind',
+  relationships: 'connection',
+  boards: 'board',
+  boardNodes: 'node',
+  questions: 'question',
+  questionReviews: 'review',
+  savedViews: 'view',
+  documents: 'document',
+  drawings: 'drawing',
+  attachments: 'file',
+} as const satisfies Record<TableName, string>;
+
+/** Where to find the ids of what does not exist under the given one. */
+const LISTS: Record<TableName, string> = {
+  topics: 'GET /topics lists all',
+  concepts: 'GET /search finds concepts by their words',
+  relationshipTypes: 'GET /connection-kinds lists all',
+  relationships: 'GET /concepts/{id} lists the connections of a concept',
+  boards: 'GET /boards lists all',
+  boardNodes: 'GET /boards/{id} lists the nodes of a board',
+  questions: 'GET /search finds questions by their words',
+  questionReviews: 'GET /questions/{id} lists the reviews of a question',
+  savedViews: 'GET /views lists all',
+  documents: 'A document has the id of its concept or question, or the one that these name',
+  drawings: 'GET /drawings lists all',
+  attachments: 'GET /files lists all',
+};
+
+export const notFound = (table: TableName, id: Id): ApiError =>
+  new ApiError('not_found', `There is no ${NAMES[table]} "${id}". ${LISTS[table]}`);
+
+export function requireRecord<K extends TableName>(
+  copy: WorkingCopy,
+  table: K,
+  id: Id,
+): WireRecords[K] {
+  const record = copy.get(table, id);
+  if (!record) throw notFound(table, id);
+  return record;
+}
+
+/** Everything that a request refers to has to exist. `field` tells the caller which of the ids is wrong. */
+export function requireReferences(
+  copy: WorkingCopy,
+  table: TableName,
+  field: string,
+  ids: readonly Id[] | undefined,
+): void {
+  const missing = ids?.find((id) => !copy.get(table, id));
+  if (missing === undefined) return;
+  throw new ApiError(
+    'inconsistent',
+    `${field}: there is no ${NAMES[table]} "${missing}". ${LISTS[table]}`,
+  );
+}

@@ -84,3 +84,15 @@ export async function sendFile(
     headers: { ...headers, 'Content-Length': String(content.size) },
   });
 }
+
+/** For programs, which know nothing about workspaces. */
+export async function sendCurrentFile(
+  storage: { DB: D1Database; FILES: R2Bucket },
+  id: string,
+  request: Request,
+): Promise<Response> {
+  const workspace = await storage.DB.prepare(
+    "SELECT id FROM workspaces WHERE status = 'current'",
+  ).first<{ id: string }>();
+  return sendFile(storage, workspace?.id ?? '', id, request);
+}

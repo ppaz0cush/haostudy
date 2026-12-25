@@ -1,0 +1,107 @@
+import { TABLE_NAMES, type RecordChange, type TableName, type WireRecords } from '@/contract';
+import type { Id, Tx } from '@/domain';
+import { versionAt, type Found } from './selection';
+
+type AnyRecord = WireRecords[TableName];
+
+/**
+ * The records that a change needs, taken out of the database. The operations of the domain work with it as they do in
+ * the app. They would silently do the wrong thing if something was missing, so asking for a table that was not
+ * loaded fails.
+ */
+export class WorkingCopy implements Tx {
+  readonly #workspace: { id: string; revision: number };
+  readonly #loaded = new Map<TableName, Map<Id, Found>>();
+  readonly #records = new Map<TableName, Map<Id, AnyRecord>>();
+
+  constructor(
+    workspace: { id: string; revision: number },
+    found: readonly (readonly [table: TableName, records: readonly Found[]])[],
+  ) {
+    this.#workspace = workspace;
+    for (const table of TABLE_NAMES) this.#records.set(table, new Map());
+    for (const [table, records] of found) {
+      const loaded = this.#loaded.get(table) ?? new Map<Id, Found>();
+      this.#loaded.set(table, loaded);
+      for (const record of records) {
+        loaded.set(record.id, record);
+        this.#recordsOf(table).set(record.id, record.value);
+      }
+    }
+  }
+
+  get<K extends TableName>(table: K, id: Id): WireRecords[K] | undefined {
+    const record = this.#recordsOf(table).get(id);
+    if (!record) this.#requireLoaded(table);
+    return record;
+  }
+
+  list<K extends TableName>(table: K): WireRecords[K][] {
+    this.#requireLoaded(table);
+    return [...this.#recordsOf(table).values()];
+  }
+
+  put<K extends TableName>(table: K, record: WireRecords[K]): void {
+    this.#recordsOf(table).set(record.id, record);
+  }
+
+  update<K extends TableName>(table: K, id: Id, patch: Partial<WireRecords[K]>): void {
+    const record = this.get(table, id);
+    if (record) this.put(table, { ...record, ...patch });
+  }
+
+  remove(table: TableName, id: Id): void {
+    this.#recordsOf(table).delete(id);
+  }
+
+  /** What is different now. Records that were written without changing are not part of it. */
+  changes(): RecordChange[] {
+    return TABLE_NAMES.flatMap((table) => {
+      const before = this.#loaded.get(table) ?? new Map<Id, Found>();
+      const now = this.#recordsOf(table);
+      return [
+        ...[...before.keys()]
+          .filter((id) => !now.has(id))
+          .map((id): RecordChange => ({ table, id, value: null })),
+        ...[...now]
+          .filter(([id, value]) => !isSame(before.get(id)?.value, value))
+          .map(([id, value]): RecordChange => ({ table, id, value })),
+      ];
+    });
+  }
+
+  /** The record as it is once everything is saved. */
+  found<K extends TableName>(table: K, id: Id): Found<K> {
+    const value = this.get(table, id);
+    if (!value) throw new Error(`There is no "${id}" in "${table}"`);
+    const before = this.#loaded.get(table)?.get(id);
+    const isUnchanged = before && isSame(before.value, value);
+    const { id: workspaceId, revision } = this.#workspace;
+    return {
+      id,
+      value,
+      also: {},
+      version: isUnchanged ? before.version : versionAt(workspaceId, revision + 1),
+    };
+  }
+
+  #recordsOf<K extends TableName>(table: K): Map<Id, WireRecords[K]> {
+    return this.#records.get(table) as Map<Id, WireRecords[K]>;
+  }
+
+  #requireLoaded(table: TableName): void {
+    if (!this.#loaded.has(table)) throw new Error(`"${table}" was not loaded for this change`);
+  }
+}
+
+/** A changed record keeps the order of its fields, so comparing the text is enough. */
+const isSame = (a: unknown, b: unknown): boolean =>
+  a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/** The part of a patch that makes a difference; null when there is none, so that nothing has to be saved. */
+export function differing<T extends object, P extends Partial<T>>(record: T, patch: P): P | null {
+  const changed = Object.entries(patch).filter(
+    ([field, value]) => value !== undefined && !isSame(record[field as keyof T], value),
+  );
+  return changed.length > 0 ? (Object.fromEntries(changed) as P) : null;
+}

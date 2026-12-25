@@ -364,3 +364,15 @@ CREATE TABLE failed_sign_ins (
   at TEXT NOT NULL
 ) STRICT;
 CREATE INDEX failed_sign_ins_by_time ON failed_sign_ins (at);
+
+-- What a program was told about a change it made, for the case that the answer got lost and it asks again. Only for a day,
+-- and never needed in a backup.
+CREATE TABLE remembered_answers (
+  session_id TEXT NOT NULL,              -- who asked; no reference, because taking back a key must always work
+  key TEXT NOT NULL,                     -- chosen by the program
+  request TEXT NOT NULL,                 -- a checksum, to notice when a key is used for something else
+  answer TEXT NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (session_id, key)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX remembered_answers_by_time ON remembered_answers (at);

@@ -1,0 +1,208 @@
+import { z } from '@hono/zod-openapi';
+import { COLORS, MIN_NODE_SIZE, NODE_SHAPES } from '@/domain';
+import { connectionSchema } from '../connections/schema';
+import {
+  dates,
+  idList,
+  includeQuery,
+  named,
+  pageOf,
+  pageQuery,
+  versionField,
+} from '../http/schemas';
+import { changeOfDates, topicFilter, topicIdsField } from '../shared/fields';
+import type { Found, Selection } from '../shared/selection';
+
+const content = {
+  name: z.string().trim().min(1),
+  description: z.string(),
+  topicIds: topicIdsField,
+  hiddenConnectionIds: idList.meta({
+    description:
+      'A board draws every connection between its concepts, except these. The list is replaced as a whole',
+  }),
+};
+
+export const boardSchema = named(
+  'Board',
+  z.object({ id: z.string(), version: versionField, ...content, ...dates }).meta({
+    description:
+      'A picture that the user arranges: some concepts, and the connections between them. A concept can be on many boards, once on each',
+  }),
+  {
+    id: 'brd_reading',
+    version: '412-3f9a1c07',
+    name: 'Reading fast',
+    description: 'What to do before buying a bigger database',
+    topicIds: ['top_caching'],
+    hiddenConnectionIds: [],
+    createdAt: '2026-12-01T09:30:00.000Z',
+    updatedAt: '2026-12-20T17:05:12.000Z',
+  },
+);
+export type BoardAnswer = z.output<typeof boardSchema>;
+export const boardPageSchema = pageOf(boardSchema);
+
+export const boardQuery = z.strictObject({
+  topicIds: topicFilter,
+  sort: z.enum(['modified', 'created', 'title']).default('modified').meta({
+    description: 'modified and created: the newest first. title: by name',
+  }),
+  ...pageQuery,
+});
+export type BoardFilter = z.output<typeof boardQuery>;
+
+const appearance = {
+  x: z.number().meta({ description: 'The left edge. Larger is further to the right' }),
+  y: z.number().meta({ description: 'The upper edge. Larger is further down' }),
+  width: z.number().min(MIN_NODE_SIZE.width).meta({ description: 'Usually 104 to 230' }),
+  height: z.number().min(MIN_NODE_SIZE.height).meta({ description: 'Usually 42' }),
+  shape: z.enum(NODE_SHAPES),
+  color: z.enum(COLORS).nullable().meta({
+    description: 'Null: the color of the first topic of the concept',
+  }),
+};
+const conceptId = z.string().meta({
+  description: 'The id of the concept. It is on a board only once, so this is how a node is named',
+});
+
+export const nodeSchema = named(
+  'Node',
+  z
+    .object({ conceptId, title: z.string(), ...appearance })
+    .meta({ description: 'The place and the look of a concept on one board' }),
+  {
+    conceptId: 'cpt_cache_aside',
+    title: 'Cache-aside',
+    x: 0,
+    y: 0,
+    width: 160,
+    height: 42,
+    shape: 'rounded',
+    color: null,
+  },
+);
+export type NodeAnswer = z.output<typeof nodeSchema>;
+
+const PARTS = ['nodes', 'connections'] as const;
+export type BoardPart = (typeof PARTS)[number];
+export const boardParts = z.strictObject(includeQuery(PARTS));
+
+export const boardDetailSchema = named(
+  'BoardDetail',
+  boardSchema.extend({
+    nodes: z.array(nodeSchema).optional().meta({ description: 'The concepts on the board' }),
+    connections: z.array(connectionSchema).optional().meta({
+      description: 'What it draws between them, without the hidden ones',
+    }),
+  }),
+  {
+    ...(boardSchema.meta()?.example as BoardAnswer),
+    nodes: [nodeSchema.meta()?.example as NodeAnswer],
+    connections: [],
+  },
+);
+export type BoardDetail = z.output<typeof boardDetailSchema>;
+
+const newNodeSchema = named(
+  'NewNode',
+  z
+    .strictObject({ conceptId, ...appearance })
+    .partial()
+    .required({ conceptId: true })
+    .refine(({ x, y }) => (x === undefined) === (y === undefined), 'needs both x and y, or neither')
+    .meta({ description: 'Leave out x and y to have a free place found for it' }),
+  { conceptId: 'cpt_cache_aside' },
+);
+export type NewNode = z.output<typeof newNodeSchema>;
+
+const eachOnce = <T extends z.ZodType<readonly { conceptId: string }[]>>(nodes: T) =>
+  nodes.refine(
+    (list) => new Set(list.map((node) => node.conceptId)).size === list.length,
+    'has the same concept twice',
+  );
+
+export const newNodesSchema = named(
+  'NewNodes',
+  z.strictObject({ nodes: eachOnce(z.array(newNodeSchema).min(1)) }),
+  { nodes: [{ conceptId: 'cpt_cache_aside' }, { conceptId: 'cpt_redis', x: 240, y: 0 }] },
+);
+
+const nodeChangeSchema = named(
+  'NodeChange',
+  z
+    .strictObject({ conceptId, ...appearance })
+    .partial()
+    .required({ conceptId: true })
+    .meta({ description: 'Only what is sent changes' }),
+  { conceptId: 'cpt_redis', x: 240, y: 120 },
+);
+export type NodeChange = z.output<typeof nodeChangeSchema>;
+
+export const nodeChangesSchema = named(
+  'NodeChanges',
+  z.strictObject({ nodes: eachOnce(z.array(nodeChangeSchema).min(1)) }),
+  { nodes: [{ conceptId: 'cpt_redis', x: 240, y: 120 }] },
+);
+
+export const nodesSchema = named(
+  'BoardNodes',
+  z.object({
+    boardId: z.string(),
+    version: versionField.meta({ description: 'The version of the board' }),
+    nodes: z.array(nodeSchema),
+  }),
+  {
+    boardId: 'brd_reading',
+    version: '413-3f9a1c07',
+    nodes: [nodeSchema.meta()?.example as NodeAnswer],
+  },
+);
+export type NodesAnswer = z.output<typeof nodesSchema>;
+
+export const newBoardSchema = named(
+  'NewBoard',
+  z.strictObject({
+    name: content.name,
+    description: content.description.optional(),
+    topicIds: content.topicIds.optional(),
+    nodes: eachOnce(z.array(newNodeSchema)).optional(),
+  }),
+  {
+    name: 'Reading fast',
+    topicIds: ['top_caching'],
+    nodes: [{ conceptId: 'cpt_cache_aside' }, { conceptId: 'cpt_redis' }],
+  },
+);
+export type NewBoard = z.output<typeof newBoardSchema>;
+
+export const boardChangeSchema = named(
+  'BoardChange',
+  z
+    .strictObject({ ...content, ...changeOfDates })
+    .partial()
+    .meta({ description: 'Only what is sent changes. Concepts are placed at /boards/{id}/nodes' }),
+  { name: 'Reading fast' },
+);
+export type BoardChange = z.output<typeof boardChangeSchema>;
+
+export const toBoard = ({ version, value }: Found<'boards'>): BoardAnswer => ({
+  id: value.id,
+  version,
+  name: value.name,
+  description: value.description,
+  topicIds: [...value.topicIds],
+  hiddenConnectionIds: [...value.hiddenRelationshipIds],
+  createdAt: value.createdAt,
+  updatedAt: value.updatedAt,
+});
+
+/** Only the title, so that reading a board does not load all of its concepts. */
+export const NODE_TITLE: Selection['also'] = {
+  title: '(SELECT title FROM concepts WHERE workspace_id = t.workspace_id AND id = t.concept_id)',
+};
+
+export const toNode = (
+  { conceptId: id, x, y, width, height, shape, color }: Found<'boardNodes'>['value'],
+  title = '',
+): NodeAnswer => ({ conceptId: id, title, x, y, width, height, shape, color });

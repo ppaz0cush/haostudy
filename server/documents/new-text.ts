@@ -1,0 +1,20 @@
+import type { Id } from '@/domain';
+import type { Selection } from '../shared/selection';
+import type { WorkingCopy } from '../shared/working-copy';
+import type { NewText } from './schema';
+import { loadShown, referencesIn, toBlocks, writeText } from './text';
+
+interface FirstText {
+  load: readonly Selection[];
+  write: (copy: WorkingCopy, table: 'concepts' | 'questions', id: Id) => void;
+}
+
+/** The text that a concept or question gets while it is created. */
+export function firstText(content: NewText | undefined): FirstText {
+  if (!content) return { load: [], write: () => {} };
+  const blocks = toBlocks(content);
+  return {
+    load: loadShown(referencesIn(blocks)),
+    write: (copy, table, id) => writeText(copy, { owner: { table, id }, blocks }),
+  };
+}

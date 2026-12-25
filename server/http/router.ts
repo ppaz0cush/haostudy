@@ -15,9 +15,11 @@ export const createRouter = (): OpenAPIHono<AppEnv> =>
   new OpenAPIHono<AppEnv>({
     defaultHook: (result) => {
       if (result.success) return;
-      const issue = result.error.issues[0];
-      const place = [result.target, ...(issue?.path ?? [])].join('.');
-      throw new ApiError('bad_request', `${place}: ${issue?.message ?? 'not valid'}`);
+      // Several at once save a program from finding them one request after the other.
+      const problems = result.error.issues
+        .slice(0, 5)
+        .map(({ path, message }) => `${[result.target, ...path].join('.')}: ${message}`);
+      throw new ApiError('bad_request', problems.join('; '));
     },
   });
 

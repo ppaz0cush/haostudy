@@ -1,0 +1,92 @@
+import {
+  addConceptToBoard,
+  removeNodesFromBoard,
+  updateBoardNodes,
+  type BoardNode,
+  type Id,
+  type NodePatch,
+} from '@/domain';
+import { ApiError } from '../http/errors';
+import { describeDeletion, type Deletion } from '../shared/deletion';
+import { editRecord, type Editor } from '../shared/edit';
+import { requireReferences } from '../shared/references';
+import { withIds } from '../shared/selection';
+import { differing, type WorkingCopy } from '../shared/working-copy';
+import { nodesOf } from './boards';
+import { placeNodes } from './placement';
+import { toNode, type NewNode, type NodeChange, type NodesAnswer } from './schema';
+
+const answerWith = (copy: WorkingCopy, boardId: Id, conceptIds: readonly Id[]): NodesAnswer => ({
+  boardId,
+  version: copy.found('boards', boardId).version,
+  nodes: copy
+    .list('boardNodes')
+    .filter(({ conceptId }) => conceptIds.includes(conceptId))
+    .map((node) => toNode(node, copy.get('concepts', node.conceptId)?.title)),
+});
+
+/** A concept that is there already keeps its place, so that nothing moves that the user has arranged. */
+export const addNodes = (
+  editor: Editor,
+  boardId: Id,
+  nodes: readonly NewNode[],
+): Promise<NodesAnswer> => {
+  const conceptIds = nodes.map(({ conceptId }) => conceptId);
+  return editRecord(editor, {
+    table: 'boards',
+    id: boardId,
+    load: [nodesOf(boardId), withIds('concepts', conceptIds)],
+    change: (copy) => {
+      requireReferences(copy, 'concepts', 'body.nodes', conceptIds);
+      const existing = copy.list('boardNodes');
+      const taken = new Set(existing.map(({ conceptId }) => conceptId));
+      const missing = nodes.filter(({ conceptId }) => !taken.has(conceptId));
+      for (const [conceptId, placement] of placeNodes(copy, existing, missing)) {
+        addConceptToBoard(copy, boardId, conceptId, placement);
+      }
+      return answerWith(copy, boardId, conceptIds);
+    },
+  });
+};
+
+const nodeOf = (copy: WorkingCopy, boardId: Id, conceptId: Id): BoardNode => {
+  const node = copy.list('boardNodes').find((candidate) => candidate.conceptId === conceptId);
+  if (node) return node;
+  throw new ApiError(
+    'not_found',
+    `The concept "${conceptId}" is not on this board. GET /boards/${boardId} lists what is there; nodes are named by the id of their concept`,
+  );
+};
+
+export const changeNodes = (
+  editor: Editor,
+  boardId: Id,
+  changes: readonly NodeChange[],
+): Promise<NodesAnswer> => {
+  const conceptIds = changes.map(({ conceptId }) => conceptId);
+  return editRecord(editor, {
+    table: 'boards',
+    id: boardId,
+    load: [nodesOf(boardId), withIds('concepts', conceptIds)],
+    change: (copy) => {
+      const patches = changes.flatMap(({ conceptId, ...appearance }): NodePatch[] => {
+        const node = nodeOf(copy, boardId, conceptId);
+        const patch = differing(node, appearance);
+        return patch ? [{ ...patch, id: node.id }] : [];
+      });
+      updateBoardNodes(copy, boardId, patches);
+      return answerWith(copy, boardId, conceptIds);
+    },
+  });
+};
+
+export const removeNode = (editor: Editor, boardId: Id, conceptId: Id): Promise<Deletion> =>
+  editRecord(editor, {
+    table: 'boards',
+    id: boardId,
+    load: [nodesOf(boardId)],
+    change: (copy) => {
+      removeNodesFromBoard(copy, boardId, [nodeOf(copy, boardId, conceptId).id]);
+      return describeDeletion(copy);
+    },
+  });

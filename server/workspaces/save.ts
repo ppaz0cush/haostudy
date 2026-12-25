@@ -27,6 +27,8 @@ export async function saveChanges(
   workspaceId: string,
   { since, batch, changes, lost, late }: SaveRequest,
   actor: string,
+  /** What has to be stored together with the changes or not at all. */
+  alongside: readonly D1PreparedStatement[] = [],
 ): Promise<Position> {
   const workspace = await findWorkspace(db, workspaceId);
   if (!workspace || !(workspace.status === 'current' || (late && workspace.status === 'kept'))) {
@@ -56,11 +58,13 @@ export async function saveChanges(
       ...logLost(target, lost, batch, at),
       ...writeRecords(target, changes),
       ...tidyUp(db, workspace),
+      ...alongside,
     ]);
   } catch (error) {
     if (!isRefusedByGuard(error)) throw error;
     // Somebody was faster between looking and writing.
-    return saveChanges(db, workspaceId, { since, batch, changes, lost, late }, actor);
+    const request = { since, batch, changes, lost, late };
+    return saveChanges(db, workspaceId, request, actor, alongside);
   }
   return { ...positionOf(workspace), revision: target.revision, head: batch };
 }
