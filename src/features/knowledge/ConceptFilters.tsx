@@ -4,9 +4,9 @@ import type { ConceptFilter } from '@/domain';
 import type { TableView } from '@/features/table-views';
 import { TopicFilter } from '@/features/topics';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
-import { FilterButton, openChoiceFilter } from '@/shared/ui/FilterButton';
+import { ChoiceFilter, FilterButton } from '@/shared/ui/FilterButton';
 import { SearchInput } from '@/shared/ui/Input';
-import { choiceLabels, PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
+import { PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
 
 interface ConceptFiltersProps {
   view: Pick<TableView<ConceptFilter>, 'filter' | 'setFilter' | 'liveFilter'>;
@@ -35,27 +35,19 @@ export function ConceptFilters({ view, embedded }: ConceptFiltersProps) {
           onChange={(topicIds) => setFilter({ topicIds })}
         />
       )}
-      <FilterButton
+      <ChoiceFilter
         icon={CircleDashed}
         label="Status"
-        summary={choiceLabels(STATUS_CHOICES, filter.statuses)}
-        onOpen={(anchor) =>
-          openChoiceFilter(anchor, STATUS_CHOICES, liveFilter('statuses'), (statuses) =>
-            setFilter({ statuses }),
-          )
-        }
-        onClear={() => setFilter({ statuses: [] })}
+        options={STATUS_CHOICES}
+        value={liveFilter('statuses')}
+        onChange={(statuses) => setFilter({ statuses })}
       />
-      <FilterButton
+      <ChoiceFilter
         icon={Flag}
         label="Priority"
-        summary={choiceLabels(PRIORITY_CHOICES, filter.priorities)}
-        onOpen={(anchor) =>
-          openChoiceFilter(anchor, PRIORITY_CHOICES, liveFilter('priorities'), (priorities) =>
-            setFilter({ priorities }),
-          )
-        }
-        onClear={() => setFilter({ priorities: [] })}
+        options={PRIORITY_CHOICES}
+        value={liveFilter('priorities')}
+        onChange={(priorities) => setFilter({ priorities })}
       />
       <FilterButton
         icon={FileText}

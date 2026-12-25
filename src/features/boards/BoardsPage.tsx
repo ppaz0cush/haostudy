@@ -1,20 +1,11 @@
-import {
-  CalendarClock,
-  CopyPlus,
-  ExternalLink,
-  Pencil,
-  Plus,
-  Tags,
-  Trash2,
-  Workflow,
-} from 'lucide-react';
+import { CalendarClock, CopyPlus, Pencil, Plus, Tags, Trash2, Workflow } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { selectNodesByBoard, useEntities } from '@/data';
 import { containsWords, queryWords, type Board, type Id } from '@/domain';
 import { dateColumns, openDatesEditor } from '@/features/knowledge';
 import { openTopicPicker, TopicTags } from '@/features/topics';
-import { routes } from '@/navigation';
+import { openInNewTab, routes } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { live } from '@/shared/lib/live';
 import { createPersistedStore } from '@/shared/lib/persisted-store';
@@ -166,11 +157,7 @@ export function BoardsPage() {
         onSelectionChange={setSelection}
         getMenu={(board, anchor) => [
           { label: 'Open', icon: Workflow, onSelect: () => visit(board) },
-          {
-            label: 'Open in new tab',
-            icon: ExternalLink,
-            onSelect: () => window.open(routes.board(board.id), '_blank'),
-          },
+          openInNewTab(routes.board(board.id)),
           {
             label: 'Rename',
             icon: Pencil,
