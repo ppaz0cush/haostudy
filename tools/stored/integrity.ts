@@ -123,11 +123,15 @@ function checkVersions({ db }: Source): Finding {
       `SELECT table_name || ' ' || record_id || ', version ' || revision AS name, record, size
        FROM content_versions`,
     )
-    .all() as { name: string; record: Uint8Array; size: number }[];
-  const isReadable = (record: Uint8Array, size: number) => {
+    .all() as { name: string; record: Uint8Array | string; size: number }[];
+  const isReadable = (record: Uint8Array | string, size: number) => {
     try {
-      const text = gunzipSync(record).toString();
-      return text.length === size && JSON.parse(text) !== null;
+      // Long ones are copied by the database, which counts an emoji as one character. JavaScript counts two.
+      const [text, length] =
+        typeof record === 'string'
+          ? [record, Array.from(record).length]
+          : ((unpacked) => [unpacked, unpacked.length] as const)(gunzipSync(record).toString());
+      return length === size && JSON.parse(text) !== null;
     } catch {
       return false;
     }
@@ -196,7 +200,8 @@ const refusedByServer = (records: WireTables): string[] =>
       value,
     }));
     try {
-      requireValid(changes);
+      // Every record is measured, not only those of large requests.
+      requireValid(changes, Infinity);
       return [];
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;

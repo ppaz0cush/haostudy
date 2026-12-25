@@ -15,6 +15,16 @@ const problemsOf = async (folder: DataFolder) =>
 
 const CURRENT = "workspace_id = (SELECT id FROM workspaces WHERE status = 'current')";
 
+const kindsOfVersions = (folder: DataFolder) =>
+  withSource(folder.path, ({ db }) =>
+    Promise.resolve(
+      db
+        .prepare('SELECT DISTINCT typeof(record) AS type FROM content_versions ORDER BY type')
+        .all()
+        .map(({ type }) => type),
+    ),
+  );
+
 describe('integrity', () => {
   it('finds no problem in content that is only unusual, and says what is unusual', async () => {
     const findings = await check(await filledData());
@@ -28,6 +38,7 @@ describe('integrity', () => {
       'unused-files',
     ]);
     expect(notes['unused-drawings']).toEqual(['drw_alone']);
+    expect(await kindsOfVersions(await filledData())).toEqual(['blob', 'text']);
     expect(notes['documents-without-owner']).toEqual(['doc_nobody: Belongs to nothing']);
   });
 
@@ -85,7 +96,7 @@ describe('comparing', () => {
   it('finds the same in a copy', async () => {
     const result = await compareAfter('PRAGMA user_version = 0');
     expect(result).toMatchObject({ isSame: true, newTables: [], newColumns: [] });
-    expect(result.files.checked).toBe(4);
+    expect(result.files.checked).toBe(5);
   });
 
   it('allows a new table and a new column', async () => {

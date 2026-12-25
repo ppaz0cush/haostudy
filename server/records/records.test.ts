@@ -1,9 +1,16 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PARENTS_FIRST, type TableName, type WireRecords } from '@/contract';
+import {
+  isContentTable,
+  PARENTS_FIRST,
+  type TableName,
+  type WireRecord,
+  type WireRecords,
+} from '@/contract';
 import { resetDatabase } from '../testing/database';
 import { DEFINITIONS } from './definitions';
 import { SQL } from './statements';
+import { MAX_PARAMETER_BYTES, pack, putLists, putRecords, toJsonLists } from './write';
 
 const db = env.DB;
 const T1 = '2026-01-02T03:04:05.678Z';
@@ -163,13 +170,14 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
 };
 
 const put = (table: TableName, records: readonly object[], revision = 1) => {
-  const list = JSON.stringify(records);
-  const author = DEFINITIONS[table].hasAuthor ? ['test'] : [];
+  const target = { db, workspaceId: 'w', revision, actor: 'test' };
+  const packed = pack(table, records as WireRecord[]);
+  const trimLists = packed.lists.flatMap((list) =>
+    SQL[table].trimLists.map((sql) => db.prepare(sql).bind('w', list)),
+  );
   return {
-    records: db.prepare(SQL[table].put).bind('w', list, revision, ...author),
-    lists: [...SQL[table].trimLists, ...SQL[table].putLists].map((sql) =>
-      db.prepare(sql).bind('w', list),
-    ),
+    records: putRecords(target, table, packed),
+    lists: [...trimLists, ...putLists(target, table, packed)],
   };
 };
 
@@ -196,7 +204,7 @@ beforeEach(async () => {
   const all = PARENTS_FIRST.map((name) =>
     put(name, [RECORDS[name], ...(name in others ? others[name as keyof typeof others] : [])]),
   );
-  await db.batch([...all.map(({ records }) => records), ...all.flatMap(({ lists }) => lists)]);
+  await db.batch([...all.flatMap(({ records }) => records), ...all.flatMap(({ lists }) => lists)]);
 });
 
 describe('records and tables', () => {
@@ -208,7 +216,8 @@ describe('records and tables', () => {
   });
 
   it.each(PARENTS_FIRST)('every column of %s is described, and no other', async (name) => {
-    const { table, fields, hasAuthor } = DEFINITIONS[name];
+    const { table, fields } = DEFINITIONS[name];
+    const author = isContentTable(name) ? ['written_by'] : [];
     const columnsOf = async (tableName: string) => {
       const { results } = await db
         .prepare('SELECT name FROM pragma_table_info(?1) ORDER BY name')
@@ -220,7 +229,7 @@ describe('records and tables', () => {
       'column' in field ? [field.column] : [],
     );
     expect(await columnsOf(table)).toEqual(
-      [...described, ...(hasAuthor ? ['written_by'] : []), 'workspace_id', 'revision'].toSorted(),
+      [...described, ...author, 'workspace_id', 'revision'].toSorted(),
     );
     for (const field of Object.values(fields)) {
       if (!('table' in field)) continue;
@@ -238,7 +247,7 @@ describe('records and tables', () => {
       references: [{ id: 'ref_a', title: 'Renamed', url: '' }],
     };
     const { records, lists } = put('concepts', [concept], 2);
-    await db.batch([records, ...lists]);
+    await db.batch([...records, ...lists]);
     expect(await read('concepts', 'cpt_1')).toEqual(concept);
     expect((await read('concepts', 'cpt_2'))?.references).toHaveLength(2);
   });
@@ -253,7 +262,7 @@ describe('records and tables', () => {
     const { records } = put('relationships', [
       { ...RECORDS.relationships, id: 'rel_2', targetId: 'cpt_missing' },
     ]);
-    await expect(records.run()).rejects.toThrow('FOREIGN KEY constraint failed');
+    await expect(db.batch(records)).rejects.toThrow('FOREIGN KEY constraint failed');
     await expect(db.prepare(SQL.concepts.remove).bind('w', '["cpt_1"]').run()).rejects.toThrow(
       'FOREIGN KEY constraint failed',
     );
@@ -261,7 +270,21 @@ describe('records and tables', () => {
 
   it('content that is no JSON is refused by the database itself', async () => {
     const { records } = put('documents', [{ ...RECORDS.documents, blocks: '[{"id":' }]);
-    await expect(records.run()).rejects.toThrow('CHECK constraint failed');
+    await expect(db.batch(records)).rejects.toThrow('CHECK constraint failed');
+  });
+
+  it('many records become several parameters, of which none is too large in any language', async () => {
+    const concepts = Array.from({ length: 700 }, (_, index) => ({
+      ...RECORDS.concepts,
+      id: `cpt_${index}`,
+      description: '\u6f22'.repeat(1000),
+    }));
+    const lists = toJsonLists(concepts);
+    const sizes = lists.map((list) => new TextEncoder().encode(list).length);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(MAX_PARAMETER_BYTES);
+    expect(lists.flatMap((list) => JSON.parse(list) as object[])).toEqual(concepts);
+    await db.batch(put('concepts', concepts).records);
+    expect((await read('concepts', 'cpt_699'))?.description).toHaveLength(1000);
   });
 
   it('nothing is deleted silently together with something else', async () => {

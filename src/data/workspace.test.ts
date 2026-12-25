@@ -221,6 +221,25 @@ describe('importing', () => {
     expect(documents[0]?.blocks).toEqual(snapshot.documents[0]?.blocks);
   });
 
+  it('accepts values that the editor of the browser stored and JSON writes in another way', async () => {
+    const app = await openApp();
+    const table = {
+      ...document('doc_1', ''),
+      blocks: [
+        {
+          id: 'b1',
+          type: 'table',
+          props: { textColor: undefined },
+          content: { type: 'tableContent' as const, columnWidths: [undefined, 120], rows: [] },
+          children: [],
+        },
+      ],
+    };
+    await app.gateway.replaceAll({ ...app.emptySnapshot(), documents: [table] });
+    const { documents } = await app.gateway.exportAll();
+    expect(documents[0]?.blocks[0]?.content).toMatchObject({ columnWidths: [null, 120] });
+  });
+
   it('changes nothing when something is not stored as it was', async () => {
     const app = await openApp();
     app.addConcept('Years of knowledge');

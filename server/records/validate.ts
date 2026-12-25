@@ -6,7 +6,7 @@ import {
   type TableName,
 } from '@/contract';
 import { ApiError } from '../http/errors';
-import { byteLength, MAX_PARAMETER_BYTES } from './write';
+import { maxByteLength, MAX_PARAMETER_BYTES } from './write';
 
 const id = z.string().min(1);
 const date = z.iso.datetime();
@@ -58,16 +58,24 @@ function findProblem({ table, id: recordId, value }: RecordChange): string | nul
     const issue = result.error.issues[0];
     return `${issue?.path.join('.') || 'record'}: ${issue?.message ?? 'not valid'}`;
   }
-  if (value.id !== recordId) return 'id: not the id of the change';
-  return byteLength(JSON.stringify(value)) + 2 > MAX_PARAMETER_BYTES
-    ? 'It is larger than 1.9 MB, which is the most that the database can store'
-    : null;
+  return value.id === recordId ? null : 'id: not the id of the change';
 }
 
-/** Fails with a list of the records that are not valid. The client can then store the others. */
-export function requireValid(changes: readonly RecordChange[]): void {
+/** The database makes JSON of a whole record when it is read, which has to fit as well. */
+const isTooLarge = ({ value }: RecordChange): boolean =>
+  value !== null && maxByteLength(JSON.stringify(value)) > MAX_PARAMETER_BYTES;
+
+/**
+ * Fails with a list of the records that are not valid. The client can then store the others. Measuring records takes
+ * time, and is only necessary when the whole request, with its `size` in bytes, is larger than a record may be.
+ */
+export function requireValid(changes: readonly RecordChange[], size: number): void {
   const refused: RefusedRecord[] = changes.flatMap((change) => {
-    const reason = findProblem(change);
+    const reason =
+      findProblem(change) ??
+      (size > MAX_PARAMETER_BYTES && isTooLarge(change)
+        ? 'It is larger than 1.9 MB, which is the most that the database can store'
+        : null);
     return reason ? [{ table: change.table, id: change.id, reason }] : [];
   });
   if (refused.length === 0) return;

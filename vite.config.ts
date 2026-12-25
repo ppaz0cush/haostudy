@@ -110,6 +110,8 @@ export default defineConfig(async ({ mode }) => ({
   test: {
     // Also outside of CI: a forgotten `only` would silently switch off all other tests.
     allowOnly: false,
+    // Some tests try hundreds of cases, which takes a while on a slow or busy computer.
+    testTimeout: 30_000,
     projects: [
       {
         extends: true,

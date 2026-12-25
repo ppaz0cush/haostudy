@@ -83,26 +83,63 @@ async function fill(): Promise<DataFolder> {
   const folder = dataFolderAt(mkdtempSync(join(tmpdir(), 'haostudy-tools-')));
   await applyMigrations(folder.state);
   const earlier = awkwardContent();
-  await importInto(folder, { ...earlier, documents: earlier.documents.toReversed() });
+  const old = new Blob(['Only earlier data has this file'], { type: 'text/plain' });
+  await importInto(folder, {
+    ...earlier,
+    documents: earlier.documents.toReversed(),
+    attachments: [
+      ...earlier.attachments,
+      {
+        ...earlier.attachments[0]!,
+        id: 'att_old',
+        name: 'old.txt',
+        mimeType: old.type,
+        size: old.size,
+        blob: old,
+      },
+    ],
+  });
   await importInto(folder, awkwardContent());
   await withRuntime(folder, (runtime) => withServer(runtime, addHistory));
   return folder;
 }
 
-/** An earlier version of a document that shows a file which nothing else uses any more, and a setting. */
+/** Earlier versions of documents. One is so long that the server does not compress it. */
 async function addHistory(connection: Connection): Promise<void> {
   const gateway = createServerGateway(connection);
   const { id: workspaceId, position } = (await gateway.loadWorkspace())!;
-  const [document] = await gateway.getAll('documents');
-  await gateway.save({
-    id: 'batch-0001',
-    workspaceId,
-    since: position,
-    changes: [
-      { table: 'documents', id: document!.id, value: { ...document!, blocks: [], plainText: '' } },
+  const documents = await gateway.getAll('documents');
+  const emptied = {
+    ...documents.find(({ id }) => id === 'doc_answer')!,
+    blocks: [],
+    plainText: '',
+  };
+  const short = documents.find(({ id }) => id === 'doc_nobody')!;
+  const text = 'Long 🙂 '.repeat(30_000);
+  const long = {
+    ...short,
+    blocks: [
+      {
+        id: 'b',
+        type: 'paragraph',
+        props: {},
+        children: [],
+        content: [{ type: 'text' as const, text, styles: {} }],
+      },
     ],
-    lost: [],
-  });
+  };
+  let since = position;
+  for (const [index, document] of [emptied, long, short].entries()) {
+    const result = await gateway.save({
+      id: `batch-000${index}`,
+      workspaceId,
+      since,
+      changes: [{ table: 'documents', id: document.id, value: document }],
+      lost: [],
+    });
+    if (result.type !== 'saved') throw new Error('Somebody else has saved');
+    since = result.position;
+  }
 }
 
 afterAll(async () => {
