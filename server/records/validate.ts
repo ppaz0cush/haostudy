@@ -58,8 +58,15 @@ function findProblem({ table, id: recordId, value }: RecordChange): string | nul
     const issue = result.error.issues[0];
     return `${issue?.path.join('.') || 'record'}: ${issue?.message ?? 'not valid'}`;
   }
-  return value.id === recordId ? null : 'id: not the id of the change';
+  if (value.id !== recordId) return 'id: not the id of the change';
+  return hasEnd(value) ? 'A text contains the character U+0000' : null;
 }
+
+/** Tools for databases take this character for the end of a text, so a backup would lack the rest. */
+const hasEnd = (value: unknown): boolean =>
+  typeof value === 'string'
+    ? value.includes('\0')
+    : typeof value === 'object' && value !== null && Object.values(value).some(hasEnd);
 
 /** The database makes JSON of a whole record when it is read, which has to fit as well. */
 const isTooLarge = ({ value }: RecordChange): boolean =>

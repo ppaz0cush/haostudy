@@ -224,10 +224,11 @@ describe('importing', () => {
     expect(collections.concepts).toEqual(snapshot.collections.concepts);
   });
 
-  it('replaces half an emoji, which no database can store, and nothing else', async () => {
+  it('repairs what no database can store, half an emoji and characters that end a text, and nothing else', async () => {
     const app = await openApp();
     const cut = 'Cut in the middle of 😀'.slice(0, -1);
-    const redis = { ...app.addConcept('Redis'), title: cut, documentId: 'doc_1' };
+    const pasted = { description: 'From a\0 terminal\0' };
+    const redis = { ...app.addConcept('Redis'), ...pasted, title: cut, documentId: 'doc_1' };
     const snapshot = {
       ...app.emptySnapshot({ concepts: [redis] }),
       documents: [document('doc_1', cut)],
@@ -235,6 +236,7 @@ describe('importing', () => {
     await app.gateway.replaceAll(snapshot);
     const { documents, collections } = await app.gateway.exportAll();
     expect(collections.concepts[0]?.title).toBe('Cut in the middle of \uFFFD');
+    expect(collections.concepts[0]?.description).toBe('From a terminal');
     expect(documents[0]?.blocks).toEqual(snapshot.documents[0]?.blocks);
   });
 
