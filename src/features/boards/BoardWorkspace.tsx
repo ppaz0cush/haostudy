@@ -191,7 +191,7 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
         point,
         known.has(relationshipId)
           ? anotherConnectionMenu(source, targetId, connect)
-          : connectionTypeMenu(relationshipId, boardScope(board.id)),
+          : connectionTypeMenu(relationshipId, board.id),
       );
       return;
     }
@@ -291,11 +291,7 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
               setSelectedEdgeId(edge.id);
             }}
             onEdgeDoubleClick={(event, edge) =>
-              editConnectionLabel(
-                edge.id,
-                { x: event.clientX, y: event.clientY },
-                boardScope(board.id),
-              )
+              editConnectionLabel(edge.id, { x: event.clientX, y: event.clientY }, board.id)
             }
             onNodeContextMenu={(event, node) => {
               event.preventDefault();

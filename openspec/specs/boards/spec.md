@@ -54,6 +54,16 @@ The app SHALL connect concepts by dragging from one to another, and SHALL offer 
 - **THEN** the kinds that connect them are marked, and choosing another one adds a second connection
 - **AND** closing the menu adds nothing
 
+#### Scenario: Connected in that way already
+
+- **WHEN** the user draws or changes a connection so that it says the same as another one
+- **THEN** only the other one remains, and it is shown on this board even if it was hidden there
+
+#### Scenario: Undo after connecting them again
+
+- **WHEN** a connection was deleted on one board, the same one is drawn on another, and the user presses Ctrl+Z on the first
+- **THEN** the two concepts are still connected once
+
 #### Scenario: Hide on one board
 
 - **WHEN** the user hides a connection on a board
