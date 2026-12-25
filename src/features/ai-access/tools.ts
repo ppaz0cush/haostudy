@@ -73,7 +73,9 @@ export const TOOLS = {
     inputSchema: object(
       {
         collection: { type: 'string', enum: COLLECTIONS },
-        topic_id: id('Only records that belong to this topic.'),
+        topic_id: id(
+          'Only records that belong to this topic. Works for concepts, questions and boards.',
+        ),
         offset: { type: 'integer', minimum: 0 },
         limit: count(200, 50),
       },
@@ -83,7 +85,7 @@ export const TOOLS = {
   get_record: {
     title: 'Read one item',
     description:
-      'Everything about one item, whatever it is. A concept comes with its document as Markdown, connections, boards and questions; a question with its answer, concepts and reviews; a board with its concepts, positions and connections. Works with any id: cpt_, qst_, brd_, top_, doc_, drw_, att_ and so on.',
+      'Everything about one item, whatever it is. A concept comes with its document as Markdown, connections, boards and questions; a question with its answer, concepts and reviews; a board with its concepts, positions and connections; a topic with everything that belongs to it. What is archived is included, and marked. isComplete: false says that a text contains something that Markdown cannot express, such as a color or the width of an image; the id of the document with raw returns the original. Works with any id: cpt_, qst_, brd_, top_, doc_, drw_, att_ and so on.',
     changesData: false,
     inputSchema: object(
       {
@@ -99,7 +101,7 @@ export const TOOLS = {
   get_graph: {
     title: 'Knowledge graph',
     description:
-      'The concepts around a concept or a question, step by step, and all connections between them.',
+      'The concepts around a concept or a question, step by step, and all connections between them. Archived concepts are left out.',
     changesData: false,
     inputSchema: object(
       {

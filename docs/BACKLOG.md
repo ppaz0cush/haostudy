@@ -65,9 +65,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **AI access**
 
-- `list_records` with a topic returns nothing for most collections instead of an error (`read-tools.ts`).
-- `get_record` leaves out labels of connections and archived questions without saying so (`read-tools.ts`).
-- The Markdown for assistants changes code blocks and nesting (`domain/document/markdown-writer.ts`).
 - A tab that was not reloaded after an update answers with old code (`connection.ts`).
 
 ## Technical debt
