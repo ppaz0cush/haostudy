@@ -148,11 +148,14 @@ export interface KeptWorkspace extends Position {
   id: string;
   at: IsoDateTime;
   counts: WorkspaceSize;
+  /** Names where the data came from; null when it began here. */
+  source: string | null;
 }
 
 export interface WorkspaceInfo extends Position {
   id: string;
   createdAt: IsoDateTime;
+  source: string | null;
   /** Latest first. */
   kept: KeptWorkspace[];
 }
@@ -177,3 +180,19 @@ export const activateRequestSchema = z.object({
     description: 'How many records each table must have. Nothing is switched when one differs',
   }),
 });
+
+const MAX_SETTING = 10_000;
+
+/** What the user has chosen, for example `preferences.theme`. The server does not know what the names mean. */
+export const settingsSchema = z.record(
+  z.string().regex(/^[a-z][\w.-]{0,79}$/i),
+  z.unknown().refine((value) => JSON.stringify(value).length <= MAX_SETTING, 'A setting is small'),
+);
+export type Settings = z.infer<typeof settingsSchema>;
+
+const bytes = z.int().min(0);
+export const storageUseSchema = z.object({
+  database: z.object({ used: bytes, limit: bytes }),
+  files: z.object({ used: bytes, limit: bytes, count: z.int().min(0) }),
+});
+export type StorageUse = z.infer<typeof storageUseSchema>;

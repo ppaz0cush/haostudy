@@ -25,6 +25,11 @@ The app SHALL ask for a password before it shows anything, SHALL never send the 
 - **WHEN** the password is wrong
 - **THEN** the app says so, and after several attempts the server refuses more for a while
 
+#### Scenario: Changing the password
+
+- **WHEN** the user enters the current and a new password in the settings
+- **THEN** the new one applies at once, all other browsers are signed out, and keys for programs keep working
+
 ### Requirement: Staying signed in
 
 The app SHALL keep a browser signed in while it is used regularly.
@@ -33,6 +38,34 @@ The app SHALL keep a browser signed in while it is used regularly.
 
 - **WHEN** saving fails because the session has ended
 - **THEN** the app asks for the password without leaving the page, and saves everything afterwards
+
+### Requirement: Overview of who has access
+
+The settings SHALL list every signed-in browser and every key with its name and its last use, and SHALL let the user end each of them.
+
+#### Scenario: A browser that the user does not recognize
+
+- **WHEN** the user signs out another browser from the list
+- **THEN** that browser needs the password for its next request, and what it had not saved yet stays in it until then
+
+#### Scenario: Signing out while something is not saved
+
+- **WHEN** the user signs out of the browser in use, and the server does not have all changes
+- **THEN** the app explains it and stays signed in, because the changes would only be in a browser that the user may not come back to
+
+### Requirement: Keys for programs
+
+The user SHALL be able to give AI agents and scripts access without the password, with one key for each program.
+
+#### Scenario: Creating a key
+
+- **WHEN** the user names a program and creates a key
+- **THEN** the app shows the key exactly once, says that it gives access to everything, and offers to copy it
+
+#### Scenario: Taking a key back
+
+- **WHEN** the user takes a key back and confirms it
+- **THEN** the server refuses the next request with it
 
 ### Requirement: Updates of the app
 

@@ -17,6 +17,9 @@ survive a change of the hosting company. There is one user, but the user has sev
   that keeps tabs up to date makes the copy reliable, and it is made from scratch once a day.
 - _The browser stretches the password._ The free plan allows 10 ms of CPU per request; doing it properly takes 50. The server never sees the
   password, and stores a hash of the result.
+- _Settings are not merged._ Appearance, behavior and the date of the last backup are the same everywhere. The last change of a setting counts,
+  because it is one choice of one person. The browser keeps a copy, so that the app has its colors before the server answers. What
+  belongs to one screen, such as filters, zoom and widths, stays in the browser.
 - _Nothing is deleted on the way._ Every change is logged with the record as it was before, and texts have versions.
 
 **Considered**

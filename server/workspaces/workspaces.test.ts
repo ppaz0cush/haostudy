@@ -323,7 +323,8 @@ describe('workspaces', () => {
     const current = await describeCurrentWorkspace(db);
     expect(current).toMatchObject({
       id: imported,
-      kept: [{ id: workspaceId, counts: { concepts: 1, questions: 0, boards: 0 } }],
+      source: 'browser:1',
+      kept: [{ id: workspaceId, source: null, counts: { concepts: 1, questions: 0, boards: 0 } }],
     });
     const [record] = await readRecords(db, imported, 'topics', ['top_1']);
     expect(JSON.parse(record!.record)).toMatchObject({ fundamentalConceptIds: ['cpt_1'] });

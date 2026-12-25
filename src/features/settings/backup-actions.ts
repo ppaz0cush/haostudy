@@ -1,13 +1,18 @@
-import { createBackup, createBackupOfKept, type Backup } from '@/data';
+import {
+  createBackup,
+  createBackupOfKept,
+  useLastBackup,
+  type Backup,
+  type KeptWorkspace,
+} from '@/data';
 import type { Id } from '@/domain';
 import { downloadFile } from '@/shared/lib/download';
-import { plural } from '@/shared/lib/format';
+import { capitalize, plural, reasonOf } from '@/shared/lib/format';
 import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { useLastBackup } from './last-backup';
 
-export const reasonOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+export const describeSize = ({ concepts, questions, boards }: KeptWorkspace['counts']): string =>
+  [plural(concepts, 'concept'), plural(questions, 'question'), plural(boards, 'board')].join(', ');
 
 /** "One image" is worth a few words, two hundred are not. */
 export const describeMissing = (names: readonly string[]): string =>
@@ -19,7 +24,7 @@ async function offer(backup: Backup, name: string): Promise<boolean> {
   if (problem) {
     const missing =
       missingFiles.length > 0
-        ? ` It also lacks ${describeMissing(missingFiles)}, which this browser cannot read any more.`
+        ? ` It also lacks ${describeMissing(missingFiles)}, which could not be read.`
         : '';
     const isWanted = await confirm({
       title: 'This backup could not be restored',
@@ -33,7 +38,7 @@ async function offer(backup: Backup, name: string): Promise<boolean> {
   if (missingFiles.length > 0) {
     toast({
       title: 'The backup is not complete',
-      description: `This browser cannot read ${describeMissing(missingFiles)} any more. Everything else is in it.`,
+      description: `${capitalize(describeMissing(missingFiles))} could not be read. Everything else is in it.`,
     });
   }
   return true;
@@ -54,5 +59,29 @@ export async function downloadEarlierData(keptId: Id): Promise<void> {
     await offer(await createBackupOfKept(keptId), 'haostudy-earlier-data');
   } catch (error) {
     toast({ title: 'The earlier data could not be downloaded', description: reasonOf(error) });
+  }
+}
+
+/** Data of earlier versions is handed over as it is, whether or not it could be restored. */
+export async function downloadBrowserData(
+  create: () => Promise<Backup>,
+  name: string,
+): Promise<void> {
+  try {
+    const { file, problem, missingFiles } = await create();
+    downloadFile(file, name, 'zip');
+    const problems = [
+      ...(problem ? [problem] : []),
+      ...(missingFiles.length > 0
+        ? [`The browser could not read ${describeMissing(missingFiles)}`]
+        : []),
+    ];
+    if (problems.length === 0) return;
+    toast({
+      title: 'The download is not complete',
+      description: `${problems.join('. ')}. Everything else is in it.`,
+    });
+  } catch (error) {
+    toast({ title: 'The data could not be downloaded', description: reasonOf(error) });
   }
 }

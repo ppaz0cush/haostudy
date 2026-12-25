@@ -7,14 +7,17 @@ import {
   useEntities,
   type WorkspaceSnapshot,
 } from '@/data';
-import { plural } from '@/shared/lib/format';
+import { plural, reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { reasonOf } from './backup-actions';
-import { BackupSettings, KEPT } from './BackupSettings';
+import { SettingGroup, SettingRow } from '@/shared/ui/SettingRow';
+import { BackupSettings } from './BackupSettings';
+import { BrowserDataSettings } from './BrowserDataSettings';
 import { EarlierData } from './EarlierData';
-import { SettingGroup, SettingRow } from './SettingRow';
+import { KEPT } from './ImportDialog';
+import { replaceData } from './replace-data';
+import { StorageUseRows } from './StorageUse';
 
 export function DataSettings() {
   return (
@@ -22,6 +25,7 @@ export function DataSettings() {
       <StorageSettings />
       <BackupSettings />
       <EarlierData />
+      <BrowserDataSettings />
       <ReplaceSettings />
     </>
   );
@@ -70,6 +74,7 @@ function StorageSettings() {
         label="Content"
         description={`${plural(concepts, 'concept')}, ${plural(relationships, 'connection')}, ${plural(questions, 'question')}, ${plural(boards, 'board')}`}
       />
+      <StorageUseRows />
       <SettingRow
         label="Unused documents and files"
         description="Deleting a concept keeps its document, so that it can be undone."
@@ -93,17 +98,21 @@ async function createDemoWorkspace(): Promise<WorkspaceSnapshot> {
   return generateMockWorkspace();
 }
 
-async function replace(
-  title: string,
-  confirmLabel: string,
-  load: () => WorkspaceSnapshot | Promise<WorkspaceSnapshot>,
-): Promise<void> {
+interface NewStart {
+  title: string;
+  confirmLabel: string;
+  progress: string;
+  source?: string;
+  load: () => WorkspaceSnapshot | Promise<WorkspaceSnapshot>;
+}
+
+async function startOver({ title, confirmLabel, progress, source, load }: NewStart): Promise<void> {
   if (!(await confirm({ title, description: KEPT, confirmLabel, danger: true }))) return;
-  try {
-    await replaceWorkspace(await load());
-  } catch (error) {
-    toast({ title: 'The data could not be replaced', description: reasonOf(error) });
-  }
+  await replaceData({
+    label: progress,
+    failure: 'The data could not be replaced',
+    run: async (onProgress) => replaceWorkspace(await load(), { source, onProgress }),
+  });
 }
 
 function ReplaceSettings() {
@@ -111,15 +120,17 @@ function ReplaceSettings() {
     <SettingGroup title="Start over">
       <SettingRow
         label="Demo content"
-        description="Generates the example knowledge again, exactly as on the first start."
+        description="Several hundred concepts and questions about software engineering, for looking around."
       >
         <Button
           onClick={() =>
-            void replace(
-              'Replace everything with the demo content?',
-              'Load demo content',
-              createDemoWorkspace,
-            )
+            void startOver({
+              title: 'Replace everything with the demo content?',
+              confirmLabel: 'Load demo content',
+              progress: 'Preparing the demo content',
+              source: 'demo',
+              load: createDemoWorkspace,
+            })
           }
         >
           Load demo content…
@@ -131,11 +142,15 @@ function ReplaceSettings() {
       >
         <Button
           onClick={() =>
-            void replace('Start with an empty workspace?', 'Start empty', () =>
-              emptySnapshot({
-                relationshipTypes: [...useEntities.getState().relationshipTypes.values()],
-              }),
-            )
+            void startOver({
+              title: 'Start with an empty workspace?',
+              confirmLabel: 'Start empty',
+              progress: 'Preparing',
+              load: () =>
+                emptySnapshot({
+                  relationshipTypes: [...useEntities.getState().relationshipTypes.values()],
+                }),
+            })
           }
         >
           Start empty…

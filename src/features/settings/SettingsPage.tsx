@@ -5,11 +5,13 @@ import {
   Palette,
   Spline,
   Tags,
+  UserRound,
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { NavLink, useParams } from 'react-router';
+import { AccountSettings } from '@/features/account';
 import { routes, type SettingsSection } from '@/navigation';
 import { BUILD } from '@/shared/config/build-info';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
@@ -33,6 +35,7 @@ const SECTIONS: readonly {
   { id: 'topics', label: 'Topics', icon: Tags, Content: TopicSettings },
   { id: 'relationships', label: 'Connections', icon: Spline, Content: ConnectionSettings },
   { id: 'data', label: 'Data and backup', icon: Database, Content: DataSettings },
+  { id: 'account', label: 'Account', icon: UserRound, Content: AccountSettings },
   { id: 'ai', label: 'AI access', icon: Bot, Content: AiAccessSettings },
   { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, Content: ShortcutList },
   { id: 'developer', label: 'Developer', icon: Wrench, Content: DeveloperSettings },

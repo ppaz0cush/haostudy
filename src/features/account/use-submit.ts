@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { reasonOf } from '@/shared/lib/format';
 
 /** Runs what a form is for, once at a time, and keeps the reason why it failed. */
 export function useSubmit(action: () => Promise<void>) {
@@ -12,7 +13,7 @@ export function useSubmit(action: () => Promise<void>) {
     try {
       await action();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(reasonOf(reason));
     }
     setIsBusy(false);
   };

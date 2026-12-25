@@ -4,6 +4,7 @@ The first screen of a server that has no data yet. `sources.ts` has the places w
 or the demo content.
 
 - Everything is copied, never moved. What versions until December 2026 have stored in the browser stays there.
+- Later, the same is in Settings (`src/features/settings/BrowserDataSettings.tsx`). Both show the progress with `ProgressDialog`.
 - What had to be corrected or left out is shown before the app opens.
 
 Tests: `tests/e2e/start.spec.ts`, and `src/data/legacy/browser-data.test.ts` for the data itself.
