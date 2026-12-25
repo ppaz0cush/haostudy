@@ -43,6 +43,7 @@ export {
 } from './drawings';
 export { fitSnapshot } from './fit-snapshot';
 export * from './legacy';
+export { isBackupDue, useLastBackup, watchForChanges } from './last-backup';
 export { isSame } from './merge';
 export { useEntities, type EntityState } from './entity-store';
 export { useSimulation, withSimulation } from './gateway/simulated';
@@ -54,6 +55,7 @@ export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readAttachment, readContent } from './read-content';
 export { rescueData } from './rescue';
 export { createServerGateway } from './server/gateway';
+export { startSettings } from './settings';
 export { emptySnapshot } from './snapshot';
 export {
   APP_SCOPE,

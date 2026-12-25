@@ -1,9 +1,8 @@
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useSaveStatus } from '@/data';
+import { useLastBackup, useSaveStatus, watchForChanges } from '@/data';
 import { BackupReminder } from './BackupReminder';
-import { useLastBackup, watchForChanges } from './last-backup';
 
 const on = (day: number) => vi.setSystemTime(new Date(2027, 0, day, 12));
 const saveSomething = () => act(() => useSaveStatus.setState({ lastSavedAt: Date.now() }));
@@ -40,6 +39,10 @@ describe('the reminder of a backup', () => {
     on(30);
     // For example a second tab, which shares the time of the backup.
     act(() => useLastBackup.setState({ at: new Date().toISOString() }));
+    expect(reminder()).toBeNull();
+
+    // It did not know yet that something was changed here before.
+    act(() => useLastBackup.setState({ changedSince: new Date(2027, 0, 1).toISOString() }));
     expect(reminder()).toBeNull();
 
     saveSomething();

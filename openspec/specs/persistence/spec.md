@@ -123,6 +123,12 @@ The app SHALL export the complete workspace into one file that can also be opene
 - **WHEN** the browser cannot read a stored image any more
 - **THEN** the backup contains everything else, and the user is told what is missing
 
+#### Scenario: Settings
+
+- **WHEN** a backup is restored that contains settings
+- **THEN** they apply again, on all computers
+- **AND** the settings stay as they are when it is of an earlier version, which contains none
+
 #### Scenario: Wrong file
 
 - **WHEN** the chosen file is not a valid backup

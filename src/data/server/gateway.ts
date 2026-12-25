@@ -5,6 +5,7 @@ import {
   type Position,
   type RecordChange,
   type RefusedRecord,
+  type Settings,
   type StartOver,
   type StoredRecords,
   type TableName,
@@ -31,6 +32,10 @@ import { fromWire, toWire } from './wire';
 
 /** Others can replace everything, or change very much, while it is read. */
 const ATTEMPTS = 3;
+
+interface SettingsAnswer {
+  settings: Settings;
+}
 
 /** The data on the server of this app. */
 export function createServerGateway(connection: Connection): DataGateway {
@@ -120,6 +125,10 @@ export function createServerGateway(connection: Connection): DataGateway {
     async deleteKept(keptId) {
       await connection.send('DELETE', pathOf(keptId));
     },
+
+    loadSettings: async () => (await connection.get<SettingsAnswer>('/settings')).settings,
+    saveSettings: async (settings) =>
+      (await connection.send<SettingsAnswer>('POST', '/settings', { settings })).settings,
   };
 }
 

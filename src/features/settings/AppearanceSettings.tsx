@@ -136,7 +136,9 @@ export function AppearanceSettings() {
             min={1}
             max={3}
             format={(steps) => plural(steps, 'step')}
-            onValueChange={(next) => setPreferences({ explorationDepth: next })}
+            onValueChange={(next) =>
+              setPreferences({ explorationDepth: next as Preferences['explorationDepth'] })
+            }
           />
         </SettingRow>
       </SettingGroup>

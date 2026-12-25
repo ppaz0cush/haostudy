@@ -24,9 +24,9 @@ export async function importFromBrowser(onProgress: OnProgress): Promise<string[
 }
 
 export async function importBackup(file: File, onProgress: OnProgress): Promise<string[]> {
-  const { missingFiles, ...backup } = await readBackup(file);
+  const { missingFiles, settings, source, ...backup } = await readBackup(file);
   const { snapshot, repairs } = fitSnapshot(backup);
-  await createWorkspace(snapshot, { source: `backup:${file.name}`, onProgress });
+  await createWorkspace(snapshot, { source, settings, onProgress });
   return [...missingFiles.map((name) => `The backup lacks the file “${name}”`), ...repairs];
 }
 

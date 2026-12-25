@@ -10,6 +10,28 @@ test.describe('settings', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 
+  test('what is chosen on one computer applies on the others', async ({ page, browser }) => {
+    await page.goto('/settings');
+    await page.getByRole('radio', { name: 'Light' }).click();
+    await page.getByRole('switch', { name: 'Show grid' }).click();
+    const cookies = await page.context().cookies();
+    const other = await browser.newContext({ storageState: { cookies, origins: [] } });
+    const elsewhere = await other.newPage();
+    await elsewhere.goto(page.url());
+    await expect(elsewhere.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(elsewhere.getByRole('switch', { name: 'Show grid' })).not.toBeChecked();
+
+    // Coming back to the first one is enough to see what was changed in the meantime.
+    await elsewhere.getByRole('radio', { name: 'System' }).click();
+    await elsewhere.getByRole('radio', { name: 'Dark' }).click();
+    await expect(elsewhere.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 500 });
+    }).toPass();
+    await other.close();
+  });
+
   test('topics are renamed, reordered, and deleted without losing their content', async ({
     page,
   }) => {

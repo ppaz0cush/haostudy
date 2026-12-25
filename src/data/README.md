@@ -17,6 +17,7 @@ from `index.ts` only.
 | `gateway/types.ts`, `gateway/simulated.ts`               | `DataGateway`, the only contract with the storage, and a wrapper that breaks it  |
 | `server/`                                                | The gateway for our server: requests, reading, importing                         |
 | `account.ts`                                             | Password, sign-in, keys, and what happens when the session ends                  |
+| `settings.ts`, `last-backup.ts`                          | What the user has chosen, the same on all computers. Its rule is at the top      |
 | `backup.ts`, `zip.ts`, `rescue.ts`                       | Backup files, also when the app is broken                                        |
 | `fit-snapshot.ts`                                        | Makes data from elsewhere follow the rules of the database before it is imported |
 | `legacy/`                                                | Reads what versions until December 2026 kept in the browser. It never changes it |
@@ -84,7 +85,7 @@ Changing a stored type needs a migration. Follow `.agents/skills/change-data-mod
 
 `tabs.test.ts` (tabs, computers, crashes, lost answers), `workspace.test.ts` (start, import, replacing), `backup.test.ts`,
 `drawings.test.ts`, `documents.test.ts`, `earlier-versions.test.ts` (data of every version so far), `legacy/browser-data.test.ts`,
-`transactions.test.ts` and `revert.test.ts` (undo), `persistence/queue.test.ts`, `merge.test.ts`, `zip.test.ts`.
+`transactions.test.ts` and `revert.test.ts` (undo), `settings.test.ts`, `persistence/queue.test.ts`, `merge.test.ts`, `zip.test.ts`.
 
 They run against the real server (`testing-server.ts`) with several tabs in one process (`testing-tabs.ts`), whose connection can be
 cut, delayed, or lose its answers. A change here needs a test that fails without it. Messages between tabs take as long as the computer

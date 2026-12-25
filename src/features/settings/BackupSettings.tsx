@@ -1,12 +1,17 @@
 import { Download, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { fitSnapshot, readBackup, replaceWorkspace, type KeptWorkspace } from '@/data';
+import {
+  fitSnapshot,
+  readBackup,
+  replaceWorkspace,
+  useLastBackup,
+  type KeptWorkspace,
+} from '@/data';
 import { formatDateTime, plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { describeMissing, downloadBackup, reasonOf } from './backup-actions';
-import { useLastBackup } from './last-backup';
 import { SettingGroup, SettingRow } from './SettingRow';
 
 export const KEPT = 'The current data is kept, and you can bring it back here afterwards.';
@@ -16,7 +21,7 @@ export const describeSize = ({ concepts, questions, boards }: KeptWorkspace['cou
 
 async function restore(file: File): Promise<void> {
   try {
-    const { missingFiles, ...backup } = await readBackup(file);
+    const { missingFiles, settings, source, ...backup } = await readBackup(file);
     const { snapshot, repairs } = fitSnapshot(backup);
     const { concepts, questions, boards } = snapshot.collections;
     const size = describeSize({
@@ -34,7 +39,7 @@ async function restore(file: File): Promise<void> {
       description: `It contains ${size}.${missing}${corrected} ${KEPT}`,
       confirmLabel: 'Restore backup',
     });
-    if (isConfirmed) await replaceWorkspace(snapshot, { source: `backup:${file.name}` });
+    if (isConfirmed) await replaceWorkspace(snapshot, { source, settings });
   } catch (error) {
     toast({ title: 'The backup could not be restored', description: reasonOf(error) });
   }

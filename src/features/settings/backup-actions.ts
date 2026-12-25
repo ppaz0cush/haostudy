@@ -1,10 +1,9 @@
-import { createBackup, createBackupOfKept, type Backup } from '@/data';
+import { createBackup, createBackupOfKept, useLastBackup, type Backup } from '@/data';
 import type { Id } from '@/domain';
 import { downloadFile } from '@/shared/lib/download';
 import { plural } from '@/shared/lib/format';
 import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { useLastBackup } from './last-backup';
 
 export const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);

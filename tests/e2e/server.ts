@@ -70,6 +70,7 @@ export async function startTestServer(): Promise<TestServer> {
   const hideAll = () => [
     db.prepare('DELETE FROM sessions'),
     db.prepare('DELETE FROM credentials'),
+    db.prepare('DELETE FROM settings'),
     db.prepare("UPDATE workspaces SET status = 'importing', kept_at = NULL"),
   ];
   return {

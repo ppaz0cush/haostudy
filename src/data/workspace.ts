@@ -1,10 +1,11 @@
 import { create } from 'zustand';
-import type { KeptWorkspace, WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
+import type { KeptWorkspace, Settings, WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
 import { ensureFallbackRelationshipType } from '@/domain';
 import { createRecordingTx, replaceEntities } from './entity-store';
 import type { DataGateway, ReplaceOptions, StorageChange } from './gateway/types';
 import { connectGateway, getGateway, journal, persistence } from './persistence';
 import { recoverUnsavedChanges, saveLate } from './recovery';
+import { restoreSettings } from './settings';
 import { announceReplacement, checkNow, currentPosition, startSync } from './sync';
 import { clearHistory } from './transactions';
 
@@ -63,19 +64,26 @@ function secureChangesWhenLeaving(): void {
   });
 }
 
+interface RestoreOptions extends ReplaceOptions {
+  /** They are part of a backup, and come back with it. */
+  settings?: Settings;
+}
+
 /** Stores the first data on a server that has none. `startWorkspace` opens it afterwards. */
 export async function createWorkspace(
   snapshot: WorkspaceSnapshot,
-  options?: ReplaceOptions,
-): Promise<void> {
-  await getGateway().replaceAll(snapshot, options);
+  { settings = {}, ...options }: RestoreOptions = {},
+): Promise<string> {
+  const id = await getGateway().replaceAll(snapshot, options);
+  restoreSettings(settings);
+  return id;
 }
 
 /** Replaces all data and restarts every tab. The current data can be brought back later. */
 export const replaceWorkspace = (
   snapshot: WorkspaceSnapshot,
-  options?: ReplaceOptions,
-): Promise<void> => exchangeWorkspace(() => getGateway().replaceAll(snapshot, options));
+  options?: RestoreOptions,
+): Promise<void> => exchangeWorkspace(() => createWorkspace(snapshot, options));
 
 /** Goes back to an earlier state of the data; the current one is kept in its place. */
 export const bringBackWorkspace = (keptId: string): Promise<void> =>
