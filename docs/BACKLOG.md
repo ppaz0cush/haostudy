@@ -54,7 +54,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
   one gives the question the confidence from before both, and not that of the other review. The same happens when both of them take their rating
   back and bring it back in turns (`data/merge.ts`, `data/revert.ts`). To know better, reviews would have to learn what came before them
   while they are combined. A rule that only guesses could overwrite a confidence that was set by hand, which is worse.
-- "Just now" does not change while a page stays open (`shared/lib/format.ts`).
 
 **App and settings**
 

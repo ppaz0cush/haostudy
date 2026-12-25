@@ -12,10 +12,10 @@ import {
 import { createTableViewStore } from '@/features/table-views';
 import { TopicTags } from '@/features/topics';
 import { PeekLink } from '@/navigation';
-import { formatDateTime, formatRelative } from '@/shared/lib/format';
 import type { DataTableColumn, TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
+import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { Tag } from '@/shared/ui/Tag';
 import { RATING_CHOICES } from './labels';
 import { questionActions } from './question-actions';
@@ -44,9 +44,7 @@ export const topicQuestionTableView = createTableViewStore<QuestionView>(
 
 const date = (iso: string | null) =>
   iso ? (
-    <span title={formatDateTime(iso)} className="text-fg-muted">
-      {formatRelative(iso)}
-    </span>
+    <RelativeTime at={iso} className="text-fg-muted" />
   ) : (
     <span className="text-fg-faint">Never</span>
   );

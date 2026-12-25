@@ -29,6 +29,7 @@ what the existing screens do.
 | Confirmation with a way back | `toast` with an Undo action                                                       |
 | Work that blocks the app     | `showProgress`: a dialog that cannot be closed, only while all data is replaced   |
 | Bad news that must be read   | `tell`. A `toast` disappears after a few seconds                                  |
+| How long ago something was   | `RelativeTime`: goes on while a page stays open, the exact time is in its tooltip |
 | Nothing to show              | `EmptyState` with the next sensible action                                        |
 
 In tables, a click on the title opens the item; a click on any other cell edits it.

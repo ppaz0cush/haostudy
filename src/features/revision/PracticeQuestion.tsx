@@ -19,7 +19,6 @@ import {
 } from '@/features/questions';
 import { TopicTags } from '@/features/topics';
 import { routes } from '@/navigation';
-import { formatRelative } from '@/shared/lib/format';
 import { formatShortcut, SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/feedback';
@@ -27,6 +26,7 @@ import { Textarea } from '@/shared/ui/Input';
 import { Kbd } from '@/shared/ui/Kbd';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
 import { ValueButton } from '@/shared/ui/Property';
+import { RelativeTime } from '@/shared/ui/RelativeTime';
 
 interface PracticeQuestionProps {
   session: PracticeSession;
@@ -169,7 +169,11 @@ function QuestionFacts({ question }: { question: Question }) {
         >
           <StatusBadge status={question.status} />
         </ValueButton>
-        {question.lastReviewedAt ? formatRelative(question.lastReviewedAt) : 'Not reviewed yet'}
+        {question.lastReviewedAt ? (
+          <RelativeTime at={question.lastReviewedAt} />
+        ) : (
+          'Not reviewed yet'
+        )}
         <LevelMeter level={question.confidence} label={confidenceLabel(question.confidence)} />
       </span>
     </div>

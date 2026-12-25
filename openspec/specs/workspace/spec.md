@@ -92,6 +92,11 @@ The app SHALL offer a dark and a light theme, dark by default, and settings for 
 - **WHEN** the server cannot be reached while the user changes a setting
 - **THEN** it applies at once, and the server is told later
 
+#### Scenario: A page that stays open
+
+- **WHEN** a page says "just now" or "5m ago" and stays open
+- **THEN** that goes on with the time, and pointing at it shows the exact time
+
 ### Requirement: Running version
 
 The app SHALL show in the settings which version is running: the commit it was built from, whether it contains changes that are in no commit, and when it was built.

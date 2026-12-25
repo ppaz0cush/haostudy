@@ -19,4 +19,6 @@ export const UI = {
   saveRetry: { initialDelay: 1000, maxDelay: 30_000, refusedDelay: 5 * 60_000 },
   /** How often a visible tab asks what other computers have changed. */
   checkInterval: 30_000,
+  /** How often texts like "5m ago" look at the clock. */
+  relativeTimeInterval: 15_000,
 } as const;
