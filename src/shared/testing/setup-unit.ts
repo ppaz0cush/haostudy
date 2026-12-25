@@ -1,3 +1,5 @@
+import './steady-clock';
+
 /** Node has no localStorage by default; tests that use view state or the journal need one. */
 class MemoryStorage {
   getItem(key: string): string | null {
