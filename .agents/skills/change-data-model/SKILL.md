@@ -16,16 +16,22 @@ There are two histories to continue: the **data format** (records as the app and
    - Treat the input as unknown: a field may be missing.
 3. **Database.** Add a file to `server/migrations` with the next number. The rules are at the top of the first one: add columns with a
    default, never rebuild a table without the recipe there, and never change a file that was applied to real data or is on `main`: no
-   database would notice, and every request would fail. `tests/build/migrations.test.ts` has the checksum of each file, and checks that
-   existing rows get the same values as in step 2. Then add the field to `server/records/definitions.ts`; all SQL is made from it, and
+   database would notice, and every request would fail. `tests/build/migrations.test.ts` has the checksum of each file. Then add the field to `server/records/definitions.ts`; all SQL is made from it, and
    the compiler reports a field that is missing.
    - Removing a field: stop using it, and keep the column for at least one release.
 4. **Creation.** Set the default in the `create…` operation.
-5. **Tests.** `src/data/earlier-versions.test.ts` restores and imports data of every version. It fails until there is a backup of the new
-   one: start the app (`npm run dev`), restore the newest file of `src/data/earlier-versions` in Settings, use what is new on one of
-   its records, download a backup, and save it there as `version-<n>.zip`. Never change these files afterwards. If the migration
-   changes the meaning of something, state in the test what must come out. `server/records/records.test.ts` stores and reads one record
-   of every kind; add the new field there.
+5. **Tests.** `src/data/earlier-versions.test.ts` restores and imports data of every version, and `tests/build/migrations.test.ts` checks
+   that steps 2 and 3 lead to the same result with it. Both fail until there is a backup of the new version. Make it with the app:
+
+   ```bash
+   npm run tool -- restore src/data/earlier-versions/<newest>.zip --data /tmp/example   # a folder that does not exist yet
+   npm start -- --data /tmp/example --port 5190                                         # use what is new on one record, then stop it
+   npm run tool -- backup --from /tmp/example --to /tmp/example-backup                  # becomes version-<n>.zip
+   ```
+
+   Never change these files afterwards. If the migration changes the meaning of something, state in the test what must come out.
+   `server/records/records.test.ts` stores and reads one record of every kind; add the new field there.
+
 6. **Demo content.** Adjust `src/mock-data/generate.ts` if the field should be visible there.
 7. **Version history.** A new field of a concept or question gets its name and its words in `src/features/history/fields.ts`. No test
    notices when that is forgotten.
