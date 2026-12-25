@@ -119,7 +119,7 @@ export const TOOLS = {
   navigate: {
     title: 'Open something in the app',
     description:
-      'Shows an item or a page to the user and returns the new screen. Changes only what is displayed, never the data. Give either an id or a path.',
+      'Shows an item or a page to the user and returns the new screen. Changes only what is displayed, never the data. Refused while the user is writing or drawing in the app. Give either an id or a path.',
     inputSchema: object({
       id: id('A concept, question, board or topic.'),
       view: {

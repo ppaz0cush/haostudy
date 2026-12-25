@@ -87,8 +87,9 @@ test.describe('AI access', () => {
     expect(screen.text).toContain('Quokkas prefer functions');
     expect(screen.text).toContain('Title: ');
 
-    // What is being typed must survive when the page changes.
+    // The user goes to the terminal in the middle of a sentence, which must survive when the page changes.
     await page.getByLabel('Description').fill('Typed, but not confirmed');
+    await page.evaluate(() => (document.hasFocus = () => false));
     const table = await call('navigate', { path: '/questions' });
     expect(table.text).toMatch(/^.*\| Redis \|.*$/m);
     await call('navigate', { id: 'qst_redis-05', view: 'graph' });
@@ -102,6 +103,29 @@ test.describe('AI access', () => {
     await call('navigate', { id: 'cpt_redis-functions' });
     await expect(page.getByLabel('Description')).toHaveValue('Typed, but not confirmed');
     await waitUntilSaved(page);
+    await client.close();
+  });
+
+  test('nothing is opened while the user is writing', async ({ page, baseURL }) => {
+    const { client, call } = await connectClient(baseURL!, await switchOn(page));
+    await call('navigate', { id: 'qst_redis-05' });
+    const title = page.getByLabel('Question', { exact: true });
+    await page.getByRole('button', { name: /Reveal answer/ }).click();
+    for (const field of [title, page.locator('.bn-editor')]) {
+      await field.click();
+      await page.keyboard.press('Control+End');
+      await page.keyboard.type(' Before');
+      await expect(call('navigate', { path: '/boards' })).rejects.toThrow('The user is writing');
+      await page.keyboard.type(' and after 1');
+      await expect(field).toBeFocused();
+      await expect(page).toHaveURL(/\/questions\/qst_redis-05$/);
+    }
+    await expect(title).toHaveValue(/ Before and after 1$/);
+    await expect(page.locator('.bn-editor')).toContainText(' Before and after 1');
+
+    await title.press('Enter');
+    await call('navigate', { path: '/boards' });
+    await expect(page).toHaveURL(/\/boards$/);
     await client.close();
   });
 

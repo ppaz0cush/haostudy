@@ -127,19 +127,30 @@ function resolvePath(args: NavigateArgs, current: string = window.location.href)
   throw new Error(`There is no concept, question, board or topic with the id "${id}".`);
 }
 
+/**
+ * What the user does right now that opening a page would interrupt: the next keys would act on the
+ * new page. Whoever talks to the assistant in another window has no cursor here.
+ */
+function findOccupation(): 'drawing' | 'writing' | null {
+  if (useOpenDrawing.getState().id) return 'drawing';
+  // Matches everything that text can be typed into, also a rich-text editor.
+  const inText = document.activeElement?.matches(':read-write') ?? false;
+  return document.hasFocus() && inText ? 'writing' : null;
+}
+
 const settled = () => new Promise((resolve) => setTimeout(resolve, 400));
 
 export async function openInApp(
   args: NavigateArgs,
   navigate: (path: string) => void | Promise<void>,
 ): Promise<ToolContent[]> {
-  if (useOpenDrawing.getState().id) {
-    throw new Error('The user is drawing at the moment. Nothing was opened.');
+  const occupation = findOccupation();
+  if (occupation) {
+    throw new Error(
+      `The user is ${occupation} at the moment. Nothing was opened. Try again later.`,
+    );
   }
-  const path = resolvePath(args);
-  // Fields keep what is being typed until they are left, and would lose it with the page.
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  await navigate(path);
+  await navigate(resolvePath(args));
   await settled();
   return getScreen();
 }

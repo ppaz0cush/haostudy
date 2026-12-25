@@ -56,7 +56,17 @@ The app SHALL let an assistant open an item or a page in the tab the user looked
 #### Scenario: While drawing
 
 - **WHEN** a drawing is open
-- **THEN** nothing is opened, and the assistant is told why
+- **THEN** nothing is opened, and the assistant is told why and to try again later
+
+#### Scenario: While writing
+
+- **WHEN** the cursor is in a field or an editor of the browser window the user is working in
+- **THEN** nothing is opened, the assistant is told why and to try again later, and what the user types goes on arriving there
+
+#### Scenario: Left in the middle of a sentence
+
+- **WHEN** the user started to write something, went to another window such as a terminal, and the assistant opens a page
+- **THEN** the page is opened, and what was written is kept
 
 ### Requirement: Availability
 
