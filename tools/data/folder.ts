@@ -21,6 +21,8 @@ export interface DataFolder {
   backups: string;
   /** The app as it was built last. */
   app: string;
+  /** What went wrong while the app ran. */
+  errors: string;
 }
 
 export function dataFolderAt(path: string): DataFolder {
@@ -33,6 +35,7 @@ export function dataFolderAt(path: string): DataFolder {
     restoring: below('restoring'),
     backups: below('backups'),
     app: below('app'),
+    errors: below('errors.log'),
   };
 }
 

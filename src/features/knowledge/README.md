@@ -8,6 +8,7 @@ Concepts: the table, the side panel, the full page, and everything for creating 
 | Filters                           | `ConceptFilters.tsx`                                                   |
 | Changes, bulk edits, context menu | `concept-actions.ts`                                                   |
 | Side panel, full page             | `ConceptPanel.tsx`, `ConceptPage.tsx`                                  |
+| What both show of a concept       | `concept-sections.ts`                                                  |
 | Quick creation with suggestions   | `ConceptQuickAdd.tsx` (also used by boards)                            |
 | Connections                       | `ConnectionList.tsx`, `ConnectionPicker.tsx`, `connection-actions.tsx` |
 | Created and modified, editable    | `record-dates.tsx` (also used by questions and boards)                 |

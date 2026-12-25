@@ -1,6 +1,6 @@
 import { createBoard, deleteBoard, updateBoard, type Id } from '@/domain';
 import { isBetween } from '../connections/connections';
-import { TITLES, toConnection } from '../connections/schema';
+import { ENDS, toConnection } from '../connections/schema';
 import { describeDeletion, type Deletion } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import { changeDates, ORDERS } from '../shared/fields';
@@ -21,7 +21,7 @@ import {
 import { differing } from '../shared/working-copy';
 import { placeNodes } from './placement';
 import {
-  NODE_TITLE,
+  NODE_CONCEPT,
   toBoard,
   toNode,
   type BoardAnswer,
@@ -78,10 +78,10 @@ export async function getBoard(
   const hasConnections = include.includes('connections');
   const found = await read(db, {
     boards: withIds('boards', [id]),
-    nodes: { ...(hasNodes ? nodesOf(id) : none('boardNodes')), also: NODE_TITLE },
+    nodes: { ...(hasNodes ? nodesOf(id) : none('boardNodes')), also: NODE_CONCEPT },
     connections: {
       ...(hasConnections ? select('relationships', drawnOn(id)) : none('relationships')),
-      also: TITLES,
+      also: ENDS,
     },
     kinds: hasConnections ? all('relationshipTypes') : none('relationshipTypes'),
   });
@@ -90,7 +90,7 @@ export async function getBoard(
   const kinds = found.kinds.map(({ value }) => value);
   return {
     ...toBoard(board),
-    ...(hasNodes && { nodes: found.nodes.map(({ value, also }) => toNode(value, also.title)) }),
+    ...(hasNodes && { nodes: found.nodes.map(toNode) }),
     ...(hasConnections && {
       connections: found.connections.map((connection) => toConnection(connection, kinds)),
     }),

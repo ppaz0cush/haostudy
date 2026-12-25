@@ -1,6 +1,32 @@
 import { expect, it } from 'vitest';
+import type { TableName } from '@/contract';
 import { startProgram } from '../testing/program';
 import type { Overview } from './schema';
+
+/** Where the overview tells about each kind of record. For a new kind, the compiler asks here. */
+const TOLD: Record<TableName, keyof Overview | keyof Overview['counts'] | 'not here'> = {
+  topics: 'topics',
+  concepts: 'concepts',
+  relationshipTypes: 'connectionKinds',
+  relationships: 'connections',
+  boards: 'boards',
+  boardNodes: 'not here',
+  questions: 'questions',
+  questionReviews: 'not here',
+  savedViews: 'not here',
+  documents: 'not here',
+  drawings: 'drawings',
+  attachments: 'files',
+};
+
+it('tells about every kind of record', async () => {
+  const program = await startProgram();
+  const { meaning: _, counts, ...lists } = await program.ask<Overview>('GET', '/overview');
+  const told = Object.keys({ ...counts, ...lists }).filter((name) => !name.startsWith('archived'));
+  expect(new Set(told)).toEqual(
+    new Set(Object.values(TOLD).filter((place) => place !== 'not here')),
+  );
+});
 
 it('counts what is not archived for every topic', async () => {
   const program = await startProgram();

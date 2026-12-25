@@ -49,13 +49,14 @@ starts the app and opens it in the browser. Closing its window stops the app.
 
 In `~/.haostudy`, outside of the project, so that nothing that happens to the project touches it. `HAOSTUDY_DATA` names another folder.
 
-| Path       | What                                                                        |
-| ---------- | --------------------------------------------------------------------------- |
-| `state`    | The database and the files. Belongs to the app, never change anything in it |
-| `backups`  | What `backup` writes, unless it is told otherwise                           |
-| `copies`   | The database from before each of the last five updates, without the files   |
-| `replaced` | What was there before each `restore`. Delete it when you are sure           |
-| `app`      | The app as it was built last. Can be deleted at any time                    |
+| Path         | What                                                                                                                                                             |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state`      | The database and the files. Belongs to the app, never change anything in it                                                                                      |
+| `backups`    | What `backup` writes, unless it is told otherwise                                                                                                                |
+| `copies`     | The database from before each of the last five updates, without the files                                                                                        |
+| `replaced`   | What was there before each `restore`. Delete it when you are sure                                                                                                |
+| `app`        | The app as it was built last. Can be deleted at any time                                                                                                         |
+| `errors.log` | Warnings and errors of the server with their time, also from before the last start. Above 1 MB, the next start renames it to `errors.log.1` and begins a new one |
 
 To move to another computer, make a backup and restore it there. Data of a version from before December 2026 is not in this folder but in the
 browser; the app offers to take it over when it is opened there.
@@ -83,6 +84,7 @@ Begin with `npm run tool -- health`. Change nothing before there is a copy.
 | The password was forgotten           | Stop the app, `npm run tool -- password`. All browsers have to sign in again; keys stay valid           |
 | An update went wrong                 | [Below](#going-back-when-an-update-was-bad)                                                             |
 | The app is slow, or a limit is close | `stats`                                                                                                 |
+| "Something unexpected happened"      | `errors.log` in the folder of the data: the request, the message, and where in the code it happened     |
 | The page is empty or fails           | The console of the browser, then _Download my data_ on the page itself                                  |
 
 ### It refuses to start

@@ -1,6 +1,6 @@
 import { createConcept, deleteConcepts, updateConcepts, type Id } from '@/domain';
 import { touches } from '../connections/connections';
-import { TITLES, toConnection } from '../connections/schema';
+import { ENDS, toConnection } from '../connections/schema';
 import { firstText } from '../documents/new-text';
 import { textOf, toDocument } from '../documents/read';
 import { targetOf } from '../documents/target';
@@ -89,7 +89,7 @@ export async function getConcept(
     documents: wants('document') ? targetOf(id).documents : none('documents'),
     connections: {
       ...select('relationships', touches(wants('connections') ? [id] : []), 'ORDER BY t.id'),
-      also: TITLES,
+      also: ENDS,
     },
     kinds: wants('connections') ? all('relationshipTypes') : none('relationshipTypes'),
     nodes: {

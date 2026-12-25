@@ -1,5 +1,5 @@
 import { queryWords } from '@/domain';
-import type { Page } from '../shared/pages';
+import { toPage, type Page } from '../shared/pages';
 import { hasState } from '../shared/fields';
 import { allOf, CURRENT_WORKSPACE } from '../shared/selection';
 import { foldText, ONE_BY_ONE } from './folding';
@@ -114,20 +114,20 @@ export async function search(db: D1Database, request: SearchRequest): Promise<Pa
     )
     .bind(...words, words.join(' '), request.limit, request.offset, JSON.stringify(words))
     .all<Row>();
-  const total = results[0]?.total ?? 0;
-  const end = request.offset + results.length;
-  return {
-    items: results.map(({ type, id, title, description, archivedAt, ...found }) => ({
-      type,
-      id,
-      title,
-      description,
-      archivedAt,
-      excerpt: excerptOf(found),
-    })),
-    total,
-    next: end < total ? end : null,
-  };
+  const items = results.map(({ type, id, title, description, archivedAt, ...found }) => ({
+    type,
+    id,
+    title,
+    description,
+    archivedAt,
+    excerpt: excerptOf(found),
+  }));
+  // Every row says how many there are, but a page beyond the last one has none.
+  const isBeyond = results.length === 0 && request.offset > 0;
+  const total = isBeyond
+    ? (await search(db, { ...request, limit: 1, offset: 0 })).total
+    : (results[0]?.total ?? 0);
+  return toPage(items, total, request.offset);
 }
 
 const excerptOf = ({ excerpt, isStart, isEnd }: Pick<Row, 'excerpt' | 'isStart' | 'isEnd'>) =>

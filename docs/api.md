@@ -3,15 +3,20 @@
 Whatever you can do in the app, a script or an AI agent can do with a key. `/api/v1/openapi.json` describes every route, with examples.
 It is written for somebody who knows nothing else, so an agent can start with it. This page shows the calls that matter most.
 
+How an agent should behave with the user's knowledge: `.agents/skills/work-with-knowledge/SKILL.md`. How it works inside:
+`server/README.md`.
+
 ## A key
 
 Create one in the app: **Settings, Account, Keys for programs**. One for each program, because the history shows its name as the author.
 The key is shown once and gives access to everything except the password, other keys, and whatever cannot be undone: a program can
 neither delete for good nor replace all data at once. Taking it back in the same place ends the access
-at once. Keep it out of files that are shared. The address is the one at which you open the app:
+at once. Keep it out of files that are shared. While the app is stopped, `npm run tool -- create-key <name>` makes one as well.
+
+The address is the one at which the app opens, with `/api/v1`. The app has to be started, but no tab has to be open:
 
 ```bash
-export HAOSTUDY=https://<address of the app>/api/v1 HAOSTUDY_KEY=hsk_…
+export HAOSTUDY=http://localhost:5180/api/v1 HAOSTUDY_KEY=hsk_…
 api() { curl -sS -H "Authorization: Bearer $HAOSTUDY_KEY" -H 'Content-Type: application/json' -X "$1" "$HAOSTUDY$2" "${@:3}"; }
 ```
 
@@ -63,16 +68,8 @@ A text is addressed by the id of its concept or question.
   changed the same thing since, the answer is `changed_meanwhile`, and nothing has happened.
 - **Repeating is safe** with a header such as `Idempotency-Key: write-behind-1`. The second request gets the answer of the first
   one, for a day.
-- **Say who you are** with a header such as `User-Agent: my-script`. At `workers.dev`, Cloudflare refuses Python's default one with error 1010, before the
-  app hears of the request.
 - **Errors** say what to do differently. A request that was refused has changed nothing.
-- **A search reads everything**, and Cloudflare's free plan allows 5 million rows a day. When they are used up, the app does not open either
-  until midnight UTC. With 500 concepts and 1,000 questions, a search costs 3,000 to 8,000 rows, and so do `/overview` and two steps in `/graph`:
-  500 a day are fine. A search and `/overview` grow with the content, so with five times as much, stay below 100. Keep the ids that you have found instead of
-  searching for them again, because one concept or question costs a few hundred rows at most. On your own computer there is no limit.
-- **Very long texts** (more than about 300 paragraphs, or 20 pages) can take more time than Cloudflare's free plan allows for a request. Read
-  them with `format=text` or `format=blocks`, which reach three times as far. A change that was stopped has changed nothing.
-- An open app shows changes within half a minute, and at once when the user comes back to it. It does not have to be open.
+- An open app shows changes within half a minute, and at once when the user comes back to it.
 
 ## Taking back
 
@@ -85,5 +82,15 @@ A text is addressed by the id of its concept or question.
 | Only a review or a place on a board was deleted | It is not in the trash on its own. Create it again                                                                                                                                                |
 | Nobody remembers what it was                    | "Version history…" in the menu of the concept or question has the text before each change of a program, with the author. After two days, only the last version of each day from each author stays |
 
-How an agent should behave with the user's knowledge: `.agents/skills/work-with-knowledge/SKILL.md`. How it works inside:
-`server/README.md`.
+## Only when the app is published
+
+On your own computer there are no such limits. At Cloudflare:
+
+- **Say who you are** with a header such as `User-Agent: my-script`. At `workers.dev`, Cloudflare refuses Python's default one with error
+  1010, before the app hears of the request.
+- **A search reads everything**, and the free plan allows 5 million rows a day. When they are used up, the app does not open either until
+  midnight UTC. With 500 concepts and 1,000 questions, a search costs 3,000 to 8,000 rows, and so do `/overview` and two steps in `/graph`:
+  500 a day are fine. A search and `/overview` grow with the content, so with five times as much, stay below 100. Keep the ids that you
+  have found instead of searching for them again, because one concept or question costs a few hundred rows at most.
+- **Very long texts** (more than about 300 paragraphs, or 20 pages) can take more time than the free plan allows for a request. Read
+  them with `format=text` or `format=blocks`, which reach three times as far. A change that was stopped has changed nothing.

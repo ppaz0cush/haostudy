@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { useLocation } from 'react-router';
+import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { closeHistory, useOpenHistory } from './history-session';
 
 const HistoryDialog = lazy(() =>
-  import('./HistoryDialog').then((module) => ({ default: module.HistoryDialog })),
+  import('./pages').then((module) => ({ default: module.HistoryDialog })),
 );
 
 /** Mounted once in the app shell, so that every menu can open the history. */
@@ -17,8 +18,10 @@ function OpenHistory() {
   useEffect(() => closeHistory, []);
   if (!owner) return null;
   return (
-    <Suspense>
-      <HistoryDialog key={owner.id} owner={owner} />
-    </Suspense>
+    <ErrorBoundary inDialog onClose={closeHistory}>
+      <Suspense>
+        <HistoryDialog key={owner.id} owner={owner} />
+      </Suspense>
+    </ErrorBoundary>
   );
 }

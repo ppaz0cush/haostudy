@@ -42,13 +42,7 @@ export const topicPageSchema = pageOf(topicSchema);
 
 export const newTopicSchema = named(
   'NewTopic',
-  z.strictObject({
-    name: content.name,
-    description: content.description.optional(),
-    color: content.color.optional(),
-    fundamentalConceptIds: content.fundamentalConceptIds.optional(),
-    order: content.order.optional(),
-  }),
+  z.strictObject(content).partial().extend({ name: content.name }),
   {
     name: 'Caching',
     description: 'Keeping copies of data where they are read faster',

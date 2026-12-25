@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { rankByText, type ColorName } from '@/domain';
 import { UI } from '../config/ui-config';
 import { cn } from '../lib/cn';
+import { keyOf, SHORTCUTS } from '../shortcuts';
 import { Dot } from './Tag';
 
 export interface Option {
@@ -120,7 +121,11 @@ export function OptionPicker({
             placeholder={placeholder}
             autoFocus
             onKeyDown={(event) => {
-              if (event.key !== 'F2' || !canEdit(highlighted.current)) return;
+              if (
+                keyOf(event.nativeEvent) !== SHORTCUTS.editOption.keys ||
+                !canEdit(highlighted.current)
+              )
+                return;
               event.preventDefault();
               edit(highlighted.current);
             }}

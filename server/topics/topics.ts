@@ -18,7 +18,12 @@ export const addTopic = (editor: Editor, draft: NewTopic): Promise<TopicAnswer> 
   edit(editor, {
     load: [all('topics'), withIds('concepts', draft.fundamentalConceptIds)],
     change: (copy) => {
-      requireReferences(copy, 'concepts', 'fundamentalConceptIds', draft.fundamentalConceptIds);
+      requireReferences(
+        copy,
+        'concepts',
+        'body.fundamentalConceptIds',
+        draft.fundamentalConceptIds,
+      );
       const { id } = createTopic(copy, draft);
       return toTopic(copy.found('topics', id));
     },
@@ -30,7 +35,12 @@ export const changeTopic = (editor: Editor, id: Id, change: TopicChange): Promis
     id,
     load: [withIds('concepts', change.fundamentalConceptIds)],
     change: (copy, topic) => {
-      requireReferences(copy, 'concepts', 'fundamentalConceptIds', change.fundamentalConceptIds);
+      requireReferences(
+        copy,
+        'concepts',
+        'body.fundamentalConceptIds',
+        change.fundamentalConceptIds,
+      );
       const patch = differing(topic, change);
       if (patch) updateTopic(copy, id, patch);
       return toTopic(copy.found('topics', id));

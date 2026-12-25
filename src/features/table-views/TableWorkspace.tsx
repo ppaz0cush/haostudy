@@ -3,7 +3,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import type { Id } from '@/domain';
 import { setPeekList, usePeek, type PeekTarget } from '@/navigation';
 import { capitalize, plural } from '@/shared/lib/format';
-import { completesSequence } from '@/shared/shortcuts';
+import { completesSequence, keyOf } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import {
   arrangeRows,
@@ -33,7 +33,7 @@ interface TableWorkspaceProps<T extends { id: Id }, F> {
   renderBulkActions: (ids: readonly Id[]) => ReactNode;
   /** For the clicked row, or for the whole selection when that row is part of it. `key` belongs to the clicked one. */
   getMenu: (rows: readonly T[], anchor: PopupAnchor, key: string) => MenuEntry[];
-  /** Single keys that act on the active row, for example `{ p: choosePriority }`. */
+  /** Shortcuts that act on the active row, by their keys in SHORTCUTS. */
   rowKeys: Record<string, (row: T, cell: (columnId: string) => HTMLElement, key: string) => void>;
   onCreate: () => void;
   /** More buttons next to "New". `orderedIds` are the visible rows from top to bottom. */
@@ -162,9 +162,8 @@ export function TableWorkspace<T extends { id: Id }, F>({
             )
           }
           onRowKey={(event, row, cell, key) => {
-            if (event.ctrlKey || event.metaKey || event.altKey) return;
             if (completesSequence(event.nativeEvent)) return;
-            const action = rowKeys[event.key];
+            const action = rowKeys[keyOf(event.nativeEvent)];
             if (!action) return;
             event.preventDefault();
             action(row, cell, key);

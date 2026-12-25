@@ -1,7 +1,7 @@
 import type { TableName, TrashEntry, TrashItem, TrashPage } from '@/contract';
 import { ApiError } from '../http/errors';
 import type { WorkspaceRow } from '../workspaces/workspaces';
-import { DELETED_RECORD, deletions, DOCUMENT_OF_DELETED } from './deleted';
+import { DELETED_RECORD, deletions, NUMBER_OF_TEXTS } from './deleted';
 
 const PAGE_SIZE = 100;
 /** An entry names this many of the things that were deleted. */
@@ -74,7 +74,7 @@ async function describeEntries(
     db.prepare(sql).bind(workspaceId, JSON.stringify(rows.map(({ step }) => step)));
   const [deleted, changed, items] = (await db.batch([
     run(
-      `SELECT d.step_id AS step, d.table_name AS name, count(*) AS number, count(${DOCUMENT_OF_DELETED}) AS texts
+      `SELECT d.step_id AS step, d.table_name AS name, count(*) AS number, sum(${NUMBER_OF_TEXTS}) AS texts
        FROM (${deletions(inSteps, 'changes_by_step')}) d JOIN ${DELETED_RECORD} WHERE NOT d.is_back GROUP BY d.step_id, d.table_name`,
     ),
     run(

@@ -1,5 +1,5 @@
 import { CONFIDENCE_LEVELS, confidenceLabel, type Confidence } from '@/domain';
-import type { Choice } from '@/shared/ui/Property';
+import type { Choice } from '@/shared/ui/choices';
 
 const CONFIDENCE_TONES = { 1: 'red', 2: 'orange', 3: 'amber', 4: 'teal', 5: 'green' } as const;
 

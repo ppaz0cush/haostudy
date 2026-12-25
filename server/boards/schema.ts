@@ -11,6 +11,7 @@ import {
   versionField,
 } from '../http/schemas';
 import { changeOfDates, topicFilter, topicIdsField } from '../shared/fields';
+import { conceptRefSchema, parseConceptRef, selectConceptRef } from '../shared/concept-ref';
 import type { Complete, Found, Selection } from '../shared/selection';
 
 const content = {
@@ -77,11 +78,12 @@ const conceptId = z.string().meta({
 export const nodeSchema = named(
   'Node',
   z
-    .object({ conceptId, title: z.string(), ...appearance })
+    .object({ conceptId, ...conceptRefSchema.omit({ id: true }).shape, ...appearance })
     .meta({ description: 'The place and the look of a concept on one board' }),
   {
     conceptId: 'cpt_cache_aside',
     title: 'Cache-aside',
+    archivedAt: null,
     x: 0,
     y: 0,
     width: 160,
@@ -170,12 +172,11 @@ export type NodesAnswer = z.output<typeof nodesSchema>;
 
 export const newBoardSchema = named(
   'NewBoard',
-  z.strictObject({
-    name: content.name,
-    description: content.description.optional(),
-    topicIds: content.topicIds.optional(),
-    nodes: eachOnce(z.array(newNodeSchema)).optional(),
-  }),
+  z
+    .strictObject(content)
+    .omit({ hiddenConnectionIds: true })
+    .partial()
+    .extend({ name: content.name, nodes: eachOnce(z.array(newNodeSchema)).optional() }),
   {
     name: 'Reading fast',
     topicIds: ['top_caching'],
@@ -206,12 +207,22 @@ export const toBoard = ({ version, value }: Found<'boards'>): BoardAnswer =>
     updatedAt: value.updatedAt,
   }) satisfies Complete<'boards', 'datesSetAt' | 'hiddenRelationshipIds'>;
 
-/** Only the title, so that reading a board does not load all of its concepts. */
-export const NODE_TITLE: Selection['also'] = {
-  title: '(SELECT title FROM concepts WHERE workspace_id = t.workspace_id AND id = t.concept_id)',
-};
+export const NODE_CONCEPT: Selection['also'] = { concept: selectConceptRef('t.concept_id') };
 
-export const toNode = (
-  { conceptId: id, x, y, width, height, shape, color }: Found<'boardNodes'>['value'],
-  title = '',
-): NodeAnswer => ({ conceptId: id, title, x, y, width, height, shape, color });
+export function toNode({
+  value: { conceptId: id, x, y, width, height, shape, color },
+  also,
+}: Pick<Found<'boardNodes'>, 'value' | 'also'>): NodeAnswer {
+  const { title, archivedAt } = parseConceptRef(id, also.concept);
+  return {
+    conceptId: id,
+    title,
+    archivedAt,
+    x,
+    y,
+    width,
+    height,
+    shape,
+    color,
+  } satisfies Complete<'boardNodes', 'id' | 'boardId' | 'createdAt' | 'updatedAt'>;
+}

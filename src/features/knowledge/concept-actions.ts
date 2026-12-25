@@ -3,8 +3,6 @@ import {
   ArchiveRestore,
   Compass,
   CopyPlus,
-  Copy,
-  ExternalLink,
   History,
   PanelRight,
   Pencil,
@@ -24,9 +22,11 @@ import {
 } from '@/domain';
 import { openHistory } from '@/features/history';
 import { openTopicPicker } from '@/features/topics';
-import { routes } from '@/navigation';
+import { copyLink, openInNewTab, routes } from '@/navigation';
 import { live } from '@/shared/lib/live';
 import { plural } from '@/shared/lib/format';
+import { SHORTCUTS } from '@/shared/shortcuts';
+import { choiceEntries } from '@/shared/ui/choices';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
@@ -107,21 +107,15 @@ function describe(ids: readonly Id[]): string {
   return ids.length === 1 && title ? `“${title}”` : plural(ids.length, 'concept');
 }
 
-const statusEntries = (ids: readonly Id[], current?: Concept['status']): MenuEntry[] =>
-  STATUS_CHOICES.map(({ value, label, tone }) => ({
-    label,
-    tone,
-    checked: value === current,
-    onSelect: () => conceptActions.update(ids, { status: value }, 'Set status'),
-  }));
+const statusEntries = (ids: readonly Id[], current?: Concept['status']) =>
+  choiceEntries(STATUS_CHOICES, current, (status) =>
+    conceptActions.update(ids, { status }, 'Set status'),
+  );
 
-const priorityEntries = (ids: readonly Id[], current?: Concept['priority']): MenuEntry[] =>
-  PRIORITY_CHOICES.map(({ value, label, tone }) => ({
-    label,
-    tone,
-    checked: value === current,
-    onSelect: () => conceptActions.update(ids, { priority: value }, 'Set priority'),
-  }));
+const priorityEntries = (ids: readonly Id[], current?: Concept['priority']) =>
+  choiceEntries(PRIORITY_CHOICES, current, (priority) =>
+    conceptActions.update(ids, { priority }, 'Set priority'),
+  );
 
 interface ConceptMenuOptions {
   /** Left out where the concept is open already. */
@@ -151,22 +145,18 @@ export function conceptMenu(
                 {
                   label: 'Open',
                   icon: PanelRight,
-                  shortcut: 'enter',
+                  shortcut: SHORTCUTS.tableOpen.keys,
                   onSelect: () => open(first.id),
                 },
               ]
             : []),
-          {
-            label: 'Open in new tab',
-            icon: ExternalLink,
-            onSelect: () => window.open(routes.concept(first.id), '_blank'),
-          },
+          openInNewTab(routes.concept(first.id)),
           ...(rename
             ? [
                 {
                   label: 'Rename',
                   icon: Pencil,
-                  shortcut: 'f2',
+                  shortcut: SHORTCUTS.tableRename.keys,
                   onSelect: () => rename(first.id),
                 },
               ]
@@ -176,12 +166,7 @@ export function conceptMenu(
             icon: Compass,
             onSelect: () => navigate(routes.explore(first.id)),
           },
-          {
-            label: 'Copy link',
-            icon: Copy,
-            onSelect: () =>
-              void navigator.clipboard.writeText(window.location.origin + routes.concept(first.id)),
-          },
+          copyLink(routes.concept(first.id)),
           {
             label: 'Version history…',
             icon: History,

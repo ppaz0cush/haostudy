@@ -51,6 +51,11 @@ it('drawings say whose text shows them and what they look like', async () => {
     items: [shown, { id: 'drw_nowhere', shownIn: null, picture: null, otherVersions: 0 }],
     total: 2,
   });
+  expect(await program.ask('GET', '/drawings?offset=9')).toEqual({
+    items: [],
+    total: 2,
+    next: null,
+  });
 });
 
 it('the content is what the app has stored', async () => {

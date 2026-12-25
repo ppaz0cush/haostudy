@@ -26,6 +26,6 @@ export async function replaceData({
     await run((value) => showProgress({ label, value }));
   } catch (error) {
     showProgress(null);
-    await tell(failure, `${reasonOf(error).replace(/\.$/, '')}. The current data is unchanged.`);
+    await tell(failure, `${reasonOf(error)} The current data is unchanged.`);
   }
 }

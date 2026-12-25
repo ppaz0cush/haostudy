@@ -173,6 +173,19 @@ describe('after a long time', () => {
     ]);
   });
 
+  it('keeps how everything was before a program changed it', async () => {
+    await user.save([concept('cpt_1', { title: 'My words' }), board('brd_1', 'My board')]);
+    const actor = 'key: Copilot';
+    for (const title of ['Its words', 'Its other words']) {
+      await user.save([concept('cpt_1', { title }), board('brd_1', title)], { actor });
+    }
+    await age(100);
+    await tidy();
+    const { states } = await history('cpt_1');
+    expect(states.map(({ value }) => (value as { title: string }).title)).toContain('My words');
+    expect((await kinds()).filter((kind) => kind === 'brd_1 update')).toHaveLength(2);
+  });
+
   it('keeps everything in the trash, whatever it is', async () => {
     await user.save([
       concept('cpt_1'),
@@ -245,6 +258,13 @@ describe('the addresses', () => {
       error: { code: 'forbidden' },
     });
     expect(await browser.ask('POST', `${path}/trash/purge`, request)).toEqual({ done: true });
+
+    // The trash does not have files, so a program cannot use the way of the app, on which it could delete them.
+    const since = { revision: user.revision, head: '' };
+    const changes = [removal('attachments', 'att_1')];
+    expect(
+      await program.ask('POST', `${path}/changes`, { since, batch: 'batch-1', changes }),
+    ).toMatchObject({ error: { code: 'forbidden' } });
     expect((await program.ask<TrashPage>('GET', `${path}/trash`)).entries).toEqual([]);
   });
 });

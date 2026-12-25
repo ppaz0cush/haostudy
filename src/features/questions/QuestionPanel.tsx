@@ -24,13 +24,22 @@ export function QuestionPanel({ questionId }: { questionId: Id }) {
         <QuestionProperties question={question} />
       </div>
       <AnswerSection key={question.id} question={question} />
+      <QuestionSections question={question} />
+    </div>
+  );
+}
+
+/** What belongs to a question besides its answer, for the side panel and the page. */
+export function QuestionSections({ question }: { question: Question }) {
+  return (
+    <>
       <DetailSection title="Related knowledge">
         <RelatedKnowledge question={question} />
       </DetailSection>
       <DetailSection title="Reviews">
         <ReviewHistory questionId={question.id} />
       </DetailSection>
-    </div>
+    </>
   );
 }
 

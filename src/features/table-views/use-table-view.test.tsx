@@ -1,8 +1,17 @@
+import { renderHook } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
+import { currentSchemaVersion } from '@/data';
 import { EMPTY_CONCEPT_FILTER, type ConceptView } from '@/domain';
-import { createTableViewStore } from './use-table-view';
+import { createTableViewStore, useTableView } from './use-table-view';
 
 beforeEach(() => localStorage.clear());
+
+const remember = (state: object) =>
+  localStorage.setItem(
+    'haostudy:table-concepts',
+    JSON.stringify({ state, version: currentSchemaVersion() }),
+  );
+const createView = () => createTableViewStore<ConceptView>('concepts', EMPTY_CONCEPT_FILTER);
 
 it('continues with what an earlier version was showing', () => {
   const layout = {
@@ -17,10 +26,30 @@ it('continues with what an earlier version was showing', () => {
     'haostudy:table-concepts',
     JSON.stringify({ state: { viewId: 'viw_1', filter, layout }, version: 1 }),
   );
-  const { store } = createTableViewStore<ConceptView>('concepts', EMPTY_CONCEPT_FILTER);
-  expect(store.getState()).toEqual({
+  expect(createView().store.getState()).toEqual({
     viewId: 'viw_1',
     filter: { ...filter, statuses: ['editing'] },
     layout,
   });
+});
+
+it('drops only what it cannot use from the filters and columns of another version', () => {
+  const { initial } = createView();
+  remember({
+    viewId: null,
+    filter: { text: 'redis', document: 'outdated', color: 'red', statuses: ['editing', 'gone'] },
+    layout: { groupBy: 'topic', columnWidths: { title: 'wide' } },
+  });
+  expect(createView().store.getState()).toEqual({
+    viewId: null,
+    filter: { ...EMPTY_CONCEPT_FILTER, text: 'redis' },
+    layout: { ...initial.layout, groupBy: 'topic' },
+  });
+});
+
+it('does not take what it reads again for a change of the view', () => {
+  const { initial } = createView();
+  remember(initial);
+  const { result } = renderHook(() => useTableView(createView()));
+  expect(result.current).toMatchObject({ isModified: false, isFiltered: false });
 });

@@ -47,7 +47,12 @@ The app SHALL let an assistant read all records, documents, drawings and files, 
 #### Scenario: Same answer as the API
 
 - **WHEN** an assistant reads an item through an open tab or through the API for programs
-- **THEN** both describe its connections in the same way, include what is archived and mark it as archived, and say whether the Markdown of a text is complete
+- **THEN** both give the same answer, include what is archived and mark it as archived, and say whether the Markdown of a text is complete
+
+#### Scenario: Not saved
+
+- **WHEN** the latest changes of the user cannot be saved, and an assistant asks for something that they may concern
+- **THEN** the answer says that they are missing, and how to read them
 
 #### Scenario: A question that cannot be answered
 

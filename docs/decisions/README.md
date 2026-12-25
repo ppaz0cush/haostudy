@@ -17,3 +17,4 @@ context, decision, consequences.
 | [0009](0009-backups-and-updates.md)             | Backups as archives, copies before updates                 |
 | [0010](0010-server.md)                          | A server on Cloudflare, one revision for all data          |
 | [0011](0011-tools-and-data-on-this-computer.md) | Data in a folder of its own, tools that run the app's code |
+| [0012](0012-one-api-for-assistants.md)          | One implementation for programs and AI assistants          |

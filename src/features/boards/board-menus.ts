@@ -2,7 +2,6 @@ import {
   CircleHelp,
   Compass,
   EyeOff,
-  ExternalLink,
   Focus,
   Grid3x3,
   Maximize,
@@ -32,7 +31,7 @@ import {
   type NodeShape,
 } from '@/domain';
 import { conceptActions, connectionMenu } from '@/features/knowledge';
-import { routes } from '@/navigation';
+import { openInNewTab, routes } from '@/navigation';
 import { capitalize, plural } from '@/shared/lib/format';
 import { setPreferences, usePreferences } from '@/shared/preferences';
 import { SHORTCUTS } from '@/shared/shortcuts';
@@ -110,11 +109,7 @@ export function nodeMenu(node: BoardNode, commands: BoardCommands): MenuEntry[] 
       shortcut: SHORTCUTS.tableOpen.keys,
       onSelect: () => commands.open(conceptId),
     },
-    {
-      label: 'Open in new tab',
-      icon: ExternalLink,
-      onSelect: () => window.open(routes.concept(conceptId), '_blank'),
-    },
+    openInNewTab(routes.concept(conceptId)),
     {
       label: 'Rename',
       icon: Pencil,

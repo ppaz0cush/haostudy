@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { readVersions, type ContentTable, type ContentVersion } from '@/data';
 import type { Id } from '@/domain';
+import { useLoaded } from '@/shared/hooks/use-loaded';
 import { cn } from '@/shared/lib/cn';
-import { formatDateTime } from '@/shared/lib/format';
+import { formatDateTime, formatSize } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
-import { EmptyState, Loading } from '@/shared/ui/feedback';
-import { useLoaded } from './use-loaded';
+import { EmptyState, Loading, LoadProblem } from '@/shared/ui/feedback';
 
 interface VersionBrowserProps {
   table: ContentTable;
@@ -132,20 +132,5 @@ function VersionItem({
         </span>
       </button>
     </li>
-  );
-}
-
-const formatSize = (characters: number): string =>
-  characters < 1_000_000
-    ? `${Math.max(1, Math.round(characters / 1000)).toLocaleString('en')} kB`
-    : `${(characters / 1_000_000).toFixed(1)} MB`;
-
-export function LoadProblem({ reason, onRetry }: { reason: string; onRetry: () => void }) {
-  return (
-    <EmptyState
-      title="This could not be loaded"
-      description={reason}
-      action={<Button onClick={onRetry}>Try again</Button>}
-    />
   );
 }
