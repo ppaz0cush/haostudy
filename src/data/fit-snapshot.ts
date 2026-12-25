@@ -7,11 +7,15 @@ import {
 import {
   COLLECTION_NAMES,
   ensureFallbackRelationshipType,
+  idsIn,
   repairReferences,
+  textFieldsOf,
   type CollectionName,
   type Collections,
+  type Concept,
   type Drawing,
   type Id,
+  type Question,
   type RichDocument,
 } from '@/domain';
 import { createRecordingTx, type EntityState } from './entity-store';
@@ -45,18 +49,13 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
     ),
   );
   const documents = new Set(snapshot.documents.map(({ id }) => id));
-  const isMissing = (id: Id | null) => id !== null && !documents.has(id);
-  const withoutDocument = [
-    ...tx.list('concepts').filter(({ documentId }) => isMissing(documentId)),
-    ...tx.list('questions').filter(({ answerDocumentId }) => isMissing(answerDocumentId)),
-  ];
   const known = new Set(complete.documents.map(({ id }) => id));
-  const lostBefore = withoutDocument.filter(
-    (owner) => !known.has(('documentId' in owner ? owner.documentId : owner.answerDocumentId)!),
-  );
-  for (const { id } of withoutDocument) {
-    tx.update('concepts', id, { documentId: null });
-    tx.update('questions', id, { answerDocumentId: null });
+  const lostBefore: string[] = [];
+  for (const { collection, field, record } of listTextFields(snapshot)) {
+    const [missing] = idsIn(record, field).filter((id) => !documents.has(id));
+    if (!missing) continue;
+    if (!known.has(missing)) lostBefore.push(record.title);
+    tx.update(collection, record.id, { [field]: null });
   }
 
   const changes = tx.changes();
@@ -87,7 +86,7 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
       'with a reference to something that does not exist',
       'corrected',
     ),
-    ...lostBefore.map(({ title }) => `“${title}” had lost its text already`),
+    ...lostBefore.map((title) => `“${title}” had lost its text already`),
   ].filter((repair) => repair !== null);
   return {
     snapshot: {
@@ -100,12 +99,23 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
   };
 }
 
+/** Every record that can have a text, once for each. */
+const listTextFields = ({ collections }: WorkspaceSnapshot) =>
+  COLLECTION_NAMES.flatMap((collection) =>
+    textFieldsOf(collection).flatMap((field) =>
+      (collections[collection] as readonly (Concept | Question)[]).map((record) => ({
+        collection,
+        field,
+        record,
+      })),
+    ),
+  );
+
 /** One record that is too large must not keep everything else from being imported. */
 function withoutTooLarge(snapshot: WorkspaceSnapshot) {
-  const { concepts, questions } = snapshot.collections;
   const ownerOf = (documentId: Id | undefined) =>
-    concepts.find((concept) => concept.documentId === documentId) ??
-    questions.find((question) => question.answerDocumentId === documentId);
+    listTextFields(snapshot).find(({ field, record }) => idsIn(record, field)[0] === documentId)
+      ?.record;
   const showing = (id: Id) =>
     snapshot.documents.find(({ blocks }) => JSON.stringify(blocks).includes(`"${id}"`))?.id;
   const tooLarge: string[] = [];

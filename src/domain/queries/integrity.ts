@@ -1,5 +1,6 @@
 import type { Id } from '../entities';
-import type { CollectionName, Collections, Tx } from '../transaction';
+import { idsIn, linkFieldsOf } from '../references';
+import { COLLECTION_NAMES, type Tx } from '../transaction';
 
 /**
  * The ids of everything that is in use, by any record except the ignored ones. Undo asks for them so
@@ -8,20 +9,12 @@ import type { CollectionName, Collections, Tx } from '../transaction';
  */
 export function idsInUse(tx: Tx, ignored: ReadonlySet<Id>): ReadonlySet<Id> {
   const used = new Set<Id>();
-  const collect = <K extends CollectionName>(
-    collection: K,
-    idsOf: (record: Collections[K]) => readonly Id[],
-  ) => {
+  for (const collection of COLLECTION_NAMES) {
+    const fields = linkFieldsOf(collection).filter(([field]) => field !== 'hiddenRelationshipIds');
     for (const record of tx.list(collection)) {
-      if (!ignored.has(record.id)) for (const id of idsOf(record)) used.add(id);
+      if (ignored.has(record.id)) continue;
+      for (const [field] of fields) for (const id of idsIn(record, field)) used.add(id);
     }
-  };
-  collect('topics', (topic) => topic.fundamentalConceptIds);
-  collect('concepts', (concept) => concept.topicIds);
-  collect('relationships', ({ sourceId, targetId, typeId }) => [sourceId, targetId, typeId]);
-  collect('boards', (board) => board.topicIds);
-  collect('boardNodes', ({ boardId, conceptId }) => [boardId, conceptId]);
-  collect('questions', ({ topicIds, conceptIds }) => [...topicIds, ...conceptIds]);
-  collect('questionReviews', (review) => [review.questionId]);
+  }
   return used;
 }
