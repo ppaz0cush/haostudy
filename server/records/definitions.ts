@@ -178,19 +178,3 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     ...timestamps,
   }),
 };
-
-/** A record comes after everything it refers to. Deleting goes the other way. */
-export const PARENTS_FIRST = [
-  'attachments',
-  'drawings',
-  'documents',
-  'topics',
-  'relationshipTypes',
-  'concepts',
-  'relationships',
-  'boards',
-  'boardNodes',
-  'questions',
-  'questionReviews',
-  'savedViews',
-] as const satisfies readonly TableName[];

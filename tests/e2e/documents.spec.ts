@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { addParagraph, pageEditor } from './editors';
 import { expect, reload, test, waitUntilSaved } from './fixtures';
+import { addStoredBlocks } from './stored';
 
 /** A 2x2 PNG. */
 const PNG =
@@ -75,42 +76,6 @@ async function expectStoredImages(page: Page, count: number): Promise<void> {
   const images = page.locator('.bn-editor img');
   await expect(images).toHaveCount(count);
   for (const image of await images.all()) await expect(image).toHaveJSProperty('naturalWidth', 2);
-}
-
-/**
- * Adds blocks at the end of a concept's document that cannot be entered by hand, as another tab
- * with a different version of the app would do it. Returns what is stored then.
- */
-async function addStoredBlocks(page: Page, conceptId: string, blocks: unknown[]): Promise<unknown> {
-  return page.evaluate(
-    async ([id, added]) => {
-      const result = <T>(request: IDBRequest<T>) =>
-        new Promise<T>((resolve, reject) => {
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
-      const db = await result(indexedDB.open('haostudy'));
-      const transaction = db.transaction(['concepts', 'documents', 'meta'], 'readwrite');
-      const [concepts, documents, meta] = ['concepts', 'documents', 'meta'].map((name) =>
-        transaction.objectStore(name),
-      );
-      const { documentId } = await result(concepts!.get(id));
-      const document = await result(documents!.get(documentId));
-      if (added.length > 0) {
-        document.blocks.push(...added);
-        const revision = ((await result(meta!.get('revision')))?.value ?? 0) + 1;
-        const workspaceId = (await result(meta!.get('workspace'))).id;
-        await result(documents!.put(document));
-        await result(meta!.put({ key: 'revision', value: revision }));
-        const changes = [{ table: 'documents', id: documentId, value: document }];
-        const message = { type: 'saved', workspaceId, revision, changes };
-        new BroadcastChannel('haostudy').postMessage(message);
-      }
-      db.close();
-      return document;
-    },
-    [conceptId, blocks] as const,
-  );
 }
 
 const styled = (text: string, styles = {}) => [{ type: 'text', text, styles }];
@@ -206,6 +171,7 @@ test.describe('documents', () => {
 
   test('colors, alignment and line breaks look the same in the editor and in the reader', async ({
     page,
+    server,
   }) => {
     const cell = (text: string, props = {}) => ({
       type: 'tableCell',
@@ -249,7 +215,7 @@ test.describe('documents', () => {
       Promise.all(texts.map(async (text) => ({ text, ...(await lookOf(container, text)) })));
     await page.goto('/');
     await waitUntilSaved(page);
-    await addStoredBlocks(page, 'cpt_redis-cluster', blocks);
+    await addStoredBlocks(server, 'cpt_redis-cluster', blocks);
 
     for (const theme of ['dark', 'light']) {
       await page.goto('/concepts/cpt_redis-cluster');
@@ -320,10 +286,11 @@ test.describe('documents that the editor cannot open', () => {
 
   test('are shown for reading and stay as they are when they contain something unknown', async ({
     page,
+    server,
   }) => {
     await page.goto('/knowledge');
     await waitUntilSaved(page);
-    const stored = await addStoredBlocks(page, 'cpt_rate-limiting', newer());
+    const stored = await addStoredBlocks(server, 'cpt_rate-limiting', newer());
 
     await page.goto('/knowledge?peek=concept:cpt_rate-limiting');
     const panel = page.getByRole('complementary', { name: 'Concept' });
@@ -345,16 +312,17 @@ test.describe('documents that the editor cannot open', () => {
     await reload(page);
     await expect(page.getByRole('button', { name: 'Status' })).toContainText('Learning');
     await expect(notice).toBeVisible();
-    expect(await addStoredBlocks(page, 'cpt_rate-limiting', [])).toEqual(stored);
+    expect(await addStoredBlocks(server, 'cpt_rate-limiting', [])).toEqual(stored);
   });
 
   test('keep what was just written when something unknown arrives from another tab', async ({
     page,
+    server,
   }) => {
     await page.goto('/concepts/cpt_rate-limiting');
     await waitUntilSaved(page);
     await addParagraph(page, pageEditor(page), 'The last words');
-    await addStoredBlocks(page, 'cpt_rate-limiting', newer());
+    await addStoredBlocks(server, 'cpt_rate-limiting', newer());
     const main = page.getByRole('main');
     for (const isStored of [false, true]) {
       if (isStored) await reload(page);
@@ -370,10 +338,12 @@ test.describe('an error in the side panel', () => {
   // The error that the scenario causes, as a development and as a production build report it.
   test.use({ allowErrors: /React will try to recreate|Cannot (read|convert) .*undefined/ });
 
-  test('can be closed, and leaves everything else as it is', async ({ page }) => {
+  test('can be closed, and leaves everything else as it is', async ({ page, server }) => {
     await page.goto('/knowledge');
     await waitUntilSaved(page);
-    await addStoredBlocks(page, 'cpt_rate-limiting', [block('paragraph', {}, [{ type: 'text' }])]);
+    await addStoredBlocks(server, 'cpt_rate-limiting', [
+      block('paragraph', {}, [{ type: 'text' }]),
+    ]);
     await page.reload();
     const filter = page.getByLabel('Filter concepts');
     await filter.fill('rate limiting');

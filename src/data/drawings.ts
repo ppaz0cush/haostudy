@@ -7,15 +7,17 @@ import {
   type DrawingPreview,
   type Id,
 } from '@/domain';
-import { createAttachment, readAttachment } from './attachments';
+import { createAttachment } from './attachments';
 import { createContentCache, type ContentEntry } from './content-cache';
 import { fingerprint, isSame } from './merge';
 import { getGateway, persistence, type QueuedChange } from './persistence';
+import { readAttachment } from './read-content';
 
 const cache = createContentCache('drawings');
 
 export const useDrawing: (id: Id | null) => ContentEntry<Drawing> = cache.use;
 export const receiveDrawing = cache.receive;
+export const isDrawingKnown = cache.isKnown;
 export const getCachedDrawing = cache.get;
 export const retryDrawing = (id: Id): void => void cache.load(id);
 
@@ -161,7 +163,7 @@ export async function reserveDrawing(id: Id): Promise<(() => void) | null> {
     return null;
   }
   const release = async () => {
-    while (persistence.get('drawings', id)) {
+    while (persistence.get('drawings', id) && !persistence.isRefused('drawings', id)) {
       if (!(await persistence.flush())) await new Promise((resolve) => setTimeout(resolve, 1000));
     }
     leave(unlock);

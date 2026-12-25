@@ -8,10 +8,10 @@ somebody has seen it work.
 - [x] BE-00 Investigate the repository and the audit. Baseline on 2026-12-25: 417 unit tests, 149 scenarios, 6 of 6
       performance targets
 - [x] BE-01 Design, tried out against the real runtime
-- [ ] BE-02 Worker, local development, test projects
-- [ ] BE-03 Database schema, migrations, saving and loading records
-- [ ] BE-04 Password, sessions, keys, rate limit
-- [ ] BE-10 Server gateway: the app runs on the server, with several tabs and computers
+- [x] BE-02 Worker, local development, test projects
+- [x] BE-03 Database schema, migrations, saving and loading records
+- [x] BE-04 Password, sessions, keys, rate limit (screens for keys and sessions: BE-09)
+- [x] BE-10 Server gateway: the app runs on the server, with several tabs and computers
 
 ## Features
 
@@ -20,13 +20,13 @@ somebody has seen it work.
 - [ ] BE-07 Boards and graph in the API
 - [ ] BE-08 Questions and reviews in the API
 - [ ] BE-09 Preferences on the server, trash
-- [ ] BE-11 Import from the browser, and tests with data of every earlier version
+- [x] BE-11 Import from the browser, and tests with data of every earlier version
 
 ## Operation
 
 - [ ] BE-12 Backup, restore, and proof that a backup can be restored
 - [ ] BE-13 Inspection and integrity tools, OpenAPI
-- [ ] BE-14 Browser scenarios on the server
+- [x] BE-14 Browser scenarios on the server
 - [ ] BE-15 Performance with the expected and the stress dataset
 - [ ] BE-16 CI and deployment, prepared but not switched on
 - [ ] BE-17 Independent audit, and its findings fixed

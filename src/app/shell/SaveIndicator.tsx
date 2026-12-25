@@ -1,5 +1,5 @@
 import { Check, CloudAlert, LoaderCircle } from 'lucide-react';
-import { persistence, useSaveStatus } from '@/data';
+import { persistence, useAccess, useSaveStatus } from '@/data';
 import { downloadBackup } from '@/features/settings';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
@@ -33,12 +33,10 @@ export function SaveIndicator() {
 }
 
 export function SaveErrorBar() {
-  const { phase, unsaved, error } = useSaveStatus();
+  const { phase, unsaved, error, refused } = useSaveStatus();
+  const { problem } = useAccess();
   if (phase !== 'error' && !(error && unsaved > 0)) return null;
-  // The recovery copy has no room for files. Everything else survives a restart.
-  const hasNewFile = persistence
-    .pending()
-    .some(({ table, value, isDerived }) => table === 'attachments' && value && !isDerived);
+  const isRefused = refused > 0 && refused === unsaved;
   return (
     <div
       role="alert"
@@ -47,13 +45,19 @@ export function SaveErrorBar() {
       <CloudAlert size={15} aria-hidden />
       <span className="min-w-0 flex-1 truncate">
         {plural(unsaved, 'change')} could not be saved ({error}).{' '}
-        {hasNewFile
-          ? 'Keep this tab open: a new image would be lost with it. Saving is retried automatically.'
+        {isRefused
+          ? 'Nothing is lost: everything else was saved, and this stays in this browser until you change it.'
           : 'Nothing is lost: saving is retried automatically, even after a restart.'}
       </span>
-      <Button size="sm" onClick={() => void persistence.flush()}>
-        Retry now
-      </Button>
+      {problem ? (
+        <Button size="sm" onClick={() => useAccess.setState({ isAsking: true })}>
+          {problem === 'signed-out' ? 'Sign in' : 'Reload'}
+        </Button>
+      ) : (
+        <Button size="sm" onClick={() => void persistence.flush()}>
+          Retry now
+        </Button>
+      )}
       <Button size="sm" onClick={() => void downloadBackup()}>
         Download backup
       </Button>

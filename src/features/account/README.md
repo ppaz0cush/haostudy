@@ -1,0 +1,11 @@
+# account
+
+Who may use the data: one owner with a password, and no user name.
+
+- `SignInForm` and `SetUpForm` are shown before the app starts (`app/Root.tsx`). Only a local server lets the first password be chosen in
+  the browser.
+- `AccessDialog` appears while the user is working and the session has ended, or the app was updated on the server. Nothing that was written is
+  lost: it stays in the queue and in the journal.
+- `PasswordInput` works with password managers. They need the hidden user name.
+
+What happens with a password is in `src/data/account.ts` and `src/contract/password.ts`. Tests: `tests/e2e/start.spec.ts`.

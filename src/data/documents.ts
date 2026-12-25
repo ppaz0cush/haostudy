@@ -15,6 +15,7 @@ const cache = createContentCache('documents');
 export const loadDocument = cache.load;
 export const useDocument: (id: Id | null) => ContentEntry<RichDocument> = cache.use;
 export const receiveDocument = cache.receive;
+export const isDocumentKnown = cache.isKnown;
 export const getCachedDocument = cache.get;
 export const retryDocument = (id: Id): void => void cache.load(id);
 

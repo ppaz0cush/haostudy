@@ -21,11 +21,6 @@ export function formatRelative(iso: string, now: number = Date.now()): string {
 
 export const formatDateTime = (iso: string): string => dateTime.format(new Date(iso));
 
-export const formatBytes = (bytes: number): string =>
-  bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-
 export const plural = (count: number, singular: string, pluralForm = `${singular}s`): string =>
   `${count.toLocaleString('en')} ${count === 1 ? singular : pluralForm}`;
 

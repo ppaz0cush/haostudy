@@ -9,7 +9,7 @@ async function rescue(): Promise<string> {
   try {
     // What is not saved yet is read from the copy that this makes.
     persistence.secure();
-    const { file, problem, missingFiles, hasEarlierData } = await rescueData();
+    const { file, problem, missingFiles } = await rescueData();
     downloadFile(file, 'haostudy-backup', 'zip');
     return [
       problem
@@ -18,7 +18,6 @@ async function rescue(): Promise<string> {
       ...(missingFiles.length > 0
         ? [`These images or files could not be read: ${missingFiles.join(', ')}.`]
         : []),
-      ...(hasEarlierData ? ['Earlier data stays in this browser and is not in the file.'] : []),
     ].join(' ');
   } catch (error) {
     return error instanceof Error ? `${error.message}.` : String(error);

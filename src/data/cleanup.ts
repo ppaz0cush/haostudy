@@ -1,11 +1,13 @@
 import type { Id } from '@/domain';
 import { receiveDocument } from './documents';
 import { receiveDrawing } from './drawings';
-import type { TableName, WorkspaceSnapshot } from '@/contract';
+import type { TableName } from '@/contract';
+import { useEntities } from './entity-store';
+import type { LoadedRecords } from './gateway/types';
 import { idsIn } from './ids-in';
-import { getGateway, journal, persistence } from './persistence';
-import { currentSnapshot } from './snapshot';
-import { isOnlyTab } from './tab-sync';
+import { journal, persistence, type QueuedChange } from './persistence';
+import { readAllContent } from './read-content';
+import { isOnlyTab } from './sync';
 import { clearHistory } from './transactions';
 
 export interface UnusedContent {
@@ -31,16 +33,23 @@ export async function findUnusedContent(now?: number): Promise<UnusedContent> {
   };
 }
 
-async function findUnused(now = Date.now()): Promise<Omit<WorkspaceSnapshot, 'collections'>> {
-  const { collections, documents, drawings, attachments } = await currentSnapshot();
+async function findUnused(
+  now = Date.now(),
+): Promise<{ [K in keyof LoadedRecords]: LoadedRecords[K][] }> {
+  const [documents, drawings, attachments] = await Promise.all([
+    readAllContent('documents'),
+    readAllContent('drawings'),
+    readAllContent('attachments'),
+  ]);
+  const { concepts, questions } = useEntities.getState();
   // Changes that this start could not recover. A later one may.
   const unsaved = journal.readRaw();
   const isOld = ({ createdAt }: { createdAt: string }) =>
     now - Date.parse(createdAt) > GRACE_PERIOD;
 
   const owned = new Set<Id | null>([
-    ...collections.concepts.map(({ documentId }) => documentId),
-    ...collections.questions.map(({ answerDocumentId }) => answerDocumentId),
+    ...Array.from(concepts.values(), ({ documentId }) => documentId),
+    ...Array.from(questions.values(), ({ answerDocumentId }) => answerDocumentId),
     ...idsIn(['document'], unsaved),
   ]);
   const unusedDocuments = new Set(documents.filter((it) => !owned.has(it.id) && isOld(it)));
@@ -48,11 +57,7 @@ async function findUnused(now = Date.now()): Promise<Omit<WorkspaceSnapshot, 'co
   const shown = idsIn(['drawing', 'file'], [usedDocuments, unsaved]);
   const unusedDrawings = new Set(drawings.filter((it) => !shown.has(it.id) && isOld(it)));
   const usedDrawings = drawings.filter((drawing) => !unusedDrawings.has(drawing));
-  const referenced = new Set([
-    ...(await getGateway().getKeptFileIds()),
-    ...shown,
-    ...idsIn(['file'], usedDrawings),
-  ]);
+  const referenced = new Set([...shown, ...idsIn(['file'], usedDrawings)]);
   return {
     documents: [...unusedDocuments],
     drawings: [...unusedDrawings],
@@ -60,12 +65,9 @@ async function findUnused(now = Date.now()): Promise<Omit<WorkspaceSnapshot, 'co
   };
 }
 
-/**
- * Another tab could bring back the owner of a document, by undoing or by saving late. So could
- * changes that a closed tab left in the journal, until the next start has recovered them.
- */
+/** Another tab could bring back the owner of a document, by undoing or by saving late. */
 export const canCleanUp = async (): Promise<boolean> =>
-  (await persistence.flush()) && !journal.hasLeftovers() && (await isOnlyTab());
+  (await persistence.flush()) && (await isOnlyTab());
 
 /**
  * Deletes unused content for good, except for what is used again since it was confirmed. Undo
@@ -84,7 +86,7 @@ export async function deleteUnusedContent(
   const remove = (table: TableName, records: readonly { id: Id }[], ids: readonly Id[]) =>
     records
       .filter(({ id }) => ids.includes(id))
-      .map((base) => ({ table, id: base.id, value: null, base }));
+      .map((base): QueuedChange => ({ table, id: base.id, value: null, base }));
   const changes = [
     ...remove('documents', documents, confirmed.documentIds),
     ...remove('drawings', drawings, confirmed.drawingIds),

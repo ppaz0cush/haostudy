@@ -1,6 +1,12 @@
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
-import { API_PATH, currentSchemaVersion, DATA_VERSION_HEADER, type ErrorBody } from '@/contract';
+import {
+  API_PATH,
+  currentSchemaVersion,
+  DATA_VERSION_HEADER,
+  type ErrorBody,
+  type ErrorCode,
+} from '@/contract';
 import { requireSession } from './auth/access';
 import { accountRoutes, signInRoutes } from './auth/routes';
 import { fileRoutes } from './files/routes';
@@ -18,19 +24,26 @@ const requireCurrentApp = createMiddleware<AppEnv>(async (context, next) => {
   await next();
 });
 
+/** Something is wrong with the server or with a client. The others are part of daily life. */
+const WORTH_LOGGING: readonly ErrorCode[] = [
+  'bad_request',
+  'refused',
+  'inconsistent',
+  'too_large',
+  'too_many_attempts',
+  'quota',
+  'unavailable',
+  'internal',
+];
+
 function handleError(error: Error, context: Context<AppEnv>): Response {
   const requestId = context.get('requestId');
   const known = error instanceof ApiError ? error : explainDatabaseError(error);
-  if (known?.code !== 'behind' && known?.code !== 'signed_out') {
+  if (!known || WORTH_LOGGING.includes(known.code)) {
     // Never the content of a request: it is the user's knowledge.
     const { method, path } = context.req;
-    const entry = {
-      requestId,
-      method,
-      path,
-      code: known?.code ?? 'internal',
-      message: error.message,
-    };
+    const code = known?.code ?? 'internal';
+    const entry = { requestId, method, path, code, message: error.message };
     console.error(JSON.stringify(known ? entry : { ...entry, stack: error.stack }));
   }
   const { code, status, message, details, headers } =

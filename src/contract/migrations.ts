@@ -5,8 +5,6 @@ export interface Migration {
   /** The schema version that this migration produces. */
   version: number;
   description: string;
-  /** Tables that did not exist before. They start empty. */
-  newTables?: readonly TableName[];
   /** Turns one stored record of the previous version into the new shape. */
   // Old shapes are by definition not described by the current types.
   // oxlint-disable-next-line typescript/no-explicit-any
@@ -58,11 +56,10 @@ function upgradeView({ filter = {}, layout = {}, ...view }: ViewBeforeVersion5) 
  * Append-only. Each entry upgrades both the browser database and backup files, so data written
  * by any earlier version stays readable. Version 1 is the initial schema.
  */
-export const MIGRATIONS: readonly Migration[] = [
+const MIGRATIONS: readonly Migration[] = [
   {
     version: 2,
     description: 'Documents can contain drawings, which are stored on their own',
-    newTables: ['drawings'],
     tables: {},
   },
   {
@@ -96,13 +93,7 @@ export const MIGRATIONS: readonly Migration[] = [
   },
 ];
 
-export const INITIAL_SCHEMA_VERSION = 1;
-/** Never add to this list; a new table needs a migration. */
-export const INITIAL_TABLES: readonly TableName[] = [
-  ...COLLECTION_NAMES,
-  'documents',
-  'attachments',
-];
+const INITIAL_SCHEMA_VERSION = 1;
 
 export const currentSchemaVersion = (migrations: readonly Migration[] = MIGRATIONS): number =>
   migrations.at(-1)?.version ?? INITIAL_SCHEMA_VERSION;

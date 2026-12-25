@@ -1,25 +1,37 @@
 import {
+  isContentTable,
+  type StoredRecords,
+  type TableName,
+  type WorkspaceSnapshot,
+} from '@/contract';
+import {
   documentToPlainText,
   mergeBlocks,
   type Drawing,
   type Question,
   type RichDocument,
 } from '@/domain';
-import {
-  isContentTable,
-  type StoredRecords,
-  type TableName,
-  type WorkspaceSnapshot,
-} from '@/contract';
-import { type UnsavedChange } from './gateway/types';
+import type { FoundChange, UnsavedChange } from './gateway/types';
 
 type Row = StoredRecords[TableName];
 type Fields = Record<string, unknown>;
 
 /**
+ * What is stored may be an earlier state of this very change, whose answer got lost. Then that is what the change
+ * is based on. Taking it for the work of somebody else would double what is in both, bring back what the user has
+ * deleted since, or delete again what the user has brought back.
+ */
+export const recognizeOwn = (
+  change: UnsavedChange,
+  { batch, value }: Pick<FoundChange, 'batch' | 'value'>,
+): UnsavedChange =>
+  batch !== null && change.sent?.includes(batch) ? { ...change, base: value ?? undefined } : change;
+
+/**
  * What must be stored after a change that was made while the stored record may have changed, too.
  * Fields changed on one side only are taken from that side; when both changed a field, the later
- * change wins. Documents are merged block by block, and drawings keep both versions. Returns null when the record is gone.
+ * change wins. Documents are merged block by block, and drawings keep both versions. Returns null when
+ * the record is gone.
  */
 export function resolveChange(change: UnsavedChange, stored: Row | undefined | null): Row | null {
   const { table, value, base } = change;
@@ -27,9 +39,9 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
     // It was created by this change, or deleted elsewhere. Deletions win, except over content.
     return value && (!base || isContentTable(table)) ? value : null;
   }
-  // It is still what this change started from, or an earlier state of this very change. Then the time
-  // must not decide: a clock that was set back would bring back what the user has deleted.
-  if (isSame(stored, base) || change.sent?.includes(fingerprint(stored))) return value;
+  // It is still what this change started from. Then the time must not decide: a clock that was set back would
+  // bring back what the user has deleted.
+  if (isSame(stored, base)) return value;
   const isNewer = change.at >= changedAt(stored);
   if (!value) return isNewer ? null : stored;
   if (table === 'documents') {
@@ -53,6 +65,25 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
     Object.assign(merged, mergeReviews(base as Question, value, stored as Question));
   }
   return isSame(merged, mine) ? value : (merged as unknown as Row);
+}
+
+/** Kept up to date by the app itself. Nobody misses an earlier value. */
+const BOOKKEEPING = new Set(['updatedAt', 'datesSetAt', 'reviewCount', 'lastReviewedAt', 'order']);
+
+/**
+ * Whether something that the user has written here is in neither version after merging. Then it is noted in the
+ * history. Documents and drawings keep both versions, so nothing of them is ever overruled.
+ */
+export function losesEdit({ table, value, base }: UnsavedChange, resolved: Row | null): boolean {
+  if (!value || isContentTable(table) || table === 'attachments') return false;
+  if (!resolved) return true;
+  const before = (base ?? {}) as Fields;
+  const mine = value as unknown as Fields;
+  const result = resolved as unknown as Fields;
+  return Object.keys(mine).some(
+    (key) =>
+      !BOOKKEEPING.has(key) && !isSame(mine[key], before[key]) && !isSame(mine[key], result[key]),
+  );
 }
 
 /**
@@ -155,7 +186,10 @@ function mergeReviews(base: Question, mine: Question, theirs: Question): Partial
   };
 }
 
-/** Identifies the content of a record. A timestamp would not: merging can keep it. */
+/**
+ * Identifies the content of a drawing. It is stored with every picture (`contentKey`), so another way to
+ * compute it would make all pictures look outdated.
+ */
 export function fingerprint(record: object): string {
   const text = JSON.stringify(record);
   let [a, b] = [0xdeadbeef, 0x41c6ce57];
@@ -167,5 +201,20 @@ export function fingerprint(record: object): string {
   return [text.length, a >>> 0, b >>> 0].map((part) => part.toString(36)).join('-');
 }
 
-export const isSame = (a: unknown, b: unknown): boolean =>
-  a === b || JSON.stringify(a) === JSON.stringify(b);
+const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null;
+
+/**
+ * Whether two values would be the same after storing them. The order of keys has no meaning: the server puts
+ * records together from its tables, in an order of its own. A key without a value is as good as none.
+ */
+export function isSame(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!isObject(a) || !isObject(b) || Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, index) => isSame(item, b[index]));
+  }
+  const present = (record: Fields) =>
+    Object.keys(record).filter((key) => record[key] !== undefined);
+  const keys = present(a);
+  return keys.length === present(b).length && keys.every((key) => isSame(a[key], b[key]));
+}

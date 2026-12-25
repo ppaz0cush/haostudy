@@ -7,9 +7,9 @@ import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
-import { parse as parseYaml } from 'yaml';
 import type { Plugin } from 'vite';
 import { mcpPlugin } from './mcp/plugin.ts';
+import { ALIAS, yamlPlugin } from './tools/typescript.ts';
 import { defineConfig } from 'vitest/config';
 
 /** `npm start` serves the user's real workspace there. Development and tests never use this port. */
@@ -17,20 +17,6 @@ const APP_PORT = 5180;
 const DEV_PORT = Number(process.env.PORT ?? 5181);
 /** Where the local server keeps its data. The user's app and tests have folders of their own. */
 const STATE = process.env.HAOSTUDY_STATE ?? '.wrangler/state';
-
-const ALIAS = { '@': fileURLToPath(new URL('./src', import.meta.url)) };
-
-/** Demo content is authored as YAML and shipped as plain JSON, so no parser reaches the browser. */
-function yamlPlugin(): Plugin {
-  return {
-    name: 'haostudy:yaml',
-    enforce: 'pre',
-    transform(code, id) {
-      if (!id.endsWith('.yaml')) return null;
-      return { code: `export default ${JSON.stringify(parseYaml(code))}`, map: null };
-    },
-  };
-}
 
 /** Serves Excalidraw's fonts from the app itself. It would load them from the internet otherwise. */
 function excalidrawFontsPlugin(): Plugin {

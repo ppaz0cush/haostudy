@@ -1,6 +1,6 @@
 import { Download, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { readBackup, replaceWorkspace, type KeptWorkspace } from '@/data';
+import { fitSnapshot, readBackup, replaceWorkspace, type KeptWorkspace } from '@/data';
 import { formatDateTime, plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
@@ -16,21 +16,25 @@ export const describeSize = ({ concepts, questions, boards }: KeptWorkspace['cou
 
 async function restore(file: File): Promise<void> {
   try {
-    const backup = await readBackup(file);
-    const { concepts, questions, boards } = backup.collections;
+    const { missingFiles, ...backup } = await readBackup(file);
+    const { snapshot, repairs } = fitSnapshot(backup);
+    const { concepts, questions, boards } = snapshot.collections;
     const size = describeSize({
       concepts: concepts.length,
       questions: questions.length,
       boards: boards.length,
     });
-    const missing =
-      backup.missingFiles.length > 0 ? ` It lacks ${describeMissing(backup.missingFiles)}.` : '';
+    const missing = missingFiles.length > 0 ? ` It lacks ${describeMissing(missingFiles)}.` : '';
+    const corrected =
+      repairs.length > 0
+        ? ` Some of it does not fit together and will be corrected: ${repairs.join('; ')}.`
+        : '';
     const isConfirmed = await confirm({
       title: 'Replace everything with this backup?',
-      description: `It contains ${size}.${missing} ${KEPT}`,
+      description: `It contains ${size}.${missing}${corrected} ${KEPT}`,
       confirmLabel: 'Restore backup',
     });
-    if (isConfirmed) await replaceWorkspace(backup);
+    if (isConfirmed) await replaceWorkspace(snapshot, { source: `backup:${file.name}` });
   } catch (error) {
     toast({ title: 'The backup could not be restored', description: reasonOf(error) });
   }

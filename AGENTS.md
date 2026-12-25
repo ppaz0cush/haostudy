@@ -1,8 +1,8 @@
 # Working on HaoStudy
 
 A personal knowledge base and interview-revision app for one user, meant to be used and changed daily for years. React
-single-page app; all data is in the browser, there is no server yet. The user judges the product by using it and does not
-review code, so **you** are responsible for quality.
+single-page app with a small server on Cloudflare (Worker, D1, R2), which runs locally as well. The user judges the product by
+using it and does not review code, so **you** are responsible for quality.
 
 ## Before you start
 
@@ -13,13 +13,16 @@ review code, so **you** are responsible for quality.
 | Path                      | What                                                                                                                                                                                  |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/domain`              | Entities, business rules, queries. Pure TypeScript                                                                                                                                    |
-| `src/data`                | Store, transactions, undo, saving, recovery, backup                                                                                                                                   |
+| `src/contract`            | What app, server and backups agree on: record checks, upgrades of old data, API types                                                                                                 |
+| `src/data`                | Store, transactions, undo, saving on the server, recovery, backup                                                                                                                     |
 | `src/shared`              | Design system, tokens, preferences, shortcuts                                                                                                                                         |
 | `src/navigation`          | URLs and side panel                                                                                                                                                                   |
-| `src/features/<name>`     | topics, documents, drawings, table-views, knowledge, questions, graph-canvas, boards, exploration, revision, settings, ai-access                                                      |
+| `src/features/<name>`     | topics, documents, drawings, table-views, knowledge, questions, graph-canvas, boards, exploration, revision, settings, ai-access, account, welcome                                    |
 | `src/app`                 | Shell, router, startup                                                                                                                                                                |
 | `src/mock-data`           | Demo content and its generator                                                                                                                                                        |
-| `mcp`                     | Server side of AI access (MCP), part of the Vite server                                                                                                                               |
+| `server`                  | The backend: API, sign-in, database migrations, saving, history, files                                                                                                                |
+| `mcp`                     | Server side of AI access (MCP), part of the local Vite server                                                                                                                         |
+| `tools`                   | Scripts for developing and maintaining                                                                                                                                                |
 | `tests/e2e`, `tests/perf` | Scenarios in a real browser, performance targets                                                                                                                                      |
 | `docs`                    | [architecture](docs/architecture.md), [domain rules](docs/domain.md), [UX](docs/ux.md), [testing](docs/testing.md), [decisions](docs/decisions/README.md), [backlog](docs/BACKLOG.md) |
 
@@ -27,8 +30,8 @@ Skills for recurring tasks are in `.agents/skills`: `verify-app`, `add-feature`,
 
 ## Rules
 
-1. **Never lose the user's knowledge.** Stored data changes only through migrations. Deleting offers Undo. When in doubt about
-   data, stop and add a test first.
+1. **Never lose the user's knowledge**, and never change it on your own: no corrections, no summaries, no cleaning up. Stored data changes
+   only through migrations. Deleting offers Undo. When in doubt about data, stop and add a test first.
 2. **Rules live in the domain.** Components call actions, actions call `transact` with domain operations. No component changes
    entities on its own.
 3. **Respect the boundaries** in `.dependency-cruiser.cjs`. Import other features through `index.ts`. A library is imported only in the
@@ -47,13 +50,14 @@ Skills for recurring tasks are in `.agents/skills`: `verify-app`, `add-feature`,
 npm run dev                         # http://localhost:5181 (PORT=5191 in a second worktree)
 npm run check                       # runs by itself before every commit and merge, but not in a rebase or cherry-pick
 npx vitest run src/domain           # unit tests of one module
-E2E_PORT=5191 npx playwright test --project=e2e boards.spec   # scenarios against a running dev server
-npm run test:e2e                    # all scenarios on a production build
+npx vitest run --project server     # the server, in Cloudflare's runtime
+npx playwright test --project=e2e boards.spec   # scenarios of one file, with a server of their own
+npm run test:e2e                    # all scenarios
 npm run test:perf                   # after changes to tables, boards, editor or data layer
 ```
 
 Port 5180 and the folder `dist-app` are the user's running app with real data. Never use them, and never run `npm start`. In a second
-worktree, choose your own `PORT` and `E2E_PORT` ([testing](docs/testing.md)).
+worktree, choose your own `PORT` ([testing](docs/testing.md)).
 
 ## Workflow
 

@@ -1,6 +1,12 @@
 import type { Attachment, Id } from '@/domain';
 import type { ContentTable, StoredRecords } from '@/contract';
+import type { FileInfo, LoadedRecords } from './gateway/types';
 import { getGateway, persistence } from './persistence';
+
+function withoutContent(attachment: Attachment): FileInfo {
+  const { blob: _, ...info } = attachment;
+  return info;
+}
 
 /**
  * Reads content without showing it. The cache in `content-cache.ts` is only for what is on
@@ -15,23 +21,36 @@ export async function readContent<K extends ContentTable>(
   return getGateway().getContent(table, id);
 }
 
-/** All records of a table, including changes that are not saved yet. */
-export async function readAllContent<K extends ContentTable | 'attachments'>(
+/** All records of a table, including changes that are not saved yet. Files come without their content. */
+export async function readAllContent<K extends keyof LoadedRecords>(
   table: K,
-): Promise<StoredRecords[K][]> {
+): Promise<LoadedRecords[K][]> {
   const stored = await getGateway().getAll(table);
   const records = new Map(stored.map((record) => [record.id, record]));
   for (const change of persistence.pending()) {
     if (change.table !== table) continue;
-    if (change.value) records.set(change.id, change.value as StoredRecords[K]);
-    else records.delete(change.id);
+    if (!change.value) records.delete(change.id);
+    else {
+      const value = change.table === 'attachments' ? withoutContent(change.value) : change.value;
+      records.set(change.id, value as LoadedRecords[K]);
+    }
   }
   return [...records.values()];
 }
 
-/** A stored file, also when it is not saved yet. */
-export async function findAttachment(id: Id): Promise<Attachment | undefined> {
+/** What is known about a file, also when it is not saved yet. */
+export async function findAttachment(id: Id): Promise<FileInfo | undefined> {
   const unsaved = persistence.get('attachments', id);
-  if (unsaved) return (unsaved.value as Attachment | null) ?? undefined;
-  return getGateway().getAttachment(id);
+  if (!unsaved) return getGateway().getFileInfo(id);
+  return unsaved.value ? withoutContent(unsaved.value as Attachment) : undefined;
+}
+
+/** The content of a file, also when it is not saved yet. */
+export async function readAttachment(id: Id): Promise<Blob> {
+  const unsaved = persistence.get('attachments', id);
+  const file = unsaved
+    ? (unsaved.value as Attachment | null)?.blob
+    : await getGateway().getFile(id);
+  if (!file) throw new Error('This file is no longer stored');
+  return file;
 }

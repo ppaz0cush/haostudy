@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Knowledge collected over years must never be lost. This capability covers saving, recovery, several tabs, backups, replacing the workspace, and updates of the app.
+Knowledge collected over years must never be lost. This capability covers saving on the server, recovery, several tabs and computers, backups, replacing the workspace, and taking over data from earlier versions.
 
 ## Requirements
 
 ### Requirement: Automatic saving
 
-The app SHALL save every change without an explicit action and SHALL show whether everything is saved.
+The app SHALL save every change on the server without an explicit action, SHALL never let the user wait for that, and SHALL show whether everything is saved. Ctrl+S SHALL save at once.
 
 #### Scenario: Leaving right after typing
 
@@ -24,19 +24,44 @@ The app SHALL save every change without an explicit action and SHALL show whethe
 
 The app SHALL keep changes that could not be saved, retry automatically, and restore them after a restart.
 
-#### Scenario: Storage fails
+#### Scenario: Saving fails
 
-- **WHEN** saving fails
+- **WHEN** the server cannot be reached or cannot save
 - **THEN** a message states how many changes are affected and offers a retry and a backup, and work continues normally
+
+#### Scenario: An answer gets lost
+
+- **WHEN** the server has saved something, but the answer does not arrive
+- **THEN** nothing is doubled, brought back or deleted when saving is repeated, also after a restart
+
+#### Scenario: One change is not accepted
+
+- **WHEN** the server refuses a single change, for example a text that is too long
+- **THEN** everything else is saved, and the user is told what the reason is
 
 #### Scenario: Restart while saving fails
 
 - **WHEN** the app is restarted before the changes could be saved
-- **THEN** all of them are shown again and saved as soon as that is possible
+- **THEN** all of them are shown again and saved as soon as that is possible, including new images
 
-### Requirement: Several tabs
+### Requirement: Several tabs and computers
 
-The app SHALL show changes from one tab in all others and SHALL combine changes that were made at the same time.
+The app SHALL show changes from one tab in all others at once, and those from other computers when its window gets the focus and at least every minute. It SHALL combine changes that were made at the same time.
+
+#### Scenario: Another computer was used in between
+
+- **WHEN** something is changed on a computer that does not know the latest changes from another one
+- **THEN** both are combined, and nothing is overwritten without a trace
+
+#### Scenario: The same field was changed in two places
+
+- **WHEN** two computers change the same title without knowing of each other
+- **THEN** the later one counts, and the other one is kept in the history
+
+#### Scenario: One deletes what the other one uses
+
+- **WHEN** a topic is deleted on one computer while a concept is added to it on another
+- **THEN** the concept stays, without the topic
 
 #### Scenario: Two tabs edit one concept
 
@@ -68,11 +93,6 @@ The app SHALL delete unused documents, drawings and files only on request, and o
 
 - **WHEN** the user asks to clean up while another tab is open
 - **THEN** nothing is deleted and the app asks to close the other tabs
-
-#### Scenario: Files of earlier data
-
-- **WHEN** only data that was put aside before an update still needs a file
-- **THEN** the file is not deleted
 
 ### Requirement: Backup and restore
 
@@ -110,7 +130,7 @@ The app SHALL export the complete workspace into one file that can also be opene
 
 ### Requirement: Reminder of backups
 
-The app SHALL mention in the sidebar when changes that are older than a week are in no backup, and SHALL show whether the browser protects the data from automatic deletion.
+The app SHALL mention in the sidebar when changes that are older than a week are in no backup.
 
 #### Scenario: A week without a backup
 
@@ -141,33 +161,28 @@ The app SHALL ask before replacing the workspace with a backup, the demo content
 - **WHEN** the workspace is replaced while another tab still shows the old data
 - **THEN** that tab restarts with the new data, and nothing from the old data gets into the new one
 
-### Requirement: Updates are reversible
+### Requirement: Data from versions without a server
 
-The app SHALL copy all data before an update changes how it is stored, and SHALL not open data that a newer version has changed.
+The app SHALL offer to copy what versions until December 2026 have stored in the browser, SHALL check the copy before it is used, and SHALL never change or delete the original.
 
-#### Scenario: After an update
+#### Scenario: Taking it over
 
-- **WHEN** a new version has changed how the data is stored
-- **THEN** the data from before can be brought back or downloaded in Settings
+- **WHEN** the server has no data yet and the browser has some
+- **THEN** the app says what it has found, and copies it on request, including what had not been saved before
 
-#### Scenario: The update fails
+#### Scenario: Something does not fit
 
-- **WHEN** the data cannot be brought into its new form
-- **THEN** nothing is changed, and the user is told why and can download everything
+- **WHEN** a record is damaged or refers to something that does not exist
+- **THEN** everything else is copied, and the user is told what was corrected or left out
 
-#### Scenario: Going back to an older version
+#### Scenario: The copy is not complete
 
-- **WHEN** the data was last used with a newer version
-- **THEN** it is not opened, and the user is told to start the newer version and can download everything
-
-#### Scenario: Another tab keeps the data
-
-- **WHEN** an update has to wait for another tab
-- **THEN** the user is asked to close the other tabs, and the app goes on by itself afterwards
+- **WHEN** a single record on the server differs from the original
+- **THEN** the copy is not used, and nothing has changed
 
 ### Requirement: Data is within reach when something is broken
 
-The app SHALL offer to download the current data, including unsaved changes, whenever it cannot start or a page fails. It SHALL say what could not be read, and that earlier data stays in the browser.
+The app SHALL offer to download the current data, including unsaved changes, whenever it cannot start or a page fails. It SHALL say what could not be read.
 
 #### Scenario: A damaged record
 
@@ -179,11 +194,11 @@ The app SHALL offer to download the current data, including unsaved changes, whe
 - **WHEN** a page cannot be shown because of an error
 - **THEN** the message offers to reload and to download everything
 
-### Requirement: Demo content
+### Requirement: First data
 
-The app SHALL start with realistic demo content on first use and SHALL regenerate it only on request.
+The app SHALL ask where the first data comes from: the browser, a backup, nothing, or realistic demo content. It SHALL replace existing data only on request.
 
 #### Scenario: Restart
 
 - **WHEN** the app is restarted or updated
-- **THEN** existing data is never replaced by demo content
+- **THEN** existing data is never replaced

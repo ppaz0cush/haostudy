@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import {
+  currentSchemaVersion,
+  migrateChange,
+  migrateRecord,
+  migrateSnapshot,
+  type Migration,
+} from './migrations';
+import type { WorkspaceCollections, WorkspaceSnapshot } from './stored';
+
+const snapshotWith = (collections: object): WorkspaceSnapshot => ({
+  collections: collections as WorkspaceCollections,
+  documents: [],
+  drawings: [],
+  attachments: [],
+});
+
+/** Backups, the data in the browser and unsaved changes all go through these. */
+describe('upgrading data of an earlier version', () => {
+  it('adds the note about dates that were set by hand', () => {
+    const old = { id: 'a', title: 'Years of knowledge' };
+    const upgraded = expect.objectContaining({ ...old, datesSetAt: null }) as object;
+    for (const table of ['concepts', 'questions', 'boards'] as const) {
+      expect(migrateRecord(table, old, 1)).toEqual(upgraded);
+      expect(migrateSnapshot(snapshotWith({ [table]: [old] }), 1).collections[table]).toEqual([
+        upgraded,
+      ]);
+    }
+    // A newer record can end up in data that was put aside by an older version.
+    const recent = { id: 'a', datesSetAt: '2026-01-01T00:00:00.000Z' };
+    expect(migrateRecord('concepts', recent, 1)).toEqual(recent);
+  });
+
+  it('adds an empty note to questions', () => {
+    const old = { id: 'a', title: 'Why?', datesSetAt: null };
+    expect(migrateRecord('questions', old, 3)).toMatchObject({ ...old, note: '' });
+    const recent = { id: 'a', note: 'Forgot the expiry' };
+    expect(migrateRecord('questions', recent, 3)).toMatchObject(recent);
+  });
+
+  it('renames the statuses and forgets the difficulty', () => {
+    const rename = (status: string) => migrateRecord('concepts', { id: 'a', status }, 4);
+    expect(rename('not-started')).toEqual({ id: 'a', status: 'new' });
+    expect(rename('needs-review')).toEqual({ id: 'a', status: 'editing' });
+    expect(rename('solid')).toEqual({ id: 'a', status: 'solid' });
+
+    const simple = {
+      id: 'a',
+      filter: { text: '', statuses: ['not-started', 'needs-review'] },
+      layout: { sorting: [{ id: 'status', desc: false }], groupBy: 'status' },
+    };
+    expect(migrateRecord('savedViews', simple, 4)).toEqual({
+      id: 'a',
+      filter: { text: '', statuses: ['new', 'editing'] },
+      layout: {
+        sorting: [{ id: 'status', desc: false }],
+        hiddenColumns: [],
+        columnOrder: [],
+        columnWidths: {},
+        groupBy: 'status',
+      },
+    });
+    const withDifficulty = {
+      id: 'b',
+      filter: { text: 'cache', difficulties: ['hard'] },
+      layout: {
+        sorting: [
+          { id: 'difficulty', desc: true },
+          { id: 'title', desc: false },
+        ],
+        hiddenColumns: ['difficulty', 'note'],
+        columnOrder: ['title', 'difficulty', 'note'],
+        columnWidths: { difficulty: 80, note: 200 },
+        groupBy: 'difficulty',
+      },
+    };
+    expect(migrateRecord('savedViews', withDifficulty, 4)).toEqual({
+      id: 'b',
+      filter: { text: 'cache' },
+      layout: {
+        sorting: [{ id: 'title', desc: false }],
+        hiddenColumns: ['note'],
+        columnOrder: ['title', 'note'],
+        columnWidths: { note: 200 },
+        groupBy: null,
+      },
+    });
+  });
+
+  it('gives questions the status "new"', () => {
+    const old = { id: 'a', title: 'Why?', confidence: 5 };
+    expect(migrateRecord('questions', old, 5)).toEqual({ ...old, status: 'new' });
+    const recent = { id: 'a', status: 'editing' };
+    expect(migrateRecord('questions', recent, 5)).toEqual(recent);
+  });
+
+  it('starts with empty tables for kinds of records that came later', () => {
+    const { drawings: _, ...old } = snapshotWith({ concepts: [] });
+    const { drawings, collections } = migrateSnapshot(old as WorkspaceSnapshot, 1);
+    expect(drawings).toEqual([]);
+    expect(collections.questionReviews).toEqual([]);
+  });
+
+  it('upgrades an unsaved change together with what it was based on, and only once', () => {
+    const migrations: Migration[] = [
+      {
+        version: 99,
+        description: '',
+        tables: { concepts: (concept) => ({ ...concept, aliases: [] }) },
+      },
+    ];
+    const change = { table: 'concepts' as const, value: { id: 'a' }, base: { id: 'a' } };
+    const upgraded = { id: 'a', aliases: [] };
+    expect(migrateChange(change, 1, migrations)).toMatchObject({ value: upgraded, base: upgraded });
+    expect(migrateChange(change, 99, migrations)).toEqual(change);
+    expect(migrateChange({ ...change, value: null }, 1, migrations).value).toBeNull();
+    expect(currentSchemaVersion(migrations)).toBe(99);
+  });
+});

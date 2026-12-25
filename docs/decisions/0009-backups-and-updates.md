@@ -12,7 +12,7 @@ which no browser can create beyond half a gigabyte; nothing told the user.
   have been a new data version, which older versions of the app cannot open.
 - _Files are not copied before an update._ They never change, and a full disk or one unreadable image would otherwise prevent
   every start of the app.
-- _Data of a newer version is refused._ The database library opens it silently, so `gateway/database.ts` checks the version itself.
+- _Data of a newer version is refused._ The database library opens it silently, so the app checks the version itself.
 - _A backup is a ZIP archive_ with the records in one JSON file and every image as a file of its own. It is restored on trial before the
   user gets it. Any program can open it, also in ten years and without this app.
 - _There is an emergency exit._ `rescue.ts` reads the current data without the rest of the data layer, in whatever version it has.

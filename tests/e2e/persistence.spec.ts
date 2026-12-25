@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
 import type { Download, Page } from '@playwright/test';
 import { expect, node, openBoard, reload, test, waitUntilSaved } from './fixtures';
+import { changeRows } from './stored';
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Concept' });
 const editor = (page: Page) => panel(page).locator('.bn-editor');
@@ -41,62 +42,6 @@ async function startEmpty(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Start empty', exact: true }).click();
   await expect(page.getByText('0 concepts, 0 connections')).toBeVisible();
 }
-
-const TABLES = [
-  'topics',
-  'concepts',
-  'relationshipTypes',
-  'relationships',
-  'boards',
-  'boardNodes',
-  'questions',
-  'questionReviews',
-  'savedViews',
-  'documents',
-  'drawings',
-  'attachments',
-  'meta',
-];
-
-/** Puts records into the database without the app, as another version of it would have done. */
-const writeDatabase = (page: Page, version: number, records: Record<string, object[]>) =>
-  page.evaluate(
-    ([dataVersion, tables, content]) =>
-      new Promise<void>((resolve, reject) => {
-        const request = indexedDB.open('haostudy', dataVersion * 10);
-        request.addEventListener('upgradeneeded', () => {
-          for (const name of tables) {
-            if (request.result.objectStoreNames.contains(name)) continue;
-            request.result.createObjectStore(name, { keyPath: name === 'meta' ? 'key' : 'id' });
-          }
-        });
-        request.addEventListener('error', () => reject(request.error));
-        request.addEventListener('success', () => {
-          const transaction = request.result.transaction(Object.keys(content), 'readwrite');
-          for (const [name, rows] of Object.entries(content)) {
-            for (const row of rows) transaction.objectStore(name).put(row);
-          }
-          transaction.addEventListener('complete', () => resolve(request.result.close()));
-        });
-      }),
-    [version, TABLES, records] as const,
-  );
-
-const dates = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
-const oldConcept = {
-  ...dates,
-  id: 'cpt_old',
-  title: 'Years of notes',
-  description: '',
-  documentId: null,
-  topicIds: [],
-  references: [],
-  status: 'needs-review',
-  priority: 'high',
-  archivedAt: null,
-  datesSetAt: null,
-};
-const workspace = { key: 'workspace', id: 'w1', replacedAt: null };
 
 test.describe('saving', () => {
   test('what was typed right before closing the page is not lost', async ({ page }) => {
@@ -306,7 +251,7 @@ test.describe('backup', () => {
     await expect(page.getByRole('row', { name: /My own years of notes/ })).toBeVisible();
   });
 
-  test('a backup that fails or cannot be restored is reported', async ({ page }) => {
+  test('a backup that fails or cannot be restored is reported', async ({ page, server }) => {
     await page.goto('/settings/data');
     await page.evaluate(() => {
       const { stringify } = JSON;
@@ -320,10 +265,8 @@ test.describe('backup', () => {
     await expect(page.getByText('The backup could not be created')).toBeVisible();
     await expect(page.getByText('No backup was downloaded yet.')).toBeVisible();
 
-    // As after a visit with an older version, which did not know the status of questions yet.
-    await writeDatabase(page, 6, {
-      questions: [{ id: 'qst_old', title: 'Asked with an older version', ...dates }],
-    });
+    // As after going back to an older version, which does not know a new status of questions.
+    await changeRows(server, "UPDATE questions SET status = 'forgotten'");
     await page.reload();
     await page.getByRole('button', { name: 'Download', exact: true }).click();
     await expect(page.getByText('This backup could not be restored')).toBeVisible();
@@ -362,74 +305,17 @@ test.describe('backup', () => {
   });
 });
 
-test.describe('data of other versions', () => {
-  // The browser reports the errors that these tests are about.
-  test.use({ allowErrors: /Error|haostudy|database/i });
-  // The database belongs to the address, so it can be filled before the app starts.
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/favicon.svg');
-  });
+test.describe('a page that breaks', () => {
+  test.use({ allowErrors: /Invalid time value/ });
 
-  test('is updated, and what was there before can be brought back', async ({ page }) => {
-    await writeDatabase(page, 4, { concepts: [oldConcept], meta: [workspace] });
-    await page.goto('/knowledge');
-    await expect(page.getByRole('row', { name: /Years of notes/ })).toContainText('Editing');
-    await page.goto('/settings/data');
-    const earlier = page.getByRole('region', { name: 'Earlier data' });
-    await expect(earlier).toContainText('Before the update on');
-    await expect(earlier).toContainText('1 concept, 0 questions');
-    await earlier.getByRole('button', { name: /^Actions/ }).click();
-    const started = page.waitForEvent('download');
-    await page.getByRole('menuitem', { name: 'Download as backup' }).click();
-    const content = await contentOf(await started);
-    expect(content.schemaVersion).toBe(4);
-    expect(content.collections.concepts).toEqual([oldConcept]);
-  });
-
-  test('can be downloaded when the update fails, and stays as it was', async ({ page }) => {
-    const damaged = { id: 'viw_1', name: 'Damaged', scope: 'concepts', filter: {}, layout: null };
-    const before = { concepts: [oldConcept], savedViews: [damaged], meta: [workspace] };
-    await writeDatabase(page, 4, before);
-    await page.goto('/knowledge');
-    await expect(page.getByText('Your data could not be updated for this version')).toBeVisible();
-    const content = await contentOf(await download(page, 'Download my data'));
-    expect(content.schemaVersion).toBe(4);
-    expect(content.collections).toMatchObject({ concepts: [oldConcept], savedViews: [damaged] });
-    await expect(page.getByRole('status')).toContainText('Downloaded');
-    await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByText('Your data could not be updated for this version')).toBeVisible();
-  });
-
-  test('is not opened when a newer version wrote it', async ({ page }) => {
-    await writeDatabase(page, 99, { concepts: [oldConcept], meta: [workspace] });
-    await page.goto('/knowledge');
-    await expect(page.getByText('This data needs a newer version of HaoStudy')).toBeVisible();
-    const content = await contentOf(await download(page, 'Download my data'));
-    expect(content).toMatchObject({ schemaVersion: 99, collections: { concepts: [oldConcept] } });
-  });
-
-  test('waits for a tab that does not let go of it', async ({ page, context }) => {
-    await writeDatabase(page, 5, { concepts: [oldConcept], meta: [workspace] });
-    // Nobody in this tab reacts when the data is needed elsewhere, as when the browser froze it.
-    await page.evaluate(
-      () =>
-        new Promise((resolve) => {
-          indexedDB.open('haostudy').addEventListener('success', () => resolve(undefined));
-        }),
-    );
-    const app = await context.newPage();
-    await app.goto('/knowledge');
-    await expect(app.getByText('Close all other HaoStudy tabs')).toBeVisible();
-    await page.close();
-    await expect(app.getByRole('row', { name: /Years of notes/ })).toBeVisible();
-  });
-
-  test('can be downloaded from a page that breaks', async ({ page }) => {
-    const board = { id: 'brd_1', name: 'Damaged', description: '', topicIds: null, ...dates };
-    await writeDatabase(page, 6, { concepts: [oldConcept], boards: [board], meta: [workspace] });
-    await page.goto('/boards/brd_1');
+  test('still lets the user download everything', async ({ page, server }) => {
+    // The server would never store such a date.
+    await changeRows(server, "UPDATE boards SET updated_at = 'yesterday'");
+    await page.goto('/boards');
     await expect(page.getByText('This page ran into a problem')).toBeVisible();
     const content = await contentOf(await download(page, 'Download my data'));
-    expect(content.collections).toMatchObject({ concepts: [oldConcept], boards: [board] });
+    expect(content.collections.concepts).toHaveLength(539);
+    expect(content.collections.boards[0].updatedAt).toBe('yesterday');
+    await expect(page.getByRole('status').filter({ hasText: 'Downloaded' })).toBeVisible();
   });
 });

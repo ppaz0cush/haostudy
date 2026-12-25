@@ -65,6 +65,8 @@ export function createContentCache<K extends ContentTable>(table: K) {
   return {
     load,
     get,
+    /** Whether this tab shows it, or did a moment ago. Then it has to follow what others save. */
+    isKnown: (id: Id): boolean => peek(id) !== undefined,
     /** Shows what this tab has changed. */
     put(id: Id, value: Value): void {
       set(id, { status: 'ready', value });

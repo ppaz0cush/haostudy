@@ -14,6 +14,8 @@ const FEATURE_DEPENDENCIES = {
   documents: ['drawings'],
   'table-views': [],
   'graph-canvas': [],
+  account: [],
+  welcome: [],
   settings: ['topics', 'ai-access'],
   'ai-access': ['knowledge', 'drawings'],
   knowledge: ['topics', 'documents', 'table-views'],
@@ -25,7 +27,6 @@ const FEATURE_DEPENDENCIES = {
 
 /** Third-party libraries that must stay replaceable: only the listed folders may import them. */
 const LIBRARY_OWNERS = {
-  dexie: '^src/data/',
   zod: '^src/(contract|data)/|^src/shared/lib/',
   '@base-ui/react': '^src/shared/ui/',
   '@tanstack/react-virtual': '^src/shared/ui/',
@@ -99,7 +100,7 @@ module.exports = {
     {
       name: 'data-has-no-ui',
       severity: 'error',
-      from: { path: '^src/data/', pathNot: '\\.test\\.tsx?$' },
+      from: { path: '^src/data/', pathNot: '\\.test\\.tsx?$|/testing' },
       to: { path: '^src/(app|features|navigation|mock-data|shared/ui)/' },
     },
     {

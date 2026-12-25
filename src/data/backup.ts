@@ -15,6 +15,7 @@ import {
   type WorkspaceCollections,
   type WorkspaceSnapshot,
 } from '@/contract';
+import type { CompleteSnapshot } from './gateway/types';
 import { getGateway } from './persistence';
 import { currentSnapshot } from './snapshot';
 import { createZip, isZip, openZip, type ZipEntry } from './zip';
@@ -57,29 +58,28 @@ export async function createBackup(): Promise<Backup & { at: IsoDateTime }> {
   const at = nowIso();
   let failures = 0;
   const snapshot = await currentSnapshot(() => failures++);
-  return { ...(await createChecked(snapshot, currentSchemaVersion(), misfits(failures))), at };
+  return { ...(await createChecked(snapshot, misfits(failures))), at };
 }
 
-/** Data that was put aside, in the version it was put aside in. */
-export async function createBackupOfKept(keptId: string): Promise<Backup> {
-  const { snapshot, schemaVersion, isComplete } = await getGateway().readKept(keptId);
-  const problems = isComplete ? [] : ['The changes that were made last are not in it'];
-  return createChecked(snapshot, schemaVersion, problems);
-}
+/** Data that was put aside. */
+export const createBackupOfKept = async (keptId: string): Promise<Backup> =>
+  createChecked(await getGateway().exportAll(keptId));
 
 /** Restores it on trial: a backup that turns out to be useless when it is needed is worse than none. */
 async function createChecked(
-  snapshot: WorkspaceSnapshot,
-  schemaVersion: number,
-  problems: readonly string[],
+  { missingFiles: missing, ...snapshot }: CompleteSnapshot,
+  problems: readonly string[] = [],
 ): Promise<Backup> {
-  const { file, missingFiles } = await writeBackup(snapshot, schemaVersion);
+  const { file, missingFiles } = await writeBackup(snapshot, currentSchemaVersion());
   const trial = await tryToRestore(file);
   return {
     file,
     problem: [...problems, ...trial.problems].join('. ') || null,
     // Restoring notices those that were left out as well.
-    missingFiles: trial.problems.length === 0 ? trial.missingFiles : missingFiles,
+    missingFiles: [
+      ...missing,
+      ...(trial.problems.length === 0 ? trial.missingFiles : missingFiles),
+    ],
   };
 }
 

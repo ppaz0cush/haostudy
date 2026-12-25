@@ -1,34 +1,48 @@
-import { createIndexedDbGateway, startWorkspace, withSimulation } from '@/data';
+import {
+  connection,
+  createServerGateway,
+  readAccount,
+  SignedOutError,
+  startWorkspace,
+  useAccess,
+  withSimulation,
+} from '@/data';
 import { watchForChanges } from '@/features/settings';
-import { confirm } from '@/shared/ui/overlays';
 
-/**
- * Opens the database, fills it on first use, and loads the workspace into memory. `onBlocked` is
- * called when that has to wait until other tabs are closed.
- */
-export async function startApp(onBlocked: () => void): Promise<void> {
-  await startWorkspace({
-    // Replace this gateway to move the data to a server.
-    gateway: withSimulation(createIndexedDbGateway({ onOutdated, onBlocked })),
-    createInitialWorkspace: async () => {
-      const { generateMockWorkspace } = await import('@/mock-data/generate');
-      return generateMockWorkspace();
-    },
-  });
+/** What to show first. */
+export type StartState =
+  | { step: 'opening' }
+  | { step: 'ready' }
+  /** The server has no data yet. */
+  | { step: 'welcome' }
+  | { step: 'sign-in' }
+  /** There is no password yet. In production, only the owner's tools can set it. */
+  | { step: 'set-up'; isPossible: boolean }
+  | { step: 'error'; error: unknown };
+
+const gateway = withSimulation(createServerGateway(connection));
+
+/** Loads the workspace into memory, or finds out what is missing for that. */
+export async function startApp(): Promise<StartState> {
+  try {
+    if (!(await startWorkspace(gateway))) return { step: 'welcome' };
+  } catch (error) {
+    if (!(error instanceof SignedOutError)) return { step: 'error', error };
+    // It has a screen of its own at the start.
+    useAccess.setState({ problem: null });
+    try {
+      const { password, canSetUp } = await readAccount();
+      return password ? { step: 'sign-in' } : { step: 'set-up', isPossible: canSetUp };
+    } catch (reason) {
+      return { step: 'error', error: reason };
+    }
+  }
   watchForChanges();
-  // Asks the browser not to evict the database when disk space runs low.
-  void navigator.storage?.persist?.();
-}
-
-/** Another tab runs a newer version and has upgraded the database. */
-function onOutdated(): void {
-  void confirm({
-    title: 'HaoStudy was updated',
-    description: 'Another tab uses a newer version. Reload this tab to continue working.',
-    confirmLabel: 'Reload',
-  }).then((confirmed) => {
-    if (confirmed) window.location.reload();
-  });
+  // Parts of the app are loaded when they are needed. After an update, the old ones are gone from the server.
+  window.addEventListener('vite:preloadError', () =>
+    useAccess.setState({ problem: 'outdated', isAsking: true }),
+  );
+  return { step: 'ready' };
 }
 
 /** Loads the remaining code while the browser is idle, so that later navigation is instant. */

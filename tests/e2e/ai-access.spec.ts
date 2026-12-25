@@ -3,6 +3,8 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import type { Page } from '@playwright/test';
 import { expect, node, test, waitUntilSaved } from './fixtures';
 
+test.use({ withMcp: true });
+
 type Content = { type: string; text?: string; mimeType?: string }[];
 
 async function switchOn(page: Page): Promise<string> {

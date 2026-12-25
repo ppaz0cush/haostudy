@@ -1,5 +1,8 @@
 import type {
   ContentTable,
+  KeptWorkspace,
+  Position,
+  RefusedRecord,
   StoredRecords,
   TableName,
   WorkspaceCollections,
@@ -14,104 +17,142 @@ export type StorageChange = {
 
 /** A change that is not stored yet. */
 export type UnsavedChange = StorageChange & {
-  /** When it was made, to recognize that something newer has been stored since. */
+  /** When it was made, to decide between two edits of the same thing. */
   at: IsoDateTime;
   /** The record that was changed; undefined when the change created it. */
   base?: object | undefined;
-  /** Fingerprints of versions of this change that were sent before and may be stored already. */
+  /**
+   * The batches in which a version of this change was sent. When an answer gets lost, nobody here knows whether it
+   * was stored. The server names the batch of everything it has, so the change is recognized then.
+   */
   sent?: readonly string[] | undefined;
   /** The value can be made again, so leaving the page without having saved it loses nothing. */
   isDerived?: boolean | undefined;
 };
 
-/** A complete workspace that was put aside, so that it can be brought back or downloaded. */
-export interface KeptWorkspace {
-  id: string;
-  /** Which workspace it was. Null for data from before workspaces had an id. */
-  workspaceId: string | null;
-  /** All data was replaced, or a new version of the app was about to change how it is stored. */
-  reason: 'replaced' | 'upgraded';
-  at: IsoDateTime;
-  /** It stays as it was. Bringing it back upgrades it. */
-  schemaVersion: number;
-  counts: { concepts: number; questions: number; boards: number };
+/** Something that was stored by somebody, maybe by this tab without knowing it. */
+export interface RemoteChange {
+  table: TableName;
+  id: Id;
+  /** The batch that wrote it, if that is known. */
+  batch: string | null;
+  /** Null when it was deleted. Missing for content, which has to be fetched if it is needed here. */
+  value?: StorageChange['value'];
+}
+export type FoundChange = StorageChange & Pick<RemoteChange, 'batch'>;
+
+/** A file without its content, which is loaded on its own. */
+export type FileInfo = Omit<Attachment, 'blob'>;
+
+/** Everything that is not in memory from the start. */
+export interface LoadedRecords extends Pick<StoredRecords, ContentTable> {
+  attachments: FileInfo;
+}
+
+/** Everything that has happened up to a position. */
+export interface RemoteDelta {
+  position: Position;
+  changes: RemoteChange[];
 }
 
 export interface StoredWorkspace {
   /** Different after all data was replaced. */
   id: string;
-  /** Grows with every saved batch. */
-  revision: number;
+  position: Position;
   /** Earlier states of the data, latest first. */
   kept: KeptWorkspace[];
   collections: WorkspaceCollections;
 }
 
-export interface SavedBatch {
-  revision: number;
-  /** The records as they are stored now, which includes changes made elsewhere. */
-  changes: StorageChange[];
+export interface Batch {
+  id: string;
+  workspaceId: string;
+  /** What this tab knows. */
+  since: Position;
+  changes: readonly StorageChange[];
+  /** Edits that were overruled, for the history. */
+  lost: readonly StorageChange[];
+  /** Also save if all data was replaced since. */
+  isLate?: boolean;
 }
 
-/** Another tab replaced all data. Changes to the old data must not get into the new one. */
+export type SaveResult =
+  | { type: 'saved'; position: Position }
+  /** Nothing was stored, because others have saved something. Null: everything has to be loaded again. */
+  | { type: 'behind'; delta: RemoteDelta | null }
+  /** Nothing was stored, because these records are not valid. */
+  | { type: 'refused'; refused: readonly Pick<RefusedRecord, 'table' | 'id' | 'reason'>[] };
+
+/** All data was replaced. Changes to the old data must not get into the new one. */
 export class WorkspaceReplacedError extends Error {
   // The build shortens the names of classes, and the browser would report an error called "b7".
   override name = 'WorkspaceReplacedError';
   constructor() {
-    super('The workspace was replaced in another tab');
+    super('All data was replaced');
   }
 }
 
-/** A newer version wrote the data. This one would damage it without anybody noticing. */
-export class NewerDataError extends Error {
-  override name = 'NewerDataError';
+/** The app was updated on the server, and this page is still the old one. */
+export class OutdatedAppError extends Error {
+  override name = 'OutdatedAppError';
   constructor() {
-    super('The data was last used with a newer version of HaoStudy');
+    super('HaoStudy was updated. Reload this page to go on');
   }
 }
 
-/** The data could not be brought into the form that this version needs, and stayed as it was. */
-export class UpgradeError extends Error {
-  override name = 'UpgradeError';
+/** Nobody is signed in, or the session has ended. */
+export class SignedOutError extends Error {
+  override name = 'SignedOutError';
+  constructor() {
+    super('You are signed out');
+  }
 }
+
+/** The batch itself is the reason for the failure. Sending it again would fail again. */
+export class UnsuitableBatchError extends Error {
+  override name = 'UnsuitableBatchError';
+}
+
+/** The server is there, but could not do it. One of the changes may be too much for it. */
+export class ServerFailureError extends Error {
+  override name = 'ServerFailureError';
+}
+
+export interface ReplaceOptions {
+  /** Names where the data comes from, to notice when the same is imported twice. */
+  source?: string;
+  /** From 0 to 1. */
+  onProgress?: (done: number) => void;
+}
+
+/** Everything with its files, and the names of files that could not be read any more. */
+export type CompleteSnapshot = WorkspaceSnapshot & { missingFiles: string[] };
 
 /**
- * The only thing that knows where data is stored. A REST implementation maps these calls to
- * endpoints; nothing above this interface has to change.
+ * The only thing that knows where data is stored. Nothing above this interface would have to change for
+ * another server.
  */
 export interface DataGateway {
-  /**
-   * All metadata, or null when nothing was ever stored. Fails with `NewerDataError` or `UpgradeError`
-   * when this version of the app does not fit to the data.
-   */
+  /** All metadata, or null when there is no data at all yet. */
   loadWorkspace(): Promise<StoredWorkspace | null>;
-  /** Stores the very first workspace, unless another tab was faster. */
-  initialize(snapshot: WorkspaceSnapshot): Promise<void>;
-  /**
-   * Writes all changes or none of them. A record that was changed since the version a change is
-   * based on is merged with `resolveChange`, in the same transaction.
-   */
-  applyChanges(changes: readonly UnsavedChange[]): Promise<SavedBatch>;
+  /** Stores all changes or none of them. */
+  save(batch: Batch): Promise<SaveResult>;
+  /** What others have stored since a position; null when everything has to be loaded again. */
+  fetchChanges(workspaceId: string, since: Position): Promise<RemoteDelta | null>;
+  /** Records as they are stored now, and by which batch. In any workspace. */
+  findRecords(
+    workspaceId: string,
+    records: readonly { table: TableName; id: Id }[],
+  ): Promise<FoundChange[]>;
   getContent<K extends ContentTable>(table: K, id: Id): Promise<StoredRecords[K] | undefined>;
-  getAttachment(id: Id): Promise<Attachment | undefined>;
-  /** Every record of a table that is not part of `loadWorkspace`. */
-  getAll<K extends ContentTable | 'attachments'>(table: K): Promise<StoredRecords[K][]>;
-  /** The complete workspace including documents and files, for backups. */
-  exportAll(): Promise<WorkspaceSnapshot>;
-  /** Replaces everything and returns the id of the new workspace. The old one is kept, in one step. */
-  replaceAll(snapshot: WorkspaceSnapshot): Promise<string>;
-  /** Exchanges the current workspace with a kept one, in one step. Returns the id it has now. */
-  bringBack(keptId: string): Promise<string>;
-  /**
-   * Stores late changes with the kept workspace they were made in, for when it is brought back.
-   * Returns false, and stores nothing, when that workspace is not kept.
-   */
-  amendKept(workspaceId: string, changes: readonly UnsavedChange[]): Promise<boolean>;
-  /** A kept workspace with all its files, for a backup. Not complete: without some late changes. */
-  readKept(
-    keptId: string,
-  ): Promise<{ snapshot: WorkspaceSnapshot; schemaVersion: number; isComplete: boolean }>;
+  getFileInfo(id: Id): Promise<FileInfo | undefined>;
+  getAll<K extends keyof LoadedRecords>(table: K): Promise<LoadedRecords[K][]>;
+  getFile(id: Id): Promise<Blob | undefined>;
+  /** The complete current workspace including documents and files, or a kept one. */
+  exportAll(keptId?: string): Promise<CompleteSnapshot>;
+  /** Replaces everything and returns the id of the new workspace. The old one is kept. */
+  replaceAll(snapshot: WorkspaceSnapshot, options?: ReplaceOptions): Promise<string>;
+  /** Exchanges the current workspace with a kept one. */
+  bringBack(keptId: string): Promise<void>;
   deleteKept(keptId: string): Promise<void>;
-  /** The files that kept workspaces refer to without having a copy of their own. */
-  getKeptFileIds(): Promise<ReadonlySet<Id>>;
 }

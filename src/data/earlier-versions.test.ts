@@ -2,8 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EMPTY_CONCEPT_FILTER, EMPTY_QUESTION_FILTER } from '@/domain';
 import { currentSchemaVersion, type WorkspaceSnapshot } from '@/contract';
-import { nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
-import { isZip, openZip } from './zip';
+import { prepareBrowserData } from './legacy/browser-data';
+import { createLegacyDatabase, versionOf } from './legacy/testing';
+import { openApp, openTab, resetBrowser } from './testing-tabs';
 
 /**
  * One small, complete backup per data version, made by a build of that time. Never edit one: it stands
@@ -12,7 +13,6 @@ import { isZip, openZip } from './zip';
  */
 const FOLDER = `${import.meta.dirname}/earlier-versions`;
 const FILES = readdirSync(FOLDER).toSorted();
-const versionOf = (file: string) => Number(/^version-(\d+)\./.exec(file)?.[1]);
 const backupIn = (file: string) => new Blob([readFileSync(`${FOLDER}/${file}`)]);
 
 beforeEach(resetBrowser);
@@ -159,58 +159,6 @@ const EXPECTED: ReturnType<typeof outline> = {
   ],
 };
 
-/** The records in a backup exactly as they were written, with their files. */
-async function recordsIn(backup: Blob): Promise<Record<string, object[]>> {
-  const archive = (await isZip(backup)) ? await openZip(backup) : null;
-  const text = await (archive ? await archive.get('data.json')!() : backup).text();
-  const { collections, documents, drawings = [], attachments } = JSON.parse(text);
-  const bytes = (base64: string) =>
-    Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
-  return {
-    ...collections,
-    documents,
-    drawings,
-    attachments: await Promise.all(
-      attachments.map(async ({ data, path, ...file }: Record<string, string>) => ({
-        ...file,
-        blob: new Blob([data ? bytes(data) : await archive!.get(path!)!()], {
-          type: file.mimeType!,
-        }),
-      })),
-    ),
-  };
-}
-
-/** The database as the build that made the backup would have left it. */
-async function createDatabase(name: string, file: string): Promise<void> {
-  const { drawings, ...others } = await recordsIn(backupIn(file));
-  const version = versionOf(file);
-  const tables: Record<string, object[]> = {
-    ...others,
-    ...(version > 1 ? { drawings: drawings! } : {}),
-    meta: [{ key: 'workspace', id: 'w1', replacedAt: null }],
-  };
-  const request = indexedDB.open(name, version * 10);
-  request.addEventListener('upgradeneeded', () => {
-    for (const table of Object.keys(tables)) {
-      request.result.createObjectStore(table, { keyPath: table === 'meta' ? 'key' : 'id' });
-    }
-  });
-  await new Promise((resolve, reject) => {
-    request.addEventListener('success', resolve);
-    request.addEventListener('error', reject);
-  });
-  const transaction = request.result.transaction(Object.keys(tables), 'readwrite');
-  for (const [table, records] of Object.entries(tables)) {
-    for (const record of records) transaction.objectStore(table).put(record);
-  }
-  await new Promise((resolve, reject) => {
-    transaction.addEventListener('complete', resolve);
-    transaction.addEventListener('error', reject);
-  });
-  request.result.close();
-}
-
 describe('data from earlier versions', () => {
   it('is available as a backup for every version', () => {
     const versions = Array.from({ length: currentSchemaVersion() }, (_, index) => index + 1);
@@ -224,17 +172,30 @@ describe('data from earlier versions', () => {
     expect(restored.missingFiles).toEqual([]);
   });
 
-  it.each(FILES)('%s: a database is upgraded to the same result', async (file) => {
-    const name = nextDatabase();
-    await createDatabase(name, file);
-    const app = await openApp(name);
-    const upgraded = await app.gateway.exportAll();
-    const restored = await app.readBackup(backupIn(file));
-    expect(upgraded.collections).toEqual(restored.collections);
-    expect(upgraded.documents).toEqual(restored.documents);
-    expect(upgraded.drawings).toEqual(restored.drawings);
-    expect(outline(upgraded)).toEqual(EXPECTED);
+  it.each(FILES)('%s: the data in a browser is imported completely', async (file) => {
+    const name = `import-${file}`;
+    await createLegacyDatabase(name, file, backupIn(file));
+    const { snapshot, notes } = await prepareBrowserData(name);
+    expect(notes).toEqual([]);
+    expect(outline(snapshot)).toEqual(EXPECTED);
+
+    const app = await openApp();
+    await app.gateway.replaceAll(snapshot);
+    const { missingFiles, ...stored } = await app.gateway.exportAll();
+    expect(missingFiles).toEqual([]);
+    const { missingFiles: _, ...restored } = await app.readBackup(backupIn(file));
+    const byId = <T extends { id: string }>(list: readonly T[]) =>
+      list.toSorted((a, b) => (a.id < b.id ? -1 : 1));
+    for (const [table, records] of Object.entries(restored.collections)) {
+      const found = stored.collections[table as keyof typeof stored.collections];
+      expect(byId<{ id: string }>(found)).toEqual(byId<{ id: string }>(records));
+    }
+    expect(byId(stored.documents)).toEqual(byId(restored.documents));
+    expect(byId(stored.drawings)).toEqual(byId(restored.drawings));
+    const { files } = outline({ ...restored, attachments: stored.attachments });
+    const describeAll = (list: typeof files) => new Set(list.map((entry) => entry.join()));
+    expect(describeAll(files)).toEqual(describeAll(EXPECTED.files));
     // Everything passes the checks of a backup made from here on.
-    expect((await app.createBackup()).problem).toBeNull();
+    expect((await (await openApp()).createBackup()).problem).toBeNull();
   });
 });

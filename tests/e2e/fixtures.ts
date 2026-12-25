@@ -1,16 +1,55 @@
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
+import { startTestServer, type TestServer } from './server.ts';
+
+interface TestFixtures {
+  /** Errors in the console of the browser that belong to the test. */
+  allowErrors: RegExp | null;
+  failOnErrors: void;
+  /** What the server has at first: the demo content and a signed-in browser, or nothing, not even a password. */
+  startWith: 'demo' | 'nothing';
+  /** Adds the endpoint for AI clients. */
+  withMcp: boolean;
+}
 
 /**
- * Every test starts in a fresh browser profile, so the app creates the demo workspace anew.
+ * Every test starts with a fresh browser profile, and with fresh demo content on a server that no other test uses.
  * A test fails when the page logs an error, unless it opts out with `allowErrors`.
  */
-export const test = base.extend<{ allowErrors: RegExp | null; failOnErrors: void }>({
+export const test = base.extend<TestFixtures, { server: TestServer }>({
+  server: [
+    // Playwright reads the names of the parameters to find out what a fixture needs.
+    // oxlint-disable-next-line no-empty-pattern
+    async ({}, provide) => {
+      const server = await startTestServer();
+      await provide(server);
+      await server.stop();
+    },
+    { scope: 'worker', timeout: 60_000 },
+  ],
+  startWith: ['demo', { option: true }],
+  withMcp: [false, { option: true }],
+  baseURL: async ({ server, withMcp }, provide) => {
+    if (!withMcp) return provide(server.url);
+    const { url, stop } = await server.startWithMcp();
+    await provide(url);
+    await stop();
+  },
+  context: async ({ context, server, startWith, baseURL }, provide) => {
+    if (startWith === 'demo') {
+      const value = await server.reset();
+      await context.addCookies([{ name: 'haostudy_session', value, url: baseURL! }]);
+    } else await server.clear();
+    await provide(context);
+  },
   allowErrors: [null, { option: true }],
   failOnErrors: [
     async ({ page, allowErrors }, use) => {
       const errors: string[] = [];
+      // The browser reports every answer of a server that is no success. These two are part of normal life: something
+      // does not exist, or somebody else has saved in the meantime.
+      const isNormal = /the server responded with a status of (404|409)/;
       const record = (text: string) => {
-        if (!allowErrors?.test(text)) errors.push(text);
+        if (!isNormal.test(text) && !allowErrors?.test(text)) errors.push(text);
       };
       page.on('pageerror', (error) => record(String(error.stack ?? error)));
       page.on('console', (message) => {
@@ -31,8 +70,9 @@ export const node = (page: Page, conceptKey: string): Locator =>
 export const nodeNamed = (page: Page, title: string): Locator =>
   page.locator('.react-flow__node', { hasText: title }).first();
 
-/** The app saves in the background; this waits until everything has reached the database. */
+/** The app saves in the background, and at once with this shortcut. Waits until the server has everything. */
 export async function waitUntilSaved(page: Page): Promise<void> {
+  await page.keyboard.press('Control+s');
   await expect(page.locator('[data-phase]')).toHaveAttribute('data-phase', 'saved');
 }
 

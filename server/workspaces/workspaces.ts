@@ -1,4 +1,5 @@
 import {
+  PARENTS_FIRST,
   TABLE_NAMES,
   type Position,
   type TableName,
@@ -7,7 +8,7 @@ import {
 } from '@/contract';
 import { nowIso } from '@/domain';
 import { ApiError } from '../http/errors';
-import { DEFINITIONS, PARENTS_FIRST } from '../records/definitions';
+import { DEFINITIONS } from '../records/definitions';
 
 export interface WorkspaceRow {
   id: string;
@@ -49,19 +50,26 @@ export async function describeCurrentWorkspace(db: D1Database): Promise<Workspac
   const [current, kept] = await db.batch([
     db.prepare("SELECT * FROM workspaces WHERE status = 'current'"),
     db.prepare(
-      `SELECT w.id, w.kept_at AS at, ${['concepts', 'questions', 'boards'].map(count).join(', ')}
+      `SELECT w.id, w.revision, w.head, w.kept_at AS at, ${['concepts', 'questions', 'boards'].map(count).join(', ')}
        FROM workspaces w WHERE w.status = 'kept' ORDER BY w.kept_at DESC, w.id`,
     ),
   ]);
   const workspace = current?.results[0] as WorkspaceRow | undefined;
   if (!workspace) return null;
   const { id, created_at: createdAt } = workspace;
-  const earlier = (kept?.results ?? []) as ({ id: string; at: string } & WorkspaceSize)[];
+  const earlier = (kept?.results ?? []) as ({ id: string; at: string } & Position &
+    WorkspaceSize)[];
   return {
     id,
     createdAt,
     ...positionOf(workspace),
-    kept: earlier.map(({ id: keptId, at, ...counts }) => ({ id: keptId, at, counts })),
+    kept: earlier.map(({ id: keptId, at, revision, head, ...counts }) => ({
+      id: keptId,
+      revision,
+      head,
+      at,
+      counts,
+    })),
   };
 }
 

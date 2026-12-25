@@ -1,0 +1,162 @@
+import { join } from 'node:path';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { readD1Migrations } from '@cloudflare/vitest-plugin';
+import type { Connection } from './server/connection';
+
+/**
+ * The real server within the process of a test, so that everything a test does goes through the same requests as
+ * in a browser. Its database is the SQLite of Node, which is much faster than starting Cloudflare's runtime. How the
+ * server behaves there is what its own tests are about.
+ */
+class Statement {
+  readonly #db: DatabaseSync;
+  readonly #sql: string;
+  readonly #values: readonly SQLInputValue[];
+  constructor(db: DatabaseSync, sql: string, values: readonly SQLInputValue[] = []) {
+    this.#db = db;
+    this.#sql = sql;
+    this.#values = values;
+  }
+  bind(...values: (SQLInputValue | ArrayBuffer)[]): Statement {
+    const accepted = values.map((value) =>
+      value instanceof ArrayBuffer ? new Uint8Array(value) : value,
+    );
+    return new Statement(this.#db, this.#sql, accepted);
+  }
+  runNow() {
+    const rows = this.#db.prepare(this.#sql).all(...this.#values);
+    // D1 returns binary data as a list of numbers.
+    const results = rows.map((row) =>
+      Object.fromEntries(
+        Object.entries(row).map(([name, value]) => [
+          name,
+          value instanceof Uint8Array ? [...value] : value,
+        ]),
+      ),
+    );
+    const { changes } = this.#db.prepare('SELECT changes() AS changes').get()!;
+    return { success: true, results, meta: { changes: Number(changes) } };
+  }
+  async all() {
+    return this.runNow();
+  }
+  async run() {
+    return this.runNow();
+  }
+  async first() {
+    return this.runNow().results[0] ?? null;
+  }
+}
+
+class Database {
+  readonly #db = new DatabaseSync(':memory:');
+  prepare(sql: string): Statement {
+    return new Statement(this.#db, sql);
+  }
+  /** All statements or none of them, as in D1. */
+  async batch(statements: readonly Statement[]) {
+    this.#db.exec('BEGIN');
+    try {
+      const results = statements.map((statement) => statement.runNow());
+      this.#db.exec('COMMIT');
+      return results;
+    } catch (error) {
+      if (this.#db.isTransaction) this.#db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+}
+
+class Files {
+  readonly #files = new Map<string, ArrayBuffer>();
+  async put(key: string, body: BodyInit): Promise<void> {
+    this.#files.set(key, await new Response(body).arrayBuffer());
+  }
+  async get(key: string) {
+    const content = this.#files.get(key);
+    return content ? { body: new Response(content).body, size: content.byteLength } : null;
+  }
+}
+
+/** The types of the server only exist in its own project, so it is loaded without them. */
+const load = <T>(path: string): Promise<T> =>
+  import(/* @vite-ignore */ join(import.meta.dirname, '../../server', path));
+
+const folder = join(import.meta.dirname, '../../server/migrations');
+const [migrations, { createApp }, { createSession }] = await Promise.all([
+  readD1Migrations(folder),
+  load<{
+    createApp: () => { fetch: (request: Request, env: object) => Promise<Response> };
+  }>('app.ts'),
+  load<{
+    createSession: (db: Database, kind: string, name: string) => Promise<{ token: string }>;
+  }>('auth/sessions.ts'),
+]);
+const app = createApp();
+let env = { DB: new Database(), FILES: new Files(), ENVIRONMENT: 'local' };
+let key = '';
+
+/** A new server without any data. The tests have a key for it. */
+export async function resetServer(): Promise<void> {
+  env = { DB: new Database(), FILES: new Files(), ENVIRONMENT: 'local' };
+  for (const { queries } of migrations) {
+    await env.DB.batch(queries.map((sql) => env.DB.prepare(sql)));
+  }
+  key = (await createSession(env.DB, 'key', 'Test')).token;
+}
+
+/** Looks into the database, or changes it in a way that the server never would. */
+export const runSql = async (sql: string, ...values: SQLInputValue[]) =>
+  (
+    await env.DB.prepare(sql)
+      .bind(...values)
+      .all()
+  ).results;
+
+/** What a test does to the way between a tab and the server. */
+export interface Network {
+  /** Requests never arrive. */
+  isOffline: boolean;
+  /** Saves arrive, but their answers do not. */
+  losesAnswers: boolean;
+  /** The server refuses to save, as with a full database. */
+  fail: boolean;
+  /** Saves wait for this before they are sent. */
+  gate: Promise<void> | null;
+  /** The way to the server and back, each, in milliseconds. */
+  latency: number;
+}
+
+export function connect(
+  createConnection: (options: object) => Connection,
+  network?: Network,
+): Connection {
+  const send = (url: string, init: RequestInit) => {
+    const headers = new Headers(init.headers);
+    // Browsers do this on their own.
+    if (init.body instanceof Blob) headers.set('Content-Length', String(init.body.size));
+    return app.fetch(new Request(url, { ...init, headers }), env);
+  };
+  const travel = () => new Promise((resolve) => setTimeout(resolve, network?.latency));
+  const sendDisturbed = async (url: string, init: RequestInit) => {
+    if (network?.isOffline) throw new TypeError('Failed to fetch');
+    const isSave = init.method === 'POST' && url.endsWith('/changes');
+    if (!network || !isSave) return send(url, init);
+    await network.gate;
+    if (network.latency > 0) await travel();
+    if (network.isOffline) throw new TypeError('Failed to fetch');
+    if (network.fail) {
+      const error = { code: 'quota', message: 'The database is full' };
+      return Response.json({ error }, { status: 503 });
+    }
+    const answer = await send(url, init);
+    if (network.latency > 0) await travel();
+    if (network.losesAnswers) throw new TypeError('Failed to fetch');
+    return answer;
+  };
+  return createConnection({
+    origin: 'http://localhost',
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: sendDisturbed,
+  });
+}

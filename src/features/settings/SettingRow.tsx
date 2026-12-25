@@ -8,7 +8,7 @@ export function SettingRow({
 }: {
   label: string;
   description?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <div className="flex min-h-12 items-center justify-between gap-8 border-b border-line py-2.5 last:border-0">

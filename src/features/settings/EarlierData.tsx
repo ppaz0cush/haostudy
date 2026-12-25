@@ -13,8 +13,7 @@ import { downloadEarlierData, reasonOf } from './backup-actions';
 import { describeSize, KEPT } from './BackupSettings';
 import { SettingGroup, SettingRow } from './SettingRow';
 
-const describe = ({ reason, at }: KeptWorkspace): string =>
-  `${reason === 'replaced' ? 'Replaced on' : 'Before the update on'} ${formatDateTime(at)}`;
+const describe = ({ at }: KeptWorkspace): string => `Replaced on ${formatDateTime(at)}`;
 
 async function bringBack(entry: KeptWorkspace): Promise<void> {
   const isConfirmed = await confirm({
@@ -50,10 +49,7 @@ export function EarlierData() {
   const { kept } = useKeptWorkspaces();
   if (kept.length === 0) return null;
   return (
-    <SettingGroup
-      title="Earlier data"
-      description="Kept when everything was replaced, and before updates that changed how the data is stored."
-    >
+    <SettingGroup title="Earlier data" description="Kept when everything was replaced.">
       {kept.map((entry) => (
         <SettingRow key={entry.id} label={describe(entry)} description={describeSize(entry.counts)}>
           <Button onClick={() => void bringBack(entry)}>Bring back…</Button>

@@ -1,0 +1,278 @@
+import {
+  COLLECTION_NAMES,
+  repairReferences,
+  summarizeReviews,
+  type CollectionName,
+  type Id,
+} from '@/domain';
+import type { Position } from '@/contract';
+import { UI } from '@/shared/config/ui-config';
+import { isDocumentKnown, receiveDocument } from './documents';
+import { isDrawingKnown, receiveDrawing } from './drawings';
+import {
+  applyEntityChanges,
+  createRecordingTx,
+  useEntities,
+  type EntityChange,
+} from './entity-store';
+import {
+  WorkspaceReplacedError,
+  type FoundChange,
+  type RemoteChange,
+  type RemoteDelta,
+  type SaveResult,
+  type StorageChange,
+  type UnsavedChange,
+} from './gateway/types';
+import { isSame, losesEdit, recognizeOwn, resolveChange } from './merge';
+import { connectHandlers, getGateway, persistence, type QueuedChange } from './persistence';
+import { keyOf } from './record-key';
+
+/**
+ * Tabs that still run a version from before the server use the name "haostudy", and would not understand
+ * these messages.
+ */
+const CHANNEL = 'haostudy-sync';
+
+/** Held by every open tab. Unlike messages, it also tells about tabs that the browser froze. */
+const TAB_LOCK = 'haostudy-open';
+
+type Message = { workspaceId: string } &
+  /** Saves another request for tabs that know everything up to `previous`. */
+  (
+    | { type: 'saved'; previous: Position; position: Position; changes: FoundChange[] }
+    | { type: 'replaced' }
+  );
+
+let workspaceId = '';
+/** This tab knows everything that has happened up to here. It only changes within `persistence.exclusive`. */
+let position: Position = { revision: 0, head: '' };
+let channel: BroadcastChannel | null = null;
+let onReplaced = () => {};
+
+export const currentPosition = (): Position => position;
+export const currentWorkspaceId = (): string => workspaceId;
+
+/** Keeps this tab, other tabs and other computers up to date from now on. */
+export function startSync(
+  workspace: { id: string; position: Position },
+  handlers: { onReplaced: () => void },
+): void {
+  ({ id: workspaceId, position } = workspace);
+  ({ onReplaced } = handlers);
+  connectHandlers({ save, catchUp, repair, onWorkspaceReplaced: onReplaced });
+
+  void navigator.locks.request(TAB_LOCK, { mode: 'shared' }, () => new Promise(() => {}));
+  channel = new BroadcastChannel(CHANNEL);
+  channel.onmessage = ({ data }: MessageEvent<Message>) => {
+    if (data.workspaceId !== workspaceId) {
+      if (data.type === 'replaced') onReplaced();
+    } else if (data.type === 'saved') void run(() => receive(data));
+  };
+
+  const isVisible = () => document.visibilityState === 'visible';
+  setInterval(() => isVisible() && void checkNow(), UI.checkInterval);
+  document.addEventListener('visibilitychange', () => isVisible() && void checkNow());
+  window.addEventListener('focus', () => void checkNow());
+  window.addEventListener('online', () => void persistence.flush().then(checkNow));
+}
+
+/** Tells other tabs that the workspace with this id is the current one now. */
+export const announceReplacement = (id: string): void =>
+  channel?.postMessage({ type: 'replaced', workspaceId: id } satisfies Message);
+
+export async function isOnlyTab(): Promise<boolean> {
+  const { held = [] } = await navigator.locks.query();
+  return held.filter(({ name }) => name === TAB_LOCK).length <= 1;
+}
+
+/** Runs a task that needs the position, and leaves it for later when the server is not reachable. */
+async function run(task: () => Promise<void>): Promise<void> {
+  try {
+    await persistence.exclusive(task);
+  } catch (error) {
+    if (error instanceof WorkspaceReplacedError) onReplaced();
+    else console.warn(error);
+  }
+}
+
+let checking: Promise<void> | null = null;
+/** Shows what others have saved in the meantime. */
+export function checkNow(): Promise<void> {
+  checking ??= run(async () =>
+    catchUp(await getGateway().fetchChanges(workspaceId, position)),
+  ).finally(() => (checking = null));
+  return checking;
+}
+
+async function save(
+  id: string,
+  changes: readonly UnsavedChange[],
+  lost: readonly UnsavedChange[],
+): Promise<SaveResult> {
+  const previous = position;
+  const unseen = await findUnseen(changes);
+  if (unseen.length > 0) return { type: 'behind', delta: { position, changes: unseen } };
+  const result = await getGateway().save({ id, workspaceId, since: previous, changes, lost });
+  if (result.type !== 'saved') return result;
+  position = result.position;
+  const saved = changes
+    .filter(({ table }) => table !== 'attachments')
+    .map(
+      ({ table, id: recordId, value }) =>
+        ({ table, id: recordId, value, batch: id }) as FoundChange,
+    );
+  channel?.postMessage({
+    type: 'saved',
+    workspaceId,
+    previous,
+    position,
+    changes: saved,
+  } satisfies Message);
+  return result;
+}
+
+/**
+ * Documents that exist although a change creates them. This tab only learns the names of documents that it does not
+ * show, so it may be up to date and still not know the text that it is about to replace: when loading it has failed,
+ * or when somebody else has started to write about the same concept.
+ */
+async function findUnseen(changes: readonly UnsavedChange[]): Promise<FoundChange[]> {
+  const created = changes.filter(
+    ({ table, value, base }) => table === 'documents' && value && !base,
+  );
+  if (created.length === 0) return [];
+  const found = await getGateway().findRecords(workspaceId, created);
+  return found.filter(({ value }) => value !== null);
+}
+
+async function receive(message: Message & { type: 'saved' }): Promise<void> {
+  if (message.position.revision <= position.revision) return;
+  // A message can get lost, for example while the browser had frozen this tab.
+  const isNext = isSame(message.previous, position);
+  await catchUp(isNext ? message : await getGateway().fetchChanges(workspaceId, position));
+}
+
+/**
+ * Shows what others have saved, and merges it with what is not saved here. All or nothing: this tab must not claim
+ * to know a change that it could not load, because its next save would undo it. Call it within `exclusive`.
+ */
+async function catchUp(delta: RemoteDelta | null): Promise<void> {
+  if (!delta) return startOver();
+  const loaded = await loadNeeded(delta.changes);
+  // From here on nothing may wait, or the user could change something in between.
+  const found = delta.changes.flatMap((change): FoundChange[] => {
+    const complete = change.value === undefined ? loaded.get(keyOf(change)) : change;
+    return complete ? [complete as FoundChange] : [];
+  });
+  const merged = found.map((change) => mergeUnsaved(change));
+  const isAlone = persistence.pending().length === 0;
+  show(merged.map(({ apply }) => apply()));
+  if (!isAlone) fitTogether([...persistence.pending(), ...found]);
+  ({ position } = delta);
+}
+
+/** Documents and drawings that this tab shows or has changed. The others are loaded when they are opened. */
+async function loadNeeded(changes: readonly RemoteChange[]): Promise<Map<string, FoundChange>> {
+  const loaded = new Map<string, FoundChange>();
+  const isNeeded = ({ table, id }: RemoteChange) =>
+    persistence.get(table, id) !== undefined ||
+    (table === 'documents' && isDocumentKnown(id)) ||
+    (table === 'drawings' && isDrawingKnown(id));
+  for (;;) {
+    // The user may open another one while they are loaded.
+    const missing = changes.filter(
+      (change) => change.value === undefined && !loaded.has(keyOf(change)) && isNeeded(change),
+    );
+    if (missing.length === 0) return loaded;
+    const found = await getGateway().findRecords(workspaceId, missing);
+    for (const change of found) loaded.set(keyOf(change), change);
+  }
+}
+
+/**
+ * Combines a stored record with the unsaved change to it, if there is one. Calculates everything first, so that a
+ * record that cannot be combined leaves nothing half done. `apply` returns what to show.
+ */
+export function mergeUnsaved(
+  found: FoundChange,
+  local = persistence.get(found.table, found.id),
+): { apply: () => StorageChange } {
+  if (!local) return { apply: () => found };
+  const { table, id } = found;
+  const own = recognizeOwn(local, found);
+  const value = resolveChange(own, found.value);
+  const isLost = losesEdit(own, value);
+  return {
+    apply() {
+      if (isLost) persistence.noteLost(own);
+      if (isSame(value, found.value)) persistence.drop(table, id);
+      else {
+        const base = found.value ?? undefined;
+        persistence.rebase({ ...own, value, base } as UnsavedChange);
+      }
+      return { table, id, value } as StorageChange;
+    },
+  };
+}
+
+const isCollection = (table: string): table is CollectionName =>
+  (COLLECTION_NAMES as readonly string[]).includes(table);
+
+export function show(changes: readonly StorageChange[]): void {
+  const entityChanges: Pick<EntityChange, 'collection' | 'id' | 'after'>[] = [];
+  for (const { table, id, value } of changes) {
+    if (table === 'documents') receiveDocument(id, value);
+    else if (table === 'drawings') receiveDrawing(id, value);
+    else if (isCollection(table)) {
+      entityChanges.push({ collection: table, id, after: value ?? undefined } as EntityChange);
+    }
+  }
+  if (entityChanges.length > 0) applyEntityChanges(entityChanges);
+}
+
+/** Makes records that were combined follow the rules again. What that changes is saved like any other change. */
+export function fitTogether(records: readonly { table: string; id: Id }[]): void {
+  const refs = records.flatMap(({ table, id }) =>
+    isCollection(table) ? [{ collection: table, id }] : [],
+  );
+  const tx = createRecordingTx();
+  repairReferences(tx, refs);
+  for (const { collection, id } of refs) {
+    // A review can be in both versions of a question. Then adding up both has counted it twice.
+    if (collection === 'questions' && persistence.get(collection, id)) summarizeReviews(tx, id);
+  }
+  const changes = tx.changes().filter(({ before, after }) => !isSame(before, after));
+  applyEntityChanges(changes);
+  persistence.enqueue(
+    changes.map(
+      ({ collection, id, before, after }) =>
+        ({ table: collection, id, value: after ?? null, base: before }) as QueuedChange,
+    ),
+  );
+}
+
+/** The server cannot tell what has changed, so the page is loaded again. Unsaved changes are merged after that. */
+function startOver(): void {
+  if (!persistence.secure()) {
+    throw new Error(
+      'Everything has to be loaded again, but this browser has no space to keep the unsaved changes until then',
+    );
+  }
+  void persistence.pause();
+  window.location.reload();
+}
+
+/** Undo can bring back a concept whose document was deleted for good in the meantime. */
+async function repair({ table, id, value }: UnsavedChange): Promise<StorageChange['value'] | null> {
+  if ((table !== 'concepts' && table !== 'questions') || !value) return null;
+  const field = table === 'concepts' ? 'documentId' : 'answerDocumentId';
+  const documentId = (value as unknown as Record<string, Id | null>)[field];
+  if (!documentId || persistence.get('documents', documentId)?.value) return null;
+  if (await getGateway().getContent('documents', documentId)) return null;
+  // The user may have changed it while this was looked up.
+  if (useEntities.getState()[table].get(id) !== value) return null;
+  const repaired = { ...value, [field]: null } as StorageChange['value'];
+  show([{ table, id, value: repaired } as StorageChange]);
+  return repaired;
+}

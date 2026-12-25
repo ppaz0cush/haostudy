@@ -1,6 +1,6 @@
-import type { TableName, WireRecord } from '@/contract';
+import { PARENTS_FIRST, type TableName, type WireRecord } from '@/contract';
 import type { Id } from '@/domain';
-import { DEFINITIONS, PARENTS_FIRST } from './definitions';
+import { DEFINITIONS } from './definitions';
 import { SQL } from './statements';
 
 /** A parameter can have 2 MB. This leaves room for a record that is a little larger than it seems. */

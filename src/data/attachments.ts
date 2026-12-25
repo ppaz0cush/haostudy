@@ -7,7 +7,7 @@ import {
   type Id,
 } from '@/domain';
 import { persistence } from './persistence';
-import { findAttachment } from './read-content';
+import { readAttachment } from './read-content';
 
 /** Object URLs stay valid for the lifetime of the page, so each file is read only once. */
 const objectUrls = new Map<Id, Promise<string>>();
@@ -29,13 +29,6 @@ export function addAttachment(file: File): string {
   objectUrls.set(id, Promise.resolve(URL.createObjectURL(attachment.blob)));
   persistence.enqueue([{ table: 'attachments', id, value: attachment }]);
   return attachmentUrl(id);
-}
-
-/** The content of a stored file, also when it is not saved yet. */
-export async function readAttachment(id: Id): Promise<Blob> {
-  const attachment = await findAttachment(id);
-  if (!attachment) throw new Error('This file is no longer stored');
-  return attachment.blob;
 }
 
 /** Turns a stored attachment URL into one the browser can display. Other URLs pass through. */

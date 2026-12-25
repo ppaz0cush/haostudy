@@ -1,44 +1,42 @@
 # data
 
-Holds the workspace in memory, saves it in the background, and never loses a change. Features import
+Holds the workspace in memory, saves it on the server in the background, and never loses a change. Features import
 from `index.ts` only.
 
-| File                                             | Responsibility                                                             |
-| ------------------------------------------------ | -------------------------------------------------------------------------- |
-| `entity-store.ts`, `indexes.ts`                  | All metadata in memory, and derived lookups such as "questions by concept" |
-| `transactions.ts`                                | `transact`, undo and redo per scope                                        |
-| `revert.ts`                                      | What undoing a step changes, and what it leaves alone                      |
-| `documents.ts`, `drawings.ts`, `attachments.ts`  | Content that is loaded on demand                                           |
-| `content-cache.ts`                               | Loading, caching and outside changes, the same for documents and drawings  |
-| `persistence/queue.ts`, `persistence/journal.ts` | Coalesced atomic writes, retries, and the recovery copy in localStorage    |
-| `gateway/types.ts`                               | `DataGateway`, the only contract with the storage                          |
-| `gateway/indexeddb.ts`, `gateway/simulated.ts`   | The browser's database, and a wrapper that delays or breaks it for testing |
-| `gateway/database.ts`                            | Opening it: upgrades it, copies it before that, and refuses newer data     |
-| `gateway/kept-workspaces.ts`                     | Earlier data that can be brought back                                      |
-| `merge.ts`, `tab-sync.ts`                        | Combining concurrent changes, and showing what other tabs saved            |
-| `workspace.ts`                                   | Start, recovery, replacing all data                                        |
-| `backup.ts`, `zip.ts`                            | Backup files, which are ZIP archives                                       |
-| `rescue.ts`                                      | Downloads everything when the app cannot start                             |
-| `cleanup.ts`                                     | Deletes documents, drawings and files that nothing refers to, on request   |
-
-`read-content.ts` reads content for other purposes than showing it, past the cache.
+| File                                                     | Responsibility                                                                   |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `entity-store.ts`, `indexes.ts`                          | All metadata in memory, and derived lookups such as "questions by concept"       |
+| `transactions.ts`, `revert.ts`                           | `transact`, undo and redo per scope, and what undoing leaves alone               |
+| `documents.ts`, `drawings.ts`, `attachments.ts`          | Content that is loaded on demand                                                 |
+| `content-cache.ts`, `read-content.ts`                    | Showing content that others may change, and reading it for other purposes        |
+| `persistence/queue.ts`                                   | What waits to be saved: batches, retries, and what the server refuses            |
+| `persistence/journal.ts`, `persistence/unsaved-files.ts` | A copy of that in the browser, for crashes                                       |
+| `sync.ts`                                                | What this tab knows of the server. Saving, catching up, other tabs, repairs      |
+| `merge.ts`                                               | The rules for combining two versions of a record                                 |
+| `recovery.ts`, `workspace.ts`                            | Unsaved changes of closed tabs, start, replacing all data                        |
+| `gateway/types.ts`, `gateway/simulated.ts`               | `DataGateway`, the only contract with the storage, and a wrapper that breaks it  |
+| `server/`                                                | The gateway for our server: requests, reading, importing                         |
+| `account.ts`                                             | Password, sign-in, keys, and what happens when the session ends                  |
+| `backup.ts`, `zip.ts`, `rescue.ts`                       | Backup files, also when the app is broken                                        |
+| `fit-snapshot.ts`                                        | Makes data from elsewhere follow the rules of the database before it is imported |
+| `legacy/`                                                | Reads what versions until December 2026 kept in the browser. It never changes it |
+| `cleanup.ts`                                             | Deletes documents, drawings and files that nothing refers to, on request         |
 
 ## How a change is saved
 
 1. `transact` applies it in memory and queues it with its `base`, the record as it was before.
-2. A moment later the queue hands everything that waits to the gateway as one batch.
-3. The gateway reads the stored records and calls `resolveChange` **inside the write transaction**. If another tab
-   changed the same record, both changes are combined: field by field, and block by block in documents. Drawings cannot
-   be combined; the later one counts and the other is kept in `conflicts`.
-4. The result comes back with a `revision`. This tab shows it if it differs, and tells the other tabs.
-
-A message about a record that is just being saved waits until step 4 (`postponed` in `tab-sync.ts`). Until then nobody here knows whether
-the other version contains the own change already, and combining both would keep the same text twice.
+2. A moment later it is in the journal. After a pause in typing, everything that waits goes to the server as one batch, together with
+   the `position` up to which this tab knows what others have done.
+3. The server stores the batch if nothing else was stored since. Otherwise it stores nothing and answers with what the tab has
+   missed. `sync.ts` shows that, combines it with the changes that wait (`resolveChange`), and the queue tries again.
+4. The other tabs get a message. Other computers ask when their window gets the focus, and every 30 seconds.
 
 ## Rules
 
-- Change data with `transact({ label, scope? }, (tx) => operation(tx, …))`. The label appears in undo
-  messages. Use `boardScope(id)` for what is done on a board, so that Ctrl+Z on other boards leaves it alone.
+**Changing data**
+
+- Use `transact({ label, scope? }, (tx) => operation(tx, …))`. The label appears in undo messages. Use `boardScope(id)` for what is done
+  on a board, so that Ctrl+Z on other boards leaves it alone.
 - `undo` and `redo` take one history or several, and then the newest step of all of them. Redo is over in all of them as
   soon as something new happens in one. Something new on a board also ends redo of the general history, which every page shows.
 - What changes nothing but dates is no step, and does not set new dates either. Pass `restoresDates` when the dates are what the
@@ -46,35 +44,51 @@ the other version contains the own change already, and combining both would keep
 - `mergeKey` extends the last step only while nothing else has changed the same records in between.
 - `undo`, `redo` and `undoHandle` return an `UndoResult`. With `done: false` nothing was taken back; `toast` and
   `toastUndo` say so.
+
+**Saving.** Each of these was once a way to lose text. `tabs.test.ts` has a scenario for every one of them.
+
+- Whatever changes `position` runs in `persistence.exclusive`. A batch says "I know everything up to there", and that must be true for
+  each of its changes.
+- A tab knows a change only when it has also loaded the text that it shows or has changed (`loadNeeded`). A document that it has never
+  loaded is looked up before the first save (`findUnseen`).
+- An answer can get lost. Every change remembers the batches it was sent in, and the server names the batch of everything it has. That is
+  how a tab recognizes its own work (`recognizeOwn`), also after a crash. Never compare times or contents for that.
 - An unsaved change is newer than what is stored. Everything that loads by id asks the queue first.
-- Never write a record without its `base`, and never compare versions outside of the transaction. That is how
-  changes of another tab get lost.
-- A workspace has an id. After it was replaced, tabs that still show the old one cannot write any more; what they
-  had not saved is added to the data that was put aside. Messages between tabs carry the id, too. Two states of a workspace must
-  never share an id.
-- What was put aside is never changed. Late changes are stored beside it and applied when it is brought back.
-- A copy from before an update is made without files, which never change. They are looked up when it is brought back
-  (`findFiles`), `cleanup.ts` leaves them alone, and deleting another copy leaves them to it (`kept-files:<id>`).
-- Inside of a Dexie transaction, only await requests, and do not let several async functions end one after the other. Dexie loses
-  the transaction otherwise ("committed too early").
-- The journal is only forgotten once its changes are stored. What fits to no workspace stays in it.
-- `updatedAt` is what the user sees and may have been set by hand. When something was really changed is the later of
-  `updatedAt` and `datesSetAt`.
-- Recognize a stored version by its `fingerprint`, not by `updatedAt`: a merged record can carry the same time. Times only decide
-  between two real changes, because clocks are set back now and then.
+- Never write a record without its `base`.
+- What was combined may contradict itself, for example a concept in a topic that is gone. `repairReferences` in the domain fixes that. The
+  server refuses it otherwise.
+- What the server refuses stays unsaved and visible, and does not keep the rest from being saved.
+- Every tab holds a lock on its journal. Another one only adopts a journal whose lock is free, or both would save the same text. It is
+  forgotten once its changes are in the journal of the new tab. What fits to no workspace stays.
+- Times only decide between two real changes, because clocks are set back now and then. When something was really changed is the later
+  of `updatedAt`, which the user may have set by hand, and `datesSetAt`.
+- An edit that a later one overrules is noted in the history (`noteLost`).
+
+**Replacing everything**
+
+- A workspace has an id. After it was replaced, tabs that still show the old one cannot write into the new one; what they had not saved
+  is added to the data that was put aside (`saveLate`). Two states of a workspace must never share an id.
+- An import fills a new workspace, reads everything back, compares it, and only then switches (`server/import.ts`).
+
+**Content**
+
 - Queue a drawing and its new files in one call, so that none is stored without the other. Only one tab changes a drawing at
-  a time (`reserveDrawing`).
+  a time (`reserveDrawing`). `fingerprint` is stored with every picture, so it must never change.
 - What must not be deleted is found by looking for ids in the text of the records (`ids-in.ts`), because records can be damaged or of
   another version.
-- Deleting a concept keeps its document, so that undo stays simple. `cleanup.ts` removes it later, and only when no other
-  tab is open (`TAB_LOCK`), because that tab could still undo the deletion.
-- Changing a stored type needs a migration. Follow `.agents/skills/change-data-model`.
+- Deleting a concept keeps its document, so that undo stays simple.
 
-Tests: `drawings.test.ts`, `tabs.test.ts` (several tabs, closing, replacing), `workspace.test.ts` (restart, backup),
-`kept-workspaces.test.ts` (bringing back, upgrades), `earlier-versions.test.ts` (data of every version so far), `rescue.test.ts`,
-`zip.test.ts`, `transactions.test.ts` (undo), `revert.test.ts` (undo after something else has changed), `persistence/queue.test.ts` (retry, coalescing), `merge.test.ts`.
-`testing-tabs.ts` opens several tabs in one test. A change here needs a test that fails without it. Messages between tabs take as
-long as the computer needs, so wait for their effect and never for a fixed time.
+Changing a stored type needs a migration. Follow `.agents/skills/change-data-model`.
 
-Why it is like this: [decision 0001](../../docs/decisions/0001-local-first-data-layer.md) and
-[0009](../../docs/decisions/0009-backups-and-updates.md).
+## Tests
+
+`tabs.test.ts` (tabs, computers, crashes, lost answers), `workspace.test.ts` (start, import, replacing), `backup.test.ts`,
+`drawings.test.ts`, `documents.test.ts`, `earlier-versions.test.ts` (data of every version so far), `legacy/browser-data.test.ts`,
+`transactions.test.ts` and `revert.test.ts` (undo), `persistence/queue.test.ts`, `merge.test.ts`, `zip.test.ts`.
+
+They run against the real server (`testing-server.ts`) with several tabs in one process (`testing-tabs.ts`), whose connection can be
+cut, delayed, or lose its answers. A change here needs a test that fails without it. Messages between tabs take as long as the computer
+needs, so wait for their effect and never for a fixed time. `DEBUG=1` shows warnings.
+
+Why it is like this: decisions [0001](../../docs/decisions/0001-local-first-data-layer.md),
+[0009](../../docs/decisions/0009-backups-and-updates.md) and [0010](../../docs/decisions/0010-server.md).

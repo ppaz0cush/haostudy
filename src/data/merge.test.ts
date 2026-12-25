@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { markdownToBlocks, type RichDocument } from '@/domain';
 import type { UnsavedChange } from './gateway/types';
-import { fingerprint, resolveChange } from './merge';
+import { isSame, losesEdit, recognizeOwn, resolveChange } from './merge';
 
 const EARLY = '2026-01-01T10:00:00.000Z';
 const LATE = '2026-01-01T12:00:00.000Z';
@@ -53,8 +53,10 @@ describe('merging an unsaved change with a stored version', () => {
     const deletion = { table: 'concepts', id: '1', value: null, at: EARLY };
     expect(merge({ ...deletion, base: stored } as unknown as UnsavedChange, stored)).toBeNull();
     // This tab has saved the last edit, but closed before it learned about that.
-    const recovered = { ...deletion, base, sent: [fingerprint(stored)] };
-    expect(merge(recovered as unknown as UnsavedChange, stored)).toBeNull();
+    const recovered = { ...deletion, base, sent: ['batch_1'] } as unknown as UnsavedChange;
+    expect(merge(recovered, stored)).toBe(stored);
+    const own = recognizeOwn(recovered, { batch: 'batch_1', value: stored as never });
+    expect(merge(own, stored)).toBeNull();
   });
 
   it('goes by when the dates were set by hand, not by the date that was chosen', () => {
@@ -108,19 +110,43 @@ describe('merging documents', () => {
   });
 
   it('does not take an earlier state of the same change for a conflict', () => {
-    // The page was closed while the first version was being saved.
-    const newest = document('Hello world', LATE);
+    const start = document('Hell', '2026-01-01T09:00:00.000Z');
     const stored = document('Hello', EARLY);
-    const sent = [fingerprint(stored)];
-    expect(resolveChange(change(newest, { sent }), stored)).toBe(newest);
-    // The same time does not mean the same content.
-    const combined = document('Hello\n\nFrom another tab', EARLY);
-    const merged = resolveChange(change(newest, { sent }), combined) as RichDocument;
-    expect(merged.plainText).toContain('From another tab');
+    const newest = change(document('Hello world', LATE), { base: start, sent: ['batch_1'] });
+    const merged = (batch: string) =>
+      resolveChange(recognizeOwn(newest, { batch, value: stored }), stored) as RichDocument;
+    expect(merged('batch_1')).toBe(newest.value);
+    // Somebody else has written it.
+    expect(merged('batch_2').plainText).toBe('Hello world\nHello');
   });
 
   it('never drops text because the document is missing', () => {
     const mine = document('Mine');
     expect(resolveChange(change(mine, { base: document('Old') }), undefined)).toBe(mine);
+  });
+});
+
+describe('an edit that is overruled', () => {
+  const stored = { ...base, title: 'Theirs', updatedAt: LATE };
+  const resolve = (change: UnsavedChange, found: object | null) =>
+    losesEdit(change, resolveChange(change, found as never));
+
+  it('is noticed when it is in neither version afterwards', () => {
+    expect(resolve(local({ title: 'Mine' }), stored)).toBe(true);
+    expect(resolve(local({ title: 'Mine' }), null)).toBe(true);
+    expect(resolve(local({ title: 'Theirs' }), stored)).toBe(false);
+    expect(resolve(local({ description: 'Mine' }), stored)).toBe(false);
+    // Nobody misses a date or a position that the app has set.
+    expect(resolve(local({ order: 3 }), { ...stored, order: 5 })).toBe(false);
+  });
+});
+
+describe('comparing records', () => {
+  it('ignores the order of keys and keys without a value, as storing does', () => {
+    expect(isSame({ a: 1, b: [{ c: 2 }] }, { b: [{ c: 2 }], a: 1, d: undefined })).toBe(true);
+    expect(isSame({ a: 1 }, { a: 1, b: null })).toBe(false);
+    expect(isSame([1, 2], [2, 1])).toBe(false);
+    expect(isSame({}, [])).toBe(false);
+    expect(isSame(null, {})).toBe(false);
   });
 });

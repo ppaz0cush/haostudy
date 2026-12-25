@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { markdownToBlocks, type DocBlock } from '@/domain';
-import { nextDatabase, openApp, resetBrowser } from './testing-tabs';
+import { openApp, resetBrowser } from './testing-tabs';
 
 /** Two editors in one tab, e.g. on the page and in the side panel, write into one document. */
 beforeEach(resetBrowser);
@@ -8,7 +8,7 @@ beforeEach(resetBrowser);
 const write = (markdown: string, prefix?: string): DocBlock[] => markdownToBlocks(markdown, prefix);
 
 async function openDocument(markdown: string) {
-  const app = await openApp(nextDatabase());
+  const app = await openApp();
   app.saveDocument('doc_1', write(markdown));
   const blocks = () => app.getCachedDocument('doc_1')?.blocks ?? [];
   const text = () => app.getCachedDocument('doc_1')?.plainText.split('\n');
@@ -55,7 +55,7 @@ describe('saving a document that was changed since the writer has read it', () =
 });
 
 it('creates one document from what two editors start for the same owner', async () => {
-  const app = await openApp(nextDatabase());
+  const app = await openApp();
   const id = app.createDocument('cpt_1', write('From the page', 'a'), []);
   expect(app.createDocument('cpt_1', write('From the panel', 'b'), [])).toBe(id);
   const text = app.getCachedDocument(id)?.plainText.split('\n');

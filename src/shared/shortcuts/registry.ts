@@ -11,6 +11,7 @@ export const SHORTCUTS = {
   help: { keys: 'shift+?', label: 'Keyboard shortcuts', group: 'General' },
   newConcept: { keys: 'c', label: 'New concept', group: 'General' },
   newQuestion: { keys: 'q', label: 'New question', group: 'General' },
+  save: { keys: 'mod+s', label: 'Save now', group: 'General' },
   undo: { keys: 'mod+z', label: 'Undo', group: 'General' },
   redo: { keys: 'mod+shift+z', label: 'Redo', group: 'General' },
   toggleSidebar: { keys: 'mod+\\', label: 'Toggle sidebar', group: 'General' },

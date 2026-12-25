@@ -1,5 +1,6 @@
 import {
   findAttachment,
+  readAttachment,
   readAllContent,
   readContent,
   selectAdjacency,
@@ -19,7 +20,6 @@ import {
   confidenceLabel,
   exploreFrom,
   readinessOf,
-  type Attachment,
   type CollectionName,
   type Concept,
   type Direction,
@@ -125,13 +125,8 @@ async function allRecords(collection: ReadableCollection): Promise<object[]> {
         otherVersions: conflicts.length,
       }));
     case 'attachments':
-      return (await readAllContent('attachments')).map(withoutFile);
+      return readAllContent('attachments');
   }
-}
-
-function withoutFile(attachment: Attachment) {
-  const { blob: _, ...details } = attachment;
-  return details;
 }
 
 export async function getRecord({ id, raw }: { id: Id; raw?: boolean }): Promise<ToolContent[]> {
@@ -156,7 +151,7 @@ export async function getRecord({ id, raw }: { id: Id; raw?: boolean }): Promise
   const drawing = await readContent('drawings', id);
   if (drawing) return [json({ collection: 'drawings', ...drawing })];
   const attachment = await findAttachment(id);
-  if (attachment) return [json({ collection: 'attachments', ...withoutFile(attachment) })];
+  if (attachment) return [json({ collection: 'attachments', ...attachment })];
   throw new Error(`There is nothing with the id "${id}". Use search to find it.`);
 }
 
@@ -331,14 +326,14 @@ const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 export async function getAttachment({ id }: { id: Id }): Promise<ToolContent[]> {
   const attachment = await findAttachment(id);
   if (!attachment) throw new Error(`There is no file with the id "${id}".`);
-  const { blob, mimeType, size } = attachment;
-  const details = json(withoutFile(attachment));
+  const { mimeType, size } = attachment;
+  const details = json(attachment);
   if (size > MAX_FILE) throw new Error(`This file is too large to read (${size} bytes).`);
   if (IMAGE_TYPES.includes(mimeType)) {
-    return [details, { type: 'image', data: await toBase64(blob), mimeType }];
+    return [details, { type: 'image', data: await toBase64(await readAttachment(id)), mimeType }];
   }
   if (mimeType.startsWith('text/') || /svg|json|xml/.test(mimeType)) {
-    const content = await blob.text();
+    const content = await (await readAttachment(id)).text();
     return [details, text(shorten(content, MAX_TEXT))];
   }
   throw new Error(`Files of the type ${mimeType} cannot be read.`);

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { drag, expect, reload, test, waitUntilSaved } from './fixtures';
+import { changeRows, storedTexts } from './stored';
 
 // Chrome reports an event listener inside of Excalidraw that it does not allow. It is harmless.
 // The other error is one that a test asks for.
@@ -50,60 +51,14 @@ async function finish(page: Page): Promise<void> {
 const open = (page: Page, text: string) =>
   page.getByRole('button', { name: `Open drawing: ${text}` });
 
-/** The texts of a stored drawing, for what the picture alone does not tell. */
-const storedTexts = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<string[]>((resolve) => {
-        const request = indexedDB.open('haostudy');
-        request.addEventListener('success', () => {
-          const all = request.result.transaction('drawings').objectStore('drawings').getAll();
-          all.addEventListener('success', () => {
-            request.result.close();
-            resolve(
-              all.result
-                .map((drawing) => drawing.content.plainText)
-                .toSorted((a, b) => a.localeCompare(b)),
-            );
-          });
-        });
-      }),
-  );
-
-/** Brings the stored drawings into a state that otherwise takes hours or bad luck. */
-const changeStored = (page: Page, change: 'lose' | 'age') =>
-  page.evaluate(
-    (kind) =>
-      new Promise<void>((resolve) => {
-        const request = indexedDB.open('haostudy');
-        request.addEventListener('success', () => {
-          const transaction = request.result.transaction('drawings', 'readwrite');
-          const drawings = transaction.objectStore('drawings');
-          if (kind === 'lose') drawings.clear();
-          else {
-            const all = drawings.getAll();
-            all.addEventListener('success', () => {
-              for (const drawing of all.result) {
-                drawings.put({ ...drawing, createdAt: '2026-01-01T00:00:00.000Z' });
-              }
-            });
-          }
-          transaction.addEventListener('complete', () => {
-            request.result.close();
-            resolve();
-          });
-        });
-      }),
-    change,
-  );
-
 test.describe('drawings', () => {
   test('are drawn from the block menu, shown in the text, and survive a reload', async ({
     page,
+    baseURL,
   }) => {
     const external: string[] = [];
     page.on('request', (request) => {
-      if (/^https?:/.test(request.url()) && new URL(request.url()).hostname !== 'localhost') {
+      if (/^https?:/.test(request.url()) && !request.url().startsWith(baseURL!)) {
         external.push(request.url());
       }
     });
@@ -163,7 +118,7 @@ test.describe('drawings', () => {
     await expect(page.getByText('Empty drawing')).toBeVisible();
   });
 
-  test('are copied as a whole, and each copy is independent', async ({ page }) => {
+  test('are copied as a whole, and each copy is independent', async ({ page, server }) => {
     const editor = await openEditor(page);
     await insertDrawing(page);
     await drawBox(page, 500, 'Original');
@@ -200,7 +155,7 @@ test.describe('drawings', () => {
     await finish(page);
     await expect(open(page, 'Original, Only here')).toBeVisible();
     await waitUntilSaved(page);
-    expect(await storedTexts(page)).toEqual([
+    expect(await storedTexts(server)).toEqual([
       'Original',
       'Original',
       'Original',
@@ -238,7 +193,10 @@ test.describe('drawings', () => {
     await expect(open(page, 'Precious')).toBeVisible();
   });
 
-  test('that are missing do not keep the rest of the text from being pasted', async ({ page }) => {
+  test('that are missing do not keep the rest of the text from being pasted', async ({
+    page,
+    server,
+  }) => {
     const editor = await openEditor(page);
     await page.keyboard.type('Text about drw_abc');
     await page.keyboard.press('Enter');
@@ -250,7 +208,7 @@ test.describe('drawings', () => {
     await page.keyboard.press('Control+a');
     await page.keyboard.press('Control+a');
     await page.keyboard.press('Control+c');
-    await changeStored(page, 'lose');
+    await changeRows(server, 'DELETE FROM drawings');
 
     const other = await openEditor(page, 'redis-streams');
     await page.keyboard.press('Control+End');
@@ -260,14 +218,14 @@ test.describe('drawings', () => {
     await expect(other).toContainText('This drawing is no longer stored');
   });
 
-  test('do not come back as empty shells after cleaning up', async ({ page }) => {
+  test('do not come back as empty shells after cleaning up', async ({ page, server }) => {
     await openEditor(page);
     await insertDrawing(page);
     await drawBox(page, 500, 'Old');
     await finish(page);
     await expect(picture(page)).toBeVisible();
     await waitUntilSaved(page);
-    await changeStored(page, 'age');
+    await changeRows(server, "UPDATE drawings SET created_at = '2026-01-01T00:00:00.000Z'");
     await page.goto('/settings/data?peek=concept:cpt_redis-functions');
     const editor = page.locator('.bn-editor');
     await expect(picture(editor)).toBeVisible();
@@ -297,11 +255,12 @@ test.describe('drawings', () => {
   test('are edited in one tab at a time, and stay open when the document changes', async ({
     page,
     context,
+    server,
   }) => {
     await openEditor(page);
     await insertDrawing(page);
     await drawBox(page, 500, 'First');
-    await expect.poll(() => storedTexts(page)).toEqual(['First']);
+    await expect.poll(() => storedTexts(server)).toEqual(['First']);
 
     const other = await context.newPage();
     const editor = await openEditor(other);

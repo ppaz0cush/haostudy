@@ -1,4 +1,9 @@
-import { FALLBACK_RELATIONSHIP_TYPE_ID, type Id, type Relationship } from '../entities';
+import {
+  FALLBACK_RELATIONSHIP_TYPE_ID,
+  type BoardNode,
+  type Id,
+  type Relationship,
+} from '../entities';
 import { indexBy } from '../queries/indexes';
 import type { CollectionName, Collections, Tx } from '../transaction';
 import { summarizeReviews } from './questions';
@@ -83,6 +88,43 @@ function fitReviews(tx: Tx, now: Lookup, ids: readonly Id[]): void {
   for (const questionId of rated) summarizeReviews(tx, questionId);
 }
 
+/**
+ * Makes records fit together that were changed in different places at once, or come from data that did not have to
+ * follow all rules. One tab gives a concept to a topic, for example, while another one deletes the topic. Afterwards
+ * no record refers to something that does not exist, which the database would refuse. The first of `records` give way
+ * when only one of two can stay.
+ */
+export function repairReferences(tx: Tx, records: readonly RecordRef[]): void {
+  const existing = <K extends CollectionName>(collection: K): Collections[K][] =>
+    records.flatMap((record) => {
+      const found = record.collection === collection && tx.get(collection, record.id);
+      return found ? [found] : [];
+    });
+
+  for (const { id, sourceId, targetId, typeId } of existing('relationships')) {
+    if (!tx.get('concepts', sourceId) || !tx.get('concepts', targetId)) {
+      deleteRelationships(tx, [id]);
+    } else if (!tx.get('relationshipTypes', typeId)) {
+      tx.update('relationships', id, { typeId: FALLBACK_RELATIONSHIP_TYPE_ID });
+    }
+  }
+  const nodes = existing('boardNodes');
+  const placeOf = ({ boardId, conceptId }: BoardNode) => `${boardId} ${conceptId}`;
+  const byPlace = nodes.length > 0 ? indexBy(tx.list('boardNodes'), (it) => [placeOf(it)]) : null;
+  for (const node of nodes) {
+    const isThere = byPlace
+      ?.get(placeOf(node))
+      ?.some(({ id }) => id !== node.id && tx.get('boardNodes', id));
+    if (isThere || !tx.get('boards', node.boardId) || !tx.get('concepts', node.conceptId)) {
+      tx.remove('boardNodes', node.id);
+    }
+  }
+  for (const { id, questionId } of existing('questionReviews')) {
+    if (!tx.get('questions', questionId)) tx.remove('questionReviews', id);
+  }
+  for (const { collection, id } of records) dropMissingIds(tx, collection, id);
+}
+
 /** The lists in which records refer to others. */
 const LISTS: {
   [K in CollectionName]?: Partial<Record<keyof Collections[K], CollectionName>>;
@@ -93,10 +135,11 @@ const LISTS: {
   questions: { topicIds: 'topics', conceptIds: 'concepts' },
 };
 
+/** Also those that are in a list twice, which means nothing and is stored once. */
 function dropMissingIds(tx: Tx, collection: CollectionName, id: Id): void {
   for (const [key, target] of Object.entries(LISTS[collection] ?? {})) {
     const ids = (tx.get(collection, id) as Record<string, readonly Id[]> | undefined)?.[key] ?? [];
-    const existing = ids.filter((other) => tx.get(target, other));
+    const existing = [...new Set(ids)].filter((other) => tx.get(target, other));
     if (existing.length < ids.length) tx.update(collection, id, { [key]: existing });
   }
 }

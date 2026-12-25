@@ -32,7 +32,7 @@ beforeEach(() => {
   // One file is stored. Everything else is missing, but what the document says about it is not.
   connectGateway({
     getContent: async () => undefined,
-    getAttachment: async (id: string) => (id === 'att_1' ? { blob: new Blob() } : undefined),
+    getFile: async (id: string) => (id === 'att_1' ? new Blob() : undefined),
   } as unknown as DataGateway);
   URL.createObjectURL = () => 'blob:stored';
 });

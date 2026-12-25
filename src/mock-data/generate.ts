@@ -131,7 +131,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
           ? addDocument(`doc_answer-${key}`, source.answer, dates)
           : null,
         topicIds: [...new Set([topic, ...(source.topics ?? [])])].map(topicId),
-        conceptIds,
+        conceptIds: [...new Set(conceptIds)],
         status: statusFrom(confidence),
         priority: source.priority ?? 'medium',
         difficulty: source.difficulty,

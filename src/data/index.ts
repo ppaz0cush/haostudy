@@ -1,9 +1,17 @@
 export {
-  addAttachment,
-  createAttachment,
-  readAttachment,
-  resolveAttachmentUrl,
-} from './attachments';
+  changePassword,
+  connection,
+  createAccessKey,
+  listAccess,
+  MIN_PASSWORD_LENGTH,
+  readAccount,
+  revokeAccess,
+  setUpPassword,
+  signIn,
+  signOut,
+  useAccess,
+} from './account';
+export { addAttachment, createAttachment, resolveAttachmentUrl } from './attachments';
 export {
   createBackup,
   createBackupOfKept,
@@ -33,22 +41,19 @@ export {
   switchDrawingVersion,
   useDrawing,
 } from './drawings';
+export { fitSnapshot } from './fit-snapshot';
+export * from './legacy';
 export { isSame } from './merge';
 export { useEntities, type EntityState } from './entity-store';
-export { createIndexedDbGateway } from './gateway/indexeddb';
 export { useSimulation, withSimulation } from './gateway/simulated';
 export type { WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
-export {
-  NewerDataError,
-  UpgradeError,
-  type DataGateway,
-  type KeptWorkspace,
-} from './gateway/types';
+export { OutdatedAppError, SignedOutError, type DataGateway, type FileInfo } from './gateway/types';
 export * from './indexes';
-export { currentSchemaVersion, migrateRecord } from '@/contract';
+export { currentSchemaVersion, migrateRecord, type KeptWorkspace } from '@/contract';
 export { persistence, useSaveStatus } from './persistence';
-export { findAttachment, readAllContent, readContent } from './read-content';
+export { findAttachment, readAllContent, readAttachment, readContent } from './read-content';
 export { rescueData } from './rescue';
+export { createServerGateway } from './server/gateway';
 export { emptySnapshot } from './snapshot';
 export {
   APP_SCOPE,
@@ -64,6 +69,7 @@ export {
 } from './transactions';
 export {
   bringBackWorkspace,
+  createWorkspace,
   deleteKeptWorkspace,
   replaceWorkspace,
   startWorkspace,

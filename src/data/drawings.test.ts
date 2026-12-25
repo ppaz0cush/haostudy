@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Attachment, DrawingContent } from '@/domain';
-import { nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
-
-type App = Awaited<ReturnType<typeof openApp>>;
+import { openApp, resetBrowser, saveElsewhere, type App } from './testing-tabs';
 
 beforeEach(resetBrowser);
 
@@ -28,63 +26,9 @@ async function open(app: App, id: string) {
   return release!;
 }
 
-/** The database as version 1 of the app created it. */
-async function createVersion1(name: string, previous?: object): Promise<void> {
-  const { Dexie } = await import('dexie');
-  const db = new Dexie(name);
-  const collections = Object.keys((await openTab()).emptySnapshot().collections);
-  db.version(1).stores({
-    ...Object.fromEntries(
-      [...collections, 'documents', 'attachments'].map((table) => [table, 'id']),
-    ),
-    meta: 'key',
-  });
-  await db.table('concepts').put({ id: 'a', title: 'Years of knowledge' });
-  await db.table('meta').put({ key: 'workspace', id: 'w1', replacedAt: null });
-  if (previous) await db.table('meta').put({ key: 'previous', ...previous });
-  db.close();
-}
-
-describe('data from before drawings existed', () => {
-  it('is opened with everything in it, and takes drawings from then on', async () => {
-    const name = nextDatabase();
-    await createVersion1(name);
-    const app = await openApp(name);
-    expect(app.useEntities.getState().concepts.get('a')?.title).toBe('Years of knowledge');
-    const id = app.createDrawing(content('First'));
-    expect(await app.persistence.flush()).toBe(true);
-    expect((await stored(app, id))?.content.plainText).toBe('First');
-  });
-
-  it('can be brought back after it was replaced, with changes that were left over', async () => {
-    const name = nextDatabase();
-    const { drawings: _, ...snapshot } = (await openTab()).emptySnapshot({
-      concepts: [{ id: 'b', title: 'Set aside' } as never],
-    });
-    await createVersion1(name, { id: 'w0', schemaVersion: 1, snapshot });
-    const app = await openApp(name);
-    const late = { id: 'c', title: 'Late' };
-    await expect(
-      app.gateway.amendKept('w0', [{ table: 'concepts', id: 'c', value: late, at: '' }] as never),
-    ).resolves.toBe(true);
-    await app.bringBackLatest();
-    const next = await openApp(name);
-    const titles = [...next.useEntities.getState().concepts.values()].map(({ title }) => title);
-    expect(titles).toEqual(['Set aside', 'Late']);
-  });
-
-  it('is restored from old backups', async () => {
-    const tab = await openTab();
-    const collections = {};
-    const backup = { app: 'haostudy', schemaVersion: 1, exportedAt: '', collections };
-    const file = new Blob([JSON.stringify({ ...backup, documents: [], attachments: [] })]);
-    expect((await tab.readBackup(file)).drawings).toEqual([]);
-  });
-});
-
 describe('drawings', () => {
   it('are part of backups, together with their files and unsaved changes', async () => {
-    const app = await openApp(nextDatabase());
+    const app = await openApp();
     const image = app.createAttachment(new Blob(['png'], { type: 'image/png' }), 'a.png');
     const id = app.createDrawing(content('Empty'));
     draw(app, id, content('With image', { f1: image.id }), [image]);
@@ -92,23 +36,24 @@ describe('drawings', () => {
     expect(restored.drawings).toEqual([app.getCachedDrawing(id)]);
     expect(restored.attachments.map((file) => file.id)).toEqual([image.id]);
 
-    const name = nextDatabase();
-    await (await openApp(name)).replaceWorkspace(restored);
-    const next = await openApp(name);
+    await app.persistence.flush();
+    await app.replaceWorkspace(app.emptySnapshot());
+    await (await openApp()).replaceWorkspace(restored);
+    const next = await openApp();
     expect((await stored(next, id))?.content.files).toEqual({ f1: image.id });
     expect(await (await next.readAttachment(image.id)).text()).toBe('png');
   });
 
   it('are recovered when the app was closed before they were saved', async () => {
-    const name = nextDatabase();
-    const app = await openApp(name);
+    const app = await openApp();
     const id = app.createDrawing(content('Before'));
     await app.persistence.flush();
     app.control.fail = true;
     draw(app, id, content('After'));
     await app.persistence.flush();
+    app.close();
 
-    const next = await openApp(name);
+    const next = await openApp();
     (await open(next, id))();
     expect(shown(next, id)).toBe('After');
     await next.persistence.flush();
@@ -117,35 +62,29 @@ describe('drawings', () => {
   });
 
   it('keep the version from a crashed tab when another one has been drawn since', async () => {
-    const name = nextDatabase();
-    const crashed = await openApp(name);
+    const crashed = await openApp();
     const id = crashed.createDrawing(content('Before'));
     await crashed.persistence.flush();
     crashed.control.fail = true;
     draw(crashed, id, content('From the crash'));
     await crashed.persistence.flush();
-    const journal = Object.entries(localStorage as unknown as Record<string, string>);
-    localStorage.clear();
+    crashed.close();
+    await messagesArrive();
 
-    const other = await openApp(name);
-    const base = (await stored(other, id))!;
-    const later = { ...base, content: content('Drawn since'), updatedAt: new Date().toISOString() };
-    await other.gateway.applyChanges([
-      { table: 'drawings', id, value: later, base, at: later.updatedAt },
-    ]);
-    for (const [key, value] of journal) localStorage.setItem(key, value);
-    const next = await openApp(name);
+    const base = (await stored(crashed, id))!;
+    const value = { ...base, content: content('Drawn since'), updatedAt: new Date().toISOString() };
+    await saveElsewhere(crashed, { table: 'drawings', id, value });
+    const next = await openApp();
     await next.persistence.flush();
     expect((await stored(next, id))?.content.plainText).toBe('Drawn since');
     expect(await conflictsOf(next, id)).toEqual(['From the crash']);
   });
 
   it('are open for editing in one tab at a time, and handed over with the latest changes', async () => {
-    const name = nextDatabase();
-    const a = await openApp(name);
+    const a = await openApp();
     const id = a.createDrawing(content('Before'));
     await a.persistence.flush();
-    const b = await openApp(name);
+    const b = await openApp();
     (await open(b, id))();
     await messagesArrive();
     expect(shown(b, id)).toBe('Before');
@@ -164,7 +103,7 @@ describe('drawings', () => {
   });
 
   it('can be reserved by several parts of one tab at once, and again right after', async () => {
-    const app = await openApp(nextDatabase());
+    const app = await openApp();
     const id = app.createDrawing(content('One'));
     const both = await Promise.all([app.reserveDrawing(id), app.reserveDrawing(id)]);
     expect(both).not.toContain(null);
@@ -174,20 +113,24 @@ describe('drawings', () => {
   });
 
   it('keep every version when they are changed in two places anyway', async () => {
-    const name = nextDatabase();
-    const a = await openApp(name);
+    const a = await openApp();
     const id = a.createDrawing(content('Before'));
     await a.persistence.flush();
-    const base = (await stored(a, id))!;
-    for (const [index, text] of ['One', 'Two', 'Three'].entries()) {
-      const at = new Date(Date.now() + index * 1000).toISOString();
-      const value = { ...base, content: content(text), updatedAt: at };
-      await a.gateway.applyChanges([{ table: 'drawings', id, value, base, at }]);
+    // The lock only keeps tabs of one browser apart.
+    const computers = [a, await openApp({ on: 2 }), await openApp({ on: 3 })];
+    for (const app of computers) {
+      (await open(app, id))();
+      await messagesArrive();
     }
+    for (const [index, text] of ['One', 'Two', 'Three'].entries()) {
+      draw(computers[index]!, id, content(text));
+      await messagesArrive();
+    }
+    for (const app of computers) expect(await app.persistence.flush()).toBe(true);
     expect((await stored(a, id))?.content.plainText).toBe('Three');
     expect(await conflictsOf(a, id)).toEqual(['One', 'Two']);
 
-    const next = await openApp(name);
+    const next = await openApp();
     await open(next, id);
     next.switchDrawingVersion(id);
     expect(shown(next, id)).toBe('One');
@@ -202,7 +145,7 @@ describe('drawings', () => {
   });
 
   it('put aside what arrived while an older version was being edited', async () => {
-    const app = await openApp(nextDatabase());
+    const app = await openApp();
     const id = app.createDrawing(content('Before'));
     const basedOn = app.getCachedDrawing(id)!.content;
     draw(app, id, content('Arrived'));
@@ -212,17 +155,17 @@ describe('drawings', () => {
   });
 
   it('are not deleted by an outdated deletion, and survive one when they were edited', async () => {
-    const app = await openApp(nextDatabase());
+    const app = await openApp();
     const id = app.createDrawing(content('Before'));
     await app.persistence.flush();
-    await app.gateway.applyChanges([{ table: 'drawings', id, value: null, at: '9999' }]);
+    await saveElsewhere(app, { table: 'drawings', id, value: null });
     draw(app, id, content('After'));
     await app.persistence.flush();
     expect((await stored(app, id))?.content.plainText).toBe('After');
   });
 
   it('have one picture at a time, which never hides a newer drawing', async () => {
-    const app = await openApp(nextDatabase());
+    const app = await openApp();
     const id = app.createDrawing(content('One'));
     app.saveDrawingPreview(id, content('One'), picture('one'));
     const first = app.getCachedDrawing(id)!.preview!.attachmentId;
@@ -239,7 +182,7 @@ describe('drawings', () => {
   });
 
   it('are copied completely and independently', async () => {
-    const app = await openApp(nextDatabase());
+    const app = await openApp();
     const image = app.createAttachment(new Blob(['png']), 'a.png');
     const id = app.createDrawing(content('Empty'));
     draw(app, id, content('Original', { f1: image.id }), [image]);
@@ -256,7 +199,7 @@ describe('drawings', () => {
   });
 
   it('are cleaned up only when no document shows them, and keep the files they use', async () => {
-    const app = await openApp(nextDatabase());
+    const app = await openApp();
     const files = ['used', 'shared', 'unused'].map((name) =>
       app.createAttachment(new Blob([name]), name),
     );
@@ -294,13 +237,17 @@ describe('the safety copy of unsaved changes', () => {
     const text = change('documents', 'doc_1', { plainText: 'Note' });
     try {
       expect(journal.write([drawing, text])).toBe(false);
-      expect(journal.readAll()[0]?.changes.map(({ id }) => id)).toEqual(['doc_1']);
+      const { entries } = JSON.parse(journal.readRaw()[0]!.text) as { entries: { id: string }[] };
+      expect(entries.map(({ id }) => id)).toEqual(['doc_1']);
     } finally {
       Object.defineProperty(localStorage, 'setItem', { value: setItem, configurable: true });
     }
     // A picture can be made again, so there is no reason to warn.
     expect(journal.write([change('attachments', 'att_1', {}, { isDerived: true })])).toBe(true);
     expect(journal.write([change('attachments', 'att_2', null), text])).toBe(true);
-    expect(journal.write([change('attachments', 'att_3', {})])).toBe(false);
+    // A new file goes to the browser's database, which takes a moment.
+    const file = change('attachments', 'att_3', {});
+    expect(journal.write([file])).toBe(false);
+    await expect.poll(() => journal.write([file])).toBe(true);
   });
 });

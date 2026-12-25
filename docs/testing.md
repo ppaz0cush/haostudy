@@ -2,8 +2,8 @@
 
 | Command                 | Runs                                                                | Takes |
 | ----------------------- | ------------------------------------------------------------------- | ----- |
-| `npm run check`         | types, lint, format, module boundaries, unused code, all unit tests | 15 s  |
-| `npm run test:e2e`      | every critical scenario in a real browser, on a production build    | 1 min |
+| `npm run check`         | types, lint, format, module boundaries, unused code, all unit tests | 30 s  |
+| `npm run test:e2e`      | every critical scenario in a real browser, with a real server       | 2 min |
 | `npm run test:perf`     | the performance targets below                                       | 30 s  |
 | `npm run specs`         | the format of the functional specs                                  | 5 s   |
 | `npx vitest run <path>` | unit tests of one module                                            | 1 s   |
@@ -16,8 +16,9 @@ changed, and `test:perf` after changes to tables, boards, the editor or the data
 ## What is tested where
 
 - **Rules and queries:** unit tests next to the code in `src/domain`.
-- **Saving, recovery, undo, tabs, backups:** `src/data/*.test.ts` against a real IndexedDB implementation, with several
-  tabs in one test.
+- **The server:** `server/**/*.test.ts`, inside of Cloudflare's own runtime with a real D1 (`--project server`).
+- **Saving, recovery, undo, tabs, computers, backups:** `src/data/**/*.test.ts` against the real server in the same process, with
+  several tabs in one test and a connection that can be cut.
 - **Components with logic of their own:** `*.test.tsx`, in jsdom. Only where a browser test would be clumsy.
 - **Demo content:** `src/mock-data/content.test.ts` checks completeness, references and copied wording.
 - **Documentation:** `tests/docs/docs.test.ts` fails when a document names a file that no longer exists, or when an AI
@@ -35,19 +36,19 @@ and a bug a test that failed before the fix. Do not repeat the same case on seve
 
 ## End-to-end tests
 
-- Each test has its own browser profile and therefore starts with fresh demo content. Ids are stable
-  (`cpt_rate-limiting`, `brd_redis-overview`), so tests can open pages directly.
+- Every worker starts a server of its own (`tests/e2e/server.ts`), and every test gets a fresh browser profile and fresh demo
+  content on it. Ids are stable (`cpt_rate-limiting`, `brd_redis-overview`), so tests can open pages directly.
+  `test.use({ startWith: 'nothing' })` starts without a password and without data.
+- `tests/e2e/stored.ts` looks at what the server has stored, and changes it as another computer would.
 - A test fails when the page logs an error to the console. `allowErrors` takes one expression for errors that are expected.
 - `reload(page)` waits until everything is saved. To test what happens in the last moment, use `page.reload()`.
 - Find elements by role and name. A name matches as part of a longer one, so add `exact: true` for short words.
-- For quick feedback, run them against the dev server: `PORT=5191 npm run dev`, then
-  `E2E_PORT=5191 npx playwright test --project=e2e boards.spec`. The filter applies to the whole path, so `boards` alone
-  runs everything in a folder with that name.
+- One file: `npx playwright test --project=e2e boards.spec`. It builds the app first, which takes six seconds. `E2E_BUILD=keep` uses
+  the build from before, when only a test has changed. The filter applies to the whole path, so `boards` alone runs everything in a
+  folder with that name.
 
-**Ports.** 5180 is the user's own app and data; never test there. 5181 is `npm run dev`, 5190 the test build.
-Browser storage belongs to a port, which keeps these worlds apart. A second worktree needs its own `PORT` for `npm run dev`
-and its own `E2E_PORT` for the tests. A server that already runs at `E2E_PORT` is tested as it is, so stop a production build
-there after changing code. Without `E2E_PORT` the tests refuse a port in use, because the server may be another worktree's.
+**Ports.** 5180 is the user's own app and data; never test there. 5181 is `npm run dev`; a second worktree needs its own `PORT`. The
+tests take any free port.
 
 **Folders.** `npm start` builds the user's app into `dist-app`, the tests build into `dist-test`, and `npm run build` into
 `dist`. A running server delivers whatever is in its folder, so never build into one that belongs to somebody else.

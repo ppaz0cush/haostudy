@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Outlet, useNavigate } from 'react-router';
-import { redo, undo } from '@/data';
+import { persistence, redo, undo } from '@/data';
+import { AccessDialog } from '@/features/account';
 import { useAiClients } from '@/features/ai-access';
 import { DrawingHost, useOpenDrawing } from '@/features/drawings';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
@@ -42,6 +43,7 @@ export function AppShell() {
       </div>
       <DrawingHost notice={<SaveErrorBar />} />
       <OverlayHost />
+      <AccessDialog />
       <Suspense>
         {dialog === 'palette' && <CommandPalette onClose={closeDialog} />}
         {dialog === 'shortcuts' && <ShortcutsDialog onClose={closeDialog} />}
@@ -60,6 +62,7 @@ function useGlobalShortcuts(): void {
     inInputs: true,
   });
   useShortcut(SHORTCUTS.toggleSidebar.keys, toggleSidebar, { ...fallback, inInputs: true });
+  useShortcut(SHORTCUTS.save.keys, () => void persistence.flush(), { ...fallback, inInputs: true });
   useShortcut(SHORTCUTS.help.keys, () => useDialogs.setState({ open: 'shortcuts' }), fallback);
   useShortcut(SHORTCUTS.undo.keys, () => toastUndo('undone', undo()), fallback);
   useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => toastUndo('redone', redo()), fallback);

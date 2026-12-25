@@ -1,14 +1,10 @@
-import type { DataGateway, SavedBatch, UnsavedChange } from '../gateway/types';
+import type { DataGateway } from '../gateway/types';
 import { journal } from './journal';
 import { createPersistenceQueue } from './queue';
 
 export type { QueuedChange } from './queue';
 
 let gateway: DataGateway | null = null;
-type SavedListener = (saved: SavedBatch, sent: readonly UnsavedChange[]) => void;
-const savedListeners = new Set<SavedListener>();
-let settledListener = (): void => {};
-let replacedListener = (): void => {};
 
 export function getGateway(): DataGateway {
   if (!gateway) throw new Error('The workspace has not been started');
@@ -19,28 +15,27 @@ export function connectGateway(next: DataGateway): void {
   gateway = next;
 }
 
-export function onChangesSaved(listener: SavedListener): () => void {
-  savedListeners.add(listener);
-  return () => savedListeners.delete(listener);
-}
+type Handlers = Omit<Parameters<typeof createPersistenceQueue>[0], 'journal'>;
 
-/** Called after every attempt to save, whether it was successful or not. */
-export function onSaveSettled(listener: () => void): void {
-  settledListener = listener;
-}
+const notStarted = () => {
+  throw new Error('The workspace has not been started');
+};
+let handlers: Handlers = {
+  save: notStarted,
+  catchUp: notStarted,
+  onWorkspaceReplaced: () => {},
+};
 
-/** Called when a save is refused because another tab has replaced all data. */
-export function onWorkspaceReplaced(listener: () => void): void {
-  replacedListener = listener;
+/** `sync.ts` knows how to save, and what to do with what others have saved. */
+export function connectHandlers(next: Handlers): void {
+  handlers = next;
 }
 
 export const persistence = createPersistenceQueue({
-  save: (changes) => getGateway().applyChanges(changes),
-  onSaved: (saved, sent) => {
-    for (const listener of savedListeners) listener(saved, sent);
-  },
-  onSettled: () => settledListener(),
-  onWorkspaceReplaced: () => replacedListener(),
+  save: (batchId, changes, lost) => handlers.save(batchId, changes, lost),
+  catchUp: (delta) => handlers.catchUp(delta),
+  repair: async (change) => (await handlers.repair?.(change)) ?? null,
+  onWorkspaceReplaced: () => handlers.onWorkspaceReplaced(),
   journal,
 });
 

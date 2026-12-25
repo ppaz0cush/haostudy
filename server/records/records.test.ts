@@ -1,8 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { TableName, WireRecords } from '@/contract';
+import { PARENTS_FIRST, type TableName, type WireRecords } from '@/contract';
 import { resetDatabase } from '../testing/database';
-import { DEFINITIONS, PARENTS_FIRST } from './definitions';
+import { DEFINITIONS } from './definitions';
 import { SQL } from './statements';
 
 const db = env.DB;

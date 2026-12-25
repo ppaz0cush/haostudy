@@ -24,17 +24,21 @@ export function withSimulation(gateway: DataGateway): DataGateway {
   };
   return {
     ...gateway,
-    applyChanges: async (changes) => {
+    save: async (batch) => {
       await simulate('write');
-      return gateway.applyChanges(changes);
+      return gateway.save(batch);
+    },
+    fetchChanges: async (workspaceId, since) => {
+      await simulate('read');
+      return gateway.fetchChanges(workspaceId, since);
     },
     getContent: async (table, id) => {
       await simulate('read');
       return gateway.getContent(table, id);
     },
-    getAttachment: async (id) => {
+    getFile: async (id) => {
       await simulate('read');
-      return gateway.getAttachment(id);
+      return gateway.getFile(id);
     },
   };
 }

@@ -1,28 +1,42 @@
 import 'fake-indexeddb/auto';
 import { vi } from 'vitest';
-import type { DataGateway } from './gateway/types';
+import type { StorageChange } from './gateway/types';
+import { connect, resetServer, type Network } from './testing-server';
 
 /** For tests that need several browser tabs, or the same tab before and after a restart. */
-let database = 0;
-export const nextDatabase = (): string => `test-${++database}`;
-
 const { BroadcastChannel: Channel } = globalThis;
 let browser = 0;
-const openTabs: { persistence: { pause: () => Promise<void> } }[] = [];
+const openTabs: { close: () => void }[] = [];
 
-/** Call before each test. Tabs share localStorage and databases, as they do in a browser. */
-export function resetBrowser(): void {
-  // Nothing ends the tabs of the test before. Those that cannot save would try again during this one
-  // and leave their recovery copies here, and their last messages may still be on the way.
-  for (const { persistence } of openTabs.splice(0)) void persistence.pause();
+interface Lock {
+  name: string;
+  release: () => void;
+}
+let locks: Lock[] = [];
+/** Tabs on different computers do not hear each other. */
+let computer = 1;
+
+/**
+ * Call before each test. The server has one empty workspace then. Tabs share localStorage and locks, as they
+ * do in a browser.
+ */
+export async function resetBrowser(): Promise<void> {
+  // Nothing ends the tabs of the test before. Those that cannot save would try again during this one.
+  for (const tab of openTabs.splice(0)) tab.close();
   const profile = ++browser;
   vi.restoreAllMocks();
+  // Lost connections are what these tests are about. DEBUG=1 shows what is reported about them.
+  if (!process.env.DEBUG) {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  }
   localStorage.clear();
+  indexedDB.deleteDatabase('haostudy-unsaved');
   vi.stubGlobal(
     'BroadcastChannel',
     class extends Channel {
       constructor(name: string) {
-        super(`${name}-${profile}`);
+        super(`${name}-${profile}-${computer}`);
       }
     },
   );
@@ -32,60 +46,89 @@ export function resetBrowser(): void {
     location: { reload: () => {} },
     localStorage,
   });
-  const held: { name: string }[] = [];
+  locks = [];
   type Granted = (lock: object | null) => unknown;
   const request = async (name: string, options: { ifAvailable?: boolean }, callback: Granted) => {
-    if (options.ifAvailable && held.some((lock) => lock.name === name)) return callback(null);
-    const lock = { name };
-    held.push(lock);
+    if (options.ifAvailable && locks.some((lock) => lock.name === name)) return callback(null);
+    const lock: Lock = { name, release: () => (locks = locks.filter((other) => other !== lock)) };
+    locks.push(lock);
     await callback(lock);
-    held.splice(held.indexOf(lock), 1);
+    lock.release();
   };
-  vi.stubGlobal('navigator', { locks: { request, query: async () => ({ held }) } });
+  vi.stubGlobal('navigator', { locks: { request, query: async () => ({ held: locks }) } });
+  await resetServer();
+  const { gateway, emptySnapshot } = await openTab();
+  await gateway.replaceAll(emptySnapshot());
 }
 
 /** A freshly opened tab: new module state, same browser storage. */
-export async function openTab() {
+export async function openTab(network?: Network) {
   vi.resetModules();
-  const [data, testing, snapshot, sync, { createIndexedDbGateway }] = await Promise.all([
+  const [data, testing, snapshot, sync, { journal }, { createConnection }] = await Promise.all([
     import('./index'),
     import('./testing'),
     import('./snapshot'),
-    import('./tab-sync'),
-    import('./gateway/indexeddb'),
+    import('./sync'),
+    import('./persistence'),
+    import('./server/connection'),
   ]);
-  openTabs.push(data);
-  return { ...data, ...testing, ...snapshot, ...sync, createIndexedDbGateway };
+  const { createServerGateway } = data;
+  /** Goes past everything that a test does to the network. */
+  const direct = createServerGateway(connect(createConnection));
+  await direct.loadWorkspace();
+  return {
+    ...data,
+    ...testing,
+    ...snapshot,
+    ...sync,
+    journal,
+    createConnection,
+    gateway: direct,
+    /** The gateway for the app itself. */
+    disturbed: createServerGateway(connect(createConnection, network)),
+  };
 }
 
-/** Stores a record as it is, which the app would never do. */
-export async function damage(name: string, table: string, record: object): Promise<void> {
-  const { Dexie } = await import('dexie');
-  const db = await new Dexie(name).open();
-  await db.table(table).put(record);
-  db.close();
-}
-
-/** Opens the app in a tab. `control` breaks or delays its writes. */
-export async function openApp(name: string, { fail = false } = {}) {
-  const tab = await openTab();
-  const stored = tab.createIndexedDbGateway({ name });
-  const control = { fail, gate: null as Promise<void> | null, latency: 0 };
-  /** The way to the storage and back, each. */
-  const travel = () => new Promise((resolve) => setTimeout(resolve, control.latency));
-  const gateway: DataGateway = {
-    ...stored,
-    applyChanges: async (changes) => {
-      await control.gate;
-      if (control.latency > 0) await travel();
-      if (control.fail) throw new Error('disk full');
-      const saved = await stored.applyChanges(changes);
-      if (control.latency > 0) await travel();
-      return saved;
+/** Opens the app in a tab. `control` breaks or delays its connection. */
+export async function openApp({
+  on = 1,
+  ...settings
+}: Partial<Network> & { /** Which computer. */ on?: number } = {}) {
+  computer = on;
+  const control: Network = {
+    isOffline: false,
+    losesAnswers: false,
+    fail: false,
+    gate: null,
+    latency: 0,
+    ...settings,
+  };
+  const tab = await openTab(control);
+  await tab.startWorkspace(tab.disturbed);
+  const app = {
+    ...tab,
+    control,
+    bringBackLatest: () => tab.bringBackWorkspace(tab.useKeptWorkspaces.getState().kept[0]!.id),
+    /** Ends the tab without any warning, as a crash does. What it has not written down is lost. */
+    close() {
+      control.isOffline = true;
+      control.gate = null;
+      void tab.persistence.pause();
+      for (const lock of locks) if (lock.name === tab.journal.key) lock.release();
     },
   };
-  await tab.startWorkspace({ gateway, createInitialWorkspace: async () => tab.emptySnapshot() });
-  const bringBackLatest = () =>
-    tab.bringBackWorkspace(tab.useKeptWorkspaces.getState().kept[0]!.id);
-  return { ...tab, gateway: stored, control, bringBackLatest };
+  openTabs.push(app);
+  return app;
+}
+export type App = Awaited<ReturnType<typeof openApp>>;
+
+/** Stores something as another computer would, without telling the tabs. */
+export async function saveElsewhere(
+  { gateway }: Pick<App, 'gateway'>,
+  ...changes: StorageChange[]
+): Promise<void> {
+  const { id: workspaceId, position: since } = (await gateway.loadWorkspace())!;
+  const id = crypto.randomUUID();
+  const result = await gateway.save({ id, workspaceId, since, changes, lost: [] });
+  if (result.type !== 'saved') throw new Error(`Not saved: ${JSON.stringify(result)}`);
 }

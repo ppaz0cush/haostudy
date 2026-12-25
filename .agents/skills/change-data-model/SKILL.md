@@ -5,38 +5,38 @@ description: Change what HaoStudy stores - new or renamed fields, new kinds of r
 
 # Change the data model
 
-The user has years of data in the old shape. Reading it must never fail or lose anything.
+The user has years of data in the old shape. Changing it must never lose anything, and every backup that was ever made must stay readable.
+There are two histories to continue: the **data format** (records as the app and backups know them) and the **database** (tables).
 
 1. **Type.** Change the entity in `src/domain/entities`. Give the field a value that means "not set" instead of making it optional.
-2. **Schema.** Change `src/contract/schemas.ts`. The compiler reports when both do not agree.
-3. **Migration.** Append an entry to `MIGRATIONS` in `src/contract/migrations.ts` with the next version. It receives a record in the old
-   shape and returns the new one. The same function upgrades IndexedDB and old backup files.
-   - Never change or remove an existing migration.
-   - Two branches must not use the same version for different changes. Before merging, give yours the next one, and never open data
-     of one branch with the app of the other.
+2. **Data format.** Change `src/contract/schemas.ts`; the compiler reports when both do not agree. Append an entry to `MIGRATIONS` in
+   `src/contract/migrations.ts` with the next version. It receives a record in the old shape and returns the new one, and upgrades old
+   backups, data from the browser, and changes that a tab had not saved before the update.
+   - Never change or remove an existing entry. Two branches must not use the same version for different changes.
    - Treat the input as unknown: a field may be missing.
-   - Removing a field: keep it for one version and stop using it, unless it is certainly worthless.
+3. **Database.** Add a file to `server/migrations` with the next number. The rules are at the top of the first one: add columns with a
+   default, never rebuild a table without the recipe there, and never change a file that was released. Existing rows must get the same
+   values as in step 2. Then add the field to `server/records/definitions.ts`; all SQL is made from it, and the compiler reports a field
+   that is missing.
+   - Removing a field: stop using it, and keep the column for at least one release.
 4. **Creation.** Set the default in the `create…` operation.
-5. **Test.** `src/data/earlier-versions.test.ts` opens and restores data of every version. It fails until there is a backup of the new
+5. **Tests.** `src/data/earlier-versions.test.ts` restores and imports data of every version. It fails until there is a backup of the new
    one: start the app (`npm run dev`), restore the newest file of `src/data/earlier-versions` in Settings, use what is new on one of
-   its records, download a backup, and save it there as `version-<n>.zip`. Look at the result of the migration in the app, too. Never
-   change these files afterwards. If the migration changes the meaning of something, state in the test what must come out.
+   its records, download a backup, and save it there as `version-<n>.zip`. Never change these files afterwards. If the migration
+   changes the meaning of something, state in the test what must come out. `server/records/records.test.ts` stores and reads one record
+   of every kind; add the new field there.
 6. **Demo content.** Adjust `src/mock-data/generate.ts` if the field should be visible there.
 7. **Documentation.** `docs/domain.md` when a rule changes.
 
-A **new kind of record** additionally needs: `COLLECTION_NAMES` and `Collections` in `src/domain/transaction.ts`, its schema, and a
-check in `domain/queries/integrity.ts` if it refers to other records. Its table is created by `newTables` in the migration; never
-change `INITIAL_TABLES`.
+A **new kind of record** additionally needs: `COLLECTION_NAMES` and `Collections` in `src/domain/transaction.ts`, its schema, its place in
+`PARENTS_FIRST` (`src/contract/stored.ts`), and a check in `src/domain/queries/integrity.ts` and `src/domain/operations/restoring.ts` if it
+refers to other records.
 
-**Content that is loaded on demand** (like documents and drawings) goes into `CONTENT_TABLES` in `src/contract/stored.ts` instead.
-Casts hide some places from the compiler, so follow `drawings` through `src/data`: snapshot, backup, migrations, merge, tab-sync,
-cleanup.
+**Content that is loaded on demand** (like documents and drawings) goes into `CONTENT_TABLES` in `src/contract/stored.ts` instead. Follow
+`drawings` through `src/data` and `server`: wire format, versions, snapshot, backup, merge, sync.
 
 Saved filters are data as well. A new filter property needs its empty value and a migration of `savedViews` that adds it. The tables
 would fill it in, but restoring a backup refuses views that lack a property.
 
-Before the first change, the app copies everything (`keepBeforeUpgrade`), without the files. If a migration changes `attachments`, the
-copy contains them as well, and needs as much space again.
-
-Before finishing, fill the app of the previous commit with data and open it with the new one, on the same port and in the same browser
-profile. Settings, Data and backup, must list what was there before.
+An open tab can be older than the server. The version of the data format travels with every request, so an old tab is asked to reload;
+what it had not saved is upgraded by step 2 then.

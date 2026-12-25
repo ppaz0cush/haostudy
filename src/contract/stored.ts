@@ -16,6 +16,22 @@ export type ContentTable = (typeof CONTENT_TABLES)[number];
 export const isContentTable = (table: TableName): table is ContentTable =>
   (CONTENT_TABLES as readonly TableName[]).includes(table);
 
+/** A record comes after everything it refers to. Deleting goes the other way. */
+export const PARENTS_FIRST = [
+  'attachments',
+  'drawings',
+  'documents',
+  'topics',
+  'relationshipTypes',
+  'concepts',
+  'relationships',
+  'boards',
+  'boardNodes',
+  'questions',
+  'questionReviews',
+  'savedViews',
+] as const satisfies readonly TableName[];
+
 export type WorkspaceCollections = { [K in CollectionName]: Collections[K][] };
 
 /** Everything a workspace contains, with its files. */

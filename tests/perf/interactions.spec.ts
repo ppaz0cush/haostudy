@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { centerOf, emptySpot, node, openBoard } from '../e2e/fixtures';
+import type { Page } from '@playwright/test';
+import { centerOf, emptySpot, expect, node, openBoard, test } from '../e2e/fixtures';
 
 /**
  * Measures the interactions that must feel immediate, on a production build with the complete

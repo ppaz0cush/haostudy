@@ -1,7 +1,7 @@
 # Architecture
 
-HaoStudy is a single-page React app. There is no backend yet: all data lives in the browser's IndexedDB behind
-a small gateway that a REST API can replace later. Why things are the way they are is recorded in
+HaoStudy is a single-page React app with a small server: one Cloudflare Worker with a database (D1) and a store for
+files (R2). Locally, both run on the user's computer in the same runtime. Why things are the way they are is recorded in
 [decisions](decisions/).
 
 ## Layers
@@ -10,9 +10,12 @@ a small gateway that a REST API can replace later. Why things are the way they a
 app         composition root: router, shell, side panel, command palette, startup
 features/*  one folder per capability: UI and view state
 navigation  URL builders and side-panel state shared by all features
-data        in-memory store, transactions, undo, persistence, documents, backup
+data        in-memory store, transactions, undo, saving on the server, documents, backup
 shared      design system (ui), generic hooks and helpers, preferences
+contract    what app and server say to each other: records, checks, upgrades, API types
 domain      entities, business operations, queries, document format. Pure TypeScript
+
+server/     next to the app: routes, sign-in, saving, history, files. Uses contract and domain only
 ```
 
 A layer may only import from layers below it. `.dependency-cruiser.cjs` defines the exact rules, including
@@ -38,11 +41,12 @@ Next to the app, `mcp/` is a small plugin of the Vite server. It passes calls of
 component ── action ── transact({label, scope}, tx => domainOperation(tx, …)) ──► entity store ──► re-render
                                                    │
                                                    ├─► undo history (per scope)
-                                                   └─► persistence queue ─► gateway ─► IndexedDB
-                                                            │                 (or REST later)
+                                                   └─► persistence queue ─► sync ─► gateway ─► server ─► D1, R2
+                                                            │                 │                    │
+                                                            │                 │                    └─► history of changes
+                                                            │                 └─► other tabs (messages) and computers (they ask)
                                                             ├─► retry with backoff, visible status
-                                                            ├─► recovery journal in localStorage
-                                                            └─► BroadcastChannel ─► other tabs
+                                                            └─► recovery journal in the browser
 ```
 
 - **All metadata is in memory** (concepts, relationships, boards, questions). A personal workspace is a few
@@ -54,10 +58,10 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
   free. Fields that were changed again since then are left alone.
 - **A failed save never loses work.** Changes stay in memory and are retried. A journal in localStorage brings
   them back after a restart.
-- **Nothing that concerns all data is final.** What is replaced, and what an update is about to change, is put aside in the
-  same step and can be brought back. Data of a newer version is not opened ([decision](decisions/0009-backups-and-updates.md)).
-- **Several tabs can work at the same time.** Every change knows the version it was made from. The gateway compares it
-  with the stored one in the write transaction and combines both. Afterwards the tab tells the others.
+- **Nothing that concerns all data is final.** What is replaced is put aside in the same step and can be brought back.
+- **Several tabs and computers can work at the same time.** The server only stores what comes from a tab that knows everything
+  that was stored before. Otherwise it answers with what is missing, and the tab combines both and tries again. The rules are in
+  the README of `src/data`, and the reasons in [decision 0010](decisions/0010-server.md).
 
 ## View state
 
@@ -68,12 +72,14 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
 | Saved views                                 | workspace data                        | belongs to the user's knowledge        |
 | Highlights, suggestions, selection          | component state                       | temporary by definition                |
 
-## Connecting a server
+## Replacing a part
 
-Implement `DataGateway` (`data/gateway/types.ts`) with `fetch` and pass it to `startWorkspace` in `app/startup.ts`.
-Features, undo, retry and caching do not change. The server has to merge or reject changes that are based on an old
-version; `data/merge.ts` contains the rules. Open points for that phase are listed in
-[BACKLOG.md](BACKLOG.md).
+| Part                  | Known only to                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------ |
+| Cloudflare, D1, R2    | `server/`, `wrangler.jsonc`, `vite.config.ts`                                              |
+| The server as a whole | `data/server`, which implements `DataGateway` (`data/gateway/types.ts`)                    |
+| BlockNote, Excalidraw | `features/documents` and `features/drawings`. What is stored is our own format             |
+| React Flow            | `features/graph-canvas`, `boards` and `exploration`. Nodes and positions are plain records |
 
 ## Performance
 

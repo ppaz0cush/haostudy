@@ -29,7 +29,7 @@ description: Check a change to HaoStudy in a real browser. Use after changing an
 3. **Open the screenshots and look at them.** Check alignment, clipped text, contrast, empty states, and the layout with the side panel
    open (append `?peek=concept:cpt_redis`).
 4. Reload the page and check that the change is still there.
-5. Run the scenarios of the area: `E2E_PORT=5191 npx playwright test --project=e2e <name>.spec`.
+5. Run the scenarios of the area: `npx playwright test --project=e2e <name>.spec`.
 6. Turn what you just did by hand into a scenario in `tests/e2e`, unless one exists.
 
 Useful addresses: `/knowledge?peek=concept:cpt_redis-cluster` (long document with image, table and code), `/explore/cpt_rate-limiting`,

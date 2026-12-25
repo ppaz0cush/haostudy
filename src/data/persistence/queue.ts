@@ -1,42 +1,68 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
+import { PARENTS_FIRST, type TableName } from '@/contract';
 import { UI } from '@/shared/config/ui-config';
 import {
+  ServerFailureError,
+  UnsuitableBatchError,
   WorkspaceReplacedError,
-  type SavedBatch,
+  type SaveResult,
   type StorageChange,
   type UnsavedChange,
 } from '../gateway/types';
-import { fingerprint } from '../merge';
 
 export interface SaveStatus {
   phase: 'saved' | 'pending' | 'saving' | 'error';
   unsaved: number;
+  /** Why saving failed last. */
   error: string | null;
+  /** How many changes the server does not accept. They stay here, and do not keep the others from being saved. */
+  refused: number;
   lastSavedAt: number | null;
 }
 
 interface QueueOptions {
-  save: (changes: readonly UnsavedChange[]) => Promise<SavedBatch>;
-  onSaved: (saved: SavedBatch, sent: readonly UnsavedChange[]) => void;
-  /** Called after every attempt, whether it was successful or not. `isSaving` is false again then. */
-  onSettled?: () => void;
-  /** The changes belong to data that is gone. The queue keeps them until it is told otherwise. */
+  /** Stores a batch, and notes the edits that were `lost`. Every change in it names the batch already. */
+  save: (
+    batchId: string,
+    changes: readonly UnsavedChange[],
+    lost: readonly UnsavedChange[],
+  ) => Promise<SaveResult>;
+  /**
+   * Shows what others have saved, and merges it with the unsaved changes (`rebase`, `drop`). Fails when that is
+   * not possible at the moment.
+   */
+  catchUp: (delta: Extract<SaveResult, { type: 'behind' }>['delta']) => Promise<void>;
+  /** Tries to make a record acceptable that refers to something that is gone. Returns null if it cannot. */
+  repair?: (change: UnsavedChange) => Promise<StorageChange['value'] | null>;
+  /** The changes belong to data that was replaced. The queue keeps them until it is told otherwise. */
   onWorkspaceReplaced: () => void;
-  journal: { write: (changes: readonly UnsavedChange[]) => boolean; clear: () => void };
+  journal: {
+    /** Returns whether everything would survive if the page was closed now. */
+    write: (changes: readonly UnsavedChange[], lost: readonly UnsavedChange[]) => boolean;
+  };
 }
+
+type RecordKey = Pick<StorageChange, 'table' | 'id'>;
 
 export interface PersistenceQueue {
   useStatus: UseBoundStore<StoreApi<SaveStatus>>;
   enqueue: (changes: readonly QueuedChange[]) => void;
-  /** Saves everything now. Resolves to false when saving failed; the changes stay queued. */
+  /** Saves everything now. Resolves to false when something could not be saved; it stays queued. */
   flush: () => Promise<boolean>;
-  get: (table: StorageChange['table'], id: string) => UnsavedChange | undefined;
-  /** Whether a change of this record is on its way to the storage. */
-  isSaving: (table: StorageChange['table'], id: string) => boolean;
+  get: (table: TableName, id: string) => UnsavedChange | undefined;
+  /** Whether the server does not accept this change as it is. */
+  isRefused: (table: TableName, id: string) => boolean;
   /** Replaces an unsaved change after it was merged with a newer stored version (`base`). */
   rebase: (change: UnsavedChange) => void;
   /** Forgets one change because it turned out to be stored or obsolete. */
-  drop: (table: StorageChange['table'], id: string) => void;
+  drop: (table: TableName, id: string) => void;
+  /** Keeps an edit in the history that a later one from elsewhere has overruled. */
+  noteLost: (change: UnsavedChange) => void;
+  /**
+   * Runs something while nothing is being saved. Whatever changes what this tab knows about the server has to run
+   * in here: a batch says "I know everything up to there", and that must be true for each of its changes.
+   */
+  exclusive: <T>(task: () => Promise<T>) => Promise<T>;
   /** Stops saving, after a running save has finished. Changes are still collected. */
   pause: () => Promise<void>;
   resume: () => void;
@@ -50,8 +76,16 @@ export interface PersistenceQueue {
 
 export type QueuedChange = StorageChange & Partial<Omit<UnsavedChange, keyof StorageChange>>;
 
-const keyOf = ({ table, id }: { table: string; id: string }) => `${table}:${id}`;
+const keyOf = ({ table, id }: RecordKey) => `${table}:${id}`;
 const MAX_SENT = 50;
+/** More would take the server too long. Such an operation is saved in several steps. */
+const MAX_BATCH = 1000;
+/** Others cannot save this often within one attempt. Something is wrong then, and waiting is better. */
+const MAX_CONFLICTS = 8;
+/** After so many failures, one of the changes may be the reason. */
+const FAILURES_BEFORE_SPLITTING = 3;
+/** If the server cannot store so many single changes one after the other, they are not the reason. */
+const FAILURES_IN_A_ROW = 3;
 
 /** A newer version of an unsaved change is still based on what was stored before the older one. */
 const supersede = (older: UnsavedChange, newer: UnsavedChange): UnsavedChange => ({
@@ -60,47 +94,57 @@ const supersede = (older: UnsavedChange, newer: UnsavedChange): UnsavedChange =>
   sent: older.sent,
 });
 
-/** Notes that this version may reach the storage without this tab learning about it. */
-const markSent = (change: UnsavedChange): UnsavedChange =>
-  change.value
-    ? { ...change, sent: [...(change.sent ?? []), fingerprint(change.value)].slice(-MAX_SENT) }
-    : change;
+/** A record can only be stored after what it refers to, and deleted before that. */
+const placeOf = ({ table, value }: StorageChange) => {
+  const place = PARENTS_FIRST.indexOf(table);
+  return value ? place : 2 * PARENTS_FIRST.length - place;
+};
 
 /**
- * Write-behind queue. Only the newest version of each record is kept, so dragging or typing
- * results in few writes. Everything waiting is saved as one atomic batch; a failed batch stays
- * queued beneath newer changes and is retried with increasing delays.
+ * Write-behind queue. Only the newest version of each record is kept, so dragging or typing results in few
+ * writes. Everything waiting is saved as one atomic batch; a failed batch stays queued beneath newer changes and is
+ * retried with increasing delays.
  */
 export function createPersistenceQueue({
   save,
-  onSaved,
-  onSettled = () => {},
+  catchUp,
+  repair = async () => null,
   onWorkspaceReplaced,
   journal,
 }: QueueOptions): PersistenceQueue {
-  const { persistDelay, saveRetry } = UI;
+  const { persistDelay, longestPersistDelay, journalDelay, saveRetry } = UI;
   let waiting = new Map<string, UnsavedChange>();
   let inFlight = new Map<string, UnsavedChange>();
+  let refused = new Map<string, { change: UnsavedChange; reason: string }>();
   let running: Promise<boolean> | null = null;
+  let lock: Promise<unknown> = Promise.resolve();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let journalTimer: ReturnType<typeof setTimeout> | undefined;
   let firstWaitingAt = 0;
   let failures = 0;
   let paused = false;
+  let lost: UnsavedChange[] = [];
+  /** Gets smaller to find out which change the server does not accept. */
+  let limit = MAX_BATCH;
 
   const useStatus = create<SaveStatus>()(() => ({
     phase: 'saved',
     unsaved: 0,
     error: null,
+    refused: 0,
     lastSavedAt: null,
   }));
 
   const get = (key: string) => {
     const newer = waiting.get(key);
-    const older = inFlight.get(key);
+    const older = inFlight.get(key) ?? refused.get(key)?.change;
     return newer && older ? supersede(older, newer) : (newer ?? older);
   };
   const all = () => {
-    const changes = new Map(inFlight);
+    const changes = new Map([
+      ...[...refused].map(([key, { change }]) => [key, change] as const),
+      ...inFlight,
+    ]);
     for (const key of waiting.keys()) {
       changes.delete(key);
       changes.set(key, get(key)!);
@@ -108,61 +152,179 @@ export function createPersistenceQueue({
     return changes;
   };
   const publish = (patch: Partial<SaveStatus>) =>
-    useStatus.setState({ ...patch, unsaved: all().size });
+    useStatus.setState({ ...patch, unsaved: all().size, refused: refused.size });
+  /** What to show when nothing is going on. */
+  const settle = (patch: Partial<SaveStatus> = {}) => {
+    const [first] = refused.values();
+    if (first) publish({ ...patch, phase: 'error', error: first.reason });
+    else publish({ ...patch, phase: waiting.size > 0 ? 'pending' : 'saved', error: null });
+  };
+
+  const secure = (): boolean => {
+    clearTimeout(journalTimer);
+    journalTimer = undefined;
+    return journal.write([...all().values()], lost);
+  };
+  /** A moment later, because writing takes time and the user may be typing. */
+  const secureSoon = () => {
+    journalTimer ??= setTimeout(secure, journalDelay);
+  };
+
+  const exclusive = <T>(task: () => Promise<T>): Promise<T> => {
+    const result = lock.then(task, task);
+    lock = result.catch(() => {});
+    return result;
+  };
 
   const schedule = (delay: number) => {
     clearTimeout(timer);
-    if (!paused) timer = setTimeout(() => void flush(), delay);
+    if (paused) return;
+    timer = setTimeout(() => {
+      if (waiting.size === 0) retryRefused();
+      void saveNow();
+    }, delay);
+  };
+  const retryRefused = () => {
+    for (const [key, { change }] of refused) if (!waiting.has(key)) waiting.set(key, change);
+  };
+
+  /** Moves changes to the next batch, and notes in each of them that it may be stored without us knowing. */
+  const takeBatch = (id: string): UnsavedChange[] => {
+    let next = [...waiting];
+    if (next.length > limit) {
+      next = next.toSorted(([, one], [, other]) => placeOf(one) - placeOf(other)).slice(0, limit);
+    }
+    for (const [key] of next) {
+      const change = get(key)!;
+      refused.delete(key);
+      waiting.delete(key);
+      inFlight.set(key, { ...change, sent: [...(change.sent ?? []), id].slice(-MAX_SENT) });
+    }
+    return [...inFlight.values()];
+  };
+  const putBack = () => {
+    waiting = new Map([...all()].filter(([key]) => waiting.has(key) || inFlight.has(key)));
+    inFlight = new Map();
+  };
+  const refuse = (key: string, reason: string) => {
+    const change = waiting.get(key);
+    if (!change) return;
+    waiting.delete(key);
+    refused.set(key, { change, reason });
+  };
+
+  /**
+   * Saves everything that waits. When the server cannot store a batch, smaller ones are tried until the change is
+   * found that is the reason. It is put aside, and the others are saved.
+   */
+  const attempt = async (): Promise<void> => {
+    const repaired = new Set<string>();
+    let conflicts = 0;
+    let failuresInARow = 0;
+
+    /** What to do about a batch that cannot be stored as it is. */
+    const examine = async ([change, ...others]: readonly UnsavedChange[], reason: string) => {
+      if (others.length > 0) {
+        limit = Math.ceil((others.length + 1) / 2);
+        return;
+      }
+      if (!change) {
+        // It was only about edits that were overruled. They are not worth more attempts.
+        lost = [];
+        return;
+      }
+      const key = keyOf(change);
+      const value = repaired.has(key) ? null : await repair(change);
+      const current = waiting.get(key);
+      // The user may have changed it again while it was looked at. Then it gets another chance.
+      if (current?.value !== change.value) return;
+      if (!value) return refuse(key, reason);
+      repaired.add(key);
+      waiting.set(key, { ...current, value } as UnsavedChange);
+    };
+
+    while (waiting.size > 0 || lost.length > 0) {
+      const id = crypto.randomUUID();
+      const known = new Set(refused.keys());
+      const batch = takeBatch(id);
+      const isComplete = waiting.size === 0;
+      const noted = lost;
+      // Before it is sent: if the page closes now, the next start must recognize what was stored.
+      secure();
+      let result: SaveResult;
+      try {
+        result = await save(id, batch, noted);
+      } catch (error) {
+        putBack();
+        const isFailure = error instanceof ServerFailureError;
+        const isSearching = limit < MAX_BATCH || failures + 1 >= FAILURES_BEFORE_SPLITTING;
+        const isToBlame =
+          error instanceof UnsuitableBatchError ||
+          (isFailure && isSearching && ++failuresInARow <= FAILURES_IN_A_ROW);
+        if (!isToBlame) throw error;
+        await examine(batch, error.message);
+        continue;
+      }
+      failuresInARow = 0;
+      if (result.type === 'saved') {
+        inFlight = new Map();
+        failures = 0;
+        lost = lost.filter((change) => !noted.includes(change));
+        secure();
+        limit = isComplete ? MAX_BATCH : Math.min(MAX_BATCH, limit * 2);
+        // Others may have been refused only because this one was missing.
+        const isRepaired = batch.some((change) => known.has(keyOf(change)));
+        if (isRepaired) retryRefused();
+        // What was changed in the meantime waits for the next pause again.
+        else if (isComplete) return;
+        continue;
+      }
+      putBack();
+      if (result.type === 'refused') {
+        for (const { reason, ...record } of result.refused) refuse(keyOf(record), reason);
+        continue;
+      }
+      if (++conflicts > MAX_CONFLICTS) throw new Error('Others are saving all the time');
+      await catchUp(result.delta);
+    }
+    limit = MAX_BATCH;
   };
 
   const run = async (): Promise<boolean> => {
-    const batch = [...waiting.values()];
-    inFlight = new Map([...waiting].map(([key, change]) => [key, markSent(change)]));
-    waiting = new Map();
+    // While this waited for its turn, everything may have been replaced.
+    if (paused) return false;
     publish({ phase: 'saving' });
-    let saved: SavedBatch;
     try {
-      saved = await save(batch);
+      await attempt();
+      failures = 0;
+      secure();
+      settle({ lastSavedAt: Date.now() });
+      // The reason may have been the server after all.
+      if (refused.size > 0) schedule(saveRetry.refusedDelay);
+      return refused.size === 0;
     } catch (error) {
-      waiting = all();
-      inFlight = new Map();
       failures++;
-      journal.write([...waiting.values()]);
+      secure();
       publish({ phase: 'error', error: error instanceof Error ? error.message : String(error) });
       if (error instanceof WorkspaceReplacedError) onWorkspaceReplaced();
       else schedule(Math.min(saveRetry.maxDelay, saveRetry.initialDelay * 2 ** (failures - 1)));
-      // Last, because it may find that nothing is left to save.
-      onSettled();
-      return failures === 0;
+      return false;
     }
-    inFlight = new Map();
-    failures = 0;
-    onSaved(saved, batch);
-    if (waiting.size === 0) {
-      journal.clear();
-      publish({ phase: 'saved', error: null, lastSavedAt: Date.now() });
-    } else {
-      journal.write([...waiting.values()]);
-      publish({ phase: 'pending', error: null, lastSavedAt: Date.now() });
-    }
-    onSettled();
-    return true;
   };
 
-  const flush = async (): Promise<boolean> => {
+  const saveNow = async (): Promise<boolean> => {
     clearTimeout(timer);
     if (running) {
       await running;
-      return waiting.size > 0 && failures === 0 ? flush() : failures === 0;
+      return waiting.size > 0 && failures === 0 ? saveNow() : failures === 0 && refused.size === 0;
     }
-    if (waiting.size === 0) return true;
+    if (waiting.size === 0 && lost.length === 0) return refused.size === 0;
     if (paused) return false;
-    running = run();
+    running = exclusive(run);
     try {
       return await running;
     } finally {
       running = null;
-      // Changes made while saving wait for the usual pause again.
       if (waiting.size > 0 && failures === 0) schedule(persistDelay);
     }
   };
@@ -180,40 +342,56 @@ export function createPersistenceQueue({
         waiting.delete(key);
         waiting.set(key, earlier ? supersede(earlier, latest) : latest);
       }
+      secureSoon();
       if (failures > 0) {
-        // The retry timer keeps running; extend the safety copy with the new changes.
-        journal.write([...all().values()]);
+        // The retry timer keeps running.
         publish({});
         return;
       }
-      if (!running) publish({ phase: 'pending' });
+      if (!running) publish({ phase: refused.size > 0 ? 'error' : 'pending' });
       else publish({});
-      // Continuous changes are still written every couple of seconds.
+      // Continuous changes are still written every now and then.
       const waited = Date.now() - firstWaitingAt;
-      schedule(waited > persistDelay * 8 ? 0 : persistDelay);
+      schedule(waited > longestPersistDelay ? 0 : persistDelay);
     },
-    flush,
+    async flush() {
+      // Whoever asks for it wants everything to be tried again.
+      retryRefused();
+      return saveNow();
+    },
     get: (table, id) => get(keyOf({ table, id })),
-    isSaving: (table, id) => inFlight.has(keyOf({ table, id })),
+    isRefused: (table, id) => {
+      const key = keyOf({ table, id });
+      return refused.has(key) && !waiting.has(key);
+    },
     rebase(change) {
-      waiting.set(keyOf(change), change);
-      if (failures === 0) schedule(persistDelay);
+      const key = keyOf(change);
+      refused.delete(key);
+      waiting.set(key, change);
+      if (failures === 0 && !running) schedule(persistDelay);
       publish({});
     },
     drop(table, id) {
-      waiting.delete(keyOf({ table, id }));
+      const key = keyOf({ table, id });
+      waiting.delete(key);
+      refused.delete(key);
+      secureSoon();
       if (all().size > 0) publish({});
-      else {
-        clearTimeout(timer);
+      else if (!running) {
         failures = 0;
-        journal.clear();
-        publish({ phase: 'saved', error: null });
+        settle();
       }
     },
+    noteLost(change) {
+      lost = [...lost, change];
+      secureSoon();
+      if (failures === 0 && !running) schedule(persistDelay);
+    },
+    exclusive,
     async pause() {
       paused = true;
       clearTimeout(timer);
-      await running;
+      await exclusive(async () => {});
       clearTimeout(timer);
     },
     resume() {
@@ -222,11 +400,13 @@ export function createPersistenceQueue({
     },
     discard() {
       waiting = new Map();
+      refused = new Map();
+      lost = [];
       failures = 0;
-      journal.clear();
-      publish({ phase: 'saved', error: null });
+      secure();
+      settle();
     },
     pending: () => [...all().values()],
-    secure: () => all().size === 0 || journal.write([...all().values()]),
+    secure,
   };
 }

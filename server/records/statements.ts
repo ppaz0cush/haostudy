@@ -1,5 +1,5 @@
-import type { TableName } from '@/contract';
-import { DEFINITIONS, PARENTS_FIRST, type Field, type RecordDefinition } from './definitions';
+import { PARENTS_FIRST, type TableName } from '@/contract';
+import { DEFINITIONS, type Field, type RecordDefinition } from './definitions';
 
 /**
  * All SQL for records. Lists of records are passed as one JSON parameter and taken apart by SQLite, for two
