@@ -2,8 +2,9 @@ import type { Locator, Page } from '@playwright/test';
 import { drag, expect, reload, test, waitUntilSaved } from './fixtures';
 
 // Chrome reports an event listener inside of Excalidraw that it does not allow. It is harmless.
+// The other error is one that a test asks for.
 test.use({
-  allowErrors: [/unload is not allowed/],
+  allowErrors: /unload is not allowed|Simulated/,
   permissions: ['clipboard-read', 'clipboard-write'],
 });
 
@@ -284,8 +285,7 @@ test.describe('drawings', () => {
     await expect(editor.locator('.doc-drawing')).toHaveCount(0);
   });
 
-  test('say so when they cannot be saved', async ({ page, allowErrors }) => {
-    allowErrors.push(/Simulated/);
+  test('say so when they cannot be saved', async ({ page }) => {
     await page.goto('/settings/developer');
     await page.getByRole('switch', { name: 'Saving fails' }).click();
     await openEditor(page);
@@ -359,6 +359,29 @@ test.describe('drawings', () => {
     await finish(page);
     await expect(open(page, 'Next to it')).toBeVisible();
     await expect.poll(() => widthOf(picture(page))).toBeGreaterThan(350);
+  });
+
+  test('give the focus back to a picture that was opened before the editor was there', async ({
+    page,
+  }) => {
+    await openEditor(page);
+    await insertDrawing(page);
+    await drawBox(page, 500, 'Early');
+    await finish(page);
+    await waitUntilSaved(page);
+
+    const editorCode = Promise.withResolvers<void>();
+    await page.route(/\/BlockEditor/, async (route) => {
+      await editorCode.promise;
+      await route.continue();
+    });
+    await page.reload();
+    await open(page, 'Early').click();
+    await waitForCanvas(page);
+    editorCode.resolve();
+    await expect(page.locator('.bn-editor')).toBeAttached();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(open(page, 'Early')).toBeFocused();
   });
 
   test('can have a caption and another width', async ({ page }) => {

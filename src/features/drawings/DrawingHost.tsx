@@ -67,7 +67,7 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 function FullScreen({ id, notice }: { id: Id; notice: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   // While rendering, because the canvas and its buttons take the focus as soon as they appear.
-  const [restoreCursor] = useState(rememberCursor);
+  const [restoreCursor] = useState(() => rememberCursor(id));
   useEffect(() => restoreCursor, [restoreCursor]);
 
   return (
@@ -93,16 +93,20 @@ function FullScreen({ id, notice }: { id: Id; notice: ReactNode }) {
 
 /**
  * Returns a function that brings back the focus and the text cursor. Drawing removes the cursor,
- * and text editors do not notice that, so nothing could be typed afterwards.
+ * and text editors do not notice that, so nothing could be typed afterwards. The focus goes to the
+ * picture when what had it is gone, because the editor may have been loading or replace its blocks.
  */
-function rememberCursor(): () => void {
+function rememberCursor(id: Id): () => void {
   const element = document.activeElement;
   const selection = document.getSelection();
   const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
   return () => {
     // The page behind cannot take the focus until the canvas is gone.
     setTimeout(() => {
-      if (element instanceof HTMLElement) element.focus({ preventScroll: true });
+      const target = element?.isConnected
+        ? element
+        : document.querySelector(`[data-picture-of="${id}"]`);
+      if (target instanceof HTMLElement) target.focus({ preventScroll: true });
       if (range && selection?.rangeCount === 0) selection.addRange(range);
     });
   };
