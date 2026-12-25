@@ -117,8 +117,13 @@ export async function activateWorkspace(
     );
   }
   await db.batch([
+    // Always later than before, because the clock of a computer may be set back.
     db
-      .prepare("UPDATE workspaces SET status = 'kept', kept_at = ?1 WHERE status = 'current'")
+      .prepare(
+        `UPDATE workspaces SET status = 'kept', kept_at = max(?1, coalesce(
+           (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', max(kept_at), '+0.001 seconds') FROM workspaces), ''))
+         WHERE status = 'current'`,
+      )
       .bind(nowIso()),
     db.prepare("UPDATE workspaces SET status = 'current', kept_at = NULL WHERE id = ?1").bind(id),
   ]);
