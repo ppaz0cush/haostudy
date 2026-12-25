@@ -89,29 +89,45 @@ const [migrations, { createApp }, { createSession }] = await Promise.all([
     createApp: () => { fetch: (request: Request, env: object) => Promise<Response> };
   }>('app.ts'),
   load<{
-    createSession: (db: Database, kind: string, name: string) => Promise<{ token: string }>;
+    createSession: (db: object, kind: string, name: string) => Promise<{ token: string }>;
   }>('auth/sessions.ts'),
 ]);
 const app = createApp();
-let env = { DB: new Database(), FILES: new Files(), ENVIRONMENT: 'local' };
-let key = '';
 
-/** A new server without any data. The tests have a key for it. */
-export async function resetServer(): Promise<void> {
-  env = { DB: new Database(), FILES: new Files(), ENVIRONMENT: 'local' };
-  for (const { queries } of migrations) {
-    await env.DB.batch(queries.map((sql) => env.DB.prepare(sql)));
+/** A server of its own and a key for it. Its database is a new one, unless there is one that is ready to use. */
+export async function createServer(ready?: Pick<Database, 'prepare' | 'batch'>) {
+  const env = { DB: ready ?? new Database(), FILES: new Files(), ENVIRONMENT: 'local' };
+  if (!ready) {
+    for (const { queries } of migrations) {
+      await env.DB.batch(queries.map((sql) => env.DB.prepare(sql)));
+    }
   }
-  key = (await createSession(env.DB, 'key', 'Test')).token;
+  const { token: key } = await createSession(env.DB, 'key', 'Test');
+  return { fetch: app.fetch, env, key };
+}
+
+let server = await createServer();
+
+/** A new server without any data for the next test. */
+export async function resetServer(): Promise<void> {
+  server = await createServer();
 }
 
 /** Looks into the database, or changes it in a way that the server never would. */
 export const runSql = async (sql: string, ...values: SQLInputValue[]) =>
   (
-    await env.DB.prepare(sql)
+    await server.env.DB.prepare(sql)
       .bind(...values)
       .all()
   ).results;
+
+/** A request as it arrives at a server. Browsers tell its size on their own. */
+export function asSent(url: string, init: RequestInit): Request {
+  const headers = new Headers(init.headers);
+  const { body } = init;
+  if (body) headers.set('Content-Length', String(new Blob([body as string | Blob]).size));
+  return new Request(url, { ...init, headers });
+}
 
 /** What a test does to the way between a tab and the server. */
 export interface Network {
@@ -132,10 +148,7 @@ export function connect(
   network?: Network,
 ): Connection {
   const send = (url: string, init: RequestInit) => {
-    const headers = new Headers(init.headers);
-    // Browsers do this on their own.
-    if (init.body instanceof Blob) headers.set('Content-Length', String(init.body.size));
-    return app.fetch(new Request(url, { ...init, headers }), env);
+    return server.fetch(asSent(url, init), server.env);
   };
   const travel = () => new Promise((resolve) => setTimeout(resolve, network?.latency));
   const sendDisturbed = async (url: string, init: RequestInit) => {
@@ -156,7 +169,7 @@ export function connect(
   };
   return createConnection({
     origin: 'http://localhost',
-    headers: { Authorization: `Bearer ${key}` },
+    headers: { Authorization: `Bearer ${server.key}` },
     fetch: sendDisturbed,
   });
 }

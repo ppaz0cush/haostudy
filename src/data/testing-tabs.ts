@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { vi } from 'vitest';
 import type { StorageChange } from './gateway/types';
+import type { CopyStore, WorkspaceCopy } from './server/copy';
 import { connect, resetServer, type Network } from './testing-server';
 
 /** For tests that need several browser tabs, or the same tab before and after a restart. */
@@ -15,6 +16,14 @@ interface Lock {
 let locks: Lock[] = [];
 /** Tabs on different computers do not hear each other. */
 let computer = 1;
+
+/** What each computer remembers of the workspace. It only holds text, like the one of a browser. */
+const copies = new Map<number, string>();
+export const copyOn = (on: number): CopyStore => ({
+  read: async () => JSON.parse(copies.get(on) ?? 'null') as WorkspaceCopy | null,
+  write: async (copy) => void copies.set(on, JSON.stringify(copy)),
+  remove: async () => void copies.delete(on),
+});
 
 /**
  * Call before each test. The server has one empty workspace then. Tabs share localStorage and locks, as they
@@ -31,6 +40,7 @@ export async function resetBrowser(): Promise<void> {
     vi.spyOn(console, 'error').mockImplementation(() => {});
   }
   localStorage.clear();
+  copies.clear();
   indexedDB.deleteDatabase('haostudy-unsaved');
   vi.stubGlobal(
     'BroadcastChannel',
@@ -85,7 +95,7 @@ export async function openTab(network?: Network) {
     createConnection,
     gateway: direct,
     /** The gateway for the app itself. */
-    disturbed: createServerGateway(connect(createConnection, network)),
+    disturbed: createServerGateway(connect(createConnection, network), copyOn(computer)),
   };
 }
 

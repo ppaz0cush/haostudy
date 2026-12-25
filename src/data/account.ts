@@ -8,6 +8,7 @@ import {
 import { SignedOutError } from './gateway/types';
 import { persistence } from './persistence';
 import { createConnection } from './server/connection';
+import { browserCopy } from './server/copy';
 import { checkNow } from './sync';
 
 /** Whoever finds a password with the stored data needs years for one of this length. */
@@ -25,10 +26,14 @@ export const useAccess = create<Access>()(() => ({ problem: null, isAsking: fals
 export const connection = createConnection({
   onBlocked: (error) => {
     const problem = error instanceof SignedOutError ? 'signed-out' : 'outdated';
+    if (problem === 'signed-out') void forgetCopy();
     // Every attempt to save fails the same way. Once the user has closed the question, it stays closed.
     if (useAccess.getState().problem !== problem) useAccess.setState({ problem, isAsking: true });
   },
 });
+
+/** Whoever is not signed in should not find anything in this browser. */
+const forgetCopy = () => browserCopy.remove().catch(console.warn);
 
 export const readAccount = (): Promise<AccountStatus> => connection.get('/account');
 
@@ -70,6 +75,7 @@ export async function changePassword(current: string, next: string): Promise<voi
 export async function signOut(): Promise<boolean> {
   if (!(await persistence.flush())) return false;
   await connection.send('POST', '/account/sign-out');
+  await forgetCopy();
   window.location.reload();
   return true;
 }

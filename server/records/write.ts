@@ -1,4 +1,4 @@
-import { PARENTS_FIRST, type TableName, type WireRecord } from '@/contract';
+import { isContentTable, PARENTS_FIRST, type TableName, type WireRecord } from '@/contract';
 import type { Id } from '@/domain';
 import { DEFINITIONS } from './definitions';
 import { SQL } from './statements';
@@ -7,9 +7,12 @@ import { SQL } from './statements';
 export const MAX_PARAMETER_BYTES = 1_900_000;
 
 const encoder = new TextEncoder();
-/** Counting exactly takes time, so it is only done for long texts. A character has three bytes at most. */
-export const byteLength = (text: string): number =>
-  text.length * 3 <= MAX_PARAMETER_BYTES ? text.length : encoder.encode(text).length;
+/**
+ * How many bytes a text has at most. A character has three at most. Counting them takes time, so it is only done for
+ * long texts.
+ */
+export const maxByteLength = (text: string): number =>
+  text.length * 3 <= MAX_PARAMETER_BYTES ? text.length * 3 : encoder.encode(text).length;
 
 /** Records as JSON lists that each fit into one parameter. */
 export function toJsonLists(records: readonly unknown[]): string[] {
@@ -17,7 +20,7 @@ export function toJsonLists(records: readonly unknown[]): string[] {
   let size = 0;
   for (const record of records) {
     const text = JSON.stringify(record);
-    const bytes = byteLength(text) + 1;
+    const bytes = maxByteLength(text) + 1;
     if (size > 0 && size + bytes > MAX_PARAMETER_BYTES) {
       lists.push([]);
       size = 0;
@@ -36,23 +39,45 @@ interface Target {
   actor: string;
 }
 
+/** Records of one table in the form in which the statements take them. */
+interface Packed {
+  records: readonly WireRecord[];
+  /** Empty for documents and drawings, see `statements.ts`. */
+  lists: readonly string[];
+}
+
+export const pack = (table: TableName, records: readonly WireRecord[]): Packed => ({
+  records,
+  lists: isContentTable(table) ? [] : toJsonLists(records),
+});
+
 /** Stores records without their lists. Everything they refer to must exist already. */
 export function putRecords(
   { db, workspaceId, revision, actor }: Target,
   table: TableName,
-  list: string,
-): D1PreparedStatement {
-  const author = DEFINITIONS[table].hasAuthor ? [actor] : [];
-  return db.prepare(SQL[table].put).bind(workspaceId, list, revision, ...author);
+  { records, lists }: Packed,
+): D1PreparedStatement[] {
+  const put = db.prepare(SQL[table].put);
+  return isContentTable(table)
+    ? records.map((record) => put.bind(workspaceId, revision, actor, ...valuesOf(table, record)))
+    : lists.map((list) => put.bind(workspaceId, revision, list));
 }
+
+const valuesOf = (table: TableName, record: WireRecord): unknown[] =>
+  Object.entries(DEFINITIONS[table].fields).map(([name, { kind }]) => {
+    const value: unknown = record[name as keyof WireRecord];
+    return kind === 'json' && value !== null ? JSON.stringify(value) : value;
+  });
 
 /** Stores the lists of records, such as the topics of a concept. */
 export const putLists = (
   { db, workspaceId }: Pick<Target, 'db' | 'workspaceId'>,
   table: TableName,
-  list: string,
+  { lists }: Packed,
 ): D1PreparedStatement[] =>
-  SQL[table].putLists.map((sql) => db.prepare(sql).bind(workspaceId, list));
+  lists.flatMap((list) =>
+    SQL[table].putLists.map((sql) => db.prepare(sql).bind(workspaceId, list)),
+  );
 
 /** Nothing refers to these except lists, which are taken care of first. */
 const LEAVES: readonly TableName[] = [
@@ -71,36 +96,32 @@ export function writeRecords(
   changes: readonly { table: TableName; id: Id; value: WireRecord | null }[],
 ): D1PreparedStatement[] {
   const { db, workspaceId } = target;
-  const listsOf = (isRemoval: boolean) => {
-    const byTable = Map.groupBy(
-      changes.filter(({ value }) => (value === null) === isRemoval),
-      ({ table }) => table,
-    );
-    const lists = new Map(
-      [...byTable].map(([table, group]) => [
-        table,
-        toJsonLists(group.map(({ id, value }) => value ?? id)),
-      ]),
-    );
-    return (table: TableName) => lists.get(table) ?? [];
-  };
-  const stored = listsOf(false);
-  const removed = listsOf(true);
+  const byTable = Map.groupBy(changes, ({ table }) => table);
+  const stored = new Map<TableName, Packed>();
+  const removed = new Map<TableName, string[]>();
+  for (const [table, group] of byTable) {
+    const values = group.flatMap(({ value }) => (value ? [value] : []));
+    const ids = group.flatMap(({ id, value }) => (value ? [] : [id]));
+    if (values.length > 0) stored.set(table, pack(table, values));
+    if (ids.length > 0) removed.set(table, toJsonLists(ids));
+  }
+  const inOrder = PARENTS_FIRST.filter((table) => stored.has(table));
   const run = (sql: string, list: string) => db.prepare(sql).bind(workspaceId, list);
-  const remove = (table: TableName) => removed(table).map((list) => run(SQL[table].remove, list));
+  const remove = (table: TableName) =>
+    (removed.get(table) ?? []).map((list) => run(SQL[table].remove, list));
 
   return [
     ...PARENTS_FIRST.flatMap((table) => [
-      ...stored(table).flatMap((list) => SQL[table].trimLists.map((sql) => run(sql, list))),
-      ...removed(table).flatMap((list) => SQL[table].removeLists.map((sql) => run(sql, list))),
+      ...(stored.get(table)?.lists ?? []).flatMap((list) =>
+        SQL[table].trimLists.map((sql) => run(sql, list)),
+      ),
+      ...(removed.get(table) ?? []).flatMap((list) =>
+        SQL[table].removeLists.map((sql) => run(sql, list)),
+      ),
     ]),
     ...LEAVES.flatMap(remove),
-    ...PARENTS_FIRST.flatMap((table) =>
-      stored(table).map((list) => putRecords(target, table, list)),
-    ),
-    ...PARENTS_FIRST.flatMap((table) =>
-      stored(table).flatMap((list) => putLists(target, table, list)),
-    ),
+    ...inOrder.flatMap((table) => putRecords(target, table, stored.get(table)!)),
+    ...inOrder.flatMap((table) => putLists(target, table, stored.get(table)!)),
     ...PARENTS_FIRST.toReversed()
       .filter((table) => !LEAVES.includes(table))
       .flatMap(remove),

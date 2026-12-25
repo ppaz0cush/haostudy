@@ -79,7 +79,7 @@ export type QueuedChange = StorageChange & Partial<Omit<UnsavedChange, keyof Sto
 const keyOf = ({ table, id }: RecordKey) => `${table}:${id}`;
 const MAX_SENT = 50;
 /** More would take the server too long. Such an operation is saved in several steps. */
-const MAX_BATCH = 1000;
+const MAX_BATCH = 400;
 /** Others cannot save this often within one attempt. Something is wrong then, and waiting is better. */
 const MAX_CONFLICTS = 8;
 /** After so many failures, one of the changes may be the reason. */

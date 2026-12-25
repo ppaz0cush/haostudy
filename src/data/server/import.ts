@@ -14,9 +14,10 @@ import { mapInParallel } from './parallel';
 import { pathOf, readTable } from './reading';
 import { repairText, toWire } from './wire';
 
-/** The server has little time for one request. */
-const MAX_RECORDS = 500;
-const MAX_CHARACTERS = 500_000;
+/** The server has little time for one request, but can work on several. */
+const MAX_RECORDS = 250;
+const MAX_CHARACTERS = 250_000;
+const PARALLEL_REQUESTS = 4;
 const ATTEMPTS = 4;
 
 /**
@@ -32,7 +33,8 @@ export async function importSnapshot(
     table === 'attachments' || isContentTable(table)
       ? snapshot[table]
       : snapshot.collections[table];
-  const sizeOf = (records: readonly unknown[]) => JSON.stringify(records).length;
+  const sizeOf = (records: readonly unknown[]) =>
+    records.length === 0 ? 0 : JSON.stringify(records).length;
   const sizes = new Map(PARENTS_FIRST.map((table) => [table, sizeOf(recordsOf(table))]));
   const sizeOfFiles = snapshot.attachments.reduce((sum, { blob }) => sum + blob.size, 0);
   const sizeOfRecords = [...sizes.values()].reduce((sum, size) => sum + size, 0);
@@ -42,8 +44,8 @@ export async function importSnapshot(
     onProgress(Math.min(1, done / (sizeOfFiles + 2 * sizeOfRecords)));
   };
 
-  const send = <T>(path: string, body: object) =>
-    persistently(() => connection.send<T>('POST', path, body));
+  const send = <T>(path: string, body: object, repeatsFailures = true) =>
+    persistently(() => connection.send<T>('POST', path, body), repeatsFailures);
 
   const checksums = new Map(
     await mapInParallel(snapshot.attachments, PARALLEL_FILES, async (file) => {
@@ -53,21 +55,33 @@ export async function importSnapshot(
     }),
   );
   const { id } = await send<{ id: string }>('/workspaces', { source: source ?? null });
+  const store = async (table: TableName, part: Part, records: WireRecord[]): Promise<void> => {
+    try {
+      await send(pathOf(id, 'import'), { table, part, records }, records.length === 1);
+    } catch (error) {
+      if (!(error instanceof ServerFailureError) || records.length === 1) throw error;
+      // It was too much for the server.
+      const middle = Math.ceil(records.length / 2);
+      await store(table, part, records.slice(0, middle));
+      await store(table, part, records.slice(middle));
+    }
+  };
   try {
     for (const part of ['records', 'lists'] as const) {
       for (const table of PARENTS_FIRST) {
         const all = recordsOf(table).map((it) => toWire(table, it, checksums.get(it.id)));
-        for (const records of portionsOf(part === 'lists' ? all.filter(hasList) : all)) {
-          await send(pathOf(id, 'import'), { table, part, records });
-        }
-        if (part === 'records') advance(sizes.get(table)!);
+        const portions = portionsOf(part === 'lists' ? all.filter(hasList) : all);
+        await mapInParallel(portions, PARALLEL_REQUESTS, async (records) => {
+          await store(table, part, records);
+          if (part === 'records') advance((sizes.get(table)! * records.length) / all.length);
+        });
       }
     }
-    for (const table of PARENTS_FIRST) {
+    await mapInParallel(PARENTS_FIRST, PARALLEL_REQUESTS, async (table) => {
       const stored = await persistently(() => readTable(connection, id, table));
       requireSame(table, recordsOf(table), stored);
       advance(sizes.get(table)!);
-    }
+    });
     const counts = PARENTS_FIRST.map((table) => [table, recordsOf(table).length]);
     await send(pathOf(id, 'activate'), { counts: Object.fromEntries(counts) });
   } catch (error) {
@@ -79,8 +93,11 @@ export async function importSnapshot(
   return id;
 }
 
-/** An import takes long, so it has to survive a short interruption. Everything it does can be repeated. */
-async function persistently<T>(task: () => Promise<T>): Promise<T> {
+/**
+ * An import takes long, so it has to survive a short interruption. Everything it does can be repeated. When the server
+ * itself has failed, there may be a better way than to ask for the same again.
+ */
+async function persistently<T>(task: () => Promise<T>, repeatsFailures = true): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await task();
@@ -88,12 +105,16 @@ async function persistently<T>(task: () => Promise<T>): Promise<T> {
       const mayPass =
         error instanceof RequestError
           ? error.code === 'unavailable'
-          : error instanceof ServerFailureError || (error as Error).constructor === Error;
+          : error instanceof ServerFailureError
+            ? repeatsFailures
+            : (error as Error).constructor === Error;
       if (!mayPass || attempt === ATTEMPTS) throw error;
       await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
     }
   }
 }
+
+type Part = 'records' | 'lists';
 
 /** Lists are stored on their own, after all records that they can refer to. */
 const hasList = (record: WireRecord): boolean =>
