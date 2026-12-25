@@ -111,3 +111,22 @@ The app SHALL undo and redo everything done on a board, including renaming and c
 
 - **WHEN** the user creates a board and undoes everything done on it
 - **THEN** the open board stays, and nothing older is undone from there
+
+### Requirement: Keys on a board
+
+The app SHALL apply the keys of a board only while the focus is on the board, in its header or nowhere, and SHALL leave them to the side panel while the focus is there. Undo, redo and finding a concept on the board work from everywhere.
+
+#### Scenario: Focus in the panel
+
+- **WHEN** a concept is selected on the board and the user presses Delete on a button in the side panel
+- **THEN** the concept stays on the board
+
+#### Scenario: Back to the board
+
+- **WHEN** the user then clicks a concept on the board and presses Delete
+- **THEN** that concept is removed from the board
+
+#### Scenario: Holding Delete
+
+- **WHEN** the user removes concepts from the board and keeps holding the key
+- **THEN** nothing else is removed, and no connection is deleted

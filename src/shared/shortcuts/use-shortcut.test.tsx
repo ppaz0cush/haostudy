@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useRef } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useShortcut } from './use-shortcut';
 
@@ -53,5 +54,57 @@ describe('useShortcut', () => {
     await user.keyboard('b');
     await user.keyboard('gb');
     expect(calls).toEqual(['b alone', 'go to boards']);
+  });
+
+  it('leaves Enter, Space and Tab to a button or link that has the focus and needs them', async () => {
+    const user = userEvent.setup();
+    const { getByText } = render(
+      <>
+        <button type="button" onClick={() => calls.push('button')}>
+          First
+        </button>
+        <a href="#second">Second</a>
+        <Binding keys="enter" name="open" />
+        <Binding keys="space" name="reveal" />
+        <Binding keys="tab" name="add" />
+        <Binding keys="delete" name="remove" />
+      </>,
+    );
+    getByText('First').focus();
+    await user.keyboard('{Enter} {Delete}{Tab}');
+    expect(calls).toEqual(['button', 'button', 'remove']);
+    expect(document.activeElement).toBe(getByText('Second'));
+
+    await user.keyboard('{Enter} ');
+    expect(calls.splice(0).slice(3)).toEqual(['reveal']);
+
+    getByText('Second').blur();
+    await user.keyboard('{Enter} {Tab}');
+    expect(calls).toEqual(['open', 'reveal', 'add']);
+  });
+
+  it('can be limited to a part of the page, and then also works without a focus', async () => {
+    function Page() {
+      const board = useRef<HTMLDivElement>(null);
+      useShortcut('delete', () => calls.push('remove'), { within: board });
+      return (
+        <>
+          <div ref={board}>
+            <button type="button">On the board</button>
+          </div>
+          <button type="button">In the panel</button>
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    const { getByText } = render(<Page />);
+    getByText('In the panel').focus();
+    await user.keyboard('{Delete}');
+    expect(calls).toEqual([]);
+    getByText('On the board').focus();
+    await user.keyboard('{Delete}');
+    getByText('On the board').blur();
+    await user.keyboard('{Delete}');
+    expect(calls).toEqual(['remove', 'remove']);
   });
 });

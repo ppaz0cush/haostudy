@@ -21,3 +21,4 @@ Building blocks without any knowledge of concepts, questions or boards.
 - Components take `tone` (a palette name) instead of colors. `data-tone` maps it to theme colors.
 - View state that should survive a restart uses `createPersistedStore(name)`. Knowledge never does.
 - App-wide shortcuts are fallbacks: a page or panel can use the same key for something more specific.
+- Keys that act on a selection pass `within` to `useShortcut`: they are for the part of the page that shows the selection.

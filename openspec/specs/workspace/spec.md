@@ -26,12 +26,17 @@ The app SHALL give every concept, question, board, topic tab and exploration an 
 
 ### Requirement: Keyboard use
 
-The app SHALL offer shortcuts for frequent actions, list them in one place, and ignore them while the user is typing.
+The app SHALL offer shortcuts for frequent actions, list them in one place, and ignore them while the user is typing. A button or link that has the focus SHALL keep the keys that press it or move on from it.
 
 #### Scenario: Help
 
 - **WHEN** the user presses the question mark key
 - **THEN** all shortcuts are listed by area
+
+#### Scenario: Focused button
+
+- **WHEN** the user moves to a button with the keyboard and presses Enter, Space or Tab
+- **THEN** the button is pressed or the focus moves on, and no shortcut runs
 
 ### Requirement: Undo
 

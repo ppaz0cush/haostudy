@@ -166,6 +166,43 @@ test.describe('boards', () => {
     await expect(page.getByTestId('document-editor')).toContainText('A limit is a policy');
   });
 
+  test('keys in the side panel leave the selected concept alone', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const target = node(page, 'valkey');
+    const place = await positionOnBoard(target);
+    await target.dblclick();
+    const panel = page.getByRole('complementary', { name: 'Concept' });
+    await panel.getByRole('tab', { name: 'Connections' }).click();
+    for (const key of ['Delete', 'Backspace', 'ArrowRight', 'F2', 'f']) {
+      await page.keyboard.press(key);
+    }
+    await expect(target).toBeVisible();
+    expect(await positionOnBoard(target)).toBe(place);
+    await expect(page.getByLabel('Concept name')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Back to board' })).toHaveCount(0);
+
+    // A click on the concept is enough to go on with the board.
+    await target.click();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => positionOnBoard(target)).not.toBe(place);
+    await page.keyboard.press('Delete');
+    await expect(target).toHaveCount(0);
+  });
+
+  test('holding Delete removes concepts from the board, but no connection', async ({ page }) => {
+    const line = page.locator('[data-id="rel_redis--redis-session-store"]');
+    await openBoard(page, 'redis-overview');
+    const middle = await centerOf(line.locator('text'));
+    await page.mouse.click(middle.x, middle.y);
+    await page.keyboard.press('Control+a');
+    await page.keyboard.down('Delete');
+    await expect(page.locator('.react-flow__node')).toHaveCount(0);
+    await page.keyboard.down('Delete');
+    await page.keyboard.up('Delete');
+    await openBoard(page, 'redis-in-practice');
+    await expect(line).toHaveCount(1);
+  });
+
   test('dragging between nodes connects them and offers the kind of connection', async ({
     page,
   }) => {

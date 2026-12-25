@@ -1,9 +1,10 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, type RefObject } from 'react';
 
 interface Binding {
   keys: string[];
   handler: (event: KeyboardEvent) => void;
   inInputs: boolean;
+  within?: RefObject<Element | null>;
 }
 
 /**
@@ -18,6 +19,24 @@ let pendingSince = 0;
 const isEditable = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.isContentEditable || target.matches('input, textarea, select'));
+
+/**
+ * Whoever moves to a control with the keyboard expects these keys to press it or to move on. A link does
+ * nothing with Space, so it still reveals the answer after a question was opened through its title.
+ */
+const CONTROL_KEYS: Record<string, string> = {
+  enter: 'a[href], button, summary',
+  tab: 'a[href], button, summary',
+  space: 'button, summary',
+};
+const belongsToControl = (key: string, target: EventTarget | null): boolean => {
+  const controls = CONTROL_KEYS[key];
+  return controls !== undefined && target instanceof Element && target.matches(controls);
+};
+
+/** Whether the focus is in this part of the page or nowhere. Keys then go to the body. */
+const reaches = (part: Element | null, target: EventTarget | null): boolean =>
+  target === document.body || (target instanceof Node && Boolean(part?.contains(target)));
 
 function keyOf(event: KeyboardEvent): string {
   const key = event.key === ' ' ? 'space' : event.key.toLowerCase();
@@ -56,10 +75,14 @@ function onKeyDown(event: KeyboardEvent): void {
   const editing = isEditable(event.target);
   // Menus, pickers and dialogs handle their own keys.
   const inOverlay = event.target instanceof Element && event.target.closest('[data-overlay]');
+  if (belongsToControl(key, event.target)) return;
   for (const candidate of [sequence, key]) {
     if (!candidate) continue;
     const binding = bindings.findLast(
-      ({ keys, inInputs }) => keys.includes(candidate) && (inInputs || (!editing && !inOverlay)),
+      ({ keys, inInputs, within }) =>
+        keys.includes(candidate) &&
+        (inInputs || (!editing && !inOverlay)) &&
+        (!within || reaches(within.current, event.target)),
     );
     if (binding) {
       event.preventDefault();
@@ -81,16 +104,19 @@ interface ShortcutOptions {
   enabled?: boolean;
   inInputs?: boolean;
   isFallback?: boolean;
+  /** Only while the focus is in this part of the page or nowhere. */
+  within?: RefObject<Element | null>;
 }
 
 /**
- * Runs `handler` when the shortcut is pressed. Ignored while typing unless `inInputs` is set.
+ * Runs `handler` when the shortcut is pressed. Ignored while typing unless `inInputs` is set, and
+ * left to the button or link that has the focus when it needs the key itself.
  * Pass keys from SHORTCUTS so that the help dialog stays complete.
  */
 export function useShortcut(
   keys: string | readonly string[],
   handler: (event: KeyboardEvent) => void,
-  { enabled = true, inInputs = false, isFallback = false }: ShortcutOptions = {},
+  { enabled = true, inInputs = false, isFallback = false, within }: ShortcutOptions = {},
 ): void {
   const onTrigger = useEffectEvent(handler);
   const joined = typeof keys === 'string' ? keys : keys.join('|');
@@ -100,6 +126,7 @@ export function useShortcut(
       keys: joined.split('|'),
       handler: (event) => onTrigger(event),
       inInputs,
+      within,
     };
     if (bindings.length === 0) window.addEventListener('keydown', onKeyDown);
     if (isFallback) bindings.unshift(binding);
@@ -108,5 +135,5 @@ export function useShortcut(
       bindings.splice(bindings.indexOf(binding), 1);
       if (bindings.length === 0) window.removeEventListener('keydown', onKeyDown);
     };
-  }, [joined, enabled, inInputs, isFallback]);
+  }, [joined, enabled, inInputs, isFallback, within]);
 }

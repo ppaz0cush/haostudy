@@ -56,6 +56,7 @@ export function BoardWorkspace(props: BoardWorkspaceProps) {
 
 function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
   const flow = useReactFlow<ConceptNode, RelationshipEdge>();
+  const area = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const tool = usePreferences((state) => state.boardTool);
   const [view, setView] = useState<BoardView>(ALL);
@@ -116,6 +117,7 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
 
   useBoardShortcuts({
     board,
+    area,
     commands,
     nodes,
     selectedEdgeId,
@@ -209,7 +211,7 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div ref={area} className="flex min-h-0 flex-1 flex-col">
       <BoardHeader
         board={board}
         heading={heading}
