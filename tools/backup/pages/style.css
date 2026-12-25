@@ -60,21 +60,12 @@ figure {
   margin: 0;
   color: var(--faint);
 }
-.text,
-main {
-  white-space: pre-wrap;
-}
 main {
   margin: 1.5rem 0;
 }
-main ul,
-main ol,
-.table,
-figure,
-.nested {
-  white-space: normal;
-}
+/* Only where the user has written, because a page also has line breaks between its elements. */
 li > div,
+.unknown > div,
 p,
 blockquote,
 :is(h2, h3, h4, h5, h6),
@@ -82,6 +73,10 @@ td,
 th,
 figcaption {
   white-space: pre-wrap;
+}
+/* An empty line of the user. */
+p:empty {
+  min-height: 1.6em;
 }
 .nested {
   padding-left: 1.5rem;
@@ -117,6 +112,7 @@ code {
   padding: 0.3em 0.9em 0;
 }
 .code pre {
+  tab-size: 2;
   margin: 0;
   padding: 0.6em 0.9em;
   overflow-x: auto;

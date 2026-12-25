@@ -180,7 +180,7 @@ function connectionsOf(
     const type = types.find((candidate) => candidate.id === typeId);
     const phrase = connectionPhrase(relationship, type, isOutgoing);
     return itemsFor([isOutgoing ? targetId : sourceId]).map(({ text, url }) => ({
-      text: `${phrase}: ${text}`,
+      text: [phrase, text].filter(Boolean).join(': '),
       ...(url && { url }),
     }));
   });

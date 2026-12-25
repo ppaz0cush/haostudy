@@ -31,13 +31,13 @@ ${facts
       `<p class="fact"><b>${fact}</b> ${items.map(writeItem).join(', ')}</p>`,
   )
   .join('\n')}
-${text ? `<p class="text">${escapeHtml(text)}</p>` : ''}
+${text ? `<p>${escapeHtml(text)}</p>` : ''}
 <main>${blocksToHtml(blocks, addresses)}</main>
 ${lists
   .filter(({ text: about, items }) => about || items.length > 0)
   .map(
     ({ title: heading, text: about, items }) => `<section><h2>${escapeHtml(heading)}</h2>
-${about ? `<p class="text">${escapeHtml(about)}</p>` : ''}
+${about ? `<p>${escapeHtml(about)}</p>` : ''}
 ${items.length > 0 ? `<ul>${items.map((item) => `<li>${writeItem(item)}</li>`).join('\n')}</ul>` : ''}</section>`,
   )
   .join('\n')}
