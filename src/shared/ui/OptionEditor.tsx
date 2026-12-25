@@ -1,5 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { useWhenLeaving } from '../hooks/use-when-leaving';
 import { IconButton } from './Button';
 import { Input } from './Input';
 
@@ -29,14 +30,16 @@ export function OptionEditor({
   children,
 }: OptionEditorProps) {
   const [draft, setDraft] = useState(name);
+  const saved = useRef(name);
   const isDiscarded = useRef(false);
   const save = () => {
     const next = draft.trim();
-    if (next && next !== name && !isDiscarded.current) onRename(next);
+    if (!next || next === saved.current || isDiscarded.current) return;
+    saved.current = next;
+    onRename(next);
   };
   // A click elsewhere removes the popover before the field is told that it lost the focus.
-  const saveWhenRemoved = useEffectEvent(save);
-  useEffect(() => () => saveWhenRemoved(), []);
+  useWhenLeaving(save);
 
   return (
     <form
@@ -64,7 +67,11 @@ export function OptionEditor({
           value={draft}
           onFocus={(event) => event.currentTarget.select()}
           onChange={(event) => setDraft(event.target.value)}
-          onBlur={save}
+          onBlur={() => {
+            save();
+            // Typing on would create another one.
+            if (!name && saved.current) onDone();
+          }}
         />
       </div>
       {children}

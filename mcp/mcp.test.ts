@@ -1,9 +1,11 @@
 import { EventEmitter } from 'node:events';
 import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
-import { describe, expect, it } from 'vitest';
+import { createLogger, createServer } from 'vite';
+import { describe, expect, it, vi } from 'vitest';
 import type { ServerMessage, TabMessage } from '../src/features/ai-access/tools.ts';
 import { mayCall, mayConnectTab, tokenOf } from './access.ts';
+import { mcpPlugin } from './plugin.ts';
 import { createTabs } from './tabs.ts';
 
 const KEY = 'a'.repeat(48);
@@ -80,6 +82,18 @@ describe('calls to open tabs', () => {
     await expect(waiting).rejects.toThrow('closed');
   });
 
+  it('are never repeated in another tab once one was told to go', async () => {
+    const tabs = quick();
+    const working = openTab(tabs, { focusedAt: 2, answer: null });
+    const other = openTab(tabs, { focusedAt: 1 });
+    const call = tabs.call(KEY, 'navigate', { path: '/boards' });
+    working.say({ type: 'ready', id: 1 });
+    expect(working.received).toContainEqual({ type: 'go', id: 1 });
+    working.close();
+    await expect(call).rejects.toThrow('may have been carried out');
+    expect(other.calls()).toEqual([]);
+  });
+
   it('are not carried out by a tab that wakes up too late', async () => {
     const tabs = quick();
     const asleep = openTab(tabs, { answer: null });
@@ -113,6 +127,23 @@ describe('calls to open tabs', () => {
     const tabs = quick();
     expect(openTab(tabs, { token: 'short' }).socket.closed).toBe(true);
     await expect(tabs.call('short', 'get_screen', {})).rejects.toThrow('not reachable');
+  });
+});
+
+describe('the server', () => {
+  it('starts without AI access when a package is broken or missing', async () => {
+    vi.doMock('ws', () => {
+      throw new Error('Cannot find package');
+    });
+    const warn = vi.fn();
+    const server = await createServer({
+      configFile: false,
+      customLogger: { ...createLogger('silent'), warn },
+      plugins: [mcpPlugin()],
+      server: { port: 0, ws: false },
+    });
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('without AI access'));
+    await server.close();
   });
 });
 

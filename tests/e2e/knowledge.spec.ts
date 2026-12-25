@@ -32,6 +32,53 @@ test.describe('knowledge', () => {
     await expect(panel(page)).toContainText('Snapshot isolation does not prevent it.');
   });
 
+  const WAYS_TO_LEAVE = {
+    'reloading the page': (page: Page) => page.reload(),
+    'going to the next concept': (page: Page) => page.keyboard.press('Alt+ArrowDown'),
+    'going back': (page: Page) => page.goBack(),
+  };
+  for (const [way, leave] of Object.entries(WAYS_TO_LEAVE)) {
+    test(`a title that was typed just before ${way} is kept`, async ({ page }) => {
+      await page.getByLabel('Filter concepts').fill('redis');
+      await grid(page).getByRole('link', { name: 'Redis Cluster', exact: true }).click();
+      const title = panel(page).getByLabel('Title');
+      await expect(title).toHaveValue('Redis Cluster');
+      await title.press('End');
+      await page.keyboard.type(' in practice');
+      await leave(page);
+
+      await page.getByLabel('Filter concepts').fill('in practice');
+      await expect(grid(page)).toHaveAttribute('aria-rowcount', '1');
+      await expect(
+        grid(page).getByRole('link', { name: 'Redis Cluster in practice' }),
+      ).toBeVisible();
+    });
+  }
+
+  for (const { kind, page: a, panel: b, field } of [
+    { kind: 'concept', page: 'cpt_redis-cluster', panel: 'cpt_rate-limiting', field: 'Title' },
+    { kind: 'question', page: 'qst_redis-01', panel: 'qst_redis-05', field: 'Question' },
+  ]) {
+    test(`the title of a ${kind} is not saved in the one that takes its page`, async ({ page }) => {
+      const title = page.getByRole('main').getByLabel(field, { exact: true });
+      await page.goto(`/${kind}s/${b}`);
+      const titleOfB = await title.inputValue();
+      await page.goto(`/${kind}s/${a}?peek=${kind}:${b}`);
+      const titleOfA = await title.inputValue();
+      await title.press('Control+End');
+      await page.keyboard.type(' (mine)');
+      await page.keyboard.press('Control+Shift+E');
+      await expect(page).toHaveURL(new RegExp(`/${kind}s/${b}$`));
+      await expect(title).toHaveValue(titleOfB);
+      await title.blur();
+
+      await reload(page);
+      await expect(title).toHaveValue(titleOfB);
+      await page.goto(`/${kind}s/${a}`);
+      await expect(title).toHaveValue(`${titleOfA} (mine)`);
+    });
+  }
+
   test('typing an existing name opens that concept instead of a duplicate', async ({ page }) => {
     await grid(page).focus();
     await page.keyboard.press('c');

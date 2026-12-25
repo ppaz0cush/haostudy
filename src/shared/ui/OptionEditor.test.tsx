@@ -1,0 +1,45 @@
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { OptionEditor } from './OptionEditor';
+
+/** Asks for the name of something new, for which every call of `onRename` creates another one. */
+async function typeNewName(keys: string) {
+  const onCreate = vi.fn();
+  const onDone = vi.fn();
+  const view = render(<OptionEditor label="Name" name="" onRename={onCreate} onDone={onDone} />);
+  await userEvent.type(screen.getByLabelText('Name'), keys);
+  return { onCreate, onDone, ...view };
+}
+
+const leavePage = () =>
+  act(() => {
+    for (const type of ['beforeunload', 'pagehide', 'visibilitychange'])
+      window.dispatchEvent(new Event(type));
+  });
+
+describe('OptionEditor', () => {
+  it('creates something new once when the page is left', async () => {
+    const { onCreate, unmount } = await typeNewName('To repeat');
+    leavePage();
+    expect(onCreate.mock.calls).toEqual([['To repeat']]);
+    unmount();
+    expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes when something new was created, because typing on would create another one', async () => {
+    const { onCreate, onDone, unmount } = await typeNewName('To rep');
+    act(() => screen.getByLabelText('Name').blur());
+    expect(onDone).toHaveBeenCalled();
+    unmount();
+    expect(onCreate.mock.calls).toEqual([['To rep']]);
+  });
+
+  it('forgets the name on Escape', async () => {
+    const { onCreate, onDone, unmount } = await typeNewName('To repeat{Escape}');
+    expect(onDone).toHaveBeenCalled();
+    leavePage();
+    unmount();
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+});

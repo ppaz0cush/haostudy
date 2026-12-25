@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useWhenLeaving } from '../hooks/use-when-leaving';
 import { cn } from '../lib/cn';
 
 interface InlineEditProps {
@@ -14,7 +15,10 @@ interface InlineEditProps {
   className?: string;
 }
 
-/** Text that is edited where it is shown. Enter or leaving commits, Escape restores. */
+/**
+ * Text that is edited where it is shown. Enter or leaving in any way commits, also when the field
+ * disappears or the page is closed. Escape restores.
+ */
 export function InlineEdit({
   label,
   value,
@@ -28,7 +32,8 @@ export function InlineEdit({
 }: InlineEditProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  const cancelled = useRef(false);
+  /** What is typed, but not committed yet. Enter ends the field twice: it loses the focus and disappears. */
+  const uncommitted = useRef<string | null>(null);
 
   useEffect(() => {
     if (!autoFocus) return;
@@ -36,15 +41,12 @@ export function InlineEdit({
     field.current?.select();
   }, [autoFocus]);
 
-  const finish = () => {
-    const next = draft?.replace(/\s*\n\s*/g, ' ').trim();
-    if (!cancelled.current && next !== undefined && next !== value && (next || !required)) {
-      onCommit(next);
-    }
-    cancelled.current = false;
-    setDraft(null);
-    onDone?.();
+  const commit = () => {
+    const next = uncommitted.current?.replace(/\s*\n\s*/g, ' ').trim();
+    uncommitted.current = null;
+    if (next !== undefined && next !== value && (next || !required)) onCommit(next);
   };
+  useWhenLeaving(commit);
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return;
@@ -54,7 +56,7 @@ export function InlineEdit({
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      cancelled.current = true;
+      uncommitted.current = null;
       event.currentTarget.blur();
     }
   };
@@ -67,8 +69,15 @@ export function InlineEdit({
       spellCheck={false}
       placeholder={placeholder}
       value={draft ?? value}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={finish}
+      onChange={(event) => {
+        uncommitted.current = event.target.value;
+        setDraft(event.target.value);
+      }}
+      onBlur={() => {
+        commit();
+        setDraft(null);
+        onDone?.();
+      }}
       onKeyDown={onKeyDown}
       className={cn(
         '-mx-1 block field-sizing-content w-[calc(100%+0.5rem)] resize-none rounded-sm bg-transparent px-1 outline-none hover:bg-hover focus:bg-bg focus:ring-1 focus:ring-accent',

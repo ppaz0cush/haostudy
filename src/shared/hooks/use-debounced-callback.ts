@@ -1,6 +1,5 @@
-import { useEffect, useEffectEvent, useRef } from 'react';
-
-const LEAVING = ['pagehide', 'beforeunload', 'visibilitychange'] as const;
+import { useRef } from 'react';
+import { useWhenLeaving } from './use-when-leaving';
 
 /**
  * Calls `callback` once the calls pause for `delay` ms. `flush` runs a waiting call at once.
@@ -11,7 +10,6 @@ export function useDebouncedCallback<A extends unknown[]>(
   callback: (...args: A) => void,
   delay: number,
 ): { call: (...args: A) => void; flush: () => void; cancel: () => boolean } {
-  const latest = useEffectEvent(callback);
   const state = useRef<{ timer?: ReturnType<typeof setTimeout>; args?: A }>({});
 
   const flush = () => {
@@ -21,21 +19,7 @@ export function useDebouncedCallback<A extends unknown[]>(
     if (args) callback(...args);
   };
 
-  useEffect(() => {
-    const pending = state;
-    const run = () => {
-      const { timer, args } = pending.current;
-      clearTimeout(timer);
-      pending.current = {};
-      if (args) latest(...args);
-    };
-    // Capturing makes this run before the data layer secures its unsaved changes.
-    for (const type of LEAVING) window.addEventListener(type, run, { capture: true });
-    return () => {
-      for (const type of LEAVING) window.removeEventListener(type, run, { capture: true });
-      run();
-    };
-  }, []);
+  useWhenLeaving(flush);
 
   return {
     call: (...args) => {

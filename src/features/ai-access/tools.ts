@@ -35,17 +35,27 @@ const object = <P extends Record<string, unknown>>(
   required: (keyof P & string)[] = [],
 ) => ({ type: 'object' as const, properties, required, additionalProperties: false });
 
+interface ToolDefinition {
+  title: string;
+  description: string;
+  /** Assistants are told, and may ask the user before they call such a tool. */
+  changesData: boolean;
+  inputSchema: object;
+}
+
 export const TOOLS = {
   get_overview: {
     title: 'Overview',
     description:
       'Start here. How the data is organized, how much there is, all topics and kinds of connection with their ids, and how well the user knows each topic.',
+    changesData: false,
     inputSchema: object({}),
   },
   search: {
     title: 'Search',
     description:
       'Finds concepts, questions, topics and boards by their titles, descriptions and the full text of their documents, answers and drawings. All words must occur. Returns ids for get_record, best matches first.',
+    changesData: false,
     inputSchema: object(
       {
         query: { type: 'string', minLength: 1 },
@@ -59,6 +69,7 @@ export const TOOLS = {
     title: 'List records',
     description:
       'Lists every record of one collection as it is stored, page by page. Documents and drawings come with their plain text instead of their full content, attachments without the file. Use get_record for everything about one item.',
+    changesData: false,
     inputSchema: object(
       {
         collection: { type: 'string', enum: COLLECTIONS },
@@ -73,6 +84,7 @@ export const TOOLS = {
     title: 'Read one item',
     description:
       'Everything about one item, whatever it is. A concept comes with its document as Markdown, connections, boards and questions; a question with its answer, concepts and reviews; a board with its concepts, positions and connections. Works with any id: cpt_, qst_, brd_, top_, doc_, drw_, att_ and so on.',
+    changesData: false,
     inputSchema: object(
       {
         id: id('For example "cpt_redis".'),
@@ -88,6 +100,7 @@ export const TOOLS = {
     title: 'Knowledge graph',
     description:
       'The concepts around a concept or a question, step by step, and all connections between them.',
+    changesData: false,
     inputSchema: object(
       {
         id: id('A concept (cpt_…) or a question (qst_…).'),
@@ -102,24 +115,28 @@ export const TOOLS = {
     title: 'Read a file',
     description:
       'An image or another file from a document. Documents refer to them as attachment:<id>.',
+    changesData: false,
     inputSchema: object({ id: id('For example "att_redis-cluster".') }, ['id']),
   },
   get_settings: {
     title: 'Settings',
     description:
       'The configuration of the app: preferences, current table filters and layouts, saved views, practice options, keyboard shortcuts, version and whether everything is saved.',
+    changesData: false,
     inputSchema: object({}),
   },
   get_screen: {
     title: 'What the user sees',
     description:
       'The page that is open right now: address, side panel, selection, and the visible content as text. Buttons are written as [Name], input fields as Name: value.',
+    changesData: false,
     inputSchema: object({}),
   },
   navigate: {
     title: 'Open something in the app',
     description:
-      'Shows an item or a page to the user and returns the new screen. Changes only what is displayed, never the data. Give either an id or a path.',
+      'Shows an item or a page to the user and returns the new screen. Changes only what is displayed, never the data. Refused while the user is writing or drawing in the app. Give either an id or a path.',
+    changesData: false,
     inputSchema: object({
       id: id('A concept, question, board or topic.'),
       view: {
@@ -136,7 +153,7 @@ export const TOOLS = {
       },
     }),
   },
-} as const;
+} as const satisfies Record<string, ToolDefinition>;
 
 export type ToolName = keyof typeof TOOLS;
 
