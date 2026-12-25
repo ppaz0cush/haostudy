@@ -1,17 +1,13 @@
-import { ExternalLink, Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import type { Topic } from '@/domain';
-import { routes } from '@/navigation';
+import { openInNewTab, routes } from '@/navigation';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { topicActions } from './topic-actions';
 import { openTopicEditor } from './TopicEditor';
 
 /** Context menu of a topic. The editor opens at the same place as the menu. */
 export const topicMenu = (topic: Topic, anchor: PopupAnchor): MenuEntry[] => [
-  {
-    label: 'Open in new tab',
-    icon: ExternalLink,
-    onSelect: () => window.open(routes.topic(topic.id), '_blank'),
-  },
+  openInNewTab(routes.topic(topic.id)),
   {
     label: 'Edit topic…',
     icon: Pencil,

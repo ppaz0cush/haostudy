@@ -25,38 +25,40 @@ import { DeveloperSettings } from './DeveloperSettings';
 import { ShortcutList } from './ShortcutList';
 import { TopicSettings } from './TopicSettings';
 
-const SECTIONS: readonly {
-  id: SettingsSection;
+interface Section {
   label: string;
   icon: LucideIcon;
   Content: ComponentType;
-}[] = [
-  { id: 'appearance', label: 'Appearance', icon: Palette, Content: AppearanceSettings },
-  { id: 'topics', label: 'Topics', icon: Tags, Content: TopicSettings },
-  { id: 'relationships', label: 'Connections', icon: Spline, Content: ConnectionSettings },
-  { id: 'data', label: 'Data and backup', icon: Database, Content: DataSettings },
-  { id: 'account', label: 'Account', icon: UserRound, Content: AccountSettings },
-  { id: 'ai', label: 'AI access', icon: Bot, Content: AiAccessSettings },
-  { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, Content: ShortcutList },
-  { id: 'developer', label: 'Developer', icon: Wrench, Content: DeveloperSettings },
-];
+}
+
+const SECTIONS: Record<SettingsSection, Section> = {
+  appearance: { label: 'Appearance', icon: Palette, Content: AppearanceSettings },
+  topics: { label: 'Topics', icon: Tags, Content: TopicSettings },
+  relationships: { label: 'Connections', icon: Spline, Content: ConnectionSettings },
+  data: { label: 'Data and backup', icon: Database, Content: DataSettings },
+  account: { label: 'Account', icon: UserRound, Content: AccountSettings },
+  ai: { label: 'AI access', icon: Bot, Content: AiAccessSettings },
+  shortcuts: { label: 'Shortcuts', icon: Keyboard, Content: ShortcutList },
+  developer: { label: 'Developer', icon: Wrench, Content: DeveloperSettings },
+};
+const LIST = Object.entries(SECTIONS) as [SettingsSection, Section][];
 
 export function SettingsPage() {
   const { section } = useParams();
-  const current = SECTIONS.find(({ id }) => id === section) ?? SECTIONS[0]!;
+  const [currentId, current] = LIST.find(([id]) => id === section) ?? LIST[0]!;
   useDocumentTitle(`Settings: ${current.label}`);
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-240 items-start gap-10 px-6 pt-10 pb-20">
         <nav aria-label="Settings" className="sticky top-10 flex w-44 shrink-0 flex-col gap-px">
           <h1 className="mb-2 px-2 text-lg font-semibold">Settings</h1>
-          {SECTIONS.map(({ id, label, icon: Icon }) => (
+          {LIST.map(([id, { label, icon: Icon }]) => (
             <NavLink
               key={id}
               to={routes.settings(id)}
               className={cn(
                 'flex h-7 items-center gap-2 rounded-md px-2 text-fg-muted hover:bg-hover hover:text-fg',
-                id === current.id && 'bg-active font-medium text-fg',
+                id === currentId && 'bg-active font-medium text-fg',
               )}
             >
               <Icon size={14} aria-hidden />

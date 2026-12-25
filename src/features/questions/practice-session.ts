@@ -1,6 +1,6 @@
 import { useEntities } from '@/data';
 import { nowIso, type Id, type IsoDateTime, type QuestionReview } from '@/domain';
-import { createPersistedStore } from '@/shared/lib/persisted-store';
+import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 
 /** The review is remembered, so that rating a question again corrects exactly this attempt. */
 type PracticeResult = { reviewId: Id } | 'skipped';
@@ -22,7 +22,23 @@ export interface PracticeSession {
  */
 export const usePracticeSession = createPersistedStore<{ session: PracticeSession | null }>(
   'practice-session',
-  { session: null },
+  {
+    // What was rated is saved as reviews, so nothing but the place in the list depends on this.
+    session: z
+      .object({
+        title: z.string(),
+        questionIds: z.array(z.string()),
+        index: z.number(),
+        results: z.record(
+          z.string(),
+          z.union([z.literal('skipped'), z.object({ reviewId: z.string() })]),
+        ),
+        startedAt: z.string(),
+        attempt: z.string().optional(),
+      })
+      .nullable()
+      .catch(null),
+  },
   { syncTabs: true },
 );
 

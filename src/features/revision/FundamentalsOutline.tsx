@@ -1,9 +1,10 @@
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { useEffect, useState, type RefObject } from 'react';
 import type { Concept, Id } from '@/domain';
-import { choiceOf, STATUS_CHOICES } from '@/features/knowledge';
+import { STATUS_CHOICES } from '@/features/knowledge';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/Button';
+import { choiceOf } from '@/shared/ui/choices';
 import { openMenu } from '@/shared/ui/overlays';
 import { Dot } from '@/shared/ui/Tag';
 import { scrollToSection } from './scroll-to-section';

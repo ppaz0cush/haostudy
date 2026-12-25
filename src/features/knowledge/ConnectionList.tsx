@@ -1,7 +1,7 @@
 import { Compass, Ellipsis, Plus } from 'lucide-react';
 import { Link } from 'react-router';
 import { selectAdjacency, useEntities } from '@/data';
-import { connectionPhrase, type ColorName, type Concept, type Connection, type Id } from '@/domain';
+import { connectionPhrase, type ColorName, type Concept, type Connection } from '@/domain';
 import { PeekLink, routes } from '@/navigation';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/feedback';
@@ -12,7 +12,7 @@ import { openConnectionPicker } from './ConnectionPicker';
 const NONE: readonly Connection[] = [];
 
 /** Everything a concept is connected to, on all boards, grouped by kind of connection. */
-export function ConnectionList({ conceptId }: { conceptId: Id }) {
+export function ConnectionList({ concept: { id: conceptId } }: { concept: Concept }) {
   const connections = useEntities(selectAdjacency).get(conceptId) ?? NONE;
   const concepts = useEntities((state) => state.concepts);
   const types = useEntities((state) => state.relationshipTypes);

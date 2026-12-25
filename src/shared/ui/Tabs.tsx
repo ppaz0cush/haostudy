@@ -1,5 +1,4 @@
 import { Tabs as Base } from '@base-ui/react/tabs';
-import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
 
 export interface TabItem<T extends string> {
@@ -13,8 +12,6 @@ interface TabsProps<T extends string> {
   value: T;
   onValueChange: (value: T) => void;
   items: readonly TabItem<T>[];
-  /** Placed at the end of the tab row. */
-  actions?: ReactNode;
   className?: string;
 }
 
@@ -24,7 +21,6 @@ export function Tabs<T extends string>({
   value,
   onValueChange,
   items,
-  actions,
   className,
 }: TabsProps<T>) {
   return (
@@ -47,7 +43,6 @@ export function Tabs<T extends string>({
           </Base.Tab>
         ))}
       </Base.List>
-      {actions && <div className="ml-auto flex items-center gap-1">{actions}</div>}
     </Base.Root>
   );
 }

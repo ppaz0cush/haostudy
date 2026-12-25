@@ -1,30 +1,28 @@
 import { FileQuestion } from 'lucide-react';
-import {
-  selectAdjacency,
-  selectNodesByConcept,
-  selectQuestionsByConcept,
-  useConcept,
-  useEntities,
-} from '@/data';
+import { useShallow } from 'zustand/react/shallow';
+import { useConcept, useEntities } from '@/data';
 import type { Id } from '@/domain';
 import { TrashLink } from '@/features/history';
 import { EmptyState } from '@/shared/ui/feedback';
 import { Tabs } from '@/shared/ui/Tabs';
+import { CONCEPT_SECTIONS } from './concept-sections';
 import { showConceptTab, useConceptTab } from './concept-tab';
-import { ConceptBoards } from './ConceptBoards';
 import { ConceptDocument } from './ConceptDocument';
 import { ConceptHeading } from './ConceptHeading';
 import { ConceptProperties } from './ConceptProperties';
-import { ConnectionList } from './ConnectionList';
-import { RelatedQuestions } from './RelatedQuestions';
 
 /** A concept in the side panel. */
 export function ConceptPanel({ conceptId }: { conceptId: Id }) {
   const concept = useConcept(conceptId);
   const { tab } = useConceptTab();
-  const connections = useEntities(selectAdjacency).get(conceptId)?.length ?? 0;
-  const questions = useEntities(selectQuestionsByConcept).get(conceptId)?.length ?? 0;
-  const boards = useEntities(selectNodesByConcept).get(conceptId)?.length ?? 0;
+  const section = CONCEPT_SECTIONS.find((candidate) => candidate.tab === tab);
+  const counts = useEntities(
+    useShallow((state) =>
+      CONCEPT_SECTIONS.map(
+        ({ itemsByConcept }) => itemsByConcept(state).get(conceptId)?.length ?? 0,
+      ),
+    ),
+  );
 
   if (!concept) return <MissingConcept />;
   return (
@@ -39,16 +37,19 @@ export function ConceptPanel({ conceptId }: { conceptId: Id }) {
         onValueChange={showConceptTab}
         items={[
           { value: 'document', label: 'Document' },
-          { value: 'connections', label: 'Connections', count: connections },
-          { value: 'questions', label: 'Questions', count: questions },
-          { value: 'boards', label: 'Boards', count: boards },
+          ...CONCEPT_SECTIONS.map(({ tab: value, title }, index) => ({
+            value,
+            label: title,
+            count: counts[index]!,
+          })),
         ]}
         className="sticky -top-1 z-10 mb-3 bg-bg pt-1"
       />
-      {tab === 'document' && <ConceptDocument key={concept.id} concept={concept} />}
-      {tab === 'connections' && <ConnectionList conceptId={concept.id} />}
-      {tab === 'questions' && <RelatedQuestions concept={concept} />}
-      {tab === 'boards' && <ConceptBoards conceptId={concept.id} />}
+      {section ? (
+        <section.Content concept={concept} />
+      ) : (
+        <ConceptDocument key={concept.id} concept={concept} />
+      )}
     </div>
   );
 }

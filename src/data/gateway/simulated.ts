@@ -1,4 +1,4 @@
-import { createPersistedStore } from '@/shared/lib/persisted-store';
+import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 import type { DataGateway } from './types';
 
 export interface SimulationSettings {
@@ -10,9 +10,9 @@ export interface SimulationSettings {
 
 /** Development switches, changed in Settings. They survive a reload on purpose. */
 export const useSimulation = createPersistedStore<SimulationSettings>('simulation', {
-  latency: 0,
-  failWrites: false,
-  failReads: false,
+  latency: z.number().catch(0),
+  failWrites: z.boolean().catch(false),
+  failReads: z.boolean().catch(false),
 });
 
 /** Makes a gateway behave like a slow or unreliable server, to exercise loading and recovery. */

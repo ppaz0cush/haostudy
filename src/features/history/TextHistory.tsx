@@ -2,10 +2,10 @@ import type { MouseEvent } from 'react';
 import { readVersion, textIdOf, useDocument, type TextOwner } from '@/data';
 import { referencedDrawingIds, type Id } from '@/domain';
 import { DocumentReader, StoredReader } from '@/features/documents';
-import { Loading } from '@/shared/ui/feedback';
-import { useLoaded } from './use-loaded';
+import { useLoaded } from '@/shared/hooks/use-loaded';
+import { Loading, LoadProblem } from '@/shared/ui/feedback';
 import { restoreTextVersion } from './version-actions';
-import { LoadProblem, VersionBrowser } from './VersionBrowser';
+import { VersionBrowser } from './VersionBrowser';
 
 /** The earlier texts of a concept or question. */
 export function TextHistory({

@@ -14,6 +14,7 @@ import { filterQuestions, type Id } from '@/domain';
 import { openNewQuestion } from '@/features/knowledge';
 import { TableWorkspace, useTableView } from '@/features/table-views';
 import { routes, usePeek } from '@/navigation';
+import { SHORTCUTS } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import { startPractice } from './practice-session';
 import { questionActions, questionMenu } from './question-actions';
@@ -87,13 +88,15 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
         })
       }
       rowKeys={{
-        F2: (_, __, key) => setRenamingKey(key),
-        s: ({ id, status }, cell) => questionActions.chooseStatus(cell('status'), [id], status),
-        p: ({ id, priority }, cell) =>
+        [SHORTCUTS.tableRename.keys]: (_, __, key) => setRenamingKey(key),
+        [SHORTCUTS.tableStatus.keys]: ({ id, status }, cell) =>
+          questionActions.chooseStatus(cell('status'), [id], status),
+        [SHORTCUTS.tablePriority.keys]: ({ id, priority }, cell) =>
           questionActions.choosePriority(cell('priority'), [id], priority),
-        r: ({ id, confidence }, cell) =>
+        [SHORTCUTS.tableConfidence.keys]: ({ id, confidence }, cell) =>
           questionActions.chooseConfidence(cell('confidence'), [id], confidence),
-        t: ({ id }, cell) => questionActions.chooseTopics(cell('topics'), [id]),
+        [SHORTCUTS.tableTopics.keys]: ({ id }, cell) =>
+          questionActions.chooseTopics(cell('topics'), [id]),
       }}
       renderBulkActions={(ids) => (
         <>

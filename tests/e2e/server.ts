@@ -32,6 +32,8 @@ export interface TestServer {
   setPassword: (password: string) => Promise<void>;
   /** Uses the API as a program with a key does. */
   request: <T>(method: string, path: string, body?: object) => Promise<T>;
+  /** Saves as the app in another browser does. Programs are not allowed to. */
+  saveFromBrowser: (path: string, body: object) => Promise<void>;
   /** The same server, with the endpoint for AI clients that Vite adds. */
   startWithMcp: () => Promise<{ url: string; stop: () => Promise<void> }>;
   stop: () => Promise<void>;
@@ -95,6 +97,21 @@ export async function startTestServer(dataset: Dataset): Promise<TestServer> {
       db.prepare('DELETE FROM workspaces WHERE id <> ?1').bind(template),
     ]);
   let resets = 0;
+  const ask = async (
+    method: string,
+    resource: string,
+    body: object | undefined,
+    headers: object,
+  ) => {
+    const response = await fetch(`${origin}/api/v1${resource}`, {
+      method,
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : null,
+    });
+    if (!response.ok) throw new Error(`${method} ${resource}: ${await response.text()}`);
+    return response.json();
+  };
+
   return {
     url: origin,
     db,
@@ -133,13 +150,12 @@ export async function startTestServer(dataset: Dataset): Promise<TestServer> {
     },
     async request<T>(method: string, resource: string, body?: object) {
       const { token } = await createSession(db, 'key', 'Another program');
-      const response = await fetch(`${origin}/api/v1${resource}`, {
-        method,
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: body ? JSON.stringify(body) : null,
-      });
-      if (!response.ok) throw new Error(`${method} ${resource}: ${await response.text()}`);
-      return (await response.json()) as T;
+      return (await ask(method, resource, body, { Authorization: `Bearer ${token}` })) as T;
+    },
+    async saveFromBrowser(resource, body) {
+      const { token } = await createSession(db, 'browser', 'Another computer');
+      const headers = { Cookie: `${cookieNameAt(origin)}=${token}`, Origin: origin };
+      await ask('POST', resource, body, headers);
     },
     startWithMcp: () => startMcp(origin),
     stop: () => harness.close(),

@@ -1,8 +1,6 @@
 import { useEntities } from '@/data';
 import { confidenceLabel, EMPTY_QUESTION_FILTER, type Question, type QuestionView } from '@/domain';
 import {
-  choiceOf,
-  choiceRank,
   dateColumns,
   PRIORITY_CHOICES,
   PriorityBadge,
@@ -10,8 +8,9 @@ import {
   StatusBadge,
 } from '@/features/knowledge';
 import { createTableViewStore } from '@/features/table-views';
-import { TopicTags } from '@/features/topics';
+import { TopicTags, useTopicGrouping } from '@/features/topics';
 import { PeekLink } from '@/navigation';
+import { choiceGroup, compareChoices } from '@/shared/ui/choices';
 import type { DataTableColumn, TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
@@ -119,8 +118,7 @@ export function useQuestionColumns({
       id: 'status',
       header: 'Status',
       width: 84,
-      compare: (a, b) =>
-        choiceRank(STATUS_CHOICES, a.status) - choiceRank(STATUS_CHOICES, b.status),
+      compare: (a, b) => compareChoices(STATUS_CHOICES, a.status, b.status),
       render: (question) => <StatusBadge status={question.status} />,
       edit: (question, anchor) =>
         questionActions.chooseStatus(anchor, [question.id], question.status),
@@ -129,8 +127,7 @@ export function useQuestionColumns({
       id: 'priority',
       header: 'Priority',
       width: 98,
-      compare: (a, b) =>
-        choiceRank(PRIORITY_CHOICES, a.priority) - choiceRank(PRIORITY_CHOICES, b.priority),
+      compare: (a, b) => compareChoices(PRIORITY_CHOICES, a.priority, b.priority),
       render: (question) => <PriorityBadge priority={question.priority} />,
       edit: (question, anchor) =>
         questionActions.choosePriority(anchor, [question.id], question.priority),
@@ -180,46 +177,23 @@ export function useQuestionColumns({
 }
 
 export function useQuestionGroupings(): TableGrouping<Question>[] {
-  const topics = useEntities((state) => state.topics);
+  const byTopic = useTopicGrouping<Question>();
   return [
-    {
-      id: 'topic',
-      label: 'Topic',
-      getGroups: (question) => {
-        const known = question.topicIds.flatMap((id) => topics.get(id) ?? []);
-        return known.length > 0
-          ? known.map(({ id, name, color, order }) => ({
-              key: id,
-              label: name,
-              tone: color,
-              order,
-            }))
-          : [{ key: 'none', label: 'No topic', order: Number.MAX_SAFE_INTEGER }];
-      },
-    },
+    byTopic,
     {
       id: 'status',
       label: 'Status',
-      getGroups: ({ status }) => {
-        const { label, tone } = choiceOf(STATUS_CHOICES, status);
-        return [{ key: status, label, tone, order: choiceRank(STATUS_CHOICES, status) }];
-      },
+      getGroups: ({ status }) => [choiceGroup(STATUS_CHOICES, status)],
     },
     {
       id: 'confidence',
       label: 'Confidence',
-      getGroups: ({ confidence }) => {
-        const { label, tone } = choiceOf(RATING_CHOICES, confidence ?? 0);
-        return [{ key: String(confidence ?? 0), label, tone, order: confidence ?? 0 }];
-      },
+      getGroups: ({ confidence }) => [choiceGroup(RATING_CHOICES, confidence ?? 0)],
     },
     {
       id: 'priority',
       label: 'Priority',
-      getGroups: ({ priority }) => {
-        const { label, tone } = choiceOf(PRIORITY_CHOICES, priority);
-        return [{ key: priority, label, tone, order: choiceRank(PRIORITY_CHOICES, priority) }];
-      },
+      getGroups: ({ priority }) => [choiceGroup(PRIORITY_CHOICES, priority)],
     },
   ];
 }

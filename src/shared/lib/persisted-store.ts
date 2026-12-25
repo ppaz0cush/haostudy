@@ -1,5 +1,12 @@
+import { z } from 'zod';
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+
+// As in src/contract/schemas.ts. This file can be the first one that checks something.
+z.config({ jitless: true });
+
+/** For the checks of what is remembered. */
+export { z };
 
 /**
  * View state is not worth an error: when the storage is full, it applies until the page is closed.
@@ -17,30 +24,51 @@ const forgivingStorage = {
   },
 };
 
+/** What is accepted for each key, and with `.catch(…)` what applies when nothing else does. */
+export type Remembered<T extends object> = {
+  [K in keyof T]-?: z.ZodCatch<z.ZodType<T[K]>>;
+};
+
+/** For a key that is an object itself: its parts fall back one by one as well. */
+export const inParts = <T extends object>(
+  checks: { [K in keyof T]-?: z.ZodType<T[K]> },
+  initial: T,
+): z.ZodCatch<z.ZodType<T>> => {
+  const parts = Object.entries<z.ZodType>(checks).map(([key, check]) => [
+    key,
+    check.catch(initial[key as keyof T]),
+  ]);
+  return (z.object(Object.fromEntries(parts)) as unknown as z.ZodType<T>).catch(initial);
+};
+
 /**
  * A store for view state and preferences, kept in localStorage. Knowledge never goes here.
- * New keys may be added freely: missing ones fall back to `initial`. Raise `version` and pass
- * `migrate` only when an existing key changes its meaning.
+ *
+ * It outlives the code: a later version finds what an earlier one has written, and the other way round after going
+ * back. So everything is checked when it is read, and a key that is missing, damaged or unknown to this version gets
+ * its fallback without touching the others. A key that changes its meaning gets a new name.
  */
 export function createPersistedStore<T extends object>(
   name: string,
-  initial: T,
+  remembered: Remembered<T>,
   options: {
+    /** For what has the shape of stored records and is upgraded together with them. */
     version?: number;
-    migrate?: (old: unknown, version: number) => T;
+    migrate?: (old: unknown, version: number) => unknown;
     /** Changes made in one tab apply in all others at once. By default they do after a reload. */
     syncTabs?: boolean;
   } = {},
 ): UseBoundStore<StoreApi<T>> {
   const key = `haostudy:${name}`;
+  const checked = z.object(remembered) as unknown as z.ZodType<T>;
   const store = create<T>()(
-    persist(() => initial, {
+    persist(() => checked.parse({}), {
       name: key,
       version: options.version ?? 1,
       storage: createJSONStorage(() => forgivingStorage),
       ...(options.migrate ? { migrate: options.migrate } : {}),
       merge: (stored, current) =>
-        stored && typeof stored === 'object' ? { ...current, ...stored } : current,
+        stored && typeof stored === 'object' ? checked.parse(stored) : current,
     }),
   );
   if (options.syncTabs && typeof window !== 'undefined') {
