@@ -90,13 +90,15 @@ export default defineConfig({
     },
   },
   test: {
+    // Also outside of CI: a forgotten `only` would silently switch off all other tests.
+    allowOnly: false,
     projects: [
       {
         extends: true,
         test: {
           name: 'unit',
           environment: 'node',
-          include: ['src/**/*.test.ts', 'mcp/*.test.ts', 'tests/docs/*.test.ts'],
+          include: ['src/**/*.test.ts', 'mcp/*.test.ts', 'tests/{build,docs}/*.test.ts'],
           setupFiles: ['./src/shared/testing/setup-unit.ts'],
         },
       },

@@ -94,7 +94,8 @@ export function DataTableHeader<T>({
         icon: RotateCcw,
         disabled: layout.columnWidths[column.id] === undefined,
         onSelect: () => {
-          const { [column.id]: _, ...columnWidths } = layout.columnWidths;
+          const columnWidths = { ...layout.columnWidths };
+          delete columnWidths[column.id];
           onLayoutChange({ columnWidths });
         },
       },

@@ -8,7 +8,7 @@
     "node": ">=22.22"
   },
   "scripts": {
-    "start": "vite build && vite preview",
+    "start": "vite build --outDir dist-app && vite preview --outDir dist-app",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
@@ -51,7 +51,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@babel/core": "8.1.9",
+    "@babel/core": "7.29.21",
     "@modelcontextprotocol/client": "2.6.0",
     "@modelcontextprotocol/node": "2.1.3",
     "@modelcontextprotocol/server": "2.6.0",

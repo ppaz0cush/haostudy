@@ -162,6 +162,11 @@ function BackupSettings() {
   );
 }
 
+async function createDemoWorkspace(): Promise<WorkspaceSnapshot> {
+  const { generateMockWorkspace } = await import('@/mock-data/generate');
+  return generateMockWorkspace();
+}
+
 function ReplaceSettings() {
   const { at } = useReplacedAt();
 
@@ -204,10 +209,7 @@ function ReplaceSettings() {
             void replace(
               'Replace everything with the demo content?',
               'Load demo content',
-              async () => {
-                const { generateMockWorkspace } = await import('@/mock-data/generate');
-                return generateMockWorkspace();
-              },
+              createDemoWorkspace,
             )
           }
         >

@@ -4,7 +4,14 @@
   "categories": { "correctness": "error", "suspicious": "error" },
   "options": { "typeAware": true },
   "env": { "browser": true, "es2024": true },
-  "ignorePatterns": ["dist", "coverage", "playwright-report", "test-results"],
+  "ignorePatterns": [
+    "dist",
+    "dist-app",
+    "dist-test",
+    "coverage",
+    "playwright-report",
+    "test-results"
+  ],
   "rules": {
     "react/react-in-jsx-scope": "off",
     "react/rules-of-hooks": "error",

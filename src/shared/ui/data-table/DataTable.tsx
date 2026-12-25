@@ -60,6 +60,8 @@ export function DataTable<T extends { id: string }>({
   scrollKey,
   empty,
 }: DataTableProps<T>) {
+  // The virtualizer stays the same object while its rows change, so memoized rows would be outdated.
+  'use no memo';
   const rowHeight = UI.table.rowHeight[usePreferences((state) => state.density)];
   const idPrefix = useId();
   const scroller = useRef<HTMLDivElement>(null);
