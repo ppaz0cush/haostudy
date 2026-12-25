@@ -154,7 +154,8 @@ only fail with real data are the reason why the backup comes first. How to corre
 
 Nothing, as long as you stay below these. Only the storage for files can cost anything at all, because Cloudflare charges for what is
 above its limit. The app therefore refuses new files at 9 GB, also when many arrive at once. The rest is for the backups, which
-it does not count: look at them when files come close to that. At a daily limit the app stops until 00:00 UTC. A full database saves nothing new until something is deleted.
+it does not count: look at them when files come close to that. At a daily limit the app stops until 00:00 UTC. Restoring a backup that needs more than a day goes on when you
+restore the same file again the next day; your present data stays in use until it is complete. A full database saves nothing new until something is deleted.
 
 | Free at Cloudflare                   | HaoStudy                                                    |
 | ------------------------------------ | ----------------------------------------------------------- |

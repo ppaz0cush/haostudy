@@ -174,6 +174,13 @@ The app SHALL ask before replacing the workspace with a backup, the data of an e
 - **WHEN** replacing the workspace fails
 - **THEN** the user is told why and that the current data is unchanged, and can go on working with it
 
+#### Scenario: Replacing is interrupted
+
+- **WHEN** a daily limit of the server, a lost connection or a closed page interrupts it, and the user starts the same import again within some days
+- **THEN** it goes on with what is missing, and what it finds stored is compared as strictly as everything else
+- **AND** at a daily limit, the message says how much is stored already, when the limit ends, and that the same step goes on from there
+- **AND** other content, also under the same name, starts a new import
+
 #### Scenario: Bring back
 
 - **WHEN** the workspace was replaced

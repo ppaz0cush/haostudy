@@ -66,11 +66,14 @@ export const workspaceRoutes = createRouter()
       path: '/workspaces',
       tags,
       summary:
-        'Creates an empty workspace to import data into. Nobody sees it until it is activated',
+        'Creates an empty workspace to import data into, or finds the one of an import that was interrupted. Nobody sees it until it is activated',
       request: { body: body(newWorkspaceSchema) },
-      responses: answers(z.object({ id }), 'The new workspace'),
+      responses: answers(z.object({ id }), 'The workspace to fill'),
     }),
-    async (c) => c.json({ id: await createWorkspace(c.env.DB, c.req.valid('json').source) }, 200),
+    async (c) => {
+      const { source, content } = c.req.valid('json');
+      return c.json({ id: await createWorkspace(c.env.DB, source, content) }, 200);
+    },
   )
   .openapi(
     createRoute({

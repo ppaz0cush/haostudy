@@ -20,6 +20,7 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   too_large: 413,
   too_many_attempts: 429,
   quota: 503,
+  storage_full: 507,
   unavailable: 503,
   internal: 500,
 };
@@ -55,8 +56,12 @@ const QUOTA =
 /** Parts of the messages that D1 documents, and what they mean for the user. */
 const DATABASE_ERRORS: readonly [part: string, code: ErrorCode, message: string][] = [
   ['daily row', 'quota', QUOTA],
-  ['Exceeded maximum DB size', 'quota', 'The database is full'],
-  ['maximum account storage limit', 'quota', 'The storage of the Cloudflare account is full'],
+  ['Exceeded maximum DB size', 'storage_full', 'The database is full'],
+  [
+    'maximum account storage limit',
+    'storage_full',
+    'The storage of the Cloudflare account is full',
+  ],
   ['FOREIGN KEY constraint', 'inconsistent', 'It refers to something that does not exist'],
   ['UNIQUE constraint', 'inconsistent', 'It exists already'],
   ['constraint failed', 'inconsistent', 'It does not follow a rule of the database'],

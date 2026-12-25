@@ -81,6 +81,8 @@ from `index.ts` only.
 - A workspace has an id. After it was replaced, tabs that still show the old one cannot write into the new one; what they had not saved
   is added to the data that was put aside (`saveLate`). Two states of a workspace must never share an id.
 - An import fills a new workspace, reads everything back, compares it, and only then switches (`server/import.ts`).
+- An import that was interrupted goes on, because a large one needs several days on Cloudflare's free plan. The server finds the unfinished
+  workspace by `source` and a checksum of all records. So nothing that prepares an import may add a new id or the present time (`fit-snapshot.ts`).
 - The server remembers where the data came from (`source`). It names the data and not the way it arrived, so `findEarlierImport` recognizes
   the same data the second time. Give every new kind of import a `source` like that.
 

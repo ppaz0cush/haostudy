@@ -1,6 +1,7 @@
 import {
   FALLBACK_RELATIONSHIP_TYPE_ID,
   type Id,
+  type IsoDateTime,
   type Relationship,
   type RelationshipType,
 } from '../entities';
@@ -174,9 +175,8 @@ export function updateRelationshipType(tx: Tx, id: Id, patch: RelationshipTypePa
 }
 
 /** The generic type must always exist; called when a workspace is loaded or imported. */
-export function ensureFallbackRelationshipType(tx: Tx): void {
+export function ensureFallbackRelationshipType(tx: Tx, now: IsoDateTime = nowIso()): void {
   if (tx.get('relationshipTypes', FALLBACK_RELATIONSHIP_TYPE_ID)) return;
-  const now = nowIso();
   tx.put('relationshipTypes', {
     id: FALLBACK_RELATIONSHIP_TYPE_ID,
     name: 'related to',

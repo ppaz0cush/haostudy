@@ -156,12 +156,13 @@ function readError(text: string): ErrorBody['error'] | null {
 
 /** Answers that come from Cloudflare itself, because the server could not even start or was stopped. */
 function explainPlatform(status: number, text: string): Error {
-  if (text.includes('1027')) {
-    return new Error(
+  if (status === 429 || /\b1027\b/.test(text)) {
+    return new RequestError(
+      'quota',
       'The free plan of Cloudflare allows a certain number of requests per day, and today’s are used up. It starts again at midnight UTC',
     );
   }
   // 1101: it has crashed. 1102: it needed more time than the plan allows, maybe because of what it was sent.
-  if (/110[12]/.test(text)) return new ServerFailureError('The server could not finish this');
+  if (/\b110[12]\b/.test(text)) return new ServerFailureError('The server could not finish this');
   return new Error(`The server is not available at the moment (${status})`);
 }

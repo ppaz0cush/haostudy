@@ -71,26 +71,41 @@ export async function describeCurrentWorkspace(db: D1Database): Promise<Workspac
   };
 }
 
-const ABANDONED_AFTER = 24 * 60 * 60_000;
+/** A large import takes several days on the free plan, and somebody may not go on with it every day. */
+const ABANDONED_AFTER = 7 * 24 * 60 * 60_000;
 
-/** An empty workspace that nobody sees until it is activated. */
-export async function createWorkspace(db: D1Database, source: string | null): Promise<string> {
-  const { results: abandoned } = await db
-    .prepare("SELECT id FROM workspaces WHERE status = 'importing' AND created_at < ?1")
-    .bind(new Date(Date.now() - ABANDONED_AFTER).toISOString())
-    .all<{ id: string }>();
-  for (const { id } of abandoned) await deleteWorkspace(db, id);
-
-  const id = `wsp_${crypto.randomUUID()}`;
-  const head = `start_${crypto.randomUUID()}`;
-  await db
+/**
+ * A workspace that nobody sees until it is activated. It is empty, unless an import of the same `content` from the same
+ * source was interrupted. Then it is the one that it has begun to fill. Its history starts with what was imported, so
+ * that is what its first head says.
+ */
+export async function createWorkspace(
+  db: D1Database,
+  source: string | null,
+  content: string | null = null,
+): Promise<string> {
+  const head = `start_${content ?? crypto.randomUUID()}`;
+  const same = "FROM workspaces WHERE status = 'importing' AND head = ?1 AND source IS ?2";
+  const find = db.prepare(`SELECT id ${same}`).bind(head, source);
+  const create = db
     .prepare(
       `INSERT INTO workspaces (id, status, revision, head, log_revision, log_head, source, created_at)
-       VALUES (?1, 'importing', 1, ?2, 1, ?2, ?3, ?4)`,
+       SELECT ?3, 'importing', 1, ?1, 1, ?1, ?2, ?4 WHERE NOT EXISTS (SELECT 1 ${same})`,
     )
-    .bind(id, head, source, nowIso())
-    .run();
-  return id;
+    .bind(head, source, `wsp_${crypto.randomUUID()}`, nowIso());
+  // Looking first needs no writing, which may be used up for today. Two tabs may be creating it at the same moment.
+  const found =
+    (await find.first<{ id: string }>()) ??
+    (await db.batch<{ id: string }>([create, find]))[1]!.results[0]!;
+
+  const { results: abandoned } = await db
+    .prepare(
+      "SELECT id FROM workspaces WHERE status = 'importing' AND created_at < ?1 AND id <> ?2",
+    )
+    .bind(new Date(Date.now() - ABANDONED_AFTER).toISOString(), found.id)
+    .all<{ id: string }>();
+  for (const { id } of abandoned) await deleteWorkspace(db, id);
+  return found.id;
 }
 
 /**

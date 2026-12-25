@@ -145,7 +145,7 @@ test.describe('data', () => {
 });
 
 test.describe('replacing everything', () => {
-  test.use({ allowErrors: /status of 400/ });
+  test.use({ allowErrors: /status of (400|503)/ });
 
   test('blocks the app meanwhile, and changes nothing when it fails', async ({ page }) => {
     await page.goto('/settings/data');
@@ -178,5 +178,41 @@ test.describe('replacing everything', () => {
     await expect(message).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Start empty…' })).toBeFocused();
     await expect(page.getByText(/^539 concepts, 2/)).toBeVisible();
+  });
+
+  test('goes on where the daily limit of the server has stopped it', async ({ page }) => {
+    await page.goto('/settings/data');
+    const started = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download', exact: true }).click();
+    const backup = await (await started).path();
+    const sent: string[] = [];
+    let limit = 30;
+    await page.route('**/import', async (route) => {
+      if (sent.length < limit) {
+        sent.push(route.request().postData()!);
+        return route.fallback();
+      }
+      const message = 'Today’s amount is used up. It starts again at midnight UTC';
+      await route.fulfill({ status: 503, json: { error: { code: 'quota', message } } });
+    });
+    const restore = async () => {
+      await page.getByLabel('Backup file').setInputFiles(backup);
+      await page.getByRole('button', { name: 'Restore backup' }).click();
+    };
+
+    await restore();
+    const failure = page.getByRole('dialog', { name: 'The backup could not be restored' });
+    await expect(failure).toContainText(
+      /midnight UTC\. [1-9]\d% of it is stored already\. Do the same again then, and it goes on from there\. The current data is unchanged\./,
+    );
+    await failure.getByRole('button', { name: 'OK' }).click();
+    await expect(page.getByText(/^539 concepts, 2/)).toBeVisible();
+
+    limit = Number.POSITIVE_INFINITY;
+    await restore();
+    await expect(page.getByRole('button', { name: 'Bring back…' })).toBeVisible();
+    await expect(page.getByText(/^539 concepts, 2/)).toBeVisible();
+    expect(sent.length).toBeGreaterThan(30);
+    expect(new Set(sent).size).toBe(sent.length);
   });
 });
