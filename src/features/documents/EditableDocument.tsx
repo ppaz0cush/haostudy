@@ -43,6 +43,8 @@ interface EditableDocumentProps {
   onOpenHistory: () => void;
   placeholder?: string;
   autoFocus?: boolean;
+  /** Nothing comes below it on the page, so the empty space there belongs to the text. */
+  isLast?: boolean;
 }
 
 /** Give it a `key` with the owner's id, because the editor keeps its own state. */
@@ -60,6 +62,7 @@ function OpenDocument({
   onOpenHistory,
   placeholder = 'Write something, or press “/” for blocks',
   autoFocus,
+  isLast,
 }: EditableDocumentProps) {
   const entry = useDocument(documentId);
   // Once there is something to write in, it stays whatever happens. When nothing was written yet, for example, the
@@ -107,6 +110,7 @@ function OpenDocument({
           stored={stored}
           placeholder={placeholder}
           autoFocus={autoFocus || startsAgain}
+          isLast={isLast}
           onChange={(blocks, basedOn) => {
             if (documentId) {
               saveDocument(documentId, blocks, basedOn);

@@ -7,11 +7,13 @@ import { addAttachment, isSame, resolveAttachmentUrl } from '@/data';
 import { mergeBlocks, type DocBlock } from '@/domain';
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
+import { cn } from '@/shared/lib/cn';
 import { useResolvedTheme } from '@/shared/preferences';
 import { BlockMenu } from './BlockMenu';
 import { useFollowLink } from './document-links';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
-import { fromEditor, schema, toEditor } from './editor-schema';
+import { continueBelow, continueLastLine } from './cursor';
+import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { EditorToolbar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
 import { findWaitingLine, showOutsideChange } from './outside-changes';
@@ -26,21 +28,33 @@ export interface BlockEditorProps {
   /** `basedOn` is the stored content that the change was made to. */
   onChange: (blocks: DocBlock[], basedOn: readonly DocBlock[]) => void;
   autoFocus?: boolean;
+  /** Nothing comes below it on the page, so the empty space there belongs to the text. */
+  isLast?: boolean;
   placeholder: string;
 }
 
 /** The rich-text editor. It fails with content that its schema does not know, see SafeEditor. */
-export function BlockEditor({ stored, onChange, autoFocus, placeholder }: BlockEditorProps) {
+export function BlockEditor({
+  stored,
+  onChange,
+  autoFocus,
+  isLast,
+  placeholder,
+}: BlockEditorProps) {
   const theme = useResolvedTheme();
   const follow = useFollowLink();
   /** For handlers that the editor keeps from the first rendering on. */
   const latest = useRef({ follow, save: () => {} });
 
-  const editor = useCreateBlockNote({
+  const editor: DocumentEditor = useCreateBlockNote({
     schema,
     extensions: [syntaxHighlighter, keepOutsideText],
     initialContent: stored?.length ? toEditor(stored) : undefined,
-    uploadFile: async (file) => addAttachment(file),
+    uploadFile: async (file, blockId) => {
+      const url = addAttachment(file);
+      if (blockId) continueBelow(editor, blockId, url);
+      return url;
+    },
     resolveFileUrl: resolveAttachmentUrl,
     placeholders: { default: placeholder, emptyDocument: placeholder },
     links: {
@@ -120,6 +134,13 @@ export function BlockEditor({ stored, onChange, autoFocus, placeholder }: BlockE
           );
         }
       }}
+      onMouseDownCapture={(event) => {
+        // The editor would add an empty line with each click below the text.
+        if (!(event.target as Element).matches('.bn-trailing-block')) return;
+        if (!continueLastLine(editor)) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
       onKeyDownCapture={(event) => {
         if (event.key !== 'Enter' || event.target !== editor.domElement) return;
         if (!openSelectedDrawing(editor)) return;
@@ -128,7 +149,7 @@ export function BlockEditor({ stored, onChange, autoFocus, placeholder }: BlockE
       }}
       slashMenu={false}
       formattingToolbar={false}
-      className="doc-editor"
+      className={cn('doc-editor', isLast && 'doc-editor-last')}
       data-testid="document-editor"
     >
       <BlockMenu editor={editor} />

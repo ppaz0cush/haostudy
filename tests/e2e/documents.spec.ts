@@ -273,6 +273,48 @@ test.describe('documents', () => {
     await expect(editor).toContainText('Before the image');
   });
 
+  test('the empty space below the text belongs to it', async ({ page }) => {
+    const editor = await openEmptyDocument(page);
+    const clickBelow = async () => {
+      const box = (await editor.locator('.bn-block-outer').last().boundingBox())!;
+      await page.mouse.click(box.x + 200, box.y + box.height + 150);
+    };
+    await page.keyboard.type('Atomic');
+    await waitUntilSaved(page);
+    const leave = () => page.locator('h1, [aria-label=Title]').first().click();
+    await leave();
+    await clickBelow();
+    await page.keyboard.type(' and fast');
+    await expect(editor.locator('.bn-block-outer')).toHaveText(['Atomic and fast']);
+
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/table');
+    await page.getByRole('option', { name: /Table/ }).first().click();
+    await expect(editor.locator('table')).toBeVisible();
+    await leave();
+    await clickBelow();
+    await page.keyboard.type('After the table');
+    await expect(editor.locator('.bn-block-outer').last()).toHaveText('After the table');
+  });
+
+  test('typing goes on below an image that was pasted', async ({ page }) => {
+    const editor = await openEmptyDocument(page);
+    await page.keyboard.type('Before');
+    await insert(editor, 'paste', { image: PNG });
+    await expect(editor.locator('img')).toHaveJSProperty('naturalWidth', 2);
+    const lines = editor.locator('.bn-block-content');
+    await expect(lines).toHaveCount(3);
+    await page.keyboard.press('Control+z');
+    await expect(lines).toHaveText(['Before']);
+    await page.keyboard.press('Control+Shift+z');
+    await expect(lines).toHaveCount(3);
+    await page.keyboard.type('What it shows');
+    await expect(lines.nth(1).locator('img')).toHaveCount(1);
+    await expect(lines.nth(2)).toHaveText('What it shows');
+    await reload(page);
+    await expect(lines.nth(2)).toHaveText('What it shows');
+  });
+
   test('undo in a document does not undo anything else', async ({ page }) => {
     await page.goto('/knowledge?peek=concept:cpt_redis-functions');
     const panel = page.getByRole('complementary', { name: 'Concept' });

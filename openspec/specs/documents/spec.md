@@ -15,6 +15,12 @@ The app SHALL offer headings, bold, italic, underline, strikethrough, inline cod
 - **WHEN** the user types Markdown shortcuts such as "## " or "- ", or "/" for the block menu
 - **THEN** the corresponding block is created without touching the mouse
 
+#### Scenario: Empty space below the text
+
+- **WHEN** the user clicks below the last line of a concept's document
+- **THEN** typing continues at its end, or in a new line if it ends with something like a table
+- **AND** the click alone does not change a text
+
 #### Scenario: Reload
 
 - **WHEN** the page is reloaded after editing
@@ -67,6 +73,7 @@ The app SHALL store pasted, dropped and uploaded images with the workspace, sepa
 
 - **WHEN** an image is pasted into a document
 - **THEN** it appears at once and is still there after a reload
+- **AND** typing continues below it, and one step of undo takes it back
 
 #### Scenario: Image from a website
 

@@ -65,6 +65,17 @@
   padding-left: 3.1rem;
 }
 
+/* The same height with and without the block that the editor shows below everything but an empty line, or the page would
+   jump with every Enter at the end. */
+.doc-editor-last .bn-trailing-block,
+.doc-editor-last .bn-editor:not(:has(> .bn-block-group > .bn-trailing-block))::after {
+  display: block;
+  height: 45vh;
+}
+.doc-editor-last .bn-editor::after {
+  content: '';
+}
+
 .doc-editor .bn-editor.bn-editor {
   padding-inline: 0;
   background: transparent;

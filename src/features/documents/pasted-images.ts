@@ -2,6 +2,7 @@ import { addAttachment } from '@/data';
 import { attachmentIdFromUrl, type Id } from '@/domain';
 import { plural } from '@/shared/lib/format';
 import { toast } from '@/shared/ui/toast';
+import { continueBelow } from './cursor';
 import type { DocumentEditor } from './editor-schema';
 
 /** Some addresses never answer. The user should hear about the images while still at it. */
@@ -56,6 +57,8 @@ export async function storeInsertedImages(
   const before = findLinkedImages(editor);
   await insert();
   const added = [...findLinkedImages(editor)].filter(([id]) => !before.has(id));
+  const { block } = editor.getTextCursorPosition();
+  if (added.some(([id]) => id === block.id)) continueBelow(editor, block.id);
   await storeImages(editor, added, onStored);
 }
 
