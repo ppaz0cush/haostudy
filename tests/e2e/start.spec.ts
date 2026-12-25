@@ -65,6 +65,34 @@ test.describe('the first start', () => {
     expect(await storedConcepts(page)).toEqual([oldConcept]);
   });
 
+  test('a tab that still offers to begin does not put aside what was written since', async ({
+    page,
+    context,
+  }) => {
+    await fillBrowser(page);
+    await page.goto('/knowledge');
+    await choosePassword(page);
+    const [asked, returned] = [await context.newPage(), await context.newPage()];
+    const choiceOf = (tab: Page) => tab.getByRole('button', { name: /Take over the data/ });
+    for (const tab of [asked, returned]) {
+      await tab.goto('/knowledge');
+      await expect(choiceOf(tab)).toBeVisible();
+    }
+
+    await choiceOf(page).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: 'New concept' }).first().click();
+    await page.keyboard.type('Written after the move');
+    await page.keyboard.press('Enter');
+    await waitUntilSaved(page);
+
+    await choiceOf(asked).click();
+    await returned.evaluate(() => window.dispatchEvent(new Event('focus')));
+    for (const tab of [asked, returned]) {
+      await expect(tab.getByRole('row', { name: /Written after the move/ })).toBeVisible();
+    }
+  });
+
   test('restores a backup of an earlier version', async ({ page }) => {
     await page.goto('/knowledge');
     await choosePassword(page);

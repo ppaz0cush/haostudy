@@ -69,6 +69,10 @@ interface RestoreOptions extends ReplaceOptions {
   settings?: Settings;
 }
 
+/** Whether the server has data by now, for example because another tab has stored the first. */
+export const hasWorkspace = async (): Promise<boolean> =>
+  (await getGateway().loadWorkspace()) !== null;
+
 /** Stores the first data on a server that has none. `startWorkspace` opens it afterwards. */
 export async function createWorkspace(
   snapshot: WorkspaceSnapshot,

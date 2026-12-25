@@ -1,6 +1,6 @@
 import { FileUp, FilePlus2, HardDriveDownload, Telescope, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { findBrowserData, type BrowserData } from '@/data';
+import { findBrowserData, hasWorkspace, type BrowserData } from '@/data';
 import { formatDateTime, plural, reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { ProgressDialog } from '@/shared/ui/ProgressDialog';
@@ -28,12 +28,22 @@ export function WelcomeScreen({ onReady }: { onReady: () => void }) {
     findBrowserData().then(setFound, (error: unknown) => setProblem(reasonOf(error)));
   }, []);
 
+  const isChoosing = state.step === 'choosing';
+  useEffect(() => {
+    if (!isChoosing) return;
+    const look = () => void hasWorkspace().then((isThere) => isThere && onReady(), console.warn);
+    window.addEventListener('focus', look);
+    return () => window.removeEventListener('focus', look);
+  }, [isChoosing, onReady]);
+
   const begin = async (
     label: string,
     load: (onProgress: (done: number) => void) => Promise<string[]>,
   ) => {
     setState({ step: 'working', label, done: 0 });
     try {
+      // Another tab may have begun already. To begin again would put aside everything that was written since.
+      if (await hasWorkspace()) return onReady();
       const notes = await load((done) => setState({ step: 'working', label, done }));
       if (notes.length > 0) setState({ step: 'notes', notes });
       else onReady();
