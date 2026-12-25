@@ -38,7 +38,10 @@ from `index.ts` only.
 - Change data with `transact({ label, scope? }, (tx) => operation(tx, …))`. The label appears in undo
   messages. Use `boardScope(id)` for what is done on a board, so that Ctrl+Z on other boards leaves it alone.
 - `undo` and `redo` take one history or several, and then the newest step of all of them. Redo is over in all of them as
-  soon as something new happens in one.
+  soon as something new happens in one. Something new on a board also ends redo of the general history, which every page shows.
+- What changes nothing but dates is no step, and does not set new dates either. Pass `restoresDates` when the dates are what the
+  user changes, and `undoable: false` when a date is all there is to note, as after writing in a document.
+- `mergeKey` extends the last step only while nothing else has changed the same records in between.
 - `undo`, `redo` and `undoHandle` return an `UndoResult`. With `done: false` nothing was taken back; `toast` and
   `toastUndo` say so.
 - An unsaved change is newer than what is stored. Everything that loads by id asks the queue first.
@@ -65,7 +68,7 @@ from `index.ts` only.
 
 Tests: `drawings.test.ts`, `tabs.test.ts` (several tabs, closing, replacing), `workspace.test.ts` (restart, backup),
 `kept-workspaces.test.ts` (bringing back, upgrades), `earlier-versions.test.ts` (data of every version so far), `rescue.test.ts`,
-`zip.test.ts`, `transactions.test.ts` (undo), `persistence/queue.test.ts` (retry, coalescing), `merge.test.ts`.
+`zip.test.ts`, `transactions.test.ts` (undo), `revert.test.ts` (undo after something else has changed), `persistence/queue.test.ts` (retry, coalescing), `merge.test.ts`.
 `testing-tabs.ts` opens several tabs in one test. A change here needs a test that fails without it. Messages between tabs take as
 long as the computer needs, so wait for their effect and never for a fixed time.
 

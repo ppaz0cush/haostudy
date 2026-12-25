@@ -87,6 +87,19 @@ export function recordReview(tx: Tx, questionId: Id, confidence: Confidence): Id
 const CORRECTION_WINDOW = 5 * 60_000;
 
 /**
+ * Changes what the next review started from, because the one before it changes. A confidence that
+ * was set by hand in between stays. Returns false when there is no next review.
+ */
+function passOn(tx: Tx, review: QuestionReview, confidence: Confidence | null): boolean {
+  const reviews = reviewsOf(tx, review.questionId);
+  const next = reviews[reviews.findIndex(({ id }) => id === review.id) + 1];
+  if (next?.previousConfidence === review.confidence) {
+    tx.update('questionReviews', next.id, { previousConfidence: confidence });
+  }
+  return Boolean(next);
+}
+
+/**
  * Changes the rating of a review, for example after pressing the wrong key. The confidence only
  * follows if this is still the latest review. Returns false when the review no longer exists or is
  * too old to be corrected; `atAnyTime` is for a user who went back to it on purpose.
@@ -102,20 +115,19 @@ export function correctReview(
   const age = Date.now() - Date.parse(review.reviewedAt);
   if (age > CORRECTION_WINDOW && !atAnyTime) return false;
   tx.update('questionReviews', reviewId, { confidence });
-  if (reviewsOf(tx, review.questionId).at(-1)?.id === reviewId) {
-    tx.update('questions', review.questionId, { confidence });
-  }
+  if (!passOn(tx, review, confidence)) tx.update('questions', review.questionId, { confidence });
   return true;
 }
 
-/** Takes a review back, as if it had never been made. */
+/** Takes a review back, as if it had never been made. A confidence set by hand since then stays. */
 export function removeReview(tx: Tx, reviewId: Id): void {
   const review = tx.get('questionReviews', reviewId);
   if (!review) return;
-  const wasLatest = reviewsOf(tx, review.questionId).at(-1)?.id === reviewId;
-  tx.remove('questionReviews', reviewId);
-  if (wasLatest) {
-    tx.update('questions', review.questionId, { confidence: review.previousConfidence });
+  const { questionId, confidence, previousConfidence } = review;
+  const wasLatest = !passOn(tx, review, previousConfidence);
+  if (wasLatest && tx.get('questions', questionId)?.confidence === confidence) {
+    tx.update('questions', questionId, { confidence: previousConfidence });
   }
-  summarizeReviews(tx, review.questionId);
+  tx.remove('questionReviews', reviewId);
+  summarizeReviews(tx, questionId);
 }

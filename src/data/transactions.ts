@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Id, Tx } from '@/domain';
 import { applyEntityChanges, createRecordingTx, type EntityChange } from './entity-store';
 import { persistence, type QueuedChange } from './persistence';
-import { revert, type ChangeSet } from './revert';
+import { hasEffect, revert, type ChangeSet } from './revert';
 
 const HISTORY_LIMIT = 200;
 const MERGE_WINDOW = 1500;
@@ -70,8 +70,9 @@ export function transact<T>(options: TransactOptions, operation: (tx: Tx) => T):
   const result = operation(tx);
   const changes = tx.changes();
   const { label, scope = APP_SCOPE, mergeKey, undoable = true, restoresDates } = options;
-  if (changes.length === 0) {
-    if (undoable) setStacks(scope, { latestId: null });
+  // Arranging what is arranged already, for example. Undoing it could only say that it was kept.
+  if (undoable && !hasEffect({ changes, restoresDates })) {
+    setStacks(scope, { latestId: null });
     return result;
   }
   publish(changes);
@@ -82,19 +83,25 @@ export function transact<T>(options: TransactOptions, operation: (tx: Tx) => T):
   const at = Date.now();
   const turn = ++lastTurn;
   const isExtension = last && mergeKey && last.mergeKey === mergeKey && at - last.at < MERGE_WINDOW;
-  const entry = isExtension
-    ? { ...last, changes: mergeChanges(last.changes, changes), at, turn }
+  const merged = isExtension ? mergeChanges(last.changes, changes) : null;
+  const entry = merged
+    ? { ...last!, changes: merged, at, turn }
     : { id: nextEntryId++, label, changes, mergeKey, restoresDates, at, turn };
+  const earlier = merged ? undo.slice(0, -1) : undo;
   setStacks(scope, {
-    undo: [...(isExtension ? undo.slice(0, -1) : undo), entry],
+    // A step may end where it began, like a concept that was moved to the right and back.
+    undo: hasEffect(entry) ? [...earlier, entry] : earlier,
     redo: [],
     changedAt: turn,
     latestId: entry.id,
   });
+  // Every page shows the general history, and there nobody can see what was done on a board since.
+  if (scope !== APP_SCOPE) setStacks(APP_SCOPE, { redo: [] });
   return result;
 }
 
 function publish(changes: readonly EntityChange[]): void {
+  if (changes.length === 0) return;
   applyEntityChanges(changes);
   persistence.enqueue(
     changes.map(
@@ -104,15 +111,16 @@ function publish(changes: readonly EntityChange[]): void {
   );
 }
 
+/** Null when something else has changed one of the records in between, which is not to be undone. */
 function mergeChanges(
   earlier: readonly EntityChange[],
   later: readonly EntityChange[],
-): EntityChange[] {
-  const merged = new Map(earlier.map((change) => [`${change.collection}:${change.id}`, change]));
+): EntityChange[] | null {
+  const merged = new Map(earlier.map((change) => [change.id, change]));
   for (const change of later) {
-    const key = `${change.collection}:${change.id}`;
-    const first = merged.get(key);
-    merged.set(key, first ? ({ ...change, before: first.before } as EntityChange) : change);
+    const first = merged.get(change.id);
+    if (first && first.after !== change.before) return null;
+    merged.set(change.id, { ...change, before: (first ?? change).before } as EntityChange);
   }
   return [...merged.values()];
 }
@@ -144,7 +152,7 @@ function step(direction: Direction, scopes: Scopes, openId?: Id): UndoResult | n
   const { scope, entry } = next;
   const changes = revert(entry);
   const done = changes.length > 0;
-  if (done) publish(changes);
+  publish(changes);
   const opposite = direction === 'undo' ? 'redo' : 'undo';
   const stacks = stacksOf(scope);
   setStacks(scope, {

@@ -52,10 +52,25 @@ The app SHALL undo and redo the latest changes with Ctrl+Z and Ctrl+Shift+Z on e
 - **WHEN** the user takes back that a concept, question, board, topic or kind of connection was created, with Ctrl+Z or with Undo in a message, after it was changed or used
 - **THEN** all of it stays, and a message says that it was kept and why
 
+#### Scenario: Something deleted that others have changed around
+
+- **WHEN** the user takes back a deletion after a topic, concept or kind that belonged to it was deleted, too
+- **THEN** it returns without them, and a connection becomes "related to"
+
+#### Scenario: Nothing changed
+
+- **WHEN** an action leaves everything as it was, such as arranging a board twice
+- **THEN** Ctrl+Z takes back the step before it
+
 #### Scenario: Back to the beginning
 
 - **WHEN** the user creates something, changes it, and undoes all of this step by step
 - **THEN** it is gone, as before
+
+#### Scenario: Redo ends with something new
+
+- **WHEN** the user undoes a step and then does something new, there or on a board
+- **THEN** the undone step cannot be redone any more, on any page
 
 ### Requirement: Appearance
 

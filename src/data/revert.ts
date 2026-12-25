@@ -1,7 +1,9 @@
 import {
-  canExist,
-  isInUse,
+  deleteRelationships,
+  fitRestored,
+  idsInUse,
   nowIso,
+  removeReview,
   type CollectionName,
   type Collections,
   type Id,
@@ -18,7 +20,7 @@ export interface ChangeSet {
 /**
  * Reverses a step on top of the current state instead of restoring old snapshots:
  * - edits: only fields that still hold the value from this step go back, so later edits survive;
- * - deletions: the record returns, unless something it points to is gone by now;
+ * - deletions: the record returns, as far as it fits to what has changed since;
  * - creations: the records are removed, unless one of them has been changed or used since. Then the
  *   whole step stays, because the rest belongs to it, like the concepts on a new board.
  *
@@ -27,44 +29,65 @@ export interface ChangeSet {
 export function revert({ changes, restoresDates = false }: ChangeSet): EntityChange[] {
   const tx = createRecordingTx();
   if (isWorkedOnSince(tx, changes)) return [];
-  // Restore concepts and boards first, because other records refer to them.
-  const parentsFirst = changes.toSorted((a, b) => rank(a.collection) - rank(b.collection));
-  for (const { collection, id, before, after } of parentsFirst) {
+  const withoutReview = removeCreated(tx, changes);
+  for (const { collection, id, before, after } of changes) {
+    if (!before || withoutReview.has(id)) continue;
     const current = tx.get(collection, id);
-    if (!before) tx.remove(collection, id);
-    else if (!after) {
-      if (!current && canExist(tx, collection, before)) tx.put(collection, before);
+    if (!after) {
+      if (!current) tx.put(collection, before);
     } else if (current) {
       tx.update(collection, id, revertedFields(before, after, current, restoresDates));
     }
   }
+  fitRestored(tx, createRecordingTx(), changes);
   const reverted = tx.changes();
-  // Undoing sets dates of its own. They are no reason to say that something was undone.
-  const ignored = restoresDates ? { datesSetAt: null } : NO_DATES;
-  const isReal = ({ before, after }: EntityChange) =>
-    !before || !after || !isSame({ ...before, ...ignored }, { ...after, ...ignored });
-  return reverted.some(isReal) ? reverted : [];
+  return hasEffect({ changes: reverted, restoresDates }) ? reverted : [];
+}
+
+/** Returns the questions that lost a review and are up to date with that. */
+function removeCreated(tx: RecordingTx, changes: readonly EntityChange[]): ReadonlySet<Id> {
+  const created = changes.filter(({ before }) => !before);
+  const createdIds = new Set(created.map(({ id }) => id));
+  const relationshipIds: Id[] = [];
+  const questionIds = new Set<Id>();
+  for (const { collection, id, after } of created) {
+    if (collection === 'relationships') relationshipIds.push(id);
+    else if (collection === 'questionReviews' && after && !createdIds.has(after.questionId)) {
+      removeReview(tx, id);
+      questionIds.add(after.questionId);
+    } else tx.remove(collection, id);
+  }
+  deleteRelationships(tx, relationshipIds);
+  return questionIds;
 }
 
 const NO_DATES = { createdAt: null, updatedAt: null, datesSetAt: null };
 
+/** Whether the user can see a difference. New dates alone are none, unless they were set by hand. */
+export function hasEffect({ changes, restoresDates }: ChangeSet): boolean {
+  const ignored = restoresDates ? { datesSetAt: null } : NO_DATES;
+  return changes.some(
+    ({ before, after }) =>
+      !before || !after || !isSame({ ...before, ...ignored }, { ...after, ...ignored }),
+  );
+}
+
 /** Whether removing what this step created would destroy work that is not part of it. */
 function isWorkedOnSince(tx: RecordingTx, changes: readonly EntityChange[]): boolean {
-  const ownIds = new Set(changes.map(({ id }) => id));
-  const newIds = new Set(changes.filter(({ before }) => !before).map(({ id }) => id));
-  return changes.some(({ collection, id, before, after }) => {
-    if (before || !after) return false;
+  const created = changes.filter(({ before }) => !before);
+  if (created.length === 0) return false;
+  const newIds = new Set(created.map(({ id }) => id));
+  const usedElsewhere = idsInUse(tx, new Set(changes.map(({ id }) => id)));
+  return created.some(({ collection, id, after }) => {
+    if (!after) return false;
     const current = tx.get(collection, id);
     // What is gone needs no protection, except that a new board was changed by removing something.
     if (!current) return collection === 'boardNodes' && newIds.has(after.boardId);
     // The dates do not count: undoing a later edit sets a new one.
     const isEdited = !isSame({ ...current, ...NO_DATES }, { ...after, ...NO_DATES });
-    return isEdited || isInUse(tx, collection, id, ownIds);
+    return isEdited || usedElsewhere.has(id);
   });
 }
-
-const rank = (collection: CollectionName): number =>
-  ['topics', 'concepts', 'boards', 'questions'].includes(collection) ? 0 : 1;
 
 function revertedFields<T extends Collections[CollectionName]>(
   before: T,
