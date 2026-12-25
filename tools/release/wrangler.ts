@@ -1,0 +1,47 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+/** Runs Cloudflare's own tool and returns what it says. */
+export type Wrangler = (...args: string[]) => Promise<string>;
+
+const run = promisify(execFile);
+const PROGRAM = 'node_modules/wrangler/bin/wrangler.js';
+
+/**
+ * Never prints anything by itself: the logs of a public repository are public, and Wrangler tells an address from which
+ * everybody can download the exported database, and the e-mail address of the owner.
+ */
+export const wranglerWith =
+  (configuration: string): Wrangler =>
+  async (...args) => {
+    try {
+      const { stdout } = await run(
+        process.execPath,
+        [PROGRAM, ...args, '--config', configuration],
+        {
+          env: { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false', NO_COLOR: '1' },
+          maxBuffer: 64 * 1024 * 1024,
+        },
+      );
+      return stdout;
+    } catch (error) {
+      const {
+        stdout = '',
+        stderr = '',
+        message,
+      } = error as Error & { stdout?: string; stderr?: string };
+      const options = args.findIndex((text) => text.startsWith('-'));
+      const command = options === -1 ? args : args.slice(0, options);
+      const said = stderr.trim() || stdout.trim() || message;
+      throw new Error(`"wrangler ${command.join(' ')}" failed:\n${withoutPrivateParts(said)}`, {
+        cause: error,
+      });
+    }
+  };
+
+export const withoutPrivateParts = (text: string): string =>
+  text
+    .replaceAll(/https?:\/\/\S+/g, (address) =>
+      address.startsWith('https://developers.cloudflare.com/') ? address : '(address)',
+    )
+    .replaceAll(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '(e-mail address)');

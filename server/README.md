@@ -6,21 +6,21 @@ The backend: one Cloudflare Worker with a database (D1) and a store for files (R
 request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts of a module ─► its services ─► records/ ─► D1
 ```
 
-| Folder                                                                                               | Responsibility                                                                                         |
-| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `migrations/`                                                                                        | The database, as plain SQL. The rules for changing it are at the top of the first file                 |
-| `records/`                                                                                           | How records map to tables. `definitions.ts` is the only place that knows both; all SQL is made from it |
-| `workspaces/`                                                                                        | Saving, catching up, loading, importing, switching to other data                                       |
-| `history/`                                                                                           | Earlier versions of documents and drawings                                                             |
-| `files/`                                                                                             | Images and other files                                                                                 |
-| `auth/`                                                                                              | Password, sessions, keys for programs, limit of attempts                                               |
-| `settings/`                                                                                          | What the user has chosen, and how much space is used                                                   |
-| `maintenance/`                                                                                       | Health                                                                                                 |
-| `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them          |
-| `overview/`, `search/`, `graph/`                                                                     | Finding one's way                                                                                      |
-| `shared/`                                                                                            | What these areas have in common: selecting, reading and changing records                               |
-| `http/`                                                                                              | Errors, routes and the OpenAPI document, the same everywhere                                           |
-| `testing/`                                                                                           | Helpers for tests, which run inside of the Workers runtime                                             |
+| Folder                                                                                               | Responsibility                                                                                             |
+| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `migrations/`                                                                                        | The database, as plain SQL. The rules for changing it are at the top of the first file                     |
+| `records/`                                                                                           | How records map to tables. `definitions.ts` is the only place that knows both; all SQL is made from it     |
+| `workspaces/`                                                                                        | Saving, catching up, loading, importing, switching to other data                                           |
+| `history/`                                                                                           | Earlier versions of documents and drawings                                                                 |
+| `files/`                                                                                             | Images and other files                                                                                     |
+| `auth/`                                                                                              | Password, sessions, keys for programs, limit of attempts                                                   |
+| `settings/`                                                                                          | What the user has chosen, and how much space is used                                                       |
+| `maintenance/`                                                                                       | Health                                                                                                     |
+| `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them              |
+| `overview/`, `search/`, `graph/`                                                                     | Finding one's way                                                                                          |
+| `shared/`                                                                                            | What these areas have in common: selecting, reading and changing records                                   |
+| `http/`                                                                                              | Errors, routes, headers and the OpenAPI document, the same everywhere. Refuses addresses that are not safe |
+| `testing/`                                                                                           | Helpers for tests, which run inside of the Workers runtime                                                 |
 
 ## The API for programs
 

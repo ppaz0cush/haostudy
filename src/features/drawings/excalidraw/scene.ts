@@ -6,6 +6,7 @@ import type {
 } from '@excalidraw/excalidraw/element/types';
 import type { AppState, BinaryFileData, BinaryFiles, DataURL } from '@excalidraw/excalidraw/types';
 import type { DrawingContent, JsonValue } from '@/domain';
+import { toDataUrl } from '@/shared/lib/data-url';
 import type { DrawingDraft, ReadFile } from '../engine';
 
 declare global {
@@ -58,14 +59,6 @@ function toBlob({ dataURL, mimeType }: BinaryFileData): Blob {
     type: mimeType,
   });
 }
-
-const toDataUrl = (blob: Blob): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.addEventListener('load', () => resolve(reader.result as string));
-    reader.addEventListener('error', () => reject(reader.error ?? new Error('Unreadable file')));
-    reader.readAsDataURL(blob);
-  });
 
 export async function loadFile(
   fileId: string,

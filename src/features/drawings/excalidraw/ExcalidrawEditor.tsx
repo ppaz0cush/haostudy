@@ -81,6 +81,8 @@ export function ExcalidrawEditor({
         autoFocus
         handleKeyboardGlobally
         aiEnabled={false}
+        // A link stays a text. Otherwise the drawing would load the website that it leads to.
+        validateEmbeddable={false}
         UIOptions={{
           canvasActions: {
             loadScene: false,

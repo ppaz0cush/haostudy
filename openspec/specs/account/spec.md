@@ -84,3 +84,32 @@ The server SHALL refuse every request for data or files without a session or a k
 
 - **WHEN** somebody who is not signed in opens the address of an image
 - **THEN** the server refuses it
+
+### Requirement: Closed to other websites
+
+No other website SHALL be able to show the app or read from it, and the app SHALL ask no other server for anything, except for
+images, videos and audio that the user has linked or pasted.
+
+#### Scenario: Another page embeds the app
+
+- **WHEN** another website shows the app inside of its own page
+- **THEN** the browser refuses it
+
+#### Scenario: A stored file contains a script
+
+- **WHEN** the user opens a stored image or file in a tab of its own, and it contains a script
+- **THEN** the script has no access to the app or its data
+
+#### Scenario: Search engines
+
+- **WHEN** a search engine finds the address of the app
+- **THEN** it is told not to list it
+
+### Requirement: Only on the own computer or encrypted
+
+A server SHALL answer only on the computer that it runs on, unless it was built for the internet, and then only over https.
+
+#### Scenario: A local server becomes reachable for others
+
+- **WHEN** somebody reaches a local server under another address than the one of the own computer
+- **THEN** it refuses every request for data
