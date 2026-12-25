@@ -143,7 +143,14 @@ async function findCurrent({ table, id }: UnsavedChange): Promise<object | null 
 /** A review that had been stored before it was recovered must not count twice. */
 function recountReviews(recovered: readonly UnsavedChange[]): void {
   const tx = createRecordingTx();
-  for (const { table, id } of recovered) if (table === 'questions') summarizeReviews(tx, id);
+  for (const { table, id } of recovered) {
+    try {
+      if (table === 'questions') summarizeReviews(tx, id);
+    } catch (error) {
+      // A damaged review is no reason to refuse to start either.
+      console.warn(error);
+    }
+  }
   const changes = tx.changes().filter(({ before, after }) => !isSame(before, after));
   applyEntityChanges(changes);
   persistence.enqueue(

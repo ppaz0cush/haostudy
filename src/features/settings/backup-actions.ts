@@ -17,9 +17,13 @@ export const describeMissing = (names: readonly string[]): string =>
 async function offer(backup: Backup, name: string): Promise<boolean> {
   const { file, problem, missingFiles } = backup;
   if (problem) {
+    const missing =
+      missingFiles.length > 0
+        ? ` It also lacks ${describeMissing(missingFiles)}, which this browser cannot read any more.`
+        : '';
     const isWanted = await confirm({
       title: 'This backup could not be restored',
-      description: `Every backup is tried before you get it, and this one failed. ${problem.replace(/\.$/, '')}. Your data in the app is not affected. Download the backup anyway, and have the problem repaired before you rely on it.`,
+      description: `Every backup is tried before you get it, and this one failed. ${problem.replace(/\.$/, '')}.${missing} Your data in the app is not affected. Download the backup anyway, and have the problem repaired before you rely on it.`,
       confirmLabel: 'Download anyway',
     });
     if (isWanted) downloadFile(file, name, 'zip');

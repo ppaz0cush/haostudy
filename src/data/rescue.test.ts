@@ -111,6 +111,15 @@ describe('rescuing data without the app', () => {
     expect(unsaved).toContain('Years of notes, and one more');
   });
 
+  it('says so when the file could not be restored as it is', async () => {
+    const name = nextDatabase();
+    await openApp(name);
+    await damage(name, 'documents', { id: 'doc_1', blocks: null, plainText: '', updatedAt: '' });
+    const { file, problem } = await rescue(name);
+    expect(problem).toContain('documents #1');
+    expect((await dataOf(file)).documents).toHaveLength(1);
+  });
+
   it('names images that cannot be read, and does not read earlier data', async () => {
     const name = nextDatabase();
     const app = await openApp(name);

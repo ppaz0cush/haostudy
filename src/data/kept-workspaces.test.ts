@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Concept } from '@/domain';
 import { MIGRATIONS, type Migration } from './migrations';
-import { nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
+import { damage, nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
 
 type App = Awaited<ReturnType<typeof openApp>>;
 
@@ -163,6 +163,28 @@ describe('several kept workspaces', () => {
     frozen.addConcept('Typed before the tab was frozen');
     expect(await frozen.persistence.flush()).toBe(true);
     expect(titles(await openApp(name))).toContain('Typed before the tab was frozen');
+  });
+
+  it('are within reach although a late change does not fit to a damaged record', async () => {
+    const name = nextDatabase();
+    const { app, redis } = await createNotes(name);
+    app.control.fail = true;
+    app.saveDocument('doc_1', []);
+    app.addConcept('Not saved yet');
+    await app.persistence.flush();
+    const damaged = { id: 'doc_1', blocks: null, plainText: '', updatedAt: '' };
+    await damage(name, 'documents', damaged);
+    await app.gateway.replaceAll(app.emptySnapshot());
+
+    // This start moves what was not saved to the data it belongs to.
+    const restarted = await openApp(name);
+    const [entry] = kept(restarted);
+    expect((await restarted.createBackupOfKept(entry!.id)).problem).toContain('documents #1');
+    await restarted.bringBackWorkspace(entry!.id);
+    const last = await openApp(name);
+    expect(titles(last).toSorted()).toEqual(['Not saved yet', redis.title]);
+    // What could not be combined is still there, together with the original.
+    expect(kept(last).map(({ id }) => id)).toContain(entry!.id);
   });
 
   it('can be brought back when they lack a kind of record that came later', async () => {

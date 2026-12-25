@@ -129,13 +129,21 @@ export async function addLateChanges(
   return true;
 }
 
-/** A kept workspace with its files and late changes, as it is or in the current version. */
+/**
+ * A kept workspace with its files and late changes, as it is or in the current version. It is not
+ * complete when late changes did not fit to a damaged record and were left out.
+ */
 export async function readKeptWorkspace(
   storage: Storage,
   id: string,
   migrations: readonly Migration[],
   upgrade: boolean,
-): Promise<{ info: KeptWorkspace; snapshot: WorkspaceSnapshot; schemaVersion: number }> {
+): Promise<{
+  info: KeptWorkspace;
+  snapshot: WorkspaceSnapshot;
+  schemaVersion: number;
+  isComplete: boolean;
+}> {
   const info = await read<KeptWorkspace>(storage, INFO + id);
   const content = await read<Content>(storage, CONTENT + id);
   if (!info || !content) throw new Error('This data is no longer stored');
@@ -145,18 +153,18 @@ export async function readKeptWorkspace(
   const snapshot = { ...content.snapshot, attachments };
   const { batches = [] } = (await read<Late>(storage, LATE + id)) ?? {};
   // Late changes were made with a newer version than the workspace, and need it in that version.
-  if (!upgrade && batches.length === 0)
-    return { info, snapshot, schemaVersion: info.schemaVersion };
-  return {
-    info,
-    schemaVersion: currentSchemaVersion(migrations),
-    snapshot: applyChanges(
-      migrateSnapshot(snapshot, info.schemaVersion, migrations),
-      batches.flatMap(({ schemaVersion, changes }) =>
-        changes.map((change) => migrateChange(change, schemaVersion, migrations)),
-      ),
+  if (!upgrade && batches.length === 0) {
+    return { info, snapshot, schemaVersion: info.schemaVersion, isComplete: true };
+  }
+  let isComplete = true;
+  const complete = applyChanges(
+    migrateSnapshot(snapshot, info.schemaVersion, migrations),
+    batches.flatMap(({ schemaVersion, changes }) =>
+      changes.map((change) => migrateChange(change, schemaVersion, migrations)),
     ),
-  };
+    () => (isComplete = false),
+  );
+  return { info, snapshot: complete, schemaVersion: currentSchemaVersion(migrations), isComplete };
 }
 
 /** Looks for ids in the text, because records of an old version can have any shape. */

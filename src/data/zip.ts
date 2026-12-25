@@ -108,7 +108,9 @@ export async function openZip(file: Blob): Promise<ReadonlyMap<string, () => Pro
     const [expected, packedSize, size, position] = [16, 20, 24, 42].map((offset) =>
       directory.getUint32(at + offset, true),
     ) as [number, number, number, number];
-    const path = new TextDecoder().decode(directory.buffer.slice(at + 46, at + 46 + nameLength));
+    const name = new TextDecoder().decode(directory.buffer.slice(at + 46, at + 46 + nameLength));
+    // Windows PowerShell separates folders its own way.
+    const path = name.replaceAll('\\', '/');
     files.set(path, async () => {
       const header = await viewOf(file.slice(position, position + 30));
       const from = position + 30 + header.getUint16(26, true) + header.getUint16(28, true);

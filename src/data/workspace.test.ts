@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FALLBACK_RELATIONSHIP_TYPE_ID, markdownToBlocks, updateConcepts } from '@/domain';
+import {
+  FALLBACK_RELATIONSHIP_TYPE_ID,
+  markdownToBlocks,
+  recordReview,
+  updateConcepts,
+  updateQuestions,
+} from '@/domain';
 import type { DataGateway } from './gateway/types';
 import { MIGRATIONS, type Migration } from './migrations';
 import { damage, nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
@@ -109,6 +115,29 @@ describe('workspace', () => {
     });
     expect(third.useEntities.getState().concepts.size).toBe(1);
     expect(journals()).toContain('Note, and one more');
+
+    // Closing other tabs and reloading would not help, so this is no reason to refuse cleaning up.
+    vi.stubGlobal('navigator', { locks: { query: async () => ({ held: [{ name: 'one' }] }) } });
+    expect(await third.canCleanUp()).toBe(true);
+  });
+
+  it('starts although a review is damaged', async () => {
+    const name = nextDatabase();
+    const app = await openApp(name);
+    const question = app.addQuestion('Why?');
+    app.transact({ label: 'Rate' }, (tx) => recordReview(tx, question.id, 3));
+    await app.persistence.flush();
+    // Two, because sorting only stumbles when it looks at a damaged one first.
+    for (const id of ['rev_1', 'rev_2']) {
+      await damage(name, 'questionReviews', { id, questionId: question.id, confidence: 2 });
+    }
+    app.control.fail = true;
+    app.transact({ label: 'Rename' }, (tx) =>
+      updateQuestions(tx, [question.id], { title: 'Why, really?' }),
+    );
+    await app.persistence.flush();
+    const next = await openApp(name);
+    expect(next.useEntities.getState().questions.get(question.id)?.title).toBe('Why, really?');
   });
 
   it('writes a batch completely or not at all', async () => {
@@ -391,6 +420,15 @@ describe('backup', () => {
     expect(restored.missingFiles).toEqual([]);
 
     // The records alone are worth restoring, too, if the user knows that the images are missing.
+    // Windows PowerShell separates folders with backslashes.
+    const { file } = await createZip(
+      unpacked.map(({ path, content }) => ({
+        path: `my backup\\${path.replace('/', '\\')}`,
+        content,
+      })),
+    );
+    expect((await app.readBackup(file)).attachments).toHaveLength(1);
+
     const alone = await app.readBackup(await files.get('data.json')!());
     expect(alone.collections.concepts).toEqual([concept]);
     expect(alone.missingFiles).toEqual(['diagram.png']);

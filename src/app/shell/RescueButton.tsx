@@ -12,8 +12,9 @@ async function rescue(): Promise<string> {
     const { file, problem, missingFiles, hasEarlierData } = await rescueData();
     downloadFile(file, 'haostudy-backup', 'zip');
     return [
-      'Downloaded. As soon as HaoStudy works again, you can restore this file in Settings, Data and backup.',
-      ...(problem ? [`${problem}.`] : []),
+      problem
+        ? `Downloaded. The file contains everything that could be read, but this version could not restore it as it is: ${problem}. Keep it until that is repaired.`
+        : 'Downloaded. As soon as HaoStudy works again, you can restore this file in Settings, Data and backup.',
       ...(missingFiles.length > 0
         ? [`These images or files could not be read: ${missingFiles.join(', ')}.`]
         : []),

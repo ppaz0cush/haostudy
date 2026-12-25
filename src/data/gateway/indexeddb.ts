@@ -168,10 +168,17 @@ export function createIndexedDbGateway(options: DatabaseOptions = {}): DataGatew
       db.transaction('rw', everything, async () => {
         const workspace = await readMeta('workspace');
         if (!workspace) throw new Error('There is no data to exchange it with');
-        const { info, snapshot } = await readKeptWorkspace(db, keptId, migrations, true);
+        const { info, snapshot, isComplete } = await readKeptWorkspace(
+          db,
+          keptId,
+          migrations,
+          true,
+        );
         await keepCurrent(workspace.id);
-        // An original of an older version stays, because upgrading it may turn out to be wrong.
-        const isExchanged = info.reason === 'replaced' && info.schemaVersion === schemaVersion;
+        // An original of an older version stays, because upgrading it may turn out to be wrong. So
+        // does one with changes that could not be applied.
+        const isExchanged =
+          info.reason === 'replaced' && info.schemaVersion === schemaVersion && isComplete;
         if (isExchanged) await removeKept(db, keptId);
         // Open tabs and late changes recognize their data by the id. A state from before an update
         // must therefore not take it, and neither must one of two that were replaced.

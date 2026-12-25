@@ -4,6 +4,8 @@ import { currentSchemaVersion, migrateChange } from '../migrations';
 const PREFIX = 'haostudy:unsaved:';
 const ownKey = `${PREFIX}${Math.random().toString(36).slice(2)}`;
 let ownWorkspaceId = '';
+/** What this start could not recover, by key. */
+const leftOut = new Map<string, string>();
 
 export interface JournalEntry {
   version: number;
@@ -83,10 +85,13 @@ export const journal = {
     });
   },
 
-  /** Whether another tab left changes to the current workspace. */
+  /** Whether another tab left changes to the current workspace that the next start may recover. */
   hasLeftovers(): boolean {
     return this.readAll().some(
-      ({ key, workspaceId }) => key !== ownKey && workspaceId === ownWorkspaceId,
+      ({ key, workspaceId }) =>
+        key !== ownKey &&
+        workspaceId === ownWorkspaceId &&
+        leftOut.get(key) !== localStorage.getItem(key),
     );
   },
 
@@ -94,9 +99,13 @@ export const journal = {
   forget(contents: readonly JournalContent[], except?: ReadonlySet<UnsavedChange>): void {
     for (const { key, workspaceId, changes } of contents) {
       const entries = changes.filter((change) => except?.has(change));
-      const version = currentSchemaVersion();
-      if (entries.length === 0) localStorage.removeItem(key);
-      else localStorage.setItem(key, JSON.stringify({ version, workspaceId, entries }));
+      if (entries.length === 0) {
+        localStorage.removeItem(key);
+        continue;
+      }
+      const text = JSON.stringify({ version: currentSchemaVersion(), workspaceId, entries });
+      localStorage.setItem(key, text);
+      leftOut.set(key, text);
     }
   },
 };
