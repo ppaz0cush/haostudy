@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DocBlock } from '@/domain';
+import { readVersion, readVersions } from '../history/records';
 import { startProgram, type Program } from '../testing/program';
 import type { DocumentAnswer, DocumentChange } from './schema';
 
@@ -357,4 +358,24 @@ describe('content that would not work in the app is refused', () => {
     const answer = await change('POST', '/blocks', { blocks: [drawing] });
     expect(answer.error?.message).toMatch(/another document shows it already/);
   });
+});
+
+it('keeps every state of a text, even when the same program changes it again at once', async () => {
+  await change('POST', '/blocks', { markdown: 'One' });
+  for (const markdown of ['Two', 'Three']) {
+    await change('PUT', '', { markdown }, await withVersion());
+  }
+  const { earlier } = await readVersions(env.DB, program.workspaceId, 'documents', `doc_${id}`);
+  const plainTexts = earlier.map(async ({ revision }) => {
+    const version = await readVersion(
+      env.DB,
+      program.workspaceId,
+      'documents',
+      `doc_${id}`,
+      revision,
+    );
+    return (JSON.parse(version) as { value: { plainText: string } }).value.plainText;
+  });
+  expect(await Promise.all(plainTexts)).toEqual(['Two', 'One']);
+  expect(earlier.map(({ writtenBy }) => writtenBy)).toEqual(['key: Copilot', 'key: Copilot']);
 });

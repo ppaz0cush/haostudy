@@ -27,8 +27,8 @@ it('gives a program with a key every table, page by page, as it is stored', asyn
   await env.DB.batch(
     values.map(([record, revision, content]) =>
       env.DB.prepare(
-        `INSERT INTO content_versions (workspace_id, table_name, record_id, revision, written_at, written_by, replaced_at, record, size, refers_to)
-         VALUES (?1, 'documents', ?2, ?3, '2026', 'x', '2026', ?4, 1, '[]')`,
+        `INSERT INTO content_versions (workspace_id, table_name, record_id, revision, written_at, written_by, replaced_at, record, size, refers_to, data_version)
+         VALUES (?1, 'documents', ?2, ?3, '2026', 'x', '2026', ?4, 1, '[]', 1)`,
       ).bind(id, record, revision, content),
     ),
   );

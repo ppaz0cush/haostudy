@@ -143,3 +143,28 @@ function dropMissingIds(tx: Tx, collection: CollectionName, id: Id): void {
     if (existing.length < ids.length) tx.update(collection, id, { [key]: existing });
   }
 }
+
+/**
+ * How deleting other records has changed this one. The history only knows how it was before, and by now it may look
+ * different for other reasons. Undo needs both to tell what exactly it has to give back.
+ */
+export function afterDeletion<K extends CollectionName>(
+  collection: K,
+  record: Collections[K],
+  isDeleted: (collection: CollectionName, id: Id) => boolean,
+): Collections[K] {
+  const after = { ...record } as Record<string, unknown>;
+  for (const [key, target] of Object.entries(LISTS[collection] ?? {})) {
+    after[key] = ((after[key] ?? []) as readonly Id[]).filter((id) => !isDeleted(target, id));
+  }
+  if (collection === 'relationships' && isDeleted('relationshipTypes', after.typeId as Id)) {
+    after.typeId = FALLBACK_RELATIONSHIP_TYPE_ID;
+  }
+  return after as unknown as Collections[K];
+}
+
+/** The topics and concepts that a record is linked with. */
+export const linksOf = <K extends CollectionName>(collection: K, record: Collections[K]): Id[] =>
+  Object.entries(LISTS[collection] ?? {}).flatMap(([key, target]) =>
+    target === 'relationships' ? [] : ((record as unknown as Record<string, Id[]>)[key] ?? []),
+  );

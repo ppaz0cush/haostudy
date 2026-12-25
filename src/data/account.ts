@@ -22,10 +22,14 @@ interface Access {
 }
 export const useAccess = create<Access>()(() => ({ problem: null, isAsking: false }));
 
+let signedInAt = 0;
+
 /** The way from this page to its server. */
 export const connection = createConnection({
-  onBlocked: (error) => {
+  onBlocked: (error, sentAt) => {
     const problem = error instanceof SignedOutError ? 'signed-out' : 'outdated';
+    // It was on its way while the user signed in, and says nothing about the new session.
+    if (problem === 'signed-out' && sentAt < signedInAt) return;
     if (problem === 'signed-out') void forgetCopy();
     // Every attempt to save fails the same way. Once the user has closed the question, it stays closed.
     if (useAccess.getState().problem !== problem) useAccess.setState({ problem, isAsking: true });
@@ -44,6 +48,7 @@ export async function signIn(password: string): Promise<void> {
   await connection.send('POST', '/account/sign-in', {
     proof: await deriveProof(password, parameters),
   });
+  signedInAt = performance.now();
   const { problem } = useAccess.getState();
   useAccess.setState({ problem: null, isAsking: false });
   // Whatever was written while the session had ended, and what others have done since.

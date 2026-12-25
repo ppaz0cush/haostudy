@@ -17,7 +17,7 @@ const DESCRIPTION = `HaoStudy is the knowledge base of one person, who also revi
 
 **Errors** say in \`error.message\` what to do differently. A request that is refused has changed nothing.
 
-**Taking back.** Every answer to a changed text contains the blocks that were there before, which you can send again. The user finds everything that was deleted in the trash of the app, and earlier versions of every text in its history.
+**Taking back.** Every answer to a changed text contains the blocks that were there before, which you can send again. The user finds what was deleted in the trash of the app, and the text before each of your changes in the version history of the concept or question. After two days, only the last version of each day stays. A single review or place on a board is not in the trash.
 
 **This is what the user knows, in the user's words.** Search before you create something, because it may exist already. Do not correct, rephrase, translate, merge or delete anything that you were not asked to.`;
 

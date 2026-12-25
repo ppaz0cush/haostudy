@@ -29,6 +29,16 @@ it('arranges its concepts so that none covers another', async () => {
   expect(connections).toHaveLength(1);
 });
 
+it('arranges the first concepts of an empty board as well', async () => {
+  await program.create('/connections', { sourceId: concepts[0], targetId: concepts[1] });
+  const id = await program.create('/boards', { name: 'Board' });
+  const { nodes } = await program.ask<NodesAnswer>('POST', `/boards/${id}/nodes`, {
+    nodes: concepts.map((conceptId) => ({ conceptId })),
+  });
+  expect(nodes).toHaveLength(4);
+  expect(overlapping(nodes)).toEqual([]);
+});
+
 describe('with an arrangement of the user', () => {
   let id: string;
   beforeEach(async () => {

@@ -16,6 +16,7 @@ import { documentRoutes } from './documents/routes';
 import { drawingRoutes } from './drawings/routes';
 import { fileRoutes } from './files/routes';
 import { graphRoutes } from './graph/routes';
+import { historyRoutes } from './history/routes';
 import { ApiError, explainDatabaseError, explainRefusal } from './http/errors';
 import { describeApi } from './http/openapi';
 import { requireSafeAddress, sendHeaders } from './http/protection';
@@ -95,6 +96,7 @@ export function createApp() {
   // Whatever is added below needs somebody who has signed in.
   api.use(requireSession, requireCurrentApp);
   api.route('/', workspaceRoutes);
+  api.route('/', historyRoutes);
   api.route('/', fileRoutes);
   api.route('/', overviewRoutes);
   api.route('/', viewRoutes);

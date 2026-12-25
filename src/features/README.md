@@ -13,6 +13,7 @@ One folder per capability. Each has a README; read that one before changing the 
 | `boards`       | Boards arranged by hand                                        |
 | `exploration`  | Discovering connections across boards                          |
 | `revision`     | Topic pages, session builder, practice                         |
+| `history`      | Earlier versions of texts and fields, and the trash            |
 | `settings`     | Preferences, topics, kinds of connection, data                 |
 | `ai-access`    | Reading and navigation for AI assistants (MCP)                 |
 

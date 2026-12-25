@@ -1,4 +1,10 @@
-import { isContentTable, type ContentTable, type RecordChange, type WireRecords } from '@/contract';
+import {
+  currentSchemaVersion,
+  isContentTable,
+  type ContentTable,
+  type RecordChange,
+  type WireRecords,
+} from '@/contract';
 import type { Id, IsoDateTime } from '@/domain';
 import { readRecords } from '../records/read';
 import { SQL } from '../records/statements';
@@ -82,9 +88,7 @@ export async function keepVersions(
   let left = MAX_COMPRESSED;
   for (const [table, group] of Map.groupBy(changes, (change) => change.table)) {
     if (!isContentTable(table)) continue;
-    const next = new Map(
-      group.map(({ id, value }) => [id, value ? sizeOf(value as WireRecords[ContentTable]) : 0]),
-    );
+    const next = new Map(group.map((change) => [change.id, change]));
     const { results } = await db
       .prepare(
         `SELECT t.id, t.revision, t.created_at AS createdAt, t.updated_at AS updatedAt,
@@ -96,9 +100,11 @@ export async function keepVersions(
       )
       .bind(workspaceId, JSON.stringify([...next.keys()]), table)
       .all<Existing>();
-    const worthKeeping = results.filter((existing) =>
-      isWorthKeeping(existing, { at: now, actor, size: next.get(existing.id) ?? 0 }),
-    );
+    const worthKeeping = results.filter((existing) => {
+      const { value, keepsVersion } = next.get(existing.id)!;
+      const size = value ? sizeOf(value as WireRecords[ContentTable]) : 0;
+      return keepsVersion || isWorthKeeping(existing, { at: now, actor, size });
+    });
     const short = worthKeeping.filter(({ size }) => (left -= size) >= 0);
     const contents =
       short.length === 0
@@ -122,8 +128,8 @@ export async function keepVersions(
         db
           .prepare(
             `INSERT OR IGNORE INTO content_versions
-               (workspace_id, table_name, record_id, revision, written_at, written_by, replaced_at, record, size, refers_to)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
+               (workspace_id, table_name, record_id, revision, written_at, written_by, replaced_at, size, refers_to, data_version, record)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
           )
           .bind(
             workspaceId,
@@ -133,9 +139,10 @@ export async function keepVersions(
             existing.updatedAt,
             existing.writtenBy,
             at,
-            await compress(record),
             record.length,
             JSON.stringify(idsOfContentIn(record)),
+            currentSchemaVersion(),
+            await compress(record),
           ),
         ...(await thinOut(db, workspaceId, table, id, now)),
       );
@@ -154,15 +161,15 @@ const copyVersion = (
   db
     .prepare(
       `INSERT OR IGNORE INTO content_versions
-         (workspace_id, table_name, record_id, revision, written_at, written_by, replaced_at, record, size, refers_to)
-       SELECT ?1, ?2, v.id, v.revision, v.updated_at, v.written_by, ?4, v.record, length(v.record),
+         (workspace_id, table_name, record_id, revision, written_at, written_by, replaced_at, size, refers_to, data_version, record)
+       SELECT ?1, ?2, v.id, v.revision, v.updated_at, v.written_by, ?4, length(v.record),
          (SELECT json_group_array(id) FROM (
             SELECT id FROM attachments WHERE workspace_id = ?1 UNION ALL SELECT id FROM drawings WHERE workspace_id = ?1
-          ) WHERE instr(v.record, id) > 0)
+          ) WHERE instr(v.record, id) > 0), ?5, v.record
        FROM (SELECT t.*, ${SQL[table].record} AS record FROM ${CONTENT[table].table} t
              WHERE t.workspace_id = ?1 AND t.id = ?3) v`,
     )
-    .bind(workspaceId, table, id, at);
+    .bind(workspaceId, table, id, at, currentSchemaVersion());
 
 async function thinOut(
   db: D1Database,

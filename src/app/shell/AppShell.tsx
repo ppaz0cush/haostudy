@@ -4,6 +4,7 @@ import { persistence, redo, undo } from '@/data';
 import { AccessDialog } from '@/features/account';
 import { useAiClients } from '@/features/ai-access';
 import { DrawingHost, useOpenDrawing } from '@/features/drawings';
+import { HistoryHost } from '@/features/history';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
 import { routes, usePeek } from '@/navigation';
 import { handOverInput } from '@/shared/lib/waiting-input';
@@ -44,6 +45,7 @@ export function AppShell() {
       </div>
       <DrawingHost notice={<SaveErrorBar />} />
       <OverlayHost />
+      <HistoryHost />
       <AccessDialog />
       <Suspense>
         {dialog === 'palette' && <CommandPalette onClose={closeDialog} />}

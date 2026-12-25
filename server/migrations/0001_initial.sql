@@ -318,13 +318,17 @@ CREATE TABLE changes (
   table_name TEXT NOT NULL,              -- as in the API, for example "boardNodes"
   record_id TEXT NOT NULL,
   kind TEXT NOT NULL,                    -- create, update, delete, or lost: an edit that a later one has overruled
-  before TEXT,                           -- the record as it was, or the lost version; not for documents and drawings
   batch_id TEXT NOT NULL,                -- chosen by the client, which recognizes its own work by it
+  step_id TEXT,                          -- the same for everything that was changed by one deletion: one entry of the trash
   at TEXT NOT NULL,
   actor TEXT NOT NULL,                   -- who made it
+  data_version INTEGER NOT NULL,         -- of the data format in which "before" is written
+  before TEXT,                           -- the record as it was, or the lost version; not for documents and drawings
   PRIMARY KEY (workspace_id, revision, table_name, record_id, kind)
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX changes_deletions ON changes (workspace_id, revision) WHERE kind = 'delete';
+CREATE INDEX changes_deletions ON changes (workspace_id, table_name, record_id, revision) WHERE kind = 'delete';
+CREATE INDEX changes_by_record ON changes (workspace_id, table_name, record_id, revision) WHERE before IS NOT NULL;
+CREATE INDEX changes_by_step ON changes (workspace_id, step_id) WHERE step_id IS NOT NULL;
 
 -- Earlier versions of documents and drawings: the record as JSON, compressed with gzip unless it is very long.
 CREATE TABLE content_versions (
@@ -335,9 +339,10 @@ CREATE TABLE content_versions (
   written_at TEXT NOT NULL,
   written_by TEXT NOT NULL,
   replaced_at TEXT NOT NULL,
-  record ANY NOT NULL,                   -- a blob when it is compressed, otherwise text
   size INTEGER NOT NULL,                 -- before compression
   refers_to TEXT NOT NULL,               -- ids of the files and drawings in it, which must be kept as well
+  data_version INTEGER NOT NULL,         -- of the data format in which "record" is written
+  record ANY NOT NULL,                   -- a blob when it is compressed, otherwise text. Last, so that nobody reads past it
   PRIMARY KEY (workspace_id, table_name, record_id, revision)
 ) STRICT;
 

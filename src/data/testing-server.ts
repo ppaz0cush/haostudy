@@ -94,7 +94,7 @@ const [migrations, { createApp }, { createSession }] = await Promise.all([
 ]);
 const app = createApp();
 
-/** A server of its own and a key for it. Its database is a new one, unless there is one that is ready to use. */
+/** A server of its own, with a browser that is signed in and a key for a program. Its database is new, unless one is ready. */
 export async function createServer(ready?: Pick<Database, 'prepare' | 'batch'>) {
   const env = { DB: ready ?? new Database(), FILES: new Files(), ENVIRONMENT: 'local' };
   if (!ready) {
@@ -102,8 +102,9 @@ export async function createServer(ready?: Pick<Database, 'prepare' | 'batch'>) 
       await env.DB.batch(queries.map((sql) => env.DB.prepare(sql)));
     }
   }
+  const { token: session } = await createSession(env.DB, 'browser', 'Test');
   const { token: key } = await createSession(env.DB, 'key', 'Test');
-  return { fetch: app.fetch, env, key };
+  return { fetch: app.fetch, env, session, key };
 }
 
 let server = await createServer();
@@ -121,9 +122,11 @@ export const runSql = async (sql: string, ...values: SQLInputValue[]) =>
       .all()
   ).results;
 
-/** A request as it arrives at a server. Browsers tell its size on their own. */
-export function asSent(url: string, init: RequestInit): Request {
+/** A request as it arrives at a server. Browsers add all of this on their own. */
+export function asSent(url: string, init: RequestInit, session: string): Request {
   const headers = new Headers(init.headers);
+  headers.set('Cookie', `haostudy_session=${session}`);
+  headers.set('Origin', new URL(url).origin);
   const { body } = init;
   if (body) headers.set('Content-Length', String(new Blob([body as string | Blob]).size));
   return new Request(url, { ...init, headers });
@@ -147,9 +150,8 @@ export function connect(
   createConnection: (options: object) => Connection,
   network?: Network,
 ): Connection {
-  const send = (url: string, init: RequestInit) => {
-    return server.fetch(asSent(url, init), server.env);
-  };
+  const send = (url: string, init: RequestInit) =>
+    server.fetch(asSent(url, init, server.session), server.env);
   const travel = () => new Promise((resolve) => setTimeout(resolve, network?.latency));
   const sendDisturbed = async (url: string, init: RequestInit) => {
     if (network?.isOffline) throw new TypeError('Failed to fetch');
@@ -167,9 +169,5 @@ export function connect(
     if (network.losesAnswers) throw new TypeError('Failed to fetch');
     return answer;
   };
-  return createConnection({
-    origin: 'http://localhost',
-    headers: { Authorization: `Bearer ${server.key}` },
-    fetch: sendDisturbed,
-  });
+  return createConnection({ origin: 'http://localhost', fetch: sendDisturbed });
 }

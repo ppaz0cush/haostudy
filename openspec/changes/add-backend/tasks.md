@@ -16,10 +16,10 @@ somebody has seen it work.
 ## Features
 
 - [x] BE-05 Knowledge, topics and connections in the API
-- [x] BE-06 Documents, drawings and files in the API: limits, private access (screens for earlier versions: with the trash)
+- [x] BE-06 Documents, drawings and files in the API: limits, private access
 - [x] BE-07 Boards and graph in the API
 - [x] BE-08 Questions and reviews in the API
-- [ ] BE-09 Preferences on the server (done), screens for keys and sessions (done), trash and earlier versions
+- [x] BE-09 Preferences on the server, screens for keys and sessions, trash and earlier versions
 - [x] BE-11 Import from the browser, and tests with data of every earlier version
 
 ## Operation

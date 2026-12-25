@@ -76,12 +76,26 @@ export interface RecordChange {
   table: TableName;
   id: Id;
   value: WireRecord | null;
+  /**
+   * The same for everything that one deletion has changed, such as a concept with its connections. It becomes one
+   * entry of the trash. Without it, everything that a batch deletes belongs together.
+   */
+  step?: string | undefined;
+  /** What this replaces must stay in the history: the user has decided to replace it, or a program does. */
+  keepsVersion?: boolean | undefined;
 }
 
 const recordChange = z.object({
   table: z.enum(TABLE_NAMES),
   id: z.string().min(1).max(200),
   value: z.record(z.string(), z.unknown()).nullable(),
+  step: z.string().min(1).max(64).optional().meta({
+    description:
+      'The same for everything that was changed by one deletion: one entry of the trash. By default, everything that a batch deletes',
+  }),
+  keepsVersion: z.boolean().optional().meta({
+    description: 'Keep the text or drawing that this replaces as a version, whatever its age',
+  }),
 });
 
 export const saveRequestSchema = z.object({

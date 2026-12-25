@@ -5,7 +5,7 @@ import {
   reserveDrawing,
   saveDrawingPreview,
 } from '@/data';
-import type { Drawing, DrawingPreview, Id } from '@/domain';
+import type { Drawing, DrawingContent, DrawingPreview, Id } from '@/domain';
 import { loadEngine } from './engines';
 
 async function render(drawing: Drawing): Promise<void> {
@@ -51,14 +51,27 @@ export function pictureUrl(
   if (existing) return existing;
   const loading = readAttachment(attachmentId)
     .then((blob) => blob.text())
-    .then((svg) => {
-      const themed = theme === 'dark' ? darken(svg) : svg;
-      return URL.createObjectURL(new Blob([themed], { type: 'image/svg+xml' }));
-    });
+    .then((svg) => urlOf(svg, theme));
   urls.set(key, loading);
   loading.catch(() => urls.delete(key));
   return loading;
 }
+
+/**
+ * A picture of content for which none is stored, such as an earlier version. Whoever asks for it gives the URL back
+ * (`URL.revokeObjectURL`).
+ */
+export async function drawPicture(
+  content: DrawingContent,
+  theme: 'light' | 'dark',
+): Promise<{ url: string; width: number }> {
+  const engine = await loadEngine(content.format);
+  const { svg, width } = await engine.renderPicture(content, readAttachment);
+  return { url: urlOf(svg, theme), width };
+}
+
+const urlOf = (svg: string, theme: 'light' | 'dark'): string =>
+  URL.createObjectURL(new Blob([theme === 'dark' ? darken(svg) : svg], { type: 'image/svg+xml' }));
 
 const INVERT = 'invert(93%) hue-rotate(180deg)';
 /** Undoes the above, so that photos and screenshots keep their colors. */

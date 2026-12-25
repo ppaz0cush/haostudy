@@ -23,8 +23,8 @@ ${schema}
 INSERT INTO drawings VALUES ('w', 'd', ${quote(JSON.stringify({ text: long }))}, NULL, '[]', ${quote(long)}, 'me', '', '', 3);
 INSERT INTO drawings VALUES ('w', 'e', '{}', NULL, '[]', unistr('BEGIN TRANSACTION;\u000aprintf("one line\\n");\u000d\u000aCOMMIT; -- \\r'), 'me', '', '', 4);
 INSERT INTO workspaces VALUES ('w', 'current', 9007199254740993, '', 1, '', NULL, '', NULL, NULL);
-INSERT INTO content_versions VALUES ('w', 'documents', 'c', 1, '', '', '', X'${compressed.toString('hex')}', 5, '[]');
-INSERT INTO content_versions VALUES ('w', 'documents', 'c', 2, '', '', '', 'short', 5, '[]');
+INSERT INTO content_versions VALUES ('w', 'documents', 'c', 1, '', '', '', 150000, '[]', 5, X'${compressed.toString('hex')}');
+INSERT INTO content_versions VALUES ('w', 'documents', 'c', 2, '', '', '', 5, '[]', 5, 'short');
 PRAGMA writable_schema=ON;
 CREATE TABLE IF NOT EXISTS sqlite_sequence(name,seq);
 DELETE FROM sqlite_sequence;
