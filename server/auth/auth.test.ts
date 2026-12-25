@@ -204,6 +204,24 @@ describe('access', () => {
     expect(await codeOf(program.ask('GET', '/workspace'))).toBe('signed_out');
   });
 
+  it('is listed with its last use, of which the first is noted at once', async () => {
+    const client = await signedInClient();
+    const { key } = await client.ask<{ key: string }>('POST', '/account/keys', { name: 'Copilot' });
+    const minutesAgo = new Date(Date.now() - 5 * 60_000).toISOString();
+    await env.DB.prepare(
+      "UPDATE sessions SET created_at = ?1, last_used_at = ?1 WHERE kind = 'key'",
+    )
+      .bind(minutesAgo)
+      .run();
+    const lastUse = async () => {
+      const { entries } = await client.ask<{ entries: AccessEntry[] }>('GET', '/account/access');
+      return entries.find(({ kind }) => kind === 'key')!.lastUsedAt;
+    };
+    expect(await lastUse()).toBe(minutesAgo);
+    await createClient({ key }).send('GET', '/workspace');
+    expect(await lastUse()).not.toBe(minutesAgo);
+  });
+
   it('ends for all other browsers when the password is changed', async () => {
     const client = await signedInClient();
     const other = createClient();

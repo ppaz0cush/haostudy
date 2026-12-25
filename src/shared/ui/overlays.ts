@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { create } from 'zustand';
 import { placeOf, type MenuEntry, type PopupAnchor } from './menu-types';
+import type { Progress } from './ProgressBar';
 
 interface MenuRequest {
   place: ReturnType<typeof placeOf>;
@@ -20,6 +21,8 @@ interface ConfirmRequest {
   description?: string;
   confirmLabel: string;
   danger?: boolean;
+  /** There is nothing to decide. */
+  isMessage?: boolean;
   resolve: (confirmed: boolean) => void;
 }
 
@@ -27,16 +30,18 @@ interface OverlayState {
   menu: (MenuRequest & { key: number }) | null;
   popover: (PopoverRequest & { key: number }) | null;
   confirm: ConfirmRequest | null;
+  progress: Progress | null;
 }
 
 /**
- * One menu, one popover and one confirmation exist for the whole app and are opened on demand.
+ * One menu, one popover, one confirmation and one progress dialog exist for the whole app and are opened on demand.
  * OverlayHost renders them. This keeps large tables and boards light and opening instant.
  */
 export const useOverlays = create<OverlayState>()(() => ({
   menu: null,
   popover: null,
   confirm: null,
+  progress: null,
 }));
 
 let nextKey = 0;
@@ -81,3 +86,11 @@ export function confirm(request: Omit<ConfirmRequest, 'resolve'>): Promise<boole
     });
   });
 }
+
+/** For what the user must not miss. Everything else is said with a `toast`, which leaves on its own. */
+export async function tell(title: string, description: string): Promise<void> {
+  await confirm({ title, description, confirmLabel: 'OK', isMessage: true });
+}
+
+/** Nothing can be done in the app until it is null again. */
+export const showProgress = (progress: Progress | null): void => useOverlays.setState({ progress });

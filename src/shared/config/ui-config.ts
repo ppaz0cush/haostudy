@@ -9,6 +9,8 @@ export const UI = {
   documentSaveDelay: 350,
   /** The same for drawings, which are larger. */
   drawingSaveDelay: 800,
+  /** Without any pause, what was typed or drawn is handed over after this time. A crash before that would lose it. */
+  longestInputDelay: 2000,
   /** Pause after the last change before a batch is sent, and how long it can wait while changes never pause. */
   persistDelay: 1000,
   longestPersistDelay: 8000,

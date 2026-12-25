@@ -3,6 +3,7 @@ import type {
   KeptWorkspace,
   Position,
   RefusedRecord,
+  Settings,
   StoredRecords,
   TableName,
   WorkspaceCollections,
@@ -58,6 +59,9 @@ export interface RemoteDelta {
 export interface StoredWorkspace {
   /** Different after all data was replaced. */
   id: string;
+  createdAt: IsoDateTime;
+  /** Names where the data came from; null when it began here. */
+  source: string | null;
   position: Position;
   /** Earlier states of the data, latest first. */
   kept: KeptWorkspace[];
@@ -155,4 +159,8 @@ export interface DataGateway {
   /** Exchanges the current workspace with a kept one. */
   bringBack(keptId: string): Promise<void>;
   deleteKept(keptId: string): Promise<void>;
+  /** What the user has chosen. It does not belong to a workspace. */
+  loadSettings(): Promise<Settings>;
+  /** Changes the given settings, and returns all of them. */
+  saveSettings(settings: Settings): Promise<Settings>;
 }

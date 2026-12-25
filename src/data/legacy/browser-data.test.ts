@@ -67,6 +67,7 @@ describe('data that earlier versions stored in this browser', () => {
     expect(await findBrowserData(name)).toEqual({
       counts: { concepts: 3, questions: 2, boards: 1, documents: 2, files: 3 },
       changedAt: expect.stringMatching(/^2026-/) as string,
+      source: 'browser:w1',
       kept: [],
     });
     const { source } = await prepareBrowserData(name);

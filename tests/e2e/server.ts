@@ -34,8 +34,11 @@ export interface TestServer {
   stop: () => Promise<void>;
 }
 
+/** `stress` is several times the demo content, see `src/mock-data/testing-stress.ts`. */
+export type Dataset = 'demo' | 'stress';
+
 /** The finished app on a server of its own, with a database that nobody else uses. */
-export async function startTestServer(): Promise<TestServer> {
+export async function startTestServer(dataset: Dataset): Promise<TestServer> {
   const harness = createTestHarness({
     workers: [{ configPath: path('dist-test/haostudy/wrangler.json') }],
   });
@@ -54,10 +57,11 @@ export async function startTestServer(): Promise<TestServer> {
   const { setFirstPassword } = await loadTypeScript<{
     setFirstPassword: (db: Database, password: object) => Promise<void>;
   }>('server/auth/password.ts');
-  const { fillWithDemo } = await loadTypeScript<{
-    fillWithDemo: (origin: string, key: string) => Promise<string>;
+  const { fillServer } = await loadTypeScript<{
+    fillServer: (origin: string, key: string, dataset: Dataset) => Promise<string>;
   }>('src/data/testing-demo.ts');
-  const template = await fillWithDemo(origin, (await createSession(db, 'key', 'Test')).token);
+  const { token: key } = await createSession(db, 'key', 'Test');
+  const template = await fillServer(origin, key, dataset);
   const { results: tables } = await db
     .prepare(
       `SELECT m.name, (SELECT group_concat(name) FROM pragma_table_info(m.name) WHERE name <> 'workspace_id') AS columns
@@ -70,6 +74,7 @@ export async function startTestServer(): Promise<TestServer> {
   const hideAll = () => [
     db.prepare('DELETE FROM sessions'),
     db.prepare('DELETE FROM credentials'),
+    db.prepare('DELETE FROM settings'),
     db.prepare("UPDATE workspaces SET status = 'importing', kept_at = NULL"),
   ];
   return {

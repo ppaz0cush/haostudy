@@ -2,11 +2,14 @@ import { Check, CloudAlert, LoaderCircle } from 'lucide-react';
 import { persistence, useAccess, useSaveStatus } from '@/data';
 import { downloadBackup } from '@/features/settings';
 import { plural } from '@/shared/lib/format';
+import { useHasWaitingInput } from '@/shared/lib/waiting-input';
 import { Button } from '@/shared/ui/Button';
 
 /** Quiet while everything works. Problems are shown by SaveErrorBar instead. */
 export function SaveIndicator() {
-  const { phase } = useSaveStatus();
+  const status = useSaveStatus();
+  const isTyping = useHasWaitingInput();
+  const phase = isTyping && status.phase === 'saved' ? 'pending' : status.phase;
   const saved = phase === 'saved';
   const Icon = phase === 'error' ? CloudAlert : saved ? Check : LoaderCircle;
   const label = {

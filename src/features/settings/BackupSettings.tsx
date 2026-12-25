@@ -1,59 +1,49 @@
 import { Download, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { fitSnapshot, readBackup, replaceWorkspace, type KeptWorkspace } from '@/data';
-import { formatDateTime, plural } from '@/shared/lib/format';
+import { fitSnapshot, readBackup, useLastBackup } from '@/data';
+import { formatDateTime, reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
-import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { describeMissing, downloadBackup, reasonOf } from './backup-actions';
-import { useLastBackup } from './last-backup';
-import { SettingGroup, SettingRow } from './SettingRow';
+import { SettingGroup, SettingRow } from '@/shared/ui/SettingRow';
+import { describeMissing, downloadBackup } from './backup-actions';
+import { ImportDialog, type ImportPlan } from './ImportDialog';
 
-export const KEPT = 'The current data is kept, and you can bring it back here afterwards.';
-
-export const describeSize = ({ concepts, questions, boards }: KeptWorkspace['counts']): string =>
-  [plural(concepts, 'concept'), plural(questions, 'question'), plural(boards, 'board')].join(', ');
-
-async function restore(file: File): Promise<void> {
-  try {
-    const { missingFiles, ...backup } = await readBackup(file);
-    const { snapshot, repairs } = fitSnapshot(backup);
-    const { concepts, questions, boards } = snapshot.collections;
-    const size = describeSize({
-      concepts: concepts.length,
-      questions: questions.length,
-      boards: boards.length,
-    });
-    const missing = missingFiles.length > 0 ? ` It lacks ${describeMissing(missingFiles)}.` : '';
-    const corrected =
-      repairs.length > 0
-        ? ` Some of it does not fit together and will be corrected: ${repairs.join('; ')}.`
-        : '';
-    const isConfirmed = await confirm({
-      title: 'Replace everything with this backup?',
-      description: `It contains ${size}.${missing}${corrected} ${KEPT}`,
-      confirmLabel: 'Restore backup',
-    });
-    if (isConfirmed) await replaceWorkspace(snapshot, { source: `backup:${file.name}` });
-  } catch (error) {
-    toast({ title: 'The backup could not be restored', description: reasonOf(error) });
-  }
+async function planRestore(file: File): Promise<ImportPlan> {
+  const { missingFiles, settings, source, ...backup } = await readBackup(file);
+  const { snapshot, repairs } = fitSnapshot(backup);
+  const missing =
+    missingFiles.length > 0 ? [`The backup lacks ${describeMissing(missingFiles)}`] : [];
+  return { snapshot, source, settings, notes: [...missing, ...repairs] };
 }
 
 export function BackupSettings() {
   const { at } = useLastBackup();
   const input = useRef<HTMLInputElement>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [isReading, setIsReading] = useState(false);
+  const [plan, setPlan] = useState<ImportPlan | null>(null);
+  // The buttons are not disabled meanwhile: they would lose the focus, and the dialog could not give it back.
   const download = async () => {
+    if (isCreating) return;
     setIsCreating(true);
     await downloadBackup();
     setIsCreating(false);
+  };
+  const read = async (file: File) => {
+    if (isReading) return;
+    setIsReading(true);
+    try {
+      setPlan(await planRestore(file));
+    } catch (error) {
+      toast({ title: 'The backup could not be restored', description: reasonOf(error) });
+    }
+    setIsReading(false);
   };
 
   return (
     <SettingGroup
       title="Backup"
-      description="One file with everything: concepts, documents, drawings, images, questions, reviews and boards. It is a ZIP archive that you can also open without this app."
+      description="One file with everything: concepts, documents, drawings, images, questions, reviews, boards and settings. It is a ZIP archive that you can also open without this app."
     >
       <SettingRow
         label="Download a backup"
@@ -62,7 +52,7 @@ export function BackupSettings() {
         <Button
           icon={Download}
           variant="primary"
-          disabled={isCreating}
+          aria-busy={isCreating}
           onClick={() => void download()}
         >
           {isCreating ? 'Preparing…' : 'Download'}
@@ -79,12 +69,13 @@ export function BackupSettings() {
             const file = event.target.files?.[0];
             // Allows choosing the same file again.
             event.target.value = '';
-            if (file) void restore(file);
+            if (file) void read(file);
           }}
         />
-        <Button icon={Upload} onClick={() => input.current?.click()}>
-          Choose file…
+        <Button icon={Upload} aria-busy={isReading} onClick={() => input.current?.click()}>
+          {isReading ? 'Checking…' : 'Choose file…'}
         </Button>
+        {plan && <ImportDialog from="backup" plan={plan} onClose={() => setPlan(null)} />}
       </SettingRow>
     </SettingGroup>
   );

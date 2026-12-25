@@ -1,6 +1,7 @@
 import { currentSchemaVersion } from '@/contract';
 import { tryToRestore, writeBackup, type Backup } from './backup';
 import { getGateway, journal } from './persistence';
+import { currentSettings } from './settings';
 import { emptySnapshot } from './snapshot';
 
 /**
@@ -22,7 +23,9 @@ export async function rescueData(): Promise<Backup> {
       );
       return { ...emptySnapshot(), missingFiles: [] };
     });
-  const { file, missingFiles } = await writeBackup(snapshot, currentSchemaVersion(), unsaved);
+  const settings = await currentSettings().catch(() => ({}));
+  const content = { ...snapshot, settings };
+  const { file, missingFiles } = await writeBackup(content, currentSchemaVersion(), unsaved);
   problems.push(...(await tryToRestore(file)).problems);
   return {
     file,

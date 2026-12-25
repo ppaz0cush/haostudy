@@ -1,5 +1,5 @@
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
-import { startTestServer, type TestServer } from './server.ts';
+import { startTestServer, type Dataset, type TestServer } from './server.ts';
 
 interface TestFixtures {
   /** Errors in the console of the browser that belong to the test. */
@@ -16,16 +16,16 @@ interface TestFixtures {
  * A test fails when the page logs an error, unless it opts out with `allowErrors`. That includes everything that the
  * security policy of the page forbids (`public/_headers`). It also fails when the page asks a server on the internet.
  */
-export const test = base.extend<TestFixtures, { server: TestServer }>({
+export const test = base.extend<TestFixtures, { dataset: Dataset; server: TestServer }>({
+  /** What "demo" means for the server of a whole file. */
+  dataset: ['demo', { option: true, scope: 'worker' }],
   server: [
-    // Playwright reads the names of the parameters to find out what a fixture needs.
-    // oxlint-disable-next-line no-empty-pattern
-    async ({}, provide) => {
-      const server = await startTestServer();
+    async ({ dataset }, provide) => {
+      const server = await startTestServer(dataset);
       await provide(server);
       await server.stop();
     },
-    { scope: 'worker', timeout: 60_000 },
+    { scope: 'worker', timeout: 120_000 },
   ],
   startWith: ['demo', { option: true }],
   withMcp: [false, { option: true }],

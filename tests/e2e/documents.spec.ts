@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { addParagraph, pageEditor } from './editors';
 import { expect, reload, test, waitUntilSaved } from './fixtures';
-import { addStoredBlocks } from './stored';
+import { addStoredBlocks, readStored } from './stored';
 
 /** A 2x2 PNG. */
 const PNG =
@@ -143,6 +143,37 @@ test.describe('documents', () => {
     await check();
     // The editor's highlighting has arrived when the code consists of colored parts.
     await expect(editor.locator('[data-content-type=codeBlock] span[style]').first()).toBeVisible();
+  });
+
+  test('code keeps its colors next to code in a language that nobody knows', async ({
+    page,
+    server,
+  }) => {
+    const code = (id: string, language: string, text: string) => ({
+      id,
+      type: 'codeBlock',
+      props: { language },
+      content: [{ type: 'text', text, styles: {} }],
+      children: [],
+    });
+    await addStoredBlocks(server, 'cpt_redis-cluster', [
+      code('known', 'sql', 'select 1'),
+      code('other-name', 'ini', 'max_connections = 100'),
+      code('unknown', 'cobol', 'DISPLAY "HELLO"'),
+    ]);
+    await page.goto('/concepts/cpt_redis-cluster');
+    const colored = (id: string) => page.locator(`.bn-editor [data-id="${id}"] span[style]`);
+    await expect(colored('known').first()).toBeVisible();
+    await expect(colored('other-name').first()).toBeVisible();
+    await expect(page.locator('.bn-editor [data-id="unknown"]').first()).toContainText(
+      'DISPLAY "HELLO"',
+    );
+    // Its name stays what it was, for the day when the language is supported.
+    await page.locator('.bn-editor [data-id="unknown"] code').first().click();
+    await page.keyboard.type('X');
+    await waitUntilSaved(page);
+    const { blocks } = await readStored(server, 'documents', 'doc_redis-cluster');
+    expect(JSON.stringify(JSON.parse(String(blocks)))).toContain('"language":"cobol"');
   });
 
   test('blocks are inserted from the slash menu, and the reader shows them the same way', async ({

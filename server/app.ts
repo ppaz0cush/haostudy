@@ -14,6 +14,7 @@ import { ApiError, explainDatabaseError } from './http/errors';
 import { requireSafeAddress, sendHeaders } from './http/protection';
 import { createRouter, type AppEnv } from './http/router';
 import { healthRoutes } from './maintenance/health';
+import { settingsRoutes } from './settings/routes';
 import { workspaceRoutes } from './workspaces/routes';
 
 /** A tab that was opened before an update would store records in a form that is outdated. */
@@ -95,6 +96,7 @@ export function createApp() {
   api.use(requireSession, requireCurrentApp);
   api.route('/', workspaceRoutes);
   api.route('/', fileRoutes);
+  api.route('/', settingsRoutes);
 
   const app = createRouter();
   app.get('*', sendPage);
