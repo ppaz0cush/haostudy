@@ -69,6 +69,11 @@ describe('documentation', () => {
   });
 });
 
+it('the status stays short, because every agent reads it first', () => {
+  const lines = readFileSync(join(ROOT, 'docs/STATUS.md'), 'utf8').split('\n');
+  expect(lines.length, 'Remove what is no longer news from docs/STATUS.md').toBeLessThan(80);
+});
+
 /** Every tool looks for its instructions in another place. All of them must end up in the same files. */
 describe('instructions for AI tools', () => {
   const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');

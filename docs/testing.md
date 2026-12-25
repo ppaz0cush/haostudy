@@ -26,6 +26,9 @@ changed, and `test:perf` after changes to tables, boards, the editor or the data
   `'use no memo'` and give the reason in a comment.
 - **What the user does:** `tests/e2e`, one file per spec in `openspec/specs`. This is the safety net for refactoring.
 
+Unit tests get a clock that only goes forward (`src/shared/testing/steady-clock.ts`), because the one of WSL may jump back. Messages
+between tabs and other things that take time are waited for by their effect, never for a fixed time.
+
 Test behavior, not implementation. A new rule gets a unit test, a new user-visible behavior an end-to-end scenario,
 and a bug a test that failed before the fix. Do not repeat the same case on several levels.
 

@@ -12,6 +12,8 @@ The user has years of data in the old shape. Reading it must never fail or lose 
 3. **Migration.** Append an entry to `MIGRATIONS` in `src/data/migrations.ts` with the next version. It receives a record in the old
    shape and returns the new one. The same function upgrades IndexedDB and old backup files.
    - Never change or remove an existing migration.
+   - Two branches must not use the same version for different changes. Before merging, give yours the next one, and never open data
+     of one branch with the app of the other.
    - Treat the input as unknown: a field may be missing.
    - Removing a field: keep it for one version and stop using it, unless it is certainly worthless.
 4. **Creation.** Set the default in the `create…` operation.

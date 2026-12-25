@@ -310,7 +310,9 @@ test.describe('documents', () => {
       .getByRole('link')
       .click();
     const editor = page.locator('.bn-editor');
+    // An image that could not be loaded is complete, too, but has no size.
     await expect(editor.locator('img')).toHaveJSProperty('complete', true);
+    await expect(editor.locator('img')).not.toHaveJSProperty('naturalWidth', 0);
     await expect(editor.locator('table')).toContainText('MOVED');
     await expect(page.getByLabel('Filter concepts')).toHaveValue('redis cluster');
   });
