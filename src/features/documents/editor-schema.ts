@@ -1,4 +1,5 @@
-import { BlockNoteSchema, createCodeBlockSpec } from '@blocknote/core';
+import { BlockNoteSchema, createCodeBlockSpec, type PartialBlock } from '@blocknote/core';
+import type { DocBlock } from '@/domain';
 import { createDrawingBlock } from './DrawingBlock';
 import { CODE_LANGUAGES } from './highlight';
 
@@ -18,3 +19,9 @@ export const schema = BlockNoteSchema.create().extend({
 });
 
 export type DocumentEditor = typeof schema.BlockNoteEditor;
+
+type EditorBlock = PartialBlock<typeof schema.blockSchema>;
+
+/** Our stored blocks have the same structure as BlockNote's; this is where the types meet. */
+export const toEditor = (blocks: readonly DocBlock[]) => blocks as unknown as EditorBlock[];
+export const fromEditor = (blocks: unknown) => blocks as DocBlock[];

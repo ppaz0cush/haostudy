@@ -170,4 +170,33 @@ test.describe('documents', () => {
     await expect(pageEditor(page)).toContainText('The last words.');
     await expect(pageEditor(page)).toContainText('More on the page.');
   });
+
+  test('undo takes back what was written here, not what another tab wrote', async ({
+    page,
+    context,
+  }) => {
+    const other = await context.newPage();
+    for (const tab of [page, other]) {
+      await tab.goto('/concepts/cpt_rate-limiting');
+      await expect(pageEditor(tab)).toContainText('A limit is a policy');
+    }
+    await addParagraph(page, pageEditor(page), 'From this tab.');
+    await expect(pageEditor(other)).toContainText('From this tab.');
+    await addParagraph(other, pageEditor(other), 'From the other tab.');
+    await expect(pageEditor(page)).toContainText('From the other tab.');
+
+    await page.bringToFront();
+    // The cursor is still where it was.
+    await page.keyboard.type(' Typed later.');
+    await expect(pageEditor(page).getByText('From this tab.')).toHaveText(
+      'From this tab. Typed later.',
+    );
+    for (let count = 0; count < 5; count++) await page.keyboard.press('Control+z');
+    await expect(pageEditor(page)).not.toContainText('From this tab.');
+    await expect(pageEditor(page)).toContainText('From the other tab.');
+    await expect(pageEditor(page)).toContainText('A limit is a policy');
+    await reload(page);
+    await expect(pageEditor(page)).toContainText('From the other tab.');
+    await expect(pageEditor(page)).not.toContainText('From this tab.');
+  });
 });

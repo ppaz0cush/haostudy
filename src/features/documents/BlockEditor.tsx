@@ -1,5 +1,4 @@
 import '@blocknote/shadcn/style.css';
-import type { PartialBlock } from '@blocknote/core';
 import { SyntaxHighlightingExtension } from '@blocknote/core/extensions';
 import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
@@ -12,16 +11,11 @@ import { useResolvedTheme } from '@/shared/preferences';
 import { BlockMenu } from './BlockMenu';
 import { useFollowLink } from './document-links';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
-import { schema } from './editor-schema';
+import { fromEditor, schema, toEditor } from './editor-schema';
 import { getHighlighter } from './highlight';
+import { showOutsideChange } from './outside-changes';
 
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
-
-type EditorBlock = PartialBlock<typeof schema.blockSchema>;
-
-/** Our stored blocks have the same structure as BlockNote's; this is where the types meet. */
-const toEditor = (blocks: readonly DocBlock[]) => blocks as unknown as EditorBlock[];
-const fromEditor = (blocks: unknown) => blocks as DocBlock[];
 
 interface BlockEditorProps {
   /** The stored content, or null while nothing is stored. What others write into it is shown. */
@@ -82,16 +76,14 @@ export default function BlockEditor({
     onChange(blocks, basedOn);
   }, UI.documentSaveDelay);
 
-  const showOutsideChange = useEffectEvent((blocks: readonly DocBlock[]) => {
+  const show = useEffectEvent((blocks: readonly DocBlock[]) => {
     if (isSame(blocks, synced.current)) return;
     const hasDraft = save.cancel();
     // What was typed since the last save must survive, too.
     const next = hasDraft
       ? mergeBlocks(synced.current, fromEditor(editor.document), blocks)
       : blocks;
-    const cursor = editor.isFocused() ? editor.getTextCursorPosition().block.id : null;
-    editor.replaceBlocks(editor.document, toEditor(next));
-    if (cursor && editor.getBlock(cursor)) editor.setTextCursorPosition(cursor, 'end');
+    showOutsideChange(editor, next);
     // Replacing counts as a change for the editor, but there is only something to save for a
     // draft. Two editors of the same document would otherwise keep each other saving.
     save.cancel();
@@ -100,7 +92,7 @@ export default function BlockEditor({
   });
   useEffect(() => {
     // While nothing is stored, there is nothing to show either.
-    if (stored) showOutsideChange(stored);
+    if (stored) show(stored);
   }, [stored]);
 
   return (

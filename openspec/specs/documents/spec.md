@@ -39,6 +39,11 @@ The app SHALL keep everything that is written into a document that is open in mo
 - **WHEN** a block was changed in two places before either knew of the other
 - **THEN** both versions are kept, one below the other
 
+#### Scenario: Undo
+
+- **WHEN** the user undoes changes after something was written into the document elsewhere
+- **THEN** only what was written here is taken back, and the cursor stays where it is when text arrives
+
 ### Requirement: Images
 
 The app SHALL store pasted, dropped and uploaded images with the workspace, separate from the text.
