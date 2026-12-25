@@ -10,6 +10,7 @@ Commands for running, inspecting and rescuing the app: `npm run tool -- <command
 | `command.ts`           | What a command is. `Refusal` is an answer in plain words instead of an error                          |
 | `commands/`            | One file for each command: options, help and the text of the result                                   |
 | `typescript.ts`        | `loadTypeScript` runs code of the app and the server in Node, so that no rule exists twice            |
+| `ports.ts`             | The ports of the app and of development, and whether one is free                                      |
 | `places.ts`            | Opens whatever `--from` names as a `Source`                                                           |
 | `stored/`              | Reading: `source.ts` (what all places have in common), integrity, comparison, statistics, schema      |
 | `data/`                | The data folder: where things are, the lock, copies, migrations, and refusing to start with less data |

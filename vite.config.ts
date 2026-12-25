@@ -12,9 +12,6 @@ import { readBuild } from './tools/build-information.ts';
 import { ALIAS, yamlPlugin } from './tools/typescript.ts';
 import { defineConfig } from 'vitest/config';
 
-/** `npm start` serves the user's real workspace there. Development and tests never use this port. */
-const APP_PORT = 5180;
-const DEV_PORT = Number(process.env.PORT ?? 5181);
 /** Where the local server keeps its data. The user's app and tests have folders of their own. */
 const STATE = process.env.HAOSTUDY_STATE ?? '.wrangler/state';
 
@@ -93,8 +90,6 @@ export default defineConfig(async ({ mode }) => ({
     tailwindcss(),
   ],
   resolve: { alias: ALIAS },
-  server: { port: DEV_PORT, strictPort: true },
-  preview: { port: Number(process.env.PORT ?? APP_PORT), strictPort: true },
   build: {
     // Excalidraw's core is loaded together with the canvas only.
     chunkSizeWarningLimit: 2000,
