@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addConceptToBoard,
   changeRelationshipType,
+  correctReview,
   createBoard,
   createConcept,
   createQuestion,
@@ -16,12 +17,17 @@ import {
   deleteTopic,
   ensureFallbackRelationshipType,
   FALLBACK_RELATIONSHIP_TYPE_ID,
+  recordReview,
+  removeReview,
   setRelationshipsHidden,
   updateBoardNodes,
   updateConcepts,
+  updateQuestions,
   updateRelationship,
   updateTopic,
   type Concept,
+  type Confidence,
+  type Id,
   type Tx,
 } from '@/domain';
 import { replaceEntities, useEntities } from './entity-store';
@@ -207,5 +213,73 @@ describe('a record that returns', () => {
     step((tx) => deleteConcepts(tx, [a.id]));
     expect(undo()?.done).toBe(true);
     expect(nodes()).toMatchObject([{ boardId: node.boardId, conceptId: a.id }]);
+  });
+});
+
+describe('a rating', () => {
+  let id: Id;
+  beforeEach(() => {
+    ({ id } = transact({ label: 'Add' }, (tx) => createQuestion(tx, { title: 'Why?' })));
+  });
+  const rate = (confidence: Confidence, scope?: string) =>
+    transact({ label: 'Rate', scope }, (tx) => recordReview(tx, id, confidence))!;
+  const setByHand = (confidence: Confidence) =>
+    step((tx) => updateQuestions(tx, [id], { confidence }), 'elsewhere');
+  const question = () => state().questions.get(id)!;
+  /** What each review says, and what the question had before it. */
+  const reviews = () =>
+    [...state().questionReviews.values()]
+      .toSorted((one, other) => one.reviewedAt.localeCompare(other.reviewedAt))
+      .map(({ confidence, previousConfidence }) => [previousConfidence, confidence]);
+
+  it('stays that of the last review when correcting the one before it is undone', () => {
+    const first = rate(2);
+    step((tx) => correctReview(tx, first, 4));
+    rate(4, 'elsewhere');
+    undo();
+    expect(question().confidence).toBe(4);
+    expect(reviews()).toEqual([
+      [null, 2],
+      [2, 4],
+    ]);
+    redo();
+    expect(question().confidence).toBe(4);
+    expect(reviews()).toEqual([
+      [null, 4],
+      [4, 4],
+    ]);
+  });
+
+  it('goes back when its correction is undone, unless it was changed again', () => {
+    const review = rate(2);
+    const undoFirst = step((tx) => correctReview(tx, review, 4));
+    undo();
+    expect([question().confidence, reviews()]).toEqual([2, [[null, 2]]]);
+    redo();
+    expect([question().confidence, reviews()]).toEqual([4, [[null, 4]]]);
+
+    step((tx) => correctReview(tx, review, 5));
+    setByHand(4);
+    undoFirst();
+    expect([question().confidence, reviews()]).toEqual([4, [[null, 5]]]);
+  });
+
+  it('goes back to what was set by hand before it was corrected', () => {
+    const review = rate(2);
+    setByHand(5);
+    step((tx) => correctReview(tx, review, 3));
+    undo();
+    expect([question().confidence, reviews()]).toEqual([5, [[null, 2]]]);
+  });
+
+  it('stays that of the last review when an earlier one comes back', () => {
+    rate(2);
+    const second = rate(4);
+    step((tx) => removeReview(tx, second));
+    vi.setSystemTime(Date.now() + 1000);
+    rate(2, 'elsewhere');
+    vi.useRealTimers();
+    undo();
+    expect(question()).toMatchObject({ confidence: 2, reviewCount: 3 });
   });
 });

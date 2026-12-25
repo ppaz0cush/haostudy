@@ -68,6 +68,17 @@ The app SHALL record a review with a rating from 1 (blank) to 5 (fluent) and upd
 - **THEN** the review is removed, and confidence, last review and review count are as before
 - **AND** taking back several reviews in any order leaves the question as it was before all of them
 
+#### Scenario: Undoing a correction
+
+- **WHEN** a correction is undone after the question was reviewed again
+- **THEN** the corrected review says again what it said before, and the confidence stays that of the last review
+- **AND** a confidence that was set by hand since then stays as well
+
+#### Scenario: Rated in two tabs
+
+- **WHEN** the same question is rated in two tabs or on two computers
+- **THEN** both reviews are kept, and the number of reviews is the number of those that exist
+
 #### Scenario: Confidence by hand
 
 - **WHEN** the user changes the confidence as a property

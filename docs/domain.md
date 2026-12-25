@@ -56,7 +56,7 @@ can be taken back right after rating. Rating again within five minutes corrects 
 next rating a new review. Going back to a question in the running practice session is an explicit correction, so it changes that
 review at any time. Otherwise a review is never touched later, because future spaced repetition depends on it. Taking a review
 back leaves no trace of it: the review after it then started from the confidence before both, unless another one was set by hand
-in between. `reviewCount`, `lastReviewedAt` and `confidence` of the question are a summary of its reviews; confidence can also be
+in between. The same goes for undoing a correction. `reviewCount`, `lastReviewedAt` and `confidence` of the question are a summary of its reviews; confidence can also be
 set by hand.
 
 **Note.** One per question, for what to remember next time. Writing it is an edit, not a review. It can give hints, so it is hidden

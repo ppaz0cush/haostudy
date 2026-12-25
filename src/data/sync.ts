@@ -4,6 +4,7 @@ import {
   summarizeReviews,
   type CollectionName,
   type Id,
+  type QuestionReview,
 } from '@/domain';
 import type { Position } from '@/contract';
 import { UI } from '@/shared/config/ui-config';
@@ -238,10 +239,7 @@ export function fitTogether(records: readonly { table: string; id: Id }[]): void
   );
   const tx = createRecordingTx();
   repairReferences(tx, refs);
-  for (const { collection, id } of refs) {
-    // A review can be in both versions of a question. Then adding up both has counted it twice.
-    if (collection === 'questions' && persistence.get(collection, id)) summarizeReviews(tx, id);
-  }
+  for (const id of findRated(refs)) summarizeReviews(tx, id);
   const changes = tx.changes().filter(({ before, after }) => !isSame(before, after));
   applyEntityChanges(changes);
   persistence.enqueue(
@@ -250,6 +248,21 @@ export function fitTogether(records: readonly { table: string; id: Id }[]): void
         ({ table: collection, id, value: after ?? null, base: before }) as QueuedChange,
     ),
   );
+}
+
+/**
+ * Questions whose reviews have to be counted again, because both versions of them may count the same review. A
+ * question can also be as it is stored although one of its reviews is not: the review was taken back, or came back,
+ * while an answer of the server was lost.
+ */
+function findRated(refs: readonly { collection: CollectionName; id: Id }[]): Set<Id> {
+  const ids = refs.flatMap(({ collection, id }) => {
+    const unsaved = persistence.get(collection, id);
+    if (unsaved?.table === 'questions') return [id];
+    if (unsaved?.table !== 'questionReviews') return [];
+    return (unsaved.value ?? (unsaved.base as QuestionReview | undefined))?.questionId ?? [];
+  });
+  return new Set(ids);
 }
 
 /** The server cannot tell what has changed, so the page is loaded again. Unsaved changes are merged after that. */

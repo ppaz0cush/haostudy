@@ -62,6 +62,8 @@ from `index.ts` only.
 - Never write a record without its `base`.
 - What was combined may contradict itself, for example a concept in a topic that is gone. `repairReferences` in the domain fixes that. The
   server refuses it otherwise.
+- The reviews of a question are counted again whenever one of them is still unsaved after combining (`findRated`), and not only when the
+  question is. Otherwise a review that was taken back while an answer got lost is counted forever.
 - What the server refuses stays unsaved and visible, and does not keep the rest from being saved.
 - Every tab holds a lock on its journal. Another one only adopts a journal whose lock is free, or both would save the same text. It is
   forgotten once its changes are in the journal of the new tab. What fits to no workspace stays.

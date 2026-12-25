@@ -50,8 +50,10 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **Tables and practice**
 
-- After two tabs rated the same question at about the same time, the number of reviews can be one too low until the next one
-  (`merge.ts`), and undoing a correction can leave a confidence that is not the one of the last review (`domain/operations/questions.ts`).
+- When two tabs or computers rate the same question without knowing of each other, both reviews are kept and counted. But undoing the later
+  one gives the question the confidence from before both, and not that of the other review. The same happens when both of them take their rating
+  back and bring it back in turns (`data/merge.ts`, `data/revert.ts`). To know better, reviews would have to learn what came before them
+  while they are combined. A rule that only guesses could overwrite a confidence that was set by hand, which is worse.
 - "Just now" does not change while a page stays open (`shared/lib/format.ts`).
 
 **App and settings**
@@ -59,6 +61,10 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 - The collapsed sidebar shows neither whether everything is saved nor that a backup is due.
 - After switching to another window and back, Escape in a field restores the text that was saved by the switch, not the one before.
 - Faint text has slightly less contrast than recommended (`tokens.css`), and segmented choices ignore the arrow keys (`controls.tsx`).
+- Whoever creates something and undoes that before it was saved, within about a second, sees the page reload by itself as soon as something is
+  saved in another tab or on another computer. Nothing is lost except for the steps to undo. The server counts the deletion of what it never had
+  as a change, but does not note it, so it cannot tell what is new since (`logChanges` in `server/workspaces/save.ts`, `delta.ts`). Either the
+  queue drops such a change (`data/persistence/queue.ts`), or the server notes it.
 
 **AI access**
 
