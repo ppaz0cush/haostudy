@@ -1,6 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import { named, pageOf } from '../http/schemas';
-import type { Found } from '../shared/selection';
+import type { Complete, Found } from '../shared/selection';
 
 export const fileSchema = named(
   'File',
@@ -45,5 +45,5 @@ export const uploadQuery = z.strictObject({
 
 export const toFile = ({ value }: Found<'attachments'>): FileAnswer => {
   const { id, name, mimeType, size, sha256, createdAt } = value;
-  return { id, name, mimeType, size, sha256, createdAt };
+  return { id, name, mimeType, size, sha256, createdAt } satisfies Complete<'attachments'>;
 };

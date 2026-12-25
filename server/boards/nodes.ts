@@ -23,7 +23,10 @@ const answerWith = (copy: WorkingCopy, boardId: Id, conceptIds: readonly Id[]): 
   nodes: copy
     .list('boardNodes')
     .filter(({ conceptId }) => conceptIds.includes(conceptId))
-    .map((node) => toNode(node, copy.get('concepts', node.conceptId)?.title)),
+    .map((node) => {
+      const concept = JSON.stringify(copy.get('concepts', node.conceptId));
+      return toNode({ value: node, also: { concept } });
+    }),
 });
 
 /** A concept that is there already keeps its place, so that nothing moves that the user has arranged. */

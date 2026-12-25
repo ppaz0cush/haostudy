@@ -1,0 +1,149 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { RecordChange } from '@/contract';
+import {
+  EMPTY_CONCEPT_FILTER,
+  EMPTY_QUESTION_FILTER,
+  filterConcepts,
+  filterQuestions,
+  PRIORITIES,
+  questionsForPractice,
+  readinessOf,
+  STATUSES,
+  type Concept,
+  type ConceptFilter,
+  type Question,
+  type QuestionFilter,
+} from '@/domain';
+import type { Overview } from '../overview/schema';
+import { startProgram, type Program } from '../testing/program';
+import { concept, connection, question, text, topic } from '../testing/records';
+
+/**
+ * The app filters with functions of the domain, and the server with SQL, because it cannot load everything for each
+ * request. Both have to find the same, so whoever changes a rule in one of them is reminded of the other.
+ */
+const DAY = 86_400_000;
+const TOPICS = ['top_0', 'top_1', 'top_2'];
+const pick = <T>(values: readonly T[], index: number): T => values[index % values.length]!;
+
+const mixed = (index: number) => ({
+  topicIds: pick([[], ['top_0'], ['top_1', 'top_0'], ['top_2']], index),
+  status: pick(STATUSES, Math.floor(index / 4)),
+  priority: pick(PRIORITIES, index),
+  archivedAt: index % 7 === 6 ? '2026-01-02T03:04:05.678Z' : null,
+});
+
+const concepts = Array.from({ length: 60 }, (_, index) =>
+  concept(`cpt_${index}`, { ...mixed(index), documentId: index % 5 ? null : `doc_c${index}` }),
+);
+const CONNECTED = [2, 9, 23, 31].map((index) => [`cpt_${index}`, `cpt_${index + 1}`] as const);
+const questions = Array.from({ length: 120 }, (_, index) =>
+  question(`qst_${index}`, {
+    ...mixed(index),
+    conceptIds: pick([[], ['cpt_1'], ['cpt_2', 'cpt_1'], ['cpt_3'], []], index),
+    confidence: pick([null, 1, 2, 3, 4, 5, 4] as const, index),
+    // Half a day away from every limit, so that the time at which the test runs does not matter.
+    lastReviewedAt:
+      index % 7 ? new Date(Date.now() - (pick([1, 8, 40], index) - 0.5) * DAY).toISOString() : null,
+    answerDocumentId: index % 5 ? null : `doc_q${index}`,
+  }),
+);
+const texts = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].flatMap((index) => [
+  text(`doc_c${index}`, 'Words'),
+  text(`doc_q${index}`, 'Words'),
+  text(`doc_q${index + 60}`, 'Words'),
+]);
+const valuesOf = <T>(changes: readonly RecordChange[]) => changes.map(({ value }) => value as T);
+const allConcepts = valuesOf<Concept>(concepts);
+const allQuestions = valuesOf<Question>(questions);
+
+let program: Program;
+beforeAll(async () => {
+  program = await startProgram();
+  await program.store([
+    ...TOPICS.map((id) => topic(id)),
+    ...texts,
+    ...concepts,
+    ...CONNECTED.map(([source, target]) =>
+      connection(`rel_${source}`, source, target, 'rlt_related'),
+    ),
+    ...questions,
+  ]);
+});
+
+const list = async <T>(path: string) =>
+  (await program.ask<{ items: T[] }>('GET', `${path}&limit=200`)).items;
+const idsOf = (records: readonly { id: string }[]) => records.map(({ id }) => id).toSorted();
+
+it.each<[string, Partial<ConceptFilter>]>([
+  ['archived=no', {}],
+  ['archived=yes', { archived: true }],
+  ['topicIds=top_0,top_2', { topicIds: ['top_0', 'top_2'] }],
+  ['status=new,solid', { statuses: ['new', 'solid'] }],
+  ['priority=high', { priorities: ['high'] }],
+  ['document=with', { document: 'with' }],
+  ['document=without', { document: 'without' }],
+  ['isolated=true', { connections: 'isolated' }],
+  ['topicIds=top_2&isolated=true', { topicIds: ['top_2'], connections: 'isolated' }],
+])('concepts with %s are those that the app shows', async (query, filter) => {
+  const connected = new Set<string>(CONNECTED.flat());
+  const expected = filterConcepts(allConcepts, { ...EMPTY_CONCEPT_FILTER, ...filter }, (id) =>
+    connected.has(id),
+  );
+  expect(expected).not.toEqual([]);
+  expect(idsOf(await list<Concept>(`/concepts?${query}`))).toEqual(idsOf(expected));
+});
+
+it.each<[string, Partial<QuestionFilter>]>([
+  ['archived=no', {}],
+  ['archived=yes', { archived: true }],
+  ['topicIds=top_0,top_2', { topicIds: ['top_0', 'top_2'] }],
+  ['conceptIds=cpt_1,cpt_3', { conceptIds: ['cpt_1', 'cpt_3'] }],
+  ['status=editing', { statuses: ['editing'] }],
+  ['priority=medium,low', { priorities: ['medium', 'low'] }],
+  ['confidence=0,4', { confidences: [0, 4] }],
+  ['notReviewedForDays=7', { notReviewedForDays: 7 }],
+  ['answer=with', { answer: 'with' }],
+  ['answer=without', { answer: 'without' }],
+  ['topicIds=top_0&confidence=0,1', { topicIds: ['top_0'], confidences: [0, 1] }],
+])('questions with %s are those that the app shows', async (query, filter) => {
+  const expected = filterQuestions(allQuestions, { ...EMPTY_QUESTION_FILTER, ...filter });
+  expect(expected).not.toEqual([]);
+  expect(idsOf(await list<Question>(`/questions?${query}`))).toEqual(idsOf(expected));
+});
+
+describe('practice', () => {
+  it('has the questions and the order of the app', async () => {
+    const expected = questionsForPractice(allQuestions, {
+      topicIds: ['top_0'],
+      focus: 'weak',
+      order: 'weakest',
+    });
+    const found = await list<Question>(
+      '/questions?topicIds=top_0&needsPractice=true&sort=practice',
+    );
+    expect(idsOf(found)).toEqual(idsOf(expected));
+    // Among questions that are equal in all of this, the app mixes the topics by chance.
+    const importance = ({ confidence, priority, lastReviewedAt }: Question) => ({
+      confidence,
+      priority,
+      lastReviewedAt,
+    });
+    expect(found.map(importance)).toEqual(expected.map(importance));
+  });
+
+  it('is counted for each topic as in the app', async () => {
+    const { topics } = await program.ask<Overview>('GET', '/overview');
+    expect(topics).toHaveLength(TOPICS.length);
+    for (const counted of topics) {
+      const filter = { ...EMPTY_QUESTION_FILTER, topicIds: [counted.id] };
+      const readiness = readinessOf(filterQuestions(allQuestions, filter));
+      expect(counted).toMatchObject({
+        questions: readiness.total,
+        needsPractice: readiness.weak,
+        notRated: readiness.byConfidence[0],
+        lastReviewedAt: readiness.lastReviewedAt,
+      });
+    }
+  });
+});

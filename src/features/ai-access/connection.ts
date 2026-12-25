@@ -3,8 +3,7 @@ import { checkNow, useAccess } from '@/data';
 import { nowIso } from '@/domain';
 import { useAiAccess, useLastAiCall } from './access-store';
 import { getScreen, getSettings, openInApp } from './app-tools';
-import { getAttachment, getGraph, getOverview, getRecord, listRecords } from './read-tools';
-import { search } from './search';
+import { getAttachment, getGraph, getOverview, getRecord, listRecords, search } from './read-tools';
 import {
   PAGE_IS_OUTDATED,
   TAB_PATH,
@@ -31,7 +30,7 @@ const run: Record<
   (args: object, navigate: Navigate) => ToolContent[] | Promise<ToolContent[]>
 > = {
   get_overview: getOverview,
-  search: (args) => search(args as Args<typeof search>),
+  search,
   list_records: (args) => listRecords(args as Args<typeof listRecords>),
   get_record: (args) => getRecord(args as Args<typeof getRecord>),
   get_graph: (args) => getGraph(args as Args<typeof getGraph>),

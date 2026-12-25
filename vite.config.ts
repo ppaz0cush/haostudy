@@ -17,6 +17,9 @@ const APP_PORT = 5180;
 const DEV_PORT = Number(process.env.PORT ?? 5181);
 /** Where the local server keeps its data. The user's app and tests have folders of their own. */
 const STATE = process.env.HAOSTUDY_STATE ?? '.wrangler/state';
+// Otherwise, the runtime writes 10 KB about every request into the folder with the user's data, never deletes them, and takes
+// twice as long for each request.
+process.env.X_LOCAL_OBSERVABILITY ??= 'false';
 
 /** Serves Excalidraw's fonts from the app itself. It would load them from the internet otherwise. */
 function excalidrawFontsPlugin(): Plugin {

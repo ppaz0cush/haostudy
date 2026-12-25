@@ -16,7 +16,7 @@ description: Find out why HaoStudy does not start, shows an error, loses or miss
 4. **Reproduce it without the user's data:** `PORT=5191 npm run dev` with the demo content. If it only happens with the real data, take a backup into an empty
    folder: `npm run tool -- restore <backup> --data <empty folder>`, then `npm start -- --data <that folder> --port 5190`. Delete the folder at
    the end.
-5. **Narrow it down.** Console of the browser, `/api/v1/health`, the terminal of the app, and the header `X-Request-Id` of a failed request.
+5. **Narrow it down.** Console of the browser, `/api/v1/health`, `errors.log` in the folder of the data (the terminal, with `npm run dev`), and the header `X-Request-Id` of a failed request.
    `/settings/developer` simulates failed saves. `git log` since the version that worked; `npm run tool -- compare` when data is different.
 6. **Prove the cause** with a test that fails, then fix it ([testing](../../../docs/testing.md)). Is the same mistake possible elsewhere?
 7. **Data that a fault has changed** is corrected only when the user agrees, after a backup, and by a migration or in the app.
