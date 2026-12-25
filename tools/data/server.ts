@@ -25,7 +25,7 @@ const withKnownSizes = (files: R2Bucket): Pick<R2Bucket, 'get' | 'put'> => ({
 });
 
 /** The server itself, without a port, on the data of a folder. Whatever the tools store has passed its checks. */
-function serve({ db, files }: Runtime): App['fetch'] {
+export function serve({ db, files }: Runtime): App['fetch'] {
   const app = createApp();
   return (request) =>
     app.fetch(request, { DB: db, FILES: withKnownSizes(files), ENVIRONMENT: 'local' });

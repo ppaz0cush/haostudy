@@ -1,4 +1,4 @@
-import { readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { formatSize, plural } from '@/shared/lib/format';
 import { describeVerification, isGood } from '../backup/describe.ts';
@@ -23,14 +23,19 @@ ends with “-with-problems”. docs/backup.md says what is in it, and how to ma
 
 ${PLACES}`,
   options: { from: { type: 'string' }, to: { type: 'string' }, tidy: { type: 'boolean' } },
-  run: ({ option, has }) =>
-    withSource(option('from'), async (source) => {
-      const { file, size, manifest, verification } = await makeBackup(
+  run({ option, has }) {
+    // What is saved while the backup is made may be missing in it.
+    const at = new Date().toISOString();
+    return withSource(option('from'), async (source) => {
+      const { file, size, verification } = await makeBackup(
         source,
         folderFor(source, option('to')),
       );
       const isUsable = verification.problems.length === 0;
-      if (isUsable) noteBackup(source, { at: manifest.createdAt, file });
+      if (isUsable && source.home !== null) {
+        noteBackup(source.home, { at, file });
+        await source.tellApp?.(at);
+      }
       const removed = isUsable && has('tidy') ? tidy(dirname(file)) : [];
       return {
         isFine: isGood(verification),
@@ -43,12 +48,14 @@ ${PLACES}`,
         ].join('\n\n'),
         data: { file, size, removed, verification },
       };
-    }),
+    });
+  },
 };
 
 function folderFor({ home }: Source, chosen: string | undefined): string {
   if (chosen !== undefined) return resolve(chosen);
   if (home === null) throw new Refusal('Say where the backup should be: --to <folder>');
+  mkdirSync(home, { recursive: true, mode: 0o700 });
   return dataFolderAt(home).backups;
 }
 

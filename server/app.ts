@@ -12,6 +12,7 @@ import { accountRoutes, signInRoutes } from './auth/routes';
 import { fileRoutes } from './files/routes';
 import { ApiError, explainDatabaseError } from './http/errors';
 import { createRouter, type AppEnv } from './http/router';
+import { backupRoutes } from './maintenance/backup';
 import { healthRoutes } from './maintenance/health';
 import { settingsRoutes } from './settings/routes';
 import { workspaceRoutes } from './workspaces/routes';
@@ -97,6 +98,7 @@ export function createApp() {
   api.route('/', workspaceRoutes);
   api.route('/', fileRoutes);
   api.route('/', settingsRoutes);
+  api.route('/', backupRoutes);
 
   const app = createRouter();
   app.route(API_PATH, api);

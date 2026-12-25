@@ -27,6 +27,8 @@ export interface Source {
   readFile: (sha256: string) => Promise<Uint8Array<ArrayBuffer> | null>;
   /** All content that is there, also what the database does not know; null when nobody can tell. */
   listFiles: () => Promise<StoredFile[] | null>;
+  /** Tells the app when a backup was made. Null where that is not possible now. */
+  tellApp: ((at: string) => Promise<void>) | null;
   close: () => Promise<void>;
 }
 
@@ -52,6 +54,7 @@ export function sourceFrom(
     db,
     readFile,
     listFiles,
+    tellApp: null,
     async close() {
       db.close();
       await close();

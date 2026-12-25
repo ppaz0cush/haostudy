@@ -1,4 +1,5 @@
 import { createBuilder, preview } from 'vite';
+import { tellStoppedApp } from '../backup/last-backup.ts';
 import { Refusal, tell, type Command } from '../command.ts';
 import { askWhoIsThere } from '../data/address.ts';
 import { requireAllData } from '../data/check.ts';
@@ -67,6 +68,7 @@ async function serve(folder: DataFolder, port: number): Promise<void> {
   await (await createBuilder({ ...options, logLevel: 'error' })).buildApp();
   // Not before: when building fails, the version from yesterday can still use the data.
   await updateDatabase(folder);
+  await tellStoppedApp(folder);
   await preview(options);
 }
 

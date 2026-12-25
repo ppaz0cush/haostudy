@@ -8,7 +8,6 @@ import type { Report } from '../../tools/command.ts';
 import { health } from '../../tools/commands/health.ts';
 import { databaseIn, type DataFolder } from '../../tools/data/folder.ts';
 import { takeLock } from '../../tools/data/lock.ts';
-import type { Source } from '../../tools/stored/source.ts';
 import { addWorkspace, changeByHand, temporaryData, withRuntime } from './temporary-data.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -31,10 +30,7 @@ async function findProblems({ path }: DataFolder, port = 1): Promise<Record<stri
 
 function backedUp({ path }: DataFolder, days: number): string {
   const file = join(path, 'backup.zip');
-  noteBackup({ home: path, description: path } as Source, {
-    at: new Date(Date.now() - days * DAY).toISOString(),
-    file,
-  });
+  noteBackup(path, { at: new Date(Date.now() - days * DAY).toISOString(), file });
   return file;
 }
 

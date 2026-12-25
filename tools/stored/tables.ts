@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { PRIVATE_TABLES } from '../../server/maintenance/tables.ts';
 
-/** Who may use the app. It belongs to one installation and is never part of a backup or a comparison. */
-export const PRIVATE_TABLES: readonly string[] = ['sessions', 'credentials', 'failed_sign_ins'];
+export { PRIVATE_TABLES };
 
 /** Which migrations were applied. Wrangler writes it. */
 export const MIGRATIONS_TABLE = 'd1_migrations';

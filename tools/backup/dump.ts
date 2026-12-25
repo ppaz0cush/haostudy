@@ -65,7 +65,7 @@ function literalOfNumber(value: number): string {
   return /^-?\d+$/.test(text) ? `${text}.0` : text;
 }
 
-/** Makes a database from SQL, also from the one that `wrangler d1 export` writes. */
+/** Makes a database from SQL, also from what other programs for SQLite write. */
 export function loadDump(sql: string, target: string): void {
   const db = new DatabaseSync(target);
   try {

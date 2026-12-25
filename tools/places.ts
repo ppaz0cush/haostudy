@@ -7,6 +7,7 @@ import { Refusal, tell } from './command.ts';
 import { copyDatabase } from './data/copies.ts';
 import { dataFolderAt, userData, type DataFolder } from './data/folder.ts';
 import { filesOf, openLocal } from './stored/local.ts';
+import { isAddress, openRemote } from './stored/remote.ts';
 import { sourceFrom, temporaryFolder, type Source } from './stored/source.ts';
 
 /** For the help of every command that reads. */
@@ -14,7 +15,8 @@ export const PLACES = `A place is one of these. Without it, the data in HAOSTUDY
   <folder>            A data folder, for example .wrangler for the data of development
   <backup>.zip        A backup, or what Settings has downloaded, also when it was unpacked into a folder
   <copy>.sqlite       A copy of the database from before an update. Its files are taken from the data folder
-  <export>.sql        The database as SQL, for example from "wrangler d1 export". The same applies to its files`;
+  <export>.sql        The database as SQL. The same applies to its files
+  https://<address>   The published app. It needs a key from its settings, in the variable HAOSTUDY_KEY`;
 
 interface Choice {
   /** Has the files that belong to a database that comes alone. */
@@ -28,6 +30,7 @@ interface Choice {
 async function openPlace(place: string | undefined, choice: Choice): Promise<Source> {
   const { installation = userData() } = choice;
   if (place === undefined) return openLocal(installation);
+  if (isAddress(place)) return openRemote(place);
   const path = resolve(place);
   if (!existsSync(path)) throw new Refusal(`${path} does not exist.`);
   if (statSync(path).isDirectory()) {
@@ -39,9 +42,7 @@ async function openPlace(place: string | undefined, choice: Choice): Promise<Sou
   if (start.startsWith('PK')) return openBackup(path, choice);
   if (start.startsWith('SQLite format 3')) return openCopy(path, installation);
   if (start.trimStart().startsWith('{')) return openDownload(path, await openAsBlob(path));
-  if (path.endsWith('.sql')) {
-    return openSql(path, readFileSync(path, 'utf8'), filesOf(installation));
-  }
+  if (path.endsWith('.sql')) return openExport(path, installation);
   throw new Refusal(`${path} is no data of HaoStudy.\n\n${PLACES}`);
 }
 
@@ -74,6 +75,16 @@ async function openDownload(path: string, file: Blob): Promise<Source> {
   ];
   if (remarks.length > 0) tell(`${path}:\n${remarks.map((it) => `  ${it}`).join('\n')}\n`);
   return source;
+}
+
+function openExport(path: string, installation: DataFolder): Source {
+  const sql = readFileSync(path, 'utf8');
+  if (sql.startsWith('PRAGMA defer_foreign_keys=TRUE')) {
+    tell(
+      `${path} comes from “wrangler d1 export”, which does not keep every text: the two characters \\n, which are common in code, become a line break. Use a backup if there is one.\n`,
+    );
+  }
+  return openSql(path, sql, filesOf(installation));
 }
 
 async function openCopy(path: string, installation: DataFolder): Promise<Source> {

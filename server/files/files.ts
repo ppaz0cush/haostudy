@@ -45,6 +45,10 @@ export async function storeFile(
 const isStored = async (db: D1Database, sha256: string): Promise<boolean> =>
   (await db.prepare('SELECT 1 FROM files WHERE sha256 = ?1').bind(sha256).first()) !== null;
 
+/** Null when there is no such file. */
+export const readStoredFile = (files: R2Bucket, sha256: string): Promise<R2ObjectBody | null> =>
+  files.get(keyOf(sha256));
+
 interface AttachmentRow {
   name: string;
   mime_type: string;
@@ -85,7 +89,7 @@ export async function sendFile(
   if (request.headers.get('If-None-Match') === etag) {
     return new Response(null, { status: 304, headers });
   }
-  const content = await FILES.get(keyOf(file.sha256));
+  const content = await readStoredFile(FILES, file.sha256);
   if (!content) {
     console.error(JSON.stringify({ event: 'file_missing', workspaceId, id, sha256: file.sha256 }));
     throw new ApiError('not_found', 'The content of this file is missing in the storage');
