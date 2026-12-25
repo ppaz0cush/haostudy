@@ -38,7 +38,7 @@ export function BrowserDataSettings() {
       {'problem' in state ? (
         <SettingRow
           label="Data in this browser"
-          description={`It could not be read: ${state.problem}.`}
+          description={`It could not be read. ${state.problem}`}
         />
       ) : (
         <>

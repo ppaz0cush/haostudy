@@ -2,6 +2,7 @@ import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { persistence, rescueData } from '@/data';
 import { downloadFile } from '@/shared/lib/download';
+import { reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 
 /** Downloads everything and returns what to tell the user. */
@@ -13,14 +14,14 @@ async function rescue(): Promise<string> {
     downloadFile(file, 'haostudy-backup', 'zip');
     return [
       problem
-        ? `Downloaded. The file contains everything that could be read, but this version could not restore it as it is: ${problem}. Keep it until that is repaired.`
+        ? `Downloaded. The file contains everything that could be read, but this version could not restore it as it is: ${reasonOf(problem)} Keep it until that is repaired.`
         : 'Downloaded. As soon as HaoStudy works again, you can restore this file in Settings, Data and backup.',
       ...(missingFiles.length > 0
         ? [`These images or files could not be read: ${missingFiles.join(', ')}.`]
         : []),
     ].join(' ');
   } catch (error) {
-    return error instanceof Error ? `${error.message}.` : String(error);
+    return reasonOf(error);
   }
 }
 

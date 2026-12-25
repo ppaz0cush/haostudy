@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { NavigationType, useBlocker } from 'react-router';
 import { reserveDrawing, retryDrawing, useDrawing } from '@/data';
 import type { Id } from '@/domain';
+import { reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
 import { DrawingCanvas } from './DrawingCanvas';
@@ -52,7 +53,7 @@ function useSession(id: Id, format: string | null): Session {
       release();
     };
     open()
-      .catch((error: unknown): Session => ({ status: 'error', message: messageOf(error) }))
+      .catch((error: unknown): Session => ({ status: 'error', message: reasonOf(error) }))
       .then((next) => (isOpen ? setSession(next) : finish()))
       .catch(console.error);
     return () => {
@@ -62,8 +63,6 @@ function useSession(id: Id, format: string | null): Session {
   }, [id, format]);
   return session;
 }
-
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Going back in the browser means the canvas, because it hides the page that would change. */
 function useCloseWithBack(): void {

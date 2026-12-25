@@ -34,9 +34,7 @@ export function AccountSettings() {
       </SettingGroup>
       {problem && (
         <div role="alert" className="mb-8 rounded-md bg-danger-soft px-3 py-2.5">
-          <p className="text-danger">
-            Browsers and keys could not be loaded: {problem.replace(/\.$/, '')}.
-          </p>
+          <p className="text-danger">Browsers and keys could not be loaded. {problem}</p>
           <Button className="mt-2" onClick={() => void load()}>
             Try again
           </Button>

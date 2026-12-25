@@ -20,7 +20,7 @@ export function StorageUseRows() {
 
   if (!state) return <SettingRow label="Space" description="Measuring…" />;
   if ('problem' in state) {
-    return <SettingRow label="Space" description={`Not known at the moment: ${state.problem}.`} />;
+    return <SettingRow label="Space" description={`Not known at the moment. ${state.problem}`} />;
   }
   const { database, files } = state.use;
   return (

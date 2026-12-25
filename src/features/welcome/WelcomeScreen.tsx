@@ -52,7 +52,7 @@ export function WelcomeScreen({ onReady }: { onReady: () => void }) {
       {state.step === 'working' && <ProgressDialog label={state.label} value={state.done} />}
       {state.step === 'choosing' && state.error && (
         <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2 text-danger">
-          {state.error}. Nothing was changed.
+          {state.error} Nothing was changed.
         </p>
       )}
       <div className="flex flex-col gap-2">
@@ -85,7 +85,7 @@ export function WelcomeScreen({ onReady }: { onReady: () => void }) {
         />
       </div>
       {problem && (
-        <p className="mt-4 text-fg-muted">The data in this browser could not be read: {problem}.</p>
+        <p className="mt-4 text-fg-muted">The data in this browser could not be read. {problem}</p>
       )}
       <input
         ref={input}
