@@ -6,6 +6,7 @@ import { peekHref, usePeek, usePeekList, type PeekTarget } from '@/navigation';
 import { UI } from '@/shared/config/ui-config';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { IconButton } from '@/shared/ui/Button';
+import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { Loading } from '@/shared/ui/feedback';
 import { ResizeHandle } from '@/shared/ui/ResizeHandle';
 import { useShell } from './shell-store';
@@ -94,13 +95,15 @@ function OpenPanel({ target }: { target: PeekTarget }) {
         />
       </header>
       <div key={`${target.type}:${target.id}`} className="min-h-0 flex-1 overflow-y-auto pt-1">
-        <Suspense fallback={<Loading />}>
-          {target.type === 'concept' ? (
-            <ConceptPanel conceptId={target.id} />
-          ) : (
-            <QuestionPanel questionId={target.id} />
-          )}
-        </Suspense>
+        <ErrorBoundary onClose={close}>
+          <Suspense fallback={<Loading />}>
+            {target.type === 'concept' ? (
+              <ConceptPanel conceptId={target.id} />
+            ) : (
+              <QuestionPanel questionId={target.id} />
+            )}
+          </Suspense>
+        </ErrorBoundary>
       </div>
     </aside>
   );

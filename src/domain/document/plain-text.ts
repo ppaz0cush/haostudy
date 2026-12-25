@@ -1,10 +1,10 @@
 import type { DocBlock, DocInline, DocTable } from '../entities/document';
 
 export const isTable = (content: DocBlock['content']): content is DocTable =>
-  content !== undefined && !Array.isArray(content);
+  content !== undefined && 'rows' in content;
 
 export const inlineToText = (content: readonly DocInline[]): string =>
-  content.map((item) => (item.type === 'link' ? inlineToText(item.content) : item.text)).join('');
+  content.map((item) => ('content' in item ? inlineToText(item.content) : item.text)).join('');
 
 export const cellContent = (cell: DocTable['rows'][number]['cells'][number]): DocInline[] =>
   Array.isArray(cell) ? cell : cell.content;

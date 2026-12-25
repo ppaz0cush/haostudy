@@ -2,8 +2,11 @@ import type { Id, IsoDateTime, Timestamps } from './common';
 
 /**
  * Rich text is stored as a tree of blocks. The shape is our own and is structurally compatible
- * with BlockNote, so the editor can be replaced by writing one adapter. Unknown block types and
- * props are kept as they are.
+ * with BlockNote, so the editor can be replaced by writing one adapter.
+ *
+ * A document may come from a newer version of the app. When it contains blocks, inline content or
+ * styles that this version does not know, it is only shown and stays as it is. An unknown property
+ * of a known block does not prevent editing, and gets lost with the first change.
  */
 export interface DocText {
   type: 'text';

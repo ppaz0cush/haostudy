@@ -1,4 +1,11 @@
-import { documentToPlainText, nowIso, type DocBlock, type Id, type RichDocument } from '@/domain';
+import {
+  documentToPlainText,
+  mergeBlocks,
+  nowIso,
+  type DocBlock,
+  type Id,
+  type RichDocument,
+} from '@/domain';
 import { createContentCache, type ContentEntry } from './content-cache';
 import { isSame } from './merge';
 import { persistence } from './persistence';
@@ -11,18 +18,26 @@ export const receiveDocument = cache.receive;
 export const getCachedDocument = cache.get;
 export const retryDocument = (id: Id): void => void cache.load(id);
 
-/** Updates the content at once and queues it for saving. */
-export function saveDocument(id: Id, blocks: DocBlock[]): void {
+/**
+ * Updates the content at once and queues it for saving. `basedOn` is the content that the writer
+ * started from: when the document contains something else by now, e.g. from another editor in this
+ * tab, both changes are combined, so that saving never deletes what somebody else wrote.
+ */
+export function saveDocument(id: Id, blocks: DocBlock[], basedOn?: readonly DocBlock[]): void {
   const base = cache.get(id);
+  const content =
+    base && basedOn && !isSame(base.blocks, basedOn)
+      ? mergeBlocks(basedOn, blocks, base.blocks)
+      : blocks;
   // Editors also report changes they were given from outside. Saving those would never end.
-  if (base && isSame(base.blocks, blocks)) return;
+  if (base && isSame(base.blocks, content)) return;
   const now = nowIso();
   const document: RichDocument = {
     id,
     format: 'blocks',
     formatVersion: 1,
-    blocks,
-    plainText: documentToPlainText(blocks),
+    blocks: content,
+    plainText: documentToPlainText(content),
     createdAt: base?.createdAt ?? now,
     updatedAt: now,
   };
@@ -32,10 +47,10 @@ export function saveDocument(id: Id, blocks: DocBlock[]): void {
 
 /**
  * Creates the document of a concept or question; the caller stores the returned id there. The id
- * follows from the owner, so two tabs that start writing at the same time share one document.
+ * follows from the owner, so everybody who starts writing at the same time shares one document.
  */
-export function createDocument(ownerId: Id, blocks: DocBlock[]): Id {
+export function createDocument(ownerId: Id, blocks: DocBlock[], basedOn?: readonly DocBlock[]): Id {
   const id = `doc_${ownerId}`;
-  saveDocument(id, blocks);
+  saveDocument(id, blocks, basedOn);
   return id;
 }

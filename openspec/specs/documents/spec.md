@@ -20,14 +20,59 @@ The app SHALL offer headings, bold, italic, underline, strikethrough, inline cod
 - **WHEN** the page is reloaded after editing
 - **THEN** the document has the same structure and formatting
 
+### Requirement: One document in several places
+
+The app SHALL keep everything that is written into a document that is open in more than one place, be it the page and the side panel or two tabs, and SHALL show it in all of them.
+
+#### Scenario: Page and side panel
+
+- **WHEN** the user writes on the page and in the side panel, which show the same document
+- **THEN** both texts appear in both places and are still there after a reload
+
+#### Scenario: Continue on the page
+
+- **WHEN** the user opens the side panel as a page right after typing in it
+- **THEN** the page shows the last words, too
+
+#### Scenario: The same block
+
+- **WHEN** a block was changed in two places before either knew of the other
+- **THEN** both versions are kept, one below the other
+
+#### Scenario: Undo
+
+- **WHEN** the user undoes changes after something was written into the document elsewhere
+- **THEN** only what was written here is taken back, and the cursor stays where it is when text arrives
+
 ### Requirement: Images
 
-The app SHALL store pasted, dropped and uploaded images with the workspace, separate from the text.
+The app SHALL store pasted, dropped and uploaded images with the workspace, separate from the text. It SHALL tell the user when an image could not be stored.
 
 #### Scenario: Paste an image
 
 - **WHEN** an image is pasted into a document
 - **THEN** it appears at once and is still there after a reload
+
+#### Scenario: Image from a website
+
+- **WHEN** the user copies an image on a website, or drags it from there into a document
+- **THEN** the image itself is stored, and is shown even when the website does not exist any more
+
+#### Scenario: Article with images
+
+- **WHEN** formatted text with images is pasted or dropped
+- **THEN** every image that the website lets others read is stored
+- **AND** a message says how many are only linked, that they disappear when the website removes them, and how to keep them
+
+#### Scenario: Download
+
+- **WHEN** the user downloads a stored image or file in the editor
+- **THEN** it is saved under its name and never opened, because a script in it could read the app's data
+
+#### Scenario: Table with a picture of itself
+
+- **WHEN** cells copied from a spreadsheet are pasted, which brings a picture of them along
+- **THEN** the document gets the table, not the picture
 
 ### Requirement: Loading on demand
 
@@ -40,12 +85,57 @@ The app SHALL load a document only when it is shown and SHALL keep recently used
 
 ### Requirement: Reading without the editor
 
-The app SHALL show documents in reading contexts, such as fundamentals and practice, with the same appearance as in the editor.
+The app SHALL show documents in reading contexts, such as fundamentals and practice, completely and with the same appearance as in the editor.
 
 #### Scenario: Many documents
 
 - **WHEN** the fundamentals of a topic are opened
 - **THEN** all of their documents are readable as one continuous text
+
+#### Scenario: Nested content
+
+- **WHEN** something is nested below any kind of block, such as a table, an image, a drawing or a quote
+- **THEN** it is shown below that block and indented, and the content of a toggle is always visible
+
+#### Scenario: Colors and alignment
+
+- **WHEN** text, a whole block or a table cell has a color or an alignment
+- **THEN** the reader shows both like the editor, in both themes
+
+#### Scenario: Files
+
+- **WHEN** a document contains a file, a recording or a video
+- **THEN** recordings and videos can be played, and a stored file can be saved under its name
+
+#### Scenario: Unknown kind of block
+
+- **WHEN** a document contains a kind of block that this version does not know
+- **THEN** the reader names the kind and shows the text and everything nested below it
+
+### Requirement: Content from another version
+
+The app SHALL show a document that contains something this version does not know, SHALL NOT change it, and SHALL say why it cannot be edited.
+
+#### Scenario: Unknown content
+
+- **WHEN** a document contains a kind of block, of content within text, or of formatting that this version does not know
+- **THEN** it is shown for reading, with a notice that names what is unknown
+- **AND** the stored document stays exactly as it is
+
+#### Scenario: Unknown content arrives while writing
+
+- **WHEN** another tab adds such content to a document that is being edited
+- **THEN** what was written last is stored together with it, and the document is shown for reading from then on
+
+### Requirement: Errors in the side panel
+
+The app SHALL keep an error in the side panel from affecting anything else.
+
+#### Scenario: Unreadable document
+
+- **WHEN** something in the side panel cannot be shown
+- **THEN** the panel says why and offers "Try again" and "Close"
+- **AND** the page, the sidebar and stepping to the next item keep working
 
 ### Requirement: Drawings
 

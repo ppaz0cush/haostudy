@@ -8,12 +8,7 @@ export type ContentEntry<T> =
   | { status: 'loading' }
   | { status: 'missing' }
   | { status: 'error'; message: string }
-  | {
-      status: 'ready';
-      value: T;
-      /** Changes when the content was replaced from outside, e.g. by another tab. */
-      externalRevision: number;
-    };
+  | { status: 'ready'; value: T };
 
 const CACHE_LIMIT = 150;
 const LOADING = { status: 'loading' } as const;
@@ -49,13 +44,13 @@ export function createContentCache<K extends ContentTable>(table: K) {
     if (existing && existing.status !== 'error') return;
     // A change that waits to be saved, e.g. one recovered after a crash, is newer than storage.
     const unsaved = persistence.get(table, id)?.value as Value | null | undefined;
-    if (unsaved) return set(id, { status: 'ready', value: unsaved, externalRevision: 0 });
+    if (unsaved) return set(id, { status: 'ready', value: unsaved });
     set(id, LOADING);
     try {
       const value = await getGateway().getContent(table, id);
       // An edit or another tab may have provided the content while it was loading.
       if (peek(id) !== LOADING) return;
-      set(id, value ? { status: 'ready', value, externalRevision: 0 } : MISSING);
+      set(id, value ? { status: 'ready', value } : MISSING);
     } catch (error) {
       if (peek(id) !== LOADING) return;
       set(id, { status: 'error', message: error instanceof Error ? error.message : String(error) });
@@ -72,16 +67,11 @@ export function createContentCache<K extends ContentTable>(table: K) {
     get,
     /** Shows what this tab has changed. */
     put(id: Id, value: Value): void {
-      const existing = peek(id);
-      const externalRevision = existing?.status === 'ready' ? existing.externalRevision : 0;
-      set(id, { status: 'ready', value, externalRevision });
+      set(id, { status: 'ready', value });
     },
     /** Replaces cached content with a newer version that this tab did not write. */
     receive(id: Id, value: Value | null): void {
-      const existing = peek(id);
-      if (!existing) return;
-      const externalRevision = existing.status === 'ready' ? existing.externalRevision + 1 : 0;
-      set(id, value ? { status: 'ready', value, externalRevision } : MISSING);
+      if (peek(id)) set(id, value ? { status: 'ready', value } : MISSING);
     },
     /** Without an id there is nothing to load, and the content is reported as missing. */
     use(id: Id | null): Entry {

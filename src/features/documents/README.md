@@ -5,19 +5,31 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
 - `EditableDocument` is what other features use for editing. It creates the document with the first edit,
   shows load errors, and loads the editor's code (900 KB) on demand. Give it a `key` with the owner's id.
 - `StoredReader` and `DocumentReader` show a document without the editor. Many of them fit on one page.
+- `SafeEditor` starts the editor, or shows the document with the reader and a notice if it contains something that the editor
+  does not know (`unknown-content.ts`). BlockNote fails with such content, and saving would lose it.
 - `BlockEditor` adapts BlockNote: our stored blocks have the same structure, so `toEditor`/`fromEditor` only
   change types. Replacing the editor means rewriting this file, the files for drawings and
   `editor-theme.css`.
-- When a document changes elsewhere, for example in another tab, `BlockEditor` merges what was typed since the last save
-  (`mergeBlocks` in the domain). Editors complete blocks with default properties; `isSameContent` ignores those.
-- `editor-schema.ts` lists the kinds of blocks. The reader must be able to show all of them.
+- A document can be open several times: on the page, in the side panel and in other tabs. `BlockEditor` remembers the content
+  it last had in common with the store. Whatever else is stored gets shown, merged with what was typed since
+  (`mergeBlocks` in the domain), and every save says what it is based on, so that `saveDocument` can merge as well. Editors
+  complete blocks with default properties; `isSameContent` ignores those.
+- `outside-changes.ts` puts what was written elsewhere into the editor. It replaces only what differs and leaves the undo
+  history alone. Do not use `editor.replaceBlocks` for that: Ctrl+Z would then remove the text of the other tab.
+- `editor-schema.ts` lists the kinds of blocks. The reader must show all of them: a new kind needs a case in `DocumentReader`,
+  otherwise `DocumentReader.test.tsx` fails. `TableView`, `FileView`, `CodeView` and `InlineContent` are its parts.
 - `DrawingBlock.tsx`, `BlockMenu.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, its
   entry in the “/” menu, and pasting, which creates independent copies.
+- `pasted-images.ts` makes sure that images from websites are stored. BlockNote prefers formatted text to files, so an image
+  copied in a browser would only be linked. Images within pasted text are downloaded afterwards, if the website allows it.
+- `stored-files.ts` saves stored files, and `EditorToolbar.tsx` makes “Download” in BlockNote's toolbar use it. Never open a
+  stored file in a tab: a script in it, for example in an SVG, would run with access to the app's data.
 - `highlight.ts` is the shared syntax highlighter. Add a language to both maps there.
 - Links to `/concepts/…` and `/questions/…` open the side panel (`document-links.ts`).
 
 `document.css` (reader) and `editor-theme.css` (editor) must look the same. BlockNote's own CSS is not in a
-layer, therefore selectors there are doubled (`.bn-root.bn-root`) to win.
+layer, therefore selectors there are doubled (`.bn-root.bn-root`) to win. The colors that the user can choose are
+defined once, as `--doc-text-…` and `--doc-mark-…` in `document.css`; the editor's theme only refers to them.
 
 Images are stored as attachments and referenced as `attachment:<id>`, never as base64.
-Tests: `tests/e2e/documents.spec.ts`; the format itself in `src/domain/document`.
+Tests: next to the files, and `tests/e2e/documents.spec.ts`; the format itself in `src/domain/document`.

@@ -32,11 +32,12 @@ On the server: `mcp/plugin.ts` (protocol), `mcp/access.ts` (who may connect), `m
 Tools only read so far. One that writes must not cost the user any text:
 
 1. **Records** are changed with `transact` and a label, so that the user can undo it.
-2. **The text of a document** is not part of `transact`, and undoing does not bring it back. Read it with `readContent`, change the
-   blocks, and call `saveDocument(id, blocks, basedOn)` with what was read as `basedOn`. That combines the change with what the user is
-   writing at that moment. Without `basedOn` the user's words are overwritten.
+2. **The text of a document** is not part of `transact`, and undoing does not bring it back. Load it with `loadDocument`, which is right
+   here, because saving compares with the version in the cache. Change the blocks, and call `saveDocument(id, blocks, basedOn)` with
+   the blocks that were loaded as `basedOn`. That combines the change with what the user is writing at that moment. Without
+   `basedOn` the user's words are overwritten.
 3. **Never write back Markdown from `get_record`.** Converting to Markdown leaves out details, which would be gone. Convert only the new
-   parts, with `markdownToBlocks` and an id prefix that is new in this document, and add them to the blocks that were read.
+   parts, with `markdownToBlocks` and an id prefix that is new in this document, and add them to the blocks that were loaded.
 4. Set `changesData: true` for the tool, so that assistants know and can ask the user first.
 5. Update what users and assistants are told: the text in Settings, the instructions in `mcp/plugin.ts`, and the spec.
 

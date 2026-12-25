@@ -1,10 +1,9 @@
 import '@blocknote/shadcn/style.css';
-import type { PartialBlock } from '@blocknote/core';
 import { SyntaxHighlightingExtension } from '@blocknote/core/extensions';
 import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
 import { useEffect, useEffectEvent, useRef } from 'react';
-import { addAttachment, resolveAttachmentUrl } from '@/data';
+import { addAttachment, isSame, resolveAttachmentUrl } from '@/data';
 import { mergeBlocks, type DocBlock } from '@/domain';
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
@@ -12,45 +11,34 @@ import { useResolvedTheme } from '@/shared/preferences';
 import { BlockMenu } from './BlockMenu';
 import { useFollowLink } from './document-links';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
-import { schema } from './editor-schema';
+import { fromEditor, schema, toEditor } from './editor-schema';
+import { EditorToolbar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
+import { showOutsideChange } from './outside-changes';
+import { insertImageFile, storeInsertedImages } from './pasted-images';
 
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
 
-type EditorBlock = PartialBlock<typeof schema.blockSchema>;
-
-/** Our stored blocks have the same structure as BlockNote's; this is where the types meet. */
-const toEditor = (blocks: readonly DocBlock[]) => blocks as unknown as EditorBlock[];
-const fromEditor = (blocks: unknown) => blocks as DocBlock[];
-
-interface BlockEditorProps {
-  initialBlocks: readonly DocBlock[];
-  /** Raised when the stored content was changed from outside and must replace what is shown. */
-  externalRevision: number;
-  onChange: (blocks: DocBlock[]) => void;
+export interface BlockEditorProps {
+  /** The stored content, or null while nothing is stored. What others write into it is shown. */
+  stored: readonly DocBlock[] | null;
+  /** `basedOn` is the stored content that the change was made to. */
+  onChange: (blocks: DocBlock[], basedOn: readonly DocBlock[]) => void;
   autoFocus?: boolean;
   placeholder: string;
 }
 
-/** The rich-text editor. Loaded on demand through EditableDocument. */
-export default function BlockEditor({
-  initialBlocks,
-  externalRevision,
-  onChange,
-  autoFocus,
-  placeholder,
-}: BlockEditorProps) {
+/** The rich-text editor. It fails with content that its schema does not know, see SafeEditor. */
+export function BlockEditor({ stored, onChange, autoFocus, placeholder }: BlockEditorProps) {
   const theme = useResolvedTheme();
   const follow = useFollowLink();
-  const followRef = useRef(follow);
-  useEffect(() => {
-    followRef.current = follow;
-  });
+  /** For handlers that the editor keeps from the first rendering on. */
+  const latest = useRef({ follow, save: () => {} });
 
   const editor = useCreateBlockNote({
     schema,
     extensions: [syntaxHighlighter],
-    initialContent: initialBlocks.length > 0 ? toEditor(initialBlocks) : undefined,
+    initialContent: stored?.length ? toEditor(stored) : undefined,
     uploadFile: async (file) => addAttachment(file),
     resolveFileUrl: resolveAttachmentUrl,
     placeholders: { default: placeholder, emptyDocument: placeholder },
@@ -58,11 +46,15 @@ export default function BlockEditor({
       isValidLink: (href) => /^(https?:|mailto:|\/)/.test(href),
       onClick: (event) => {
         const href = (event.target as Element).closest('a')?.getAttribute('href');
-        if (href) followRef.current(href, event);
+        if (href) latest.current.follow(href, event);
       },
     },
-    pasteHandler: ({ event, editor: target, defaultPasteHandler }) =>
-      pasteDrawings(event, target) || defaultPasteHandler(),
+    pasteHandler: ({ event, editor: target, defaultPasteHandler }) => {
+      if (!insertImageFile(event, target) && !pasteDrawings(event, target)) {
+        void storeInsertedImages(target, defaultPasteHandler, () => latest.current.save());
+      }
+      return true;
+    },
     tables: { headers: true, cellBackgroundColor: true, cellTextColor: true, splitCells: true },
   });
 
@@ -70,33 +62,41 @@ export default function BlockEditor({
     if (autoFocus) editor.focus();
   }, [editor, autoFocus]);
 
-  /** The content that this editor and the stored document last had in common. */
-  const synced = useRef(initialBlocks);
+  /**
+   * The content that this editor and the stored document last had in common. After saving that is
+   * what was sent, even if it was combined with text from elsewhere: text that is not shown here
+   * yet must not look as if it had been deleted here.
+   */
+  const synced = useRef(stored ?? []);
   const save = useDebouncedCallback(() => {
-    synced.current = fromEditor(editor.document);
-    onChange(fromEditor(editor.document));
+    const basedOn = synced.current;
+    const blocks = fromEditor(editor.document);
+    synced.current = blocks;
+    onChange(blocks, basedOn);
   }, UI.documentSaveDelay);
 
-  const showExternalChange = useEffectEvent(() => {
+  useEffect(() => {
+    latest.current = { follow, save: save.call };
+  });
+
+  const show = useEffectEvent((blocks: readonly DocBlock[]) => {
+    if (isSame(blocks, synced.current)) return;
     const hasDraft = save.cancel();
     // What was typed since the last save must survive, too.
     const next = hasDraft
-      ? mergeBlocks(synced.current, fromEditor(editor.document), initialBlocks)
-      : initialBlocks;
-    const cursor = editor.isFocused() ? editor.getTextCursorPosition().block.id : null;
-    editor.replaceBlocks(editor.document, toEditor(next));
-    if (cursor && editor.getBlock(cursor)) editor.setTextCursorPosition(cursor, 'end');
-    // Replacing counts as a change for the editor, but there is only something to save for a draft.
+      ? mergeBlocks(synced.current, fromEditor(editor.document), blocks)
+      : blocks;
+    showOutsideChange(editor, next);
+    // Replacing counts as a change for the editor, but there is only something to save for a
+    // draft. Two editors of the same document would otherwise keep each other saving.
     save.cancel();
-    synced.current = initialBlocks;
+    synced.current = blocks;
     if (hasDraft) save.call();
   });
-  const shownRevision = useRef(externalRevision);
   useEffect(() => {
-    if (shownRevision.current === externalRevision) return;
-    shownRevision.current = externalRevision;
-    showExternalChange();
-  }, [externalRevision]);
+    // While nothing is stored, there is nothing to show either.
+    if (stored) show(stored);
+  }, [stored]);
 
   return (
     <BlockNoteView
@@ -104,6 +104,20 @@ export default function BlockEditor({
       theme={theme}
       onChange={() => save.call()}
       onBlur={() => save.flush()}
+      onDropCapture={(event) => {
+        if (insertImageFile(event.nativeEvent, editor)) {
+          event.preventDefault();
+          event.stopPropagation();
+        } else {
+          // The editor gets the event after this handler.
+          const insertion = new Promise((resolve) => setTimeout(resolve));
+          void storeInsertedImages(
+            editor,
+            () => insertion,
+            () => latest.current.save(),
+          );
+        }
+      }}
       onKeyDownCapture={(event) => {
         if (event.key !== 'Enter' || event.target !== editor.domElement) return;
         if (!openSelectedDrawing(editor)) return;
@@ -111,10 +125,12 @@ export default function BlockEditor({
         event.stopPropagation();
       }}
       slashMenu={false}
+      formattingToolbar={false}
       className="doc-editor"
       data-testid="document-editor"
     >
       <BlockMenu editor={editor} />
+      <EditorToolbar />
     </BlockNoteView>
   );
 }
