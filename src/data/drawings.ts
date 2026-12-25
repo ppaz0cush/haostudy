@@ -182,10 +182,12 @@ export async function reserveDrawing(id: Id): Promise<(() => void) | null> {
     leave(unlock);
   };
   try {
+    const before = cache.get(id);
     const newest = await readNewestDrawing(id);
     const shown = cache.get(id);
     if (!shown) await cache.load(id);
-    else if (newest && !isSame(newest, shown)) cache.receive(id, newest);
+    // Something that has arrived in the meantime is newer than this answer.
+    else if (shown === before && newest && !isSame(newest, shown)) cache.receive(id, newest);
   } catch (error) {
     void release();
     throw error;

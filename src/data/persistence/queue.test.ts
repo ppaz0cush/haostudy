@@ -225,24 +225,6 @@ describe('persistence queue', () => {
     await vi.advanceTimersByTimeAsync(UI.persistDelay);
     expect(saved).toEqual([['meanwhile']]);
   });
-
-  it('forgets what was saved in another way, but not what was changed since', async () => {
-    const { queue, saved, control, journaled } = setup();
-    control.error = new Error('offline');
-    queue.enqueue([change('1', 'saved elsewhere'), change('2', 'saved elsewhere')]);
-    await queue.flush();
-    control.error = null;
-    await queue.pause();
-    const work = queue.work();
-    queue.enqueue([change('2', 'changed since')]);
-    queue.forget(work);
-    queue.secure();
-    expect(journaled()).toEqual(['changed since']);
-    expect(queue.pending()).toMatchObject([{ base: { title: 'saved elsewhere' } }]);
-    queue.resume();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(saved).toEqual([['changed since']]);
-  });
 });
 
 describe('a change that the server cannot store', () => {

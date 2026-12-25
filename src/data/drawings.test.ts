@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Attachment, DrawingContent } from '@/domain';
 import { openApp, resetBrowser, saveElsewhere, type App } from './testing-tabs';
 
@@ -152,6 +152,23 @@ describe('drawings', () => {
     app.saveDrawing(id, content('Mine'), { basedOn, newFiles: [] });
     await app.persistence.flush();
     expect(await conflictsOf(app, id)).toEqual(['Arrived']);
+  });
+
+  it('are opened with what another computer has saved while an older answer was on its way', async () => {
+    const [a, b] = [await openApp(), await openApp({ on: 2 })];
+    const id = a.createDrawing(content('One'));
+    await a.persistence.flush();
+    await open(b, id);
+    const { getContent } = a.disturbed;
+    vi.spyOn(a.disturbed, 'getContent').mockImplementationOnce(async (table, asked) => {
+      const answer = await getContent(table, asked);
+      draw(b, id, content('Two'));
+      await b.persistence.flush();
+      await a.checkNow();
+      return answer;
+    });
+    await open(a, id);
+    expect(shown(a, id)).toBe('Two');
   });
 
   it('are not deleted by an outdated deletion, and survive one when they were edited', async () => {

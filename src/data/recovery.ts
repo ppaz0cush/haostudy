@@ -1,32 +1,17 @@
-import type { Position } from '@/contract';
 import { COLLECTION_NAMES } from '@/domain';
-import type {
-  FoundChange,
-  SentChange,
-  StorageChange,
-  StoredWorkspace,
-  UnsavedChange,
-} from './gateway/types';
+import type { FoundChange, StorageChange, UnsavedChange } from './gateway/types';
 import { keepBelongings, mentions } from './belongings';
 import { useEntities } from './entity-store';
-import { isSame, losesEdit, recognizeOwn, reconcile } from './merge';
-import { getGateway, journal, persistence, type UnsavedWork } from './persistence';
-import { firstOfEach, keyOf } from './record-key';
+import { losesEdit, recognizeOwn, reconcile } from './merge';
+import { getGateway, journal, persistence } from './persistence';
+import { keyOf } from './record-key';
 import { fitTogether, mergeUnsaved, show } from './sync';
 
-/** Others cannot change data that was put aside this often. */
-const ATTEMPTS = 3;
-
 /** Brings back what closed or crashed tabs could not save, merged with what is stored now. */
-export async function recoverUnsavedChanges({ id, kept }: StoredWorkspace): Promise<void> {
+export async function recoverUnsavedChanges(id: string): Promise<void> {
   const contents = await journal.takeAbandoned();
-  for (const content of contents.filter(({ workspaceId }) => workspaceId !== id)) {
-    const position = kept.find((workspace) => workspace.id === content.workspaceId);
-    const isSaved = position && (await saveLate(content.workspaceId, position, content));
-    if (isSaved) journal.forget(content);
-    // It stays, in case that its data is brought back.
-    else journal.leave(content);
-  }
+  // What belongs to data that was put aside stays where it is. It comes back with its data.
+  for (const content of contents) if (content.workspaceId !== id) journal.leave(content);
 
   const ours = contents.filter(({ workspaceId }) => workspaceId === id);
   const changes = ours
@@ -78,7 +63,8 @@ function recover(change: UnsavedChange, found: FoundChange): ReturnType<typeof m
   if (!earlier) return mergeUnsaved(found, change);
   const { value, last, lost } = reconcile(recognizeOwn(change, found), earlier.value);
   if (lost) persistence.noteLost(lost);
-  if (value && losesEdit(earlier, value)) persistence.noteLost(earlier);
+  const kept = value ?? last;
+  if (kept && losesEdit(earlier, kept)) persistence.noteLost(earlier);
   return mergeUnsaved(found, {
     ...earlier,
     at: change.at,
@@ -87,58 +73,6 @@ function recover(change: UnsavedChange, found: FoundChange): ReturnType<typeof m
     sent: [...(earlier.sent ?? []), ...(change.sent ?? [])],
     step: change.step ?? earlier.step,
   } as UnsavedChange);
-}
-
-/**
- * Adds work to data that was put aside before it was saved. Returns false when that is not possible, for example because
- * the data is not kept any more.
- */
-export async function saveLate(
-  workspaceId: string,
-  position: Position,
-  work: UnsavedWork,
-): Promise<boolean> {
-  let { revision, head } = position;
-  let { changes, lost } = work;
-  try {
-    for (let conflicts = 0; conflicts < ATTEMPTS;) {
-      const stored = await findStored(workspaceId, changes);
-      const overruled = [...lost];
-      const late = changes.flatMap((change): SentChange[] => {
-        const found = stored.get(keyOf(change))!;
-        if (isStoredFile(change, found)) return [];
-        const outcome = reconcile(recognizeOwn(change, found), found.value);
-        if (outcome.lost) overruled.push(outcome.lost);
-        const { value, last } = outcome;
-        const { table, id, step, keepsVersion } = change;
-        return isSame(value, found.value) && !last
-          ? []
-          : [{ table, id, value, last, step, keepsVersion } as SentChange];
-      });
-      if (late.length === 0 && overruled.length === 0) return true;
-      const noted = firstOfEach(overruled);
-      const result = await getGateway().save({
-        id: crypto.randomUUID(),
-        workspaceId,
-        since: { revision, head },
-        changes: late,
-        lost: noted,
-        isLate: true,
-      });
-      if (result.type === 'saved') {
-        ({ revision, head } = result.position);
-        changes = [];
-        lost = overruled.filter((edit) => !noted.includes(edit));
-      } else if (result.type === 'refused' || !result.delta) return false;
-      else {
-        ({ revision, head } = result.delta.position);
-        conflicts++;
-      }
-    }
-  } catch (error) {
-    console.warn(error);
-  }
-  return false;
 }
 
 async function findStored(
