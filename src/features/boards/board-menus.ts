@@ -58,6 +58,8 @@ export interface BoardCommands {
   arrange: (kind: 'layered' | 'organic', nodeIds?: readonly Id[]) => void;
   remove: (nodeIds: readonly Id[]) => void;
   addConceptAt: (client: { x: number; y: number }) => void;
+  /** At the nearest place where the new one covers nothing. */
+  addConceptNear: (client: { x: number; y: number }) => void;
   selectAll: () => void;
   showUnconnected: () => void;
   fit: () => void;
@@ -266,13 +268,25 @@ export const arrangeMenu = (
   ],
 });
 
+/** Empty when no connection is hidden. */
+export function hiddenConnectionsMenu(board: Board): MenuEntry[] {
+  const hidden = board.hiddenRelationshipIds;
+  if (hidden.length === 0) return [];
+  return [
+    {
+      label: `Show ${plural(hidden.length, 'hidden connection')}`,
+      icon: Spline,
+      onSelect: () => setHidden(board.id, hidden, false),
+    },
+  ];
+}
+
 export function paneMenu(
   board: Board,
   client: { x: number; y: number },
   commands: BoardCommands,
 ): MenuEntry[] {
   const { boardGrid, boardSnap, boardLabels, boardMinimap } = usePreferences.getState();
-  const hidden = board.hiddenRelationshipIds;
   return [
     {
       label: 'Add concept here',
@@ -287,15 +301,7 @@ export function paneMenu(
       icon: Unplug,
       onSelect: () => commands.showUnconnected(),
     },
-    ...(hidden.length > 0
-      ? [
-          {
-            label: `Show ${plural(hidden.length, 'hidden connection')}`,
-            icon: Spline,
-            onSelect: () => setHidden(board.id, hidden, false),
-          },
-        ]
-      : []),
+    ...hiddenConnectionsMenu(board),
     {
       label: 'Select all',
       icon: MousePointer2,

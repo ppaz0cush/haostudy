@@ -21,7 +21,7 @@ const layoutOf = (page: Page): Promise<Layout> =>
       (nodes as HTMLElement[]).map((element) => {
         const { offsetWidth: width, offsetHeight: height, style, dataset } = element;
         const { e: x, f: y } = new DOMMatrix(style.transform);
-        return [dataset.id!.split('--')[1], { x, y, width, height }];
+        return [dataset.id!.split('--').at(-1), { x, y, width, height }];
       }),
     ),
   );
@@ -63,6 +63,46 @@ test.describe('boards', () => {
     await page.getByLabel('Filter concepts').fill('redis vector sets');
     const row = page.getByRole('row', { name: /Redis Vector Sets/ });
     await expect(row.locator('[data-column=topics]')).toHaveText('Redis');
+  });
+
+  test('concepts that are added one after the other get places of their own', async ({ page }) => {
+    const add = async (title: string) => {
+      await page.keyboard.press('n');
+      await page.keyboard.type(title);
+      await page.keyboard.press('Enter');
+      await expect(nodeNamed(page, title)).toBeVisible();
+    };
+    await openBoard(page, 'redis-overview');
+    const before = overlapsIn(await layoutOf(page));
+    await add('In the middle of many');
+    expect(overlapsIn(await layoutOf(page))).toEqual(before);
+
+    await page.goto('/boards');
+    await page.getByRole('button', { name: 'New board' }).click();
+    await page.keyboard.type('Empty at first');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Double-click anywhere')).toBeVisible();
+    const names = ['Memcached 2', 'Valkey 2', 'KeyDB', 'Dragonfly', 'Garnet', 'Hazelcast'];
+    for (const name of names) await add(name);
+    const layout = await layoutOf(page);
+    expect(Object.keys(layout)).toHaveLength(names.length);
+    expect(overlapsIn(layout)).toEqual([]);
+    // Where the user looks, not somewhere below everything else.
+    for (const name of names) await expect(nodeNamed(page, name)).toBeInViewport();
+  });
+
+  test('the first concept of a board appears where the pointer is', async ({ page }) => {
+    await page.goto('/boards');
+    await page.getByRole('button', { name: 'New board' }).click();
+    await page.keyboard.type('Empty at first');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Double-click anywhere')).toBeVisible();
+    const spot = await emptySpot(page);
+    await page.mouse.dblclick(spot.x, spot.y);
+    await page.keyboard.type('Right here');
+    await page.keyboard.press('Enter');
+    const place = await centerOf(nodeNamed(page, 'Right here'));
+    expect(Math.hypot(place.x - spot.x, place.y - spot.y)).toBeLessThan(10);
   });
 
   test('suggests an existing concept instead of creating a duplicate', async ({ page }) => {
@@ -277,11 +317,12 @@ test.describe('boards', () => {
     await node(page, 'valkey').click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Delete concept everywhere' }).click();
     await expect(node(page, 'valkey')).toHaveCount(0);
-    await page.getByLabel('Dismiss').click();
+    await expect(page.getByText('Deleted “Valkey”')).toBeVisible();
 
     await page.keyboard.press('Control+z');
     await expect(node(page, 'valkey')).toBeVisible();
-    await expect(page.getByText('Undone: delete concept')).toBeVisible();
+    await expect(page.getByText('Undone: delete “Valkey”')).toBeVisible();
+    await expect(page.getByText('Deleted “Valkey”')).toHaveCount(0);
     expect(await positionOnBoard(target)).toBe(moved);
     await page.keyboard.press('Control+z');
     await expect.poll(() => positionOnBoard(target)).toBe(before);

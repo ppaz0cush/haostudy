@@ -1,6 +1,6 @@
 import { ReactFlowProvider, useReactFlow, type FinalConnectionState } from '@xyflow/react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
-import { boardScope, useEntities } from '@/data';
+import { boardScope, selectNodesByBoard, useEntities } from '@/data';
 import type { Board, Id } from '@/domain';
 import {
   CanvasActionsContext,
@@ -72,6 +72,8 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
   const [searching, setSearching] = useState(false);
   const [ready, setReady] = useState(false);
   const [savedViewport] = useState(() => useViewports.getState().byBoard[board.id]);
+  // Otherwise the first concept of an empty board would jump from the pointer into the middle.
+  const [startedEmpty] = useState(() => !selectNodesByBoard(useEntities.getState()).has(board.id));
 
   const selectedConceptIds = useMemo(
     () => new Set(selectedKey.split(' ').filter(Boolean)),
@@ -223,7 +225,7 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
         conceptCount={graph.nodes.length - suggestions.length}
         connectionCount={graph.edges.length}
         commands={commands}
-        onAdd={() => commands.addConceptAt(canvasCenter())}
+        onAdd={() => commands.addConceptNear(canvasCenter())}
         onFind={() => setSearching(true)}
       />
       <div
@@ -270,7 +272,7 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
             )}
             onNodesChange={canvas.onNodesChange}
             defaultViewport={savedViewport}
-            fitView={!savedViewport}
+            fitView={!savedViewport && !startedEmpty}
             onInit={() => setReady(true)}
             onMoveStart={(event) => event && setAdding(null)}
             onMoveEnd={(_, viewport) => {
@@ -360,13 +362,22 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
               }
               onCancel={() => setAdding(null)}
               onPick={(concept) =>
-                finishAdding(({ center, connectFrom }, typeId) =>
-                  actions.place([{ conceptId: concept.id, center }], connectFrom, typeId),
+                finishAdding((request, typeId) =>
+                  actions.place(
+                    [{ conceptId: concept.id, center: commands.centerFor(request, concept.title) }],
+                    request.connectFrom,
+                    typeId,
+                  ),
                 )
               }
               onCreate={(title) =>
-                finishAdding(({ center, connectFrom }, typeId) => [
-                  actions.create(title, center, connectFrom, typeId),
+                finishAdding((request, typeId) => [
+                  actions.create(
+                    title,
+                    commands.centerFor(request, title),
+                    request.connectFrom,
+                    typeId,
+                  ),
                 ])
               }
             />

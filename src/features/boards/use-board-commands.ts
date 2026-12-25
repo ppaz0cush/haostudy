@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { boardScope, selectAdjacency, selectNodesByBoard, useEntities } from '@/data';
 import {
+  DEFAULT_NODE_SIZE,
+  findFreeCenter,
   forceLayout,
   hiddenNeighbors,
   suggestNodeSize,
@@ -27,6 +29,8 @@ import { ALL, MAX_SUGGESTIONS, type BoardView, type Suggestion } from './board-v
 export interface AddRequest {
   /** Center of the new node on the canvas. */
   center: { x: number; y: number };
+  /** The user has not pointed at this place, so the node goes next to what is there already. */
+  avoidsOthers?: boolean;
   connectFrom?: Id;
 }
 
@@ -84,6 +88,8 @@ export function useBoardCommands({
   };
 
   const storedTitle = (conceptId: Id) => useEntities.getState().concepts.get(conceptId)?.title;
+  const freeCenter = (wanted: { x: number; y: number }, size: { width: number; height: number }) =>
+    findFreeCenter([...storedNodes(), ...suggestions], wanted, size);
   /** Free positions next to a concept for others that are connected to it. */
   const placeAround = (from: Id, conceptIds: readonly Id[], titleOf = storedTitle) => {
     const existing = [...storedNodes(), ...suggestions];
@@ -103,8 +109,17 @@ export function useBoardCommands({
     return conceptIds.map((conceptId) => ({ conceptId, from, ...layout.get(conceptId)! }));
   };
 
+  /** The side panel makes the canvas narrower, and must not cover the concept that it is about. */
+  const keepInView = (conceptId: Id) => {
+    const node = storedNodes().find((candidate) => candidate.conceptId === conceptId);
+    if (node) requestAnimationFrame(() => revealBoxes(flow, [node]));
+  };
+
   const commands: BoardCommands = {
-    open: (id) => peek.open({ type: 'concept', id }),
+    open: (id) => {
+      peek.open({ type: 'concept', id });
+      keepInView(id);
+    },
     openQuestions: (id) => {
       showConceptTab('questions');
       peek.open({ type: 'concept', id });
@@ -169,6 +184,10 @@ export function useBoardCommands({
     arrange: (kind, nodeIds) => void arrange(kind, nodeIds),
     remove: actions.remove,
     addConceptAt: (client) => setAdding({ center: flow.screenToFlowPosition(client) }),
+    addConceptNear: (client) => {
+      const wanted = flow.screenToFlowPosition(client);
+      setAdding({ center: freeCenter(wanted, DEFAULT_NODE_SIZE), avoidsOthers: true });
+    },
     selectAll: () => select(drawnNodes().map((node) => node.id)),
     showUnconnected: () => enter({ kind: 'unconnected', hideOthers: false }, suggestions),
     fit: () => void flow.fitView(FIT_VIEW),
@@ -204,6 +223,9 @@ export function useBoardCommands({
   return {
     ...commands,
     actions,
+    /** Where a new concept goes that was asked for with `center`. Its size depends on its title. */
+    centerFor: ({ center, avoidsOthers }: AddRequest, title: string) =>
+      avoidsOthers ? freeCenter(center, suggestNodeSize(title)) : center,
     /** Ends every temporary view and restores what was visible before. */
     clearView: () => {
       setView(ALL);

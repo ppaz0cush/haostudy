@@ -29,7 +29,7 @@ import { openMenu } from '@/shared/ui/overlays';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { boardActions } from './board-actions';
 import { redoOnBoard, undoOnBoard, useBoardHistory } from './board-history';
-import { arrangeMenu, type BoardCommands } from './board-menus';
+import { arrangeMenu, hiddenConnectionsMenu, type BoardCommands } from './board-menus';
 
 interface BoardHeaderProps {
   board: Board;
@@ -133,6 +133,7 @@ export function BoardHeader({
             onClick={(event) => {
               const anchor = event.currentTarget;
               openMenu(anchor, [
+                ...hiddenConnectionsMenu(board),
                 {
                   label: 'Topics…',
                   icon: Tags,

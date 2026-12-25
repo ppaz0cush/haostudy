@@ -15,6 +15,11 @@ The app SHALL place a concept on a board through a double-click, a name and Ente
 - **WHEN** the user double-clicks empty space, types a new name and presses Enter
 - **THEN** the concept is created in the board's topic and placed there
 
+#### Scenario: Several in a row
+
+- **WHEN** the user adds concepts with the keyboard or the button, without pointing at a place
+- **THEN** each goes to the free place that is nearest to the middle of the view, and covers nothing
+
 #### Scenario: Concept already on the board
 
 - **WHEN** the chosen concept is on the board already
@@ -78,6 +83,15 @@ The app SHALL distinguish removing a concept from a board from deleting it every
 
 - **WHEN** the user removes a concept from a board
 - **THEN** its knowledge, document, connections and other boards are untouched
+
+### Requirement: Details beside the board
+
+The app SHALL open a concept of a board in the side panel and keep the concept in sight.
+
+#### Scenario: Concept at the edge
+
+- **WHEN** the panel would cover the concept that was opened
+- **THEN** the board moves as far as needed to show it, and no further
 
 ### Requirement: Temporary views
 

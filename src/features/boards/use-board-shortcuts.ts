@@ -48,7 +48,7 @@ export function useBoardShortcuts({
   useShortcut(SHORTCUTS.boardFind.keys, onFind, { inInputs: true });
 
   const always = { outsidePanel: true };
-  useShortcut(SHORTCUTS.boardAdd.keys, () => commands.addConceptAt(canvasCenter()), always);
+  useShortcut(SHORTCUTS.boardAdd.keys, () => commands.addConceptNear(canvasCenter()), always);
   useShortcut(SHORTCUTS.boardFit.keys, commands.fit, always);
   useShortcut(SHORTCUTS.boardSelectAll.keys, commands.selectAll, always);
   useShortcut(SHORTCUTS.boardHand.keys, () => setPreferences({ boardTool: 'hand' }), always);

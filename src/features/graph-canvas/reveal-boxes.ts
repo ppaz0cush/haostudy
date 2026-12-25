@@ -29,7 +29,14 @@ export function fitBoxes(flow: Flow, boxes: readonly Box[]): void {
   );
 }
 
-/** Moves the canvas only when needed so that all boxes are visible. It never zooms in. */
+/** Between what is revealed and the edge of the canvas. */
+const MARGIN = 40;
+
+/** How far something from `start` to `end` has to move to be inside. */
+const shiftInto = (start: number, end: number, min: number, max: number): number =>
+  Math.max(0, min + MARGIN - start) - Math.max(0, end - max + MARGIN);
+
+/** Moves the canvas only when needed so that all boxes are visible, and only as far. It never zooms in. */
 export function revealBoxes(flow: Flow, boxes: readonly Box[]): void {
   const pane = paneRect();
   if (!pane || boxes.length === 0) return;
@@ -42,11 +49,13 @@ export function revealBoxes(flow: Flow, boxes: readonly Box[]): void {
   const isVisible =
     from.x >= pane.left && from.y >= pane.top && to.x <= pane.right && to.y <= pane.bottom;
   if (isVisible) return;
-  const zoom = flow.getZoom();
-  const fits = bounds.width * zoom < pane.width - 80 && bounds.height * zoom < pane.height - 80;
-  if (fits) {
-    const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-    void flow.setCenter(center.x, center.y, { zoom, duration: FIT_VIEW.duration });
+  const { x, y, zoom } = flow.getViewport();
+  const isSmall =
+    to.x - from.x < pane.width - 2 * MARGIN && to.y - from.y < pane.height - 2 * MARGIN;
+  if (isSmall) {
+    const right = shiftInto(from.x, to.x, pane.left, pane.right);
+    const down = shiftInto(from.y, to.y, pane.top, pane.bottom);
+    void flow.setViewport({ x: x + right, y: y + down, zoom }, { duration: FIT_VIEW.duration });
   } else {
     void flow.fitBounds(bounds, { padding: 0.12, duration: FIT_VIEW.duration });
   }
