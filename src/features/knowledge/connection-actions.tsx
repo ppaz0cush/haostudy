@@ -7,8 +7,6 @@ import {
   setRelationshipsHidden,
   updateRelationship,
   type Id,
-  type Relationship,
-  type RelationshipType,
   type Tx,
 } from '@/domain';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
@@ -16,17 +14,6 @@ import { openMenu, openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { Input } from '@/shared/ui/Input';
 import { useLastConnection } from './last-connection';
-
-/** How a connection reads from one side, e.g. "uses" or "used by". */
-export function connectionPhrase(
-  relationship: Relationship,
-  type: RelationshipType | undefined,
-  outgoing: boolean,
-): string {
-  if (relationship.label && outgoing) return relationship.label;
-  if (!type) return 'related to';
-  return outgoing || !relationship.directed ? type.name : type.inverseName;
-}
 
 /** What is changed on a board belongs to the undo history of that board. */
 const scopeOf = (boardId?: Id) => (boardId ? boardScope(boardId) : undefined);

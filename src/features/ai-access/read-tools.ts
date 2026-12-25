@@ -18,6 +18,7 @@ import {
   blocksToMarkdown,
   COLLECTION_NAMES,
   confidenceLabel,
+  connectionPhrase,
   exploreFrom,
   readinessOf,
   type CollectionName,
@@ -27,7 +28,6 @@ import {
   type Question,
   type Relationship,
 } from '@/domain';
-import { connectionPhrase } from '@/features/knowledge';
 import type { ReadableCollection, ToolContent } from './tools';
 
 export const json = (value: unknown): ToolContent => ({

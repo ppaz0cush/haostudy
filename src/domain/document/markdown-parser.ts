@@ -165,6 +165,7 @@ function parseTable(rows: string[]): DocTable {
 const INLINE =
   /(`+)(.+?)\1|\[([^\]]+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|(?<![\w*])\*([^\s*](?:[^*]*[^\s*])?)\*(?![\w*])|(?<!\w)_([^\s_](?:[^_]*[^\s_])?)_(?!\w)/;
 
+/** Code gets no other formatting and is not part of links, because the editor cannot open that. */
 function parseInline(source: string, styles: DocText['styles'] = {}): DocInline[] {
   const result: DocInline[] = [];
   let rest = source;
@@ -177,10 +178,14 @@ function parseInline(source: string, styles: DocText['styles'] = {}): DocInline[
     if (match.index > 0) result.push(text(unescape(rest.slice(0, match.index)), styles));
     const [whole, , code, label, href, bold, boldAlt, strike, italic, italicAlt] = match;
     if (code !== undefined) {
-      result.push(text(code, { ...styles, code: true }));
+      result.push(text(code, { code: true }));
     } else if (label !== undefined && href !== undefined) {
       const content = parseInline(label, styles).filter((item) => item.type === 'text');
-      result.push({ type: 'link', href, content });
+      result.push({
+        type: 'link',
+        href,
+        content: content.map((item) => (item.styles.code ? text(item.text, styles) : item)),
+      });
     } else if ((bold ?? boldAlt) !== undefined) {
       result.push(...parseInline((bold ?? boldAlt)!, { ...styles, bold: true }));
     } else if (strike !== undefined) {

@@ -105,13 +105,16 @@ export function createRelationship(tx: Tx, draft: RelationshipDraft): Relationsh
   return relationship;
 }
 
-/** Like every change of kind, ends or direction, this returns the id of the connection that remains. */
+/**
+ * Several changes at once have to be one patch: only their result tells whether another connection says the same.
+ * Like every change of kind, ends or direction, this returns the id of the connection that remains.
+ */
 export function updateRelationship(
   tx: Tx,
   id: Id,
-  patch: Partial<Pick<Relationship, 'label' | 'directed'>>,
+  patch: Partial<Omit<Relationship, 'id' | 'createdAt' | 'updatedAt'>>,
 ): Id {
-  if (patch.directed !== undefined) return changeOrMerge(tx, id, patch);
+  if (Object.keys(patch).some((field) => field !== 'label')) return changeOrMerge(tx, id, patch);
   tx.update('relationships', id, { ...patch, updatedAt: nowIso() });
   return id;
 }

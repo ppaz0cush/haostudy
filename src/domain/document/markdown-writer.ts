@@ -1,6 +1,6 @@
 import type { DocBlock, DocInline, DocTable, DocText } from '../entities/document';
 import { DRAWING_BLOCK, drawingUrl } from './drawings';
-import { cellContent, inlineToText, isTable } from './plain-text';
+import { cellContent, inlineContent, inlineToText, isTable } from './plain-text';
 
 /** Portable export. Formatting that Markdown cannot express (colors, sizes) is dropped. */
 export function blocksToMarkdown(blocks: readonly DocBlock[]): string {
@@ -37,7 +37,7 @@ function writeBlocks(blocks: readonly DocBlock[], indent: string): string[] {
 function writeBlock(block: DocBlock, number: number): string[] {
   const { type, props, content } = block;
   if (isTable(content)) return writeTable(content);
-  const inline = writeInline(content ?? []);
+  const inline = writeInline(inlineContent(block));
   switch (type) {
     case 'heading':
       return [`${'#'.repeat(Number(props.level ?? 1))} ${inline}`];
@@ -52,7 +52,7 @@ function writeBlock(block: DocBlock, number: number): string[] {
       return inline.split('\n').map((line) => `> ${line}`);
     case 'codeBlock': {
       const language = props.language === 'text' ? '' : (props.language ?? '');
-      return ['```' + String(language), ...inlineToText(content ?? []).split('\n'), '```'];
+      return ['```' + String(language), ...inlineToText(inlineContent(block)).split('\n'), '```'];
     }
     case 'image':
       return [`![${String(props.caption ?? props.name ?? '')}](${String(props.url ?? '')})`];
@@ -89,8 +89,12 @@ const writeInline = (content: readonly DocInline[]): string =>
 function writeText({ text, styles }: DocText): string {
   if (!text) return '';
   if (styles.code) return `\`${text}\``;
-  const [, before = '', core = '', after = ''] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text) ?? [];
+  const core = text.trim();
   if (!core) return text;
+  // Spaces stay outside of the marks: Markdown ignores marks that have a space inside.
+  const start = text.indexOf(core);
+  const before = text.slice(0, start);
+  const after = text.slice(start + core.length);
   let result = core.replace(/([\\`*_[\]])/g, '\\$1');
   if (styles.strike) result = `~~${result}~~`;
   if (styles.italic) result = `*${result}*`;

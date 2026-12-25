@@ -1,3 +1,4 @@
+import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { ErrorCode } from '@/contract';
 
@@ -10,6 +11,9 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   not_found: 404,
   behind: 409,
   workspace_replaced: 409,
+  changed_meanwhile: 412,
+  version_required: 428,
+  loses_formatting: 422,
   outdated_app: 409,
   refused: 422,
   inconsistent: 422,
@@ -70,4 +74,15 @@ export function explainDatabaseError(error: unknown): ApiError | null {
   const text = error instanceof Error ? error.message : String(error);
   const known = DATABASE_ERRORS.find(([part]) => text.includes(part));
   return known ? new ApiError(known[1], known[2]) : null;
+}
+
+/** The framework refuses some requests before a route sees them, and does not say what to do differently. */
+export function explainRefusal(error: unknown): ApiError | null {
+  if (!(error instanceof HTTPException)) return null;
+  return error.status === 415
+    ? new ApiError(
+        'bad_request',
+        'header.Content-Type: the body has to be JSON, with "Content-Type: application/json"',
+      )
+    : new ApiError('bad_request', `body: ${error.message}`);
 }

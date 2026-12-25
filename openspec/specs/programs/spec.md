@@ -1,0 +1,83 @@
+# Programs and AI agents
+
+## Purpose
+
+An AI agent or a script can do with a key what the user can do in the app, without a browser, and without costing the user any knowledge.
+
+## Requirements
+
+### Requirement: Everything the app can do
+
+The server SHALL let a program with a key read, search, create, change, connect, arrange and delete concepts, topics, connections and their kinds, boards, questions, reviews and texts, and SHALL apply the same rules as the app. Drawings and saved views can only be read.
+
+#### Scenario: One concept with everything
+
+- **WHEN** a program asks for a concept
+- **THEN** it gets its text, connections, boards and questions with one request
+
+#### Scenario: Searching
+
+- **WHEN** a program searches for words that only occur in a text or a drawing, with or without accents
+- **THEN** the concept or question it belongs to is found, with the passage
+
+#### Scenario: Deleting a concept
+
+- **WHEN** a program deletes a concept
+- **THEN** its connections and its places on boards are deleted with it, its questions stay, and the answer names all of that
+
+#### Scenario: Visible in the app
+
+- **WHEN** a program changes something while the app is open
+- **THEN** the app shows it within half a minute, or at once when the user comes back to it, and the history names the key as the author
+
+### Requirement: Understandable without anything else
+
+The server SHALL offer an OpenAPI document that explains every route, parameter and field to somebody who has never seen the app, with examples, and SHALL say in every error what to do differently.
+
+#### Scenario: A wrong value
+
+- **WHEN** a program sends a field or a value that does not exist
+- **THEN** nothing is changed, and the error names the field and what is allowed
+
+### Requirement: Texts lose nothing
+
+The server SHALL never remove something from a text by accident. Whoever changes one paragraph SHALL not touch the others.
+
+#### Scenario: Markdown cannot express it
+
+- **WHEN** a program wants to replace something with Markdown that has a color, a width or another detail that Markdown does not know
+- **THEN** the server refuses that and names the blocks, unless the program says that the details may go
+
+#### Scenario: Replacing a whole text
+
+- **WHEN** a program wants to replace a text without saying which version it has read
+- **THEN** the server refuses that
+
+#### Scenario: Content from a newer version of the app
+
+- **WHEN** a text contains a kind of block that the server does not know
+- **THEN** it stays as it is, whatever is changed next to it
+
+#### Scenario: Taking a change back
+
+- **WHEN** a program has changed or removed blocks
+- **THEN** the answer contains them as they were, and they can be sent again
+
+### Requirement: Several authors at once
+
+The server SHALL combine changes of programs with those of the user and of each other.
+
+#### Scenario: Somebody else saves at the same moment
+
+- **WHEN** something is saved between reading and writing of one request
+- **THEN** the request is carried out with the new state, and the program does not notice
+
+#### Scenario: A change that depends on what was read
+
+- **WHEN** a program sends the version that it has read, and the record was changed since
+- **THEN** nothing is changed, and the program is told to read it again
+
+#### Scenario: An answer gets lost
+
+- **WHEN** a program repeats a request with the same key for repeating
+- **THEN** it gets the first answer, and nothing is created twice

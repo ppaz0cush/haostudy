@@ -28,3 +28,14 @@ export interface Relationship extends Timestamps {
   /** Overrides the type's name when not empty. */
   label: string;
 }
+
+/** How a connection reads from one side, e.g. "uses" or "used by". */
+export function connectionPhrase(
+  { label, directed }: Pick<Relationship, 'label' | 'directed'>,
+  type: Pick<RelationshipType, 'name' | 'inverseName'> | undefined,
+  outgoing: boolean,
+): string {
+  if (label && outgoing) return label;
+  if (!type) return 'related to';
+  return outgoing || !directed ? type.name : type.inverseName;
+}
