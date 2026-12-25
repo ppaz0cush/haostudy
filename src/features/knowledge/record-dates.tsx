@@ -10,13 +10,13 @@ import {
   type Id,
   type Timestamps,
 } from '@/domain';
-import { formatDateTime, formatRelative } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import type { DataTableColumn } from '@/shared/ui/data-table';
 import { Input } from '@/shared/ui/Input';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
 import { Property, ValueButton } from '@/shared/ui/Property';
+import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { toast } from '@/shared/ui/toast';
 
 type DateField = keyof Timestamps;
@@ -124,11 +124,7 @@ export const dateColumns = <T extends DatedRecord>(
     width: 96,
     descendingFirst: true,
     compare: (a, b) => a[field].localeCompare(b[field]),
-    render: (record) => (
-      <span title={formatDateTime(record[field])} className="text-fg-muted">
-        {formatRelative(record[field])}
-      </span>
-    ),
+    render: (record) => <RelativeTime at={record[field]} className="text-fg-muted" />,
     edit: (record, anchor) => openDatesEditor(anchor, collection, record.id, field),
   }));
 
@@ -147,7 +143,7 @@ export function DateProperties({
         onOpen={(anchor) => openDatesEditor(anchor, collection, record.id, field)}
         className="text-fg-muted"
       >
-        <span title={formatDateTime(record[field])}>{formatRelative(record[field])}</span>
+        <RelativeTime at={record[field]} />
       </ValueButton>
     </Property>
   ));

@@ -62,6 +62,11 @@ The app SHALL show one question at a time, with a field for sketching an attempt
 - **WHEN** the user goes back to a question that was rated in this session and rates it again
 - **THEN** its review is corrected, however long ago it was made, and no second one is recorded
 
+#### Scenario: Practicing in two tabs
+
+- **WHEN** a session is open in two tabs and the user goes on in one of them
+- **THEN** the other tab shows the same question, and nothing that was rated or skipped is asked again
+
 ### Requirement: Session result
 
 The app SHALL summarize a finished session and offer to practice the weak and skipped questions again.
@@ -70,3 +75,8 @@ The app SHALL summarize a finished session and offer to practice the weak and sk
 
 - **WHEN** a session ends with ratings below "Good"
 - **THEN** one action starts a new session with exactly those and the skipped questions
+
+#### Scenario: A rating is taken back
+
+- **WHEN** a rating of this session is undone, during the session or after it
+- **THEN** the result counts the question as skipped

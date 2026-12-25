@@ -96,6 +96,7 @@ export function forceLayout(
     if (step > iterations * 0.55) separate(bodies);
   }
   for (let pass = 0; pass < 80 && separate(bodies); pass++);
+  freeWedged(bodies);
   return new Map(bodies.map((body) => [body.id, toBox(body)]));
 }
 
@@ -266,3 +267,51 @@ function separate(bodies: readonly Body[]): boolean {
   }
   return overlapped;
 }
+
+/** How far apart the places are that are tried for a box, in squeezed units. */
+const SEARCH_STEP = 12;
+/** Far more than the boxes of any board take up. Without room until there, a box stays where it is. */
+const MAX_RINGS = 200;
+
+/**
+ * Pushing cannot free a box between fixed ones: each sends it back to the other. It goes to the
+ * nearest place with enough room instead.
+ */
+function freeWedged(bodies: readonly Body[]): void {
+  for (const body of bodies) {
+    if (body.fixed || hasRoom(body, body, bodies, 0.5)) continue;
+    const { x, y } = nearestPlace(body, bodies);
+    body.x = x;
+    body.y = y;
+  }
+}
+
+/** Tries places on growing circles. */
+function nearestPlace(body: Body, bodies: readonly Body[]): Pick<Body, 'x' | 'y'> {
+  for (let ring = 1; ring <= MAX_RINGS; ring++) {
+    const count = ring * 6;
+    for (let index = 0; index < count; index++) {
+      const angle = (index / count) * Math.PI * 2;
+      const place = {
+        x: body.x + Math.cos(angle) * ring * SEARCH_STEP,
+        y: body.y + Math.sin(angle) * ring * SEARCH_STEP,
+      };
+      if (hasRoom(body, place, bodies)) return place;
+    }
+  }
+  return body;
+}
+
+/** Whether the box would keep this share of the usual distance to all others at a place. */
+const hasRoom = (
+  body: Body,
+  { x, y }: Pick<Body, 'x' | 'y'>,
+  bodies: readonly Body[],
+  share = 1,
+): boolean =>
+  bodies.every(
+    (other) =>
+      other === body ||
+      Math.abs(other.x - x) >= body.halfWidth + other.halfWidth + GAP.x * share ||
+      Math.abs(other.y - y) >= body.halfHeight + other.halfHeight + GAP.y * share,
+  );

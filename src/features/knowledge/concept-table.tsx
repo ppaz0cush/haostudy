@@ -5,7 +5,7 @@ import {
   selectQuestionsByConcept,
   useEntities,
 } from '@/data';
-import { EMPTY_CONCEPT_FILTER, type Concept, type ConceptView, type Id } from '@/domain';
+import { EMPTY_CONCEPT_FILTER, type Concept, type ConceptView } from '@/domain';
 import { createTableViewStore } from '@/features/table-views';
 import { TopicTags } from '@/features/topics';
 import { PeekLink } from '@/navigation';
@@ -40,12 +40,13 @@ export const topicConceptTableView = createTableViewStore<ConceptView>(
 const count = (value: number) => (value > 0 ? value : <span className="text-fg-faint">–</span>);
 
 interface ColumnOptions {
-  renamingId: Id | null;
+  /** One place in the table, because the same row can be in several groups. */
+  renamingKey: string | null;
   onRenamed: () => void;
 }
 
 export function useConceptColumns({
-  renamingId,
+  renamingKey,
   onRenamed,
 }: ColumnOptions): DataTableColumn<Concept>[] {
   const adjacency = useEntities(selectAdjacency);
@@ -68,8 +69,8 @@ export function useConceptColumns({
       grow: true,
       hideable: false,
       compare: (a, b) => a.title.localeCompare(b.title),
-      render: (concept) =>
-        concept.id === renamingId ? (
+      render: (concept, key) =>
+        key === renamingKey ? (
           <InlineEdit
             label="Title"
             value={concept.title}

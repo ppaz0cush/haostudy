@@ -122,6 +122,24 @@ export function correctReview(
   return true;
 }
 
+/**
+ * Undoes the correction of a review, unless its rating was changed again since. Returns whether the confidence of the
+ * question may go back, too: not when it says something else by now, like what a later review has found.
+ */
+export function takeBackCorrection(
+  tx: Tx,
+  original: QuestionReview,
+  corrected: QuestionReview,
+): boolean {
+  const review = tx.get('questionReviews', corrected.id);
+  if (review?.confidence !== corrected.confidence) return false;
+  tx.update('questionReviews', review.id, { confidence: original.confidence });
+  return !passOn(tx, review, original.confidence);
+}
+
+export const isLatestReview = (tx: Tx, { id, questionId }: QuestionReview): boolean =>
+  reviewsOf(tx, questionId).at(-1)?.id === id;
+
 /** Takes a review back, as if it had never been made. A confidence set by hand since then stays. */
 export function removeReview(tx: Tx, reviewId: Id): void {
   const review = tx.get('questionReviews', reviewId);

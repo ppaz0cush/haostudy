@@ -1,4 +1,4 @@
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import {
   useEffect,
   useEffectEvent,
@@ -18,7 +18,13 @@ import { openMenu } from '../overlays';
 import { columnVariable } from './cell-style';
 import { DataTableHeader } from './DataTableHeader';
 import { DataTableGroupRow, DataTableRow } from './DataTableRow';
-import { visibleColumns, type ArrangedRows, type DataTableColumn } from './table-model';
+import {
+  nearestRow,
+  placeOf,
+  visibleColumns,
+  type ArrangedRows,
+  type DataTableColumn,
+} from './table-model';
 
 interface DataTableProps<T extends { id: string }> {
   label: string;
@@ -32,10 +38,15 @@ interface DataTableProps<T extends { id: string }> {
   selection: ReadonlySet<string>;
   onSelectionChange: (selection: ReadonlySet<string>) => void;
   onToggleGroup?: (key: string) => void;
-  /** Actions for one row, or for the whole selection when the clicked row is part of it. */
-  getMenu?: (rows: T[], anchor: PopupAnchor) => MenuEntry[];
+  /** Actions for the row that was clicked. `key` is the same as for `render` of a column. */
+  getMenu?: (row: T, anchor: PopupAnchor, key: string) => MenuEntry[];
   /** Extra keys for the active row. `cell` finds the element an editor should attach to. */
-  onRowKey?: (event: KeyboardEvent, row: T, cell: (columnId: string) => HTMLElement) => void;
+  onRowKey?: (
+    event: KeyboardEvent,
+    row: T,
+    cell: (columnId: string) => HTMLElement,
+    key: string,
+  ) => void;
   /** Tables with the same key resume at the same scroll position. */
   scrollKey: string;
   empty: ReactNode;
@@ -69,6 +80,7 @@ export function DataTable<T extends { id: string }>({
   const rangeAnchor = useRef<string | null>(null);
   const columns = useMemo(() => visibleColumns(allColumns, layout), [allColumns, layout]);
 
+  const activeIndex = items.findIndex((item) => item.key === activeKey);
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scroller.current,
@@ -76,11 +88,21 @@ export function DataTable<T extends { id: string }>({
     overscan: UI.table.overscan,
     initialOffset: () => scrollPositions.get(scrollKey) ?? 0,
     getItemKey: (index) => items[index]?.key ?? index,
+    // The active row is always there, however far it is away: somebody may be typing in it.
+    rangeExtractor: (range) => {
+      const indexes = defaultRangeExtractor(range);
+      if (activeIndex < 0 || indexes.includes(activeIndex)) return indexes;
+      return [...indexes, activeIndex].toSorted((a, b) => a - b);
+    },
     scrollMargin: 0,
   });
   useEffect(() => virtualizer.measure(), [virtualizer, rowHeight]);
 
-  const activeIndex = items.findIndex((item) => item.key === activeKey);
+  /** The rows when the active one was last among them. An edit can move it out of the table. */
+  const itemsWithActive = useRef(items);
+  useEffect(() => {
+    if (activeIndex >= 0) itemsWithActive.current = items;
+  });
 
   // Follow the side panel when it steps to another item.
   const revealOpenRow = useEffectEvent((id: string) => {
@@ -97,10 +119,8 @@ export function DataTable<T extends { id: string }>({
   const activeItem = items[activeIndex];
   const activeRow = activeItem?.kind === 'row' ? activeItem.row : undefined;
 
-  const moveTo = (index: number, extend: boolean) => {
-    const step = index >= activeIndex ? 1 : -1;
-    let target = Math.max(0, Math.min(items.length - 1, index));
-    while (items[target] && items[target]!.kind !== 'row') target += step;
+  const moveTo = (index: number, step: 1 | -1, extend: boolean) => {
+    const target = nearestRow(items, index, step);
     const item = items[target];
     if (item?.kind !== 'row') return;
     if (extend) {
@@ -128,15 +148,8 @@ export function DataTable<T extends { id: string }>({
     onSelectionChange(next);
   };
 
-  const menuRows = (row: T): T[] =>
-    selection.has(row.id)
-      ? items.flatMap((item) =>
-          item.kind === 'row' && selection.has(item.row.id) ? [item.row] : [],
-        )
-      : [row];
-
-  const showMenu = (row: T, anchor: PopupAnchor) => {
-    if (getMenu) openMenu(anchor, getMenu(menuRows(row), anchor));
+  const showMenu = (row: T, key: string, anchor: PopupAnchor) => {
+    if (getMenu) openMenu(anchor, getMenu(row, anchor, key));
   };
 
   const cellOf = (key: string, columnId: string): HTMLElement => {
@@ -149,17 +162,20 @@ export function DataTable<T extends { id: string }>({
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
     const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / rowHeight) - 2);
-    const moves: Record<string, number> = {
-      ArrowDown: activeIndex + 1,
-      ArrowUp: activeIndex < 0 ? 0 : activeIndex - 1,
-      PageDown: activeIndex + page,
-      PageUp: activeIndex - page,
-      Home: 0,
-      End: items.length - 1,
+    // Without an active row, the keys go on between the rows where the last one was.
+    const place = activeItem ? activeIndex : placeOf(activeKey, itemsWithActive.current, items);
+    const next = activeItem ? place + 1 : place;
+    const moves: Record<string, [index: number, step: 1 | -1]> = {
+      ArrowDown: [next, 1],
+      ArrowUp: [place - 1, -1],
+      PageDown: [place + page, 1],
+      PageUp: [place - page, -1],
+      Home: [0, 1],
+      End: [items.length - 1, -1],
     };
     if (event.key in moves && !event.altKey) {
       event.preventDefault();
-      moveTo(moves[event.key]!, event.shiftKey);
+      moveTo(...moves[event.key]!, event.shiftKey);
     } else if ((event.ctrlKey || event.metaKey) && event.key === 'a') {
       event.preventDefault();
       onSelectionChange(new Set(orderedIds));
@@ -176,9 +192,10 @@ export function DataTable<T extends { id: string }>({
       } else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
         event.preventDefault();
         const rect = cellOf(activeItem.key, columns[0]?.id ?? '').getBoundingClientRect();
-        showMenu(activeRow, { x: rect.left + 24, y: rect.bottom });
+        showMenu(activeRow, activeItem.key, { x: rect.left + 24, y: rect.bottom });
       } else {
-        onRowKey?.(event, activeRow, (columnId) => cellOf(activeItem.key, columnId));
+        const { key } = activeItem;
+        onRowKey?.(event, activeRow, (columnId) => cellOf(key, columnId), key);
       }
     }
   };
@@ -238,6 +255,7 @@ export function DataTable<T extends { id: string }>({
                 <DataTableRow
                   key={key}
                   id={`${idPrefix}${key}`}
+                  itemKey={key}
                   row={row}
                   columns={columns}
                   offset={virtualRow.start}
@@ -259,7 +277,9 @@ export function DataTable<T extends { id: string }>({
                     if (!getMenu) return;
                     event.preventDefault();
                     setActiveKey(key);
-                    showMenu(row, { x: event.clientX, y: event.clientY });
+                    // The menu gives the focus back to it, and the keys act on this row.
+                    scroller.current?.focus({ preventScroll: true });
+                    showMenu(row, key, { x: event.clientX, y: event.clientY });
                   }}
                 />
               );

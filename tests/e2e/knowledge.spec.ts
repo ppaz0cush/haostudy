@@ -4,6 +4,13 @@ import { expect, reload, test } from './fixtures';
 const grid = (page: Page) => page.getByRole('grid', { name: 'Concepts' });
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Concept' });
 
+/** What a page notices of another window or tab: the field loses the focus, but remains the active element. */
+const switchWindow = (page: Page) =>
+  page.evaluate(() => {
+    document.activeElement!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+  });
+
 test.describe('knowledge', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/knowledge');
@@ -78,6 +85,45 @@ test.describe('knowledge', () => {
       await expect(title).toHaveValue(`${titleOfA} (mine)`);
     });
   }
+
+  test('looking something up in another window does not interrupt renaming', async ({ page }) => {
+    const names = grid(page).getByRole('link');
+    const field = grid(page).getByLabel('Title');
+    const first = await names.first().innerText();
+    await grid(page).focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('F2');
+    // The table is sorted by name, so the row moves to its end as soon as this is saved.
+    await page.keyboard.type('Zero');
+    await switchWindow(page);
+    await expect(names.first()).not.toHaveText(first);
+    await expect(field).toBeFocused();
+    await page.keyboard.type(' downtime');
+    await expect(field).toHaveValue('Zero downtime');
+    await expect(field).toBeInViewport();
+
+    await page.keyboard.press('Escape');
+    await expect(field).toHaveCount(0);
+    await expect(grid(page)).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(names.first()).toHaveText(first);
+  });
+
+  test('a renamed row that leaves the table does not take the keyboard when it is back', async ({
+    page,
+  }) => {
+    const filter = page.getByLabel('Filter concepts');
+    await filter.fill('Redis Cluster');
+    await grid(page).focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('F2');
+    await page.keyboard.type('Sharding');
+    await switchWindow(page);
+    await expect(grid(page).getByLabel('Title')).toHaveCount(0);
+    await filter.fill('Shard');
+    await expect(grid(page).getByRole('link', { name: 'Sharding', exact: true })).toBeVisible();
+    await expect(filter).toBeFocused();
+  });
 
   test('typing an existing name opens that concept instead of a duplicate', async ({ page }) => {
     await grid(page).focus();
@@ -271,5 +317,59 @@ test.describe('knowledge', () => {
     await expect(page.getByText('No concept matches these filters')).toBeVisible();
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(grid(page).getByRole('row', { name: /HATEOAS/ })).toBeVisible();
+  });
+
+  test.describe('grouped by topic, where a concept can be listed more than once', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.getByLabel('Filter concepts').fill('Rate Limiting with Redis');
+      await page.getByRole('button', { name: 'View', exact: true }).click();
+      await page.getByLabel('Group by').selectOption('topic');
+      await page.keyboard.press('Escape');
+      await expect(grid(page).getByRole('link', { name: 'Rate Limiting with Redis' })).toHaveCount(
+        3,
+      );
+    });
+
+    test('it is renamed at the place that was chosen', async ({ page }) => {
+      const title = page.getByRole('textbox', { name: 'Title' });
+      await grid(page)
+        .getByRole('link', { name: 'Rate Limiting with Redis' })
+        .last()
+        .click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Rename' }).click();
+      await expect(title).toBeFocused();
+      await title.fill('Rate Limiting with Lua');
+      await title.press('Enter');
+      await expect(grid(page).getByRole('link', { name: 'Rate Limiting with Lua' })).toHaveCount(3);
+
+      await page.keyboard.press('F2');
+      await expect(title).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(title).toHaveCount(0);
+    });
+
+    test('the menu and Escape act on what the bar for the selection says', async ({ page }) => {
+      await page.getByLabel('Filter concepts').fill('Rate Limiting');
+      const all = page.getByRole('checkbox', { name: 'Select all' });
+      const bar = page.getByRole('toolbar', { name: 'Actions for the selection' });
+      await all.click();
+      await expect(bar).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(bar).toHaveCount(0);
+      await all.click();
+      await expect(bar).toContainText(/\d+ concepts/);
+      const selected = /\d+ concepts/.exec((await bar.textContent())!)![0];
+      const menu = page.getByRole('menu');
+      const listed = grid(page).getByRole('link', { name: 'Rate Limiting with Redis' });
+      await listed.first().click({ button: 'right' });
+      await expect(menu).toContainText(selected);
+      await page.keyboard.press('Escape');
+      await grid(page)
+        .getByRole('button', { name: /^Redis/ })
+        .click();
+      await expect(listed).toHaveCount(2);
+      await listed.first().click({ button: 'right' });
+      await expect(menu).toContainText(selected);
+    });
   });
 });

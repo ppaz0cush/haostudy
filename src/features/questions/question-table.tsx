@@ -1,11 +1,5 @@
 import { useEntities } from '@/data';
-import {
-  confidenceLabel,
-  EMPTY_QUESTION_FILTER,
-  type Id,
-  type Question,
-  type QuestionView,
-} from '@/domain';
+import { confidenceLabel, EMPTY_QUESTION_FILTER, type Question, type QuestionView } from '@/domain';
 import {
   choiceOf,
   choiceRank,
@@ -18,10 +12,10 @@ import {
 import { createTableViewStore } from '@/features/table-views';
 import { TopicTags } from '@/features/topics';
 import { PeekLink } from '@/navigation';
-import { formatDateTime, formatRelative } from '@/shared/lib/format';
 import type { DataTableColumn, TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
+import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { Tag } from '@/shared/ui/Tag';
 import { RATING_CHOICES } from './labels';
 import { questionActions } from './question-actions';
@@ -50,20 +44,19 @@ export const topicQuestionTableView = createTableViewStore<QuestionView>(
 
 const date = (iso: string | null) =>
   iso ? (
-    <span title={formatDateTime(iso)} className="text-fg-muted">
-      {formatRelative(iso)}
-    </span>
+    <RelativeTime at={iso} className="text-fg-muted" />
   ) : (
     <span className="text-fg-faint">Never</span>
   );
 
 interface ColumnOptions {
-  renamingId: Id | null;
+  /** One place in the table, because the same row can be in several groups. */
+  renamingKey: string | null;
   onRenamed: () => void;
 }
 
 export function useQuestionColumns({
-  renamingId,
+  renamingKey,
   onRenamed,
 }: ColumnOptions): DataTableColumn<Question>[] {
   const topics = useEntities((state) => state.topics);
@@ -82,8 +75,8 @@ export function useQuestionColumns({
       grow: true,
       hideable: false,
       compare: (a, b) => a.title.localeCompare(b.title),
-      render: (question) =>
-        question.id === renamingId ? (
+      render: (question, key) =>
+        key === renamingKey ? (
           <InlineEdit
             label="Question"
             value={question.title}

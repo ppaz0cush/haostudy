@@ -12,7 +12,8 @@
   in the new data, and says that nothing has changed when it fails.
 - A button that opens a dialog after some work must not be `disabled` meanwhile: it would lose the focus, and the dialog could not give it
   back. Use `aria-busy` and ignore the second click.
-- `BackupReminder` is shown in the sidebar. `src/data/last-backup.ts` notes when the first change was made that is in no backup.
+- `BackupReminder` is shown in the sidebar, as an icon while that is collapsed. `src/data/last-backup.ts` notes when the first change
+  was made that is in no backup.
 - `AiAccessSettings` switches AI access on and copies the configuration for assistants (`features/ai-access`).
 - `DeveloperSettings` makes the server look slow or out of reach, in this browser only.
 - The page itself shows the running version (`shared/config/build-info.ts`).

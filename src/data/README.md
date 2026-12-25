@@ -44,6 +44,8 @@ from `index.ts` only.
   on a board, so that Ctrl+Z on other boards leaves it alone.
 - `undo` and `redo` take one history or several, and then the newest step of all of them. Redo is over in all of them as
   soon as something new happens in one. Something new on a board also ends redo of the general history, which every page shows.
+- Steps that are not stored, like hiding a concept while exploring, are kept by the feature. `takeTurn` and `historyTurns` give them their
+  place among the others.
 - What changes nothing but dates is no step, and does not set new dates either. Pass `restoresDates` when the dates are what the
   user changes, and `undoable: false` when a date is all there is to note, as after writing in a document.
 - `mergeKey` extends the last step only while nothing else has changed the same records in between.
@@ -62,6 +64,8 @@ from `index.ts` only.
 - Never write a record without its `base`.
 - What was combined may contradict itself, for example a concept in a topic that is gone. `repairReferences` in the domain fixes that. The
   server refuses it otherwise.
+- The reviews of a question are counted again whenever one of them is still unsaved after combining (`findRated`), and not only when the
+  question is. Otherwise a review that was taken back while an answer got lost is counted forever.
 - What the server refuses stays unsaved and visible, and does not keep the rest from being saved.
 - Every tab holds a lock on its journal. Another one only adopts a journal whose lock is free, or both would save the same text. It is
   forgotten once its changes are in the journal of the new tab. What fits to no workspace stays.

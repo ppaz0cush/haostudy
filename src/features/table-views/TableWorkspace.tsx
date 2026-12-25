@@ -29,9 +29,10 @@ interface TableWorkspaceProps<T extends { id: Id }, F> {
   filters: ReactNode;
   /** Replaces the filters while rows are selected. */
   renderBulkActions: (ids: readonly Id[]) => ReactNode;
-  getMenu: (rows: readonly T[], anchor: PopupAnchor) => MenuEntry[];
+  /** For the clicked row, or for the whole selection when that row is part of it. `key` belongs to the clicked one. */
+  getMenu: (rows: readonly T[], anchor: PopupAnchor, key: string) => MenuEntry[];
   /** Single keys that act on the active row, for example `{ p: choosePriority }`. */
-  rowKeys: Record<string, (row: T, cell: (columnId: string) => HTMLElement) => void>;
+  rowKeys: Record<string, (row: T, cell: (columnId: string) => HTMLElement, key: string) => void>;
   onCreate: () => void;
   /** More buttons next to "New". `orderedIds` are the visible rows from top to bottom. */
   renderActions?: (orderedIds: readonly Id[]) => ReactNode;
@@ -65,7 +66,11 @@ export function TableWorkspace<T extends { id: Id }, F>({
   const [collapsed, setCollapsed] = useState(NONE);
   const { layout, setLayout, isFiltered, clearFilter } = view;
   const arranged = arrangeRows(rows, columns, layout, groupings, collapsed);
-  const selected = rows.filter((row) => selection.has(row.id)).map((row) => row.id);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  /** From top to bottom, and then those in collapsed groups. */
+  const selected = [...new Set([...arranged.orderedIds, ...byId.keys()])].filter((id) =>
+    selection.has(id),
+  );
 
   /** Lets the side panel step through the rows in their visible order. */
   const rememberOrder = () => setPeekList(noun, arranged.orderedIds);
@@ -139,14 +144,20 @@ export function TableWorkspace<T extends { id: Id }, F>({
               return next;
             })
           }
-          getMenu={getMenu}
-          onRowKey={(event, row, cell) => {
+          getMenu={(row, anchor, key) =>
+            getMenu(
+              selection.has(row.id) ? selected.flatMap((id) => byId.get(id) ?? []) : [row],
+              anchor,
+              key,
+            )
+          }
+          onRowKey={(event, row, cell, key) => {
             if (event.ctrlKey || event.metaKey || event.altKey) return;
             if (completesSequence(event.nativeEvent)) return;
             const action = rowKeys[event.key];
             if (!action) return;
             event.preventDefault();
-            action(row, cell);
+            action(row, cell, key);
           }}
           scrollKey={view.name}
           empty={

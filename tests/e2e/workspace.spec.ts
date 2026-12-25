@@ -133,10 +133,10 @@ test('the question mark lists the shortcuts, and typing never triggers one', asy
 
 test('the sidebar is collapsed to its icons, which is remembered', async ({ page }) => {
   await visit(page, '/knowledge');
-  // Now, because the collapsed sidebar does not say whether everything is saved.
-  await waitUntilSaved(page);
   await page.getByRole('button', { name: 'Collapse sidebar' }).click();
   await expect(sidebar(page).getByText('Topics')).toHaveCount(0);
+  await waitUntilSaved(page);
+  await expect(sidebar(page).getByRole('status')).toHaveText('Saved');
   await sidebar(page).getByRole('link', { name: 'Boards' }).click();
   await expect(page).toHaveURL(/\/boards/);
 

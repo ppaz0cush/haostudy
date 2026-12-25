@@ -6,6 +6,7 @@ import { Button } from '@/shared/ui/Button';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionEditor } from '@/shared/ui/OptionEditor';
 import { openPopover } from '@/shared/ui/overlays';
+import { RadioGroup } from '@/shared/ui/RadioGroup';
 import { Dot } from '@/shared/ui/Tag';
 import { topicActions } from './topic-actions';
 
@@ -31,22 +32,19 @@ export function TopicEditor({ topicId, onDone, onDeleted, backLabel }: TopicEdit
       onDone={onDone}
       backLabel={backLabel}
     >
-      <div role="radiogroup" aria-label="Color" className="flex justify-between px-2">
-        {COLORS.map((color) => (
-          <button
-            key={color}
-            type="button"
-            role="radio"
-            aria-checked={color === topic.color}
-            aria-label={capitalize(color)}
-            title={capitalize(color)}
-            onClick={() => topicActions.update(topicId, { color }, 'Change topic color')}
-            className="flex size-6 items-center justify-center rounded-md hover:bg-hover aria-checked:bg-active"
-          >
-            <Dot tone={color} className="size-3.5" />
-          </button>
-        ))}
-      </div>
+      <RadioGroup
+        label="Color"
+        value={topic.color}
+        onValueChange={(color) => topicActions.update(topicId, { color }, 'Change topic color')}
+        options={COLORS.map((color) => ({
+          value: color,
+          label: <Dot tone={color} className="size-3.5" />,
+          name: capitalize(color),
+          title: capitalize(color),
+        }))}
+        className="flex justify-between px-2"
+        optionClassName="flex size-6 items-center justify-center rounded-md hover:bg-hover data-checked:bg-active"
+      />
       <p className="px-3 py-2 text-xs text-fg-faint">
         {plural(concepts, 'concept')}, {plural(questions, 'question')}
       </p>
