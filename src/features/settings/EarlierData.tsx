@@ -9,9 +9,10 @@ import { formatDateTime, reasonOf } from '@/shared/lib/format';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { confirm, openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { downloadEarlierData } from './backup-actions';
-import { describeSize, KEPT } from './BackupSettings';
 import { SettingGroup, SettingRow } from '@/shared/ui/SettingRow';
+import { describeSize, downloadEarlierData } from './backup-actions';
+import { KEPT } from './ImportDialog';
+import { replaceData } from './replace-data';
 
 const describe = ({ at }: KeptWorkspace): string => `Replaced on ${formatDateTime(at)}`;
 
@@ -22,11 +23,12 @@ async function bringBack(entry: KeptWorkspace): Promise<void> {
     confirmLabel: 'Bring back',
   });
   if (!isConfirmed) return;
-  try {
-    await bringBackWorkspace(entry.id);
-  } catch (error) {
-    toast({ title: 'The data could not be brought back', description: reasonOf(error) });
-  }
+  await replaceData({
+    label: 'Bringing back the earlier data',
+    failure: 'The data could not be brought back',
+    isMeasured: false,
+    run: () => bringBackWorkspace(entry.id),
+  });
 }
 
 async function remove(entry: KeptWorkspace): Promise<void> {

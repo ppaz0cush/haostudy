@@ -1,3 +1,4 @@
+import { fillBrowser, oldConcept, storedConcepts } from './earlier-version';
 import { expect, node, openBoard, reload, test } from './fixtures';
 
 test.describe('settings', () => {
@@ -65,5 +66,117 @@ test.describe('settings', () => {
     await page.getByRole('combobox', { name: 'Which concept?' }).fill('memcached');
     await page.keyboard.press('Enter');
     await expect(page.locator('.relationship-strong')).toContainText('replaces');
+  });
+});
+
+test.describe('data', () => {
+  test('from an earlier version is checked and compared before it replaces anything', async ({
+    page,
+  }) => {
+    await fillBrowser(page);
+    await page.goto('/settings/data');
+    const found = page.getByRole('region', { name: 'Data of earlier versions in this browser' });
+    await expect(found.getByText('1 concept, 0 questions, 0 boards')).toHaveCount(2);
+    for (const name of ['Download the data in this browser', /^Download the data: Replaced on/]) {
+      const started = page.waitForEvent('download');
+      await found.getByRole('button', { name }).click();
+      expect((await started).suggestedFilename()).toMatch(/^haostudy-browser-data.*\.zip$/);
+    }
+
+    const importIt = found.getByRole('button', { name: 'Import…' });
+    const dialog = page.getByRole('dialog', { name: /with the data from this browser/ });
+    await importIt.click();
+    await expect(dialog.getByRole('row', { name: 'Concepts 2 539' })).toBeVisible();
+    await expect(dialog).toContainText('The current data was changed later');
+    await expect(dialog.getByRole('list', { name: 'Differences' })).toHaveText(
+      '2 records with a reference to something that does not exist were corrected',
+    );
+    await page.keyboard.press('Escape');
+    await expect(importIt).toBeFocused();
+    await expect(page.getByText(/^539 concepts/)).toBeVisible();
+
+    await importIt.click();
+    await dialog.getByRole('button', { name: 'Import' }).click();
+    await expect(page.getByText('2 concepts, 0 connections, 0 questions, 0 boards')).toBeVisible();
+    expect(await storedConcepts(page)).toEqual([oldConcept]);
+
+    // By accident, everything that was written since then would seem to be gone.
+    await expect(found.getByText(/^Already imported on/)).toBeVisible();
+    await importIt.click();
+    await expect(dialog.getByRole('alert')).toContainText('you are working with it now');
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Bring back…' }).click();
+    await page.getByRole('button', { name: 'Bring back', exact: true }).click();
+    await expect(page.getByText(/^539 concepts, 2/)).toBeVisible();
+    await expect(found).toContainText('The copy is under “Earlier data”');
+    await importIt.click();
+    await expect(dialog.getByRole('alert')).toContainText('you can bring it back');
+  });
+
+  test('of earlier versions is not mentioned when there is none', async ({ page }) => {
+    await page.goto('/settings/data');
+    await expect(page.getByRole('heading', { name: 'Start over' })).toBeVisible();
+    await expect(page.getByText(/MB of the 500 MB/)).toBeVisible();
+    await expect(page.getByText(/Almost full/)).toHaveCount(0);
+    await expect(page.getByText('Data of earlier versions in this browser')).toHaveCount(0);
+  });
+
+  test('says when there is not much space left', async ({ page }) => {
+    await page.route('**/api/v1/storage', (route) =>
+      route.fulfill({
+        json: {
+          database: { used: 430_000_000, limit: 500_000_000 },
+          files: { used: 9_140_000_000, limit: 10_000_000_000, count: 1200 },
+        },
+      }),
+    );
+    await page.goto('/settings/data');
+    await expect(
+      page.getByText(/430 MB of the 500 MB.*Almost full. Nothing new can/),
+    ).toBeVisible();
+    // More files are stored nevertheless, and they cost money.
+    await expect(
+      page.getByText(
+        /1,200 images and files: 9.1 GB of the 10 GB.*Almost full. Cloudflare charges/,
+      ),
+    ).toBeVisible();
+  });
+});
+
+test.describe('replacing everything', () => {
+  test.use({ allowErrors: /status of 400/ });
+
+  test('blocks the app meanwhile, and changes nothing when it fails', async ({ page }) => {
+    await page.goto('/settings/data');
+    let fail = () => {};
+    const isFailing = new Promise<void>((resolve) => (fail = resolve));
+    await page.route('**/api/v1/workspaces', async (route) => {
+      await isFailing;
+      await route.fulfill({
+        status: 400,
+        json: { error: { code: 'invalid', message: 'The server said no.' } },
+      });
+    });
+    await page.getByRole('button', { name: 'Start empty…' }).click();
+    await page.getByRole('button', { name: 'Start empty', exact: true }).click();
+    const progress = page.getByRole('dialog', { name: 'One moment' });
+    await expect(progress.getByRole('progressbar', { name: 'Preparing' })).toBeVisible();
+    await expect(progress.getByRole('button')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.mouse.click(5, 5);
+    // A shortcut that leads to another page.
+    await page.keyboard.press('g');
+    await page.keyboard.press('b');
+    await expect(progress).toBeVisible();
+    await expect(page).toHaveURL(/\/settings\/data$/);
+
+    fail();
+    const message = page.getByRole('dialog', { name: 'The data could not be replaced' });
+    await expect(message).toContainText('The server said no. The current data is unchanged.');
+    await message.getByRole('button', { name: 'OK' }).click();
+    await expect(message).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Start empty…' })).toBeFocused();
+    await expect(page.getByText(/^539 concepts, 2/)).toBeVisible();
   });
 });

@@ -19,6 +19,7 @@ from `index.ts` only.
 | `account.ts`                                             | Password, sign-in, keys, and what happens when the session ends                  |
 | `settings.ts`, `last-backup.ts`                          | What the user has chosen, the same on all computers. Its rule is at the top      |
 | `backup.ts`, `zip.ts`, `rescue.ts`                       | Backup files, also when the app is broken                                        |
+| `content-summary.ts`, `storage-use.ts`                   | What is in some data, for comparing it, and how much space is used               |
 | `fit-snapshot.ts`                                        | Makes data from elsewhere follow the rules of the database before it is imported |
 | `legacy/`                                                | Reads what versions until December 2026 kept in the browser. It never changes it |
 | `cleanup.ts`                                             | Deletes documents, drawings and files that nothing refers to, on request         |
@@ -70,6 +71,8 @@ from `index.ts` only.
 - A workspace has an id. After it was replaced, tabs that still show the old one cannot write into the new one; what they had not saved
   is added to the data that was put aside (`saveLate`). Two states of a workspace must never share an id.
 - An import fills a new workspace, reads everything back, compares it, and only then switches (`server/import.ts`).
+- The server remembers where the data came from (`source`). It names the data and not the way it arrived, so `findEarlierImport` recognizes
+  the same data the second time. Give every new kind of import a `source` like that.
 
 **Content**
 

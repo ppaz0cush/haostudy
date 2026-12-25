@@ -81,9 +81,9 @@ export function createServerGateway(connection: Connection): DataGateway {
     async loadWorkspace() {
       const read = await readCurrent(COLLECTION_NAMES);
       if (!read) return null;
-      const { id, position, kept, tables: collections } = read;
+      const { id, createdAt, source, position, kept, tables: collections } = read;
       currentId = id;
-      return { id, position, kept, collections };
+      return { id, createdAt, source, position, kept, collections };
     },
 
     save: (batch) => saveBatch(connection, batch),

@@ -1,15 +1,15 @@
 import { create } from 'zustand';
 import type { KeptWorkspace, Settings, WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
-import { ensureFallbackRelationshipType } from '@/domain';
+import { ensureFallbackRelationshipType, type IsoDateTime } from '@/domain';
 import { createRecordingTx, replaceEntities } from './entity-store';
-import type { DataGateway, ReplaceOptions, StorageChange } from './gateway/types';
+import type { DataGateway, ReplaceOptions, StorageChange, StoredWorkspace } from './gateway/types';
 import { connectGateway, getGateway, journal, persistence } from './persistence';
 import { recoverUnsavedChanges, saveLate } from './recovery';
 import { restoreSettings } from './settings';
 import { announceReplacement, checkNow, currentPosition, startSync } from './sync';
 import { clearHistory } from './transactions';
 
-let workspaceId = '';
+let current: Pick<StoredWorkspace, 'id' | 'createdAt' | 'source'> | null = null;
 /** Earlier states of the data, latest first. */
 export const useKeptWorkspaces = create<{ kept: readonly KeptWorkspace[] }>()(() => ({ kept: [] }));
 
@@ -18,8 +18,8 @@ export async function startWorkspace(gateway: DataGateway): Promise<boolean> {
   connectGateway(gateway);
   const stored = await gateway.loadWorkspace();
   if (!stored) return false;
-  workspaceId = stored.id;
-  journal.open(workspaceId);
+  current = stored;
+  journal.open(stored.id);
   useKeptWorkspaces.setState({ kept: stored.kept });
   // Nothing may be saved before the changes of closed tabs are part of what is shown.
   await persistence.exclusive(async () => {
@@ -97,6 +97,20 @@ export async function deleteKeptWorkspace(keptId: string): Promise<void> {
   useKeptWorkspaces.setState(({ kept }) => ({ kept: kept.filter(({ id }) => id !== keptId) }));
 }
 
+export interface EarlierImport {
+  /** Otherwise it was put aside. */
+  isCurrent: boolean;
+  /** When it was imported or put aside. */
+  at: IsoDateTime;
+}
+
+/** Whether the same data is here already. Importing it again would hide what was changed in it since then. */
+export function findEarlierImport(source: string): EarlierImport | null {
+  if (current?.source === source) return { isCurrent: true, at: current.createdAt };
+  const kept = useKeptWorkspaces.getState().kept.find((entry) => entry.source === source);
+  return kept ? { isCurrent: false, at: kept.at } : null;
+}
+
 async function exchangeWorkspace(exchange: () => Promise<string>): Promise<void> {
   await persistence.flush();
   await persistence.pause();
@@ -117,7 +131,7 @@ async function exchangeWorkspace(exchange: () => Promise<string>): Promise<void>
 async function leaveReplacedWorkspace(): Promise<void> {
   await persistence.pause();
   const changes = persistence.pending();
-  if (changes.length > 0 && (await saveLate(workspaceId, currentPosition(), changes))) {
+  if (changes.length > 0 && (await saveLate(current!.id, currentPosition(), changes))) {
     persistence.discard();
   }
   // The journal keeps what is left, together with the workspace it belongs to.

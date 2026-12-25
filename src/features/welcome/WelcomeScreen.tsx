@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { findBrowserData, type BrowserData } from '@/data';
 import { formatDateTime, plural, reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
-import { ProgressBar } from '@/shared/ui/ProgressBar';
+import { ProgressDialog } from '@/shared/ui/ProgressDialog';
 import { StartPanel } from '@/shared/ui/StartPanel';
 import { importBackup, importFromBrowser, loadDemoContent, startEmpty } from './sources';
 
@@ -42,16 +42,6 @@ export function WelcomeScreen({ onReady }: { onReady: () => void }) {
     }
   };
 
-  if (state.step === 'working') {
-    return (
-      <StartPanel
-        title="One moment"
-        description="Everything is checked after copying. Keep this page open."
-      >
-        <ProgressBar label={state.label} value={state.done} />
-      </StartPanel>
-    );
-  }
   if (state.step === 'notes') return <Notes notes={state.notes} onContinue={onReady} />;
 
   return (
@@ -59,7 +49,8 @@ export function WelcomeScreen({ onReady }: { onReady: () => void }) {
       title="Welcome to HaoStudy"
       description="There is no data on this server yet. How do you want to begin?"
     >
-      {state.error && (
+      {state.step === 'working' && <ProgressDialog label={state.label} value={state.done} />}
+      {state.step === 'choosing' && state.error && (
         <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2 text-danger">
           {state.error}. Nothing was changed.
         </p>

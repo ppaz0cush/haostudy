@@ -2,8 +2,9 @@ import type { StorageUse } from '@/contract';
 
 const MB = 1_000_000;
 
-/** What the free plan of Cloudflare includes. Nothing is stored any more beyond it, and nothing is charged. */
+/** What the free plan of Cloudflare includes. Beyond it, the database refuses to store anything. */
 const DATABASE_LIMIT = 500 * MB;
+/** What is free of charge. R2 stores more than that and charges for it. */
 const FILES_LIMIT = 10_000 * MB;
 
 /**

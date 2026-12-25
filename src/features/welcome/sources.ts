@@ -13,11 +13,7 @@ import { nowIso } from '@/domain';
 type OnProgress = (done: number) => void;
 
 export async function importFromBrowser(onProgress: OnProgress): Promise<string[]> {
-  if (!(await closeLegacyTabs())) {
-    throw new Error(
-      'Another tab still uses the version from before. Close all other HaoStudy tabs and try again',
-    );
-  }
+  await closeLegacyTabs();
   const { snapshot, source, notes } = await prepareBrowserData();
   await createWorkspace(snapshot, { source, onProgress });
   return notes;

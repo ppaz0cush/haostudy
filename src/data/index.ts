@@ -19,6 +19,7 @@ export {
   type Backup,
   type RestoredBackup,
 } from './backup';
+export { summarize, summarizeCurrent, type ContentSummary } from './content-summary';
 export { canCleanUp, deleteUnusedContent, findUnusedContent, type UnusedContent } from './cleanup';
 export {
   createDocument,
@@ -55,12 +56,14 @@ export {
   migrateRecord,
   type AccessEntry,
   type KeptWorkspace,
+  type Settings,
 } from '@/contract';
 export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readAttachment, readContent } from './read-content';
 export { rescueData } from './rescue';
 export { createServerGateway } from './server/gateway';
 export { startSettings } from './settings';
+export { readStorageUse, type StorageUse } from './storage-use';
 export { emptySnapshot } from './snapshot';
 export {
   APP_SCOPE,
@@ -78,7 +81,9 @@ export {
   bringBackWorkspace,
   createWorkspace,
   deleteKeptWorkspace,
+  findEarlierImport,
   replaceWorkspace,
   startWorkspace,
   useKeptWorkspaces,
+  type EarlierImport,
 } from './workspace';

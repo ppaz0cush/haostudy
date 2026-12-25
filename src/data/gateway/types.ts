@@ -59,6 +59,9 @@ export interface RemoteDelta {
 export interface StoredWorkspace {
   /** Different after all data was replaced. */
   id: string;
+  createdAt: IsoDateTime;
+  /** Names where the data came from; null when it began here. */
+  source: string | null;
   position: Position;
   /** Earlier states of the data, latest first. */
   kept: KeptWorkspace[];

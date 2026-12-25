@@ -5,7 +5,8 @@ import { cn } from '../lib/cn';
 
 interface DialogProps {
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  /** Without it, the dialog cannot be closed, and nothing else can be done meanwhile. */
+  onOpenChange?: (open: boolean) => void;
   title: string;
   /** Keeps the title for screen readers only, e.g. in the command palette. */
   hideTitle?: boolean;
@@ -26,12 +27,12 @@ export function Dialog({
   children,
 }: DialogProps) {
   return (
-    <Base.Root open={open} onOpenChange={onOpenChange}>
+    <Base.Root open={open} onOpenChange={(isOpen) => onOpenChange?.(isOpen)}>
       <Base.Portal>
         <ReturnFocus />
         <Base.Backdrop className="fixed inset-0 z-40 bg-scrim" />
         <Base.Popup
-          data-overlay
+          data-overlay={onOpenChange ? '' : 'full'}
           className={cn(
             'fixed top-[14vh] left-1/2 z-40 flex max-h-[74vh] w-[min(27rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-lg bg-raised shadow-popup outline-none',
             className,
@@ -47,12 +48,14 @@ export function Dialog({
                   <Base.Description className="mt-1 text-fg-muted">{description}</Base.Description>
                 )}
               </div>
-              <Base.Close
-                aria-label="Close"
-                className="-mr-1.5 rounded-md p-1 text-fg-faint hover:bg-hover hover:text-fg"
-              >
-                <X size={16} aria-hidden />
-              </Base.Close>
+              {onOpenChange && (
+                <Base.Close
+                  aria-label="Close"
+                  className="-mr-1.5 rounded-md p-1 text-fg-faint hover:bg-hover hover:text-fg"
+                >
+                  <X size={16} aria-hidden />
+                </Base.Close>
+              )}
             </header>
           )}
           {children}
