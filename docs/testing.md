@@ -47,6 +47,7 @@ there after changing code. Without `E2E_PORT` the tests refuse a port in use, be
 
 **Folders.** `npm start` builds the user's app into `dist-app`, the tests build into `dist-test`, and `npm run build` into
 `dist`. A running server delivers whatever is in its folder, so never build into one that belongs to somebody else.
+Within one worktree, Vite allows one development server, and two test runs at once delete each other's results.
 
 ## Looking at the app
 
