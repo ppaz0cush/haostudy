@@ -10,7 +10,7 @@ Nobody can ask the session before. What is not in the repository is lost.
 ## Taking over
 
 1. **What is going on?** "Now" in `docs/STATUS.md`. A larger change has a folder in `openspec/changes` with its plan and a `tasks.md`.
-2. **What is really there?** `git status`, `git log --oneline -15`, `git worktree list`, `git branch --no-merged main`. Uncommitted changes belong to
+2. **What is really there?** `git status`, `git log --oneline -15`, `git worktree list`, `git branch -a --no-merged origin/main`. Uncommitted changes belong to
    somebody: read `git diff`, and never discard or overwrite them without knowing what they are.
 3. **Does it work?** `npm ci` when `package-lock.json` has changed, then `npm run check`. If it fails, find out first whether the last commit or an
    uncommitted change is the reason.

@@ -66,6 +66,16 @@ it('notices data of a newer version and a damaged database', async () => {
   expect(Object.keys(await findProblems(folder))).toEqual(['Database']);
 });
 
+it('notices a database that is not as the migrations make it', async () => {
+  const folder = await temporaryData();
+  await addWorkspace(folder);
+  writeFileSync(backedUp(folder, 0), '');
+  changeByHand(folder, 'ALTER TABLE questions DROP COLUMN note');
+  expect(await findProblems(folder)).toMatchObject({
+    Migrations: expect.stringContaining('questions') as string,
+  });
+});
+
 it('explains the damage in a copy that can be opened, but not read', async () => {
   const folder = await temporaryData();
   await addWorkspace(folder);

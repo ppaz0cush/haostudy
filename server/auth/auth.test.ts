@@ -1,6 +1,11 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createPasswordParameters, deriveProof, type AccessEntry } from '@/contract';
+import {
+  createPasswordParameters,
+  currentSchemaVersion,
+  deriveProof,
+  type AccessEntry,
+} from '@/contract';
 import { createApp } from '../app';
 import {
   createClient,
@@ -287,8 +292,9 @@ describe('access', () => {
     const client = await signedInClient();
     const ask = (version: string) =>
       client.ask('GET', '/workspace', undefined, { 'X-HaoStudy-Data-Version': version });
-    expect(await codeOf(ask('5'))).toBe('outdated_app');
-    expect(await codeOf(ask('6'))).toBeUndefined();
+    const version = currentSchemaVersion();
+    expect(await codeOf(ask(String(version - 1)))).toBe('outdated_app');
+    expect(await codeOf(ask(String(version)))).toBeUndefined();
   });
 });
 

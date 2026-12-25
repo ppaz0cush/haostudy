@@ -5,26 +5,41 @@ description: Check a change to HaoStudy in a real browser. Use after changing an
 
 # Verify the app in a browser
 
-1. Start a development server that is not in use: `PORT=5191 npm run dev`. Never use port 5180 or `npm start`;
-   they are the user's app and data. Vite allows one development server per folder; when it names a running one, use that.
+1. Start a development server that is not in use: `PORT=5191 npm run dev`. Never use port 5180 or `npm start` without `--data` and
+   `--port`; they are the user's app and data. Vite allows one development server per folder; when it names a running one, use that.
 2. Use the changed feature the way the user would, with a short script. Save it outside of the repository:
 
    ```js
    // node /tmp/look.mjs, run from the repository
    import { createRequire } from 'node:module';
    const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
+   const address = 'http://localhost:5191';
    const browser = await chromium.launch();
    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
    page.on('console', (message) => message.type() === 'error' && console.log(message.text()));
    page.on('pageerror', (error) => console.log(error.stack));
-   await page.goto('http://localhost:5191/boards/brd_redis-overview');
-   await page.waitForSelector('.react-flow__node');
-   await page.screenshot({ path: '/tmp/look.png' });
+
+   // Every run is a new browser. The first one chooses the password and the demo content, and later ones sign in.
+   await page.goto(address);
+   await page.getByRole('textbox', { name: /password/i }).fill('only for development');
+   await page.keyboard.press('Enter');
+   const demo = page.getByRole('button', { name: /demo content/ });
+   const knowledge = page.getByRole('link', { name: 'Knowledge', exact: true });
+   await demo.or(knowledge).first().waitFor();
+   if (await demo.isVisible()) await demo.click();
+   await knowledge.waitFor({ timeout: 120_000 });
+
+   await page.goto(`${address}/boards/brd_redis-overview`);
+   await page.locator('.react-flow__node').first().waitFor();
+   await page.screenshot({ path: '/tmp/look-dark.png' });
+   await page.getByRole('button', { name: 'Use light theme' }).click();
+   await page.screenshot({ path: '/tmp/look-light.png' });
+   await page.getByRole('button', { name: 'Use dark theme' }).click();
    await browser.close();
    ```
 
-   For the light theme, add before `goto`:
-   `await page.addInitScript(() => localStorage.setItem('haostudy:preferences', '{"state":{"theme":"light"},"version":1}'));`
+   Before signing in, the console reports 401 and 404. That is right. When the password is refused, the data for development has
+   another one: stop the server and delete `.wrangler/state`.
 
 3. **Open the screenshots and look at them.** Check alignment, clipped text, contrast, empty states, and the layout with the side panel
    open (append `?peek=concept:cpt_redis`).

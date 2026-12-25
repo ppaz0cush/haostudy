@@ -23,7 +23,7 @@ ${PLACES}`,
     withSource(option('from'), async (source) => {
       const { applied, waiting, unknown } = readMigrations(source.db);
       const trial = waiting.length > 0 ? await tryMigrations(source) : null;
-      const changedByHand = waiting.length === 0 ? findSchemaDifferences(source.db) : [];
+      const changedByHand = waiting.length === 0 ? findSchemaDifferences(source.db).all : [];
       const text = [
         source.description,
         `Applied:\n${applied.map(({ name, at }) => `  ${name}  ${at} UTC`).join('\n') || '  none'}`,

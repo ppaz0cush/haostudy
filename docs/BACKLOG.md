@@ -59,7 +59,8 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 - `Question.difficulty` is stored, but not shown since schema version 5. The user was told that the values are kept, so ask before
   a migration removes it.
 - Many tests depend on details of the demo content (`src/mock-data/generate.ts`).
-- The scenario "other websites are turned away" runs into its time limit against a development server.
+- `src/data/legacy` and the parts of the welcome and settings pages that use it can go once the user has taken over the data of the
+  browser and has worked with it for a while. Ask first.
 - `useBoardGraph` rebuilds all nodes when any concept changes. Unnoticeable with 100 nodes; look here first if boards
   with several hundred become slow.
 - `document.css` and `editor-theme.css` describe the same typography twice, because the editor's markup differs.

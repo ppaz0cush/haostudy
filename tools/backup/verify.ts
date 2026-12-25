@@ -130,10 +130,13 @@ async function restoreDump({
   }
 }
 
+/** Such a backup may be complete, but only that version can tell. */
+export const NEWER = 'it was made by a newer version';
+
 /** A backup may be older than the app that it is needed for. */
 async function update(folder: DataFolder): Promise<string[]> {
   const { waiting, unknown } = readDatabase(databaseIn(folder.state), readMigrations);
-  if (unknown.length > 0) return [`it was made by a newer version (${unknown.join(', ')})`];
+  if (unknown.length > 0) return [`${NEWER} (${unknown.join(', ')})`];
   if (waiting.length > 0) await applyMigrations(folder.state);
   return [];
 }

@@ -14,6 +14,7 @@ import { schema } from './commands/schema.ts';
 import { start } from './commands/start.ts';
 import { stats } from './commands/stats.ts';
 import { verify } from './commands/verify.ts';
+import { DamagedDatabase, isDamage } from './data/damage.ts';
 
 const COMMANDS: readonly Command[] = [
   start,
@@ -72,7 +73,10 @@ export async function runTool([name, ...rest]: readonly string[]): Promise<numbe
     });
     if (report) show(report, wantsJson);
     return !report || report.isFine ? FINE : NOT_FINE;
-  } catch (error) {
+  } catch (reason) {
+    const error = isDamage(reason)
+      ? new DamagedDatabase('with this data', (reason as Error).message)
+      : reason;
     const isUsage = String((error as { code?: string }).code).startsWith('ERR_PARSE_ARGS');
     const isExpected = isUsage || error instanceof Refusal;
     const { message, stack } = error as Error;

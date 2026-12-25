@@ -122,6 +122,16 @@ export const none = <K extends TableName>(table: K): Selection<K> => select(tabl
 export const withIds = <K extends TableName>(table: K, ids: readonly Id[] = []): Selection<K> =>
   select(table, isOneOf('t.id', ids));
 
+/**
+ * For an answer that programs get about a record: the compiler reports a new field that it lacks. `Hidden` are the names of those that
+ * programs do not need, or that have another name for them.
+ */
+export type Complete<K extends TableName, Hidden extends keyof WireRecords[K] = never> = Record<
+  Exclude<keyof WireRecords[K], Hidden>,
+  unknown
+> &
+  Record<string, unknown>;
+
 /** A record together with the name of its content. */
 export interface Found<K extends TableName = TableName> {
   id: Id;

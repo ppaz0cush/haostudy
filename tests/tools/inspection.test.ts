@@ -216,13 +216,13 @@ describe('describing the database', () => {
   it('explains every table that the migrations create', async () => {
     const folder = dataFolderAt((await filledData()).path);
     await withSource(folder.path, async ({ db }) => {
-      expect(findSchemaDifferences(db)).toEqual([]);
+      expect(findSchemaDifferences(db).all).toEqual([]);
       const unexplained = describeSchema(db).filter(({ about }) => !about);
       expect(unexplained.map(({ table }) => table)).toEqual([]);
     });
     changeByHand(folder, 'ALTER TABLE topics ADD COLUMN mood TEXT');
     await withSource(folder.path, async ({ db }) => {
-      expect(findSchemaDifferences(db)).toEqual(['topics']);
+      expect(findSchemaDifferences(db)).toEqual({ all: ['topics'], needed: ['topics'] });
     });
   });
 });

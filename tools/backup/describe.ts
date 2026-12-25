@@ -1,7 +1,7 @@
 import { plural } from '@/shared/lib/format';
 import { describeFindings } from '../stored/describe.ts';
 import type { Finding } from '../stored/integrity.ts';
-import type { Verification } from './verify.ts';
+import { NEWER, type Verification } from './verify.ts';
 
 const isProblem = (finding: Finding): boolean => finding.isProblem;
 
@@ -26,6 +26,9 @@ export function describeVerification(verification: Verification): string {
 }
 
 function describeResult({ problems, findings }: Verification): string {
+  if (problems.some((problem) => problem.includes(NEWER))) {
+    return 'This version of the app cannot restore the backup. Use the one that made it.';
+  }
   if (problems.length > 0) return 'The backup is DAMAGED or incomplete.';
   return findings.some(isProblem)
     ? 'The backup is good. The problems are in the data that it was made from.'

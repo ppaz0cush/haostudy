@@ -1,5 +1,5 @@
 export { AnswerEditor } from './AnswerSection';
-export { CONFIDENCE_CHOICES, RATING_CHOICES } from './labels';
+export { RATING_CHOICES } from './labels';
 export {
   finishQuestion,
   previousQuestion,

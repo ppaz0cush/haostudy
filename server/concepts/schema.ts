@@ -17,7 +17,7 @@ import {
   topicFilter,
   topicIdsField,
 } from '../shared/fields';
-import type { Found } from '../shared/selection';
+import type { Complete, Found } from '../shared/selection';
 
 const content = {
   title: z.string().trim().min(1),
@@ -161,17 +161,18 @@ export const conceptChangeSchema = named(
 );
 export type ConceptChange = z.output<typeof conceptChangeSchema>;
 
-export const toConcept = ({ version, value }: Found<'concepts'>): ConceptAnswer => ({
-  id: value.id,
-  version,
-  title: value.title,
-  description: value.description,
-  topicIds: [...value.topicIds],
-  status: value.status,
-  priority: value.priority,
-  references: value.references.map(({ id, title, url }) => ({ id, title, url })),
-  documentId: value.documentId,
-  archivedAt: value.archivedAt,
-  createdAt: value.createdAt,
-  updatedAt: value.updatedAt,
-});
+export const toConcept = ({ version, value }: Found<'concepts'>): ConceptAnswer =>
+  ({
+    id: value.id,
+    version,
+    title: value.title,
+    description: value.description,
+    topicIds: [...value.topicIds],
+    status: value.status,
+    priority: value.priority,
+    references: value.references.map(({ id, title, url }) => ({ id, title, url })),
+    documentId: value.documentId,
+    archivedAt: value.archivedAt,
+    createdAt: value.createdAt,
+    updatedAt: value.updatedAt,
+  }) satisfies Complete<'concepts', 'datesSetAt'>;

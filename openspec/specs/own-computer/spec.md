@@ -53,6 +53,11 @@ The app SHALL refuse to start when it would show less than there is, and SHALL s
 - **WHEN** the database was written by a newer version, or is damaged
 - **THEN** the app does not start and changes nothing
 
+#### Scenario: A database that this version cannot work with
+
+- **WHEN** a table is not as the migrations of this version make it
+- **THEN** the app does not start, names the table and changes no data, and `health` reports the same
+
 ### Requirement: Looking changes nothing
 
 The tools SHALL report the state of the data, damage, missing and unused content without changing anything, also while the app is running. They SHALL answer in words for people and as JSON for programs, and SHALL have an exit code that tells whether something is wrong.

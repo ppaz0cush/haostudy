@@ -11,6 +11,7 @@ import { hasTable, readMigrations } from '../data/migrations.ts';
 import { PLACES, withSource } from '../places.ts';
 import type { Source } from '../stored/source.ts';
 import { homeOf, isAddress, serverAt } from '../stored/remote.ts';
+import { findSchemaDifferences } from '../stored/schema.ts';
 import { readStatistics } from '../stored/statistics.ts';
 import { countAll } from '../stored/tables.ts';
 import { PORT } from './start.ts';
@@ -124,12 +125,16 @@ function checkMigrations({ db }: Source): Check {
       text: `A newer version has written the data: ${unknown.join(', ')}`,
     };
   }
+  if (waiting.length > 0) {
+    return { name, isFine: true, text: `The next start applies ${waiting.join(', ')}.` };
+  }
+  const { all: different } = findSchemaDifferences(db);
   return {
     name,
-    isFine: true,
+    isFine: different.length === 0,
     text:
-      waiting.length > 0
-        ? `The next start applies ${waiting.join(', ')}.`
+      different.length > 0
+        ? `The database is not as the migrations make it: ${different.join(', ')}. docs/maintenance.md explains what to do, in “It refuses to start”.`
         : `${plural(applied.length, 'migration')} applied, none is waiting.`,
   };
 }

@@ -7,7 +7,13 @@ import { keepCopy } from '../../tools/data/copies.ts';
 import { databaseIn } from '../../tools/data/folder.ts';
 import { takeLock, whileStopped } from '../../tools/data/lock.ts';
 import { updateDatabase } from '../../tools/data/update.ts';
-import { addWorkspace, temporaryData, temporaryFolder, withRuntime } from './temporary-data.ts';
+import {
+  addWorkspace,
+  changeByHand,
+  temporaryData,
+  temporaryFolder,
+  withRuntime,
+} from './temporary-data.ts';
 
 /** The name that Cloudflare's runtime makes from the id in wrangler.jsonc. The user's data has it, too. */
 const FILE = '9ba2b04bf514d9facfd57ed57d849e77241a7adc99d1c1545d06688b43d84248.sqlite';
@@ -113,6 +119,18 @@ describe('updating the database', () => {
 
     await updateDatabase(folder);
     expect(readdirSync(folder.copies)).toEqual(copies);
+  });
+
+  it('refuses when a migration was changed after it had been applied', async () => {
+    const folder = temporaryFolder();
+    await updateDatabase(folder);
+    // Something that somebody has added does no harm.
+    changeByHand(folder, 'CREATE INDEX by_title ON concepts (title)');
+    await updateDatabase(folder);
+    changeByHand(folder, 'ALTER TABLE questions DROP COLUMN note');
+    await expect(updateDatabase(folder)).rejects.toThrow(
+      'These tables are not as this version needs them: questions.',
+    );
   });
 
   it('says where the copy is when it fails, and leaves the data as it was', async () => {

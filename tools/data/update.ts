@@ -1,14 +1,24 @@
 import { existsSync } from 'node:fs';
 import { plural } from '@/shared/lib/format';
-import { tell } from '../command.ts';
+import { Refusal, tell } from '../command.ts';
+import { findSchemaDifferences } from '../stored/schema.ts';
 import { readDatabase } from './check.ts';
 import { keepCopy } from './copies.ts';
 import { databaseIn, type DataFolder } from './folder.ts';
 import { applyMigrations, readMigrations } from './migrations.ts';
 
-/** Brings the database to the version of the code, after making a copy of it. */
+/** Brings the database to the version of the code, after making a copy of it. Fails when the code could not work with it. */
 export async function updateDatabase(folder: DataFolder): Promise<void> {
   const file = databaseIn(folder.state);
+  await applyWaiting(folder, file);
+  const { needed } = readDatabase(file, findSchemaDifferences);
+  if (needed.length === 0) return;
+  throw new Refusal(
+    `HaoStudy was not started, because it could not work with the database ${file}. These tables are not as this version needs them: ${needed.join(', ')}. No data was changed. docs/maintenance.md explains what to do, in “It refuses to start”.`,
+  );
+}
+
+async function applyWaiting(folder: DataFolder, file: string): Promise<void> {
   const { applied, waiting } = existsSync(file)
     ? readDatabase(file, readMigrations)
     : readMigrations(null);

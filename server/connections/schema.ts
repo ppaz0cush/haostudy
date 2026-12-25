@@ -1,7 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import { COLORS, connectionPhrase, LINE_STYLES, type RelationshipType } from '@/domain';
 import { dates, named, pageOf, versionField } from '../http/schemas';
-import type { Found, Selection } from '../shared/selection';
+import type { Complete, Found, Selection } from '../shared/selection';
 
 const kindFields = {
   name: z.string().trim().min(1).meta({
@@ -64,7 +64,18 @@ export type KindChange = z.output<typeof kindChangeSchema>;
 
 export const toKind = ({ version, value }: Found<'relationshipTypes'>): KindAnswer => {
   const { id, name, inverseName, directed, color, line, order, createdAt, updatedAt } = value;
-  return { id, version, name, inverseName, directed, color, line, order, createdAt, updatedAt };
+  return {
+    id,
+    version,
+    name,
+    inverseName,
+    directed,
+    color,
+    line,
+    order,
+    createdAt,
+    updatedAt,
+  } satisfies Complete<'relationshipTypes'>;
 };
 
 const end = z.object({ id: z.string(), title: z.string() });

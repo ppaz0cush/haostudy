@@ -15,9 +15,10 @@ There are two histories to continue: the **data format** (records as the app and
    - Never change or remove an existing entry. Two branches must not use the same version for different changes.
    - Treat the input as unknown: a field may be missing.
 3. **Database.** Add a file to `server/migrations` with the next number. The rules are at the top of the first one: add columns with a
-   default, never rebuild a table without the recipe there, and never change a file that was released. Existing rows must get the same
-   values as in step 2. Then add the field to `server/records/definitions.ts`; all SQL is made from it, and the compiler reports a field
-   that is missing.
+   default, never rebuild a table without the recipe there, and never change a file that was applied to real data or is on `main`: no
+   database would notice, and every request would fail. `tests/build/migrations.test.ts` has the checksum of each file, and checks that
+   existing rows get the same values as in step 2. Then add the field to `server/records/definitions.ts`; all SQL is made from it, and
+   the compiler reports a field that is missing.
    - Removing a field: stop using it, and keep the column for at least one release.
 4. **Creation.** Set the default in the `create…` operation.
 5. **Tests.** `src/data/earlier-versions.test.ts` restores and imports data of every version. It fails until there is a backup of the new
@@ -26,8 +27,15 @@ There are two histories to continue: the **data format** (records as the app and
    changes the meaning of something, state in the test what must come out. `server/records/records.test.ts` stores and reads one record
    of every kind; add the new field there.
 6. **Demo content.** Adjust `src/mock-data/generate.ts` if the field should be visible there.
-7. **Version history.** A new field of a concept or question gets its name and its words in `src/features/history/fields.ts`.
-8. **Documentation.** `docs/domain.md` when a rule changes.
+7. **Version history.** A new field of a concept or question gets its name and its words in `src/features/history/fields.ts`. No test
+   notices when that is forgotten.
+8. **Programs and readable backups.** The API in `server/<area>/schema.ts`: `to…` for reading, where the compiler reports the field, and
+   `content` and `New…` for writing, where nothing does. `tools/backup/pages/build-pages.ts`, if somebody who reads a backup without the
+   app should see it.
+9. **Documentation.** `docs/domain.md` when a rule changes.
+
+The compiler also names every test that has a complete record. A new column of a table appears in all views that the user has saved; hide it
+in them by the migration if it would disturb.
 
 A **new kind of record** additionally needs: `COLLECTION_NAMES` and `Collections` in `src/domain/transaction.ts`, its schema, its place in
 `PARENTS_FIRST` (`src/contract/stored.ts`), and a check in `src/domain/queries/integrity.ts` and `src/domain/operations/restoring.ts` if it

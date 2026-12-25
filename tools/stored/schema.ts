@@ -48,27 +48,31 @@ export function describeSchema(db: DatabaseSync): TableDescription[] {
   });
 }
 
-/** Tables, indexes and others that differ from what the migrations make. Somebody has changed them by hand. */
-export function findSchemaDifferences(db: DatabaseSync): string[] {
+/**
+ * Tables, indexes and others that differ from what the migrations make: a migration was changed after it had been applied, or
+ * somebody has changed the database by hand. Without a table that is `needed`, the requests of this version fail.
+ */
+export function findSchemaDifferences(db: DatabaseSync): { all: string[]; needed: string[] } {
   const expected = new DatabaseSync(':memory:');
   try {
     for (const sql of readMigrationFiles()) expected.exec(sql);
-    const [wanted, present] = [expected, db].map((it) => readObjects(it));
-    return [...new Set([...wanted!.keys(), ...present!.keys()])].filter(
-      (name) => wanted!.get(name) !== present!.get(name),
+    const [wanted, present] = [readObjects(expected), readObjects(db)];
+    const all = [...new Set([...wanted.keys(), ...present.keys()])].filter(
+      (name) => wanted.get(name)?.sql !== present.get(name)?.sql,
     );
+    return { all, needed: all.filter((name) => wanted.get(name)?.type === 'table') };
   } finally {
     expected.close();
   }
 }
 
-const readObjects = (db: DatabaseSync): Map<string, string> =>
+const readObjects = (db: DatabaseSync): Map<string, { type: string; sql: string }> =>
   new Map(
     db
       .prepare(
-        String.raw`SELECT name, sql FROM sqlite_schema WHERE sql IS NOT NULL AND name <> '${MIGRATIONS_TABLE}'
+        String.raw`SELECT name, type, sql FROM sqlite_schema WHERE sql IS NOT NULL AND name <> '${MIGRATIONS_TABLE}'
           AND name NOT LIKE 'sqlite\_%' ESCAPE '\' AND name NOT LIKE '\_cf\_%' ESCAPE '\'`,
       )
       .all()
-      .map(({ name, sql }) => [String(name), String(sql)]),
+      .map(({ name, type, sql }) => [String(name), { type: String(type), sql: String(sql) }]),
   );

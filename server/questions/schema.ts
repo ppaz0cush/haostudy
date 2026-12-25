@@ -23,7 +23,7 @@ import {
   topicFilter,
   topicIdsField,
 } from '../shared/fields';
-import type { Found } from '../shared/selection';
+import type { Complete, Found } from '../shared/selection';
 
 const SCALE = '1 blank, 2 weak, 3 partial, 4 good, 5 fluent';
 const confidenceField = z.literal(CONFIDENCE_LEVELS).meta({
@@ -202,23 +202,24 @@ export const questionChangeSchema = named(
 );
 export type QuestionChange = z.output<typeof questionChangeSchema>;
 
-export const toQuestion = ({ version, value }: Found<'questions'>): QuestionAnswer => ({
-  id: value.id,
-  version,
-  title: value.title,
-  note: value.note,
-  topicIds: [...value.topicIds],
-  conceptIds: [...value.conceptIds],
-  status: value.status,
-  priority: value.priority,
-  confidence: value.confidence,
-  lastReviewedAt: value.lastReviewedAt,
-  reviewCount: value.reviewCount,
-  answerDocumentId: value.answerDocumentId,
-  archivedAt: value.archivedAt,
-  createdAt: value.createdAt,
-  updatedAt: value.updatedAt,
-});
+export const toQuestion = ({ version, value }: Found<'questions'>): QuestionAnswer =>
+  ({
+    id: value.id,
+    version,
+    title: value.title,
+    note: value.note,
+    topicIds: [...value.topicIds],
+    conceptIds: [...value.conceptIds],
+    status: value.status,
+    priority: value.priority,
+    confidence: value.confidence,
+    lastReviewedAt: value.lastReviewedAt,
+    reviewCount: value.reviewCount,
+    answerDocumentId: value.answerDocumentId,
+    archivedAt: value.archivedAt,
+    createdAt: value.createdAt,
+    updatedAt: value.updatedAt,
+  }) satisfies Complete<'questions', 'datesSetAt' | 'difficulty'>;
 
 export const toReview = ({ version, value }: Found<'questionReviews'>): ReviewAnswer => {
   const { id, questionId, reviewedAt, confidence: level, previousConfidence } = value;

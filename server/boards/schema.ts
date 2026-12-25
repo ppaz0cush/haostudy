@@ -11,7 +11,7 @@ import {
   versionField,
 } from '../http/schemas';
 import { changeOfDates, topicFilter, topicIdsField } from '../shared/fields';
-import type { Found, Selection } from '../shared/selection';
+import type { Complete, Found, Selection } from '../shared/selection';
 
 const content = {
   name: z.string().trim().min(1),
@@ -194,16 +194,17 @@ export const boardChangeSchema = named(
 );
 export type BoardChange = z.output<typeof boardChangeSchema>;
 
-export const toBoard = ({ version, value }: Found<'boards'>): BoardAnswer => ({
-  id: value.id,
-  version,
-  name: value.name,
-  description: value.description,
-  topicIds: [...value.topicIds],
-  hiddenConnectionIds: [...value.hiddenRelationshipIds],
-  createdAt: value.createdAt,
-  updatedAt: value.updatedAt,
-});
+export const toBoard = ({ version, value }: Found<'boards'>): BoardAnswer =>
+  ({
+    id: value.id,
+    version,
+    name: value.name,
+    description: value.description,
+    topicIds: [...value.topicIds],
+    hiddenConnectionIds: [...value.hiddenRelationshipIds],
+    createdAt: value.createdAt,
+    updatedAt: value.updatedAt,
+  }) satisfies Complete<'boards', 'datesSetAt' | 'hiddenRelationshipIds'>;
 
 /** Only the title, so that reading a board does not load all of its concepts. */
 export const NODE_TITLE: Selection['also'] = {

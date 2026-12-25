@@ -10,8 +10,9 @@ description: Find out why HaoStudy does not start, shows an error, loses or miss
 1. **Ask what the user did and saw,** the exact words of the message, and when. Is it the app on this computer or the published one?
 2. **Look, change nothing.** `npm run --silent tool -- health --json`, then `integrity`, `migrations` and `stats` as needed. They work
    while the app runs. For the published app: `health --from https://<address>`, and [release](../release/SKILL.md) for its logs.
-3. **Data in danger?** Damage, missing files, or a database that seems empty: stop here, `npm run tool -- backup`, and copy the whole data
-   folder with the app stopped. Then follow the section for it in the document. Restoring is the skill `back-up-and-restore`.
+3. **Data in danger?** Damage, missing files, or a database that seems empty: stop here. Copy the whole data folder with the app stopped, and then
+   try `npm run tool -- backup`, which refuses a damaged database. Follow the section for it in the document. Restoring is the skill
+   `back-up-and-restore`.
 4. **Reproduce it without the user's data:** `PORT=5191 npm run dev` with the demo content. If it only happens with the real data, take a backup into an empty
    folder: `npm run tool -- restore <backup> --data <empty folder>`, then `npm start -- --data <that folder> --port 5190`. Delete the folder at
    the end.

@@ -94,6 +94,10 @@ This protects the data: an app that starts with an empty database looks as if ev
   `npm run tool -- restore <file from the message>` brings the data to where the app looks for it.
 - **"none of its files can be found":** a part of the folder `state` is missing, for example after copying it. Bring back the whole folder, or
   restore a backup.
+- **"These tables are not as this version needs them":** a migration was changed after it had been applied to this database, or somebody has
+  changed the database by hand. `npm run tool -- migrations` names everything that is different, and `git log -p server/migrations` shows who
+  has changed a file. Put the file back as it was, and make the change in a new one. If no file was changed, bring back the newest copy or
+  backup from before.
 - **"written by a newer version":** use the newer version of the project again. Only if that is not possible, go back as
   [below](#going-back-to-the-version-before-an-update).
 - **"is in use" or "is using http://localhost:5180":** the app or a command is still running. `health` says whether it answers.

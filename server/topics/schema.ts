@@ -1,7 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import { COLORS, type Topic } from '@/domain';
 import { dates, idList, named, pageOf, versionField } from '../http/schemas';
-import type { Found } from '../shared/selection';
+import type { Complete, Found } from '../shared/selection';
 
 const content = {
   name: z.string().trim().min(1).meta({ description: 'Short, such as "Databases"' }),
@@ -77,5 +77,5 @@ export const toTopic = ({ version, value }: Found<'topics'>): TopicAnswer => {
     order,
     createdAt,
     updatedAt,
-  };
+  } satisfies Complete<'topics'>;
 };

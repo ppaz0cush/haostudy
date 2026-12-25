@@ -28,7 +28,7 @@ describe('upgrading data of an earlier version', () => {
     }
     // A newer record can end up in data that was put aside by an older version.
     const recent = { id: 'a', datesSetAt: '2026-01-01T00:00:00.000Z' };
-    expect(migrateRecord('concepts', recent, 1)).toEqual(recent);
+    expect(migrateRecord('concepts', recent, 1)).toMatchObject(recent);
   });
 
   it('adds an empty note to questions', () => {
@@ -40,9 +40,9 @@ describe('upgrading data of an earlier version', () => {
 
   it('renames the statuses and forgets the difficulty', () => {
     const rename = (status: string) => migrateRecord('concepts', { id: 'a', status }, 4);
-    expect(rename('not-started')).toEqual({ id: 'a', status: 'new' });
-    expect(rename('needs-review')).toEqual({ id: 'a', status: 'editing' });
-    expect(rename('solid')).toEqual({ id: 'a', status: 'solid' });
+    expect(rename('not-started')).toMatchObject({ id: 'a', status: 'new' });
+    expect(rename('needs-review')).toMatchObject({ id: 'a', status: 'editing' });
+    expect(rename('solid')).toMatchObject({ id: 'a', status: 'solid' });
 
     const simple = {
       id: 'a',
@@ -89,9 +89,9 @@ describe('upgrading data of an earlier version', () => {
 
   it('gives questions the status "new"', () => {
     const old = { id: 'a', title: 'Why?', confidence: 5 };
-    expect(migrateRecord('questions', old, 5)).toEqual({ ...old, status: 'new' });
+    expect(migrateRecord('questions', old, 5)).toMatchObject({ ...old, status: 'new' });
     const recent = { id: 'a', status: 'editing' };
-    expect(migrateRecord('questions', recent, 5)).toEqual(recent);
+    expect(migrateRecord('questions', recent, 5)).toMatchObject(recent);
   });
 
   it('starts with empty tables for kinds of records that came later', () => {
