@@ -1,4 +1,3 @@
-import { gunzipSync } from 'node:zlib';
 import {
   documentSchema,
   drawingSchema,
@@ -6,19 +5,22 @@ import {
   type TableName,
   type WireRecord,
 } from '@/contract';
-import { idsIn } from '@/data/ids-in';
 import type { Drawing, Id, RichDocument } from '@/domain';
 import { unknownContent } from '@/domain/document/unknown-content';
 import { formatSize, plural } from '@/shared/lib/format';
+import { documentsOfDeleted } from '../../server/history/deleted.ts';
 import { ApiError } from '../../server/http/errors.ts';
 import { requireValid } from '../../server/records/validate.ts';
 import { sha256Of } from '../checksum.ts';
 import { findDamageIn } from '../data/damage.ts';
+import { withoutMention } from './mentions.ts';
 import { findMissingRows } from './missing-rows.ts';
 import { nameFiles, nameOwners } from './owners.ts';
 import { readRecords, readStored, readWorkspaces, type WireTables } from './records.ts';
 import { drawingsInBlocks, filesInBlocks, filesInDrawing } from './references.ts';
 import type { Source } from './source.ts';
+import { findUnusedRecords } from './unused-files.ts';
+import { textOfVersion } from './versions.ts';
 
 export interface Finding {
   check: string;
@@ -43,6 +45,7 @@ export async function checkIntegrity(source: Source): Promise<Finding[]> {
     for (const finding of checkRecords(records, sizes)) {
       findings.push({ ...finding, title: `${finding.title}${where}` });
     }
+    if (status === 'current') findings.push(...findUnused(source, id, records));
   }
   return findings.filter(({ items }) => items.length > 0);
 }
@@ -112,10 +115,8 @@ function checkVersions({ db }: Source): Finding {
   const isReadable = (record: Uint8Array | string, size: number) => {
     try {
       // Long ones are copied by the database, which counts an emoji as one character. JavaScript counts two.
-      const [text, length] =
-        typeof record === 'string'
-          ? [record, Array.from(record).length]
-          : ((unpacked) => [unpacked, unpacked.length] as const)(gunzipSync(record).toString());
+      const text = textOfVersion(record);
+      const length = typeof record === 'string' ? Array.from(text).length : text.length;
       return length === size && JSON.parse(text) !== null;
     } catch {
       return false;
@@ -149,7 +150,6 @@ function checkRecords(records: WireTables, sizes: ReadonlyMap<string, number>): 
         .map(({ id }) => id),
     ),
     checkReferences(records, validDocuments, validDrawings, nameOf),
-    ...findUnused(records, documents, drawings, owners),
     note(
       'not-editable',
       'Documents are only shown, because they contain something that this version cannot edit',
@@ -222,44 +222,32 @@ function checkReferences(
   ]);
 }
 
-/**
- * The app keeps these when a concept or question is deleted, so that this can be undone. Settings can delete them. Like
- * there, everything that looks like an id counts as use.
- */
-function findUnused(
-  records: WireTables,
-  documents: RichDocument[],
-  drawings: Drawing[],
-  owners: ReadonlyMap<Id, string>,
-): Finding[] {
-  const owned = documents.filter(({ id }) => owners.has(id));
-  const shown = idsIn(['drawing', 'file'], owned);
-  const used = new Set([
-    ...shown,
-    ...idsIn(
-      ['file'],
-      drawings.filter(({ id }) => shown.has(id)),
-    ),
-  ]);
+/** What nothing leads to. The trash of the app lists these texts and drawings as well. */
+function findUnused({ db }: Source, workspaceId: string, records: WireTables): Finding[] {
+  const owners = nameOwners(records);
+  const inTrash = new Set(
+    db
+      .prepare(documentsOfDeleted())
+      .all(workspaceId)
+      .map(({ id }) => id),
+  );
   return [
     note(
       'documents-without-owner',
-      'Documents belong to no concept and no question',
-      documents
-        .filter(({ id }) => !owners.has(id))
+      'Documents belong to nothing. The trash of the app shows them',
+      readStored(records, 'documents')
+        .filter(({ id }) => !owners.has(id) && !inTrash.has(id))
         .map(({ id, plainText }) => `${id}: ${plainText.trim().slice(0, 60) || 'empty'}`),
     ),
     note(
       'unused-drawings',
-      'Drawings are in no document that is in use',
-      drawings.filter(({ id }) => !shown.has(id)).map(({ id }) => id),
+      'Drawings are in no document. The trash of the app shows them',
+      withoutMention(db, workspaceId, records.drawings).map(({ id }) => id),
     ),
     note(
       'unused-files',
-      'Files are in nothing that is in use',
-      records.attachments
-        .filter(({ id }) => !used.has(id))
-        .map((file) => `${file.id}: ${'name' in file ? file.name : ''}`),
+      'Files are used by nothing. “clean-files” deletes them after 30 days',
+      findUnusedRecords(db, workspaceId).map(({ id, name }) => `${id}: ${name}`),
     ),
   ];
 }

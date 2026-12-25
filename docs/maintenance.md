@@ -7,25 +7,25 @@ Everything for the app on your own computer: starting it, looking into its data,
 
 `npm run tool -- <command>` in the folder of the project. `--help` explains each one.
 
-| Command                 | When to use it                                                                                     |
-| ----------------------- | -------------------------------------------------------------------------------------------------- |
-| `start`                 | Every day, also as `npm start`                                                                     |
-| `dev`                   | For developing, also as `npm run dev`. Has data of its own                                         |
-| **Looking**             |                                                                                                    |
-| `health`                | First, whenever something seems wrong. Takes seconds                                               |
-| `integrity`             | Is anything damaged, missing or left over? Reads every record and every file                       |
-| `stats`                 | How much is there, and how close are the limits?                                                   |
-| `schema [table]`        | What do the tables and columns mean?                                                               |
-| `migrations`            | Before an update: what would it do to this data? Tries it on a copy                                |
-| `compare <one> <other>` | Do two databases or backups contain the same? Proves that a migration changed only what it should  |
-| **Keeping**             |                                                                                                    |
-| `backup`                | See [backup.md](backup.md)                                                                         |
-| `verify <backup>`       | Can this backup be restored?                                                                       |
-| `restore <place>`       | Brings back a backup, a copy from before an update, or what a restore has replaced. App stopped    |
-| `clean-files`           | Files take up too much space. Deletes what nothing has used for 30 days, after asking. App stopped |
-| **Getting in**          |                                                                                                    |
-| `password`              | The password was forgotten. App stopped                                                            |
-| `create-key <name>`     | An agent needs a key, and nobody is there to make one in Settings. App stopped                     |
+| Command                 | When to use it                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------- |
+| `start`                 | Every day, also as `npm start`                                                                    |
+| `dev`                   | For developing, also as `npm run dev`. Has data of its own                                        |
+| **Looking**             |                                                                                                   |
+| `health`                | First, whenever something seems wrong. Takes seconds                                              |
+| `integrity`             | Is anything damaged, missing or left over? Reads every record and every file                      |
+| `stats`                 | How much is there, and how close are the limits?                                                  |
+| `schema [table]`        | What do the tables and columns mean?                                                              |
+| `migrations`            | Before an update: what would it do to this data? Tries it on a copy                               |
+| `compare <one> <other>` | Do two databases or backups contain the same? Proves that a migration changed only what it should |
+| **Keeping**             |                                                                                                   |
+| `backup`                | See [backup.md](backup.md)                                                                        |
+| `verify <backup>`       | Can this backup be restored?                                                                      |
+| `restore <place>`       | Brings back a backup, a copy from before an update, or what a restore has replaced. App stopped   |
+| `clean-files`           | Files take up too much space, see [below](#files-that-nothing-uses). App stopped                  |
+| **Getting in**          |                                                                                                   |
+| `password`              | The password was forgotten. App stopped                                                           |
+| `create-key <name>`     | An agent needs a key, and nobody is there to make one in Settings. App stopped                    |
 
 **Looking never changes anything, and works while the app runs.** No command repairs on its own: it says what it has found, and somebody
 decides. "App stopped" means that the command refuses to work while the app runs, because the app could not save at that moment.
@@ -59,6 +59,16 @@ In `~/.haostudy`, outside of the project, so that nothing that happens to the pr
 
 To move to another computer, make a backup and restore it there. Data of a version from before December 2026 is not in this folder but in the
 browser; the app offers to take it over when it is opened there.
+
+## Files that nothing uses
+
+An image that is taken out of a text, or whose text is deleted for good, stays in the data: the app never deletes a file. `integrity` lists
+such files. `clean-files` is the only command that deletes something, and it is careful:
+
+- An earlier version of a text, the trash, data that was put aside by an import, and the databases in `copies` all count as use.
+- Nobody else knows since when a file is not used, so the command notes it the first time and deletes nothing. When it runs again and that
+  was more than 30 days ago, it lists the files and asks.
+- A deleted file is then only in backups that were made before.
 
 ## When something is wrong
 

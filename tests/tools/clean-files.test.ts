@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
@@ -7,6 +7,7 @@ import { cleanFiles } from '../../tools/commands/clean-files.ts';
 import { copyDatabase } from '../../tools/data/copies.ts';
 import { databaseIn, persistedIn, type DataFolder } from '../../tools/data/folder.ts';
 import { keyOfFile } from '../../tools/data/runtime.ts';
+import { openLocal } from '../../tools/stored/local.ts';
 import { changeByHand, filledData, withRuntime } from './temporary-data.ts';
 
 const sha256Of = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -66,4 +67,55 @@ it('deletes old files that nothing uses, only when it was told to, and no others
     [...used, keyOfFile(sha256Of(copied)), keyOfFile(sha256Of(fresh))].toSorted(),
   );
   expect(await clean(folder, 'yes')).toMatchObject({ data: { files: [] } });
+});
+
+it('deletes what was taken out of a text, once nothing has used it for 30 days', async () => {
+  const folder = await filledData();
+  const unshown = sha256Of('unshown');
+  await withRuntime(folder, async ({ db, files }) => {
+    await files.put(keyOfFile(unshown), 'unshown');
+    await db.batch([
+      db.prepare("INSERT INTO files VALUES (?, 7, '2020-01-01T00:00:00.000Z')").bind(unshown),
+      db
+        .prepare(
+          `INSERT INTO attachments SELECT id, 'att_unshown', 'unshown.txt', 'text/plain', 7, ?, created_at, 0
+           FROM workspaces WHERE status = 'current'`,
+        )
+        .bind(unshown),
+    ]);
+  });
+  makeFilesOld(folder);
+  const query = async (sql: string) => {
+    const { db, close } = await openLocal(folder);
+    const rows = db.prepare(sql).all();
+    await close();
+    return rows;
+  };
+  const RECORDS = `SELECT id, sha256 FROM attachments
+    WHERE workspace_id = (SELECT id FROM workspaces WHERE status = 'current') ORDER BY id`;
+  const HEADS = 'SELECT status, head FROM workspaces ORDER BY status';
+  const before = await query(RECORDS);
+  const heads = await query(HEADS);
+  const contents = await listFiles(folder);
+
+  // Nobody knows since when, so the first time it only notes them.
+  const first = await clean(folder, 'yes');
+  expect(first).toMatchObject({
+    data: { files: [], waiting: [{ id: 'att_copy' }, { id: 'att_unshown' }], deleted: false },
+  });
+  expect(await query(RECORDS)).toEqual(before);
+
+  const note = join(folder.state, 'unused-since.json');
+  writeFileSync(note, readFileSync(note, 'utf8').replaceAll(/"20\d\d-/g, '"2020-'));
+  // The image in a text has the same content as the copy, so both stay.
+  expect(await clean(folder, 'yes')).toMatchObject({
+    data: { files: [{ name: 'unshown.txt', ids: ['att_unshown'] }], waiting: [], deleted: true },
+  });
+  expect(await query(RECORDS)).toEqual(before.filter(({ id }) => id !== 'att_unshown'));
+  expect(await listFiles(folder)).toEqual(contents.filter((key) => key !== keyOfFile(unshown)));
+
+  // Browsers with a copy of the records load them again. Data that was put aside is not touched.
+  const [current, kept] = await query(HEADS);
+  expect(current!.head).not.toBe(heads[0]!.head);
+  expect(kept).toEqual(heads[1]);
 });

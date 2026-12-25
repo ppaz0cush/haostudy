@@ -1,9 +1,11 @@
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
+import { createServerGateway } from '@/data/server/gateway';
 import { copyDatabase } from '../../tools/data/copies.ts';
 import { dataFolderAt, databaseIn, type DataFolder } from '../../tools/data/folder.ts';
 import { keyOfFile } from '../../tools/data/runtime.ts';
+import { withServer } from '../../tools/data/server.ts';
 import { compare } from '../../tools/stored/compare.ts';
 import { checkIntegrity } from '../../tools/stored/integrity.ts';
 import { withSource } from '../../tools/places.ts';
@@ -40,6 +42,7 @@ describe('integrity', () => {
       'unused-drawings',
       'unused-files',
     ]);
+    expect(notes['unused-files']).toEqual(['att_copy: copy']);
     expect(notes['unused-drawings']).toEqual(['drw_alone']);
     expect(await kindsOfVersions(await filledData())).toEqual(['blob', 'text']);
     expect(notes['documents-without-owner']).toEqual(['doc_nobody: Belongs to nothing']);
@@ -57,6 +60,30 @@ describe('integrity', () => {
     const folder = await filledData();
     changeByHand(folder, sql);
     expect(await problemsOf(folder)).toContain(problem);
+  });
+
+  it('does not say that a text belongs to nothing when its question is in the trash', async () => {
+    const folder = await filledData();
+    await withRuntime(folder, (runtime) =>
+      withServer(runtime, async (connection) => {
+        const gateway = createServerGateway(connection);
+        const { id, position } = (await gateway.loadWorkspace())!;
+        await gateway.save({
+          id: 'batch-delete',
+          workspaceId: id,
+          since: position,
+          changes: [
+            { table: 'questionReviews', id: 'rev_1', value: null },
+            { table: 'questions', id: 'qst_1', value: null },
+          ],
+          lost: [],
+        });
+      }),
+    );
+    const lost = (await check(folder)).find(
+      ({ check: name }) => name === 'documents-without-owner',
+    );
+    expect(lost?.items).toEqual(['doc_nobody: Belongs to nothing']);
   });
 
   it('names what lost something, and what it was', async () => {

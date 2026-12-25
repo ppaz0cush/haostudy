@@ -26,8 +26,8 @@ Commands for running, inspecting and rescuing the app: `npm run tool -- <command
 - A new command is one file in `commands/` and one entry in `program.ts`. Its help is all that an agent reads, so say when to use it.
 - A new table needs a comment above it in the migration (`schema` shows it), and a decision whether it is private
   (`server/maintenance/tables.ts`). Backups, comparison and statistics then find it by themselves.
-- A new place for ids of files or drawings needs an entry in `stored/references.ts`, or `integrity` calls what is there unused
-  and overlooks what is missing.
+- A new place for ids of files or drawings needs an entry in `stored/references.ts`, or `integrity` overlooks what is missing there. Whether
+  something is unused does not depend on that: `stored/mentions.ts` searches every text in the database for the id.
 - Texts for people come from `text.ts` and `@/shared/lib/format`.
 
 Tests are in `tests/tools` and take a minute and a half: `npx vitest run --project tools tests/tools/<file>`. They use folders of their own, and

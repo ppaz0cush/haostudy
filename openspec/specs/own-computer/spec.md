@@ -67,6 +67,17 @@ The tools SHALL report the state of the data, damage, missing and unused content
 - **WHEN** two databases or backups are compared
 - **THEN** every row, value, order and file that is different is named
 
+### Requirement: Deleting files that nothing uses
+
+The app never deletes files. A command SHALL delete those that nothing has used for more than 30 days, after listing them and asking. Texts, drawings, their earlier versions, the trash, data that was put aside and the copies from before an update SHALL count as use. When an earlier version shows a file that cannot be identified, the command SHALL delete nothing.
+
+#### Scenario: An image was taken out of a text
+
+- **WHEN** no earlier version of the text shows the image any more, and the command runs
+- **THEN** it notes the image and deletes nothing
+- **WHEN** it runs again after more than 30 days, and still nothing uses the image
+- **THEN** it lists the image and deletes it after a yes
+
 ### Requirement: Backups that need nothing else
 
 The tools SHALL write everything into one archive: for this app, as SQL, and as pages that open without a connection. It SHALL contain the history and the original files, and SHALL NOT contain the password, keys or signed-in browsers.
