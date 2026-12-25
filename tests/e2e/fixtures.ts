@@ -13,7 +13,8 @@ interface TestFixtures {
 
 /**
  * Every test starts with a fresh browser profile, and with fresh demo content on a server that no other test uses.
- * A test fails when the page logs an error, unless it opts out with `allowErrors`.
+ * A test fails when the page logs an error, unless it opts out with `allowErrors`. That includes everything that the
+ * security policy of the page forbids (`public/_headers`). It also fails when the page asks a server on the internet.
  */
 export const test = base.extend<TestFixtures, { server: TestServer }>({
   server: [
@@ -43,7 +44,7 @@ export const test = base.extend<TestFixtures, { server: TestServer }>({
   },
   allowErrors: [null, { option: true }],
   failOnErrors: [
-    async ({ page, allowErrors }, use) => {
+    async ({ page, allowErrors, baseURL }, use) => {
       const errors: string[] = [];
       // The browser reports every answer of a server that is no success. These two are part of normal life: something
       // does not exist, or somebody else has saved in the meantime.
@@ -54,6 +55,12 @@ export const test = base.extend<TestFixtures, { server: TestServer }>({
       page.on('pageerror', (error) => record(String(error.stack ?? error)));
       page.on('console', (message) => {
         if (message.type() === 'error') record(message.text());
+      });
+      // The policy cannot forbid this, because the user may link images from anywhere. Tests do that with "example".
+      page.on('request', (request) => {
+        const { protocol, origin, hostname } = new URL(request.url());
+        const isElsewhere = protocol.startsWith('http') && origin !== new URL(baseURL!).origin;
+        if (isElsewhere && !hostname.endsWith('.example')) record(`Asked ${request.url()}`);
       });
       await use();
       expect(errors, 'errors in the browser console').toEqual([]);

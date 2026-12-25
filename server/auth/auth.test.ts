@@ -65,7 +65,7 @@ describe('signing in', () => {
   });
 
   it('uses a cookie that only this address can set when the connection is encrypted', async () => {
-    const client = await signedInClient({ origin: 'https://haostudy.example' });
+    const client = await signedInClient({ origin: 'https://localhost' });
     expect(client.cookie).toMatch(/^__Host-haostudy_session=/);
     const response = await client.send('POST', '/account/sign-in', { proof: proofOf('first') });
     expect(response.headers.get('Set-Cookie')).toContain('; Secure');

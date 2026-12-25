@@ -1,0 +1,23 @@
+# What Cloudflare sends along with the files of the app. Why each source is allowed: docs/deployment.md, "What protects the app".
+# Rules that match the same file are joined, so a line with "!" removes what an earlier rule has set.
+
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-5w1XC4UO0CAJRMrJpYL69d0goMth0FwfLSsJBnLcrrY='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https: http:; media-src blob: https: http:; font-src 'self' data:; connect-src 'self' blob: data: https: http:; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=(), usb=()
+  Referrer-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  X-Robots-Tag: noindex, nofollow
+
+# The name of each of these files contains a hash of its content.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+# Excalidraw shortens fonts in a worker that has to compile code. It sees only fonts, and can reach nothing.
+/assets/subset-worker*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-eval'
