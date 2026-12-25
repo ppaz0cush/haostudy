@@ -97,6 +97,25 @@ describe('something that is deleted before it was saved', () => {
     expect(next.useEntities.getState().concepts.get(id)?.description).toBe('From the first tab');
   });
 
+  it('is told to other tabs like any other change, and none of them has to load everything again', async () => {
+    const [a, b] = [await openApp(), await openApp({ on: 2 })];
+    const reload = vi.spyOn(window.location, 'reload');
+    a.addConcept('A mistake');
+    a.undo();
+    const { id } = a.addConcept('On purpose');
+    await a.persistence.flush();
+    a.addConcept('Another mistake');
+    a.undo();
+    await a.persistence.flush();
+    await b.checkNow();
+    expect([...b.useEntities.getState().concepts.keys()]).toEqual([id]);
+    b.addConcept('Elsewhere');
+    await b.persistence.flush();
+    await a.checkNow();
+    expect(a.useEntities.getState().concepts.size).toBe(2);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('can be deleted even if the server did not accept it', async () => {
     const app = await openApp();
     const { id } = app.addConcept('Broken', { status: 'unknown' as never });

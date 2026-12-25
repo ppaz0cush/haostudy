@@ -47,12 +47,10 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
   back and bring it back in turns (`data/merge.ts`, `data/revert.ts`). To know better, reviews would have to learn what came before them
   while they are combined. A rule that only guesses could overwrite a confidence that was set by hand, which is worse.
 
-**App and settings**
-
-- Whoever creates something and undoes that before it was saved, within about a second, sees the page reload by itself as soon as something is
-  saved in another tab or on another computer. Nothing is lost except for the steps to undo. The server counts the deletion of what it never had
-  as a change, but does not note it, so it cannot tell what is new since (`logChanges` in `server/workspaces/save.ts`, `delta.ts`). Either the
-  queue drops such a change (`data/persistence/queue.ts`), or the server notes it.
+- After undoing "Archive", the date in "Modified" is the present one (`data/revert.ts`: undoing is a modification of its own).
+- "Arrange by closeness" can put a concept without connections on the line between two others (`domain/queries/force-layout.ts`).
+- The column "Note" of the questions is narrow, and "Topics" says the same in every row while one topic is filtered. Both can be changed under "View",
+  for each view on its own. If the user does that every time, other defaults would be better (`features/questions/question-table.tsx`).
 
 ## Technical debt
 
