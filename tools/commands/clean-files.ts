@@ -1,8 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { createInterface } from 'node:readline/promises';
-import { isatty } from 'node:tty';
 import { formatSize, plural } from '@/shared/lib/format';
+import { isAnyoneThere, isConfirmed } from '../ask.ts';
 import { Refusal, type Command } from '../command.ts';
 import { readDatabase } from '../data/check.ts';
 import { userData, type DataFolder } from '../data/folder.ts';
@@ -30,12 +29,14 @@ count as use. Lists the files first and asks. Works only while the app is stoppe
       if (files.length === 0) {
         return { isFine: true, text: 'There are no such files.', data: { files, deleted: false } };
       }
-      const isAsked = !has('yes') && isatty(process.stdin.fd);
+      const isAsked = !has('yes') && isAnyoneThere();
       const list = `${formatTable(
         ['Checksum', 'Size', 'Stored'],
         files.map((file) => [file.sha256, formatSize(file.size), file.storedAt!.toISOString()]),
       )}\n\n${plural(files.length, 'file')}, ${formatSize(size)}.`;
-      const deleted = has('yes') || (isAsked && (await isConfirmed(list)));
+      const deleted =
+        has('yes') ||
+        (isAsked && (await isConfirmed(`${list}\nDelete them? This cannot be undone`)));
       if (deleted) await deleteFiles(folder, files);
       const result = deleted
         ? 'They were deleted.'
@@ -72,16 +73,6 @@ async function findFilesToDelete(folder: DataFolder): Promise<StoredFile[]> {
     return findUnusedFiles((await source.listFiles()) ?? [], used);
   } finally {
     await source.close();
-  }
-}
-
-async function isConfirmed(list: string): Promise<boolean> {
-  const terminal = createInterface({ input: process.stdin, output: process.stderr });
-  try {
-    const answer = await terminal.question(`${list}\nDelete them? This cannot be undone (yes/no) `);
-    return answer.trim().toLowerCase() === 'yes';
-  } finally {
-    terminal.close();
   }
 }
 

@@ -3,10 +3,12 @@ import { Refusal, type Command, type Report } from './command.ts';
 import { backup } from './commands/backup.ts';
 import { cleanFiles } from './commands/clean-files.ts';
 import { compare } from './commands/compare.ts';
+import { createKey } from './commands/create-key.ts';
 import { dev } from './commands/dev.ts';
 import { health } from './commands/health.ts';
 import { integrity } from './commands/integrity.ts';
 import { migrations } from './commands/migrations.ts';
+import { password } from './commands/password.ts';
 import { restore } from './commands/restore.ts';
 import { schema } from './commands/schema.ts';
 import { start } from './commands/start.ts';
@@ -26,6 +28,8 @@ const COMMANDS: readonly Command[] = [
   verify,
   restore,
   cleanFiles,
+  password,
+  createKey,
 ];
 
 /** Reliable for scripts and agents. `docs/maintenance.md` explains them. */
