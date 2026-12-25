@@ -103,7 +103,7 @@ This protects the data: an app that starts with an empty database looks as if ev
 - **"is in use" or "is using http://localhost:5180":** the app or a command is still running. `health` says whether it answers, and
   `ss -ltnp 'sport = :5180'` which program it is.
 - **"bad option" or "Unknown file extension .ts":** this terminal finds a Node.js that is too old. The README says which one is needed.
-- **Building fails:** the message says why. `npm ci` first, if the project was updated.
+- **Building fails:** the message says why.
 
 ### The database is damaged
 

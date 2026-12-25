@@ -7,6 +7,7 @@ Commands for running, inspecting and rescuing the app: `npm run tool -- <command
 | Path                   | Responsibility                                                                                        |
 | ---------------------- | ----------------------------------------------------------------------------------------------------- |
 | `cli.ts`, `program.ts` | The entry, the list of commands, help, `--json`, exit codes                                           |
+| `libraries.ts`         | Whether `node_modules` belongs to this version. `cli.ts` asks before it loads anything else           |
 | `command.ts`           | What a command is. `Refusal` is an answer in plain words instead of an error                          |
 | `commands/`            | One file for each command: options, help and the text of the result                                   |
 | `typescript.ts`        | `loadTypeScript` runs code of the app and the server in Node, so that no rule exists twice            |
