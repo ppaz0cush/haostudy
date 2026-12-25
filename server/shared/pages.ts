@@ -21,6 +21,11 @@ export interface Page<T> {
   next: number | null;
 }
 
+export function toPage<T>(items: T[], total: number, offset: number): Page<T> {
+  const end = offset + items.length;
+  return { items, total, next: items.length > 0 && end < total ? end : null };
+}
+
 interface List<K extends TableName, T> extends PageRequest {
   table: K;
   conditions?: readonly Condition[];
@@ -52,6 +57,5 @@ export async function listPage<K extends TableName, T>(
   ]);
   const [{ total } = { total: 0 }] = (counted?.results ?? []) as { total: number }[];
   const items = parseRows<K>(found).map(convert);
-  const end = offset + items.length;
-  return { items, total, next: items.length > 0 && end < total ? end : null };
+  return toPage(items, total, offset);
 }
