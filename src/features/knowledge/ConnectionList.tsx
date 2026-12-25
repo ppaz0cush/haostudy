@@ -1,12 +1,12 @@
 import { Compass, Ellipsis, Plus } from 'lucide-react';
 import { Link } from 'react-router';
 import { selectAdjacency, useEntities } from '@/data';
-import type { ColorName, Concept, Connection, Id } from '@/domain';
+import { connectionPhrase, type ColorName, type Concept, type Connection, type Id } from '@/domain';
 import { PeekLink, routes } from '@/navigation';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/feedback';
 import { Dot } from '@/shared/ui/Tag';
-import { connectionPhrase, openConnectionMenu } from './connection-actions';
+import { openConnectionMenu } from './connection-actions';
 import { openConnectionPicker } from './ConnectionPicker';
 
 const NONE: readonly Connection[] = [];

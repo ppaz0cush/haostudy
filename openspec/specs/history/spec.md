@@ -9,12 +9,17 @@ fields, and a trash for everything that was deleted.
 
 ### Requirement: Earlier versions of a text
 
-The app SHALL keep earlier versions of the text of every concept and question, and show them by date with their author, their size and a preview, from the menu of the concept or question. A version SHALL be kept about every ten minutes while somebody writes, before somebody else writes, and before more than half of a text disappears. After two days the last version of each day SHALL stay, and after two months the last one of each month.
+The app SHALL keep earlier versions of the text of every concept and question, and show them by date with their author, their size and a preview, from the menu of the concept or question. A version SHALL be kept about every ten minutes while somebody writes, before somebody else writes, before every change by a program, and before more than half of a text disappears. After two days the last version of each day SHALL stay, and after two months the last one of each month.
 
 #### Scenario: Look at an earlier version
 
 - **WHEN** the user opens "Version history…" of a concept and chooses a version
 - **THEN** the text is shown as it was, with who wrote it, for example "Firefox on Windows" or the name of a key
+
+#### Scenario: A program changes a text several times
+
+- **WHEN** a program changes three paragraphs with three requests within a second
+- **THEN** the text before each of them is a version
 
 #### Scenario: The answer of a question
 

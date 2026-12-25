@@ -1,7 +1,11 @@
 import type { DocBlock, DocInline, DocTable } from '../entities/document';
 
 export const isTable = (content: DocBlock['content']): content is DocTable =>
-  content !== undefined && 'rows' in content;
+  typeof content === 'object' && content !== null && 'rows' in content;
+
+/** The text of a block. Kinds from a newer version of the app can have content of another form. */
+export const inlineContent = ({ content }: DocBlock): DocInline[] =>
+  Array.isArray(content) ? content : [];
 
 export const inlineToText = (content: readonly DocInline[]): string =>
   content.map((item) => ('content' in item ? inlineToText(item.content) : item.text)).join('');
@@ -17,8 +21,8 @@ export function documentToPlainText(blocks: readonly DocBlock[]): string {
       for (const row of block.content.rows) {
         lines.push(row.cells.map((cell) => inlineToText(cellContent(cell))).join(' | '));
       }
-    } else if (block.content?.length) {
-      lines.push(inlineToText(block.content));
+    } else if (inlineContent(block).length > 0) {
+      lines.push(inlineToText(inlineContent(block)));
     } else if (typeof block.props.caption === 'string' && block.props.caption) {
       lines.push(block.props.caption);
     }

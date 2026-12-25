@@ -20,8 +20,7 @@ _Empty until the user has given feedback._
 - **Interview simulation.** Timed sessions with follow-up questions, based on the practice session.
 - **AI assistance.** Suggest connections, missing concepts and questions. The user reviews every suggestion.
 - **Mentions.** Link to a concept while typing in a document, with backlinks.
-- **Import** from Markdown files or Notion. `domain/document` can parse Markdown already. It also returns code that is bold or
-  a link, which the editor cannot open (`features/documents/unknown-content.ts`).
+- **Import** from Markdown files or Notion. `domain/document` can parse Markdown already.
 - **Whole graph.** All concepts at once. A nice picture, but less useful than exploring from one concept.
 
 ## Small findings

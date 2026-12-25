@@ -29,6 +29,12 @@ export const ERROR_CODES = [
   'behind',
   /** All data was replaced, and the request is about the data from before. */
   'workspace_replaced',
+  /** The record is no longer the version that the caller wanted to change. */
+  'changed_meanwhile',
+  /** This change is only possible for a caller who names the version that it has read. */
+  'version_required',
+  /** Text would be replaced by Markdown although it has formatting that Markdown cannot express. */
+  'loses_formatting',
   /** The app was built for another version of the data format and has to be reloaded. */
   'outdated_app',
   /** Some records are not valid. The details name them, and nothing was stored. */
@@ -47,9 +53,12 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 
 export const errorSchema = z.object({
   error: z.object({
-    code: z.enum(ERROR_CODES),
-    message: z.string().meta({ description: 'For people' }),
-    details: z.unknown().optional(),
+    code: z.enum(ERROR_CODES).meta({
+      description:
+        'For programs. "changed_meanwhile": read again, then repeat your change with what is there now. "version_required": read the text and send its version as If-Match. "loses_formatting": Markdown cannot express what is there, so change single blocks. "quota" and "unavailable": try again later. All others: the message says what is wrong with the request',
+    }),
+    message: z.string().meta({ description: 'For people and AI agents' }),
+    details: z.unknown().optional().meta({ description: 'What exactly it is about' }),
     requestId: z.string().optional().meta({ description: 'Finds the request in the logs' }),
   }),
 });
@@ -72,7 +81,7 @@ export interface RecordChange {
    * entry of the trash. Without it, everything that a batch deletes belongs together.
    */
   step?: string | undefined;
-  /** What this replaces must stay in the history, because the user has decided to replace it. */
+  /** What this replaces must stay in the history: the user has decided to replace it, or a program does. */
   keepsVersion?: boolean | undefined;
 }
 

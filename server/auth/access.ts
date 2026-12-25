@@ -52,7 +52,12 @@ export function requireOwnOrigin(context: Context): void {
 /** Everything behind this needs somebody who has signed in, or a key. */
 export const requireSession = createMiddleware<AppEnv>(async (context, next) => {
   const session = await readSession(context);
-  if (!session) throw new ApiError('signed_out', 'You are not signed in');
+  if (!session) {
+    throw new ApiError(
+      'signed_out',
+      'You are not signed in. A program needs a key and sends it as "Authorization: Bearer hsk_…". The user creates one in the app under Settings, Account',
+    );
+  }
   if (session.kind === 'browser') requireOwnOrigin(context);
   context.set('session', session);
   await next();

@@ -177,6 +177,21 @@ describe('relationships', () => {
     expect(state().relationships.has(back.id)).toBe(false);
   });
 
+  it('compare only the result of several changes with the other connections', () => {
+    const { redis, kafka, relationship } = createSample();
+    const uses = run((tx) => createRelationshipType(tx, { name: 'uses' }));
+    const there = run((tx) =>
+      createRelationship(tx, { sourceId: redis.id, targetId: kafka.id, typeId: uses.id }),
+    )!;
+    // Only the new kind would make it equal to the other connection, but its direction changes as well.
+    const patch = { typeId: uses.id, directed: true, sourceId: kafka.id, targetId: redis.id };
+    expect(run((tx) => updateRelationship(tx, relationship.id, patch))).toBe(relationship.id);
+    expect(state().relationships.get(relationship.id)).toMatchObject(patch);
+    const back = { sourceId: redis.id, targetId: kafka.id };
+    expect(run((tx) => updateRelationship(tx, relationship.id, back))).toBe(there.id);
+    expect([...state().relationships.keys()]).toEqual([there.id]);
+  });
+
   it('fall back to the generic type when their type is deleted', () => {
     const { redis, kafka, boards } = createSample();
     const [type, relationship] = run((tx) => {

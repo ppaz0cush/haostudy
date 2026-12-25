@@ -13,6 +13,7 @@ import {
   startSaving,
   text,
 } from '../testing/records';
+import { startProgram } from '../testing/program';
 import { createWorkspace, activateWorkspace, requireWorkspace } from '../workspaces/workspaces';
 import { readDelta } from '../workspaces/delta';
 import { readOwnerless } from './ownerless';
@@ -346,4 +347,33 @@ describe('deleting for good', () => {
     await activateWorkspace(db, await createWorkspace(db, null));
     await expect(purge()).rejects.toMatchObject({ code: 'workspace_replaced' });
   });
+});
+
+it('has one entry for what a program deletes with one request', async () => {
+  const program = await startProgram();
+  const [kafka, redis] = [
+    await program.create('/concepts', { title: 'Kafka', document: { markdown: 'A log' } }),
+    await program.create('/concepts', { title: 'Redis' }),
+  ];
+  await program.create('/boards', { name: 'Messaging', nodes: [{ conceptId: kafka }] });
+  await program.create('/connections', { sourceId: kafka, kindId: 'rlt_related', targetId: redis });
+  const questionId = await program.create('/questions', { title: 'Why?', conceptIds: [kafka] });
+  await program.ask('DELETE', `/concepts/${kafka}`);
+
+  const { entries } = await readTrash(
+    db,
+    await requireWorkspace(db, program.workspaceId),
+    undefined,
+  );
+  expect(entries).toMatchObject([{ actor: 'key: Copilot', items: [{ id: kafka }], texts: 1 }]);
+  const { records } = JSON.parse(await readEntry(db, program.workspaceId, entries[0]!.step)) as {
+    records: TrashedRecord[];
+  };
+  expect(records.map(({ table }) => table).toSorted()).toEqual([
+    'boardNodes',
+    'concepts',
+    'questions',
+    'relationships',
+  ]);
+  expect(records.find(({ table }) => table === 'questions')).toMatchObject({ id: questionId });
 });

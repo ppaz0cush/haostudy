@@ -8,7 +8,7 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   would be shortcuts.
 - `StoredReader` and `DocumentReader` show a document without the editor. Many of them fit on one page.
 - `SafeEditor` starts the editor, or shows the document with the reader and a notice if it contains something that the editor
-  does not know (`unknown-content.ts`). BlockNote fails with such content, and saving would lose it.
+  does not know (`unknownContent` in the domain). BlockNote fails with such content, and saving would lose it.
 - `BlockEditor` adapts BlockNote: our stored blocks have the same structure, so `toEditor`/`fromEditor` only
   change types. Replacing the editor means rewriting this file, the files for drawings and
   `editor-theme.css`.

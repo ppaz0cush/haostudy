@@ -124,6 +124,8 @@ export async function openApp({
       control.isOffline = true;
       control.gate = null;
       void tab.persistence.pause();
+      // It lives on in this process, and one of its timers may run during the next test.
+      tab.journal.write = () => false;
       for (const lock of locks) if (lock.name === tab.journal.key) lock.release();
     },
   };

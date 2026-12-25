@@ -94,7 +94,7 @@ const [migrations, { createApp }, { createSession }] = await Promise.all([
 ]);
 const app = createApp();
 
-/** A server of its own, and a browser that is signed in there. Its database is new, unless one is ready to use. */
+/** A server of its own, with a browser that is signed in and a key for a program. Its database is new, unless one is ready. */
 export async function createServer(ready?: Pick<Database, 'prepare' | 'batch'>) {
   const env = { DB: ready ?? new Database(), FILES: new Files(), ENVIRONMENT: 'local' };
   if (!ready) {
@@ -102,8 +102,9 @@ export async function createServer(ready?: Pick<Database, 'prepare' | 'batch'>) 
       await env.DB.batch(queries.map((sql) => env.DB.prepare(sql)));
     }
   }
-  const { token } = await createSession(env.DB, 'browser', 'Test');
-  return { fetch: app.fetch, env, session: token };
+  const { token: session } = await createSession(env.DB, 'browser', 'Test');
+  const { token: key } = await createSession(env.DB, 'key', 'Test');
+  return { fetch: app.fetch, env, session, key };
 }
 
 let server = await createServer();

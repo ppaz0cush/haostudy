@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UI } from '@/shared/config/ui-config';
+import { addWaitingInput, removeWaitingInput } from '@/shared/lib/waiting-input';
 import {
   ServerFailureError,
   UnsuitableBatchError,
@@ -83,6 +84,25 @@ describe('persistence queue', () => {
     expect(saved.length).toBeGreaterThanOrEqual(3);
     // Every request counts on the free plan.
     expect(saved.length).toBeLessThanOrEqual(5);
+  });
+
+  it('waits a little while somebody is still typing, because the next part follows in a moment', async () => {
+    const { queue, saved, journaled } = setup();
+    const field = {};
+    addWaitingInput(field, () => {});
+    queue.enqueue([change('1', 'first part')]);
+    await vi.advanceTimersByTimeAsync(UI.longestPersistDelay - UI.persistDelay);
+    expect(saved).toEqual([]);
+    expect(journaled()).toEqual(['first part']);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
+    expect(saved).toEqual([['first part']]);
+
+    queue.enqueue([change('1', 'second part')]);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
+    expect(saved).toHaveLength(1);
+    removeWaitingInput(field);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
+    expect(saved).toHaveLength(2);
   });
 
   it('writes a change down a moment after it was made, long before it is saved', async () => {

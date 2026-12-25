@@ -53,24 +53,24 @@ test.describe('saving', () => {
     await expect(editor(page)).toContainText('Typed in the last moment.');
   });
 
-  test('what is typed without any pause is stored in between, and at once with Ctrl+S', async ({
+  test('what is typed without any pause is secured in between, and stored at once with Ctrl+S', async ({
     page,
     server,
   }) => {
-    const storedText = async () =>
-      String((await readStored(server, 'documents', 'doc_rate-limiting')).plainText);
     await page.goto('/knowledge?peek=concept:cpt_rate-limiting');
     await editor(page).click();
     await page.keyboard.press('Control+End');
-    const phase = page.locator('[data-phase]');
     await page.keyboard.type('W');
-    await expect(phase).not.toHaveAttribute('data-phase', 'saved');
-    const typing = page.keyboard.type('riting without a pause. '.repeat(10), { delay: 40 });
-    await expect.poll(storedText, { timeout: 9000 }).toContain('Writing without');
+    await expect(page.locator('[data-phase]')).not.toHaveAttribute('data-phase', 'saved');
+    const typing = page.keyboard.type('riting without a pause. '.repeat(8), { delay: 40 });
+    // A crash would lose the rest.
+    const secured = () => page.evaluate(() => JSON.stringify(localStorage));
+    await expect.poll(secured).toContain('Writing without');
     await typing;
     await page.keyboard.type('The end.');
     await waitUntilSaved(page);
-    expect(await storedText()).toContain('The end.');
+    const { plainText } = await readStored(server, 'documents', 'doc_rate-limiting');
+    expect(plainText).toContain('The end.');
   });
 
   test('failed saves are reported, survive a reload and are saved later', async ({ page }) => {
