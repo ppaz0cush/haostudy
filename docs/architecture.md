@@ -74,12 +74,14 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
 
 ## Replacing a part
 
-| Part                  | Known only to                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------ |
-| Cloudflare, D1, R2    | `server/`, `wrangler.jsonc`, `vite.config.ts`                                              |
-| The server as a whole | `data/server`, which implements `DataGateway` (`data/gateway/types.ts`)                    |
-| BlockNote, Excalidraw | `features/documents` and `features/drawings`. What is stored is our own format             |
-| React Flow            | `features/graph-canvas`, `boards` and `exploration`. Nodes and positions are plain records |
+| Part                  | Known only to                                                                                                                |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare, D1, R2    | `server/`, `wrangler.jsonc`, `vite.config.ts`                                                                                |
+| The server as a whole | `data/server`, which implements `DataGateway` (`data/gateway/types.ts`)                                                      |
+| BlockNote, Excalidraw | `features/documents` and `features/drawings`. A drawing is stored as Excalidraw writes it, with an SVG that needs no library |
+| React Flow            | `features/graph-canvas`, `boards` and `exploration`. Nodes and positions are plain records                                   |
+
+All libraries, what they are for and the way out: [libraries.md](libraries.md).
 
 ## Performance
 
