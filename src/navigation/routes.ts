@@ -28,6 +28,15 @@ export const routes = {
   settings: (section: SettingsSection = 'appearance') => `/settings/${section}`,
 } as const;
 
+const FIRST_PARTS = new Set(
+  Object.values(routes).map(
+    (route) => (typeof route === 'string' ? route : route('appearance')).split('/')[1],
+  ),
+);
+
+/** Whether an address that somebody else has written, such as an AI assistant, belongs to a page of the app. */
+export const isPage = (path: string): boolean => FIRST_PARTS.has(path.split('/')[1]);
+
 export interface ExploreOptions {
   depth?: number;
   direction?: Direction;

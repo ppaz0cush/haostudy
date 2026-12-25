@@ -6,6 +6,7 @@ Interview questions with hidden answers.
 | ----------------------------------- | --------------------------------------- |
 | Table columns, grouping, defaults   | `question-table.tsx`                    |
 | Filters                             | `QuestionFilters.tsx`                   |
+| Side panel, full page               | `QuestionPanel.tsx`, `QuestionPage.tsx` |
 | Changes, bulk edits, context menu   | `question-actions.ts`                   |
 | Hiding, revealing, editing, rating  | `AnswerSection.tsx`, `RecallRating.tsx` |
 | Note about weak points              | `QuestionNote.tsx`                      |

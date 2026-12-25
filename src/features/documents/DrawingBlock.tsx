@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { copyDrawing } from '@/data';
 import { DRAWING_BLOCK, type Id } from '@/domain';
 import { DrawingView } from '@/features/drawings';
+import { reasonOf } from '@/shared/lib/format';
 import { IconButton } from '@/shared/ui/Button';
 import { ResizeHandle } from '@/shared/ui/ResizeHandle';
 import { toast } from '@/shared/ui/toast';
@@ -55,7 +56,7 @@ function copyBlock(html: string, text: string): void {
 export const reportCopyFailure = (error: unknown): void =>
   toast({
     title: 'The drawing could not be copied',
-    description: error instanceof Error ? error.message : undefined,
+    description: reasonOf(error),
   });
 
 interface DrawingBlockProps {

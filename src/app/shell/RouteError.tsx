@@ -1,5 +1,6 @@
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router';
 import { routes } from '@/navigation';
+import { reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/feedback';
 import { RescueButton } from './RescueButton';
@@ -23,7 +24,7 @@ export function RouteError({ notFound }: { notFound?: boolean }) {
   return (
     <EmptyState
       title="This page ran into a problem"
-      description={`${error instanceof Error ? error.message : 'Unknown error'}. Your data is safe.`}
+      description={`${reasonOf(error)} Your data is safe.`}
       action={
         <div className="flex max-w-90 flex-wrap justify-center gap-2">
           <Button variant="primary" onClick={() => window.location.reload()}>

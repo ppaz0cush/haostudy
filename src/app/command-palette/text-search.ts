@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { searchTexts, type FoundPage } from '@/data';
 import { queryWords } from '@/domain';
+import { reasonOf } from '@/shared/lib/format';
 
 /** One letter is almost everywhere. */
 const FEWEST_LETTERS = 2;
@@ -21,7 +22,10 @@ export interface TextSearch extends Answer {
   isPending: boolean;
 }
 
-/** What the server finds in texts. Null as long as there is nothing to say about `query`. */
+/**
+ * What the server finds in texts. Null as long as there is nothing to say about `query`. `useLoaded` is not enough here: it asks
+ * for every letter, and does not know which query its value belongs to.
+ */
 export function useTextSearch(query: string): TextSearch | null {
   const [answer, setAnswer] = useState<Answer>({ query: '', page: null, problem: null });
   const lastRequest = useRef<Promise<Answer>>(null);
@@ -36,11 +40,7 @@ export function useTextSearch(query: string): TextSearch | null {
       if (!isWanted) return;
       lastRequest.current = searchTexts(query, MOST_RESULTS).then(
         (page) => ({ query, page, problem: null }),
-        (error: unknown) => ({
-          query,
-          page: null,
-          problem: error instanceof Error ? error.message : String(error),
-        }),
+        (error: unknown) => ({ query, page: null, problem: reasonOf(error) }),
       );
       const next = await lastRequest.current;
       if (isWanted) setAnswer(next);

@@ -1,4 +1,5 @@
 import { useStore } from 'zustand';
+import { COLLECTION_SCHEMAS } from '@/contract';
 import { currentSchemaVersion, migrateRecord, transact, undoHandle, useEntities } from '@/data';
 import {
   createSavedView,
@@ -10,7 +11,7 @@ import {
   type TableLayout,
 } from '@/domain';
 import { live, type Live } from '@/shared/lib/live';
-import { createPersistedStore } from '@/shared/lib/persisted-store';
+import { createPersistedStore, inParts } from '@/shared/lib/persisted-store';
 import { DEFAULT_TABLE_LAYOUT } from '@/shared/ui/data-table';
 import { toast } from '@/shared/ui/toast';
 
@@ -37,12 +38,22 @@ export function createTableViewStore<V extends SavedView>(
     filter,
     layout: { ...DEFAULT_TABLE_LAYOUT, ...layout },
   };
-  const store = createPersistedStore(`table-${name}`, initial, {
-    // It has the shape of a saved view, so what upgrades those applies here as well.
-    version: currentSchemaVersion(),
-    migrate: (old, version) =>
-      migrateRecord('savedViews', old as object, version) as WorkingView<V['filter']>,
-  });
+  // It has the shape of a saved view, so what checks and upgrades those applies here as well.
+  const saved = COLLECTION_SCHEMAS.savedViews.options.find(({ shape }) =>
+    shape.scope.values.has(scope as never),
+  )!.shape;
+  const store = createPersistedStore<WorkingView<V['filter']>>(
+    `table-${name}`,
+    {
+      viewId: saved.id.nullable().catch(null),
+      filter: inParts(saved.filter.shape as never, initial.filter),
+      layout: inParts<TableLayout>(saved.layout.shape, initial.layout),
+    },
+    {
+      version: currentSchemaVersion(),
+      migrate: (old, version) => migrateRecord('savedViews', old as object, version),
+    },
+  );
   return { name, scope, initial, store };
 }
 

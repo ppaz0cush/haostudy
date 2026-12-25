@@ -31,8 +31,8 @@ There are two histories to continue: the **data format** (records as the app and
    changes the meaning of something, state in the test what must come out. `server/records/records.test.ts` stores and reads one record
    of every kind; add the new field there.
 6. **Demo content.** Adjust `src/mock-data/generate.ts` if the field should be visible there.
-7. **Version history.** A new field of a concept or question gets its name and its words in `src/features/history/fields.ts`. No test
-   notices when that is forgotten.
+7. **Version history.** A new field of a concept or question gets its name and its words in `src/features/history/fields.ts`. The
+   compiler asks for it.
 8. **Programs and readable backups.** "Where a change goes" in `server/README.md` lists what the API, the search and assistants need, for
    a field and for a new kind of record, and what nothing reports. `tools/backup/pages/build-pages.ts`, if somebody who reads a backup
    without the app should see it.

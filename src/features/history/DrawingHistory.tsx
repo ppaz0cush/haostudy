@@ -2,10 +2,10 @@ import { readVersion, useDrawing } from '@/data';
 import type { Id } from '@/domain';
 import { DrawingPicture } from '@/features/drawings';
 import { Button } from '@/shared/ui/Button';
-import { EmptyState, Loading } from '@/shared/ui/feedback';
-import { useLoaded } from './use-loaded';
+import { useLoaded } from '@/shared/hooks/use-loaded';
+import { EmptyState, Loading, LoadProblem } from '@/shared/ui/feedback';
 import { restoreDrawing } from './version-actions';
-import { LoadProblem, VersionBrowser } from './VersionBrowser';
+import { VersionBrowser } from './VersionBrowser';
 
 /** The earlier versions of the drawings in a text, one drawing at a time. */
 export function DrawingHistory({

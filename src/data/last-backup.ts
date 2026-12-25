@@ -1,5 +1,5 @@
 import { nowIso, type IsoDateTime } from '@/domain';
-import { createPersistedStore } from '@/shared/lib/persisted-store';
+import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 import { useSaveStatus } from './persistence';
 
 const REMINDER_AFTER = 7 * 24 * 60 * 60_000;
@@ -13,8 +13,8 @@ interface LastBackup {
 
 /** The same on all computers, see `settings.ts`. */
 export const useLastBackup = createPersistedStore<LastBackup>('last-backup', {
-  at: null,
-  changedSince: null,
+  at: z.iso.datetime().nullable().catch(null),
+  changedSince: z.iso.datetime().nullable().catch(null),
 });
 
 export const isLastBackup = (key: string, value: unknown): boolean =>

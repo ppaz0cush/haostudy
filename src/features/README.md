@@ -15,6 +15,8 @@ One folder per capability. Each has a README; read that one before changing the 
 | `revision`     | Topic pages, session builder, practice                         |
 | `history`      | Earlier versions of texts and fields, and the trash            |
 | `settings`     | Preferences, topics, kinds of connection, data                 |
+| `account`      | Password, signing in, computers and keys that have access      |
+| `welcome`      | The first screen, as long as there is no data                  |
 | `ai-access`    | Reading and navigation for AI assistants (MCP)                 |
 
 Which feature may import which is defined and enforced in `.dependency-cruiser.cjs`; `npm run boundaries:map`
@@ -25,5 +27,21 @@ of another, export that component from its `index.ts` and add the dependency the
 
 - `index.ts` is what other features may use; `pages.ts` is what the router loads. Everything else is private.
 - `*-actions.ts` holds changes made from the interface, with their wording and undo, and the menus that
-  offer them. Components call actions; they do not call `transact` themselves.
+  offer them. What can be done at two places is an action. A component that is the only place for a change may
+  call `transact` itself, as `settings/ConnectionSettings.tsx` does, but always with an operation of the domain.
 - `use-*.ts` holds view logic, `*.tsx` with a capital letter a component, `labels.ts` wording and colors.
+
+## What to copy from
+
+| To build …                             | Look at                                                           |
+| -------------------------------------- | ----------------------------------------------------------------- |
+| a table with filters and saved views   | `knowledge`: `ConceptTable.tsx`, `concept-table.tsx`              |
+| a small table without them             | `boards/BoardsPage.tsx`                                           |
+| a page and a side panel for one record | `knowledge`: `ConceptPage.tsx`, `ConceptPanel.tsx`                |
+| a canvas                               | `exploration`, which is smaller than `boards`                     |
+| a list that comes from the server      | `history/VersionBrowser.tsx`; a long one: `history/TrashPage.tsx` |
+| a popover with a field                 | `openNewBoard` in `boards/board-actions.tsx`                      |
+| a dialog                               | `account/NewKeyDialog.tsx`                                        |
+| something the browser remembers        | `revision/practice-options.ts`                                    |
+
+The skill `add-feature` lists the places that belong together.

@@ -1,7 +1,8 @@
 import { ChevronDown, ChevronUp, Equal } from 'lucide-react';
 import type { Priority, Status } from '@/domain';
+import { choiceOf } from '@/shared/ui/choices';
 import { Tag } from '@/shared/ui/Tag';
-import { choiceOf, STATUS_CHOICES } from './labels';
+import { STATUS_CHOICES } from './labels';
 
 export function StatusBadge({ status }: { status: Status }) {
   const { label, tone } = choiceOf(STATUS_CHOICES, status);

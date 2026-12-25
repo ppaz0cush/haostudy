@@ -165,6 +165,25 @@ The app SHALL offer a dark and a light theme, dark by default, and settings for 
 - **WHEN** a page says "just now" or "5m ago" and stays open
 - **THEN** that goes on with the time, and pointing at it shows the exact time
 
+### Requirement: Errors
+
+The app SHALL tell the user when something did not work, and why. An error in one part SHALL NOT take the rest of the app away.
+
+#### Scenario: An action fails in a way that nobody has expected
+
+- **WHEN** an action fails, and nothing in the app handles that
+- **THEN** the app says that it did not work, and names the reason
+
+#### Scenario: A dialog cannot be shown
+
+- **WHEN** a dialog, the side panel or a drawing cannot be shown
+- **THEN** a message appears in its place, and the page behind it stays usable
+
+#### Scenario: Nothing can be fetched
+
+- **WHEN** the server cannot be reached any more
+- **THEN** every page still opens
+
 ### Requirement: Running version
 
 The app SHALL show in the settings which version is running: the commit it was built from, whether it contains changes that are in no commit, and when it was built.

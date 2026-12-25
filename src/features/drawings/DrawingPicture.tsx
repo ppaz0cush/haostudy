@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { DrawingContent } from '@/domain';
+import { reasonOf } from '@/shared/lib/format';
 import { useResolvedTheme } from '@/shared/preferences';
 import { Loading } from '@/shared/ui/feedback';
 import { drawPicture } from './picture';
@@ -21,7 +22,7 @@ export function DrawingPicture({ content }: { content: DrawingContent }) {
       setPicture(next);
       setProblem(null);
     };
-    draw().catch((error: unknown) => isWanted && setProblem(String(error)));
+    draw().catch((error: unknown) => isWanted && setProblem(reasonOf(error)));
     return () => {
       isWanted = false;
     };

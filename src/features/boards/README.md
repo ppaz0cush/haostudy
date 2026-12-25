@@ -7,12 +7,12 @@ connections belong to the workspace and appear on many boards.
 | -------------------------------------- | ------------------------------ |
 | Canvas events and gestures             | `BoardWorkspace.tsx`           |
 | What can be done, shared by all inputs | `use-board-commands.ts`        |
-| Context menus                          | `board-menus.ts`               |
+| Context menus on the canvas            | `board-menus.ts`               |
 | Connecting a pair in a second way      | `another-connection-menu.ts`   |
 | Keyboard                               | `use-board-shortcuts.ts`       |
 | From data to nodes and lines           | `use-board-graph.ts`           |
 | Highlighting and suggestions           | `board-view.ts`, `ViewBar.tsx` |
-| Changes to stored data                 | `board-actions.tsx`            |
+| Changes to stored data, `boardMenu`    | `board-actions.tsx`            |
 | Undo and redo                          | `board-history.ts`             |
 
 - Focus, hiding and expanded suggestions are _temporary views_. They live in component state and never

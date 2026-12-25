@@ -53,7 +53,8 @@ function isInPanel(target: EventTarget | null): boolean {
   return wasInPanel;
 }
 
-function keyOf(event: KeyboardEvent): string {
+/** A pressed key in the form that SHORTCUTS uses. For a list of rows, which gets its keys first. */
+export function keyOf(event: KeyboardEvent): string {
   const key = event.key === ' ' ? 'space' : event.key.toLowerCase();
   const parts: string[] = [];
   if (event.ctrlKey || event.metaKey) parts.push('mod');

@@ -1,9 +1,8 @@
-import { transact, undoHandle, boardScope } from '@/data';
-import { deleteRelationships, type Board, type Id } from '@/domain';
+import type { Board, Id } from '@/domain';
 import type { ConceptNode } from '@/features/graph-canvas';
+import { removeConnection } from '@/features/knowledge';
 import { setPreferences } from '@/shared/preferences';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
-import { toast } from '@/shared/ui/toast';
 import { redoOnBoard, undoOnBoard } from './board-history';
 import { isSuggestionNode } from './use-board-graph';
 import type { useBoardCommands } from './use-board-commands';
@@ -37,7 +36,6 @@ export function useBoardShortcuts({
   isTemporary,
   clearSelection,
 }: ShortcutOptions): void {
-  const scope = boardScope(board.id);
   const selected = nodes.filter((node) => node.selected);
   const [first] = selected;
   const single = selected.length === 1 && first ? first : null;
@@ -101,13 +99,7 @@ export function useBoardShortcuts({
         commands.dismissSuggestions(suggested.map((node) => node.data.conceptId));
         commands.remove(onBoard.map((node) => node.id));
       } else if (selectedEdgeId) {
-        transact({ label: 'Delete connection', scope }, (tx) =>
-          deleteRelationships(tx, [selectedEdgeId]),
-        );
-        toast({
-          title: 'Connection deleted',
-          action: { label: 'Undo', onClick: undoHandle(scope) },
-        });
+        removeConnection(selectedEdgeId, board.id);
       }
     },
     { enabled: selected.length > 0 || selectedEdgeId !== null, outsidePanel: true },

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { selectTopics, useEntities, type FoundItem } from '@/data';
 import { excerptOf, markHits, queryWords, rankByText } from '@/domain';
 import { peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
-import { useCommands } from './commands';
+import { useCommands } from '../shell/commands';
 import type { Result } from './ResultRow';
 import type { TextSearch } from './text-search';
 
@@ -40,7 +40,7 @@ export function useTitleResults(query: string): Result[] {
   const { page, panel } = useOpening();
   const entities = useEntities();
   const topics = selectTopics(entities);
-  const commands = useCommands();
+  const commands = useCommands().map((command): Result => ({ ...command, group: 'Commands' }));
 
   const topicName = (ids: readonly string[]) => entities.topics.get(ids[0] ?? '')?.name;
   const isActive = (entity: { archivedAt: string | null }) => entity.archivedAt === null;

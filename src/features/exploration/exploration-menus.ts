@@ -2,7 +2,6 @@ import {
   CircleHelp,
   Compass,
   CopyPlus,
-  ExternalLink,
   EyeOff,
   Lightbulb,
   Maximize,
@@ -14,7 +13,7 @@ import {
 } from 'lucide-react';
 import { selectNodesByConcept, selectQuestionsByConcept, useEntities } from '@/data';
 import type { Id } from '@/domain';
-import { routes } from '@/navigation';
+import { openInNewTab, routes } from '@/navigation';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import type { MenuEntry } from '@/shared/ui/menu-types';
 
@@ -56,11 +55,7 @@ export function conceptNodeMenu(
       shortcut: SHORTCUTS.tableOpen.keys,
       onSelect: () => commands.open(conceptId),
     },
-    {
-      label: 'Open in new tab',
-      icon: ExternalLink,
-      onSelect: () => window.open(routes.concept(conceptId), '_blank'),
-    },
+    openInNewTab(routes.concept(conceptId)),
     { type: 'separator' },
     {
       label: 'Explore from here',
@@ -130,11 +125,7 @@ export const questionNodeMenu = (
     shortcut: SHORTCUTS.tableOpen.keys,
     onSelect: () => commands.open(questionId),
   },
-  {
-    label: 'Open in new tab',
-    icon: ExternalLink,
-    onSelect: () => window.open(routes.question(questionId), '_blank'),
-  },
+  openInNewTab(routes.question(questionId)),
   { type: 'separator' },
   {
     label: 'Related knowledge…',

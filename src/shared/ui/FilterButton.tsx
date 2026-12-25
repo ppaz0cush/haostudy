@@ -1,7 +1,7 @@
 import { X, type LucideIcon } from 'lucide-react';
-import type { ColorName } from '@/domain';
 import { cn } from '../lib/cn';
 import { useLive, type Live } from '../lib/live';
+import type { Choice } from './choices';
 import { Checkbox } from './controls';
 import { openPopover } from './overlays';
 import { Dot } from './Tag';
@@ -59,26 +59,31 @@ export function FilterButton({ icon: Icon, label, summary, onOpen, onClear }: Fi
   );
 }
 
-export interface ChoiceOption<T> {
-  value: T;
-  label: string;
-  tone?: ColorName;
-}
-
 interface ChoiceListProps<T, V> {
-  options: readonly ChoiceOption<T>[];
+  options: readonly Choice<T>[];
   value: V;
   onChange: (value: T[]) => void;
 }
 
-/** Opens a check list for a property with a few fixed values. It stays open for several choices. */
-export function openChoiceFilter<T extends string | number>(
-  anchor: HTMLElement,
-  options: readonly ChoiceOption<T>[],
-  value: Live<readonly T[]>,
-  onChange: (value: T[]) => void,
-): void {
-  openPopover(anchor, () => <LiveChoiceList options={options} value={value} onChange={onChange} />);
+/** The filter for a property with a few fixed values. Its list stays open for several choices. */
+export function ChoiceFilter<T extends string | number>({
+  icon,
+  label,
+  ...list
+}: Pick<FilterButtonProps, 'icon' | 'label'> & ChoiceListProps<T, Live<readonly T[]>>) {
+  const chosen = useLive(list.value);
+  return (
+    <FilterButton
+      icon={icon}
+      label={label}
+      summary={list.options
+        .filter(({ value }) => chosen.includes(value))
+        .map((option) => option.label)
+        .join(', ')}
+      onOpen={(anchor) => openPopover(anchor, () => <LiveChoiceList {...list} />)}
+      onClear={() => list.onChange([])}
+    />
+  );
 }
 
 function LiveChoiceList<T extends string | number>({

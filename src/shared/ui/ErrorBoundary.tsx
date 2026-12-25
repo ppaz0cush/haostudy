@@ -1,13 +1,20 @@
 import { Component, type ReactNode } from 'react';
+import { reasonOf } from '../lib/format';
 import { Button } from './Button';
+import { Dialog } from './Dialog';
 import { EmptyState } from './feedback';
 
 interface ErrorBoundaryProps {
   onClose: () => void;
+  /** For a part that brings its own dialog. What failed there has no place of its own to say so. */
+  inDialog?: boolean;
   children: ReactNode;
 }
 
-/** Keeps an error inside a part of the screen, such as the side panel. Everything around it goes on. */
+/**
+ * Keeps an error inside a part of the screen, such as the side panel. Everything around it goes on. Whatever is mounted
+ * next to the pages needs one, because an error there would otherwise take the whole app away.
+ */
 export class ErrorBoundary extends Component<
   ErrorBoundaryProps,
   { failure: { reason: string } | null }
@@ -15,21 +22,43 @@ export class ErrorBoundary extends Component<
   override state = { failure: null as { reason: string } | null };
 
   static getDerivedStateFromError(error: unknown) {
-    return { failure: { reason: error instanceof Error ? error.message : 'Unknown error' } };
+    return { failure: { reason: reasonOf(error) } };
   }
 
   override render() {
     const { failure } = this.state;
     if (!failure) return this.props.children;
+    const title = 'This could not be shown';
+    const description = `${failure.reason} Your data is safe.`;
+    const tryAgain = () => this.setState({ failure: null });
+    const close = () => {
+      this.props.onClose();
+      tryAgain();
+    };
+    if (this.props.inDialog) {
+      return (
+        <Dialog
+          open
+          onOpenChange={close}
+          title={title}
+          description={description}
+          footer={
+            <Button variant="primary" autoFocus onClick={close}>
+              Close
+            </Button>
+          }
+        />
+      );
+    }
     return (
       <div role="alert">
         <EmptyState
-          title="This could not be shown"
-          description={`${failure.reason}. Your data is safe.`}
+          title={title}
+          description={description}
           action={
             <div className="flex gap-2">
-              <Button onClick={() => this.setState({ failure: null })}>Try again</Button>
-              <Button onClick={this.props.onClose}>Close</Button>
+              <Button onClick={tryAgain}>Try again</Button>
+              <Button onClick={close}>Close</Button>
             </div>
           }
         />

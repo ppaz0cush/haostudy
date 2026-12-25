@@ -100,7 +100,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
       </div>
       {texts?.problem && (
         <p role="status" className="border-t border-line px-3.5 py-2 text-xs text-fg-muted">
-          Texts cannot be searched now. {texts.problem}.
+          Texts cannot be searched now. {texts.problem}
         </p>
       )}
     </Dialog>

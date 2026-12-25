@@ -18,7 +18,7 @@ what the existing screens do.
 
 | Need                         | Use                                                                               |
 | ---------------------------- | --------------------------------------------------------------------------------- |
-| Choose one of a few values   | `openChoices` or a menu with check marks                                          |
+| Choose one of a few values   | `openChoices`, or `choiceEntries` in a menu, with a list of `Choice`              |
 | Choose where all are visible | `Segmented`, or `RadioGroup` for a look of its own: Tab, then the arrow keys      |
 | Choose from many             | `OptionPicker` in a popover: type, Enter, stays open for more                     |
 | Change what is in that list  | `renderEditor` with an `OptionEditor`: pencil or F2, then back to the list        |
@@ -26,12 +26,14 @@ what the existing screens do.
 | Write a longer note          | `QuestionNote`: line breaks, saved while typing, Escape leaves and keeps the text |
 | Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages        |
 | Actions on several           | Select with checkbox, X, Shift or Ctrl; the filter row turns into a toolbar       |
-| Filter                       | `FilterButton`, always visible, so that a filter is one click away                |
+| Filter                       | `ChoiceFilter` or `FilterButton`, always visible: a filter is one click away      |
 | Confirmation with a way back | `toast` with an Undo action. It mentions the trash when knowledge was deleted     |
 | Work that blocks the app     | `showProgress`: a dialog that cannot be closed, only while all data is replaced   |
 | Bad news that must be read   | `tell`. A `toast` disappears after a few seconds                                  |
 | How long ago something was   | `RelativeTime`: goes on while a page stays open, the exact time is in its tooltip |
 | Nothing to show              | `EmptyState` with the next sensible action                                        |
+| Not in memory, being loaded  | `useLoaded` with `Loading`, which appears only after a moment                     |
+| It could not be loaded       | `LoadProblem`: says why, and offers another attempt                               |
 
 In tables, a click on the title opens the item; a click on any other cell edits it.
 

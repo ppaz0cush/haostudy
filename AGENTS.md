@@ -34,8 +34,8 @@ user has written instead of the app.
 
 1. **Never lose the user's knowledge**, and never change it on your own: no corrections, no summaries, no cleaning up. Stored data changes
    only through migrations. Deleting offers Undo. When in doubt about data, stop and add a test first.
-2. **Rules live in the domain.** Components call actions, actions call `transact` with domain operations. No component changes
-   entities on its own.
+2. **Rules live in the domain.** Every change goes through `transact` with a domain operation; no component changes entities on its own.
+   What is offered in more than one place is an action (`…-actions.ts`).
 3. **Respect the boundaries** in `.dependency-cruiser.cjs`. Import other features through `index.ts`. A library is imported only in the
    folder that owns it, so that it stays replaceable.
 4. **Reuse before you build.** Look into `src/shared/ui` and the patterns in `docs/ux.md` first. Colors and sizes come from tokens.
