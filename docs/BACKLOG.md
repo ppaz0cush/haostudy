@@ -50,7 +50,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **Tables and practice**
 
-- A practice session in two tabs loses progress, and undoing a rating leaves its summary wrong (`practice-session.ts`).
 - After two tabs rated the same question at about the same time, the number of reviews can be one too low until the next one
   (`merge.ts`), and undoing a correction can leave a confidence that is not the one of the last review (`domain/operations/questions.ts`).
 - "Just now" does not change while a page stays open (`shared/lib/format.ts`).

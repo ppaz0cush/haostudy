@@ -69,6 +69,60 @@ test.describe('revision', () => {
     await expect(page.getByText('1 / 1')).toBeVisible();
   });
 
+  test('a session goes on in another tab where it is', async ({ page, context }) => {
+    const start = async (words: string) => {
+      await page.goto('/questions');
+      await page.getByLabel('Filter questions').fill(words);
+      await page.getByRole('button', { name: 'Practice these' }).click();
+    };
+    const rate = async (tab: Page) => {
+      await tab.bringToFront();
+      await tab.getByRole('button', { name: 'Reveal answer' }).click();
+      await tab.getByRole('button', { name: 'Good' }).click();
+    };
+    await start('kafka');
+    await expect(page.getByText(/^1 \/ /)).toBeVisible();
+    const second = await context.newPage();
+    await second.goto('/revision/practice');
+    await expect(second.getByText(/^1 \/ /)).toBeVisible();
+
+    await rate(page);
+    await expect(second.getByText(/^2 \/ /)).toBeVisible();
+    await rate(second);
+    await expect(page.getByText(/^3 \/ /)).toBeVisible();
+    await second.getByRole('button', { name: 'Back' }).click();
+    await second.getByRole('button', { name: 'Back' }).click();
+    await expect(page.getByRole('button', { name: 'Good', pressed: true })).toBeVisible();
+
+    // The answer of the new first question must not be there at once.
+    await expect(second.getByRole('region', { name: 'Answer' })).toBeVisible();
+    await page.bringToFront();
+    await start('redis');
+    await expect(second.getByRole('heading', { level: 1 })).toHaveText(
+      await page.getByRole('heading', { level: 1 }).innerText(),
+    );
+    await expect(second.getByRole('button', { name: 'Reveal answer' })).toBeVisible();
+    await second.close();
+  });
+
+  test('the result follows a rating that is undone', async ({ page }) => {
+    await page.goto('/questions');
+    await page.getByLabel('Filter questions').fill('fan out invoices');
+    await page.getByRole('button', { name: 'Practice these' }).click();
+    await expect(page.getByText('1 / 1')).toBeVisible();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('4');
+    await expect(page.getByText('1 question rated')).toBeVisible();
+    await expect(page.getByRole('button', { name: /again/ })).toHaveCount(0);
+
+    await page.keyboard.press('Control+z');
+    await expect(page.getByText('0 questions rated, 1 skipped')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Practice 1 again' })).toBeVisible();
+    await page.keyboard.press('Control+Shift+z');
+    await expect(page.getByText('1 question rated')).toBeVisible();
+    await expect(page.getByRole('button', { name: /again/ })).toHaveCount(0);
+  });
+
   test('the attempt stays visible next to the answer', async ({ page }) => {
     await page.goto('/questions');
     await page.getByLabel('Filter questions').fill('fan out invoices');
