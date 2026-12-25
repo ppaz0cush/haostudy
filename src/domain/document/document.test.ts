@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { blocksToMarkdown, documentToPlainText, isEmptyDocument, markdownToBlocks } from '.';
+import type { DocBlock } from '../entities';
+import {
+  blocksToMarkdown,
+  documentToPlainText,
+  fitsMarkdown,
+  isEmptyDocument,
+  markdownToBlocks,
+  replaceWithMarkdown,
+  unknownContent,
+} from '.';
 
 const SAMPLE = `Redis keeps **all data** in memory and uses \`epoll\`; see [the docs](https://redis.io/docs).
 
@@ -72,6 +81,80 @@ describe('markdown', () => {
     expect(block?.content).toEqual([
       { type: 'text', text: 'Use max_connections and 2 * 3 * 4', styles: {} },
     ]);
+  });
+
+  it('makes nothing that the editor could not open', () => {
+    const parsed = markdownToBlocks('**`GET`** and [`docs`](https://redis.io) and **a `b` c**');
+    expect(unknownContent(parsed)).toEqual([]);
+    expect(documentToPlainText(parsed)).toBe('GET and docs and a b c');
+  });
+});
+
+describe('what Markdown can express', () => {
+  const paragraph = (styles: object, props = {}): DocBlock => ({
+    id: 'b1',
+    type: 'paragraph',
+    props,
+    content: [{ type: 'text', text: 'Words', styles }],
+    children: [],
+  });
+
+  it('is what Markdown was made from, whatever the editor has added to it', () => {
+    expect(fitsMarkdown(markdownToBlocks(SAMPLE))).toBe(true);
+    const words = (text: string) => ({ type: 'text' as const, text, styles: { bold: true } });
+    const written: DocBlock = {
+      ...paragraph({}, { textColor: 'default', textAlignment: 'left' }),
+      content: [words('Two '), words('pieces')],
+    };
+    expect(fitsMarkdown([written, { ...paragraph({}), content: [] }])).toBe(true);
+  });
+
+  it.each([
+    ['a color', paragraph({ textColor: 'red' })],
+    ['underlined text', paragraph({ underline: true })],
+    ['an alignment', paragraph({}, { textAlignment: 'center' })],
+    ['a line break', { ...paragraph({}), content: [{ type: 'text', text: 'a\nb', styles: {} }] }],
+    ['a small heading', { ...paragraph({}, { level: 4 }), type: 'heading' }],
+    [
+      'the width of an image',
+      { ...paragraph({}, { url: '/a.png', previewWidth: 9 }), type: 'image' },
+    ],
+    ['a kind of block that nobody knows', { ...paragraph({}), type: 'mystery' }],
+    ['a kind of text that nobody knows', { ...paragraph({}), content: [{ type: 'mystery' }] }],
+    ['something nested', { ...paragraph({}), children: [paragraph({ textColor: 'red' })] }],
+  ])('is not %s', (_, block) => {
+    expect(fitsMarkdown([block as DocBlock])).toBe(false);
+  });
+});
+
+describe('replacing a document by Markdown', () => {
+  const colored: DocBlock = {
+    id: 'colored',
+    type: 'paragraph',
+    props: { textColor: 'red' },
+    content: [{ type: 'text', text: 'Important', styles: {} }],
+    children: [],
+  };
+  const before = [...markdownToBlocks('# Title\n\nFirst\n\nSecond', 'old'), colored];
+
+  it('leaves alone what is still there', () => {
+    const { blocks, endangered } = replaceWithMarkdown(
+      before,
+      '# Title\n\nNew\n\nSecond\n\nImportant',
+      'new',
+    );
+    expect(blocks.map(({ id }) => id)).toEqual(['old0', 'new1', 'old2', 'colored']);
+    expect(blocks.at(-1)).toBe(colored);
+    expect(endangered).toEqual([]);
+  });
+
+  it('says which formatting it would destroy', () => {
+    expect(replaceWithMarkdown(before, 'Important!', 'new').endangered).toEqual([colored]);
+  });
+
+  it('never uses a block twice', () => {
+    const { blocks } = replaceWithMarkdown(before, 'First\n\nFirst', 'new');
+    expect(blocks.map(({ id }) => id)).toEqual(['old1', 'new1']);
   });
 });
 

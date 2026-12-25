@@ -17,7 +17,8 @@ export type IdPrefix =
   | 'doc'
   | 'att'
   | 'ref'
-  | 'drw';
+  | 'drw'
+  | 'blk';
 
 export function createId(prefix: IdPrefix): Id {
   const bytes = crypto.getRandomValues(new Uint8Array(LENGTH));

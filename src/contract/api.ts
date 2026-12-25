@@ -29,6 +29,12 @@ export const ERROR_CODES = [
   'behind',
   /** All data was replaced, and the request is about the data from before. */
   'workspace_replaced',
+  /** The record is no longer the version that the caller wanted to change. */
+  'changed_meanwhile',
+  /** This change is only possible for a caller who names the version that it has read. */
+  'version_required',
+  /** Text would be replaced by Markdown although it has formatting that Markdown cannot express. */
+  'loses_formatting',
   /** The app was built for another version of the data format and has to be reloaded. */
   'outdated_app',
   /** Some records are not valid. The details name them, and nothing was stored. */

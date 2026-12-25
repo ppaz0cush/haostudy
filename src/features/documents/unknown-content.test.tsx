@@ -1,8 +1,15 @@
 import { BlockNoteEditor } from '@blocknote/core';
 import { describe, expect, it } from 'vitest';
-import type { DocBlock, DocInline } from '@/domain';
+import {
+  BLOCK_KINDS,
+  fitsRule,
+  INLINE_KINDS,
+  TEXT_STYLES,
+  unknownContent,
+  type DocBlock,
+  type DocInline,
+} from '@/domain';
 import { schema, toEditor } from './editor-schema';
-import { unknownContent } from './unknown-content';
 
 const text = (styles = {}) => ({ type: 'text', text: 'Words', styles });
 const link = (styles = {}) => ({ type: 'link', href: '/', content: [text(styles)] });
@@ -56,6 +63,27 @@ describe('what the editor does not know', () => {
     const names = ['code with other formatting', 'code in a link'];
     const colored = text({ code: true, textColor: 'red' });
     expect(unknownContent([block('paragraph', [colored, link({ code: true })])])).toEqual(names);
+  });
+
+  it('is everything that the domain does not list', () => {
+    const { blockSpecs, styleSpecs, inlineContentSpecs } = schema;
+    expect(Object.keys(BLOCK_KINDS).toSorted()).toEqual(Object.keys(blockSpecs).toSorted());
+    expect(Object.keys(TEXT_STYLES).toSorted()).toEqual(Object.keys(styleSpecs).toSorted());
+    expect([...INLINE_KINDS].toSorted()).toEqual(Object.keys(inlineContentSpecs).toSorted());
+    for (const [kind, { config }] of Object.entries(blockSpecs)) {
+      const known = BLOCK_KINDS[kind]!;
+      expect(known.content, kind).toBe(config.content);
+      expect(Object.keys(known.props).toSorted(), kind).toEqual(
+        Object.keys(config.propSchema).toSorted(),
+      );
+      for (const [name, rule] of Object.entries<{ default?: unknown; values?: unknown }>(
+        config.propSchema,
+      )) {
+        const expected = known.props[name]!;
+        if (rule.values) expect(expected, `${kind}.${name}`).toEqual(rule.values);
+        else if (rule.default !== undefined) expect(fitsRule(rule.default, expected)).toBe(true);
+      }
+    }
   });
 
   /** The editor itself decides, so that an update of it cannot make this list wrong unnoticed. */

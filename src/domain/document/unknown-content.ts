@@ -1,5 +1,6 @@
-import { cellContent, isTable, type DocBlock, type DocInline } from '@/domain';
-import { schema } from './editor-schema';
+import type { DocBlock, DocInline } from '../entities/document';
+import { cellContent, isTable } from './plain-text';
+import { BLOCK_KINDS, INLINE_KINDS, TEXT_STYLES } from './vocabulary';
 
 /**
  * Names everything in a document that the editor does not know: kinds of blocks, of content within
@@ -8,14 +9,14 @@ import { schema } from './editor-schema';
  */
 export function unknownContent(blocks: readonly DocBlock[]): string[] {
   const unknown = new Set<string>();
-  const check = (known: object, kind: string) => {
-    if (!Object.hasOwn(known, kind)) unknown.add(kind);
+  const check = (known: readonly string[], kind: string) => {
+    if (!known.includes(kind)) unknown.add(kind);
   };
   const visitText = (items: readonly DocInline[], isLink = false) => {
     for (const item of items) {
-      check(schema.inlineContentSpecs, item.type);
+      check(INLINE_KINDS, item.type);
       if (item.type === 'text') {
-        for (const style of Object.keys(item.styles)) check(schema.styleSpecs, style);
+        for (const style of Object.keys(item.styles)) check(Object.keys(TEXT_STYLES), style);
         if (!item.styles.code) continue;
         if (Object.values(item.styles).filter(Boolean).length > 1) {
           unknown.add('code with other formatting');
@@ -25,7 +26,7 @@ export function unknownContent(blocks: readonly DocBlock[]): string[] {
     }
   };
   const visit = ({ type, content, children }: DocBlock) => {
-    check(schema.blockSpecs, type);
+    check(Object.keys(BLOCK_KINDS), type);
     if (isTable(content)) {
       for (const { cells } of content.rows) cells.forEach((cell) => visitText(cellContent(cell)));
     } else if (content) visitText(content);
