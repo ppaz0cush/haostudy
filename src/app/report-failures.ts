@@ -16,3 +16,11 @@ export function reportFailures(): void {
   // Without an error, it is a remark of the browser, for example about a layout that took too long.
   window.addEventListener('error', ({ error }) => error && report(error));
 }
+
+/**
+ * For errors after which React has drawn the page again, with success. The user has not noticed anything, so only the
+ * console hears of them.
+ */
+export function noteRecovery(error: unknown): void {
+  console.error('React has recovered from', (error instanceof Error && error.cause) || error);
+}
