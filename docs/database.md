@@ -8,6 +8,8 @@ records map to tables is in `server/records/definitions.ts`.
 - A file that was released is never changed. A new one gets the next number and is applied once, in order, by Wrangler, which notes that in the
   table `d1_migrations`.
 - Prefer adding: a new table, or a column with a default. Both are instant and cannot lose anything.
+- The version of the app that runs now has to work with the new database: it still runs while a release applies the migration, and
+  again when the user goes back. So first stop using something, and remove its column or table one release later.
 - There is no `ON DELETE CASCADE`. Rebuilding a table would silently delete the rows that refer to it.
 - There is no CHECK for lists of allowed values such as statuses. The application checks them, because SQLite can only change a CHECK
   by rebuilding the table.
@@ -44,4 +46,5 @@ UPDATE workspaces SET head = 'reason-and-date' WHERE status = 'current';
 ## When a migration fails
 
 Nothing of it was applied. The app keeps running with the version before, because the new one is only deployed after its migrations.
-Correct the file, which was never released then, and try again with a copy of the data first.
+Correct the file, which was never released then, and try again with a copy of the data first: `.agents/skills/release` has the commands.
+`tests/build/migrations.test.ts` applies every new migration to tables with rows in them, before it comes that far.

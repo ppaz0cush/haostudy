@@ -11,6 +11,7 @@ import { requireSession } from './auth/access';
 import { accountRoutes, signInRoutes } from './auth/routes';
 import { fileRoutes } from './files/routes';
 import { ApiError, explainDatabaseError } from './http/errors';
+import { requireSafeAddress, sendHeaders } from './http/protection';
 import { createRouter, type AppEnv } from './http/router';
 import { healthRoutes } from './maintenance/health';
 import { settingsRoutes } from './settings/routes';
@@ -60,19 +61,18 @@ function handleError(error: Error, context: Context<AppEnv>): Response {
   });
 }
 
+/**
+ * The app has a router of its own, so every address is the same page. Except for files that do not exist (any more):
+ * a browser that gets the page instead of a script would keep it in place of the script.
+ */
+const sendPage = createMiddleware<AppEnv>(async (context, next) => {
+  const { pathname, origin } = new URL(context.req.url);
+  if (/^\/(api|assets|excalidraw)\//.test(pathname)) return next();
+  return context.env.ASSETS.fetch(new Request(`${origin}/`, context.req.raw));
+});
+
 export function createApp() {
   const api = createRouter();
-  api.use(async (context, next) => {
-    context.set('requestId', crypto.randomUUID());
-    await next();
-    const { headers } = context.res;
-    headers.set('X-Request-Id', context.get('requestId'));
-    headers.set('X-Content-Type-Options', 'nosniff');
-    headers.set('Referrer-Policy', 'no-referrer');
-    // Everything here belongs to one person. Files say on their own that the browser may keep them.
-    if (!headers.has('Cache-Control')) headers.set('Cache-Control', 'no-store');
-  });
-
   api.route('/', healthRoutes);
   api.doc31('/openapi.json', {
     openapi: '3.1.0',
@@ -99,6 +99,8 @@ export function createApp() {
   api.route('/', settingsRoutes);
 
   const app = createRouter();
+  app.get('*', sendPage);
+  app.use(sendHeaders, requireSafeAddress);
   app.route(API_PATH, api);
   app.onError(handleError);
   app.notFound(() => {

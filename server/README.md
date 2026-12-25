@@ -16,7 +16,7 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `auth/`        | Password, sessions, keys for programs, limit of attempts                                               |
 | `settings/`    | What the user has chosen, and how much space is used                                                   |
 | `maintenance/` | Health                                                                                                 |
-| `http/`        | Errors and routes, the same everywhere                                                                 |
+| `http/`        | Errors, routes and headers, the same everywhere. Refuses addresses that are not safe                   |
 | `testing/`     | Helpers for tests, which run inside of the Workers runtime                                             |
 
 ## Rules

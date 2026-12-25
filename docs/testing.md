@@ -25,7 +25,8 @@ changed, and `test:perf` after changes to tables, boards, the editor or the data
   tool no longer finds `AGENTS.md` and the skills.
 - **The build:** `tests/build` checks the version that Settings shows, the Git hooks, and that React Compiler optimizes
   every component. The compiler skips what it does not understand without a word. To leave a component out on purpose, start it with
-  `'use no memo'` and give the reason in a comment.
+  `'use no memo'` and give the reason in a comment. It also covers what a release relies on: the security policy, the migrations on a
+  database with data, the steps of `tools/release` and what happens when one fails, and the rules for the workflows of GitHub.
 - **What the user does:** `tests/e2e`, one file per spec in `openspec/specs`. This is the safety net for refactoring.
 
 Unit tests get a clock that only goes forward (`src/shared/testing/steady-clock.ts`), because the one of WSL may jump back. Messages
@@ -40,7 +41,7 @@ and a bug a test that failed before the fix. Do not repeat the same case on seve
   content on it. Ids are stable (`cpt_rate-limiting`, `brd_redis-overview`), so tests can open pages directly.
   `test.use({ startWith: 'nothing' })` starts without a password and without data.
 - `tests/e2e/stored.ts` looks at what the server has stored, and changes it as another computer would.
-- A test fails when the page logs an error to the console. `allowErrors` takes one expression for errors that are expected.
+- A test fails when the page logs an error to the console or violates the security policy (`public/_headers`). `allowErrors` takes one expression for errors that are expected.
 - `reload(page)` waits until everything is saved. To test what happens in the last moment, use `page.reload()`.
 - Find elements by role and name. A name matches as part of a longer one, so add `exact: true` for short words.
 - One file: `npx playwright test --project=e2e boards.spec`. It builds the app first, which takes six seconds. `E2E_BUILD=keep` uses
