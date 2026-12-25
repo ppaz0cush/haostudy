@@ -5,8 +5,8 @@ import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
 import { DocumentReader } from './DocumentReader';
 
-const loadEditor = () => import('./BlockEditor');
-const BlockEditor = lazy(loadEditor);
+const loadEditor = () => import('./SafeEditor');
+const SafeEditor = lazy(loadEditor);
 
 /** Fetches the editor's code ahead of time, so opening the first document is fast. */
 export const preloadEditor = (): void => void loadEditor();
@@ -60,7 +60,7 @@ function StoredDocument({
   const stored = entry.status === 'ready' ? entry.value.blocks : null;
   return (
     <Suspense fallback={<DocumentReader blocks={stored ?? []} className="doc-pending" />}>
-      <BlockEditor
+      <SafeEditor
         stored={stored}
         placeholder={placeholder}
         autoFocus={autoFocus}
@@ -91,7 +91,7 @@ function NewDocument({
   const entry = useDocument(id);
   return (
     <Suspense fallback={<Loading />}>
-      <BlockEditor
+      <SafeEditor
         stored={entry.status === 'ready' ? entry.value.blocks : null}
         placeholder={placeholder}
         autoFocus={autoFocus}

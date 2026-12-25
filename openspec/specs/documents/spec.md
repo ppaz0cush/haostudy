@@ -107,6 +107,21 @@ The app SHALL show documents in reading contexts, such as fundamentals and pract
 - **WHEN** a document contains a kind of block that this version does not know
 - **THEN** the reader names the kind and shows the text and everything nested below it
 
+### Requirement: Content from another version
+
+The app SHALL show a document that contains something this version does not know, SHALL NOT change it, and SHALL say why it cannot be edited.
+
+#### Scenario: Unknown content
+
+- **WHEN** a document contains a kind of block, of content within text, or of formatting that this version does not know
+- **THEN** it is shown for reading, with a notice that names what is unknown
+- **AND** the stored document stays exactly as it is
+
+#### Scenario: Unknown content arrives while writing
+
+- **WHEN** another tab adds such content to a document that is being edited
+- **THEN** what was written last is stored together with it, and the document is shown for reading from then on
+
 ### Requirement: Drawings
 
 The app SHALL let the user draw boxes, arrows, lines and text, and place images, on a canvas that belongs to the document, and SHALL show the result as a picture within the text.

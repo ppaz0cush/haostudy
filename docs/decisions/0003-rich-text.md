@@ -12,5 +12,9 @@ own. Highlight code with Shiki, shared by both. Import and export Markdown in th
 - _Tiptap or Lexical:_ more control, but block handles, menus and tables would be ours to build and maintain.
 - _Markdown as the storage format:_ portable, but loses column widths, colors and nesting, and every edit is a conversion.
 
-**Consequences.** Replacing the editor means one adapter and one stylesheet. Unknown blocks are preserved. The typography
-exists twice, for editor and reader. The editor is 900 KB and therefore loaded on demand and ahead of time.
+**Consequences.** Replacing the editor means one adapter and one stylesheet. The typography exists twice, for editor and
+reader; the colors of text exist once. The editor is 900 KB and therefore loaded on demand and ahead of time.
+
+A document with blocks, inline content or formatting that this version does not know, for example from a newer one, is only
+shown, by the reader. It cannot be edited, so nothing of it is lost. This does not cover unknown properties of known blocks:
+the editor leaves them out, and they are gone after the next change.

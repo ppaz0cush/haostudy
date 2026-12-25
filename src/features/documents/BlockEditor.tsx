@@ -18,7 +18,7 @@ import { insertImageFile, storeInsertedImages } from './pasted-images';
 
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
 
-interface BlockEditorProps {
+export interface BlockEditorProps {
   /** The stored content, or null while nothing is stored. What others write into it is shown. */
   stored: readonly DocBlock[] | null;
   /** `basedOn` is the stored content that the change was made to. */
@@ -27,13 +27,8 @@ interface BlockEditorProps {
   placeholder: string;
 }
 
-/** The rich-text editor. Loaded on demand through EditableDocument. */
-export default function BlockEditor({
-  stored,
-  onChange,
-  autoFocus,
-  placeholder,
-}: BlockEditorProps) {
+/** The rich-text editor. It fails with content that its schema does not know, see SafeEditor. */
+export function BlockEditor({ stored, onChange, autoFocus, placeholder }: BlockEditorProps) {
   const theme = useResolvedTheme();
   const follow = useFollowLink();
   /** For handlers that the editor keeps from the first rendering on. */

@@ -77,28 +77,36 @@ async function expectStoredImages(page: Page, count: number): Promise<void> {
 }
 
 /**
- * Puts content into the database that cannot be entered by hand, as if the app had been closed with it.
- * The concept must have a document.
+ * Adds blocks at the end of a concept's document that cannot be entered by hand, as another tab
+ * with a different version of the app would do it. Returns what is stored then.
  */
-async function storeBlocks(page: Page, conceptId: string, blocks: unknown[]): Promise<void> {
-  await page.goto('/');
-  await waitUntilSaved(page);
-  // A page without the app, so that nothing else writes.
-  await page.goto('/favicon.svg');
-  await page.evaluate(
-    async ([id, changed]) => {
+async function addStoredBlocks(page: Page, conceptId: string, blocks: unknown[]): Promise<unknown> {
+  return page.evaluate(
+    async ([id, added]) => {
       const result = <T>(request: IDBRequest<T>) =>
         new Promise<T>((resolve, reject) => {
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => reject(request.error);
         });
       const db = await result(indexedDB.open('haostudy'));
-      const transaction = db.transaction(['concepts', 'documents'], 'readwrite');
-      const documents = transaction.objectStore('documents');
-      const concept = await result(transaction.objectStore('concepts').get(id));
-      const document = await result(documents.get(concept.documentId));
-      await result(documents.put({ ...document, blocks: changed }));
+      const transaction = db.transaction(['concepts', 'documents', 'meta'], 'readwrite');
+      const [concepts, documents, meta] = ['concepts', 'documents', 'meta'].map((name) =>
+        transaction.objectStore(name),
+      );
+      const { documentId } = await result(concepts!.get(id));
+      const document = await result(documents!.get(documentId));
+      if (added.length > 0) {
+        document.blocks.push(...added);
+        const revision = ((await result(meta!.get('revision')))?.value ?? 0) + 1;
+        const workspaceId = (await result(meta!.get('workspace'))).id;
+        await result(documents!.put(document));
+        await result(meta!.put({ key: 'revision', value: revision }));
+        const changes = [{ table: 'documents', id: documentId, value: document }];
+        const message = { type: 'saved', workspaceId, revision, changes };
+        new BroadcastChannel('haostudy').postMessage(message);
+      }
       db.close();
+      return document;
     },
     [conceptId, blocks] as const,
   );
@@ -250,7 +258,9 @@ test.describe('documents', () => {
     ]);
     const looks = (container: Locator) =>
       Promise.all(texts.map(async (text) => ({ text, ...(await lookOf(container, text)) })));
-    await storeBlocks(page, 'cpt_redis-cluster', blocks);
+    await page.goto('/');
+    await waitUntilSaved(page);
+    await addStoredBlocks(page, 'cpt_redis-cluster', blocks);
 
     for (const theme of ['dark', 'light']) {
       await page.goto('/concepts/cpt_redis-cluster');
@@ -366,6 +376,67 @@ test.describe('documents', () => {
     await reload(page);
     await expect(pageEditor(page)).toContainText('From the other tab.');
     await expect(pageEditor(page)).not.toContainText('From this tab.');
+  });
+});
+
+test.describe('documents that the editor cannot open', () => {
+  test.use({ allowErrors: [/initialContent|React will try to recreate/] });
+
+  const newer = () => [
+    block('timeline', { scale: 'years' }, styled('Released in 2009'), [
+      block('paragraph', {}, styled('Nested in the timeline')),
+    ]),
+    block('paragraph', {}, [
+      ...styled('Hidden at first', { spoiler: true }),
+      { type: 'mention', props: { user: 'antirez' }, content: styled('Salvatore') },
+    ]),
+  ];
+
+  test('are shown for reading and stay as they are when they contain something unknown', async ({
+    page,
+  }) => {
+    await page.goto('/knowledge');
+    await waitUntilSaved(page);
+    const stored = await addStoredBlocks(page, 'cpt_rate-limiting', newer());
+
+    await page.goto('/knowledge?peek=concept:cpt_rate-limiting');
+    const panel = page.getByRole('complementary', { name: 'Concept' });
+    const notice = page.getByRole('status').filter({ hasText: 'can only be edited' });
+    await expect(notice).toContainText('“timeline”, “spoiler” and “mention”');
+    for (const text of ['A limit is a policy', 'Released in 2009', 'Nested in the timeline']) {
+      await expect(panel).toContainText(text);
+    }
+    await expect(panel).toContainText('Hidden at first');
+    await expect(panel).toContainText('Salvatore');
+    await expect(panel.locator('.bn-editor')).toHaveCount(0);
+
+    // Everything else can be used as always.
+    await panel.getByRole('button', { name: 'Status' }).click();
+    await page.getByRole('menuitem', { name: 'Learning' }).click();
+    await page.keyboard.press('Control+Shift+E');
+    await expect(page).toHaveURL(/concepts\/cpt_rate-limiting/);
+    await expect(notice).toBeVisible();
+    await reload(page);
+    await expect(page.getByRole('button', { name: 'Status' })).toContainText('Learning');
+    await expect(notice).toBeVisible();
+    expect(await addStoredBlocks(page, 'cpt_rate-limiting', [])).toEqual(stored);
+  });
+
+  test('keep what was just written when something unknown arrives from another tab', async ({
+    page,
+  }) => {
+    await page.goto('/concepts/cpt_rate-limiting');
+    await waitUntilSaved(page);
+    await addParagraph(page, pageEditor(page), 'The last words');
+    await addStoredBlocks(page, 'cpt_rate-limiting', newer());
+    const main = page.getByRole('main');
+    for (const isStored of [false, true]) {
+      if (isStored) await reload(page);
+      await expect(main).toContainText('can only be edited');
+      await expect(main).toContainText('The last words');
+      await expect(main).toContainText('Released in 2009');
+      await expect(pageEditor(page)).toHaveCount(0);
+    }
   });
 });
 

@@ -5,6 +5,8 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
 - `EditableDocument` is what other features use for editing. It creates the document with the first edit,
   shows load errors, and loads the editor's code (900 KB) on demand. Give it a `key` with the owner's id.
 - `StoredReader` and `DocumentReader` show a document without the editor. Many of them fit on one page.
+- `SafeEditor` starts the editor, or shows the document with the reader and a notice if it contains something that the editor
+  does not know (`unknown-content.ts`). BlockNote fails with such content, and saving would lose it.
 - `BlockEditor` adapts BlockNote: our stored blocks have the same structure, so `toEditor`/`fromEditor` only
   change types. Replacing the editor means rewriting this file, the files for drawings and
   `editor-theme.css`.
