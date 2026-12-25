@@ -27,6 +27,7 @@ change `INITIAL_TABLES`.
 Casts hide some places from the compiler, so follow `drawings` through `src/data`: snapshot, backup, migrations, merge, tab-sync,
 cleanup.
 
-Saved filters are data as well. A new filter property only needs its empty value, because missing ones are filled in when a view is read.
+Saved filters are data as well. A new filter property needs its empty value and a migration of `savedViews` that adds it. The tables
+would fill it in, but restoring a backup refuses views that lack a property.
 
 Before finishing, download a backup from a build of the previous commit and restore it in the new one.

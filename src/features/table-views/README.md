@@ -10,5 +10,5 @@ Everything a table page needs apart from its columns. Knowledge, Questions and t
   `savedViews` upgrade it as well.
 - `useTableView` connects that state with saved views, which are workspace data and part of backups.
 
-A new filter property: add it to the filter type and function in `domain/queries`, to its empty value, and to
-the feature's `*Filters.tsx`. Saved views from before fall back to the empty value.
+A new filter property: add it to the filter type and function in `domain/queries`, to its empty value, to the schema,
+to `savedViews` with a migration, and to the feature's `*Filters.tsx`.

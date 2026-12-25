@@ -12,6 +12,8 @@ import {
   dateColumns,
   PRIORITY_CHOICES,
   PriorityBadge,
+  STATUS_CHOICES,
+  StatusBadge,
 } from '@/features/knowledge';
 import { createTableViewStore } from '@/features/table-views';
 import { TopicTags } from '@/features/topics';
@@ -41,7 +43,7 @@ export const topicQuestionTableView = createTableViewStore<QuestionView>(
   EMPTY_QUESTION_FILTER,
   {
     sorting: [{ id: 'confidence', desc: false }],
-    hiddenColumns: ['topics', 'created', 'updated'],
+    hiddenColumns: ['topics', 'reviews', 'created', 'updated'],
   },
   'topic-questions',
 );
@@ -75,7 +77,7 @@ export function useQuestionColumns({
     {
       id: 'title',
       header: 'Question',
-      width: 344,
+      width: 330,
       minWidth: 200,
       grow: true,
       hideable: false,
@@ -119,6 +121,16 @@ export function useQuestionColumns({
         <span className="truncate text-fg-muted">{conceptTitles(question)}</span>
       ),
       edit: (question, anchor) => questionActions.chooseConcepts(anchor, [question.id]),
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      width: 84,
+      compare: (a, b) =>
+        choiceRank(STATUS_CHOICES, a.status) - choiceRank(STATUS_CHOICES, b.status),
+      render: (question) => <StatusBadge status={question.status} />,
+      edit: (question, anchor) =>
+        questionActions.chooseStatus(anchor, [question.id], question.status),
     },
     {
       id: 'priority',
@@ -190,6 +202,14 @@ export function useQuestionGroupings(): TableGrouping<Question>[] {
               order,
             }))
           : [{ key: 'none', label: 'No topic', order: Number.MAX_SAFE_INTEGER }];
+      },
+    },
+    {
+      id: 'status',
+      label: 'Status',
+      getGroups: ({ status }) => {
+        const { label, tone } = choiceOf(STATUS_CHOICES, status);
+        return [{ key: status, label, tone, order: choiceRank(STATUS_CHOICES, status) }];
       },
     },
     {

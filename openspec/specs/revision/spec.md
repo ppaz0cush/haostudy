@@ -26,9 +26,9 @@ The app SHALL present chosen concepts of a topic as one continuous text in an or
 
 ### Requirement: Session selection
 
-The app SHALL build a session from topics, a focus (not solid yet, not seen lately, high priority, everything), an order and a number of questions, and state beforehand how many questions match.
+The app SHALL build a session from topics, a focus (needs practice, not seen lately, high priority, everything), an order and a number of questions, and state beforehand how many questions match.
 
-#### Scenario: Not solid yet, weakest first
+#### Scenario: Needs practice, weakest first
 
 - **WHEN** the user starts a session with these choices
 - **THEN** unrated questions come first, then those with the lowest confidence

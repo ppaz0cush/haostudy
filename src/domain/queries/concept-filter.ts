@@ -1,11 +1,11 @@
-import type { Concept, ConceptStatus } from '../entities/concept';
-import type { Id, Priority } from '../entities/common';
+import type { Concept } from '../entities/concept';
+import type { Id, Priority, Status } from '../entities/common';
 import { containsWords, queryWords } from './text';
 
 export interface ConceptFilter {
   text: string;
   topicIds: Id[];
-  statuses: ConceptStatus[];
+  statuses: Status[];
   priorities: Priority[];
   document: 'any' | 'with' | 'without';
   connections: 'any' | 'isolated';

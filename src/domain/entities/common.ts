@@ -39,5 +39,9 @@ export const COLORS = [
 ] as const;
 export type ColorName = (typeof COLORS)[number];
 
+/** From just noted down, through writing about it and learning it, to known well. */
+export const STATUSES = ['new', 'editing', 'learning', 'solid'] as const;
+export type Status = (typeof STATUSES)[number];
+
 export const PRIORITIES = ['high', 'medium', 'low'] as const;
 export type Priority = (typeof PRIORITIES)[number];

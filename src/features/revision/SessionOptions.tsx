@@ -17,7 +17,7 @@ import { Segmented } from '@/shared/ui/controls';
 import { usePracticeOptions } from './practice-options';
 
 const FOCUSES: readonly { value: PracticeFocus; label: string; hint: string }[] = [
-  { value: 'weak', label: 'Not solid yet', hint: 'not rated, blank, weak or partial' },
+  { value: 'weak', label: 'Needs practice', hint: 'not rated, blank, weak or partial' },
   {
     value: 'stale',
     label: 'Not seen lately',

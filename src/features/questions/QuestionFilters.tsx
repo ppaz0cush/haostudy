@@ -1,8 +1,21 @@
-import { Archive, CalendarClock, FileText, Flag, Lightbulb, SignalHigh } from 'lucide-react';
+import {
+  Archive,
+  CalendarClock,
+  CircleDashed,
+  FileText,
+  Flag,
+  Lightbulb,
+  SignalHigh,
+} from 'lucide-react';
 import { useRef } from 'react';
 import { useEntities } from '@/data';
 import type { QuestionFilter } from '@/domain';
-import { choiceLabels, openConceptPicker, PRIORITY_CHOICES } from '@/features/knowledge';
+import {
+  choiceLabels,
+  openConceptPicker,
+  PRIORITY_CHOICES,
+  STATUS_CHOICES,
+} from '@/features/knowledge';
 import type { TableView } from '@/features/table-views';
 import { TopicFilter } from '@/features/topics';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
@@ -41,6 +54,17 @@ export function QuestionFilters({ view, embedded }: QuestionFiltersProps) {
           onChange={(topicIds) => setFilter({ topicIds })}
         />
       )}
+      <FilterButton
+        icon={CircleDashed}
+        label="Status"
+        summary={choiceLabels(STATUS_CHOICES, filter.statuses)}
+        onOpen={(anchor) =>
+          openChoiceFilter(anchor, STATUS_CHOICES, liveFilter('statuses'), (statuses) =>
+            setFilter({ statuses }),
+          )
+        }
+        onClear={() => setFilter({ statuses: [] })}
+      />
       <FilterButton
         icon={SignalHigh}
         label="Confidence"

@@ -50,7 +50,7 @@ export function getOverview(): ToolContent[] {
   const entities = state();
   const readiness = (questions: readonly Question[]) => {
     const { total, weak, byConfidence, lastReviewedAt } = readinessOf(questions);
-    return { questions: total, notSolid: weak, notRated: byConfidence[0], lastReviewedAt };
+    return { questions: total, needsPractice: weak, notRated: byConfidence[0], lastReviewedAt };
   };
   return [
     json({
@@ -58,7 +58,7 @@ export function getOverview(): ToolContent[] {
         concept:
           'One piece of knowledge with a rich-text document. Exists once and can be on many boards.',
         status:
-          'How far a concept is: new is only noted down, editing is still being written, then learning, and solid is known well.',
+          'How far a concept or question is, set by the user: new is only noted down, editing is still being written, then learning, and solid is known well.',
         relationship:
           'A connection between two concepts, of a certain kind. Reads from both sides, for example "uses" and "used by".',
         question:
@@ -188,7 +188,7 @@ async function describeConcept(concept: Concept): Promise<ToolContent[]> {
         }),
       ),
       questions: (selectQuestionsByConcept(entities).get(concept.id) ?? []).map(
-        ({ id, title, confidence }) => ({ id, title, confidence }),
+        ({ id, title, status, confidence }) => ({ id, title, status, confidence }),
       ),
       boards: (selectNodesByConcept(entities).get(concept.id) ?? []).map(({ boardId }) => ({
         id: boardId,
@@ -264,7 +264,12 @@ function describeTopic(id: Id): ToolContent[] {
         }),
       ),
       questions: (selectQuestionsByTopic(entities).get(id) ?? []).map(
-        ({ id: questionId, title, confidence }) => ({ id: questionId, title, confidence }),
+        ({ id: questionId, title, status, confidence }) => ({
+          id: questionId,
+          title,
+          status,
+          confidence,
+        }),
       ),
       boards: [...entities.boards.values()]
         .filter(({ topicIds }) => topicIds.includes(id))

@@ -25,7 +25,8 @@ _Empty until the user has given feedback._
 
 ## Technical debt
 
-- `Question.difficulty` is stored, but not shown since schema version 5. Remove it with the next migration, unless the user misses it.
+- `Question.difficulty` is stored, but not shown since schema version 5. The user was told that the values are kept, so ask before
+  a migration removes it.
 - Some tests do not depend on the code alone. Seen on 2026-12-25, also with the build before that day:
   - Two scenarios for undo on boards, and `tabs.test.ts` with its real delay of 250 ms, fail now and then on a busy machine.
   - "Keep pasted images" in drawings waits for the focus to return. It fails when it runs alone, and usually passes with the others.

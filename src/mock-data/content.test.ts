@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   COLORS,
-  CONCEPT_STATUSES,
   DIFFICULTIES,
   markdownToBlocks,
   NODE_SHAPES,
   normalizeText,
   PRIORITIES,
+  STATUSES,
 } from '@/domain';
 import { parseRelations } from './content-types';
 import {
@@ -109,8 +109,7 @@ function findProblems(topic: string): string[] {
     const length = concept.description?.length ?? 0;
     if (length < 40 || length > 240)
       problems.push(`${key}: description has ${length} characters (40-240)`);
-    if (concept.status && !oneOf(CONCEPT_STATUSES, concept.status))
-      problems.push(`${key}: bad status`);
+    if (concept.status && !oneOf(STATUSES, concept.status)) problems.push(`${key}: bad status`);
     if (concept.priority && !oneOf(PRIORITIES, concept.priority))
       problems.push(`${key}: bad priority`);
     for (const link of concept.links ?? []) {

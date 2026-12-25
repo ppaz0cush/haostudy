@@ -88,6 +88,7 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
       }
       rowKeys={{
         F2: ({ id }) => setRenamingId(id),
+        s: ({ id, status }, cell) => questionActions.chooseStatus(cell('status'), [id], status),
         p: ({ id, priority }, cell) =>
           questionActions.choosePriority(cell('priority'), [id], priority),
         r: ({ id, confidence }, cell) =>
@@ -98,6 +99,12 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
         <>
           <Button size="sm" icon={GraduationCap} onClick={() => practice(ids)}>
             Practice these
+          </Button>
+          <Button
+            size="sm"
+            onClick={(event) => questionActions.chooseStatus(event.currentTarget, ids)}
+          >
+            Status
           </Button>
           <Button
             size="sm"

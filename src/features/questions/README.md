@@ -11,6 +11,7 @@ Interview questions with hidden answers.
 | Note about weak points              | `QuestionNote.tsx`                      |
 | State of a running practice session | `practice-session.ts`                   |
 
+- _Status_ is only ever set by hand. Its wording and colors come from `knowledge`, because concepts have the same.
 - _Confidence set by hand_ is an edit. _Rating a recall_ is a review: it is added to the review history,
   which future spaced repetition needs. `questionActions.rate` returns the review; pass it when the same attempt is
   rated again, and exactly that review is corrected.

@@ -1,8 +1,8 @@
-import type { ConceptStatus, Priority } from '@/domain';
+import type { Priority, Status } from '@/domain';
 import type { Choice } from '@/shared/ui/Property';
 
 /** Order is also the sort order: what needs attention comes first. */
-export const STATUS_CHOICES: readonly Choice<ConceptStatus>[] = [
+export const STATUS_CHOICES: readonly Choice<Status>[] = [
   { value: 'new', label: 'New', tone: 'gray' },
   { value: 'editing', label: 'Editing', tone: 'amber' },
   { value: 'learning', label: 'Learning', tone: 'blue' },

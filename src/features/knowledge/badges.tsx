@@ -1,9 +1,9 @@
 import { ChevronDown, ChevronUp, Equal } from 'lucide-react';
-import type { ConceptStatus, Priority } from '@/domain';
+import type { Priority, Status } from '@/domain';
 import { Tag } from '@/shared/ui/Tag';
 import { choiceOf, STATUS_CHOICES } from './labels';
 
-export function StatusBadge({ status }: { status: ConceptStatus }) {
+export function StatusBadge({ status }: { status: Status }) {
   const { label, tone } = choiceOf(STATUS_CHOICES, status);
   return <Tag tone={tone ?? 'gray'}>{label}</Tag>;
 }

@@ -84,6 +84,16 @@ export const MIGRATIONS: readonly Migration[] = [
       savedViews: upgradeView,
     },
   },
+  {
+    version: 6,
+    description: 'Questions have a status',
+    tables: {
+      questions: (record: object) => ({ status: 'new', ...record }),
+      // The tables would do without this, but a restored backup is checked for completeness.
+      savedViews: (view: { scope?: string; filter?: object }) =>
+        view.scope === 'questions' ? { ...view, filter: { statuses: [], ...view.filter } } : view,
+    },
+  },
 ];
 
 export const INITIAL_SCHEMA_VERSION = 1;

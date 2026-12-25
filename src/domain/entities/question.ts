@@ -1,4 +1,4 @@
-import type { Archivable, EditableTimestamps, Id, IsoDateTime, Priority } from './common';
+import type { Archivable, EditableTimestamps, Id, IsoDateTime, Priority, Status } from './common';
 
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
@@ -15,8 +15,10 @@ export interface Question extends EditableTimestamps, Archivable {
   answerDocumentId: Id | null;
   topicIds: readonly Id[];
   conceptIds: readonly Id[];
+  /** Set by hand. How well the answer was recalled is the confidence. */
+  status: Status;
   priority: Priority;
-  /** Not shown any more since schema version 5. Kept for one version, in case it is missed. */
+  /** Not shown any more since schema version 5, but kept in case the user misses it. */
   difficulty: Difficulty;
   /** Null until the question is reviewed or rated for the first time. */
   confidence: Confidence | null;

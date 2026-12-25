@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FALLBACK_RELATIONSHIP_TYPE_ID, markdownToBlocks, updateConcepts } from '@/domain';
+import {
+  createSavedView,
+  EMPTY_CONCEPT_FILTER,
+  EMPTY_QUESTION_FILTER,
+  FALLBACK_RELATIONSHIP_TYPE_ID,
+  markdownToBlocks,
+  updateConcepts,
+} from '@/domain';
 import type { DataGateway } from './gateway/types';
 import { MIGRATIONS, type Migration } from './migrations';
 import { nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
@@ -156,7 +163,12 @@ describe('schema evolution', () => {
     const tab = await openTab();
     const { migrateRecord, migrateSnapshot } = await import('./migrations');
     const old = { id: 'a', title: 'Why?', datesSetAt: null } as never;
-    const upgraded = { id: 'a', title: 'Why?', datesSetAt: null, note: '' };
+    const upgraded = expect.objectContaining({
+      id: 'a',
+      title: 'Why?',
+      datesSetAt: null,
+      note: '',
+    });
     const name = nextDatabase();
     const migrations = MIGRATIONS.filter(({ version }) => version < 4);
     const before = tab.createIndexedDbGateway({ name, migrations });
@@ -167,7 +179,7 @@ describe('schema evolution', () => {
     expect(backup.collections.questions).toEqual([upgraded]);
     expect(migrateRecord('questions', old, 3)).toEqual(upgraded);
     const recent = { id: 'a', note: 'Forgot the expiry' };
-    expect(migrateRecord('questions', recent, 3)).toEqual(recent);
+    expect(migrateRecord('questions', recent, 3)).toMatchObject(recent);
   });
 
   it('renames the statuses and forgets the difficulty in databases, backups and journals', async () => {
@@ -239,6 +251,54 @@ describe('schema evolution', () => {
     expect(migrateSnapshot(tab.emptySnapshot(old), 4).collections).toMatchObject(upgraded);
     const [review] = (old as { concepts: object[] }).concepts.slice(1);
     expect(migrateRecord('concepts', review!, 4)).toEqual(upgraded.concepts[1]);
+  });
+
+  it('gives questions the status "new" in databases and journals', async () => {
+    const tab = await openTab();
+    const { migrateRecord } = await import('./migrations');
+    const old = { id: 'a', title: 'Why?', confidence: 5 };
+    const name = nextDatabase();
+    const migrations = MIGRATIONS.filter(({ version }) => version < 6);
+    const before = tab.createIndexedDbGateway({ name, migrations });
+    await before.replaceAll(tab.emptySnapshot({ questions: [old as never] }));
+    const after = await tab.createIndexedDbGateway({ name }).loadWorkspace();
+    expect(after?.collections.questions).toEqual([{ ...old, status: 'new' }]);
+    const recent = { id: 'a', status: 'editing' };
+    expect(migrateRecord('questions', recent, 5)).toEqual(recent);
+  });
+
+  it('restores a backup from before questions had a status', async () => {
+    const app = await openApp(nextDatabase());
+    app.addQuestion('Why?', { confidence: 5 });
+    app.transact({ label: 'Save view' }, (tx) => {
+      const layout = {
+        sorting: [],
+        hiddenColumns: [],
+        columnOrder: [],
+        columnWidths: {},
+        groupBy: null,
+      };
+      createSavedView(tx, {
+        scope: 'questions',
+        name: 'All',
+        filter: EMPTY_QUESTION_FILTER,
+        layout,
+      });
+      createSavedView(tx, { scope: 'concepts', name: 'All', filter: EMPTY_CONCEPT_FILTER, layout });
+    });
+    const backup = JSON.parse(await (await app.createBackup()).text());
+    const [question] = backup.collections.questions;
+    const [view] = backup.collections.savedViews;
+    delete question.status;
+    delete view.filter.statuses;
+    const file = new Blob([JSON.stringify({ ...backup, schemaVersion: 5 })]);
+
+    const { collections } = await app.readBackup(file);
+    expect(collections.questions).toEqual([{ ...question, status: 'new' }]);
+    expect(collections.savedViews).toMatchObject([
+      { id: view.id, filter: EMPTY_QUESTION_FILTER },
+      { filter: EMPTY_CONCEPT_FILTER },
+    ]);
   });
 
   it('upgrades backups with the same migration', async () => {

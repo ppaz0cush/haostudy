@@ -8,7 +8,7 @@ A database of interview questions with rich answers, their relation to knowledge
 
 ### Requirement: Question table
 
-The app SHALL list questions with the same table features as concepts, filtered by text (in the wording and the note), topic, confidence, priority, time since the last review, related knowledge, missing answer and archived state.
+The app SHALL list questions with the same table features as concepts, filtered by text (in the wording and the note), topic, status, confidence, priority, time since the last review, related knowledge, missing answer and archived state.
 
 #### Scenario: A thousand questions
 
@@ -28,6 +28,25 @@ The app SHALL keep an answer hidden until the user asks for it, every time a que
 
 - **WHEN** a question has no answer
 - **THEN** the editor is shown right away, because there is nothing to hide
+
+### Requirement: Status
+
+The app SHALL show how far a question is with the same values as for concepts: New, Editing, Learning or Solid. The user sets it by hand in the table, for one or many questions, among the properties, and while practicing. A new question is New.
+
+#### Scenario: Practice
+
+- **WHEN** the user rates a recall, however good it was
+- **THEN** the status stays as it is, because the user decides when a question is solid
+
+#### Scenario: Practice what is being learned
+
+- **WHEN** the user filters the table by a status and chooses "Practice these"
+- **THEN** the session contains exactly those questions
+
+#### Scenario: Data from before questions had a status
+
+- **WHEN** the app opens or restores such data
+- **THEN** every question is New, and saved views show the same questions as before
 
 ### Requirement: Recall rating
 

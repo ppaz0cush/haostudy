@@ -50,4 +50,4 @@ Single letters act on the active row or node, `G` followed by a letter navigates
 
 Plain English in sentence case. Say what happens to the user's knowledge, not what the system does: "Practice 12
 questions", not "Start session"; "could not be saved", not "Error 500". "Connection" is the word for a
-relationship, "solid" the word for well known.
+relationship. "Solid" is a status that the user sets; about recall, say "needs practice".

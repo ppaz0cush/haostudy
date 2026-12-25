@@ -1,4 +1,4 @@
-import type { Id, Priority } from '../entities/common';
+import type { Id, Priority, Status } from '../entities/common';
 import type { Confidence, Question } from '../entities/question';
 import { containsWords, queryWords } from './text';
 
@@ -9,6 +9,7 @@ export interface QuestionFilter {
   text: string;
   topicIds: Id[];
   conceptIds: Id[];
+  statuses: Status[];
   priorities: Priority[];
   confidences: ConfidenceFilterValue[];
   /** Only questions not reviewed within this many days. Never-reviewed questions match too. */
@@ -21,6 +22,7 @@ export const EMPTY_QUESTION_FILTER: QuestionFilter = {
   text: '',
   topicIds: [],
   conceptIds: [],
+  statuses: [],
   priorities: [],
   confidences: [],
   notReviewedForDays: null,
@@ -48,6 +50,7 @@ export function filterQuestions(
     if ((question.archivedAt !== null) !== filter.archived) continue;
     if (topics.size > 0 && !question.topicIds.some((id) => topics.has(id))) continue;
     if (concepts.size > 0 && !question.conceptIds.some((id) => concepts.has(id))) continue;
+    if (filter.statuses.length > 0 && !filter.statuses.includes(question.status)) continue;
     if (filter.priorities.length > 0 && !filter.priorities.includes(question.priority)) continue;
     if (filter.confidences.length > 0 && !filter.confidences.includes(question.confidence ?? 0))
       continue;

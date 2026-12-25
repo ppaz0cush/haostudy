@@ -1,6 +1,6 @@
-import { CalendarClock, Flag, SignalHigh, Tags } from 'lucide-react';
+import { CalendarClock, CircleDashed, Flag, SignalHigh, Tags } from 'lucide-react';
 import { confidenceLabel, type Question } from '@/domain';
-import { DateProperties, PriorityBadge } from '@/features/knowledge';
+import { DateProperties, PriorityBadge, StatusBadge } from '@/features/knowledge';
 import { TopicTags } from '@/features/topics';
 import { formatDateTime, formatRelative, plural } from '@/shared/lib/format';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
@@ -18,6 +18,14 @@ export function QuestionProperties({ question }: { question: Question }) {
           ) : (
             <span className="text-fg-faint">Add topics</span>
           )}
+        </ValueButton>
+      </Property>
+      <Property icon={CircleDashed} label="Status">
+        <ValueButton
+          label="Status"
+          onOpen={(anchor) => questionActions.chooseStatus(anchor, ids, question.status)}
+        >
+          <StatusBadge status={question.status} />
         </ValueButton>
       </Property>
       <Property icon={Flag} label="Priority">

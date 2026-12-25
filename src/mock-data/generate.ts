@@ -13,6 +13,7 @@ import {
   type QuestionReview,
   type RichDocument,
   type SavedView,
+  type Status,
   type TableLayout,
 } from '@/domain';
 import { layoutBoard } from './board-layout';
@@ -121,6 +122,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
         daysAgo,
       );
       questionReviews.push(...reviews);
+      const confidence = reviews.at(-1)?.confidence ?? null;
       questions.push({
         id,
         title: plain(source.q),
@@ -130,9 +132,10 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
           : null,
         topicIds: [...new Set([topic, ...(source.topics ?? [])])].map(topicId),
         conceptIds,
+        status: statusFrom(confidence),
         priority: source.priority ?? 'medium',
         difficulty: source.difficulty,
-        confidence: reviews.at(-1)?.confidence ?? null,
+        confidence,
         lastReviewedAt: reviews.at(-1)?.reviewedAt ?? null,
         reviewCount: reviews.length,
         archivedAt: random.chance(0.015) ? dates.updatedAt : null,
@@ -216,6 +219,9 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
     }),
   };
 }
+
+const statusFrom = (confidence: Confidence | null): Status =>
+  confidence === null ? 'new' : confidence < 4 ? 'learning' : 'solid';
 
 /** Recall follows how well the related concepts are known, and improves with repetition. */
 function createReviews(

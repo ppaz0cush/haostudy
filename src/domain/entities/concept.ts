@@ -1,8 +1,4 @@
-import type { Archivable, EditableTimestamps, Id, Priority } from './common';
-
-/** From just noted down, through writing about it and learning it, to known well. */
-export const CONCEPT_STATUSES = ['new', 'editing', 'learning', 'solid'] as const;
-export type ConceptStatus = (typeof CONCEPT_STATUSES)[number];
+import type { Archivable, EditableTimestamps, Id, Priority, Status } from './common';
 
 export interface ExternalReference {
   id: Id;
@@ -19,7 +15,7 @@ export interface Concept extends EditableTimestamps, Archivable {
   title: string;
   description: string;
   topicIds: readonly Id[];
-  status: ConceptStatus;
+  status: Status;
   priority: Priority;
   references: readonly ExternalReference[];
   /** Null until the user first writes something. */

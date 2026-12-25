@@ -75,6 +75,7 @@ describe('filters', () => {
       note: '',
       topicIds: [],
       conceptIds: [],
+      status: 'new',
       priority: 'medium',
       difficulty: 'medium',
       confidence: null,
@@ -95,7 +96,7 @@ describe('filters', () => {
       lastReviewedAt: '2026-11-01T00:00:00Z',
       confidence: 4,
     }),
-    question('partitions', { topicIds: ['kafka'], priority: 'high' }),
+    question('partitions', { topicIds: ['kafka'], priority: 'high', status: 'learning' }),
     question('old one', { topicIds: ['redis'], archivedAt: '2026-01-01T00:00:00Z' }),
   ];
   const match = (patch: object) =>
@@ -106,6 +107,8 @@ describe('filters', () => {
       'persistence aof',
       'partitions',
     ]);
+    expect(match({ statuses: ['learning', 'solid'] })).toEqual(['partitions']);
+    expect(match({ statuses: ['new'], priorities: ['high'] })).toEqual(['persistence aof']);
   });
 
   it('treats unrated and never reviewed questions as needing review', () => {
@@ -220,6 +223,7 @@ describe('practice', () => {
     answerDocumentId: null,
     topicIds: ['redis'],
     conceptIds: [],
+    status: 'new',
     priority: 'medium',
     difficulty: 'medium',
     confidence: null,

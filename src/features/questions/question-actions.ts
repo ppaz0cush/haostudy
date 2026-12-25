@@ -1,6 +1,7 @@
 import {
   Archive,
   ArchiveRestore,
+  CircleDashed,
   Copy,
   ExternalLink,
   Flag,
@@ -25,7 +26,7 @@ import {
   type Question,
   type QuestionPatch,
 } from '@/domain';
-import { openConceptPicker, PRIORITY_CHOICES } from '@/features/knowledge';
+import { openConceptPicker, PRIORITY_CHOICES, STATUS_CHOICES } from '@/features/knowledge';
 import { openTopicPicker } from '@/features/topics';
 import { routes } from '@/navigation';
 import { plural } from '@/shared/lib/format';
@@ -92,6 +93,9 @@ export const questionActions = {
     transact({ label: 'Remove review' }, (tx) => removeReview(tx, reviewId));
   },
 
+  chooseStatus: (anchor: PopupAnchor, ids: readonly Id[], current?: Question['status']): void =>
+    openMenu(anchor, statusEntries(ids, current)),
+
   choosePriority: (anchor: PopupAnchor, ids: readonly Id[], current?: Question['priority']): void =>
     openMenu(anchor, priorityEntries(ids, current)),
 
@@ -155,6 +159,11 @@ const entries = <T>(
     checked: value === current,
     onSelect: () => onSelect(value),
   }));
+
+const statusEntries = (ids: readonly Id[], current?: Question['status']) =>
+  entries(STATUS_CHOICES, current, (status) =>
+    questionActions.update(ids, { status }, 'Set status'),
+  );
 
 const priorityEntries = (ids: readonly Id[], current?: Question['priority']) =>
   entries(PRIORITY_CHOICES, current, (priority) =>
@@ -233,6 +242,12 @@ export function questionMenu(
           { type: 'separator' },
         ] satisfies MenuEntry[])
       : ([{ type: 'label', label: plural(questions.length, 'question') }] satisfies MenuEntry[])),
+    {
+      type: 'submenu',
+      label: 'Status',
+      icon: CircleDashed,
+      items: statusEntries(ids, single ? first.status : undefined),
+    },
     {
       type: 'submenu',
       label: 'Priority',

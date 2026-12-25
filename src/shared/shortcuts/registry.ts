@@ -31,7 +31,7 @@ export const SHORTCUTS = {
   tableOpen: { keys: 'enter', label: 'Open row', group: 'Tables' },
   tableRename: { keys: 'f2', label: 'Edit title', group: 'Tables' },
   tableSelect: { keys: 'x', label: 'Select row', group: 'Tables' },
-  tableStatus: { keys: 's', label: 'Set status (concepts)', group: 'Tables' },
+  tableStatus: { keys: 's', label: 'Set status', group: 'Tables' },
   tablePriority: { keys: 'p', label: 'Set priority', group: 'Tables' },
   tableTopics: { keys: 't', label: 'Set topics', group: 'Tables' },
   tableConfidence: { keys: 'r', label: 'Set confidence (questions)', group: 'Tables' },

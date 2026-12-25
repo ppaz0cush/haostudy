@@ -16,7 +16,7 @@ import { Dot } from '@/shared/ui/Tag';
 import { ConfidenceBar } from './ConfidenceBar';
 import { SessionOptions } from './SessionOptions';
 
-const COLUMNS = 'grid grid-cols-[1.5rem_minmax(8rem,14rem)_minmax(6rem,1fr)_5rem_5rem_6rem_4.5rem]';
+const COLUMNS = 'grid grid-cols-[1.5rem_minmax(8rem,14rem)_minmax(6rem,1fr)_6rem_5rem_6rem_4.5rem]';
 
 /** Shows where recall is weak and starts practice sessions. */
 export function RevisionPage() {
@@ -58,7 +58,7 @@ export function RevisionPage() {
                   <span />
                   <span>Topic</span>
                   <span>Recall</span>
-                  <span className="text-right">Not solid</span>
+                  <span className="text-right">Needs practice</span>
                   <span className="text-right">Questions</span>
                   <span>Reviewed</span>
                   <span />

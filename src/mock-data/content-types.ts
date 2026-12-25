@@ -1,11 +1,4 @@
-import type {
-  ColorName,
-  ConceptStatus,
-  Difficulty,
-  LineStyle,
-  NodeShape,
-  Priority,
-} from '@/domain';
+import type { ColorName, Difficulty, LineStyle, NodeShape, Priority, Status } from '@/domain';
 
 export interface Catalog {
   relationshipTypes: Record<
@@ -20,7 +13,7 @@ export interface Catalog {
 
 export interface ConceptContent {
   description: string;
-  status?: ConceptStatus;
+  status?: Status;
   priority?: Priority;
   links?: { title: string; url: string }[];
   /** Markdown body of the concept's document. */

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { loadDocument, useEntities, useQuestion } from '@/data';
 import { confidenceLabel, type Confidence, type Id, type Question } from '@/domain';
 import { StoredReader } from '@/features/documents';
-import { PriorityBadge } from '@/features/knowledge';
+import { PriorityBadge, StatusBadge } from '@/features/knowledge';
 import {
   AnswerEditor,
   finishQuestion,
@@ -157,6 +157,13 @@ function QuestionFacts({ question }: { question: Question }) {
         <PriorityBadge priority={question.priority} />
       </ValueButton>
       <span className="ml-auto flex items-center gap-2 text-xs text-fg-faint">
+        {/* Away from the topics, which look the same. */}
+        <ValueButton
+          label="Status"
+          onOpen={(anchor) => questionActions.chooseStatus(anchor, [question.id], question.status)}
+        >
+          <StatusBadge status={question.status} />
+        </ValueButton>
         {question.lastReviewedAt ? formatRelative(question.lastReviewedAt) : 'Not reviewed yet'}
         <LevelMeter level={question.confidence} label={confidenceLabel(question.confidence)} />
       </span>

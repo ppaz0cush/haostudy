@@ -129,6 +129,53 @@ test.describe('questions', () => {
     await expect(rows.nth(1)).not.toContainText('low');
   });
 
+  test('the status is set for one question or many, filtered, and changed while practicing', async ({
+    page,
+  }) => {
+    await page.getByLabel('Filter questions').fill('virtual threads');
+    const found = await count(page);
+    expect(found).toBeGreaterThan(2);
+    const status = grid(page).getByRole('row').nth(1).locator('[data-column=status]');
+    await page.getByRole('checkbox', { name: 'Select all' }).click();
+    await page
+      .getByRole('toolbar', { name: 'Actions for the selection' })
+      .getByRole('button', { name: 'Status' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Editing' }).click();
+    await expect(status).toHaveText('Editing');
+    await page.getByRole('button', { name: 'Clear selection' }).click();
+
+    await grid(page).focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('s');
+    await page.getByRole('menuitem', { name: 'Learning' }).click();
+    await expect(status).toHaveText('Learning');
+
+    await page.getByLabel('Filter questions').fill('');
+    await page.getByRole('button', { name: 'Filter by status' }).click();
+    await page.getByRole('checkbox', { name: 'Editing' }).click();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => count(page)).toBe(found - 1);
+
+    // A good recall alone does not make a question solid; the user decides that.
+    await page.getByRole('button', { name: 'Practice these' }).click();
+    const current = page.getByRole('button', { name: 'Status' });
+    await expect(page.getByText(`1 / ${found - 1}`)).toBeVisible();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('5');
+    await expect(page.getByText(`2 / ${found - 1}`)).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+    await expect(current).toHaveText('Editing');
+    await current.click();
+    await page.getByRole('menuitem', { name: 'Solid' }).click();
+    await expect(current).toHaveText('Solid');
+
+    await reload(page);
+    await expect(current).toHaveText('Solid');
+    await page.goto('/questions');
+    await expect.poll(() => count(page)).toBe(found - 2);
+  });
+
   test('the table scrolls sideways only when its columns do not fit', async ({ page }) => {
     const hidden = () => grid(page).evaluate((table) => table.scrollWidth - table.clientWidth);
     expect(await hidden()).toBe(0);

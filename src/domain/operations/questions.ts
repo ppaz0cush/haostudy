@@ -12,6 +12,7 @@ export function createQuestion(tx: Tx, draft: QuestionDraft): Question {
     answerDocumentId: null,
     topicIds: [],
     conceptIds: [],
+    status: 'new',
     priority: 'medium',
     difficulty: 'medium',
     confidence: null,
