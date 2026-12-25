@@ -23,10 +23,11 @@ const isEditable = (target: EventTarget | null): boolean =>
 /**
  * Whoever moves to a control with the keyboard expects these keys to press it or to move on. A link does
  * nothing with Space, so it still reveals the answer after a question was opened through its title.
+ * The edge of the sidebar and messages can have the focus, too, and Tab has to lead out of them.
  */
 const CONTROL_KEYS: Record<string, string> = {
   enter: 'a[href], button, summary',
-  tab: 'a[href], button, summary',
+  tab: 'a[href], button, summary, [role=separator], [role=region], [role=dialog]',
   space: 'button, summary',
 };
 const belongsToControl = (key: string, target: EventTarget | null): boolean => {
@@ -36,6 +37,21 @@ const belongsToControl = (key: string, target: EventTarget | null): boolean => {
 
 const isInside = (selector: string, target: EventTarget | null): boolean =>
   target instanceof Element && target.closest(selector) !== null;
+
+/** Whether the user was in the side panel last, for when the focus is nowhere. */
+let wasInPanel = false;
+
+function rememberPlace({ target }: Event): void {
+  // A menu belongs to the place where it was opened.
+  if (!isInside('[data-overlay]', target)) wasInPanel = isInside('[data-panel]', target);
+}
+
+/** What has the focus can disappear, like the connection that was just deleted in the panel. */
+function isInPanel(target: EventTarget | null): boolean {
+  if (target !== document.body) return isInside('[data-panel]', target);
+  wasInPanel &&= document.querySelector('[data-panel]') !== null;
+  return wasInPanel;
+}
 
 function keyOf(event: KeyboardEvent): string {
   const key = event.key === ' ' ? 'space' : event.key.toLowerCase();
@@ -74,7 +90,7 @@ function onKeyDown(event: KeyboardEvent): void {
   const editing = isEditable(event.target);
   // Menus, pickers and dialogs handle their own keys.
   const inOverlay = isInside('[data-overlay]', event.target);
-  const inPanel = isInside('[data-panel]', event.target);
+  const inPanel = isInPanel(event.target);
   if (belongsToControl(key, event.target)) return;
   for (const candidate of [sequence, key]) {
     if (!candidate) continue;
@@ -98,6 +114,20 @@ function onKeyDown(event: KeyboardEvent): void {
     pendingKey = key;
     pendingSince = event.timeStamp;
   }
+}
+
+function listen(): void {
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('focusin', rememberPlace);
+  // Clicking on something that cannot have the focus takes it away from what had it.
+  window.addEventListener('pointerdown', rememberPlace, { capture: true });
+}
+
+function stopListening(): void {
+  window.removeEventListener('keydown', onKeyDown);
+  window.removeEventListener('focusin', rememberPlace);
+  window.removeEventListener('pointerdown', rememberPlace, { capture: true });
+  wasInPanel = false;
 }
 
 interface ShortcutOptions {
@@ -133,12 +163,12 @@ export function useShortcut(
       inInputs,
       outsidePanel,
     };
-    if (bindings.length === 0) window.addEventListener('keydown', onKeyDown);
+    if (bindings.length === 0) listen();
     if (isFallback) bindings.unshift(binding);
     else bindings.push(binding);
     return () => {
       bindings.splice(bindings.indexOf(binding), 1);
-      if (bindings.length === 0) window.removeEventListener('keydown', onKeyDown);
+      if (bindings.length === 0) stopListening();
     };
   }, [joined, enabled, inInputs, isFallback, outsidePanel]);
 }

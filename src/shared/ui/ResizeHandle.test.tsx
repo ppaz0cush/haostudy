@@ -8,7 +8,7 @@ it('keeps the arrow keys to itself while it has the focus', async () => {
   const onMove = vi.fn();
   const onResize = vi.fn();
   function Page() {
-    useShortcut(['arrowleft', 'arrowright'], onMove);
+    useShortcut(['arrowleft', 'arrowright', 'arrowup', 'arrowdown'], onMove);
     return (
       <ResizeHandle
         label="Resize sidebar"
@@ -24,7 +24,7 @@ it('keeps the arrow keys to itself while it has the focus', async () => {
   const user = userEvent.setup();
   const { getByLabelText } = render(<Page />);
   getByLabelText('Resize sidebar').focus();
-  await user.keyboard('{ArrowRight}');
-  expect(onResize).toHaveBeenCalledWith(216);
+  await user.keyboard('{ArrowRight}{ArrowUp}{ArrowDown}');
+  expect(onResize.mock.calls).toEqual([[216]]);
   expect(onMove).not.toHaveBeenCalled();
 });

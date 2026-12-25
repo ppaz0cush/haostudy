@@ -124,7 +124,7 @@ The app SHALL undo and redo everything done on a board, including renaming and c
 
 ### Requirement: Keys on a board
 
-The app SHALL apply the keys of a board wherever the focus is, except in the side panel, whose content they could be meant for, and where the user is typing or choosing something. Enter, Space and Tab stay with a focused button or link. Undo, redo and finding a concept on the board work from the side panel, too.
+The app SHALL apply the keys of a board wherever the focus is, except in the side panel, whose content they could be meant for, and where the user is typing or choosing something. Enter, Space and Tab stay with a focused button or link, and Tab leads out of the edge of the sidebar and into messages. Undo, redo and finding a concept on the board work from the side panel, too.
 
 #### Scenario: Board opened from the sidebar
 
@@ -134,6 +134,11 @@ The app SHALL apply the keys of a board wherever the focus is, except in the sid
 #### Scenario: Focus in the panel
 
 - **WHEN** a concept is selected on the board and the user presses Delete on a button in the side panel
+- **THEN** the concept stays on the board
+
+#### Scenario: Something deleted in the panel
+
+- **WHEN** a concept is selected on the board, and the user deletes a connection in the side panel and presses Delete once more
 - **THEN** the concept stays on the board
 
 #### Scenario: Escape in the panel

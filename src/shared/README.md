@@ -22,4 +22,4 @@ Building blocks without any knowledge of concepts, questions or boards.
 - View state that should survive a restart uses `createPersistedStore(name)`. Knowledge never does.
 - App-wide shortcuts are fallbacks: a page or panel can use the same key for something more specific.
 - Keys that act on a selection next to the side panel pass `outsidePanel` to `useShortcut`: in the panel (`data-panel`), Delete
-  or Escape mean something else.
+  or Escape mean something else. The user is still in the panel when what had the focus there has disappeared.

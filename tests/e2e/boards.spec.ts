@@ -273,7 +273,7 @@ test.describe('boards', () => {
 
   test('keys in the side panel leave the selected concept alone', async ({ page }) => {
     await openBoard(page, 'redis-overview');
-    const target = node(page, 'valkey');
+    const target = node(page, 'memcached');
     const place = await positionOnBoard(target);
     await target.dblclick();
     const panel = page.getByRole('complementary', { name: 'Concept' });
@@ -285,6 +285,14 @@ test.describe('boards', () => {
     expect(await positionOnBoard(target)).toBe(place);
     await expect(page.getByLabel('Concept name')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Back to board' })).toHaveCount(0);
+
+    // What had the focus is gone then, but the next key is still not meant for the board.
+    await panel.getByRole('button', { name: 'Edit connection' }).first().click();
+    await page.getByRole('menuitem', { name: 'Delete connection' }).click();
+    await expect(page.getByText('Connection deleted')).toBeVisible();
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await page.keyboard.press('Delete');
+    await expect(target).toBeVisible();
 
     // A click on the concept is enough to go on with the board.
     await target.click();
@@ -303,6 +311,22 @@ test.describe('boards', () => {
     await expect(page.locator('.react-flow__node:not(.selected)')).toHaveCount(0);
     await page.keyboard.press('n');
     await expect(page.getByPlaceholder('Concept name')).toBeFocused();
+  });
+
+  test('Tab leads out of the edge of the sidebar and into messages', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    await node(page, 'valkey').click();
+    await page.keyboard.press('Delete');
+    await node(page, 'redis').click();
+    await page.getByRole('separator', { name: 'Resize sidebar' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByPlaceholder('Concept name')).toHaveCount(0);
+    await page.keyboard.press('F6');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Undo', exact: true }).last()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(node(page, 'valkey')).toBeVisible();
   });
 
   test('Escape closes the side panel first when the focus is there', async ({ page }) => {

@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useShortcut } from './use-shortcut';
 
@@ -82,6 +83,21 @@ describe('useShortcut', () => {
     expect(calls).toEqual(['open', 'reveal', 'add']);
   });
 
+  it.each(['separator', 'region', 'dialog'])('lets Tab move on from a %s', async (role) => {
+    const user = userEvent.setup();
+    const { getByRole } = render(
+      <>
+        <div role={role} tabIndex={0} />
+        <button type="button">Next</button>
+        <Binding keys="tab" name="add" />
+      </>,
+    );
+    getByRole(role).focus();
+    await user.keyboard('{Tab}');
+    expect(document.activeElement).toBe(getByRole('button'));
+    expect(calls).toEqual([]);
+  });
+
   it('can be left to the side panel while the focus is there', async () => {
     const user = userEvent.setup();
     const { getByText } = render(
@@ -103,5 +119,45 @@ describe('useShortcut', () => {
     getByText('In the sidebar').blur();
     await user.keyboard('{Delete}{Escape}');
     expect(calls).toEqual(['remove', 'remove', 'clear selection']);
+  });
+
+  it('stays in the side panel when what had the focus there disappears', async () => {
+    const user = userEvent.setup();
+    const page = (panel: ReactNode) => (
+      <>
+        <p>On the page</p>
+        {panel}
+        <Binding keys="escape" name="close panel" />
+        <Binding keys="delete" name="remove" outsidePanel />
+      </>
+    );
+    const { getByText, rerender } = render(
+      page(
+        <aside data-panel>
+          Text
+          <button type="button">Gone soon</button>
+        </aside>,
+      ),
+    );
+    getByText('Gone soon').focus();
+    rerender(page(<aside data-panel>Text</aside>));
+    expect(document.activeElement).toBe(document.body);
+    await user.keyboard('{Delete}');
+    expect(calls).toEqual([]);
+
+    await user.click(getByText('On the page'));
+    await user.keyboard('{Delete}');
+    expect(calls.splice(0)).toEqual(['remove']);
+
+    await user.click(getByText('Text'));
+    await user.keyboard('{Delete}');
+    expect(calls).toEqual([]);
+    rerender(page(null));
+    await user.keyboard('{Delete}');
+    expect(calls.splice(0)).toEqual(['remove']);
+    // Opened with a key, so the user has not been in this one yet.
+    rerender(page(<aside data-panel>Another</aside>));
+    await user.keyboard('{Delete}');
+    expect(calls).toEqual(['remove']);
   });
 });
