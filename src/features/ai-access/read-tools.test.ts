@@ -119,10 +119,12 @@ describe('what the server is asked for', () => {
 
   it('says when something is missing because it could not be saved', async () => {
     vi.spyOn(persistence, 'flush').mockResolvedValue(false);
-    const get = vi.spyOn(connection, 'get').mockResolvedValue({ title: 'Redis', topicIds: [] });
-    const { title, note } = await read(getRecord({ id: redis.id }));
-    expect(title).toBe('Redis');
-    expect(note).toContain('could not be saved');
+    const get = vi
+      .spyOn(connection, 'get')
+      .mockResolvedValue({ note: 'Of the user', topicIds: [] });
+    const { note, notSaved } = await read(getRecord({ id: redis.id }));
+    expect(note).toBe('Of the user');
+    expect(notSaved).toContain('could not be saved');
     get.mockRejectedValue(new Error('There is no concept with this id'));
     await expect(getRecord({ id: redis.id })).rejects.toThrow('get_record with raw');
   });

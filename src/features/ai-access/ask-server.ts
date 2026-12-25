@@ -16,7 +16,7 @@ export async function askServer<T extends object>(
   const isSaved = await persistence.flush();
   try {
     const answer = await connection.get<T>(`${path}?${search.toString()}`);
-    return isSaved ? answer : { ...answer, note: NOT_SAVED };
+    return isSaved ? answer : { ...answer, notSaved: NOT_SAVED };
   } catch (error) {
     if (isSaved || !(error instanceof Error)) throw error;
     throw new Error(`${error.message}. ${NOT_SAVED}`, { cause: error });
