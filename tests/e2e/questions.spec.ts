@@ -220,6 +220,32 @@ test.describe('questions', () => {
     await expect.poll(() => count(page)).toBe(found - 2);
   });
 
+  test('a filtered table is worked through with the keyboard, although every edit removes a row', async ({
+    page,
+  }) => {
+    await page.getByRole('button', { name: 'Filter by status' }).click();
+    await page.getByRole('checkbox', { name: 'New' }).click();
+    await page.keyboard.press('Escape');
+    const links = grid(page).getByRole('row').getByRole('link');
+    const titles = (await links.allTextContents()).slice(0, 5);
+    const active = () =>
+      grid(page).evaluate((table) => {
+        const id = table.getAttribute('aria-activedescendant');
+        return id && document.getElementById(id)?.querySelector('a')?.textContent;
+      });
+    await grid(page).focus();
+    for (let presses = 0; presses < 3; presses++) await page.keyboard.press('ArrowDown');
+    await expect.poll(active).toBe(titles[2]);
+    for (const next of titles.slice(3)) {
+      const all = await count(page);
+      await page.keyboard.press('s');
+      await page.getByRole('menuitem', { name: 'Learning' }).click();
+      await expect.poll(() => count(page)).toBe(all - 1);
+      await page.keyboard.press('ArrowDown');
+      await expect.poll(active).toBe(next);
+    }
+  });
+
   test('keys that lead to another page win over those of the active row', async ({ page }) => {
     for (const [key, path] of [
       ['s', /settings/],

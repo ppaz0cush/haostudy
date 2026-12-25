@@ -272,4 +272,53 @@ test.describe('knowledge', () => {
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(grid(page).getByRole('row', { name: /HATEOAS/ })).toBeVisible();
   });
+
+  test.describe('grouped by topic, where a concept can be listed more than once', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.getByLabel('Filter concepts').fill('Rate Limiting with Redis');
+      await page.getByRole('button', { name: 'View', exact: true }).click();
+      await page.getByLabel('Group by').selectOption('topic');
+      await page.keyboard.press('Escape');
+      await expect(grid(page).getByRole('link', { name: 'Rate Limiting with Redis' })).toHaveCount(
+        3,
+      );
+    });
+
+    test('it is renamed at the place that was chosen', async ({ page }) => {
+      const title = page.getByRole('textbox', { name: 'Title' });
+      await grid(page)
+        .getByRole('link', { name: 'Rate Limiting with Redis' })
+        .last()
+        .click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Rename' }).click();
+      await expect(title).toBeFocused();
+      await title.fill('Rate Limiting with Lua');
+      await title.press('Enter');
+      await expect(grid(page).getByRole('link', { name: 'Rate Limiting with Lua' })).toHaveCount(3);
+
+      await page.keyboard.press('F2');
+      await expect(title).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(title).toHaveCount(0);
+    });
+
+    test('the menu acts on what the bar for the selection says', async ({ page }) => {
+      await page.getByLabel('Filter concepts').fill('Rate Limiting');
+      await page.getByRole('checkbox', { name: 'Select all' }).click();
+      const bar = page.getByRole('toolbar', { name: 'Actions for the selection' });
+      await expect(bar).toContainText(/\d+ concepts/);
+      const selected = /\d+ concepts/.exec((await bar.textContent())!)![0];
+      const menu = page.getByRole('menu');
+      const listed = grid(page).getByRole('link', { name: 'Rate Limiting with Redis' });
+      await listed.first().click({ button: 'right' });
+      await expect(menu).toContainText(selected);
+      await page.keyboard.press('Escape');
+      await grid(page)
+        .getByRole('button', { name: /^Redis/ })
+        .click();
+      await expect(listed).toHaveCount(2);
+      await listed.first().click({ button: 'right' });
+      await expect(menu).toContainText(selected);
+    });
+  });
 });

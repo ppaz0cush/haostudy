@@ -50,9 +50,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **Tables and practice**
 
-- When an edit moves a row out of the filter, the next arrow key jumps to the first row (`DataTable.tsx`).
-- Renaming closes at once in tables that are grouped by topic (`concept-table.tsx`).
-- The context menu can act on other rows than the selection bar shows (`DataTable.tsx`).
 - A practice session in two tabs loses progress, and undoing a rating leaves its summary wrong (`practice-session.ts`).
 - After two tabs rated the same question at about the same time, the number of reviews can be one too low until the next one
   (`merge.ts`), and undoing a correction can leave a confidence that is not the one of the last review (`domain/operations/questions.ts`).

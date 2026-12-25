@@ -88,6 +88,22 @@ The app SHALL let the user edit the title and the description where they are sho
 - **WHEN** the user selects rows and sets a property
 - **THEN** all of them change in one step that can be undone as one
 
+#### Scenario: Menu of a selected row
+
+- **WHEN** the user opens the menu of a row that belongs to the selection
+- **THEN** the menu acts on all selected rows, as the bar for the selection does, including those in collapsed groups
+
+#### Scenario: An edit that moves a row out of the filter
+
+- **WHEN** a row disappears because it no longer matches the filter, and the user presses an arrow key
+- **THEN** the table goes on at the place where the row was, and until then no other row is active
+
+#### Scenario: Rename a row that is listed more than once
+
+- **WHEN** the table is grouped by topic and the user renames a concept with the menu or F2
+- **THEN** the field opens at the place that was chosen, and the new name appears at all of them
+- **AND** after Enter the keys of the table go on working for that row
+
 ### Requirement: Topics
 
 The app SHALL let the user create a topic by typing its name wherever topics are chosen for an item, and rename, recolor and delete topics wherever they are listed: in that list, in the filter, in the sidebar, on the topic's page and in the settings.

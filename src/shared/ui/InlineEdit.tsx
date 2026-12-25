@@ -34,11 +34,17 @@ export function InlineEdit({
   const field = useRef<HTMLTextAreaElement>(null);
   /** What is typed, but not committed yet. Enter ends the field twice: it loses the focus and disappears. */
   const uncommitted = useRef<string | null>(null);
+  /** What had the focus before the field opened. The keys go on there, for example in a table. */
+  const cameFrom = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!autoFocus) return;
-    field.current?.focus();
-    field.current?.select();
+    // Later than a menu that has opened the field: it gives the focus back first, which would end the editing.
+    queueMicrotask(() => {
+      cameFrom.current = document.activeElement as HTMLElement | null;
+      field.current?.focus();
+      field.current?.select();
+    });
   }, [autoFocus]);
 
   const commit = () => {
@@ -48,16 +54,21 @@ export function InlineEdit({
   };
   useWhenLeaving(commit);
 
+  const leave = () => {
+    field.current?.blur();
+    cameFrom.current?.focus();
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'Enter' && !(multiline && event.shiftKey)) {
       event.preventDefault();
-      event.currentTarget.blur();
+      leave();
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
       uncommitted.current = null;
-      event.currentTarget.blur();
+      leave();
     }
   };
 

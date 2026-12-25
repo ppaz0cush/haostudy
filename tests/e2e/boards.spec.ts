@@ -650,6 +650,18 @@ test.describe('boards', () => {
     await expect.poll(async () => (await centerOf(node(page, 'redis'))).x).toBeCloseTo(before.x, 0);
   });
 
+  test('the menu in the list belongs to the board that was clicked, also with others selected', async ({
+    page,
+  }) => {
+    await page.goto('/boards');
+    const rows = page.getByRole('grid', { name: 'Boards' }).getByRole('row');
+    await page.getByRole('checkbox', { name: 'Select all' }).click();
+    const name = await rows.nth(3).getByRole('link').first().innerText();
+    await rows.nth(3).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    await expect(page.getByRole('textbox', { name: 'Board name' })).toHaveValue(name);
+  });
+
   test('deleting a board keeps its concepts and can be undone', async ({ page }) => {
     await openBoard(page, 'java-core');
     await page.getByRole('button', { name: 'Board actions' }).click();

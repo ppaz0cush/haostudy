@@ -1,11 +1,5 @@
 import { useEntities } from '@/data';
-import {
-  confidenceLabel,
-  EMPTY_QUESTION_FILTER,
-  type Id,
-  type Question,
-  type QuestionView,
-} from '@/domain';
+import { confidenceLabel, EMPTY_QUESTION_FILTER, type Question, type QuestionView } from '@/domain';
 import {
   choiceOf,
   choiceRank,
@@ -58,12 +52,13 @@ const date = (iso: string | null) =>
   );
 
 interface ColumnOptions {
-  renamingId: Id | null;
+  /** One place in the table, because the same row can be in several groups. */
+  renamingKey: string | null;
   onRenamed: () => void;
 }
 
 export function useQuestionColumns({
-  renamingId,
+  renamingKey,
   onRenamed,
 }: ColumnOptions): DataTableColumn<Question>[] {
   const topics = useEntities((state) => state.topics);
@@ -82,8 +77,8 @@ export function useQuestionColumns({
       grow: true,
       hideable: false,
       compare: (a, b) => a.title.localeCompare(b.title),
-      render: (question) =>
-        question.id === renamingId ? (
+      render: (question, key) =>
+        key === renamingKey ? (
           <InlineEdit
             label="Question"
             value={question.title}
