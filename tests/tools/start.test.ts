@@ -3,6 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { readDatabase, requireAllData } from '../../tools/data/check.ts';
+import { copyDatabase } from '../../tools/data/copies.ts';
 import { databaseIn } from '../../tools/data/folder.ts';
 import { takeLock, whileStopped } from '../../tools/data/lock.ts';
 import { updateDatabase } from '../../tools/data/update.ts';
@@ -135,7 +136,7 @@ describe('updating the database', () => {
     );
   });
 
-  it('says where the copy is when it fails, and leaves the data as it was', async () => {
+  it('says why it fails and where the copy is, and leaves the data as it was', async () => {
     const folder = temporaryFolder();
     const file = databaseIn(folder.state);
     const db = createOlderDatabase(file);
@@ -144,6 +145,7 @@ describe('updating the database', () => {
     const { message } = (await updateDatabase(folder).catch((error: unknown) => error)) as Error;
     const [copy, ...others] = readdirSync(folder.copies);
     expect(others).toEqual([]);
+    expect(message).toContain('table questions already exists');
     expect(message).toContain(`restore ${join(folder.copies, copy!)}`);
     expect(countIn(file, 'notes')).toBe(1);
     expect(() => countIn(file, 'workspaces')).toThrow('no such table');
@@ -175,6 +177,18 @@ describe('updating the database', () => {
     const updated = readdirSync(folder.copies).toSorted();
     expect(updated).toHaveLength(6);
     expect(updated).toEqual(expect.arrayContaining(['my-own.sqlite', ...earlier.slice(2)]));
+  });
+});
+
+describe('a copy of the database', () => {
+  it('leaves nothing behind when it fails, because the disk may be full', async () => {
+    const folder = await temporaryData();
+    await addWorkspace(folder);
+    // Something in the way of the last step.
+    const target = join(folder.path, 'target');
+    mkdirSync(join(target, 'folder'), { recursive: true });
+    await expect(copyDatabase(databaseIn(folder.state), target)).rejects.toThrow();
+    expect(readdirSync(folder.path).toSorted()).toEqual(['state', 'target']);
   });
 });
 

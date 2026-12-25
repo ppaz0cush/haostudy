@@ -13,17 +13,19 @@ const ALL_PAGES = 1_000_000;
  */
 export async function copyDatabase(file: string, target: string): Promise<void> {
   mkdirSync(dirname(target), { recursive: true });
+  // Under its final name, there is never half a copy.
+  const unfinished = `${target}.part`;
   const db = new DatabaseSync(file, { readOnly: true });
   try {
-    // Under its final name, there is never half a copy.
-    await backup(db, `${target}.part`, { rate: ALL_PAGES });
-    const copy = new DatabaseSync(`${target}.part`);
+    await backup(db, unfinished, { rate: ALL_PAGES });
+    const copy = new DatabaseSync(unfinished);
     // One file that needs no others next to it, and can be read where nothing can be written.
     copy.exec('PRAGMA journal_mode = DELETE');
     copy.close();
-    renameSync(`${target}.part`, target);
+    renameSync(unfinished, target);
   } finally {
     db.close();
+    for (const end of ['', '-journal']) rmSync(`${unfinished}${end}`, { force: true });
   }
 }
 

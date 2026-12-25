@@ -33,7 +33,7 @@ async function applyWaiting(folder: DataFolder, file: string): Promise<void> {
   } catch (error) {
     if (!copy) throw error;
     throw new Error(
-      `The database could not be updated. This brings back the copy from before:\n  npm run tool -- restore ${copy}`,
+      `The database could not be updated. Nothing in it is lost, because each migration is applied completely or not at all, and the next start goes on where this one has stopped. Only the version from before may need its copy again:\n  npm run tool -- restore ${copy}\n\n${(error as Error).message}`,
       { cause: error },
     );
   }
