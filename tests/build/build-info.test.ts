@@ -1,18 +1,14 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BUILD } from '../../src/shared/config/build-info.ts';
 import { readBuild } from '../../vite.config.ts';
+import * as repository from './temporary-repository.ts';
 
 let folder: string;
 
-const git = (...args: string[]) =>
-  execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@localhost', ...args], {
-    cwd: folder,
-    encoding: 'utf8',
-  }).trim();
+const git = (...args: string[]) => repository.git(folder, ...args).stdout.trim();
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'haostudy-build-'));

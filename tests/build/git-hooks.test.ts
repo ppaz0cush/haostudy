@@ -1,16 +1,14 @@
-import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import * as repository from './temporary-repository.ts';
 
 const ROOT = join(import.meta.dirname, '../..');
 let folder: string;
 
-const run = (command: string, ...args: string[]) =>
-  spawnSync(command, args, { cwd: folder, encoding: 'utf8' });
-const git = (...args: string[]) =>
-  run('git', '-c', 'user.name=Test', '-c', 'user.email=test@localhost', ...args);
+const run = (command: string, ...args: string[]) => repository.run(folder, command, ...args);
+const git = (...args: string[]) => repository.git(folder, ...args);
 function commit(name: string) {
   writeFileSync(join(folder, name), '');
   git('add', '--all');
@@ -64,11 +62,11 @@ describe('the check before every commit', () => {
   });
 
   it('leaves the repository alone that a copy without Git happens to be in', () => {
-    const repository = folder;
-    folder = join(repository, 'copy');
+    const outer = folder;
+    folder = join(outer, 'copy');
     mkdirSync(folder);
     installWithCheck('exit 1');
-    folder = repository;
+    folder = outer;
     expect(git('config', 'core.hooksPath').stdout).toBe('');
   });
 });

@@ -9,7 +9,8 @@
 | `npx vitest run <path>` | unit tests of one module                                            | 1 s   |
 
 `check` runs by itself before every commit and merge, and refuses it when something fails (`.githooks`, switched on by
-`npm install`). It looks at the files as they are, not only at what is part of the commit. Run `test:e2e` when behavior
+`npm install`). It looks at the files as they are, not only at what is part of the commit. Git does not ask it for commits that
+`rebase`, `cherry-pick` and `revert` make, so run it yourself after those. Run `test:e2e` when behavior
 changed, and `test:perf` after changes to tables, boards, the editor or the data layer.
 
 ## What is tested where

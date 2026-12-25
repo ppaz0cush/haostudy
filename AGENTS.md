@@ -45,7 +45,7 @@ Skills for recurring tasks are in `.agents/skills`: `verify-app`, `add-feature`,
 
 ```bash
 npm run dev                         # http://localhost:5181 (PORT=5191 in a second worktree)
-npm run check                       # runs by itself before every commit
+npm run check                       # runs by itself before every commit and merge, but not in a rebase or cherry-pick
 npx vitest run src/domain           # unit tests of one module
 E2E_PORT=5191 npx playwright test --project=e2e boards.spec   # scenarios against a running dev server
 npm run test:e2e                    # all scenarios on a production build

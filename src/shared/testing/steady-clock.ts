@@ -6,8 +6,8 @@
 const start = Date.now() - performance.now();
 const now = () => Math.floor(start + performance.now());
 
+Date.now = now;
 globalThis.Date = new Proxy(Date, {
   construct: (target, values, newTarget) =>
-    Reflect.construct(target, values.length > 0 ? values : [now()], newTarget) as Date,
-  get: (target, key) => (key === 'now' ? now : (Reflect.get(target, key) as unknown)),
+    Reflect.construct(target, values.length > 0 ? values : [target.now()], newTarget) as Date,
 });
