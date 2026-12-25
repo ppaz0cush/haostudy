@@ -34,6 +34,12 @@ The app SHALL keep everything that is written into a document that is open in mo
 - **WHEN** the user opens the side panel as a page right after typing in it
 - **THEN** the page shows the last words, too
 
+#### Scenario: The first words
+
+- **WHEN** the cursor is in an empty document and its first words are written elsewhere
+- **THEN** they appear, and typing goes on in the document without another click
+- **AND** when they cannot be loaded, the app says so, and what is typed is stored together with them
+
 #### Scenario: The same block
 
 - **WHEN** a block was changed in two places before either knew of the other
@@ -41,8 +47,14 @@ The app SHALL keep everything that is written into a document that is open in mo
 
 #### Scenario: Undo
 
-- **WHEN** the user undoes changes after something was written into the document elsewhere
-- **THEN** only what was written here is taken back, and the cursor stays where it is when text arrives
+- **WHEN** the user undoes or redoes changes after something was written into the document elsewhere
+- **THEN** only what was written here is taken back or repeated
+- **AND** what was written elsewhere stays, even in a block that was moved, indented or added here
+
+#### Scenario: Go on typing
+
+- **WHEN** something is written elsewhere while the cursor is in a paragraph, a nested list or a cell of a table
+- **THEN** the cursor stays between the same words, and typing goes on there
 
 ### Requirement: Images
 
@@ -118,7 +130,7 @@ The app SHALL show a document that contains something this version does not know
 
 #### Scenario: Unknown content
 
-- **WHEN** a document contains a kind of block, of content within text, or of formatting that this version does not know
+- **WHEN** a document contains a kind of block, of content within text, or of formatting that this version does not know, or code that also has other formatting or a link
 - **THEN** it is shown for reading, with a notice that names what is unknown
 - **AND** the stored document stays exactly as it is
 

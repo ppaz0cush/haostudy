@@ -3,7 +3,9 @@
 Rich text for concepts and answers. This is the only folder that knows BlockNote and Shiki.
 
 - `EditableDocument` is what other features use for editing. It creates the document with the first edit,
-  shows load errors, and loads the editor's code (900 KB) on demand. Give it a `key` with the owner's id.
+  shows load errors, and loads the editor's code (900 KB) on demand. Give it a `key` with the owner's id. An editor that
+  started empty is never unmounted when the document appears: the user may be typing, and without the editor the letters
+  would be shortcuts.
 - `StoredReader` and `DocumentReader` show a document without the editor. Many of them fit on one page.
 - `SafeEditor` starts the editor, or shows the document with the reader and a notice if it contains something that the editor
   does not know (`unknown-content.ts`). BlockNote fails with such content, and saving would lose it.
@@ -14,8 +16,12 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   it last had in common with the store. Whatever else is stored gets shown, merged with what was typed since
   (`mergeBlocks` in the domain), and every save says what it is based on, so that `saveDocument` can merge as well. Editors
   complete blocks with default properties; `isSameContent` ignores those.
-- `outside-changes.ts` puts what was written elsewhere into the editor. It replaces only what differs and leaves the undo
-  history alone. Do not use `editor.replaceBlocks` for that: Ctrl+Z would then remove the text of the other tab.
+- `outside-changes.ts` puts what was written elsewhere into the editor and leaves the undo history alone. Do not use
+  `editor.replaceBlocks` for that: Ctrl+Z would then remove the text of the other tab. `replace-difference.ts` replaces only
+  what differs, down to the letters of one cell, because the cursor and the undo steps are lost with the text around them.
+- `outside-text.ts` remembers what was written elsewhere, because undo and redo can remove it: they bring back a moved block as
+  it was before the move. It then puts the text back (`put-back.ts`), and the opposite of a corrected undo leads to the document
+  from before. A block in which something was written elsewhere stays when the user undoes adding it.
 - `editor-schema.ts` lists the kinds of blocks. The reader must show all of them: a new kind needs a case in `DocumentReader`,
   otherwise `DocumentReader.test.tsx` fails. `TableView`, `FileView`, `CodeView` and `InlineContent` are its parts.
 - `DrawingBlock.tsx`, `BlockMenu.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, its

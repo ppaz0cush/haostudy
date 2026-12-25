@@ -29,6 +29,7 @@ const LIBRARY_OWNERS = {
   '@base-ui/react': '^src/shared/ui/',
   '@tanstack/react-virtual': '^src/shared/ui/',
   '@blocknote/': '^src/features/documents/',
+  '@tiptap/': '^src/features/documents/',
   '@shikijs/': '^src/features/documents/',
   '@xyflow/react': '^src/features/(graph-canvas|boards|exploration)/',
   '@excalidraw/': '^src/features/drawings/excalidraw/',

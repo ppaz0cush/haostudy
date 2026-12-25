@@ -24,88 +24,56 @@ interface EditableDocumentProps {
 }
 
 /** Give it a `key` with the owner's id, because the editor keeps its own state. */
-export function EditableDocument({ documentId, ...props }: EditableDocumentProps) {
-  // The editor must stay mounted when its own first edit turns "no document" into a document. A
-  // document that was created elsewhere is loaded like any other.
-  const [ownId, setOwnId] = useState<Id | null>(null);
+export function EditableDocument(props: EditableDocumentProps) {
+  // After the data was replaced, e.g. by a backup, nothing of the old editor may be left.
   const epoch = useHistoryEpoch((state) => state.epoch);
-  return documentId && documentId !== ownId ? (
-    <StoredDocument key={epoch} id={documentId} {...props} />
-  ) : (
-    <NewDocument key={epoch} id={ownId} onIdChange={setOwnId} {...props} />
-  );
+  return <OpenDocument key={epoch} {...props} />;
 }
 
-type EditorProps = Omit<EditableDocumentProps, 'documentId'>;
-
-const DEFAULT_PLACEHOLDER = 'Write something, or press “/” for blocks';
-
-function StoredDocument({
-  id,
-  onEdited,
-  placeholder = DEFAULT_PLACEHOLDER,
-  autoFocus,
-}: EditorProps & { id: Id }) {
-  const entry = useDocument(id);
-  if (entry.status === 'loading') return <Loading label="Loading document…" />;
-  if (entry.status === 'error') {
-    return (
-      <EmptyState
-        title="The document could not be loaded"
-        description={entry.message}
-        action={<Button onClick={() => retryDocument(id)}>Try again</Button>}
-      />
-    );
-  }
-  const stored = entry.status === 'ready' ? entry.value.blocks : null;
-  return (
-    <Suspense fallback={<DocumentReader blocks={stored ?? []} className="doc-pending" />}>
-      <SafeEditor
-        stored={stored}
-        placeholder={placeholder}
-        autoFocus={autoFocus}
-        onChange={(blocks, basedOn) => {
-          saveDocument(id, blocks, basedOn);
-          onEdited?.();
-        }}
-      />
-    </Suspense>
-  );
-}
-
-interface NewDocumentProps extends EditorProps {
-  /** Set as soon as the first edit has created the document. */
-  id: Id | null;
-  onIdChange: (id: Id) => void;
-}
-
-function NewDocument({
-  id,
-  onIdChange,
+function OpenDocument({
   ownerId,
+  documentId,
   onCreate,
   onEdited,
-  placeholder = DEFAULT_PLACEHOLDER,
+  placeholder = 'Write something, or press “/” for blocks',
   autoFocus,
-}: NewDocumentProps) {
-  const entry = useDocument(id);
+}: EditableDocumentProps) {
+  const entry = useDocument(documentId);
+  // Then the user may be writing already when the document appears, because its first words were
+  // written elsewhere. The editor stays whatever happens, and shows the document once it is there.
+  const [startedEmpty] = useState(documentId === null);
+
+  if (entry.status === 'loading' && !startedEmpty) return <Loading label="Loading document…" />;
+  const failure = documentId && entry.status === 'error' && (
+    <EmptyState
+      title="The document could not be loaded"
+      description={entry.message}
+      action={<Button onClick={() => retryDocument(documentId)}>Try again</Button>}
+    />
+  );
+  if (failure && !startedEmpty) return failure;
+
+  const stored = entry.status === 'ready' ? entry.value.blocks : null;
   return (
-    <Suspense fallback={<Loading />}>
-      <SafeEditor
-        stored={entry.status === 'ready' ? entry.value.blocks : null}
-        placeholder={placeholder}
-        autoFocus={autoFocus}
-        onChange={(blocks, basedOn) => {
-          if (id) {
-            saveDocument(id, blocks, basedOn);
-            onEdited?.();
-          } else if (!isEmptyDocument(blocks)) {
-            const newId = createDocument(ownerId, blocks, basedOn);
-            onIdChange(newId);
-            onCreate(newId);
-          }
-        }}
-      />
-    </Suspense>
+    <>
+      {failure}
+      <Suspense
+        fallback={stored ? <DocumentReader blocks={stored} className="doc-pending" /> : <Loading />}
+      >
+        <SafeEditor
+          stored={stored}
+          placeholder={placeholder}
+          autoFocus={autoFocus}
+          onChange={(blocks, basedOn) => {
+            if (documentId) {
+              saveDocument(documentId, blocks, basedOn);
+              onEdited?.();
+            } else if (!isEmptyDocument(blocks)) {
+              onCreate(createDocument(ownerId, blocks, basedOn));
+            }
+          }}
+        />
+      </Suspense>
+    </>
   );
 }

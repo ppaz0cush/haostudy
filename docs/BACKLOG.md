@@ -20,7 +20,8 @@ _Empty until the user has given feedback._
 - **Interview simulation.** Timed sessions with follow-up questions, based on the practice session.
 - **AI assistance.** Suggest connections, missing concepts and questions. The user reviews every suggestion.
 - **Mentions.** Link to a concept while typing in a document, with backlinks.
-- **Import** from Markdown files or Notion. `domain/document` can parse Markdown already.
+- **Import** from Markdown files or Notion. `domain/document` can parse Markdown already. It also returns code that is bold or
+  a link, which the editor cannot open (`features/documents/unknown-content.ts`).
 - **Whole graph.** All concepts at once. A nice picture, but less useful than exploring from one concept.
 
 ## Small findings
@@ -36,6 +37,9 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
   Content-Security-Policy would prevent it.
 - Properties of a block that the editor does not know are lost with the first edit ([decision](decisions/0003-rich-text.md)).
 - An image that is pasted, undone before its download has finished, and redone stays a link without a message.
+- When the first words of a document arrive from another tab while the cursor waits in the empty editor, typing continues that
+  paragraph (`features/documents/outside-changes.ts`).
+- Undoing a new block keeps it, with the user's own words, when another tab has written into it (`features/documents/put-back.ts`).
 
 **Boards and exploration**
 

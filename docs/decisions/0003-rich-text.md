@@ -12,6 +12,10 @@ own. Highlight code with Shiki, shared by both. Import and export Markdown in th
 - _Tiptap or Lexical:_ more control, but block handles, menus and tables would be ours to build and maintain.
 - _Markdown as the storage format:_ portable, but loses column widths, colors and nesting, and every edit is a conversion.
 
+BlockNote is built on Tiptap and ProseMirror. We use them directly, through `@tiptap/pm`, only for what BlockNote does not
+offer: showing what was written elsewhere without moving the cursor or touching the undo history. Keep it at the version that
+BlockNote uses, because a second copy would not know the documents of the first.
+
 **Consequences.** Replacing the editor means one adapter and one stylesheet. The typography exists twice, for editor and
 reader; the colors of text exist once. The editor is 900 KB and therefore loaded on demand and ahead of time.
 

@@ -1,0 +1,184 @@
+import type { BrowserContext, Locator, Page } from '@playwright/test';
+import { addParagraph, pageEditor, panelEditor } from './editors';
+import { expect, reload, test } from './fixtures';
+
+/** Opens the document about rate limiting in a second tab, too. */
+async function openTwice(page: Page, context: BrowserContext): Promise<Page> {
+  const other = await context.newPage();
+  for (const tab of [page, other]) {
+    await tab.goto('/concepts/cpt_rate-limiting');
+    await expect(pageEditor(tab)).toContainText('A limit is a policy');
+  }
+  await page.bringToFront();
+  return other;
+}
+
+test.describe('a document that is open in several places', () => {
+  test('the page and the side panel keep what is written in both', async ({ page }) => {
+    await page.goto('/concepts/cpt_rate-limiting?peek=concept:cpt_rate-limiting');
+    await addParagraph(page, pageEditor(page), 'Written on the page.');
+    await expect(panelEditor(page)).toContainText('Written on the page.');
+    await addParagraph(page, panelEditor(page), 'Written in the panel.');
+    // Going on at once in the other one, without a pause.
+    await addParagraph(page, pageEditor(page), 'And on the page again.');
+    for (const editor of [pageEditor(page), panelEditor(page)]) {
+      await expect(editor).toContainText('Written on the page.');
+      await expect(editor).toContainText('Written in the panel.');
+      await expect(editor).toContainText('And on the page again.');
+    }
+    await reload(page);
+    await expect(pageEditor(page)).toContainText('Written on the page.');
+    await expect(pageEditor(page)).toContainText('Written in the panel.');
+    await expect(pageEditor(page)).toContainText('And on the page again.');
+  });
+
+  test('the last words before opening the panel as a page are shown there and stay', async ({
+    page,
+  }) => {
+    // From one concept to another, so that the page is there before the panel has saved.
+    await page.goto('/concepts/cpt_redis-functions?peek=concept:cpt_rate-limiting');
+    await addParagraph(page, panelEditor(page), 'The last words.');
+    await page.keyboard.press('Control+Shift+E');
+    await expect(pageEditor(page)).toContainText('The last words.');
+    await addParagraph(page, pageEditor(page), 'More on the page.');
+    await reload(page);
+    await expect(pageEditor(page)).toContainText('The last words.');
+    await expect(pageEditor(page)).toContainText('More on the page.');
+  });
+
+  test('undo takes back what was written here, not what another tab wrote', async ({
+    page,
+    context,
+  }) => {
+    const other = await openTwice(page, context);
+    await addParagraph(page, pageEditor(page), 'From this tab.');
+    await expect(pageEditor(other)).toContainText('From this tab.');
+    await addParagraph(other, pageEditor(other), 'From the other tab.');
+    await expect(pageEditor(page)).toContainText('From the other tab.');
+
+    await page.bringToFront();
+    // The cursor is still where it was.
+    await page.keyboard.type(' Typed later.');
+    await expect(pageEditor(page).getByText('From this tab.')).toHaveText(
+      'From this tab. Typed later.',
+    );
+    for (let count = 0; count < 5; count++) await page.keyboard.press('Control+z');
+    await expect(pageEditor(page)).not.toContainText('From this tab.');
+    await expect(pageEditor(page)).toContainText('From the other tab.');
+    await expect(pageEditor(page)).toContainText('A limit is a policy');
+    await reload(page);
+    await expect(pageEditor(page)).toContainText('From the other tab.');
+    await expect(pageEditor(page)).not.toContainText('From this tab.');
+  });
+
+  test('undoing a move leaves what was written elsewhere in the moved block', async ({ page }) => {
+    await page.goto('/concepts/cpt_rate-limiting?peek=concept:cpt_rate-limiting');
+    await addParagraph(page, pageEditor(page), 'To be moved.');
+    const last = (editor: Locator) => editor.locator('.bn-block-content').last();
+    const moved = (editor: Locator) =>
+      editor.locator('.bn-block-content', { hasText: 'To be moved.' });
+    await moved(panelEditor(page)).click();
+    await page.keyboard.press('Control+Shift+ArrowUp');
+    await expect(last(pageEditor(page))).not.toHaveText('To be moved.');
+
+    await moved(pageEditor(page)).click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' KEEP THIS.');
+    await expect(moved(panelEditor(page))).toHaveText('To be moved. KEEP THIS.');
+
+    await moved(panelEditor(page)).click();
+    await page.keyboard.press('Control+z');
+    await expect(last(panelEditor(page))).toHaveText('To be moved. KEEP THIS.');
+    await expect(last(pageEditor(page))).toHaveText('To be moved. KEEP THIS.');
+    await reload(page);
+    await expect(last(pageEditor(page))).toHaveText('To be moved. KEEP THIS.');
+  });
+
+  test('typing goes on in the same cell while others change elsewhere', async ({
+    page,
+    context,
+  }) => {
+    const other = await openTwice(page, context);
+    const cell = (tab: Page, text: string) => pageEditor(tab).locator('td, th', { hasText: text });
+    await cell(page, 'More state').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' to keep');
+    await expect(cell(other, 'More state to keep')).toBeVisible();
+
+    await other.bringToFront();
+    for (const text of ['Burst behavior', 'Queue management']) {
+      await cell(other, text).click();
+      await other.keyboard.press('End');
+      await other.keyboard.type(' (new)');
+    }
+    await expect(cell(page, 'Queue management (new)')).toBeVisible();
+    await expect(cell(page, 'Burst behavior (new)')).toBeVisible();
+
+    await page.bringToFront();
+    await page.keyboard.type(' for each key');
+    await expect(cell(other, 'More state')).toHaveText('More state to keep for each key');
+  });
+
+  test('typing goes on when somebody else writes the first words', async ({ page, context }) => {
+    const address = '/concepts/cpt_redis-functions';
+    await page.goto(address);
+    await pageEditor(page).click();
+    const other = await context.newPage();
+    await other.goto(address);
+    await pageEditor(other).click();
+    await other.keyboard.type('Written first.');
+    await expect(pageEditor(page)).toContainText('Written first.');
+
+    // The cursor was in the empty document. Outside of it, the first “c” would open “New concept”.
+    await page.bringToFront();
+    await page.keyboard.type('Such words go on for a while.');
+    for (const tab of [page, other]) {
+      await expect(pageEditor(tab)).toContainText('Written first.');
+      await expect(pageEditor(tab)).toContainText('Such words go on for a while.');
+    }
+    await reload(page);
+    await expect(pageEditor(page)).toContainText('Written first.');
+    await expect(pageEditor(page)).toContainText('Such words go on for a while.');
+  });
+
+  test('the first words on the page leave the cursor in the side panel', async ({ page }) => {
+    await page.goto('/concepts/cpt_redis-functions?peek=concept:cpt_redis-functions');
+    await pageEditor(page).click();
+    await page.keyboard.type('Written first.');
+    // Leaving the page's editor saves its text, just when the panel gets the cursor.
+    await panelEditor(page).click();
+    await page.keyboard.type('Such words go on for a while.');
+    for (const editor of [pageEditor(page), panelEditor(page)]) {
+      await expect(editor).toContainText('Written first.');
+      await expect(editor).toContainText('Such words go on for a while.');
+    }
+    await reload(page);
+    await expect(pageEditor(page)).toContainText('Written first.');
+    await expect(pageEditor(page)).toContainText('Such words go on for a while.');
+  });
+
+  test('first words that cannot be loaded are announced and do not stop the typing', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/settings/developer');
+    await page.getByRole('switch', { name: 'Loading fails' }).click();
+    const address = '/concepts/cpt_redis-functions';
+    await page.goto(address);
+    await pageEditor(page).click();
+    const other = await context.newPage();
+    await other.goto(address);
+    await pageEditor(other).click();
+    await other.keyboard.type('Written first.');
+    await expect(page.getByText('The document could not be loaded')).toBeVisible();
+
+    await page.bringToFront();
+    await page.keyboard.type('Such words go on for a while.');
+    // Saving combines both, although this tab has never seen the other text.
+    for (const tab of [page, other]) {
+      await expect(pageEditor(tab)).toContainText('Written first.');
+      await expect(pageEditor(tab)).toContainText('Such words go on for a while.');
+    }
+    await expect(page.getByText('The document could not be loaded')).toHaveCount(0);
+  });
+});

@@ -15,6 +15,7 @@ import { fromEditor, schema, toEditor } from './editor-schema';
 import { EditorToolbar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
 import { showOutsideChange } from './outside-changes';
+import { keepOutsideText } from './outside-text';
 import { insertImageFile, storeInsertedImages } from './pasted-images';
 
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
@@ -37,7 +38,7 @@ export function BlockEditor({ stored, onChange, autoFocus, placeholder }: BlockE
 
   const editor = useCreateBlockNote({
     schema,
-    extensions: [syntaxHighlighter],
+    extensions: [syntaxHighlighter, keepOutsideText],
     initialContent: stored?.length ? toEditor(stored) : undefined,
     uploadFile: async (file) => addAttachment(file),
     resolveFileUrl: resolveAttachmentUrl,
