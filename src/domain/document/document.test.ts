@@ -90,6 +90,15 @@ describe('markdown', () => {
   });
 });
 
+it('reads what is around a block of a kind that nobody knows', () => {
+  const [before, after] = markdownToBlocks('Before\n\nAfter');
+  const mystery = { ...before!, type: 'mystery', content: { nodes: [1] } } as unknown as DocBlock;
+  const blocks = [before!, mystery, after!];
+  expect(documentToPlainText(blocks)).toBe('Before\nAfter');
+  expect(blocksToMarkdown(blocks)).toBe('Before\n\nAfter\n');
+  expect(unknownContent(blocks)).toEqual(['mystery']);
+});
+
 describe('what Markdown can express', () => {
   const paragraph = (styles: object, props = {}): DocBlock => ({
     id: 'b1',
@@ -120,6 +129,10 @@ describe('what Markdown can express', () => {
       { ...paragraph({}, { url: '/a.png', previewWidth: 9 }), type: 'image' },
     ],
     ['a kind of block that nobody knows', { ...paragraph({}), type: 'mystery' }],
+    [
+      'a kind with content of its own',
+      { ...paragraph({}), type: 'mystery', content: { nodes: 2 } },
+    ],
     ['a kind of text that nobody knows', { ...paragraph({}), content: [{ type: 'mystery' }] }],
     ['something nested', { ...paragraph({}), children: [paragraph({ textColor: 'red' })] }],
   ])('is not %s', (_, block) => {

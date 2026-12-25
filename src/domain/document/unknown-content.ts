@@ -1,5 +1,5 @@
 import type { DocBlock, DocInline } from '../entities/document';
-import { cellContent, isTable } from './plain-text';
+import { cellContent, inlineContent, isTable } from './plain-text';
 import { BLOCK_KINDS, INLINE_KINDS, TEXT_STYLES } from './vocabulary';
 
 /**
@@ -25,11 +25,12 @@ export function unknownContent(blocks: readonly DocBlock[]): string[] {
       } else if (item.content) visitText(item.content, item.type === 'link');
     }
   };
-  const visit = ({ type, content, children }: DocBlock) => {
+  const visit = (block: DocBlock) => {
+    const { type, content, children } = block;
     check(Object.keys(BLOCK_KINDS), type);
     if (isTable(content)) {
       for (const { cells } of content.rows) cells.forEach((cell) => visitText(cellContent(cell)));
-    } else if (content) visitText(content);
+    } else visitText(inlineContent(block));
     children.forEach(visit);
   };
   blocks.forEach(visit);
