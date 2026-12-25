@@ -2,7 +2,7 @@ import { queryWords } from '@/domain';
 import type { Page } from '../shared/pages';
 import { hasState } from '../shared/fields';
 import { allOf, CURRENT_WORKSPACE } from '../shared/selection';
-import { foldText } from './folding';
+import { foldText, ONE_BY_ONE } from './folding';
 import { FOUND_TYPES, type SearchRequest, type SearchResult } from './schema';
 
 type FoundType = SearchResult['type'];
@@ -25,6 +25,24 @@ function selectItems({ types = [...FOUND_TYPES], archived }: SearchRequest): str
   // The columns get their names from the first part, which has to be there in any case.
   return [`${SOURCES.concept} WHERE false`, ...parts].join(' UNION ALL ');
 }
+
+const DRAWING = `'"drawingId":"'`;
+const afterDrawing = (blocks: string) =>
+  `substr(${blocks}, instr(${blocks}, ${DRAWING}) + length(${DRAWING}))`;
+
+/**
+ * The texts in the drawings of the document `d`. Looking for every drawing in every document would read all drawings
+ * for each document that has one, so their ids are cut out of its blocks, one after the other.
+ */
+const DRAWN = `CASE WHEN instr(d.blocks, ${DRAWING}) > 0 THEN (
+  WITH RECURSIVE following(blocks) AS (
+    SELECT ${afterDrawing('d.blocks')}
+    UNION ALL SELECT ${afterDrawing('blocks')} FROM following WHERE instr(blocks, ${DRAWING}) > 0
+  )
+  SELECT group_concat(w.plain_text, char(10)) FROM drawings w
+  WHERE w.workspace_id = d.workspace_id
+    AND w.id IN (SELECT substr(blocks, 1, instr(blocks, '"') - 1) FROM following)
+) END`;
 
 /** Control characters that nobody types. Lengths would not do, because folding removes some characters. */
 const AFTER_TITLE = 'char(28)';
@@ -55,47 +73,44 @@ export async function search(db: D1Database, request: SearchRequest): Promise<Pa
   const phrase = `?${words.length + 1}`;
   const all = (text: string) =>
     words.map((_, index) => `instr(${text}, ?${index + 1}) > 0`).join(' AND ');
-  // One list, because D1 allows only five parts with UNION.
-  const firstHit = `SELECT instr(content, value) AS position FROM json_each(?${words.length + 4})`;
-  const { parts, result } = foldText('items', ['type', 'id'], words);
+  const fields = 'type, id, title, description, archived_at';
+  const { parts, result } = foldText('texts', [fields, 'content'], words);
   const { results } = await db
     .prepare(
-      `WITH drawn AS MATERIALIZED (
-         SELECT d.id, group_concat(w.plain_text, char(10)) AS text FROM documents d
-         JOIN drawings w ON w.workspace_id = d.workspace_id AND instr(d.blocks, '"' || w.id || '"') > 0
-         WHERE d.workspace_id = ${CURRENT_WORKSPACE} AND instr(d.blocks, '"drawingId"') > 0
-         GROUP BY d.id
-       ),
-       items AS MATERIALIZED (
-         SELECT i.type, i.id, i.title, i.description, i.archived_at,
-           coalesce(d.plain_text, '') || char(10) || coalesce(drawn.text, '') AS content,
-           i.title || ${AFTER_TITLE} || i.description || ${AFTER_DESCRIPTION}
-             || coalesce(d.plain_text, '') || char(10) || coalesce(drawn.text, '') AS text
+      `WITH items AS (
+         SELECT i.*, coalesce(d.plain_text, '') || char(10) || coalesce(${DRAWN}, '') AS content
          FROM (${selectItems(request)}) i
          LEFT JOIN documents d ON d.workspace_id = ${CURRENT_WORKSPACE} AND d.id = i.document_id
-         LEFT JOIN drawn ON drawn.id = d.id
+         ${ONE_BY_ONE}
+       ),
+       texts AS (
+         SELECT ${fields}, content,
+           title || ${AFTER_TITLE} || description || ${AFTER_DESCRIPTION} || content AS text
+         FROM items ${ONE_BY_ONE}
        ),
        ${parts.join(',\n')},
-       matching AS MATERIALIZED (
-         SELECT i.type, i.id, i.title, i.description, i.archived_at, i.content AS original,
-           substr(f.text, 1, instr(f.text, ${AFTER_TITLE}) - 1) AS foldedTitle,
-           substr(f.text, instr(f.text, ${AFTER_DESCRIPTION}) + 1) AS content
-         FROM ${result} f JOIN items i ON i.type = f.type AND i.id = f.id
-         WHERE ${all('f.text')}
+       matching AS (
+         SELECT ${fields}, content,
+           substr(text, 1, instr(text, ${AFTER_TITLE}) - 1) AS foldedTitle,
+           substr(text, instr(text, ${AFTER_DESCRIPTION}) + 1) AS foldedContent
+         FROM ${result} WHERE ${all('text')}
        ),
-       page AS MATERIALIZED (
+       page AS (
          SELECT *, count(*) OVER () AS total,
-           (SELECT min(position) FROM (${firstHit}) WHERE position > 0) AS hit,
            CASE WHEN foldedTitle = ${phrase} THEN 0 WHEN instr(foldedTitle, ${phrase}) = 1 THEN 1
              WHEN instr(foldedTitle, ${phrase}) > 0 THEN 2 WHEN ${all('foldedTitle')} THEN 3 ELSE 4 END AS rank
          FROM matching ORDER BY rank, title COLLATE NOCASE, id
          LIMIT ?${words.length + 2} OFFSET ?${words.length + 3}
        )
        SELECT type, id, title, description, archived_at AS archivedAt, total,
-         substr(original, max(hit - ${BEFORE}, 1), ${EXCERPT}) AS excerpt,
+         substr(content, max(hit - ${BEFORE}, 1), ${EXCERPT}) AS excerpt,
          hit <= ${BEFORE + 1} AS isStart,
-         max(hit - ${BEFORE}, 1) + ${EXCERPT} > length(original) AS isEnd
-       FROM page ORDER BY rank, title COLLATE NOCASE, id`,
+         max(hit - ${BEFORE}, 1) + ${EXCERPT} > length(content) AS isEnd
+       FROM (
+         SELECT *, (
+           SELECT min(nullif(instr(foldedContent, value), 0)) FROM json_each(?${words.length + 4})
+         ) AS hit FROM page ${ONE_BY_ONE}
+       ) ORDER BY rank, title COLLATE NOCASE, id`,
     )
     .bind(...words, words.join(' '), request.limit, request.offset, JSON.stringify(words))
     .all<Row>();

@@ -36,6 +36,9 @@ The app only synchronizes (`workspaces/`). Programs get routes that explain them
 - The services know nothing about HTTP, so that another way in, such as MCP, can use them.
 - **Name the index** for records that belong to others (`belongsTo`). The database has no statistics, believes that there are only a few records,
   and would read all of them. `shared/rows.test.ts` notices that.
+- **Read a table once per request.** A row counts each time it is read, also when it waits in a `MATERIALIZED` part of the query, or is
+  sorted (`ORDER BY`, `GROUP BY`, `OVER`). So the search takes everything it needs with it in one pass (`search/`), and the overview goes
+  from topic to topic along an index. The same test counts both.
 - A row that is written costs a thousand times more than one that is read, so an index has to be worth it.
 
 ## Rules

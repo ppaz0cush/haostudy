@@ -6,8 +6,10 @@ import { addConcept, changeConcept, getConcept } from '../concepts/concepts';
 import { addConnection } from '../connections/connections';
 import { addText } from '../documents/documents';
 import { getGraph } from '../graph/graph';
+import { getOverview } from '../overview/overview';
 import { getQuestion, removeQuestion } from '../questions/questions';
 import { addReview } from '../questions/reviews';
+import { search } from '../search/search';
 import { startProgram } from '../testing/program';
 import { saveChanges } from '../workspaces/save';
 import { describeCurrentWorkspace } from '../workspaces/workspaces';
@@ -20,8 +22,15 @@ import type { Editor } from './edit';
 const MANY = 400;
 const dates = { createdAt: '2026-01-02T03:04:05.678Z', updatedAt: '2026-01-02T03:04:05.678Z' };
 
-const each = (table: TableName, make: (index: number) => WireRecord): RecordChange[] =>
-  Array.from({ length: MANY }, (_, index) => {
+const TOPICS = 4;
+const DRAWINGS = 40;
+
+const each = (
+  table: TableName,
+  make: (index: number) => WireRecord,
+  length = MANY,
+): RecordChange[] =>
+  Array.from({ length }, (_, index) => {
     const value = make(index);
     return { table, id: value.id, value };
   });
@@ -29,11 +38,48 @@ const each = (table: TableName, make: (index: number) => WireRecord): RecordChan
 beforeAll(async () => {
   const program = await startProgram();
   await program.store([
+    ...each(
+      'topics',
+      (index) => ({
+        id: `top_${index}`,
+        name: `Topic ${index}`,
+        description: '',
+        color: 'gray',
+        fundamentalConceptIds: [],
+        order: index,
+        ...dates,
+      }),
+      TOPICS,
+    ),
+    ...each(
+      'drawings',
+      (index) => ({
+        id: `drw_${index}`,
+        content: '{}',
+        preview: null,
+        conflicts: '[]',
+        plainText: `Drawing ${index}`,
+        ...dates,
+      }),
+      DRAWINGS,
+    ),
+    ...each('documents', (index) => ({
+      id: `doc_${index}`,
+      format: 'blocks',
+      formatVersion: 1,
+      blocks: JSON.stringify(
+        index < DRAWINGS
+          ? [{ id: 'b', type: 'drawing', props: { drawingId: `drw_${index}` }, children: [] }]
+          : [],
+      ),
+      plainText: `Answer ${index}`,
+      ...dates,
+    })),
     ...each('concepts', (index) => ({
       id: `cpt_${index}`,
       title: `Concept ${index}`,
       description: '',
-      topicIds: [],
+      topicIds: [`top_${index % TOPICS}`],
       status: 'new',
       priority: 'medium',
       references: [],
@@ -55,11 +101,11 @@ beforeAll(async () => {
       id: `qst_${index}`,
       title: `Question ${index}`,
       note: '',
-      topicIds: [],
+      topicIds: [`top_${index % TOPICS}`],
       conceptIds: [`cpt_${index}`],
       status: 'new',
       priority: 'medium',
-      answerDocumentId: null,
+      answerDocumentId: `doc_${index}`,
       difficulty: 'medium',
       confidence: 3,
       reviewCount: 1,
@@ -103,12 +149,29 @@ beforeAll(async () => {
 function counted() {
   let rows = 0;
   const db: Pick<D1Database, 'prepare' | 'batch'> = {
-    prepare: (sql) => env.DB.prepare(sql),
+    // Whatever is asked for alone counts as well.
+    prepare: (sql) => {
+      const statement = env.DB.prepare(sql);
+      const bind = statement.bind.bind(statement);
+      return Object.assign(statement, {
+        bind: (...values: unknown[]) => countAlone(bind(...values)),
+      });
+    },
     batch: async <T>(statements: D1PreparedStatement[]) => {
       const results = await env.DB.batch<T>(statements);
       for (const { meta } of results) rows += meta.rows_read;
       return results;
     },
+  };
+  const countAlone = (statement: D1PreparedStatement) => {
+    const all = statement.all.bind(statement);
+    return Object.assign(statement, {
+      all: async <T>() => {
+        const result = await all<T>();
+        rows += result.meta.rows_read;
+        return result;
+      },
+    });
   };
   return { db: db as D1Database, rowsRead: () => rows };
 }
@@ -127,6 +190,31 @@ async function deleteInApp(db: D1Database, ...records: [TableName, string][]): P
   const request = { since: { revision, head }, batch, changes, lost: [], late: false };
   await saveChanges(db, workspaceId, request, 'Edge on Windows');
 }
+
+/** What the search looks through: the texts that belong to concepts and questions, and what is in their drawings. */
+const SEARCHED = 3 * MANY + TOPICS + MANY + DRAWINGS;
+
+// Every search reads everything. A program that searches all day would use up what may be read in a day otherwise.
+it.each([
+  ['nothing', 'nowhere', 0],
+  ['a few records', 'drawing 1', 13],
+  ['many records', 'question', MANY],
+])('to find %s, each text is read once', async (_, query, hits) => {
+  const { db, rowsRead } = counted();
+  const { total } = await search(db, { query, archived: 'any', limit: 20, offset: 0 });
+  expect(total).toBe(hits);
+  expect(rowsRead()).toBeGreaterThan(SEARCHED);
+  expect(rowsRead()).toBeLessThan(SEARCHED + 4 * hits + MANY / 2);
+});
+
+it('for the overview, each record is read once, and once more for each of its topics', async () => {
+  const { db, rowsRead } = counted();
+  const { topics } = await getOverview(db);
+  expect(topics.map(({ concepts }) => concepts)).toEqual(Array(TOPICS).fill(MANY / TOPICS));
+  const records = 4 * MANY + DRAWINGS;
+  const inTopics = 2 * MANY;
+  expect(rowsRead()).toBeLessThan(records + 2 * inTopics + MANY / 2);
+});
 
 it.each<[string, (db: D1Database) => Promise<unknown>]>([
   [

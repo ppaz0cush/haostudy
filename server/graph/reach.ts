@@ -44,7 +44,7 @@ function countLinks(way: Way, request: GraphRequest): Condition {
   const { sql, values } = mayFollow(way, request);
   return {
     sql: `(SELECT count(*) FROM relationships r INDEXED BY ${way.index}
-           WHERE r.workspace_id = ${CURRENT_WORKSPACE} AND ${way.from} = counted.id AND ${sql}
+           WHERE r.workspace_id = ${CURRENT_WORKSPACE} AND ${way.from} = n.id AND ${sql}
              AND ${way.to} IN (SELECT id FROM nearest))`,
     values,
   };
@@ -79,12 +79,11 @@ export function prepareReach(db: D1Database, request: GraphRequest): D1PreparedS
          UNION ${forward.sql}
          UNION ${backward.sql}
        ),
-       nearest AS MATERIALIZED (SELECT id, min(steps) AS steps FROM reached GROUP BY id),
-       counted AS MATERIALIZED (SELECT id, steps, count(*) OVER () AS total FROM nearest)
-       SELECT id, steps, total FROM counted
-       ORDER BY steps,
+       nearest AS MATERIALIZED (SELECT id, min(steps) AS steps FROM reached GROUP BY id)
+       SELECT n.id, n.steps, total FROM (SELECT count(*) AS total FROM nearest) CROSS JOIN nearest n
+       ORDER BY n.steps,
          CASE WHEN total > ? THEN ${linksForward.sql} + ${linksBackward.sql} END DESC,
-         id
+         n.id
        LIMIT ?`,
     )
     .bind(

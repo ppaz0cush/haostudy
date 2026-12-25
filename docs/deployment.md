@@ -157,14 +157,15 @@ above its limit. The app therefore refuses new files at 9 GB, also when many arr
 it does not count: look at them when files come close to that. At a daily limit the app stops until 00:00 UTC. Restoring a backup that needs more than a day goes on when you
 restore the same file again the next day; your present data stays in use until it is complete. A full database saves nothing new until something is deleted.
 
-| Free at Cloudflare                   | HaoStudy                                                    |
-| ------------------------------------ | ----------------------------------------------------------- |
-| 100,000 requests to the server a day | A few when it opens, then one for each save or image        |
-| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000 |
-| 500 MB for the database              | The complete demo content needs 6 MB                        |
-| 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                   |
-| 10 ms of computing per request       | Measured with every request (`server/README.md`)            |
-| 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                    |
+| Free at Cloudflare                   | HaoStudy                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------- |
+| 100,000 requests to the server a day | A few when it opens, then one for each save or image                          |
+| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000                   |
+| 5 million rows read a day            | Demo content: 17,000 for a new browser, up to 8,000 for a search of a program |
+| 500 MB for the database              | The complete demo content needs 6 MB                                          |
+| 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                                     |
+| 10 ms of computing per request       | Measured with every request (`server/README.md`)                              |
+| 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                                      |
 
 GitHub is free for public repositories. A private one has 2,000 minutes a month, by our estimate enough for 50 pushes.
 
