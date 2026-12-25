@@ -12,6 +12,7 @@ Commands for running, inspecting and rescuing the app: `npm run tool -- <command
 | `typescript.ts`        | `loadTypeScript` runs code of the app and the server in Node, so that no rule exists twice            |
 | `ports.ts`             | The ports of the app and of development, and whether one is free                                      |
 | `places.ts`            | Opens whatever `--from` names as a `Source`                                                           |
+| `unfinished.ts`        | Removes copies and half files also when a command is interrupted                                      |
 | `stored/`              | Reading: `source.ts` (what all places have in common), integrity, comparison, statistics, schema      |
 | `data/`                | The data folder: where things are, the lock, copies, migrations, and refusing to start with less data |
 | `backup/`              | The archive: writing, readable pages, SQL, checking, restoring, tidying up                            |
