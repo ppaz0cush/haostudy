@@ -1,10 +1,9 @@
 import { nowIso } from '@/domain';
 import { ApiError } from '../http/errors';
+import { MAX_TOTAL_BYTES } from '../limits';
 
 /** Cloudflare accepts requests of up to 100 MB on the free plan. */
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
-/** Cloudflare charges for what is beyond 10 GB, and the backups of the database are there as well. */
-export const MAX_TOTAL_BYTES = 9_000_000_000;
 
 const keyOf = (sha256: string) => `files/${sha256}`;
 
@@ -92,6 +91,10 @@ async function settleOldUploads({ DB: db, FILES: files }: Storage): Promise<void
   if (old.length > 0) await db.batch(statements.flat());
 }
 
+/** Null when there is no such file. */
+export const readStoredFile = (files: R2Bucket, sha256: string): Promise<R2ObjectBody | null> =>
+  files.get(keyOf(sha256));
+
 interface AttachmentRow {
   name: string;
   mime_type: string;
@@ -136,7 +139,7 @@ export async function sendFile(
   if (request.headers.get('If-None-Match') === etag) {
     return new Response(null, { status: 304, headers });
   }
-  const content = await FILES.get(keyOf(file.sha256));
+  const content = await readStoredFile(FILES, file.sha256);
   if (!content) {
     console.error(JSON.stringify({ event: 'file_missing', workspaceId, id, sha256: file.sha256 }));
     throw new ApiError('not_found', 'The content of this file is missing in the storage');

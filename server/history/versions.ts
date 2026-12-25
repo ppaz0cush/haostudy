@@ -14,8 +14,9 @@ const DAY = 24 * 60 * MINUTE;
 /** During an editing session, a version is kept this often. */
 const INTERVAL = 10 * MINUTE;
 /**
- * All versions of the last days are kept, then the last ones of a day, and finally the last ones of a month: one from
- * everybody who has written then. Otherwise a program that changes a text twice would push out what the user had written.
+ * Everything that was replaced in the last days is kept. Of what is older, a text stays as it was at the end of each day,
+ * and finally of each month: the last one from everybody who has written then. What counts is when it was written, not
+ * when it was replaced. Otherwise, going on with a finished text for an hour would push it out in favor of a draft.
  */
 const KEEP_ALL = 2 * DAY;
 const KEEP_DAILY = 60 * DAY;
@@ -50,22 +51,24 @@ export function isWorthKeeping(
   return isDue || existing.writtenBy !== next.actor || next.size < existing.size / 2;
 }
 
-/** The versions that are not needed any more, from their dates. */
-export function versionsToDrop(
-  versions: readonly { revision: number; replacedAt: IsoDateTime; writtenBy: string }[],
-  now: number,
-): number[] {
+interface VersionDates {
+  revision: number;
+  writtenAt: IsoDateTime;
+  writtenBy: string;
+  replacedAt: IsoDateTime;
+}
+
+/** The versions that are not needed any more. */
+export function versionsToDrop(versions: readonly VersionDates[], now: number): number[] {
   const kept = new Set<string>();
   return versions
     .toSorted((a, b) => b.revision - a.revision)
-    .filter(({ revision, replacedAt, writtenBy }) => {
+    .filter(({ writtenAt, writtenBy, replacedAt }) => {
       const age = now - Date.parse(replacedAt);
-      const period =
-        age < KEEP_ALL
-          ? String(revision)
-          : `${replacedAt.slice(0, age < KEEP_DAILY ? 'YYYY-MM-DD'.length : 'YYYY-MM'.length)} ${writtenBy}`;
-      if (kept.has(period)) return true;
-      kept.add(period);
+      const day = `${writtenAt.slice(0, 'YYYY-MM-DD'.length)} ${writtenBy}`;
+      const month = `${writtenAt.slice(0, 'YYYY-MM'.length)} ${writtenBy}`;
+      if (age >= KEEP_ALL && kept.has(age < KEEP_DAILY ? day : month)) return true;
+      kept.add(day).add(month);
       return false;
     })
     .map(({ revision }) => revision);
@@ -183,11 +186,11 @@ async function thinOut(
 ): Promise<D1PreparedStatement[]> {
   const { results } = await db
     .prepare(
-      `SELECT revision, replaced_at AS replacedAt, written_by AS writtenBy FROM content_versions
+      `SELECT revision, written_at AS writtenAt, written_by AS writtenBy, replaced_at AS replacedAt FROM content_versions
        WHERE workspace_id = ?1 AND table_name = ?2 AND record_id = ?3`,
     )
     .bind(workspaceId, table, id)
-    .all<{ revision: number; replacedAt: IsoDateTime; writtenBy: string }>();
+    .all<VersionDates>();
   const outdated = versionsToDrop(results, now);
   if (outdated.length === 0) return [];
   return [

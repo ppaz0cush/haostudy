@@ -16,6 +16,9 @@
       "database_name": "haostudy",
       // A release puts in the id of the real database, see tools/release/configuration.ts.
       "database_id": "00000000-0000-0000-0000-000000000000",
+      // Decides about the name of the file with the user's data on this computer. Another id is another, empty
+      // database, so this one never changes. tests/tools/start.test.ts knows it as well.
+      "preview_database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "server/migrations",
     },
   ],

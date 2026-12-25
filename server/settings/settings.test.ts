@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
 import type { Settings, StorageUse } from '@/contract';
-import { MAX_TOTAL_BYTES } from '../files/files';
+import { MAX_TOTAL_BYTES } from '../limits';
 import { createClient, createKey, signedInClient, type Client } from '../testing/client';
 import { resetDatabase } from '../testing/database';
 

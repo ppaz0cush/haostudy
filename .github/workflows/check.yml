@@ -33,6 +33,8 @@ jobs:
       - run: npm ci --ignore-scripts
       # Also applies later migrations to a database with data (tests/build/migrations.test.ts).
       - run: npm run check
+      # Too slow for every commit: backup, restore and updates with real databases.
+      - run: npx vitest run --project tools
       - name: Build for production
         run: npm run build
       - name: Try the upload to Cloudflare, without uploading

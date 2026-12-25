@@ -69,8 +69,8 @@ export function VersionBrowser({ table, id, trigger, onRestore, children }: Vers
         </ul>
         <p className="border-t border-line px-4 py-2.5 text-xs text-fg-faint">
           {earlier.length === 0 && 'There is no earlier version yet. '}A version is kept about every
-          ten minutes while you write. After two days, the last one of each day stays, and after two
-          months the last one of each month.
+          ten minutes while you write. After two days, the text at the end of each day stays, and
+          after two months the one at the end of each month.
         </p>
       </div>
       <section aria-label="Preview" className="flex min-w-0 flex-1 flex-col">

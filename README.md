@@ -3,39 +3,57 @@
 A personal workspace for technical knowledge and interview preparation: concepts with rich documents, visual boards,
 exploration of connections, a question database with hidden answers, and practice sessions.
 
-Everything is stored in your browser. There is no account, and the small server only delivers the app.
+It belongs to one person. A small server with a password keeps everything, either on your computer or
+[published](docs/deployment.md) on Cloudflare's free plan, for several computers.
 
-## Start
+## Start on a new computer
 
-Requires Node.js 22.22 or newer.
+Needs [Node.js](https://nodejs.org) 22.22 or newer and Git, on Linux or in Windows with
+[WSL](https://learn.microsoft.com/windows/wsl/install).
 
 ```bash
-npm install
-npm start          # builds the app and serves it at http://localhost:5180
+git clone https://github.com/ppaz0cush/haostudy.git
+cd haostudy
+npm ci
+npm start          # http://localhost:5180, until Ctrl+C
 ```
 
-Always use this address: the browser keeps your data per address and port. The first start creates demo content; replace it
-with an empty workspace, or restore a backup, under Settings, Data and backup.
+At the first opening, the app asks for a new password and where your data comes from: a backup, nothing, demo content, or what a version from
+before December 2026 has stored in this browser. For that last one, use the same browser and address as before.
+
+- **From Windows with a double-click:** make a shortcut to `tools/windows/HaoStudy.cmd` ([how](docs/maintenance.md#starting-the-app)).
+- **With the history of your texts:** `npm run tool -- restore <backup>.zip` before `npm start`.
+- **Update:** stop the app, `git pull`, `npm ci`, `npm start`. It copies the database before it changes anything.
+
+## Your data
+
+It is in the folder `~/.haostudy`, outside of the project. **A copy somewhere else is up to you:** `npm run tool -- backup --to <folder>` writes one
+archive that can be opened without this app. [Backups](docs/backup.md) explains restoring and automatic copies.
+
+Something is wrong, or the password is forgotten: `npm run tool -- health`, and [what to do](docs/maintenance.md#when-something-is-wrong).
 
 ## First steps
 
 - `Ctrl K` finds everything. `?` lists all shortcuts. `C` creates a concept, `Q` a question.
-- Open the topic **Redis** in the sidebar for the complete example: fundamentals, boards, questions, practice.
+- With the demo content, open the topic **Redis** in the sidebar for the complete example: fundamentals, boards, questions, practice.
 - Type `/` in a document for headings, tables, code, and drawings.
 - On a board, double-click to add a concept, drag from a dot at its edge to connect it, right-click for more.
 
 ## AI assistants
 
-Settings, AI access lets an assistant such as Copilot CLI or Claude Code read your knowledge and open pages in the app (MCP). It is
-off until you switch it on, works only on this computer, and needs the app to be open in a tab.
+- **Reading and changing your knowledge:** create a key under Settings, Account, and give it to the assistant with
+  [this guide](docs/api.md).
+- **Looking at the app together with you:** Settings, AI access lets an assistant on this computer read what is open and go to
+  pages (MCP). It is off until you switch it on, and needs the app to be open in a tab.
 
 ## Development
 
 ```bash
-npm run dev        # http://localhost:5181, separate data
+npm run dev        # http://localhost:5181, with data of its own
 npm run check      # types, lint, format, boundaries, unused code, unit tests
-npm run test:e2e   # scenarios in a real browser
+npm run test:e2e   # scenarios in a real browser; once before: npx playwright install --with-deps chromium
 npm run test:perf  # performance targets
+npm run tool       # inspecting, backing up and repairing: docs/maintenance.md
 ```
 
 AI agents and people start with [AGENTS.md](AGENTS.md). Current state: [docs/STATUS.md](docs/STATUS.md).

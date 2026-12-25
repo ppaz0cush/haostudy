@@ -1,10 +1,5 @@
 import type { StorageUse } from '@/contract';
-import { MAX_TOTAL_BYTES } from '../files/files';
-
-const MB = 1_000_000;
-
-/** What the free plan of Cloudflare includes. Beyond it, the database refuses to store anything. */
-const DATABASE_LIMIT = 500 * MB;
+import { DATABASE_LIMIT, MAX_TOTAL_BYTES } from '../limits';
 
 /**
  * How much space is used. Every answer of the database says how large it is, so nothing has to be counted for that,

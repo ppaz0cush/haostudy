@@ -3,7 +3,7 @@ import { beforeEach, expect, it } from 'vitest';
 import type { Position, WireRecords } from '@/contract';
 import { createClient, signedInClient, type Client } from '../testing/client';
 import { startWorkspace } from '../testing/database';
-import { MAX_TOTAL_BYTES } from './files';
+import { MAX_TOTAL_BYTES } from '../limits';
 
 let client: Client;
 let id: string;

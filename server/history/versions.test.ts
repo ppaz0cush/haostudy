@@ -32,48 +32,68 @@ describe('content is kept before it is replaced', () => {
   });
 });
 
-it('versions get fewer with age, but some of every time stay', () => {
-  const versions = [
-    // One every ten minutes on three days: today, a month ago, and a year ago.
-    ...[0, 30, 365].flatMap((days) =>
-      Array.from({ length: 12 }, (_, index) => ago(days * DAY + index * 10 * MINUTE)),
-    ),
-    ago(366 * DAY),
-    ago(400 * DAY),
-  ]
-    .toSorted((a, b) => a.localeCompare(b))
-    .map((replacedAt, index) => ({
-      revision: index + 1,
-      replacedAt,
-      writtenBy: 'Edge on Windows',
-    }));
-  const dropped = new Set(versionsToDrop(versions, NOW));
-  const kept = versions.filter(({ revision }) => !dropped.has(revision));
-  expect(kept.map(({ replacedAt }) => replacedAt)).toEqual([
-    ago(400 * DAY),
-    ago(365 * DAY),
-    ago(30 * DAY),
-    ...Array.from({ length: 12 }, (_, index) => ago((11 - index) * 10 * MINUTE)),
-  ]);
-});
-
-it('what the user had written last stays, however often a program changes it afterwards', () => {
-  const written = (days: number, revision: number, writtenBy: string) => ({
-    revision,
-    replacedAt: ago(days * DAY - revision * MINUTE),
-    writtenBy,
-  });
-  const byUser = 'Edge on Windows';
-  const byProgram = 'key: Copilot';
-  for (const days of [3, 100]) {
-    const versions = [
-      written(days, 1, byUser),
-      written(days, 2, byUser),
-      written(days, 3, byProgram),
-      written(days, 4, byProgram),
-    ];
-    expect(versionsToDrop(versions, NOW)).toEqual([3, 1]);
+describe('versions get fewer with age', () => {
+  const BY_USER = 'Edge on Windows';
+  const BY_PROGRAM = 'key: Copilot';
+  interface Session {
+    /** Days before now, and how often the text was saved then, every ten minutes. */
+    days: number;
+    saves: number;
+    by?: string;
   }
+  /** What is kept of a text that was written like that. Each version is replaced by the next one. */
+  function keep(...sessions: Session[]): string[] {
+    const written = sessions.flatMap(({ days, saves, by = BY_USER }) =>
+      Array.from({ length: saves }, (_, index) => ({
+        name: `${days} days ago, ${index + 1} of ${saves}`,
+        writtenAt: ago(days * DAY - index * 10 * MINUTE),
+        writtenBy: by,
+      })),
+    );
+    const versions = written.slice(0, -1).map((version, index) => ({
+      ...version,
+      revision: index + 1,
+      replacedAt: written[index + 1]!.writtenAt,
+    }));
+    const dropped = new Set(versionsToDrop(versions, NOW));
+    return versions.filter(({ revision }) => !dropped.has(revision)).map(({ name }) => name);
+  }
+
+  it('to the text at the end of each day, and later of each month', () => {
+    expect(
+      keep(
+        { days: 400, saves: 3 },
+        { days: 366, saves: 3 },
+        { days: 365, saves: 3 },
+        { days: 31, saves: 3 },
+        { days: 30, saves: 3 },
+        { days: 1, saves: 3 },
+      ),
+    ).toEqual([
+      '400 days ago, 3 of 3',
+      '365 days ago, 3 of 3',
+      '31 days ago, 3 of 3',
+      '30 days ago, 3 of 3',
+      '1 days ago, 1 of 3',
+      '1 days ago, 2 of 3',
+    ]);
+  });
+
+  it('but a finished text stays when somebody goes on with it for an hour, days later', () => {
+    expect(keep({ days: 8, saves: 4 }, { days: 4, saves: 6 }, { days: 0, saves: 1 })).toEqual([
+      '8 days ago, 4 of 4',
+      '4 days ago, 6 of 6',
+    ]);
+  });
+
+  it('and what the user wrote stays, however often a program changes it on the same day', () => {
+    const user = { days: 4, saves: 3 };
+    const program = { days: 3.9, saves: 5, by: BY_PROGRAM };
+    expect(keep(user, program, { days: 0, saves: 1 })).toEqual([
+      '4 days ago, 3 of 3',
+      '3.9 days ago, 5 of 5',
+    ]);
+  });
 });
 
 describe('saving a document', () => {
