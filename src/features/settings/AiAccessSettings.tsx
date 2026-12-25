@@ -15,11 +15,17 @@ import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { SettingGroup, SettingRow } from './SettingRow';
 
+const STATUS = {
+  connecting: 'Connecting…',
+  ready: 'Ready',
+  'not-available': 'Not available',
+};
+
 const isTool = (name: string): name is keyof typeof TOOLS => name in TOOLS;
 
 export function AiAccessSettings() {
   const { enabled, token } = useAiAccess();
-  const connected = useAiConnection((state) => state.connected);
+  const status = useAiConnection((state) => state.status);
   const last = useLastAiCall();
   const url = window.location.origin + MCP_PATH;
 
@@ -64,13 +70,15 @@ export function AiAccessSettings() {
             <SettingRow
               label="Status"
               description={
-                last.at
-                  ? `Last used ${formatDateTime(last.at)}: ${isTool(last.tool) ? TOOLS[last.tool].title.toLowerCase() : last.tool}`
-                  : 'Not used yet.'
+                status === 'not-available'
+                  ? 'The server does not answer. Start HaoStudy again. If that does not help, the terminal says what is missing.'
+                  : last.at
+                    ? `Last used ${formatDateTime(last.at)}: ${isTool(last.tool) ? TOOLS[last.tool].title.toLowerCase() : last.tool}`
+                    : 'Not used yet.'
               }
             >
-              <span role="status" className={connected ? 'text-fg' : 'text-fg-muted'}>
-                {connected ? 'Ready' : 'Connecting…'}
+              <span role="status" className={status === 'ready' ? 'text-fg' : 'text-fg-muted'}>
+                {STATUS[status]}
               </span>
             </SettingRow>
             <SettingRow

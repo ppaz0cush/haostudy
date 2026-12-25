@@ -134,6 +134,23 @@ test.describe('AI access', () => {
     await client.close();
   });
 
+  test('the settings say so when the server does not offer it', async ({ page }) => {
+    // As when one of the packages for it is missing.
+    let isMissing = true;
+    await page.routeWebSocket(/\/mcp\/tab/, (socket) => {
+      if (isMissing) void socket.close();
+      else socket.connectToServer();
+    });
+    await page.goto('/settings/ai');
+    await page.getByRole('switch', { name: 'Allow AI access' }).click();
+    const main = page.getByRole('main');
+    await expect(main.getByRole('status')).toHaveText('Not available');
+    await expect(main).toContainText('Start HaoStudy again');
+    isMissing = false;
+    await expect(main.getByRole('status')).toHaveText('Ready');
+    await expect(main).not.toContainText('Start HaoStudy again');
+  });
+
   test('works when the clock of the browser is ahead of the server', async ({ page, baseURL }) => {
     await page.addInitScript(() => {
       const now = Date.now;

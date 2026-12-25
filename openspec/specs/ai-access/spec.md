@@ -86,3 +86,4 @@ The app SHALL answer from any open tab and explain what to do when none can answ
 
 - **WHEN** a package that only AI access needs is broken or missing
 - **THEN** the app starts and works without AI access, and the server says so in its log
+- **AND** the settings say that AI access is not available, and what to do

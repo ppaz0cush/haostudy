@@ -15,7 +15,11 @@ import {
 type Navigate = (path: string) => void | Promise<void>;
 type ToolCall = Extract<ServerMessage, { type: 'call' }>;
 
-export const useAiConnection = create<{ connected: boolean }>()(() => ({ connected: false }));
+/** Not available: the last attempt failed, for example because the server runs without AI access. */
+type AiConnectionStatus = 'connecting' | 'ready' | 'not-available';
+export const useAiConnection = create<{ status: AiConnectionStatus }>()(() => ({
+  status: 'connecting',
+}));
 
 // The server has checked the arguments against the definitions in `tools.ts`.
 type Args<T extends (args: never) => unknown> = Parameters<T>[0];
@@ -82,11 +86,10 @@ export function startAiConnection(navigate: Navigate): () => void {
     const previous = socket;
     socket = null;
     previous?.close();
-    useAiConnection.setState({ connected: false });
+    useAiConnection.setState({ status: 'connecting' });
   };
 
   const connect = () => {
-    disconnect();
     const { enabled, token } = useAiAccess.getState();
     if (!enabled || !token) return;
     const current = new WebSocket(`${window.location.origin.replace(/^http/, 'ws')}${TAB_PATH}`);
@@ -105,12 +108,13 @@ export function startAiConnection(navigate: Navigate): () => void {
         if (call) void answer(call, current);
       } else {
         delay = RETRY_MIN;
-        useAiConnection.setState({ connected: true });
+        useAiConnection.setState({ status: 'ready' });
       }
     };
     current.onclose = () => {
       if (current !== socket) return;
-      useAiConnection.setState({ connected: false });
+      const wasReady = useAiConnection.getState().status === 'ready';
+      useAiConnection.setState({ status: wasReady ? 'connecting' : 'not-available' });
       retry = setTimeout(connect, delay);
       delay = Math.min(RETRY_MAX, delay * 2);
     };
@@ -126,6 +130,7 @@ export function startAiConnection(navigate: Navigate): () => void {
   const stopWatching = useAiAccess.subscribe((next, previous) => {
     if (next.enabled === previous.enabled && next.token === previous.token) return;
     delay = RETRY_MIN;
+    disconnect();
     connect();
   });
   connect();
