@@ -3,7 +3,6 @@ import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { readDatabase, requireAllData } from '../../tools/data/check.ts';
-import { keepCopy } from '../../tools/data/copies.ts';
 import { databaseIn } from '../../tools/data/folder.ts';
 import { takeLock, whileStopped } from '../../tools/data/lock.ts';
 import { updateDatabase } from '../../tools/data/update.ts';
@@ -107,10 +106,13 @@ describe('updating the database', () => {
     const folder = temporaryFolder();
     const file = databaseIn(folder.state);
     createOlderDatabase(file).close();
+    mkdirSync(folder.copies, { recursive: true });
+    const earlier = [1, 2, 3].map((day) => `2025-01-0${day}-1200-00-before-x.sqlite`);
+    for (const name of earlier) writeFileSync(join(folder.copies, name), '');
     await updateDatabase(folder);
-    const copies = readdirSync(folder.copies);
-    expect(copies).toHaveLength(1);
-    const copy = join(folder.copies, copies[0]!);
+    const copies = readdirSync(folder.copies).toSorted();
+    expect(copies).toEqual([...earlier, expect.any(String)]);
+    const copy = join(folder.copies, copies.at(-1)!);
     expect(readDatabase(copy, (db) => db.prepare('SELECT text FROM notes').all())).toEqual([
       { text: 'Do not lose me' },
     ]);
@@ -118,7 +120,7 @@ describe('updating the database', () => {
     expect([countIn(file, 'notes'), countIn(file, 'workspaces')]).toEqual([1, 0]);
 
     await updateDatabase(folder);
-    expect(readdirSync(folder.copies)).toEqual(copies);
+    expect(readdirSync(folder.copies).toSorted()).toEqual(copies);
   });
 
   it('refuses when a migration was changed after it had been applied', async () => {
@@ -147,21 +149,32 @@ describe('updating the database', () => {
     expect(() => countIn(file, 'workspaces')).toThrow('no such table');
   });
 
-  it('keeps only the last copies, and nothing else is removed', async () => {
+  it('keeps only the last copies, and removes the others only when the update has worked', async () => {
     const folder = temporaryFolder();
     const file = databaseIn(folder.state);
-    createOlderDatabase(file).close();
+    const db = createOlderDatabase(file);
+    db.exec('CREATE TABLE questions (id TEXT)');
+    db.close();
     mkdirSync(folder.copies, { recursive: true });
-    writeFileSync(join(folder.copies, 'my-own.sqlite'), '');
-    for (let day = 1; day <= 7; day++) {
-      writeFileSync(join(folder.copies, `2025-01-0${day}-1200-00-before-x.sqlite`), '');
-    }
-    const copy = await keepCopy(folder, file, 'test');
-    expect(readdirSync(folder.copies).toSorted()).toEqual([
-      ...[4, 5, 6, 7].map((day) => `2025-01-0${day}-1200-00-before-x.sqlite`),
-      basename(copy),
+    const add = (name: string) => writeFileSync(join(folder.copies, name), '');
+    const earlier = [1, 2, 3, 4, 5].map((day) => `2025-01-0${day}-1200-00-before-x.sqlite`);
+    for (const name of ['my-own.sqlite', ...earlier]) add(name);
+    // Left by a process that was stopped while it was copying.
+    for (const end of ['part', 'part-journal']) add(`2025-01-06-1200-00-before-x.sqlite.${end}`);
+
+    await expect(updateDatabase(folder)).rejects.toThrow('could not be updated');
+    const failed = readdirSync(folder.copies).toSorted();
+    expect(failed).toEqual([
+      ...earlier,
+      expect.stringMatching(/^2\d{3}-.*\.sqlite$/),
       'my-own.sqlite',
     ]);
+
+    changeByHand(folder, 'DROP TABLE questions');
+    await updateDatabase(folder);
+    const updated = readdirSync(folder.copies).toSorted();
+    expect(updated).toHaveLength(6);
+    expect(updated).toEqual(expect.arrayContaining(['my-own.sqlite', ...earlier.slice(2)]));
   });
 });
 

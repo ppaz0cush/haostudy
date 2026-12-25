@@ -3,7 +3,7 @@ import { plural } from '@/shared/lib/format';
 import { Refusal, tell } from '../command.ts';
 import { findSchemaDifferences } from '../stored/schema.ts';
 import { readDatabase } from './check.ts';
-import { keepCopy } from './copies.ts';
+import { keepCopy, removeOldCopies } from './copies.ts';
 import { databaseIn, type DataFolder } from './folder.ts';
 import { applyMigrations, readMigrations } from './migrations.ts';
 
@@ -43,4 +43,5 @@ async function applyWaiting(folder: DataFolder, file: string): Promise<void> {
       `${plural(left.length, 'migration')} did not reach ${file}: ${left.join(', ')}`,
     );
   }
+  removeOldCopies(folder);
 }
