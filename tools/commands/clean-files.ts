@@ -86,7 +86,7 @@ interface UnusedFile extends StoredFile {
 const describeWaiting = (waiting: readonly WaitingFile[]): string => {
   if (waiting.length === 0) return '';
   const first = new Date(Math.min(...waiting.map(({ unusedSince }) => unusedSince.getTime())));
-  return `\nNothing uses ${plural(waiting.length, 'other file')} (${formatSize(sizeOf(waiting))}), but nobody knows since when. If that is still so, the first can be deleted after ${dayOfDeletion(first)}.`;
+  return `\nNot used, but for less than 30 days as far as anybody knows: ${plural(waiting.length, 'file')}, ${formatSize(sizeOf(waiting))}. Run this again after ${dayOfDeletion(first)}.`;
 };
 
 async function findUnused(

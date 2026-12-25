@@ -28,18 +28,18 @@ interface Choice {
 }
 
 async function openPlace(place: string | undefined, choice: Choice): Promise<Source> {
-  const { installation = userData() } = choice;
+  const { installation = userData(), onlyPresent } = choice;
   if (place === undefined) return openLocal(installation);
-  if (isAddress(place)) return openRemote(place);
-  const path = resolve(place);
-  if (!existsSync(path)) throw new Refusal(`${path} does not exist.`);
-  if (statSync(path).isDirectory()) {
-    return existsSync(join(path, 'state'))
-      ? openLocal(dataFolderAt(path))
-      : openBackup(path, choice);
+  const path = isAddress(place) ? null : resolve(place);
+  if (path && !existsSync(path)) throw new Refusal(`${path} does not exist.`);
+  const isFolder = path !== null && statSync(path).isDirectory();
+  const start = path && !isFolder ? await (await openAsBlob(path)).slice(0, 16).text() : '';
+  if (path && (isFolder ? !existsSync(join(path, 'state')) : start.startsWith('PK'))) {
+    return openBackup(path, choice);
   }
-  const start = await (await openAsBlob(path)).slice(0, 16).text();
-  if (start.startsWith('PK')) return openBackup(path, choice);
+  if (onlyPresent) throw new Refusal(`Only a backup can be used without its history: ${place}`);
+  if (!path) return openRemote(place);
+  if (isFolder) return openLocal(dataFolderAt(path));
   if (start.startsWith('SQLite format 3')) {
     return requireTables(await openDatabase(path, path, filesOf(installation)));
   }

@@ -275,6 +275,14 @@ describe('a damaged backup', () => {
     expect(valuesOf(empty, 'SELECT id FROM concepts')).toHaveLength(3);
   });
 
+  it('is the only place that can be used without its history', async () => {
+    const [data, empty] = [await filledData(), temporaryFolder()];
+    for (const place of [data.path, databaseIn(data.state), 'https://study.example']) {
+      await expect(runRestore(place, empty, 'without-history')).rejects.toThrow('Only a backup');
+    }
+    expect(existsSync(empty.state)).toBe(false);
+  });
+
   it('is recognized when the archive was not copied completely', async () => {
     const half = join(temporaryFolder().path, 'half.zip');
     writeFileSync(half, readFileSync((await shared()).file).subarray(0, -500));

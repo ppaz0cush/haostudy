@@ -8,7 +8,6 @@ import {
 import type { Drawing, Id, RichDocument } from '@/domain';
 import { unknownContent } from '@/domain/document/unknown-content';
 import { formatSize, plural } from '@/shared/lib/format';
-import { documentsOfDeleted } from '../../server/history/deleted.ts';
 import { ApiError } from '../../server/http/errors.ts';
 import { requireValid } from '../../server/records/validate.ts';
 import { sha256Of } from '../checksum.ts';
@@ -223,31 +222,22 @@ function checkReferences(
 }
 
 /** What nothing leads to. The trash of the app lists these texts and drawings as well. */
-function findUnused({ db }: Source, workspaceId: string, records: WireTables): Finding[] {
-  const owners = nameOwners(records);
-  const inTrash = new Set(
-    db
-      .prepare(documentsOfDeleted())
-      .all(workspaceId)
-      .map(({ id }) => id),
-  );
-  return [
-    note(
-      'documents-without-owner',
-      'Documents belong to nothing. The trash of the app shows them',
-      readStored(records, 'documents')
-        .filter(({ id }) => !owners.has(id) && !inTrash.has(id))
-        .map(({ id, plainText }) => `${id}: ${plainText.trim().slice(0, 60) || 'empty'}`),
+const findUnused = ({ db }: Source, workspaceId: string, records: WireTables): Finding[] => [
+  note(
+    'documents-without-owner',
+    'Documents belong to nothing. The trash of the app shows them',
+    withoutMention(db, workspaceId, readStored(records, 'documents')).map(
+      ({ id, plainText }) => `${id}: ${plainText.trim().slice(0, 60) || 'empty'}`,
     ),
-    note(
-      'unused-drawings',
-      'Drawings are in no document. The trash of the app shows them',
-      withoutMention(db, workspaceId, records.drawings).map(({ id }) => id),
-    ),
-    note(
-      'unused-files',
-      'Files are used by nothing. “clean-files” deletes them after 30 days',
-      findUnusedRecords(db, workspaceId).map(({ id, name }) => `${id}: ${name}`),
-    ),
-  ];
-}
+  ),
+  note(
+    'unused-drawings',
+    'Drawings are in no document. The trash of the app shows them',
+    withoutMention(db, workspaceId, records.drawings).map(({ id }) => id),
+  ),
+  note(
+    'unused-files',
+    'Files are used by nothing. “clean-files” deletes them after 30 days',
+    findUnusedRecords(db, workspaceId).map(({ id, name }) => `${id}: ${name}`),
+  ),
+];

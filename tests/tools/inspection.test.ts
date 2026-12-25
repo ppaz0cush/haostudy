@@ -86,6 +86,19 @@ describe('integrity', () => {
     expect(lost?.items).toEqual(['doc_nobody: Belongs to nothing']);
   });
 
+  it('reads a copy from before an update, which does not have every column yet', async () => {
+    const folder = await filledData();
+    const before = await check(folder);
+    for (const sql of [
+      'DROP INDEX changes_by_step',
+      'DROP INDEX changes_deletions',
+      'ALTER TABLE changes DROP COLUMN step_id',
+    ]) {
+      changeByHand(folder, sql);
+    }
+    expect(await check(folder)).toEqual(before);
+  });
+
   it('names what lost something, and what it was', async () => {
     const folder = await filledData();
     changeByHand(folder, `DELETE FROM documents WHERE id = 'doc_answer' AND ${CURRENT}`);
