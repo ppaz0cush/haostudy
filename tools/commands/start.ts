@@ -1,11 +1,12 @@
 import { createBuilder, preview } from 'vite';
 import { Refusal, tell, type Command } from '../command.ts';
+import { askWhoIsThere } from '../data/address.ts';
 import { requireAllData } from '../data/check.ts';
 import { REPOSITORY, userData, type DataFolder } from '../data/folder.ts';
 import { takeLock } from '../data/lock.ts';
 import { updateDatabase } from '../data/update.ts';
 
-const PORT = 5180;
+export const PORT = 5180;
 
 export const start: Command = {
   name: 'start',
@@ -20,10 +21,11 @@ Ctrl+C. When it is running already, nothing happens.
     const folder = userData(option('data'));
     const port = Number(option('port') ?? process.env.PORT ?? PORT);
     const address = `http://localhost:${port}`;
-    const answer = await whoAnswers(address);
+    const answer = await askWhoIsThere(address);
+    const isHaoStudy = answer !== null && answer !== 'another program';
     const release = takeLock(folder);
     if (!release) {
-      if (answer !== 'HaoStudy') {
+      if (!isHaoStudy) {
         throw new Refusal(
           `The data in ${folder.path} is in use, but HaoStudy does not answer at ${address}. It is just starting, runs at another port, or another command is working with the data.`,
         );
@@ -37,7 +39,7 @@ Ctrl+C. When it is running already, nothing happens.
     try {
       if (answer) {
         throw new Refusal(
-          `${answer} is using ${address}, but not with the data in ${folder.path}. Stop it first.`,
+          `${isHaoStudy ? 'HaoStudy' : 'Another program'} is using ${address}, but not with the data in ${folder.path}. Stop it first.`,
         );
       }
       await serve(folder, port);
@@ -48,16 +50,6 @@ Ctrl+C. When it is running already, nothing happens.
     }
   },
 };
-
-async function whoAnswers(address: string): Promise<'HaoStudy' | 'Another program' | null> {
-  try {
-    const response = await fetch(`${address}/api/v1/health`, { signal: AbortSignal.timeout(5000) });
-    const health = (await response.json().catch(() => null)) as { dataVersion?: number } | null;
-    return health?.dataVersion ? 'HaoStudy' : 'Another program';
-  } catch {
-    return null;
-  }
-}
 
 async function serve(folder: DataFolder, port: number): Promise<void> {
   // Also read by vite.config.ts, for the runtime of the server.

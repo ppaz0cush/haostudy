@@ -1,5 +1,5 @@
 import { Refusal, type Command } from '../command.ts';
-import { PLACES, withSource } from '../stored/open.ts';
+import { PLACES, withSource } from '../places.ts';
 import { describeSchema } from '../stored/schema.ts';
 import { count, formatTable } from '../text.ts';
 

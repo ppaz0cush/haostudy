@@ -1,13 +1,16 @@
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
+import { copyDatabase } from '../../tools/data/copies.ts';
 import { dataFolderAt, databaseIn, type DataFolder } from '../../tools/data/folder.ts';
 import { keyOfFile } from '../../tools/data/runtime.ts';
 import { compare } from '../../tools/stored/compare.ts';
 import { checkIntegrity } from '../../tools/stored/integrity.ts';
-import { withSource } from '../../tools/stored/open.ts';
+import { withSource } from '../../tools/places.ts';
 import { describeSchema, findSchemaDifferences } from '../../tools/stored/schema.ts';
+import { sourceFrom } from '../../tools/stored/source.ts';
 import { readStatistics } from '../../tools/stored/statistics.ts';
-import { changeByHand, filledData, withRuntime } from './temporary-data.ts';
+import { changeByHand, filledData, temporaryFolder, withRuntime } from './temporary-data.ts';
 
 const check = (folder: DataFolder) => withSource(folder.path, checkIntegrity);
 const problemsOf = async (folder: DataFolder) =>
@@ -99,13 +102,25 @@ describe('comparing', () => {
     expect(result.files.checked).toBe(5);
   });
 
+  it('sees what a migration does to a copy that shares its files', async () => {
+    const folder = await filledData();
+    const copy = join(temporaryFolder().path, 'copy.sqlite');
+    await copyDatabase(databaseIn(folder.state), copy);
+    changeByHand(folder, `UPDATE concepts SET title = 'Another' WHERE id = 'cpt_1'`);
+    await withSource(folder.path, async (source) => {
+      const before = sourceFrom('before', copy, source, async () => {});
+      expect((await compare(before, source, 'everything')).isSame).toBe(false);
+      await before.close();
+    });
+  });
+
   it('allows a new table and a new column', async () => {
     const result = await compareAfter('ALTER TABLE concepts ADD COLUMN mood TEXT');
     expect(result).toMatchObject({ isSame: true, newColumns: ['concepts.mood'] });
   });
 
   it.each([
-    ['a missing row', `DELETE FROM saved_views`, null],
+    ['a missing row', `DELETE FROM saved_views WHERE ${CURRENT}`, 'saved_views'],
     [
       'one blank more',
       `UPDATE concepts SET description = description || ' ' WHERE id = 'cpt_1' AND ${CURRENT}`,
@@ -129,7 +144,6 @@ describe('comparing', () => {
     ],
   ])('notices %s', async (_, sql, table) => {
     const result = await compareAfter(sql);
-    if (table === null) return expect(result.isSame).toBe(true);
     expect(result.isSame).toBe(false);
     const different = result.tables.filter(
       ({ missing, added, changed }) => missing.length + added.length + changed.length > 0,

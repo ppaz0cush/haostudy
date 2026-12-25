@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Refusal } from '../command.ts';
+import { DamagedDatabase, isDamage } from './damage.ts';
 import { databaseIn, type DataFolder } from './folder.ts';
 import { countRows } from '../stored/tables.ts';
 import { hasTable, readMigrations } from './migrations.ts';
@@ -75,13 +76,14 @@ docs/maintenance.md explains what to do, in “It refuses to start”.`);
 
 function requireIntact(file: string): void {
   if (!existsSync(file)) return;
+  let problem: string;
   try {
-    const problem = readDatabase(file, (db) => db.prepare('PRAGMA quick_check(1)').get()!);
-    if (problem.quick_check === 'ok') return;
-    throw new Error(String(problem.quick_check));
-  } catch (error) {
-    throw new Refusal(
-      `The database ${file} is damaged: ${(error as Error).message}. Nothing was changed. docs/maintenance.md explains what to do, in “The database is damaged”.`,
+    problem = String(
+      readDatabase(file, (db) => db.prepare('PRAGMA quick_check(1)').get()!).quick_check,
     );
+  } catch (error) {
+    if (!isDamage(error)) throw error;
+    problem = (error as Error).message;
   }
+  if (problem !== 'ok') throw new DamagedDatabase(file, problem);
 }

@@ -42,3 +42,11 @@ export const quoteName = (name: string): string => `"${name.replaceAll('"', '""'
 
 export const countRows = (db: DatabaseSync, table: string): number =>
   Number(db.prepare(`SELECT count(*) AS n FROM ${quoteName(table)}`).get()!.n);
+
+/** The rows of every table that a backup contains. */
+export const countAll = (db: DatabaseSync): Record<string, number> =>
+  Object.fromEntries(
+    readTables(db)
+      .filter(({ name }) => !PRIVATE_TABLES.includes(name))
+      .map(({ name }) => [name, countRows(db, name)]),
+  );

@@ -1,22 +1,30 @@
 import { parseArgs } from 'node:util';
 import { Refusal, type Command, type Report } from './command.ts';
+import { backup } from './commands/backup.ts';
 import { cleanFiles } from './commands/clean-files.ts';
 import { compare } from './commands/compare.ts';
 import { dev } from './commands/dev.ts';
+import { health } from './commands/health.ts';
 import { integrity } from './commands/integrity.ts';
 import { migrations } from './commands/migrations.ts';
+import { restore } from './commands/restore.ts';
 import { schema } from './commands/schema.ts';
 import { start } from './commands/start.ts';
 import { stats } from './commands/stats.ts';
+import { verify } from './commands/verify.ts';
 
 const COMMANDS: readonly Command[] = [
   start,
   dev,
+  health,
   stats,
   schema,
   migrations,
   integrity,
   compare,
+  backup,
+  verify,
+  restore,
   cleanFiles,
 ];
 

@@ -4,10 +4,10 @@ import type { Command } from '../command.ts';
 import { databaseIn } from '../data/folder.ts';
 import { applyMigrations, readMigrations } from '../data/migrations.ts';
 import { compare, type Comparison } from '../stored/compare.ts';
-import { PLACES, withSource } from '../stored/open.ts';
+import { PLACES, withSource } from '../places.ts';
+import { describeComparison } from '../stored/describe.ts';
 import { findSchemaDifferences } from '../stored/schema.ts';
 import { sourceFrom, temporaryFolder, type Source } from '../stored/source.ts';
-import { describeComparison } from './compare.ts';
 
 export const migrations: Command = {
   name: 'migrations',

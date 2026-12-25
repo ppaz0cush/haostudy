@@ -1,7 +1,7 @@
 import type { Command } from '../command.ts';
-import { checkIntegrity, type Finding } from '../stored/integrity.ts';
-import { PLACES, withSource } from '../stored/open.ts';
-import { count } from '../text.ts';
+import { describeFindings } from '../stored/describe.ts';
+import { checkIntegrity } from '../stored/integrity.ts';
+import { PLACES, withSource } from '../places.ts';
 
 const FROM = { from: { type: 'string' } } as const;
 
@@ -27,20 +27,3 @@ ${PLACES}`,
       };
     }),
 };
-
-const SHOWN_ITEMS = 10;
-
-function describeFindings(findings: readonly Finding[], isComplete = false): string {
-  const problems = findings.filter(({ isProblem }) => isProblem).length;
-  const lists = findings.map(({ isProblem, title, items }) => {
-    const shown = isComplete ? items : items.slice(0, SHOWN_ITEMS);
-    const rest = items.length - shown.length;
-    return `${isProblem ? 'PROBLEM' : 'Note'}: ${title} (${items.length})
-${shown.map((item) => `  ${item}`).join('\n')}${rest > 0 ? `\n  … and ${rest} more (--all)` : ''}`;
-  });
-  const conclusion =
-    problems === 0
-      ? 'No problems found.'
-      : `${count(problems, 'problem')} found. Nothing was changed.`;
-  return [...lists, conclusion].join('\n\n');
-}

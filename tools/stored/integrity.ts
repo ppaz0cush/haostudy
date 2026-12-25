@@ -13,7 +13,7 @@ import { ApiError } from '../../server/http/errors.ts';
 import { requireValid } from '../../server/records/validate.ts';
 import { sha256Of } from '../checksum.ts';
 import { count, formatSize } from '../text.ts';
-import { nameOwners } from './owners.ts';
+import { nameFiles, nameOwners } from './owners.ts';
 import { readRecords, readStored, readWorkspaces, type WireTables } from './records.ts';
 import { drawingsInBlocks, filesInBlocks, filesInDrawing } from './references.ts';
 import type { Source } from './source.ts';
@@ -142,14 +142,6 @@ function checkVersions({ db }: Source): Finding {
     rows.filter(({ record, size }) => !isReadable(record, size)).map(({ name }) => name),
   );
 }
-
-const nameFiles = ({ db }: Source): Map<string, string> =>
-  new Map(
-    db
-      .prepare('SELECT sha256, name FROM attachments')
-      .all()
-      .map(({ sha256, name }) => [String(sha256), String(name)]),
-  );
 
 function checkRecords(records: WireTables, sizes: ReadonlyMap<string, number>): Finding[] {
   const documents = readStored(records, 'documents');

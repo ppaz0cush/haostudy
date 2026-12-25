@@ -26,10 +26,10 @@ export interface Comparison {
 }
 
 /** What to compare: everything as it is stored, or only the present data as the user knows it. */
-export type Scope = 'everything' | 'content';
+export type Scope = Source['contains'];
 
 /** Bookkeeping of one server, which starts anew when the same data is imported somewhere else. */
-const BOOKKEEPING = ['workspaces', 'files', 'changes', 'content_versions'];
+const BOOKKEEPING = ['workspaces', 'files', 'changes', 'content_versions', 'settings'];
 const BOOKKEEPING_COLUMNS = ['workspace_id', 'revision', 'written_by'];
 
 /**
@@ -58,7 +58,7 @@ export async function compare(before: Source, after: Source, scope: Scope): Prom
       );
       return compareTable(db, table, other, scope);
     });
-    const files = await compareFiles(before, after);
+    const files = await compareFiles(before, after, scope);
     return {
       isSame:
         tables.every((it) => it.missing.length + it.added.length + it.changed.length === 0) &&
@@ -148,12 +148,23 @@ function isSameContent(before: unknown, after: unknown): boolean {
   }
 }
 
+const FILES = {
+  everything: 'SELECT sha256 FROM files ORDER BY sha256',
+  content: `SELECT DISTINCT sha256 FROM attachments
+    WHERE workspace_id = (SELECT id FROM workspaces WHERE status = 'current') ORDER BY sha256`,
+};
+
 /** Every file that the first can read. What it has lost already is a matter of its integrity. */
-async function compareFiles(before: Source, after: Source): Promise<Comparison['files']> {
-  const known = before.db.prepare('SELECT sha256 FROM files ORDER BY sha256').all();
+async function compareFiles(
+  before: Source,
+  after: Source,
+  scope: Scope,
+): Promise<Comparison['files']> {
+  const known = before.db.prepare(FILES[scope]).all() as { sha256: string }[];
   const result: Comparison['files'] = { checked: 0, missing: [], damaged: [] };
-  for (const { sha256 } of known as { sha256: string }[]) {
-    if (!(await before.readFile(sha256))) continue;
+  for (const { sha256 } of known) {
+    const expected = await before.readFile(sha256);
+    if (!expected || sha256Of(expected) !== sha256) continue;
     result.checked++;
     const content = await after.readFile(sha256);
     if (!content) result.missing.push(sha256);

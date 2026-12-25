@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Refusal } from '../command.ts';
+import { isDamage } from './damage.ts';
 import { databaseIn, type DataFolder } from './folder.ts';
 
 const isLocked = (error: unknown): boolean => String(error).includes('database is locked');
@@ -31,7 +32,8 @@ function isOpenElsewhere(file: string): boolean {
     db.exec('PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE; ROLLBACK');
     return false;
   } catch (error) {
-    if (isLocked(error)) return true;
+    // A damaged one must be replaceable, and nobody can work with it.
+    if (isLocked(error) || isDamage(error)) return isLocked(error);
     throw error;
   } finally {
     db.close();

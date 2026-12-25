@@ -1,5 +1,5 @@
 import type { Command } from '../command.ts';
-import { PLACES, withSource } from '../stored/open.ts';
+import { PLACES, withSource } from '../places.ts';
 import { readStatistics } from '../stored/statistics.ts';
 import { count, formatSize, formatTable } from '../text.ts';
 

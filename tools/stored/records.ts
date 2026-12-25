@@ -1,5 +1,11 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import { PARENTS_FIRST, type StoredRecords, type TableName, type WireRecord } from '@/contract';
+import {
+  PARENTS_FIRST,
+  type StoredRecords,
+  type TableName,
+  type WireRecord,
+  type WireRecords,
+} from '@/contract';
 import { fromWire } from '@/data/server/wire';
 import { DEFINITIONS, type Field } from '../../server/records/definitions.ts';
 import { quoteName } from './tables.ts';
@@ -8,7 +14,7 @@ type Row = Record<string, SQLOutputValue>;
 type Parts = Extract<Field, { kind: 'ids' | 'parts' }>;
 
 /** Everything in one workspace, as the API sends it. */
-export type WireTables = Record<TableName, WireRecord[]>;
+export type WireTables = { [T in TableName]: WireRecords[T][] };
 
 export interface WorkspaceRow {
   id: string;
@@ -34,7 +40,7 @@ export const readWorkspaces = (db: DatabaseSync): WorkspaceRow[] =>
 export const readRecords = (db: DatabaseSync, workspaceId: string): WireTables =>
   Object.fromEntries(
     PARENTS_FIRST.map((table) => [table, readTable(db, workspaceId, table)]),
-  ) as WireTables;
+  ) as unknown as WireTables;
 
 function readTable(db: DatabaseSync, workspaceId: string, name: TableName): WireRecord[] {
   const { table, fields } = DEFINITIONS[name];

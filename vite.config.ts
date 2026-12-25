@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +8,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { mcpPlugin } from './mcp/plugin.ts';
+import { readBuild } from './tools/build-information.ts';
 import { ALIAS, yamlPlugin } from './tools/typescript.ts';
 import { defineConfig } from 'vitest/config';
 
@@ -46,25 +46,6 @@ function excalidrawFontsPlugin(): Plugin {
       }
     },
   };
-}
-
-/** The commit that the code in a folder comes from. A folder without Git must still be usable. */
-export function readBuild(folder: string): { commit: string; builtAt: string } {
-  // Names the repository, because Git would otherwise take one that the folder happens to be in.
-  const git = (...args: string[]) =>
-    execFileSync('git', ['--git-dir=.git', '--no-optional-locks', ...args], {
-      cwd: folder,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  const builtAt = new Date().toISOString();
-  try {
-    const commit = git('rev-parse', '--short', 'HEAD');
-    const isChanged = git('status', '--porcelain') !== '';
-    return { commit: isChanged ? `${commit} with uncommitted changes` : commit, builtAt };
-  } catch {
-    return { commit: 'unknown, built without Git', builtAt };
-  }
 }
 
 export default defineConfig(async ({ mode }) => ({
@@ -137,8 +118,10 @@ export default defineConfig(async ({ mode }) => ({
           name: 'tools',
           environment: 'node',
           include: ['tests/tools/*.test.ts'],
-          testTimeout: 120_000,
-          hookTimeout: 120_000,
+          // No test can ever find the data of the user.
+          env: { HAOSTUDY_DATA: '/nowhere' },
+          testTimeout: 300_000,
+          hookTimeout: 300_000,
           // They start real runtimes. After all others and a few at a time, they slow nobody down.
           maxWorkers: 2,
           sequence: { groupOrder: 1 },

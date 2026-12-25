@@ -9,9 +9,17 @@ export interface StoredFile {
   storedAt: Date | null;
 }
 
+export type Files = Pick<Source, 'readFile' | 'listFiles'>;
+
 /** Everything that is stored somewhere: in a data folder, on a server or in a backup. */
 export interface Source {
   description: string;
+  /** Some places have only the present data, without history, kept data and the bookkeeping of the server. */
+  contains: 'everything' | 'content';
+  /**
+   * Where the tools put what belongs to it, such as its backups. Null for a copy that nobody works with.
+   */
+  home: string | null;
   /** A copy of the database that belongs to this command alone, so nothing can change while it reads. */
   file: string;
   db: DatabaseSync;
@@ -32,15 +40,18 @@ export function temporaryFolder(): { path: string; remove: () => void } {
 export function sourceFrom(
   description: string,
   file: string,
-  files: Pick<Source, 'readFile' | 'listFiles'>,
+  { readFile, listFiles }: Files,
   close: () => Promise<void>,
 ): Source {
   const db = new DatabaseSync(file);
   return {
     description,
+    contains: 'everything',
+    home: null,
     file,
     db,
-    ...files,
+    readFile,
+    listFiles,
     async close() {
       db.close();
       await close();

@@ -2,6 +2,7 @@ import type { WorkspaceSnapshot } from '@/contract';
 import {
   attachmentUrl,
   documentToPlainText,
+  EMPTY_QUESTION_FILTER,
   type Attachment,
   type DocBlock,
   type DocInline,
@@ -290,7 +291,23 @@ export function awkwardContent(): WorkspaceSnapshot {
           previousConfidence: null,
         },
       ],
-      savedViews: [],
+      savedViews: [
+        {
+          id: 'viw_1',
+          scope: 'questions',
+          name: ' My view ',
+          filter: { ...EMPTY_QUESTION_FILTER, text: 'a "b" %', confidences: [3, 0] },
+          layout: {
+            sorting: [{ id: 'title', desc: true }],
+            hiddenColumns: ['note'],
+            columnOrder: ['title', 'note'],
+            columnWidths: { title: 320.5 },
+            groupBy: 'topics',
+          },
+          order: 0.25,
+          ...dates,
+        },
+      ],
     },
     documents: [
       document('doc_everything', everyBlock),
