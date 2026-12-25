@@ -31,10 +31,7 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 **Documents and drawings**
 
 - After an update, "Try again" cannot load the editor or a drawing until the page is reloaded (`features/drawings/DrawingHost.tsx`).
-- Links that are pasted into a drawing can load content from other servers, against the spec (`ExcalidrawEditor.tsx`).
 - The Back button of the browser changes the page underneath an open drawing (`drawing-session.ts`).
-- The browser's own menu "Open image in new tab" runs a script inside of a stored SVG with access to the app's data. A
-  Content-Security-Policy would prevent it.
 - Properties of a block that the editor does not know are lost with the first edit ([decision](decisions/0003-rich-text.md)).
 - An image that is pasted, undone before its download has finished, and redone stays a link without a message.
 - When the first words of a document arrive from another tab while the cursor waits in the empty editor, typing continues that

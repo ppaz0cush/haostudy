@@ -14,6 +14,9 @@ import {
   type RichDocument,
 } from '@/domain';
 
+// Zod is faster when it may write code of its own, but the security policy of the page forbids that (public/_headers).
+z.config({ jitless: true });
+
 /**
  * Runtime checks for data that comes from outside the app, i.e. backup files. The `satisfies`
  * clauses make the compiler report a schema that no longer matches its entity.

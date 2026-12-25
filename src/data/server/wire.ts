@@ -23,7 +23,7 @@ export function toWire(
       ...drawing,
       content: JSON.stringify(content),
       conflicts: JSON.stringify(conflicts),
-      plainText: content.plainText.toWellFormed(),
+      plainText: repair(content.plainText),
     };
   }
   if (table === 'attachments') {
@@ -52,16 +52,19 @@ export function fromWire(table: TableName, record: WireRecord): StoredRecords[Ta
 
 /**
  * Text that was cut in the middle of an emoji has a half character at its end, which a database cannot
- * store. It would come back as something else, so it is replaced the same way here.
+ * store. It would come back as something else, so it is replaced the same way here. And what was copied from a
+ * terminal can contain an invisible character that tools for databases take for the end of the text.
  */
+const repair = (text: string): string => text.toWellFormed().replaceAll('\0', '');
+
 export function repairText<T extends object>(record: T): T {
-  // JSON writes half characters, and only those, as an escape sequence.
-  if (!/\\ud[89a-f]/.test(JSON.stringify(record))) return record;
-  const repair = (value: unknown): unknown => {
-    if (typeof value === 'string') return value.toWellFormed();
-    if (Array.isArray(value)) return value.map(repair);
+  // JSON writes these characters as escape sequences.
+  if (!/\\u(d[89a-f]|0000)/.test(JSON.stringify(record))) return record;
+  const repairAll = (value: unknown): unknown => {
+    if (typeof value === 'string') return repair(value);
+    if (Array.isArray(value)) return value.map(repairAll);
     if (typeof value !== 'object' || value === null) return value;
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, repair(item)]));
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, repairAll(item)]));
   };
-  return repair(record) as T;
+  return repairAll(record) as T;
 }

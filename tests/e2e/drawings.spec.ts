@@ -363,6 +363,17 @@ test.describe('drawings', () => {
     await expect.poll(() => widthOf(picture(page))).toBeGreaterThan(350);
   });
 
+  test('show a pasted link as text, and ask no other website', async ({ page }) => {
+    await openEditor(page);
+    await insertDrawing(page);
+    const link = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    await page.evaluate((text) => navigator.clipboard.writeText(text), link);
+    await page.mouse.move(700, 400);
+    await page.keyboard.press('Control+v');
+    await finish(page);
+    await expect(open(page, link)).toBeVisible();
+  });
+
   test('give the focus back to a picture that was opened before the editor was there', async ({
     page,
   }) => {
