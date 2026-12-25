@@ -69,6 +69,7 @@ function ListItem({ item }: { item: DocBlock }) {
   if (mark && !isTask) look.boxShadow = `-1.5em 0 ${mark}`;
   return (
     <li
+      data-block={item.id}
       data-checked={isTask ? Boolean(props.checked) : undefined}
       className={mark && 'doc-marked'}
       style={look}
@@ -85,7 +86,7 @@ function ListItem({ item }: { item: DocBlock }) {
 function Block({ block }: { block: DocBlock }) {
   const look = colors(block.props);
   return (
-    <div className={look.backgroundColor && 'doc-marked'} style={look}>
+    <div data-block={block.id} className={look.backgroundColor && 'doc-marked'} style={look}>
       <BlockContent block={block} />
       {block.children.length > 0 && (
         <div className="pl-6">

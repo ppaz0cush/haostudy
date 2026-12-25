@@ -1,4 +1,5 @@
 import { FileQuestion } from 'lucide-react';
+import { useEffect } from 'react';
 import {
   selectAdjacency,
   selectNodesByConcept,
@@ -8,6 +9,7 @@ import {
 } from '@/data';
 import type { Id } from '@/domain';
 import { TrashLink } from '@/features/history';
+import type { PassageTarget } from '@/navigation';
 import { EmptyState } from '@/shared/ui/feedback';
 import { Tabs } from '@/shared/ui/Tabs';
 import { showConceptTab, useConceptTab } from './concept-tab';
@@ -19,12 +21,24 @@ import { ConnectionList } from './ConnectionList';
 import { RelatedQuestions } from './RelatedQuestions';
 
 /** A concept in the side panel. */
-export function ConceptPanel({ conceptId }: { conceptId: Id }) {
+export function ConceptPanel({
+  conceptId,
+  passage,
+}: {
+  conceptId: Id;
+  /** Where to go in its document. */
+  passage: PassageTarget | null;
+}) {
   const concept = useConcept(conceptId);
   const { tab } = useConceptTab();
   const connections = useEntities(selectAdjacency).get(conceptId)?.length ?? 0;
   const questions = useEntities(selectQuestionsByConcept).get(conceptId)?.length ?? 0;
   const boards = useEntities(selectNodesByConcept).get(conceptId)?.length ?? 0;
+
+  const { blockId, request } = passage ?? {};
+  useEffect(() => {
+    if (blockId !== undefined && request !== undefined) showConceptTab('document');
+  }, [blockId, request]);
 
   if (!concept) return <MissingConcept />;
   return (
@@ -45,7 +59,9 @@ export function ConceptPanel({ conceptId }: { conceptId: Id }) {
         ]}
         className="sticky -top-1 z-10 mb-3 bg-bg pt-1"
       />
-      {tab === 'document' && <ConceptDocument key={concept.id} concept={concept} />}
+      {tab === 'document' && (
+        <ConceptDocument key={concept.id} concept={concept} passage={passage} />
+      )}
       {tab === 'connections' && <ConnectionList conceptId={concept.id} />}
       {tab === 'questions' && <RelatedQuestions concept={concept} />}
       {tab === 'boards' && <ConceptBoards conceptId={concept.id} />}

@@ -29,6 +29,27 @@ The app SHALL give every concept, question, board, topic tab and exploration an 
 - **WHEN** the page is reloaded with the side panel open
 - **THEN** the panel and the page behind it are restored
 
+### Requirement: Address of a passage
+
+The app SHALL give every block of a text an address: that of its concept or question, followed by `#` and the id of the block. It
+stays the same when the text around it changes. Opening it SHALL scroll to the passage and mark it for a moment, on the page and
+in the side panel.
+
+#### Scenario: Link to a passage
+
+- **WHEN** the user copies the address of a passage from the browser, writes it into another text as a link, and follows it
+- **THEN** the side panel shows the concept or question at this passage, also when it showed another part of it before
+
+#### Scenario: Passage in a toggle
+
+- **WHEN** the passage is inside of a toggle that is closed
+- **THEN** the toggle is opened
+
+#### Scenario: Deleted passage
+
+- **WHEN** the block does not exist any more
+- **THEN** the text is shown from its beginning, without an error
+
 ### Requirement: Keyboard use
 
 The app SHALL offer shortcuts for frequent actions, list them in one place, and ignore them while the user is typing. A button or link that has the focus SHALL keep the keys that press it or move on from it.

@@ -1,21 +1,16 @@
 import { useNavigate } from 'react-router';
-import { usePeek, type PeekTarget } from '@/navigation';
+import { peekTargetOf, usePeek } from '@/navigation';
 
 /** Recognizes links to this app, whether written as a path or as a copied URL. */
 function internalPath(href: string): string | null {
   if (href.startsWith('/')) return href;
   try {
     const url = new URL(href);
-    return url.origin === window.location.origin ? url.pathname + url.search : null;
+    return url.origin === window.location.origin ? url.pathname + url.search + url.hash : null;
   } catch {
     return null;
   }
 }
-
-const peekTarget = (path: string): PeekTarget | null => {
-  const [, type, id] = /^\/(concept|question)s\/([\w-]+)$/.exec(path) ?? [];
-  return id ? { type: type as PeekTarget['type'], id } : null;
-};
 
 /**
  * Follows a link inside a document: concepts and questions open in the side panel, other pages
@@ -33,7 +28,7 @@ export function useFollowLink(): (
       window.open(href, '_blank', 'noopener');
       return;
     }
-    const target = peekTarget(path);
+    const target = peekTargetOf(path);
     if (target) open(target);
     else void navigate(path);
   };

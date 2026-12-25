@@ -10,6 +10,7 @@ import {
 } from '@/domain';
 import { EditableDocument } from '@/features/documents';
 import { openHistory } from '@/features/history';
+import type { PassageTarget } from '@/navigation';
 import { formatShortcut, SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import { Kbd } from '@/shared/ui/Kbd';
@@ -21,7 +22,13 @@ import { RecallRating } from './RecallRating';
 const TOUCH_INTERVAL = 60_000;
 
 /** The stored answer, edited in place. It comes into existence with the first thing written. */
-export function AnswerEditor({ question }: { question: Question }) {
+export function AnswerEditor({
+  question,
+  passage,
+}: {
+  question: Question;
+  passage?: PassageTarget | null;
+}) {
   return (
     <EditableDocument
       key={question.id}
@@ -40,6 +47,7 @@ export function AnswerEditor({ question }: { question: Question }) {
       }}
       onOpenHistory={() => openHistory({ collection: 'questions', id: question.id })}
       placeholder="Write the answer you want to give in an interview"
+      passage={passage}
     />
   );
 }
@@ -48,7 +56,14 @@ export function AnswerEditor({ question }: { question: Question }) {
  * Keeps the answer hidden until it is asked for, then lets the reader rate their recall.
  * Give it a `key` with the question's id: every question starts hidden again.
  */
-export function AnswerSection({ question }: { question: Question }) {
+export function AnswerSection({
+  question,
+  passage,
+}: {
+  question: Question;
+  /** Where to go in the answer, once it is revealed. */
+  passage: PassageTarget | null;
+}) {
   // Without an answer there is nothing to hide, only something to write.
   const [revealed, setRevealed] = useState(question.answerDocumentId === null);
   /** The review that was made since the answer was revealed. It may have been taken back since. */
@@ -98,7 +113,7 @@ export function AnswerSection({ question }: { question: Question }) {
           </Button>
         )}
       </div>
-      <AnswerEditor question={question} />
+      <AnswerEditor question={question} passage={passage} />
       <div className="mt-5">
         <p className="mb-1.5 text-fg-muted">How well did you recall it?</p>
         <RecallRating value={rating ?? null} onRate={rate} />

@@ -2,7 +2,7 @@ import { ChevronDown, ChevronUp, ExternalLink, Maximize2, X } from 'lucide-react
 import { lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router';
 import { ConceptPanel } from '@/features/knowledge';
-import { peekHref, usePeek, usePeekList, type PeekTarget } from '@/navigation';
+import { peekHref, usePeek, usePeekList, type PassageTarget, type PeekTarget } from '@/navigation';
 import { UI } from '@/shared/config/ui-config';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { IconButton } from '@/shared/ui/Button';
@@ -17,11 +17,11 @@ const QuestionPanel = lazy(() =>
 
 /** Shows a concept or question next to the current page, which keeps its state. */
 export function PeekPanel() {
-  const { target } = usePeek();
-  return target && <OpenPanel target={target} />;
+  const { target, passage } = usePeek();
+  return target && <OpenPanel target={target} passage={passage} />;
 }
 
-function OpenPanel({ target }: { target: PeekTarget }) {
+function OpenPanel({ target, passage }: { target: PeekTarget; passage: PassageTarget | null }) {
   const { open, close } = usePeek();
   const navigate = useNavigate();
   const width = useShell((state) => state.peekWidth);
@@ -99,9 +99,9 @@ function OpenPanel({ target }: { target: PeekTarget }) {
         <ErrorBoundary onClose={close}>
           <Suspense fallback={<Loading />}>
             {target.type === 'concept' ? (
-              <ConceptPanel conceptId={target.id} />
+              <ConceptPanel conceptId={target.id} passage={passage} />
             ) : (
-              <QuestionPanel questionId={target.id} />
+              <QuestionPanel questionId={target.id} passage={passage} />
             )}
           </Suspense>
         </ErrorBoundary>
