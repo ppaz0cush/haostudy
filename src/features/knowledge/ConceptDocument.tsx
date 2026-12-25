@@ -1,6 +1,7 @@
 import { transact } from '@/data';
 import { updateConcepts, type Concept } from '@/domain';
 import { EditableDocument } from '@/features/documents';
+import { openHistory } from '@/features/history';
 
 const TOUCH_INTERVAL = 60_000;
 
@@ -23,6 +24,7 @@ export function ConceptDocument({ concept }: { concept: Concept }) {
           updateConcepts(tx, [concept.id], {}),
         );
       }}
+      onOpenHistory={() => openHistory({ collection: 'concepts', id: concept.id })}
       placeholder="Write what you know, or press “/” for headings, lists, code, tables and images"
     />
   );

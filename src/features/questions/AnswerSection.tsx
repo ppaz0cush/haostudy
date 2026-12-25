@@ -9,6 +9,7 @@ import {
   type Question,
 } from '@/domain';
 import { EditableDocument } from '@/features/documents';
+import { openHistory } from '@/features/history';
 import { formatShortcut, SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import { Kbd } from '@/shared/ui/Kbd';
@@ -37,6 +38,7 @@ export function AnswerEditor({ question }: { question: Question }) {
           updateQuestions(tx, [question.id], {}),
         );
       }}
+      onOpenHistory={() => openHistory({ collection: 'questions', id: question.id })}
       placeholder="Write the answer you want to give in an interview"
     />
   );

@@ -30,8 +30,8 @@ export function VersionBrowser({ table, id, trigger, onRestore, children }: Vers
   if (!current && earlier.length === 0) {
     return (
       <EmptyState
-        title="Nothing was written yet"
-        description="As soon as there is a text, its earlier versions are kept here."
+        title="There is no version yet"
+        description="Earlier versions are kept here as soon as there is a text."
       />
     );
   }

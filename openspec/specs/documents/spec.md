@@ -103,6 +103,12 @@ The app SHALL load a document only when it is shown and SHALL keep recently used
 - **WHEN** a document cannot be loaded
 - **THEN** the app says so and offers another attempt, and never shows an empty document instead
 
+#### Scenario: Text that got lost
+
+- **WHEN** something was written for a concept or question, and the server does not have it any more
+- **THEN** the app says that the text is missing, wherever it would be shown, instead of looking as if nothing had been written
+- **AND** it offers the version history, and an empty editor only when the user chooses to write a new text
+
 #### Scenario: The editor cannot be loaded
 
 - **WHEN** a document is opened and the editor itself cannot be fetched, for example without a connection

@@ -3,6 +3,7 @@ import type { Id } from '@/domain';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
 import { DocumentReader } from './DocumentReader';
+import { MissingText } from './MissingText';
 
 /** Loads a stored document and shows it read-only. */
 export function StoredReader({ documentId, className }: { documentId: Id; className?: string }) {
@@ -11,7 +12,7 @@ export function StoredReader({ documentId, className }: { documentId: Id; classN
     case 'loading':
       return <Loading label="Loading document…" />;
     case 'missing':
-      return <p className="py-3 text-fg-faint">This document is empty.</p>;
+      return <MissingText />;
     case 'error':
       return (
         <EmptyState
