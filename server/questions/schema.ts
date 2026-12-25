@@ -11,6 +11,7 @@ import {
   pageQuery,
   versionField,
 } from '../http/schemas';
+import { conceptRefSchema } from '../shared/concept-ref';
 import {
   archivedAtField,
   archivedFilter,
@@ -151,20 +152,18 @@ export const newReviewSchema = named('NewReview', z.strictObject({ confidence: c
 });
 export type NewReview = z.output<typeof newReviewSchema>;
 
-const linked = z.object({ id: z.string(), title: z.string() });
-
 export const questionDetailSchema = named(
   'QuestionDetail',
   questionSchema.extend({
     answer: documentSchema.nullable().optional().meta({ description: 'Null if there is none' }),
     reviews: z.array(reviewSchema).optional().meta({ description: 'The newest first' }),
-    concepts: z.array(linked).optional().meta({ description: 'What it is about, with titles' }),
+    concepts: z.array(conceptRefSchema).optional().meta({ description: 'What it is about' }),
   }),
   {
     ...(questionSchema.meta()?.example as QuestionAnswer),
     answer: null,
     reviews: [],
-    concepts: [{ id: 'cpt_cache_aside', title: 'Cache-aside' }],
+    concepts: [{ id: 'cpt_cache_aside', title: 'Cache-aside', archivedAt: null }],
   },
 );
 export type QuestionDetail = z.output<typeof questionDetailSchema>;

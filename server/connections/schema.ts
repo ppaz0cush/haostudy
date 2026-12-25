@@ -1,6 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import { COLORS, connectionPhrase, LINE_STYLES, type RelationshipType } from '@/domain';
 import { dates, named, pageOf, versionField } from '../http/schemas';
+import { conceptRefSchema, parseConceptRef, selectConceptRef } from '../shared/concept-ref';
 import type { Complete, Found, Selection } from '../shared/selection';
 
 const kindFields = {
@@ -78,7 +79,6 @@ export const toKind = ({ version, value }: Found<'relationshipTypes'>): KindAnsw
   } satisfies Complete<'relationshipTypes'>;
 };
 
-const end = z.object({ id: z.string(), title: z.string() });
 const connectionFields = {
   kindId: z.string().meta({ description: 'What the connection says, see GET /connection-kinds' }),
   directed: z.boolean().meta({
@@ -97,8 +97,8 @@ export const connectionSchema = named(
       id: z.string(),
       version: versionField,
       reads: z.string().meta({ description: 'The connection as a sentence' }),
-      source: end,
-      target: end,
+      source: conceptRefSchema,
+      target: conceptRefSchema,
       ...connectionFields,
       ...dates,
     })
@@ -110,8 +110,8 @@ export const connectionSchema = named(
     id: 'rel_01',
     version: '412-3f9a1c07',
     reads: 'Cache-aside uses Redis',
-    source: { id: 'cpt_cache_aside', title: 'Cache-aside' },
-    target: { id: 'cpt_redis', title: 'Redis' },
+    source: { id: 'cpt_cache_aside', title: 'Cache-aside', archivedAt: null },
+    target: { id: 'cpt_redis', title: 'Redis', archivedAt: null },
     kindId: 'rlt_uses',
     directed: true,
     label: '',
@@ -157,10 +157,9 @@ export const connectionChangeSchema = named(
 );
 export type ConnectionChange = z.output<typeof connectionChangeSchema>;
 
-/** Only the titles, so that reading a connection does not load two complete concepts. */
-export const TITLES: Selection['also'] = {
-  source: `(SELECT title FROM concepts WHERE workspace_id = t.workspace_id AND id = t.source_id)`,
-  target: `(SELECT title FROM concepts WHERE workspace_id = t.workspace_id AND id = t.target_id)`,
+export const ENDS: Selection['also'] = {
+  source: selectConceptRef('t.source_id'),
+  target: selectConceptRef('t.target_id'),
 };
 
 export function toConnection(
@@ -168,8 +167,8 @@ export function toConnection(
   kinds: readonly RelationshipType[],
 ): ConnectionAnswer {
   const { id, sourceId, targetId, typeId, directed, label, createdAt, updatedAt } = value;
-  const source = { id: sourceId, title: also.source ?? '' };
-  const target = { id: targetId, title: also.target ?? '' };
+  const source = parseConceptRef(sourceId, also.source);
+  const target = parseConceptRef(targetId, also.target);
   const kind = kinds.find((type) => type.id === typeId);
   return {
     id,

@@ -51,6 +51,47 @@ it('is read with everything around it', async () => {
   expect(only.document).toBeUndefined();
 });
 
+it('is marked wherever something refers to it when it is archived', async () => {
+  const old = await program.create('/concepts', { title: 'Old' });
+  const used = await program.create('/concepts', { title: 'Used' });
+  const connection = await program.create('/connections', { sourceId: old, targetId: used });
+  const board = await program.create('/boards', {
+    name: 'Board',
+    nodes: [{ conceptId: old }, { conceptId: used }],
+  });
+  const question = await program.create('/questions', { title: 'Why?', conceptIds: [old, used] });
+  const { archivedAt } = await program.ask<ConceptAnswer>('PATCH', `/concepts/${old}`, {
+    archived: true,
+  });
+  expect(archivedAt).toEqual(expect.any(String));
+
+  const source = { id: old, title: 'Old', archivedAt };
+  const target = { id: used, title: 'Used', archivedAt: null };
+  const connections = [{ source, target }];
+  expect(await program.ask('GET', `/concepts/${used}`)).toMatchObject({ connections });
+  expect(await program.ask('GET', `/questions/${question}`)).toMatchObject({
+    concepts: [source, target],
+  });
+  expect(await program.ask('GET', `/boards/${board}`)).toMatchObject({
+    nodes: expect.arrayContaining([
+      expect.objectContaining({ conceptId: old, title: 'Old', archivedAt }),
+      expect.objectContaining({ conceptId: used, title: 'Used', archivedAt: null }),
+    ]),
+    connections,
+  });
+  // What a change answers is made in another way.
+  const label = 'was replaced by';
+  expect(await program.ask('PATCH', `/connections/${connection}`, { label })).toMatchObject({
+    reads: 'Old was replaced by Used',
+    source,
+    target,
+  });
+  const moved = { nodes: [{ conceptId: old, x: 500 }] };
+  expect(await program.ask('PATCH', `/boards/${board}/nodes`, moved)).toMatchObject({
+    nodes: [{ conceptId: old, title: 'Old', archivedAt, x: 500 }],
+  });
+});
+
 it('is deleted with its connections and its places on boards, but not with its questions', async () => {
   const doomed = await program.create('/concepts', {
     title: 'Doomed',

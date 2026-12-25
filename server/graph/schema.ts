@@ -7,7 +7,7 @@ export const graphQuery = z.strictObject({
     description: 'The id of the concept or question to start from',
     example: 'cpt_redis',
   }),
-  depth: z.coerce.number().int().min(1).max(3).default(1).meta({
+  depth: z.coerce.number().int().min(1).max(4).default(1).meta({
     description:
       'How many steps to go. Start with 1: two steps already reach a large part of a well connected workspace',
   }),
@@ -16,7 +16,7 @@ export const graphQuery = z.strictObject({
       'outgoing: only follow connections from their source to their target, for example what something uses. incoming: the other way. Connections without a direction count as both',
   }),
   kindIds: listOf(z.string(), 'Only follow connections of these kinds, see GET /connection-kinds'),
-  limit: z.coerce.number().int().min(1).max(200).default(60).meta({
+  limit: z.coerce.number().int().min(1).max(300).default(60).meta({
     description:
       'How many concepts to return at most. The nearest ones and those with the most connections remain',
   }),
