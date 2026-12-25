@@ -92,6 +92,12 @@ The app SHALL highlight, hide and expand connections without changing the stored
 
 - **WHEN** the user expands a concept
 - **THEN** connected concepts that are not on the board appear as suggestions, which can be kept or dismissed
+- **AND** they cover neither each other nor what is on the board
+
+#### Scenario: Arrange while others are hidden
+
+- **WHEN** the user hides the other concepts and arranges or selects all
+- **THEN** that applies only to the concepts that are shown
 
 #### Scenario: Back to board
 
@@ -106,6 +112,11 @@ The app SHALL undo and redo everything done on a board, including renaming and c
 
 - **WHEN** the user moves a concept and presses Ctrl+Z
 - **THEN** it returns to its previous position
+
+#### Scenario: One action, one step
+
+- **WHEN** the user connects a concept to a new one, or moves a suggestion together with concepts of the board, and presses Ctrl+Z once
+- **THEN** all of it is undone, including the new concept
 
 #### Scenario: Undo a deletion
 

@@ -66,10 +66,16 @@ export async function findSession(db: D1Database, token: string): Promise<Sessio
   if (!isDue) return session;
   const latest = Date.parse(session.createdAt) + LONGEST;
   const expiresAt = session.expiresAt && new Date(Math.min(now + IDLE, latest)).toISOString();
-  await db
-    .prepare('UPDATE sessions SET last_used_at = ?1, expires_at = ?2 WHERE id = ?3')
-    .bind(new Date(now).toISOString(), expiresAt, session.id)
-    .run();
+  try {
+    await db
+      .prepare('UPDATE sessions SET last_used_at = ?1, expires_at = ?2 WHERE id = ?3')
+      .bind(new Date(now).toISOString(), expiresAt, session.id)
+      .run();
+  } catch (error) {
+    // For example, nothing can be written any more today. Reading has to go on.
+    console.warn(JSON.stringify({ event: 'use_not_noted', message: String(error) }));
+    return session;
+  }
   return { ...session, expiresAt };
 }
 

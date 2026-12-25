@@ -1,9 +1,10 @@
 import { Copy } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createAccessKey } from '@/data';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
 import { Input } from '@/shared/ui/Input';
+import { PasswordInput, UsernameForManagers } from './PasswordInput';
 import { useSubmit } from './use-submit';
 
 interface NewKeyDialogProps {
@@ -27,7 +28,7 @@ export function NewKeyDialog({ isOpen, onClose, onCreated }: NewKeyDialogProps) 
       description={
         key
           ? 'It is not shown again. Whoever has it can read and change everything here, so keep it like a password.'
-          : 'Name the program that will use it, so that you know later which key to take back.'
+          : 'Name the program that will use it, so that you know later which key to take back. Your password shows that it is you.'
       }
     >
       {key ? (
@@ -46,24 +47,43 @@ export function NewKeyDialog({ isOpen, onClose, onCreated }: NewKeyDialogProps) 
 
 function NameForm({ onCreated }: { onCreated: (key: string) => void }) {
   const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const passwordInput = useRef<HTMLInputElement>(null);
   const id = useId();
-  const { submit, error, isBusy } = useSubmit(async () => onCreated(await createAccessKey(name)));
+  const { submit, error, isBusy } = useSubmit(async () =>
+    onCreated(await createAccessKey(name, password)),
+  );
+  // Typing again replaces what was wrong.
+  useEffect(() => {
+    if (error) passwordInput.current?.select();
+  }, [error]);
+
   return (
-    <form onSubmit={submit} className="px-4 pt-1 pb-4">
-      <label htmlFor={id} className="font-medium">
-        Name
-      </label>
-      <Input
-        id={id}
-        autoFocus
-        value={name}
-        maxLength={60}
-        placeholder="For example Claude on my laptop"
-        onChange={(event) => setName(event.target.value)}
-        className="mt-1 h-8.5"
+    <form onSubmit={submit} className="flex flex-col gap-3 overflow-y-auto px-4 pt-1 pb-4">
+      <div>
+        <label htmlFor={id} className="font-medium">
+          Name
+        </label>
+        <Input
+          id={id}
+          autoFocus
+          value={name}
+          maxLength={60}
+          placeholder="For example Claude on my laptop"
+          onChange={(event) => setName(event.target.value)}
+          className="mt-1 h-8.5"
+        />
+      </div>
+      <UsernameForManagers />
+      <PasswordInput
+        ref={passwordInput}
+        label="Your password"
+        autoComplete="current-password"
+        value={password}
+        onValueChange={setPassword}
       />
       {error && (
-        <p role="alert" className="mt-2 text-danger">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}
@@ -71,8 +91,8 @@ function NameForm({ onCreated }: { onCreated: (key: string) => void }) {
         type="submit"
         variant="primary"
         size="lg"
-        disabled={!name.trim() || isBusy}
-        className="mt-4 w-full"
+        disabled={!name.trim() || !password || isBusy}
+        className="mt-1 w-full"
       >
         {isBusy ? 'One moment…' : 'Create key'}
       </Button>

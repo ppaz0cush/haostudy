@@ -63,6 +63,20 @@ The server SHALL never remove something from a text by accident. Whoever changes
 - **WHEN** a program has changed or removed blocks
 - **THEN** the answer contains them as they were, and they can be sent again
 
+### Requirement: Nothing for good
+
+A program SHALL not be able to do anything that the user cannot undo, even when it was misled by a text that it has read.
+
+#### Scenario: A program wants to delete for good
+
+- **WHEN** a program with a key empties the trash, replaces all data at once, or deletes earlier data
+- **THEN** the server refuses it, and only somebody who has signed in with the password can do that
+
+#### Scenario: A program changes a text again and again
+
+- **WHEN** a program changes a text several times on one day, and the user notices it a week later
+- **THEN** what the user had written last is still among the earlier versions
+
 ### Requirement: Several authors at once
 
 The server SHALL combine changes of programs with those of the user and of each other.

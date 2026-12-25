@@ -50,7 +50,7 @@ export function measureInteractions({ board, boardName, nodes, questions }: Size
   test('opening a cached document', async ({ page }) => {
     await page.goto('/knowledge');
     await page.getByLabel('Filter concepts').fill('redis cluster');
-    const link = page.getByRole('row', { name: /Redis Cluster/ }).getByRole('link');
+    const link = page.getByRole('grid').getByRole('link', { name: 'Redis Cluster', exact: true });
     const times: number[] = [];
     for (let run = 0; run <= RUNS; run++) {
       const time = await timeToFrame(

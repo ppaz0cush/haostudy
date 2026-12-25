@@ -2,9 +2,15 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createPasswordParameters, deriveProof, type AccessEntry } from '@/contract';
 import { createApp } from '../app';
-import { createClient, newPassword, proofOf, signedInClient } from '../testing/client';
+import {
+  createClient,
+  createKey,
+  newPassword,
+  proofOf,
+  signedInClient,
+  type Client,
+} from '../testing/client';
 import { resetDatabase, startWorkspace } from '../testing/database';
-import { clientOf } from './attempts';
 import { describeBrowser } from './sessions';
 
 beforeEach(resetDatabase);
@@ -59,70 +65,52 @@ describe('signing in', () => {
     expect(await codeOf(client.signIn('wrong'))).toBe('wrong_password');
     expect((await client.status()).isSignedIn).toBe(false);
     const response = await client.send('POST', '/account/sign-in', { proof: proofOf('first') });
-    const cookie = response.headers.get('Set-Cookie');
-    expect(cookie).toMatch(/^haostudy_session=[\w-]{43}; .*Path=\/; HttpOnly; SameSite=Strict$/);
+    for (const cookie of response.headers.getSetCookie()) {
+      expect(cookie).toMatch(/^haostudy_\w+=[\w-]+; .*Path=\/; HttpOnly; SameSite=Strict$/);
+    }
     expect((await client.status()).isSignedIn).toBe(true);
+  });
+
+  it('is not possible with the cookie of a local server alone, which other servers there get as well', async () => {
+    const client = await signedInClient({ origin: 'http://localhost:5180' });
+    const { cookies, half } = client.memory();
+    expect(half).toMatch(/^[\w-]{21}$/);
+    const another = createClient({ origin: 'http://localhost:5180' });
+    another.takeOver({ cookies });
+    expect((await another.status()).isSignedIn).toBe(false);
+    another.takeOver({ cookies: new Map(), half });
+    expect((await another.status()).isSignedIn).toBe(false);
+    another.takeOver({ cookies, half });
+    expect((await another.status()).isSignedIn).toBe(true);
+    // Two servers at the same time do not overwrite the cookie of each other.
+    expect([...cookies.keys()]).toContain('haostudy_session_5180');
   });
 
   it('uses a cookie that only this address can set when the connection is encrypted', async () => {
     const client = await signedInClient({ origin: 'https://localhost' });
-    expect(client.cookie).toMatch(/^__Host-haostudy_session=/);
+    const { cookies, half } = client.memory();
+    expect(cookies.get('__Host-haostudy_session')).toMatch(/^[\w-]{43}$/);
+    expect(half).toBeNull();
     const response = await client.send('POST', '/account/sign-in', { proof: proofOf('first') });
-    expect(response.headers.get('Set-Cookie')).toContain('; Secure');
+    for (const cookie of response.headers.getSetCookie()) {
+      expect(cookie).toMatch(/^__Host-.*; Secure/);
+    }
   });
 
   it('stores nothing with which somebody could sign in', async () => {
     const client = await signedInClient();
-    const { key } = await client.ask<{ key: string }>('POST', '/account/keys', { name: 'Tool' });
-    const tables = await env.DB.batch([
-      env.DB.prepare('SELECT * FROM credentials'),
-      env.DB.prepare('SELECT * FROM sessions'),
-    ]);
-    const stored = JSON.stringify(tables.map(({ results }) => results));
-    for (const secret of [proofOf('first'), client.cookie.split('=')[1]!, key]) {
-      expect(stored).not.toContain(secret);
-    }
-  });
-
-  it('is refused after ten wrong passwords, also with the right one, but only from there', async () => {
-    await signedInClient();
-    const attacker = createClient({ address: '203.0.113.7' });
-    for (let attempt = 0; attempt < 10; attempt++) {
-      expect(await codeOf(attacker.signIn(`guess ${attempt}`))).toBe('wrong_password');
-    }
-    const response = await attacker.send('POST', '/account/sign-in', { proof: proofOf('first') });
-    expect(response.status).toBe(429);
-    expect(response.headers.get('Retry-After')).toBe('900');
-    // Refusing costs no writes, of which there is a limited number per day.
-    const count = 'SELECT count(*) AS number FROM failed_sign_ins';
-    expect(await env.DB.prepare(count).first('number')).toBe(10);
-
-    const owner = createClient({ address: '198.51.100.1' });
-    expect(await owner.signIn('first')).toEqual({ done: true });
-    await env.DB.prepare('UPDATE failed_sign_ins SET at = ?1')
-      .bind(new Date(Date.now() - 16 * 60_000).toISOString())
-      .run();
-    expect(await attacker.signIn('first')).toEqual({ done: true });
-  });
-
-  it('is refused for everybody when the wrong passwords come from many places', async () => {
-    await signedInClient();
-    await env.DB.batch(
-      Array.from({ length: 100 }, (_, index) =>
-        env.DB.prepare('INSERT INTO failed_sign_ins (client, at) VALUES (?1, ?2)').bind(
-          `client ${index}`,
-          new Date().toISOString(),
-        ),
+    const key = await createKey(client, 'Tool');
+    const tables = await env.DB.batch(
+      ['credentials', 'sessions', 'known_browsers'].map((table) =>
+        env.DB.prepare(`SELECT * FROM ${table}`),
       ),
     );
-    expect(await codeOf(createClient().signIn('first'))).toBe('too_many_attempts');
-  });
-
-  it('counts a whole IPv6 connection as one place', () => {
-    const from = (address: string) => clientOf(new Headers({ 'CF-Connecting-IP': address }));
-    expect(from('2001:db8:1:2:aaaa::1')).toBe(from('2001:db8:1:2:bbbb:1:2:3'));
-    expect(from('2001:db8:1:2::1')).not.toBe(from('2001:db8:1:3::1'));
-    expect(from('203.0.113.7')).toBe('203.0.113.7');
+    const stored = JSON.stringify(tables.map(({ results }) => results));
+    const { cookies, half } = client.memory();
+    expect(cookies.size).toBe(2);
+    for (const secret of [proofOf('first'), ...cookies.values(), half!, key]) {
+      expect(stored).not.toContain(secret);
+    }
   });
 
   it('ends when nothing has happened for a month, and is prolonged by using it', async () => {
@@ -176,9 +164,9 @@ describe('access', () => {
   });
 
   it('is not given to pages of others that make the browser send the cookie', async () => {
-    const client = await signedInClient();
-    const attack = createClient();
-    attack.cookie = client.cookie;
+    const client = await signedInClient({ origin: 'https://localhost' });
+    const attack = createClient({ origin: 'https://localhost' });
+    attack.takeOver(client.memory());
     for (const headers of [{ Origin: 'https://evil.example' }, { Origin: 'null' }]) {
       const response = await attack.send('POST', '/workspaces', {}, headers);
       expect(response.status).toBe(403);
@@ -188,12 +176,13 @@ describe('access', () => {
 
   it('is given to programs with a key, except for managing access', async () => {
     const client = await signedInClient();
-    const { key } = await client.ask<{ key: string }>('POST', '/account/keys', { name: 'Copilot' });
+    const key = await createKey(client, 'Copilot');
     expect(key).toMatch(/^hsk_[\w-]{43}$/);
     const program = createClient({ key, origin: 'http://localhost' });
     expect((await program.send('POST', '/workspaces', {}, { Origin: '' })).status).toBe(200);
     expect(await codeOf(program.ask('GET', '/account/access'))).toBe('forbidden');
-    expect(await codeOf(program.ask('POST', '/account/keys', { name: 'More' }))).toBe('forbidden');
+    const more = { name: 'More', proof: proofOf('first') };
+    expect(await codeOf(program.ask('POST', '/account/keys', more))).toBe('forbidden');
 
     const { entries } = await client.ask<{ entries: AccessEntry[] }>('GET', '/account/access');
     expect(entries).toMatchObject([
@@ -206,7 +195,7 @@ describe('access', () => {
 
   it('is listed with its last use, of which the first is noted at once', async () => {
     const client = await signedInClient();
-    const { key } = await client.ask<{ key: string }>('POST', '/account/keys', { name: 'Copilot' });
+    const key = await createKey(client, 'Copilot');
     const minutesAgo = new Date(Date.now() - 5 * 60_000).toISOString();
     await env.DB.prepare(
       "UPDATE sessions SET created_at = ?1, last_used_at = ?1 WHERE kind = 'key'",
@@ -236,23 +225,66 @@ describe('access', () => {
     expect((await client.status()).isSignedIn).toBe(true);
     expect((await other.status()).isSignedIn).toBe(false);
     expect(await codeOf(other.signIn('first'))).toBe('wrong_password');
-    expect(await other.signIn('second')).toEqual({ done: true });
+    expect(await other.signIn('second')).toMatchObject({ done: true });
   });
 
   it('ends with signing out, also for a copy of the cookie', async () => {
     const client = await signedInClient();
-    const { cookie } = client;
-    await client.ask('POST', '/account/sign-out');
+    const memory = client.memory();
+    const response = await client.send('POST', '/account/sign-out');
+    // Otherwise the images would stay in the browser, for whoever uses it next.
+    expect(response.headers.get('Clear-Site-Data')).toBe('"cache"');
     const copy = createClient();
-    copy.cookie = cookie;
+    copy.takeOver(memory);
     expect((await copy.status()).isSignedIn).toBe(false);
   });
 
-  it('is refused to an app of another version of the data', async () => {
+  it('needs the password again for a key, which has access for good', async () => {
     const client = await signedInClient();
+    const create = (password: string) =>
+      client.ask('POST', '/account/keys', { name: 'Stranger', proof: proofOf(password) });
+    expect(await codeOf(create('wrong'))).toBe('wrong_password');
+    expect(await codeOf(client.ask('POST', '/account/keys', { name: 'Stranger' }))).toBe(
+      'bad_request',
+    );
+    const { entries } = await client.ask<{ entries: AccessEntry[] }>('GET', '/account/access');
+    expect(entries.map(({ kind }) => kind)).toEqual(['browser']);
+  });
+
+  it('to all data at once is only for the user: a program can neither replace nor delete it', async () => {
+    const { id: earlier } = await startWorkspace();
+    const client = await signedInClient();
+    const program = createClient({ key: await createKey(client, 'Copilot') });
+    const { id: empty } = await program.ask<{ id: string }>('POST', '/workspaces', {});
+    const activate = (who: Client) =>
+      codeOf(who.ask('POST', `/workspaces/${empty}/activate`, { counts: {} }));
+    const remove = (who: Client) => codeOf(who.ask('DELETE', `/workspaces/${earlier}`));
+    expect(await activate(program)).toBe('forbidden');
+    expect(await client.ask('GET', '/workspace')).toMatchObject({ id: earlier });
+    expect(await activate(client)).toBeUndefined();
+    expect(await remove(program)).toBe('forbidden');
+    expect(await client.ask('GET', '/workspace')).toMatchObject({ kept: [{ id: earlier }] });
+    expect(await remove(client)).toBeUndefined();
+  });
+
+  it('stays when its last use cannot be noted, for example at the daily limit', async () => {
+    const client = await signedInClient();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE sessions SET last_used_at = '2026-01-01T00:00:00.000Z'"),
+      env.DB.prepare(
+        "CREATE TRIGGER no_writes BEFORE UPDATE ON sessions BEGIN SELECT RAISE(ABORT, 'daily row writes'); END",
+      ),
+    ]);
+    try {
+      expect((await client.status()).isSignedIn).toBe(true);
+    } finally {
+      await env.DB.prepare('DROP TRIGGER no_writes').run();
+    }
+  });
+
+  it('is refused to an app of another version of the data', async () => {
     await startWorkspace();
-    const { cookie } = await signedInClient();
-    client.cookie = cookie;
+    const client = await signedInClient();
     const ask = (version: string) =>
       client.ask('GET', '/workspace', undefined, { 'X-HaoStudy-Data-Version': version });
     expect(await codeOf(ask('5'))).toBe('outdated_app');

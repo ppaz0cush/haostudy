@@ -12,8 +12,8 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `records/`                                                                                           | How records map to tables. `definitions.ts` is the only place that knows both; all SQL is made from it     |
 | `workspaces/`                                                                                        | Saving, catching up, loading, importing, switching to other data                                           |
 | `history/`                                                                                           | Earlier versions of texts, drawings and fields, the trash, and how long they are kept                      |
-| `files/`                                                                                             | Images and other files                                                                                     |
-| `auth/`                                                                                              | Password, sessions, keys for programs, limit of attempts                                                   |
+| `files/`                                                                                             | Images and other files. Space is reserved before a file arrives, because beyond 10 GB they cost money      |
+| `auth/`                                                                                              | Password, sessions, keys for programs, limit of attempts. `access.ts` says who may do what                 |
 | `settings/`                                                                                          | What the user has chosen, and how much space is used                                                       |
 | `maintenance/`                                                                                       | Health                                                                                                     |
 | `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them              |
@@ -45,6 +45,10 @@ The app only synchronizes (`workspaces/`). Programs get routes that explain them
   80 kB as well. `npx playwright test --project=perf server.spec` prints what every request costs, also in rows of the database.
 - **No transactions that look first and decide then.** Everything belongs into one `batch()`, whose first statement is a guard that
   fails when the workspace has moved on (`isRefusedByGuard` in `workspaces/workspaces.ts`).
+- **What cannot be undone needs `requireBrowser`.** An AI agent with a key can be misled by a text that it reads. Whatever it does has to end
+  in the trash or in the history.
+- **Whoever is not signed in must not be expensive.** Anybody can send requests, and rows and requests are limited per day. So look first at
+  what costs nothing, and count in one statement, because many requests can arrive at the same moment (`auth/attempts.ts`).
 - **The server never repairs what it gets.** Foreign keys refuse what does not fit. The client knows what the user wanted.
 - Routes only check and translate. Rules are in the domain or in a service.
 - A new route needs `summary`, `description` and `tags`: they are the documentation for AI agents (`/api/v1/openapi.json`), as are the

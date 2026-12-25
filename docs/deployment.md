@@ -57,10 +57,11 @@ Start it as described in [How a release works](#how-a-release-works). It creates
 
 The published app never lets a password be chosen in the browser: whoever finds the address first could do that. In the project
 folder on your computer, run `node tools/release/password.ts`. It asks for the password without showing it, and prints two lines.
-At Cloudflare, open _D1 SQL database, haostudy, Console_, paste both and execute them. If the console takes only one at a time, do it
-twice. Now sign in to the app.
+At Cloudflare, open _D1 SQL database, haostudy, Console_, paste all three and execute them. If the console takes only one at a time, do
+it one after the other. Now sign in to the app.
 
-The same sets a new password when you have forgotten it. All browsers have to sign in again, and no data changes.
+The same sets a new password when you have forgotten it. All browsers have to sign in again, keys of programs stay valid, and no data
+changes.
 
 ### 5. Your data
 
@@ -141,16 +142,19 @@ only fail with real data are the reason why the backup comes first. How to corre
 
 - **The app does not open:** `https://<address>/api/v1/health` says which version runs and whether the database answers.
 - **Something fails in the app:** _Workers & Pages, haostudy, Observability_ has the errors of the last seven days. They contain no text of
-  yours. Note the time and what you did, so that an agent finds the entry.
+  yours, and Cloudflare keeps no list of the addresses that were asked for. Note the time and what you did, so that an agent finds the entry.
 - **Error 1027, or nothing can be saved until the next morning:** a daily limit was reached, see [Costs and limits](#costs-and-limits).
 - **A release failed:** the page of the run in GitHub.
-- **A strange sign-in:** _Settings, Account_ lists all browsers and signs them out. Or set a new password as above.
+- **A strange sign-in:** _Settings, Account_ lists all browsers and signs them out. Or set a new password as above. Keys of programs stay
+  valid then, so also take back every key there that you do not know.
+- **"Too many wrong passwords" although you have tried none:** somebody else tries them. Browsers in which you have signed in before are
+  not affected. In a new one, wait for as long as the message says. Setting a new password as above lets everybody try again at once.
 
 ## Costs and limits
 
 Nothing, as long as you stay below these. Only the storage for files can cost anything at all, because Cloudflare charges for what is
-above its limit. The app therefore refuses new files at 9.5 GB. It does not count the backups, so delete old ones when files come close to
-that. At a daily limit the app stops until 00:00 UTC. A full database saves nothing new until something is deleted.
+above its limit. The app therefore refuses new files at 9 GB, also when many arrive at once. The rest is for the backups, which
+it does not count: look at them when files come close to that. At a daily limit the app stops until 00:00 UTC. A full database saves nothing new until something is deleted.
 
 | Free at Cloudflare                   | HaoStudy                                                    |
 | ------------------------------------ | ----------------------------------------------------------- |

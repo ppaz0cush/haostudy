@@ -1,5 +1,5 @@
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
-import { startTestServer, type Dataset, type TestServer } from './server.ts';
+import { cookieNameAt, startTestServer, type Dataset, type TestServer } from './server.ts';
 
 interface TestFixtures {
   /** Errors in the console of the browser that belong to the test. */
@@ -38,7 +38,7 @@ export const test = base.extend<TestFixtures, { dataset: Dataset; server: TestSe
   context: async ({ context, server, startWith, baseURL }, provide) => {
     if (startWith === 'demo') {
       const value = await server.reset();
-      await context.addCookies([{ name: 'haostudy_session', value, url: baseURL! }]);
+      await context.addCookies([{ name: cookieNameAt(baseURL!), value, url: baseURL! }]);
     } else await server.clear();
     await provide(context);
   },

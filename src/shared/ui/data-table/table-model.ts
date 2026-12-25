@@ -11,7 +11,8 @@ export interface DataTableColumn<T> {
   align?: 'end';
   /** Set to false for the column that identifies the row. */
   hideable?: boolean;
-  render: (row: T) => ReactNode;
+  /** `key` tells the places of a row apart that is listed in several groups. */
+  render: (row: T, key: string) => ReactNode;
   /** Ascending order. A column without it cannot be sorted. */
   compare?: (a: T, b: T) => number;
   /** The first click sorts descending, as expected for dates and counts. */
@@ -136,6 +137,31 @@ export function arrangeRows<T extends { id: string }>(
     }
   }
   return { items, orderedIds: [...orderedIds] };
+}
+
+/** The row at an index, or the next one in the direction of `step`, or else in the other one. */
+export function nearestRow<T>(items: readonly TableItem<T>[], index: number, step: 1 | -1): number {
+  const start = Math.max(0, Math.min(items.length - 1, index));
+  const find = (direction: 1 | -1) => {
+    let target = start;
+    while (items[target]?.kind === 'group') target += direction;
+    return items[target] ? target : -1;
+  };
+  const target = find(step);
+  return target >= 0 ? target : find(step === 1 ? -1 : 1);
+}
+
+/** Where an item that has disappeared would be: in front of what followed it `before` and still exists. */
+export function placeOf<T>(
+  key: string | null,
+  before: readonly TableItem<T>[],
+  items: readonly TableItem<T>[],
+): number {
+  const indexes = new Map(items.map((item, index) => [item.key, index]));
+  const from = before.findIndex((item) => item.key === key);
+  if (from < 0) return 0;
+  const follower = before.slice(from + 1).find((item) => indexes.has(item.key));
+  return follower ? indexes.get(follower.key)! : items.length;
 }
 
 /** Click cycles one column through its two directions and off; `additive` keeps other columns. */

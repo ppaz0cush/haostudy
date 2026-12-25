@@ -7,6 +7,14 @@ const signIn = async (page: Page, password = PASSWORD) => {
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.keyboard.press('Enter');
 };
+/** With nothing but the keyboard. */
+async function createKey(page: Page, password = PASSWORD): Promise<void> {
+  await page.getByRole('button', { name: 'Create a key…' }).click();
+  await page.keyboard.type('Weekly report');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type(password);
+  await page.keyboard.press('Enter');
+}
 const browsers = (page: Page) =>
   page.getByRole('region', { name: 'Signed-in browsers' }).getByRole('button', {
     name: /^Sign out/,
@@ -64,8 +72,10 @@ test.describe('account', () => {
   test('a key gives a program access until it is taken back', async ({ page, server }) => {
     const keys = page.getByRole('region', { name: 'Keys for programs' });
     await expect(keys).toContainText('There are no keys yet');
-    await keys.getByRole('button', { name: 'Create a key…' }).click();
-    await page.keyboard.type('Weekly report');
+    await createKey(page, 'something else');
+    const dialog = page.getByRole('dialog', { name: 'Create a key' });
+    await expect(dialog.getByRole('alert')).toContainText('The password is not correct');
+    await page.keyboard.type(PASSWORD);
     await page.keyboard.press('Enter');
     const key = await page.getByLabel('Key', { exact: true }).inputValue();
     await expect(page.getByRole('dialog')).toContainText('It is not shown again');
@@ -89,9 +99,7 @@ test.describe('account', () => {
 
   test('the copy button copies the key', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.getByRole('button', { name: 'Create a key…' }).click();
-    await page.keyboard.type('Weekly report');
-    await page.keyboard.press('Enter');
+    await createKey(page);
     await page.getByRole('button', { name: 'Copy key' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Copied' })).toBeVisible();
     const key = await page.getByLabel('Key', { exact: true }).inputValue();
@@ -110,7 +118,7 @@ test.describe('account', () => {
 });
 
 test.describe('signing out', () => {
-  test.use({ allowErrors: /status of (401|503)/ });
+  test.use({ allowErrors: /status of (401|503)|ERR_CACHE_MISS/ });
 
   test('waits until everything is saved', async ({ page, server }) => {
     await server.setPassword(PASSWORD);
@@ -131,5 +139,34 @@ test.describe('signing out', () => {
     await signIn(page);
     await page.getByRole('link', { name: 'Topics', exact: true }).click();
     await expect(topic).toHaveValue('Renamed while offline');
+  });
+
+  test('leaves no images behind, and signing in again is enough for all tabs', async ({
+    page,
+    context,
+    server,
+  }) => {
+    await server.setPassword(PASSWORD);
+    const image = page.waitForResponse(/attachments\/[^/]+\/content$/);
+    await page.goto('/concepts/cpt_redis-cluster');
+    const address = (await image).url();
+    const isKept = () =>
+      page.evaluate(async (url) => {
+        const options: RequestInit = { cache: 'only-if-cached', mode: 'same-origin' };
+        return (await fetch(url, options).catch(() => null))?.ok ?? false;
+      }, address);
+    expect(await isKept()).toBe(true);
+    const another = await context.newPage();
+    await another.goto('/settings/account');
+
+    await page.goto('/settings/account');
+    await page.getByRole('button', { name: 'Sign out of this browser' }).click();
+    await expect(page.getByRole('textbox', { name: 'Password' })).toBeVisible();
+    expect(await isKept()).toBe(false);
+
+    await signIn(page);
+    await expect(browsers(page)).toHaveCount(1);
+    await another.reload();
+    await expect(browsers(another)).toHaveCount(1);
   });
 });

@@ -19,7 +19,13 @@ export const newPasswordSchema = z.object({
 
 export const signInSchema = z.object({ proof });
 export const changePasswordSchema = z.object({ current: proof, next: newPasswordSchema });
-export const newKeySchema = z.object({ name: z.string().trim().min(1).max(60) });
+export const newKeySchema = z.object({ name: z.string().trim().min(1).max(60), proof });
+
+/** The answer to signing in. */
+export interface SignedIn {
+  /** The half of the session that the page has to keep (`SESSION_HEADER`); null when the cookie is enough. */
+  half: string | null;
+}
 
 export interface AccountStatus {
   isSignedIn: boolean;

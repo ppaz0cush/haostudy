@@ -18,6 +18,9 @@ export interface Database {
   batch: (statements: Statement[]) => Promise<unknown>;
 }
 
+/** What the cookie of a session is called at an address, see `cookieName` in server/auth/access.ts. */
+export const cookieNameAt = (origin: string): string => `haostudy_session_${new URL(origin).port}`;
+
 export interface TestServer {
   url: string;
   db: Database;
@@ -60,10 +63,10 @@ export async function startTestServer(dataset: Dataset): Promise<TestServer> {
     setFirstPassword: (db: Database, password: object) => Promise<void>;
   }>('server/auth/password.ts');
   const { fillServer } = await loadTypeScript<{
-    fillServer: (origin: string, key: string, dataset: Dataset) => Promise<string>;
+    fillServer: (origin: string, cookie: string, dataset: Dataset) => Promise<string>;
   }>('src/data/testing-demo.ts');
-  const { token: key } = await createSession(db, 'key', 'Test');
-  const template = await fillServer(origin, key, dataset);
+  const { token: session } = await createSession(db, 'browser', 'Test');
+  const template = await fillServer(origin, `${cookieNameAt(origin)}=${session}`, dataset);
   const { results: tables } = await db
     .prepare(
       `SELECT m.name, (SELECT group_concat(name) FROM pragma_table_info(m.name) WHERE name <> 'workspace_id') AS columns

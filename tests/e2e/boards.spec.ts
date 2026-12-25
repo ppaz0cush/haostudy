@@ -186,6 +186,26 @@ test.describe('boards', () => {
     await expect.poll(() => layoutOf(page)).toEqual(before);
   });
 
+  test('arranging leaves concepts alone that are hidden at the moment', async ({ page }) => {
+    await openBoard(page, 'redis-in-practice');
+    const before = await layoutOf(page);
+    await node(page, 'rate-limiting').click();
+    await page.keyboard.press('f');
+    await page.getByRole('button', { name: 'Hide others' }).click();
+    const shown = Object.keys(await layoutOf(page));
+    expect(shown.length).toBeLessThan(Object.keys(before).length);
+    await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'By closeness' }).click();
+    await expect.poll(async () => changedIn(before, await layoutOf(page))).not.toEqual([]);
+
+    await page.keyboard.press('Control+a');
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(shown.length);
+    await page.getByRole('button', { name: 'Show others' }).click();
+    await expect.poll(async () => Object.keys(await layoutOf(page))).toEqual(Object.keys(before));
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(shown.length);
+    expect(shown).toEqual(expect.arrayContaining(changedIn(before, await layoutOf(page))));
+  });
+
   test('undo and redo cover moving and removing', async ({ page }) => {
     await openBoard(page, 'redis-overview');
     const target = node(page, 'redis-pubsub');
@@ -226,6 +246,25 @@ test.describe('boards', () => {
     await page.keyboard.press('Control+z');
     await expect(target).toContainText('Redis Pub/Sub');
     expect(await positionOnBoard(target)).toBe(moved);
+  });
+
+  test('connecting to a new concept is one step, and so is taking it back', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const before = await layoutOf(page);
+    await node(page, 'valkey').click();
+    await page.keyboard.press('r');
+    await page.getByRole('combobox', { name: 'Which concept?' }).fill('Dragonfly');
+    await page.getByRole('option', { name: 'Create “Dragonfly”' }).click();
+    await expect(nodeNamed(page, 'Dragonfly')).toBeVisible();
+    await expect(page.locator('.react-flow__node.selected')).toContainText('Dragonfly');
+    await expect(page.locator('.relationship-strong')).toHaveCount(1);
+
+    await page.keyboard.press('Control+z');
+    await expect(nodeNamed(page, 'Dragonfly')).toHaveCount(0);
+    expect(await layoutOf(page)).toEqual(before);
+    await page.keyboard.press('Control+k');
+    await page.getByRole('combobox', { name: 'Search' }).fill('Dragonfly');
+    await expect(page.getByText('Nothing found for “Dragonfly”')).toBeVisible();
   });
 
   test('undo on a board also covers what was done elsewhere, newest first', async ({ page }) => {
@@ -541,6 +580,28 @@ test.describe('boards', () => {
     await expect(node(page, 'leaky-bucket')).toBeVisible();
   });
 
+  test('a suggestion that is moved together with a concept is one step', async ({ page }) => {
+    await openBoard(page, 'redis-in-practice');
+    const before = await layoutOf(page);
+    const target = node(page, 'rate-limiting');
+    await target.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Expand connections' }).click();
+    const suggestion = node(page, 'leaky-bucket');
+    await expect(suggestion).toBeVisible();
+    await target.click();
+    await suggestion.click({ modifiers: ['Shift'] });
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(2);
+    const start = await centerOf(suggestion);
+    await drag(page, start, { x: start.x + 40, y: start.y + 60 });
+    await expect(suggestion.getByRole('button', { name: 'Keep on this board' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Back to board' }).click();
+    await expect(suggestion).toBeVisible();
+    expect(changedIn(before, await layoutOf(page))).toEqual(['rate-limiting']);
+
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => layoutOf(page)).toEqual(before);
+  });
+
   test('finding a concept centers and selects it', async ({ page }) => {
     await openBoard(page, 'interview-big-picture');
     await page.keyboard.press('Control+f');
@@ -563,6 +624,42 @@ test.describe('boards', () => {
     await page.getByRole('link', { name: 'Questions', exact: true }).click();
     await page.getByRole('link', { name: 'Redis Overview' }).click();
     await expect.poll(async () => (await centerOf(node(page, 'redis'))).x).toBeCloseTo(before.x, 0);
+  });
+
+  test('looking around in one tab does not change the view of a board in another', async ({
+    page,
+    context,
+  }) => {
+    const zoomIn = async (tab: Page) => {
+      await tab.mouse.move(700, 500);
+      await tab.mouse.wheel(0, -400);
+      await tab.waitForTimeout(400);
+    };
+    await openBoard(page, 'redis-overview');
+    const other = await context.newPage();
+    await openBoard(other, 'java-core');
+    await page.bringToFront();
+    await zoomIn(page);
+    const before = await centerOf(node(page, 'redis'));
+    await other.bringToFront();
+    await zoomIn(other);
+
+    await page.bringToFront();
+    expect((await centerOf(node(page, 'redis'))).x).toBeCloseTo(before.x, 0);
+    await reload(page);
+    await expect.poll(async () => (await centerOf(node(page, 'redis'))).x).toBeCloseTo(before.x, 0);
+  });
+
+  test('the menu in the list belongs to the board that was clicked, also with others selected', async ({
+    page,
+  }) => {
+    await page.goto('/boards');
+    const rows = page.getByRole('grid', { name: 'Boards' }).getByRole('row');
+    await page.getByRole('checkbox', { name: 'Select all' }).click();
+    const name = await rows.nth(3).getByRole('link').first().innerText();
+    await rows.nth(3).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    await expect(page.getByRole('textbox', { name: 'Board name' })).toHaveValue(name);
   });
 
   test('deleting a board keeps its concepts and can be undone', async ({ page }) => {

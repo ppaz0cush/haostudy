@@ -1,4 +1,4 @@
-const HIDDEN = '[aria-hidden="true"], [data-private], script, style';
+const HIDDEN = '[aria-hidden="true"], [data-private], [type="password"], script, style';
 const BLOCKS =
   'p, div, li, tr, section, header, nav, aside, main, ul, ol, table, pre, blockquote, form, figure';
 

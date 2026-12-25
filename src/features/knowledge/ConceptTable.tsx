@@ -25,8 +25,8 @@ export function ConceptTable({ topicId }: { topicId?: Id }) {
   const adjacency = useEntities(selectAdjacency);
   const view = useTableView(topicId ? topicConceptTableView : conceptTableView);
   const { filter } = view;
-  const [renamingId, setRenamingId] = useState<Id | null>(null);
-  const columns = useConceptColumns({ renamingId, onRenamed: () => setRenamingId(null) });
+  const [renamingKey, setRenamingKey] = useState<string | null>(null);
+  const columns = useConceptColumns({ renamingKey, onRenamed: () => setRenamingKey(null) });
   const groupings = useConceptGroupings();
 
   const rows = useMemo(
@@ -53,17 +53,17 @@ export function ConceptTable({ topicId }: { topicId?: Id }) {
       onCreate={() =>
         openNewConcept({ topicIds: topicId ? [topicId] : filter.topicIds, open: openConcept })
       }
-      getMenu={(menuRows, anchor) =>
+      getMenu={(menuRows, anchor, key) =>
         conceptMenu(menuRows, {
           anchor,
           open: openConcept,
           navigate: (path) => void navigate(path),
           addToBoard: (ids) => openBoardPicker(anchor, ids),
-          rename: setRenamingId,
+          rename: () => setRenamingKey(key),
         })
       }
       rowKeys={{
-        F2: ({ id }) => setRenamingId(id),
+        F2: (_, __, key) => setRenamingKey(key),
         s: ({ id, status }, cell) => conceptActions.chooseStatus(cell('status'), [id], status),
         p: ({ id, priority }, cell) =>
           conceptActions.choosePriority(cell('priority'), [id], priority),

@@ -8,6 +8,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useRef, type ReactNode, type Ref } from 'react';
+import type { Id } from '@/domain';
 import { cn } from '@/shared/lib/cn';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button, IconButton } from '@/shared/ui/Button';
@@ -15,7 +16,7 @@ import { OptionEditor } from '@/shared/ui/OptionEditor';
 import { openMenu, openPopover } from '@/shared/ui/overlays';
 import { useFittingTabs } from './use-fitting-tabs';
 import { useTabDrag } from './use-tab-drag';
-import type { TableView } from './use-table-view';
+import { useTableView, type TableView, type TableViewStore } from './use-table-view';
 import { ViewList } from './ViewList';
 
 interface ViewTabsProps {
@@ -26,9 +27,7 @@ interface ViewTabsProps {
     | 'activeViewId'
     | 'isModified'
     | 'selectView'
-    | 'saveAs'
     | 'updateView'
-    | 'renameView'
     | 'moveView'
     | 'deleteView'
   >;
@@ -39,11 +38,28 @@ interface ViewTabsProps {
 const TAB =
   'relative -mb-px flex h-9 max-w-44 min-w-0 items-center border-b-2 border-transparent px-2.5 font-medium text-fg-muted outline-offset-[-3px] hover:text-fg';
 
+interface ViewNameProps {
+  source: TableViewStore<{ archived: boolean }>;
+  /** Without it, the name is for a new view. */
+  id?: Id;
+  onDone: () => void;
+}
+
+function ViewName({ source, id, onDone }: ViewNameProps) {
+  const { views, renameView, saveAs } = useTableView(source);
+  return (
+    <OptionEditor
+      label="View name"
+      name={views.find((view) => view.id === id)?.name ?? ''}
+      onRename={(name) => (id ? renameView(id, name) : saveAs(name))}
+      onDone={onDone}
+    />
+  );
+}
+
 /** In a popover, because the row may have no room for a field. */
-const askForName = (anchor: HTMLElement, name: string, onChange: (name: string) => void) =>
-  openPopover(anchor, (close) => (
-    <OptionEditor label="View name" name={name} onRename={onChange} onDone={close} />
-  ));
+const askForName = (anchor: HTMLElement, source: TableViewStore<{ archived: boolean }>, id?: Id) =>
+  openPopover(anchor, (close) => <ViewName source={source} id={id} onDone={close} />);
 
 /**
  * Saved views as tabs in one line. Those that do not fit are in a list behind the last tab, where
@@ -105,7 +121,7 @@ export function ViewTabs({ view, allLabel, actions }: ViewTabsProps) {
                     {
                       label: 'Rename view',
                       icon: Pencil,
-                      onSelect: () => askForName(tab, name, (next) => view.renameView(id, next)),
+                      onSelect: () => askForName(tab, view.source, id),
                     },
                     {
                       label: 'Move to the front',
@@ -146,7 +162,7 @@ export function ViewTabs({ view, allLabel, actions }: ViewTabsProps) {
             icon={Plus}
             size="sm"
             label="Save current filters as a new view"
-            onClick={(event) => askForName(event.currentTarget, '', view.saveAs)}
+            onClick={(event) => askForName(event.currentTarget, view.source)}
           />
           {isModified && (
             <>

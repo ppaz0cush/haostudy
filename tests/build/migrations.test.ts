@@ -62,7 +62,7 @@ const readAll = (database: DatabaseSync, columns: Column[]) =>
   Object.fromEntries(
     byTable(columns).map(([table, own]) => {
       const names = own!.map(({ name }) => `"${name}"`).join(', ');
-      return [table, database.prepare(`SELECT ${names} FROM "${table}" ORDER BY 1, 2, 3`).all()];
+      return [table, database.prepare(`SELECT ${names} FROM "${table}" ORDER BY ${names}`).all()];
     }),
   );
 

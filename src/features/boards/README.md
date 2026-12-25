@@ -24,6 +24,7 @@ connections belong to the workspace and appear on many boards.
   board" work there, too.
 - Either concepts or one connection are selected. The selected connection only counts while it is drawn: "Delete" deletes it
   everywhere.
+- One gesture is one transaction, and so one undo step: `placeWithin` is for placing a concept as a part of something else.
 - Zoom and position are remembered per board on this device only.
 
 Spec: `openspec/specs/boards`. Tests: `tests/e2e/boards.spec.ts`.

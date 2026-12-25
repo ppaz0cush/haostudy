@@ -337,6 +337,8 @@ test.describe('backup', () => {
 
     await page.clock.setSystemTime(new Date('2027-01-09T08:00:00.000Z'));
     await page.reload();
+    await expect(reminder).toBeVisible();
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
     await reminder.click();
     await expect(page).toHaveURL(/settings\/data/);
     await contentOf(await download(page, 'Download'));

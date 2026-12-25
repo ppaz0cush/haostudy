@@ -11,6 +11,7 @@ saved as a board.
 - `use-exploration-url.ts`: steps, direction and kinds of connection are in the URL; the concepts visited on
   the way are in the history entry. Back and forward therefore just work.
 - `exploration-memory.ts` remembers expanded, hidden and moved concepts until the app is closed.
+- `exploration-history.ts`: undo and redo of these, between the steps of the general history (`historyTurns` in the data layer).
 - At most 120 concepts are drawn; the closest and best connected ones win.
 
-Spec: `openspec/specs/exploration`. Tests: `place-concepts.test.ts`, `tests/e2e/exploration.spec.ts`.
+Spec: `openspec/specs/exploration`. Tests: `place-concepts.test.ts`, `exploration-history.test.ts`, `tests/e2e/exploration.spec.ts`.

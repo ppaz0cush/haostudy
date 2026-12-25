@@ -7,8 +7,10 @@ Who may use the data: one owner with a password, and no user name.
 - `AccessDialog` appears while the user is working and the session has ended, or the app was updated on the server. Nothing that was written is
   lost: it stays in the queue and in the journal.
 - `AccountSettings` is the section "Account" of the settings: `ChangePassword`, `BrowserList` with signing out, and `KeyList` with
-  `NewKeyDialog`. All of them load the list again after a change, because the server decides who has access.
-- `PasswordInput` works with password managers. They need the hidden user name.
+  `NewKeyDialog`. All of them load the list again after a change, because the server decides who has access. A new key needs the password,
+  because it has access for good.
+- `PasswordInput` works with password managers. They need the hidden user name. It is marked as private for assistants that look at the
+  screen (`ai-access/describe-element.ts`).
 
 What happens with a password is in `src/data/account.ts` and `src/contract/password.ts`. Tests: `tests/e2e/start.spec.ts`,
 `tests/e2e/account.spec.ts`.

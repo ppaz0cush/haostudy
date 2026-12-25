@@ -29,8 +29,9 @@ it('sets the first password of a published server', async () => {
   });
 });
 
-it('replaces a forgotten password and signs out every browser', async () => {
+it('replaces a forgotten password, signs out every browser, and allows new attempts at once', async () => {
   const earlier = await signedInClient();
+  for (let attempt = 0; attempt < 11; attempt++) await createClient().signIn('was it this one?');
   await run(await createPasswordSql('the new password'));
   expect(await earlier.status()).toMatchObject({ isSignedIn: false });
   expect(await signIn('something else')).toMatchObject({ isSignedIn: false });

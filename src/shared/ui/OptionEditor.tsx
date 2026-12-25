@@ -7,7 +7,7 @@ import { Input } from './Input';
 interface OptionEditorProps {
   /** Names the field, for example "Topic name". */
   label: string;
-  /** Empty for something that does not exist yet. */
+  /** Empty for something that does not exist yet. Otherwise it follows every change. */
   name: string;
   onRename: (name: string) => void;
   onDone: () => void;
@@ -19,7 +19,7 @@ interface OptionEditorProps {
 
 /**
  * Asks for the name of something in a popover, usually of an option in a list. Leaving the field in
- * any way keeps the name, except with Escape.
+ * any way keeps the name, except with Escape. That also restores a name that was saved by switching to another window.
  */
 export function OptionEditor({
   label,
@@ -31,10 +31,13 @@ export function OptionEditor({
 }: OptionEditorProps) {
   const [draft, setDraft] = useState(name);
   const saved = useRef(name);
+  /** The name before it was saved while the user was still in the field. */
+  const replaced = useRef<string | null>(null);
   const isDiscarded = useRef(false);
   const save = () => {
     const next = draft.trim();
     if (!next || next === saved.current || isDiscarded.current) return;
+    if (replaced.current === null) replaced.current = saved.current;
     saved.current = next;
     onRename(next);
   };
@@ -53,6 +56,8 @@ export function OptionEditor({
         event.preventDefault();
         event.stopPropagation();
         isDiscarded.current = true;
+        // Unless it was changed elsewhere in the meantime.
+        if (replaced.current && name === saved.current) onRename(replaced.current);
         onDone();
       }}
     >
@@ -67,8 +72,9 @@ export function OptionEditor({
           value={draft}
           onFocus={(event) => event.currentTarget.select()}
           onChange={(event) => setDraft(event.target.value)}
-          onBlur={() => {
+          onBlur={(event) => {
             save();
+            if (document.activeElement !== event.currentTarget) replaced.current = null;
             // Typing on would create another one.
             if (!name && saved.current) onDone();
           }}

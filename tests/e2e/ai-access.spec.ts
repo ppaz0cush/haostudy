@@ -242,6 +242,19 @@ test.describe('AI access', () => {
     await expect.poll(() => renewed.call('get_overview').catch(String)).toContain('not reachable');
   });
 
+  test('an assistant that looks at the screen never sees a password', async ({ page, baseURL }) => {
+    const { call } = await connectClient(baseURL!, await switchOn(page));
+    await page.goto('/settings/account');
+    await page.getByRole('button', { name: 'Change password…' }).click();
+    await page.getByLabel('Current password').fill('open sesame');
+    for (const action of ['Show password', 'Hide password']) {
+      const screen = (await call('get_screen')).text;
+      expect(screen).toContain('Change the password');
+      expect(screen).not.toContain('sesame');
+      await page.getByRole('button', { name: action }).first().click();
+    }
+  });
+
   test('other websites are turned away, and the server survives nonsense', async ({
     request,
     baseURL,

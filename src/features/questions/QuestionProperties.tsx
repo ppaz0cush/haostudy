@@ -2,9 +2,10 @@ import { CalendarClock, CircleDashed, Flag, SignalHigh, Tags } from 'lucide-reac
 import { confidenceLabel, type Question } from '@/domain';
 import { DateProperties, PriorityBadge, StatusBadge } from '@/features/knowledge';
 import { TopicTags } from '@/features/topics';
-import { formatDateTime, formatRelative, plural } from '@/shared/lib/format';
+import { plural } from '@/shared/lib/format';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
 import { Property, ValueButton } from '@/shared/ui/Property';
+import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { questionActions } from './question-actions';
 
 export function QuestionProperties({ question }: { question: Question }) {
@@ -47,8 +48,8 @@ export function QuestionProperties({ question }: { question: Question }) {
       </Property>
       <Property icon={CalendarClock} label="Reviewed">
         {question.lastReviewedAt ? (
-          <span title={formatDateTime(question.lastReviewedAt)} className="text-fg-muted">
-            {formatRelative(question.lastReviewedAt)}, {plural(question.reviewCount, 'time')} in
+          <span className="text-fg-muted">
+            <RelativeTime at={question.lastReviewedAt} />, {plural(question.reviewCount, 'time')} in
             total
           </span>
         ) : (

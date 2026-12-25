@@ -19,6 +19,7 @@ what the existing screens do.
 | Need                         | Use                                                                               |
 | ---------------------------- | --------------------------------------------------------------------------------- |
 | Choose one of a few values   | `openChoices` or a menu with check marks                                          |
+| Choose where all are visible | `Segmented`, or `RadioGroup` for a look of its own: Tab, then the arrow keys      |
 | Choose from many             | `OptionPicker` in a popover: type, Enter, stays open for more                     |
 | Change what is in that list  | `renderEditor` with an `OptionEditor`: pencil or F2, then back to the list        |
 | Edit text                    | `InlineEdit`: looks like text, Enter or leaving saves, Escape restores            |
@@ -29,12 +30,14 @@ what the existing screens do.
 | Confirmation with a way back | `toast` with an Undo action. It mentions the trash when knowledge was deleted     |
 | Work that blocks the app     | `showProgress`: a dialog that cannot be closed, only while all data is replaced   |
 | Bad news that must be read   | `tell`. A `toast` disappears after a few seconds                                  |
+| How long ago something was   | `RelativeTime`: goes on while a page stays open, the exact time is in its tooltip |
 | Nothing to show              | `EmptyState` with the next sensible action                                        |
 
 In tables, a click on the title opens the item; a click on any other cell edits it.
 
 Text is never lost, however the user leaves it: with a click elsewhere, by going to another record or by closing the tab. A field that
-saves on its own uses `useWhenLeaving`. Where the same place shows one record after the other, give the field the record's id as `key`.
+saves on its own uses `useWhenLeaving`. Switching to another window saves as well, but the field stays open: coming back, the user types
+on, and Escape still restores what was there before. Where the same place shows one record after the other, give the field the record's id as `key`.
 Otherwise the text ends up in the next record.
 
 Nothing moves while the user is busy with something else. What comes and goes, such as "Update view", has its space reserved, and
@@ -48,6 +51,8 @@ Single letters act on the active row or node, `G` followed by a letter navigates
 ## Look
 
 - All colors, sizes and fonts are tokens in `src/shared/styles/tokens.css`. Components never contain hex values.
+- Text is easy to read on every surface, at least 4.5 to 1. `tokens.test.ts` measures it. `bg-active` and `bg-accent-soft` make faint text
+  on them stronger on their own.
 - Colored things carry meaning: topic, status, priority, kind of connection. Everything else is neutral.
 - One primary button per view. Icons support labels; icon-only buttons need a tooltip with their name.
 - Both themes matter. The user works in the dark one, and the page opts out of the Dark Reader extension.

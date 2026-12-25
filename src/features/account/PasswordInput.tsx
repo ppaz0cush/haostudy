@@ -30,7 +30,7 @@ export function PasswordInput({
       <label htmlFor={id} className="font-medium">
         {label}
       </label>
-      <div className="relative mt-1">
+      <div data-private className="relative mt-1">
         <Input
           ref={ref}
           id={id}

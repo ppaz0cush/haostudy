@@ -30,7 +30,12 @@ export function PracticePage() {
   }
   const questionId = session.questionIds[session.index];
   return questionId ? (
-    <PracticeQuestion key={session.index} session={session} questionId={questionId} />
+    <PracticeQuestion
+      // Another tab can start another session.
+      key={`${session.startedAt} ${session.index}`}
+      session={session}
+      questionId={questionId}
+    />
   ) : (
     <PracticeSummary session={session} />
   );

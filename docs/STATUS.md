@@ -9,20 +9,24 @@ before, which keeps everything in the browser (branch `main`, port 5180).
 ## What there is
 
 Everything in `openspec/specs` works on a local server: knowledge, documents, drawings, boards, questions, practice, exploration,
-settings, sign-in, several tabs and computers, and taking over the data from the browser. All checks, 150 browser scenarios and all
-performance targets pass (see [testing.md](testing.md)).
+settings, sign-in, several tabs and computers, and taking over the data from the browser. Texts, drawings and details have a version
+history, and what is deleted goes to the trash. Programs and AI agents can use everything with a key ([api.md](api.md)). GitHub runs all
+checks and browser scenarios after every push.
 
 ## Now
 
 The plan and what is done: [tasks](../openspec/changes/add-backend/tasks.md). Why it is built this way:
-[decision 0010](decisions/0010-server.md) and the README of `src/data`.
+[decision 0010](decisions/0010-server.md) and the README of `src/data`. Publishing is prepared but was never tried at the real
+Cloudflare; the next step for that is the user's ([deployment.md](deployment.md), "Setting it up once").
 
 ## Known limitations
 
-- Search covers titles and descriptions, not the text of documents and drawings. The plain text is stored already.
+- Search in the app covers titles and descriptions, not the text of documents and drawings. The API for programs has a full-text search.
 - The layout is made for a desktop window. It adapts down to about 1,000 pixels; phones are not supported.
-- AI assistants that use MCP only reach the app while it is open in a tab, and cannot change data.
-- Undo history ends when the app is closed.
+- AI assistants that use MCP only reach the app while it is open in a tab, and cannot change data. With a key, the API can do both.
+- Texts above about 20 pages can take programs too long on Cloudflare's free plan ([api.md](api.md)).
+- Undo history ends when the app is closed. Ctrl+Z does not undo restoring an earlier text; the message and the history do.
+- Files that nothing uses any more are not deleted.
 - The demo content for topics other than Redis was written by a smaller model and only spot-checked. Do not
   learn from it without verifying.
 

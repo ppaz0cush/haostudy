@@ -6,7 +6,8 @@ It is written for somebody who knows nothing else, so an agent can start with it
 ## A key
 
 Create one in the app: **Settings, Account, Keys for programs**. One for each program, because the history shows its name as the author.
-The key is shown once and gives access to everything except the password and other keys. Taking it back in the same place ends the access
+The key is shown once and gives access to everything except the password, other keys, and whatever cannot be undone: a program can
+neither delete for good nor replace all data at once. Taking it back in the same place ends the access
 at once. Keep it out of files that are shared. The address is the one at which you open the app:
 
 ```bash
@@ -69,14 +70,14 @@ A text is addressed by the id of its concept or question.
 
 ## Taking back
 
-| What happened                                   | How to take it back                                                                                                                                                              |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A text was changed                              | The answer contains the blocks from before as `removed`. Send them again as `blocks`                                                                                             |
-| A field was changed                             | Send the old value. So read before you change something. For concepts and questions, the app shows it, too                                                                       |
-| Something was created                           | Delete it                                                                                                                                                                        |
-| Something was deleted                           | The user restores it from the trash in the app, with its connections, its places on boards and its reviews                                                                       |
-| Only a review or a place on a board was deleted | It is not in the trash on its own. Create it again                                                                                                                               |
-| Nobody remembers what it was                    | "Version history…" in the menu of the concept or question has the text before each change of a program, with the author. After two days, only the last version of each day stays |
+| What happened                                   | How to take it back                                                                                                                                                                                            |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A text was changed                              | The answer contains the blocks from before as `removed`. Send them again as `blocks`                                                                                                                           |
+| A field was changed                             | Send the old value. So read before you change something. For concepts and questions, the app shows it, too                                                                                                     |
+| Something was created                           | Delete it                                                                                                                                                                                                      |
+| Something was deleted                           | The user restores it from the trash in the app, with its connections, its places on boards and its reviews                                                                                                     |
+| Only a review or a place on a board was deleted | It is not in the trash on its own. Create it again                                                                                                                                                             |
+| Nobody remembers what it was                    | "Version history…" in the menu of the concept or question has the text before each change of a program, with the author. After two days, only the last version of each day from everybody who wrote then stays |
 
 How an agent should behave with the user's knowledge: `.agents/skills/work-with-knowledge/SKILL.md`. How it works inside:
 `server/README.md`.

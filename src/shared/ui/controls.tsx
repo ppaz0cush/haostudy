@@ -2,9 +2,10 @@ import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox';
 import { Slider as BaseSlider } from '@base-ui/react/slider';
 import { Switch as BaseSwitch } from '@base-ui/react/switch';
 import { Check, Minus, Plus } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 import { cn } from '../lib/cn';
 import { IconButton } from './Button';
+import { RadioGroup } from './RadioGroup';
 
 interface CheckboxProps {
   label: string;
@@ -124,38 +125,18 @@ export function Stepper({ label, value, min, max, format, onValueChange }: Stepp
   );
 }
 
-interface SegmentedProps<T extends string> {
-  label: string;
-  value: T;
-  options: readonly { value: T; label: ReactNode; title?: string }[];
-  onValueChange: (value: T) => void;
-}
+type SegmentedProps<T extends string> = Pick<
+  ComponentProps<typeof RadioGroup<T>>,
+  'label' | 'value' | 'options' | 'onValueChange'
+>;
 
 /** A small set of mutually exclusive choices that are all visible. */
-export function Segmented<T extends string>({
-  label,
-  value,
-  options,
-  onValueChange,
-}: SegmentedProps<T>) {
+export function Segmented<T extends string>(props: SegmentedProps<T>) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md bg-active p-0.5">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={option.value === value}
-          title={option.title}
-          onClick={() => onValueChange(option.value)}
-          className={cn(
-            'flex h-6 flex-1 items-center justify-center gap-1.5 rounded-sm px-2 text-xs font-medium whitespace-nowrap text-fg-muted hover:text-fg',
-            option.value === value && 'bg-raised text-fg shadow-sm ring-1 ring-line-strong',
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
+    <RadioGroup
+      {...props}
+      className="inline-flex rounded-md bg-active p-0.5"
+      optionClassName="flex h-6 flex-1 items-center justify-center gap-1.5 rounded-sm px-2 text-xs font-medium whitespace-nowrap text-fg-muted hover:text-fg data-checked:bg-raised data-checked:text-fg data-checked:shadow-sm data-checked:ring-1 data-checked:ring-line-strong"
+    />
   );
 }

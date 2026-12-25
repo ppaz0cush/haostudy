@@ -2,6 +2,7 @@ import {
   API_PATH,
   currentSchemaVersion,
   DATA_VERSION_HEADER,
+  SESSION_HEADER,
   type ErrorBody,
   type ErrorCode,
 } from '@/contract';
@@ -36,6 +37,8 @@ interface Options {
   /** Where the server is. The app is on the same address, so only programs need this. */
   origin?: string;
   headers?: Record<string, string>;
+  /** The half of the session that the page keeps (`SESSION_HEADER`). Asked every time, because another tab can sign in. */
+  readHalf?: () => string | null;
   fetch?: typeof fetch;
   /** Called when nothing works any more until the user signs in or reloads the page. `sentAt` as in `performance.now`. */
   onBlocked?: (error: SignedOutError | OutdatedAppError, sentAt: number) => void;
@@ -52,6 +55,7 @@ export interface Connection {
 export function createConnection({
   origin = '',
   headers = {},
+  readHalf = () => null,
   fetch: request = (...args) => fetch(...args),
   onBlocked,
 }: Options = {}): Connection {
@@ -66,6 +70,7 @@ export function createConnection({
       typeof body === 'string' &&
       body.length < MAX_KEEPALIVE;
     const sentAt = performance.now();
+    const half = readHalf();
     let response: Response;
     try {
       response = await request(`${origin}${API_PATH}${path}`, {
@@ -73,6 +78,7 @@ export function createConnection({
         headers: {
           [DATA_VERSION_HEADER]: String(currentSchemaVersion()),
           ...(type ? { 'Content-Type': type } : {}),
+          ...(half ? { [SESSION_HEADER]: half } : {}),
           ...headers,
         },
         body: body ?? null,

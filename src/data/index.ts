@@ -84,7 +84,9 @@ export { checkNow } from './sync';
 export {
   APP_SCOPE,
   boardScope,
+  historyTurns,
   redo,
+  takeTurn,
   transact,
   undo,
   undoHandle,

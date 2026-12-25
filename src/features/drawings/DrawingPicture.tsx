@@ -15,18 +15,15 @@ export function DrawingPicture({ content }: { content: DrawingContent }) {
   useEffect(() => {
     if (isEmpty) return;
     let isWanted = true;
-    let url: string | null = null;
     const draw = async () => {
       const next = await drawPicture(content, theme);
-      if (!isWanted) return URL.revokeObjectURL(next.url);
-      url = next.url;
+      if (!isWanted) return;
       setPicture(next);
       setProblem(null);
     };
     draw().catch((error: unknown) => isWanted && setProblem(String(error)));
     return () => {
       isWanted = false;
-      if (url) URL.revokeObjectURL(url);
     };
   }, [content, isEmpty, theme]);
 

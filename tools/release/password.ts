@@ -35,7 +35,7 @@ if (problem) {
   process.exitCode = 1;
 } else {
   process.stderr.write(
-    '\nIn the Cloudflare dashboard, open Storage & databases, D1, haostudy, Console, paste these two lines and run them:\n\n',
+    '\nIn the Cloudflare dashboard, open Storage & databases, D1, haostudy, Console, paste these three lines and run them:\n\n',
   );
   process.stdout.write(`${await createPasswordSql(password)}\n`);
 }

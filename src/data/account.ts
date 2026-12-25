@@ -4,6 +4,7 @@ import {
   deriveProof,
   type AccessEntry,
   type AccountStatus,
+  type SignedIn,
 } from '@/contract';
 import { SignedOutError } from './gateway/types';
 import { persistence } from './persistence';
@@ -24,8 +25,24 @@ export const useAccess = create<Access>()(() => ({ problem: null, isAsking: fals
 
 let signedInAt = 0;
 
+/** All tabs share it. Other servers on the same computer cannot read it, unlike the cookie (server/auth/access.ts). */
+const HALF = 'haostudy:session';
+/** The storage of the browser can be full of text that waits for signing in. Then only this tab knows it. */
+let ownHalf: string | null = null;
+
+function keepHalf(half: string | null): void {
+  ownHalf = half;
+  localStorage.removeItem(HALF);
+  try {
+    if (half) localStorage.setItem(HALF, half);
+  } catch (error) {
+    console.warn(error);
+  }
+}
+
 /** The way from this page to its server. */
 export const connection = createConnection({
+  readHalf: () => localStorage.getItem(HALF) ?? ownHalf,
   onBlocked: (error, sentAt) => {
     const problem = error instanceof SignedOutError ? 'signed-out' : 'outdated';
     // It was on its way while the user signed in, and says nothing about the new session.
@@ -41,13 +58,17 @@ const forgetCopy = () => browserCopy.remove().catch(console.warn);
 
 export const readAccount = (): Promise<AccountStatus> => connection.get('/account');
 
-/** The password itself never leaves this page. */
-export async function signIn(password: string): Promise<void> {
+/** Shows that somebody knows the password, which itself never leaves this page. */
+async function proveWith(password: string): Promise<string> {
   const { password: parameters } = await readAccount();
   if (!parameters) throw new Error('There is no password yet');
-  await connection.send('POST', '/account/sign-in', {
-    proof: await deriveProof(password, parameters),
-  });
+  return deriveProof(password, parameters);
+}
+
+export async function signIn(password: string): Promise<void> {
+  const proof = await proveWith(password);
+  const { half } = await connection.send<SignedIn>('POST', '/account/sign-in', { proof });
+  keepHalf(half);
   signedInAt = performance.now();
   const { problem } = useAccess.getState();
   useAccess.setState({ problem: null, isAsking: false });
@@ -62,16 +83,15 @@ const createPassword = async (password: string) => {
 
 /** Chooses the first password of a local server, and signs in. */
 export async function setUpPassword(password: string): Promise<void> {
-  await connection.send('POST', '/account/set-up', await createPassword(password));
+  const request = await createPassword(password);
+  keepHalf((await connection.send<SignedIn>('POST', '/account/set-up', request)).half);
   useAccess.setState({ problem: null });
 }
 
 /** Signs out all other browsers. */
 export async function changePassword(current: string, next: string): Promise<void> {
-  const { password: parameters } = await readAccount();
-  if (!parameters) throw new Error('There is no password yet');
   await connection.send('POST', '/account/password', {
-    current: await deriveProof(current, parameters),
+    current: await proveWith(current),
     next: await createPassword(next),
   });
 }
@@ -80,6 +100,7 @@ export async function changePassword(current: string, next: string): Promise<voi
 export async function signOut(): Promise<boolean> {
   if (!(await persistence.flush())) return false;
   await connection.send('POST', '/account/sign-out');
+  keepHalf(null);
   await forgetCopy();
   window.location.reload();
   return true;
@@ -93,6 +114,8 @@ export async function revokeAccess(id: string): Promise<void> {
   await connection.send('DELETE', `/account/access/${encodeURIComponent(id)}`);
 }
 
-/** Returns the key, which is not shown again. */
-export const createAccessKey = async (name: string): Promise<string> =>
-  (await connection.send<{ key: string }>('POST', '/account/keys', { name })).key;
+/** Returns the key, which is not shown again. Somebody else at an open browser cannot create one. */
+export async function createAccessKey(name: string, password: string): Promise<string> {
+  const request = { name, proof: await proveWith(password) };
+  return (await connection.send<{ key: string }>('POST', '/account/keys', request)).key;
+}

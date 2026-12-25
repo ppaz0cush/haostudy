@@ -63,6 +63,20 @@ describe('a search', () => {
   };
   const titles = async (query: string) => (await found(query)).map(({ title }) => title);
 
+  it('works with as many words as it allows, and shows the first of them in the text', async () => {
+    const words = 'one two three four five six seven eight nine ten';
+    const text = `${'Something else. '.repeat(30)}And here it is: ${words}.`;
+    const id = await program.create('/concepts', {
+      title: 'Numbers',
+      document: { markdown: text },
+    });
+    const search = (query: string) =>
+      program.ask<{ items: SearchResult[] }>('GET', `/search?query=${encodeURIComponent(query)}`);
+    const { items } = await search(words);
+    expect(items).toMatchObject([{ id, excerpt: expect.stringContaining('here it is: one') }]);
+    expect((await search(`${words} eleven`)).error?.message).toContain('10 words at most');
+  });
+
   it('begins with what fits best', async () => {
     expect(await titles('query=EVENT')).toEqual([
       'Event',

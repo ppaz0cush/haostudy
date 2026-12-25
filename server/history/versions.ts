@@ -13,7 +13,10 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 /** During an editing session, a version is kept this often. */
 const INTERVAL = 10 * MINUTE;
-/** All versions of the last days are kept, then the last one of a day, and finally the last one of a month. */
+/**
+ * All versions of the last days are kept, then the last ones of a day, and finally the last ones of a month: one from
+ * everybody who has written then. Otherwise a program that changes a text twice would push out what the user had written.
+ */
 const KEEP_ALL = 2 * DAY;
 const KEEP_DAILY = 60 * DAY;
 /**
@@ -49,18 +52,18 @@ export function isWorthKeeping(
 
 /** The versions that are not needed any more, from their dates. */
 export function versionsToDrop(
-  versions: readonly { revision: number; replacedAt: IsoDateTime }[],
+  versions: readonly { revision: number; replacedAt: IsoDateTime; writtenBy: string }[],
   now: number,
 ): number[] {
   const kept = new Set<string>();
   return versions
     .toSorted((a, b) => b.revision - a.revision)
-    .filter(({ revision, replacedAt }) => {
+    .filter(({ revision, replacedAt, writtenBy }) => {
       const age = now - Date.parse(replacedAt);
       const period =
         age < KEEP_ALL
           ? String(revision)
-          : replacedAt.slice(0, age < KEEP_DAILY ? 'YYYY-MM-DD'.length : 'YYYY-MM'.length);
+          : `${replacedAt.slice(0, age < KEEP_DAILY ? 'YYYY-MM-DD'.length : 'YYYY-MM'.length)} ${writtenBy}`;
       if (kept.has(period)) return true;
       kept.add(period);
       return false;
@@ -180,11 +183,11 @@ async function thinOut(
 ): Promise<D1PreparedStatement[]> {
   const { results } = await db
     .prepare(
-      `SELECT revision, replaced_at AS replacedAt FROM content_versions
+      `SELECT revision, replaced_at AS replacedAt, written_by AS writtenBy FROM content_versions
        WHERE workspace_id = ?1 AND table_name = ?2 AND record_id = ?3`,
     )
     .bind(workspaceId, table, id)
-    .all<{ revision: number; replacedAt: IsoDateTime }>();
+    .all<{ revision: number; replacedAt: IsoDateTime; writtenBy: string }>();
   const outdated = versionsToDrop(results, now);
   if (outdated.length === 0) return [];
   return [

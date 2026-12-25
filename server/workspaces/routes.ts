@@ -16,7 +16,7 @@ import {
   type WireRecord,
   type WorkspaceInfo,
 } from '@/contract';
-import { actorOf } from '../auth/access';
+import { actorOf, requireBrowser } from '../auth/access';
 import { ApiError } from '../http/errors';
 import { answers, body, createRouter, described, sendJson, type AppEnv } from '../http/router';
 import { findRecords, readPage, readRecords } from '../records/read';
@@ -98,7 +98,9 @@ export const workspaceRoutes = createRouter()
       method: 'post',
       path: '/workspaces/{id}/activate',
       tags,
-      summary: 'Makes a workspace the current one, and keeps the one before',
+      summary:
+        'Makes a workspace the current one, and keeps the one before. Not possible with a key',
+      middleware: requireBrowser,
       request: { params: z.object({ id }), body: body(activateRequestSchema) },
       responses: answers(done, 'It is the current workspace now'),
     }),
@@ -112,7 +114,8 @@ export const workspaceRoutes = createRouter()
       method: 'delete',
       path: '/workspaces/{id}',
       tags,
-      summary: 'Deletes an earlier state of the data for good',
+      summary: 'Deletes an earlier state of the data for good. Not possible with a key',
+      middleware: requireBrowser,
       request: { params: z.object({ id }) },
       responses: answers(done, 'It is deleted'),
     }),
@@ -196,7 +199,10 @@ export const workspaceRoutes = createRouter()
       summary: 'What has changed since a position',
       request: {
         params: z.object({ id }),
-        query: z.object({ revision: z.coerce.number().int().min(0), head: z.string() }),
+        query: z.object({
+          revision: z.coerce.number().int().min(0),
+          head: positionSchema.shape.head,
+        }),
       },
       responses: answers(
         described<Delta | StartOver>(
@@ -206,7 +212,7 @@ export const workspaceRoutes = createRouter()
       ),
     }),
     async (c) => {
-      const since = positionSchema.parse(c.req.valid('query'));
+      const since = c.req.valid('query');
       const workspace = await requireWorkspace(c.env.DB, c.req.valid('param').id);
       if (workspace.status !== 'current') {
         throw new ApiError('workspace_replaced', 'All data was replaced since then');

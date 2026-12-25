@@ -13,8 +13,8 @@ import { readAttachment } from './read-content';
 /** Addresses stay valid for the lifetime of the page, so each file is read only once. */
 const addresses = new Map<Id, Promise<string>>();
 
-/** Browsers show these without running anything that is in them. */
-const HARMLESS = /^(image\/(?!svg)|video\/|audio\/|application\/pdf$)/;
+/** Browsers show these without running anything that is in them. From a list of types, they would take the last one. */
+const HARMLESS = /^(image\/(?!svg)[^,]*|(video|audio)\/[^,]*|application\/pdf)$/;
 
 /**
  * An SVG or a web page can contain scripts. The browser runs them when the user opens the file in a tab of its own,

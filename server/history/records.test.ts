@@ -7,7 +7,7 @@ import {
   type RecordHistory,
   type TrashPage,
 } from '@/contract';
-import { createClient, signedInClient } from '../testing/client';
+import { createClient, createKey, signedInClient } from '../testing/client';
 import { concept, drawing, question, removal, startSaving, text } from '../testing/records';
 import { requireWorkspace } from '../workspaces/workspaces';
 import { readHistory, readVersion, readVersions } from './records';
@@ -164,6 +164,17 @@ describe('after a long time', () => {
     ]);
   });
 
+  it('forgets what programs were told, which can contain text that was deleted for good', async () => {
+    const remember = (key: string, days: number) =>
+      db
+        .prepare("INSERT INTO remembered_answers VALUES ('ses_1', ?1, 'r', '{}', ?2)")
+        .bind(key, new Date(Date.now() - days * 24 * 60 * 60_000).toISOString());
+    await db.batch([remember('old', 2), remember('new', 0)]);
+    await tidy();
+    const { results } = await db.prepare('SELECT key FROM remembered_answers').all();
+    expect(results).toEqual([{ key: 'new' }]);
+  });
+
   it('still tells computers that were away for less than that what they have missed', async () => {
     await user.save([concept('cpt_1')]);
     await age(100);
@@ -180,10 +191,7 @@ describe('the addresses', () => {
     await user.save([text('doc_1', 'First'), concept('cpt_1', { documentId: 'doc_1' })]);
     await user.save([text('doc_1', 'Second')], { actor: 'key: Copilot' });
     await user.save([removal('concepts', 'cpt_1', 'step-1')]);
-    const { key } = await browser.ask<{ key: string }>('POST', '/account/keys', {
-      name: 'Copilot',
-    });
-    const program = createClient({ key });
+    const program = createClient({ key: await createKey(browser, 'Copilot') });
     const path = `/workspaces/${user.id}`;
 
     const versions = await program.ask<ContentVersions>(

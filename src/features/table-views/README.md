@@ -8,6 +8,8 @@ Everything a table page needs apart from its columns. Knowledge, Questions and t
 - `createTableViewStore` keeps the current filter and layout of one table across restarts. The same kind of
   rows in a second place gets its own store through `name`. It has the shape of a saved view, so migrations of
   `savedViews` upgrade it as well.
+- The menu of a row and the bar for the selection act on the same `selected`, in the visible order. A row can be listed
+  in several groups, so what belongs to one place in the table, such as the field for renaming, is found by `key`.
 - `useTableView` connects that state with saved views, which are workspace data and part of backups.
 
 A new filter property: add it to the filter type and function in `domain/queries`, to its empty value, to the schema,
