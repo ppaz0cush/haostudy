@@ -34,4 +34,5 @@ somebody has seen it work.
 
 ## Waiting for the user
 
-- The repository on GitHub is public. Nothing is pushed until the user confirms that or makes it private.
+- For the real publication: a Cloudflare account and the settings at GitHub, step by step in `docs/deployment.md`. The code itself was
+  pushed on 2026-12-25, when the user asked for it.
