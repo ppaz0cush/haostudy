@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addConceptToBoard,
   createBoard,
@@ -221,6 +221,49 @@ describe('restoring from the trash', () => {
       expect(after[table]).toHaveLength(before[table].length);
     }
     expect(await entries(app)).toEqual([]);
+  });
+
+  it('fails when nobody can tell what others have deleted, and loses nothing that was typed before', async () => {
+    const [a, b] = [await openApp(), await openApp({ on: 2 })];
+    const { id } = a.addQuestion('What is Redis?');
+    await a.persistence.flush();
+    await b.checkNow();
+    // This tab has edited and deleted the question, and could not save that yet. Another computer has deleted it, too.
+    a.control.fail = true;
+    act(a, (tx) => updateQuestions(tx, [id], { title: 'Only typed here' }));
+    act(a, (tx) => deleteQuestions(tx, [id]));
+    act(b, (tx) => deleteQuestions(tx, [id]));
+    await b.persistence.flush();
+
+    const step = await latest(a);
+    vi.spyOn(a.disturbed, 'fetchChanges').mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await expect(restore(a, step)).rejects.toThrow('Failed to fetch');
+    expect(await restore(a, step)).toMatchObject({ restored: { questions: 1 } });
+    a.control.fail = false;
+    await a.persistence.flush();
+    expect(state(a).questions.get(id)?.title).toBe('What is Redis?');
+    const { states } = await a.readHistory('questions', id);
+    expect(states.map(({ value }) => value.title)).toContain('Only typed here');
+  });
+
+  it('counts the reviews of a question that comes back without one of them', async () => {
+    const [a, b] = [await openApp(), await openApp({ on: 2 })];
+    const { id } = a.addQuestion('What is Redis?');
+    await a.persistence.flush();
+    // The review is stored, but this tab does not know. So it stores the review again, and deletes it on its own.
+    a.control.losesAnswers = true;
+    act(a, (tx) => recordReview(tx, id, 4));
+    await a.persistence.flush();
+    await b.checkNow();
+    act(b, (tx) => deleteQuestions(tx, [id]));
+    await b.persistence.flush();
+    a.control.losesAnswers = false;
+    await a.persistence.flush();
+
+    await b.checkNow();
+    const { step } = (await entries(b)).find(({ deleted }) => deleted.questions)!;
+    await restore(b, step);
+    expect(state(b).questions.get(id)?.reviewCount).toBe(state(b).questionReviews.size);
   });
 
   it('works for thousands of records, and for records in an earlier format', async () => {

@@ -74,8 +74,10 @@ from `index.ts` only.
 - Times only decide between two real changes, because clocks are set back now and then. When something was really changed is the later
   of `updatedAt`, which the user may have set by hand, and `datesSetAt`.
 - An edit that a later one overrules is noted in the history (`noteLost`). That waits like any other change, also for hours.
-- `reconcile` is the only place that decides what becomes of a change that meets another version. Everything that combines asks it: catching
-  up, recovering what closed tabs left, and adding to data that was put aside.
+- `reconcile` is the only place that decides what becomes of a change that meets another version. Catching up asks it, and so does
+  recovering what closed tabs left.
+- `checkNow` leaves it for later when the server is not reachable. An action that would be wrong without knowing what others have done,
+  such as restoring from the trash, uses `checkOrFail`.
 - What was written and deleted before it could be saved goes into the trash as it was at last (`last`), because the server has never
   seen it. When only a link was taken from a record, `last` is how it was before, to give the link back.
 - A field that keeps its text until it is left tells the app about it (`useUncommittedInput` in `shared`). Otherwise Ctrl+S would claim that
@@ -86,9 +88,11 @@ from `index.ts` only.
 
 **Replacing everything**
 
-- A workspace has an id. After it was replaced, tabs that still show the old one cannot write into the new one; what they had not saved
-  is added to the data that was put aside (`saveLate`). What is stored there then is merged with texts that the tab has never seen, so
-  it must not take it for its own work. Two states of a workspace must never share an id.
+- A workspace has an id. After it was replaced, tabs that still show the old one cannot write into the new one. They finish saving into the
+  data that was put aside, in the normal way (`finishLate`), and start again. Two states of a workspace must never share an id.
+- What a closed tab has left for data that was put aside stays in its journal, and is recovered when the user has brought that data back.
+  Do not add it from outside: without all of the data in memory, none of the rules above can be applied. An attempt at that caused half of
+  the mistakes that random histories have found.
 - An import fills a new workspace, reads everything back, compares it, and only then switches (`server/import.ts`).
 - An import that was interrupted goes on, because a large one needs several days on Cloudflare's free plan. The server finds the unfinished
   workspace by `source` and a checksum of all records. So nothing that prepares an import may add a new id or the present time (`fit-snapshot.ts`).

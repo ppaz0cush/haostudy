@@ -2,7 +2,7 @@ import type { DataGateway } from '../gateway/types';
 import { journal } from './journal';
 import { createPersistenceQueue } from './queue';
 
-export type { QueuedChange, UnsavedWork } from './queue';
+export type { QueuedChange } from './queue';
 
 let gateway: DataGateway | null = null;
 

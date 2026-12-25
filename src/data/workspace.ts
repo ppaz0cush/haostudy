@@ -4,9 +4,9 @@ import { ensureFallbackRelationshipType, type IsoDateTime } from '@/domain';
 import { createRecordingTx, replaceEntities } from './entity-store';
 import type { DataGateway, ReplaceOptions, StorageChange, StoredWorkspace } from './gateway/types';
 import { connectGateway, getGateway, journal, persistence } from './persistence';
-import { recoverUnsavedChanges, saveLate } from './recovery';
+import { recoverUnsavedChanges } from './recovery';
 import { restoreSettings } from './settings';
-import { announceReplacement, checkNow, currentPosition, startSync } from './sync';
+import { announceReplacement, checkNow, finishLate, startSync } from './sync';
 import { clearHistory } from './transactions';
 
 let current: Pick<StoredWorkspace, 'id' | 'createdAt' | 'source'> | null = null;
@@ -25,7 +25,7 @@ export async function startWorkspace(gateway: DataGateway): Promise<boolean> {
   await persistence.exclusive(async () => {
     showWorkspace(stored.collections);
     startSync(stored, { onReplaced: () => void leaveReplacedWorkspace() });
-    await recoverUnsavedChanges(stored);
+    await recoverUnsavedChanges(stored.id);
   });
   secureChangesWhenLeaving();
   // Other tabs may have saved something while this one was not listening yet.
@@ -132,11 +132,8 @@ let leaving: Promise<void> | null = null;
 const leaveReplacedWorkspace = (): Promise<void> =>
   (leaving ??= leave().finally(() => (leaving = null)));
 
-/** What this tab has not saved belongs to the data that was put aside. */
 async function leave(): Promise<void> {
-  await persistence.pause();
-  const work = persistence.work();
-  if (await saveLate(current!.id, currentPosition(), work)) persistence.forget(work);
+  await finishLate();
   // The journal keeps what is left, together with the workspace it belongs to. The user may have gone on typing.
   persistence.secure();
   window.location.reload();

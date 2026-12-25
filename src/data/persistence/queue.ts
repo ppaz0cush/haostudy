@@ -58,10 +58,6 @@ export interface PersistenceQueue {
   drop: (table: TableName, id: string) => void;
   /** Keeps an edit in the history that a later one from elsewhere has overruled. */
   noteLost: (change: UnsavedChange) => void;
-  /** Everything unsaved, for saving it in another way. Call `pause` first. */
-  work: () => UnsavedWork;
-  /** Forgets what was saved that way, except what the user has changed again since. */
-  forget: (saved: UnsavedWork) => void;
   /**
    * Runs something while nothing is being saved. Whatever changes what this tab knows about the server has to run
    * in here: a batch says "I know everything up to there", and that must be true for each of its changes.
@@ -74,12 +70,6 @@ export interface PersistenceQueue {
   pending: () => UnsavedChange[];
   /** Secures unsaved changes synchronously because the page may be about to close. */
   secure: () => boolean;
-}
-
-export interface UnsavedWork {
-  changes: readonly UnsavedChange[];
-  /** Edits that were overruled, and are not in the history yet. */
-  lost: readonly UnsavedChange[];
 }
 
 export type QueuedChange = StorageChange & Partial<Omit<UnsavedChange, keyof StorageChange>>;
@@ -421,21 +411,6 @@ export function createPersistenceQueue({
       secureSoon();
       if (failures === 0 && !running) schedule(persistDelay);
       publish({});
-    },
-    work: () => ({ changes: [...all().values()], lost }),
-    forget(saved) {
-      for (const { value, ...record } of saved.changes) {
-        const key = keyOf(record);
-        const current = get(key);
-        waiting.delete(key);
-        refused.delete(key);
-        // It may have been merged with something that nobody here has seen. What was sent is part of it in any case.
-        if (current && current.value !== value) {
-          waiting.set(key, { ...current, base: value ?? undefined });
-        }
-      }
-      lost = lost.filter((edit) => !saved.lost.includes(edit));
-      settle();
     },
     exclusive,
     async pause() {

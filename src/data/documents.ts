@@ -40,7 +40,9 @@ function save(
   basedOn?: readonly DocBlock[],
   keepsVersion?: boolean,
 ): void {
-  const base = cache.get(id);
+  // What a closed tab has left may wait to be saved without being shown, if its concept does not know of it.
+  const unsaved = persistence.get('documents', id)?.value as RichDocument | null | undefined;
+  const base = cache.get(id) ?? unsaved ?? undefined;
   const content =
     base && basedOn && !isSame(base.blocks, basedOn)
       ? mergeBlocks(basedOn, blocks, base.blocks)

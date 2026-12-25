@@ -49,6 +49,8 @@ let workspaceId = '';
 let position: Position = { revision: 0, head: '' };
 let channel: BroadcastChannel | null = null;
 let onReplaced = () => {};
+/** All data was replaced since. */
+let isLate = false;
 
 export const currentPosition = (): Position => position;
 export const currentWorkspaceId = (): string => workspaceId;
@@ -66,7 +68,7 @@ export function startSync(
   channel.onmessage = ({ data }: MessageEvent<Message>) => {
     if (data.workspaceId !== workspaceId) {
       if (data.type === 'replaced') onReplaced();
-    } else if (data.type === 'saved') void run(() => receive(data));
+    } else if (data.type === 'saved') void orLater(persistence.exclusive(() => receive(data)));
   };
 
   const isVisible = () => document.visibilityState === 'visible';
@@ -76,14 +78,24 @@ export function startSync(
   window.addEventListener('online', () => void persistence.flush().then(checkNow));
 }
 
+/** What this tab has not saved yet belongs to the data that was put aside, so that is where it goes. */
+export async function finishLate(): Promise<void> {
+  // A save that is running does not know yet.
+  await persistence.pause();
+  isLate = true;
+  persistence.resume();
+  await persistence.flush();
+  await persistence.pause();
+}
+
 /** Tells other tabs that the workspace with this id is the current one now. */
 export const announceReplacement = (id: string): void =>
   channel?.postMessage({ type: 'replaced', workspaceId: id } satisfies Message);
 
-/** Runs a task that needs the position, and leaves it for later when the server is not reachable. */
-async function run(task: () => Promise<void>): Promise<void> {
+/** For what happens again soon anyway, when the server is not reachable. */
+async function orLater(task: Promise<void>): Promise<void> {
   try {
-    await persistence.exclusive(task);
+    await task;
   } catch (error) {
     if (error instanceof WorkspaceReplacedError) onReplaced();
     else console.warn(error);
@@ -91,13 +103,16 @@ async function run(task: () => Promise<void>): Promise<void> {
 }
 
 let checking: Promise<void> | null = null;
-/** Shows what others have saved in the meantime. */
-export function checkNow(): Promise<void> {
-  checking ??= run(async () =>
-    catchUp(await getGateway().fetchChanges(workspaceId, position)),
-  ).finally(() => (checking = null));
+/** Shows what others have saved in the meantime. Fails when nobody can tell. */
+export function checkOrFail(): Promise<void> {
+  checking ??= persistence
+    .exclusive(async () => catchUp(await getGateway().fetchChanges(workspaceId, position)))
+    .finally(() => (checking = null));
   return checking;
 }
+
+/** The same for when nothing depends on it. */
+export const checkNow = (): Promise<void> => orLater(checkOrFail());
 
 async function save(
   id: string,
@@ -107,7 +122,8 @@ async function save(
   const previous = position;
   const unseen = await findUnseen(changes);
   if (unseen.length > 0) return { type: 'behind', delta: { position, changes: unseen } };
-  const result = await getGateway().save({ id, workspaceId, since: previous, changes, lost });
+  const batch = { id, workspaceId, since: previous, changes, lost, isLate };
+  const result = await getGateway().save(batch);
   if (result.type !== 'saved') return result;
   position = result.position;
   const saved = changes
