@@ -90,6 +90,144 @@ describe('markdown', () => {
   });
 });
 
+describe('what is written as Markdown', () => {
+  const inline = (text: string, styles = {}) => ({ type: 'text' as const, text, styles });
+  const block = (type: string, text: string, children: DocBlock[] = [], props = {}): DocBlock => ({
+    id: '',
+    type,
+    props,
+    content: text ? [inline(text)] : [],
+    children,
+  });
+  const code = (text: string) => block('codeBlock', text, [], { language: 'bash' });
+  const point = (text: string, ...children: DocBlock[]) => block('bulletListItem', text, children);
+  const step = (text: string, ...children: DocBlock[]) => block('numberedListItem', text, children);
+
+  it.each<[string, DocBlock[]]>([
+    ['code with empty lines', [code('\na\n\n\n\n  b\n\n'), block('paragraph', 'After')]],
+    ['code that contains Markdown', [code('```sql\nSELECT 1\n```\n# Title')]],
+    [
+      'backticks in code within text',
+      [{ ...block('paragraph', ''), content: [inline('a `b` ``c``', { code: true })] }],
+    ],
+    [
+      'spaces around code within text',
+      [{ ...block('paragraph', ''), content: [inline(' a ', { code: true })] }],
+    ],
+    ['code in a list', [point('Outer', point('Inner', code('a\n\n\nb')), point('Next'))]],
+    [
+      'other blocks in a list',
+      [
+        step('Fork', block('paragraph', 'It copies the memory.'), point('Fast')),
+        step('Write', block('quote', 'Slow'), block('heading', 'Disk', [], { level: 2 })),
+        step('Rename', block('divider', ''), block('image', '', [], { url: '/a.png' })),
+      ],
+    ],
+    [
+      'a list with more than nine points',
+      'abcdefghijk'.split('').map((name) => step(name, step(name))),
+    ],
+    [
+      'a list that goes on after something else',
+      [step('a'), code('b'), { ...step('c'), props: { start: 2 } }],
+    ],
+    ['points without text', [point('a', point('')), point('', point('b')), step('')]],
+    [
+      'text that looks like Markdown',
+      [
+        '1. First',
+        '2) Second',
+        '# 1',
+        '- 1',
+        '> 1',
+        '---',
+        '`a`',
+        '*a* **b** ~~c~~',
+        '[a](b)',
+        'C:\\*',
+      ].flatMap((text) => [block('paragraph', text), point(text)]),
+    ],
+    ['a heading that ends with a sign', [block('heading', 'C#'), block('heading', 'Number #')]],
+    [
+      'bold and italic at once',
+      [{ ...block('paragraph', ''), content: [inline('a*b', { bold: true, italic: true })] }],
+    ],
+    [
+      'an address with parentheses',
+      [
+        {
+          ...block('paragraph', ''),
+          content: [
+            { type: 'link', href: 'https://a.b/Redis_(software)', content: [inline('a [1]')] },
+          ],
+        },
+      ],
+    ],
+  ])('says the same when it is read again: %s', (_, blocks) => {
+    const again = markdownToBlocks(blocksToMarkdown(blocks));
+    expect(documentToPlainText(again)).toBe(documentToPlainText(blocks));
+    expect(fitsMarkdown(blocks)).toBe(true);
+  });
+
+  it('never joins a block with the one that it is nested below', () => {
+    const nested = (type: string) => [block(type, 'Outer', [block('paragraph', 'Inner')])];
+    expect(blocksToMarkdown(nested('bulletListItem'))).toBe('- Outer\n\n  Inner\n');
+    expect(blocksToMarkdown(nested('paragraph'))).toBe('Outer\n\nInner\n');
+    expect(fitsMarkdown(nested('paragraph'))).toBe(false);
+  });
+
+  it('keeps a line break within the point of a list', () => {
+    expect(blocksToMarkdown([point('One\nTwo'), point('Three')])).toBe('- One\n  Two\n- Three\n');
+  });
+});
+
+describe('Markdown that somebody else has written', () => {
+  const outline = (blocks: readonly DocBlock[]): unknown[] =>
+    blocks.map(({ type, children, ...block }) => {
+      const words = documentToPlainText([{ ...block, type, children: [] }]);
+      return children.length > 0 ? [type, words, outline(children)] : [type, words];
+    });
+
+  it('keeps together what belongs to a step', () => {
+    const steps = `1. Fork
+
+   It copies
+   the memory.
+
+   \`\`\`bash
+   redis-cli BGSAVE
+   \`\`\`
+2. Write
+   to the disk
+
+Done`;
+    expect(outline(markdownToBlocks(steps))).toEqual([
+      [
+        'numberedListItem',
+        'Fork',
+        [
+          ['paragraph', 'It copies the memory.'],
+          ['codeBlock', 'redis-cli BGSAVE'],
+        ],
+      ],
+      ['numberedListItem', 'Write to the disk'],
+      ['paragraph', 'Done'],
+    ]);
+  });
+
+  it('is no list because of a number at the end of a sentence', () => {
+    expect(outline(markdownToBlocks('The limit is\n5.\n\n- It is\n  5.'))).toEqual([
+      ['paragraph', 'The limit is 5.'],
+      ['bulletListItem', 'It is 5.'],
+    ]);
+  });
+
+  it('counts from the first number of a list', () => {
+    const numbers = markdownToBlocks('3. c\n3. d').map(({ props }) => props.start);
+    expect(numbers).toEqual([3, undefined]);
+  });
+});
+
 it('reads what is around a block of a kind that nobody knows', () => {
   const [before, after] = markdownToBlocks('Before\n\nAfter');
   const mystery = { ...before!, type: 'mystery', content: { nodes: [1] } } as unknown as DocBlock;
