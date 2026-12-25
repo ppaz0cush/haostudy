@@ -37,6 +37,17 @@ export const BLOCK_KINDS: Readonly<Record<string, BlockKind>> = {
 
 export const INLINE_KINDS = ['text', 'link'] as const;
 
+/** What the parts of a document consist of. The editor leaves out everything else when it saves. */
+export const PART_FIELDS = {
+  block: ['id', 'type', 'props', 'content', 'children'],
+  text: ['type', 'text', 'styles'],
+  link: ['type', 'href', 'content'],
+  table: ['type', 'columnWidths', 'headerRows', 'headerCols', 'rows'],
+  row: ['cells'],
+  cell: ['type', 'props', 'content'],
+  cellProps: ['colspan', 'rowspan', 'textColor', 'backgroundColor', 'textAlignment'],
+} as const;
+
 export const TEXT_STYLES = {
   bold: 'boolean',
   italic: 'boolean',

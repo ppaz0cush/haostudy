@@ -306,6 +306,7 @@ test.describe('documents', () => {
 
 test.describe('documents that the editor cannot open', () => {
   const newer = () => [
+    block('paragraph', { columns: 2 }, styled('In two columns')),
     block('timeline', { scale: 'years' }, styled('Released in 2009'), [
       block('paragraph', {}, styled('Nested in the timeline')),
     ]),
@@ -326,7 +327,7 @@ test.describe('documents that the editor cannot open', () => {
     await page.goto('/knowledge?peek=concept:cpt_rate-limiting');
     const panel = page.getByRole('complementary', { name: 'Concept' });
     const notice = page.getByRole('status').filter({ hasText: 'can only be edited' });
-    await expect(notice).toContainText('“timeline”, “spoiler” and “mention”');
+    await expect(notice).toContainText('“columns”, “timeline”, “spoiler” and “mention”');
     for (const text of ['A limit is a policy', 'Released in 2009', 'Nested in the timeline']) {
       await expect(panel).toContainText(text);
     }

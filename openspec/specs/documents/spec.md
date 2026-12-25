@@ -137,7 +137,7 @@ The app SHALL show a document that contains something this version does not know
 
 #### Scenario: Unknown content
 
-- **WHEN** a document contains a kind of block, of content within text, or of formatting that this version does not know, or code that also has other formatting or a link
+- **WHEN** a document contains a kind of block, of content within text, of formatting, or a property that this version does not know, or code that also has other formatting or a link
 - **THEN** it is shown for reading, with a notice that names what is unknown
 - **AND** the stored document stays exactly as it is
 
