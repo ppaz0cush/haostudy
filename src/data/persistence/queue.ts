@@ -127,17 +127,17 @@ export function createPersistenceQueue({
       waiting = all();
       inFlight = new Map();
       failures++;
-      onSettled();
       journal.write([...waiting.values()]);
       publish({ phase: 'error', error: error instanceof Error ? error.message : String(error) });
       if (error instanceof WorkspaceReplacedError) onWorkspaceReplaced();
       else schedule(Math.min(saveRetry.maxDelay, saveRetry.initialDelay * 2 ** (failures - 1)));
-      return false;
+      // Last, because it may find that nothing is left to save.
+      onSettled();
+      return failures === 0;
     }
     inFlight = new Map();
     failures = 0;
     onSaved(saved, batch);
-    onSettled();
     if (waiting.size === 0) {
       journal.clear();
       publish({ phase: 'saved', error: null, lastSavedAt: Date.now() });
@@ -145,6 +145,7 @@ export function createPersistenceQueue({
       journal.write([...waiting.values()]);
       publish({ phase: 'pending', error: null, lastSavedAt: Date.now() });
     }
+    onSettled();
     return true;
   };
 

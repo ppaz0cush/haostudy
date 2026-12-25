@@ -354,30 +354,29 @@ describe('backup', () => {
 
   it('is reported when it could not be restored, or lacks something', async () => {
     const app = await openApp(nextDatabase());
-    const unreadable = new File(['png'], 'diagram.png', { type: 'image/png' });
     app.addAttachment(new File(['png'], 'fine.png', { type: 'image/png' }));
-    app.persistence.enqueue([
-      {
-        table: 'attachments',
-        id: 'att_broken',
-        value: {
-          id: 'att_broken',
-          name: 'diagram.png',
-          mimeType: 'image/png',
-          size: 3,
-          createdAt: '2026-01-01T00:00:00.000Z',
-          blob: Object.assign(unreadable, {
-            arrayBuffer: () => Promise.reject(new Error('The disk is broken')),
-          }),
-        },
-      },
-    ]);
+    // Pasted images usually have the same name.
+    for (const id of ['att_1', 'att_2']) {
+      const unreadable = new File(['png'], 'image.png', { type: 'image/png' });
+      const value = {
+        id,
+        name: 'image.png',
+        mimeType: 'image/png',
+        size: 3,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        blob: Object.assign(unreadable, {
+          arrayBuffer: () => Promise.reject(new Error('The disk is broken')),
+        }),
+      };
+      app.persistence.enqueue([{ table: 'attachments', id, value }]);
+    }
+    const missing = ['image.png', 'image.png'];
     const incomplete = await app.createBackup();
-    expect(incomplete).toMatchObject({ problem: null, missingFiles: ['diagram.png'] });
+    expect(incomplete).toMatchObject({ problem: null, missingFiles: missing });
     // One broken image must not take everything else with it.
     const restored = await app.readBackup(incomplete.file);
     expect(restored.attachments.map(({ name }) => name)).toEqual(['fine.png']);
-    expect(restored.missingFiles).toEqual(['diagram.png']);
+    expect(restored.missingFiles).toEqual(missing);
 
     // One that becomes unreadable while the backup is tried is named as well.
     const { arrayBuffer } = Blob.prototype;
@@ -386,13 +385,16 @@ describe('backup', () => {
       const isLate = this.size === 3 && ++reads > 1;
       return isLate ? Promise.reject(new Error('disk')) : arrayBuffer.call(this);
     });
-    expect((await app.createBackup()).missingFiles.toSorted()).toEqual(['diagram.png', 'fine.png']);
+    expect((await app.createBackup()).missingFiles.toSorted()).toEqual(['fine.png', ...missing]);
     vi.restoreAllMocks();
 
     // As after going back to a version that did not know a field yet.
     const { status: _, ...question } = app.addQuestion('Asked with an older version');
     app.persistence.enqueue([{ table: 'questions', id: question.id, value: question as never }]);
-    expect((await app.createBackup()).problem).toMatch(/questions #1, status/);
+    expect(await app.createBackup()).toMatchObject({
+      problem: expect.stringMatching(/questions #1, status/) as string,
+      missingFiles: missing,
+    });
   });
 
   it('contains everything else when an unsaved change does not fit to a damaged record', async () => {

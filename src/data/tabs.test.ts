@@ -81,6 +81,24 @@ describe('two tabs', () => {
     expect(a.useSaveStatus.getState().phase).toBe('saved');
   });
 
+  it('have nothing left to save when a failed change is about something the other one deleted', async () => {
+    const { a, b, redis } = await openTwoTabs();
+    let open = () => {};
+    a.control.gate = new Promise((resolve) => (open = resolve));
+    a.control.fail = true;
+    edit(a, redis, { title: 'Redis 8' });
+    const saving = a.persistence.flush();
+    const message = nextMessage();
+    remove(b, redis);
+    await b.persistence.flush();
+    await message;
+    open();
+    expect(await saving).toBe(true);
+    expect(shown(a, redis)).toBeUndefined();
+    expect(a.persistence.useStatus.getState()).toMatchObject({ phase: 'saved', error: null });
+    expect(journals()).toEqual([]);
+  });
+
   it('do not delete what the other one has edited since', async () => {
     const { a, b, redis } = await openTwoTabs();
     a.control.fail = true;

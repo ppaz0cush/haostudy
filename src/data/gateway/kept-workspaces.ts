@@ -95,12 +95,16 @@ export async function deleteKept(
   id: string,
   migrations: readonly Migration[],
 ): Promise<void> {
+  const own = (await read<Content>(storage, CONTENT + id))?.snapshot.attachments ?? [];
+  const inherited = (await read<Files>(storage, FILES + id))?.attachments ?? [];
+  const lent = new Set([...own, ...inherited].map((file) => file.id));
   const kept = await listKept(storage);
-  for (const info of kept) {
+  for (const info of lent.size > 0 ? kept : []) {
     if (info.id === id || info.reason !== 'upgraded') continue;
     const content = await read<Content>(storage, CONTENT + info.id);
     if (!content) continue;
-    const found = await findFiles(storage, kept, info, content.snapshot, migrations);
+    const needed = fileIdsIn(content.snapshot).filter((fileId) => lent.has(fileId));
+    const found = await findFiles(storage, kept, info, needed, migrations);
     const left = found.filter(({ lender }) => lender === id).map(({ file }) => file);
     if (left.length === 0) continue;
     const { attachments = [] } = (await read<Files>(storage, FILES + info.id)) ?? {};
@@ -150,7 +154,7 @@ export async function readKeptWorkspace(
   const content = await read<Content>(storage, CONTENT + id);
   if (!info || !content) throw new Error('This data is no longer stored');
   const kept = await listKept(storage);
-  const found = await findFiles(storage, kept, info, content.snapshot, migrations);
+  const found = await findFiles(storage, kept, info, fileIdsIn(content.snapshot), migrations);
   const attachments = [...content.snapshot.attachments, ...found.map(({ file }) => file)];
   const snapshot = { ...content.snapshot, attachments };
   const { batches = [] } = (await read<Late>(storage, LATE + id)) ?? {};
@@ -179,11 +183,15 @@ export async function readKeptWorkspace(
   }
 }
 
-const fileIdsIn = ({ documents, drawings }: WorkspaceSnapshot): Set<Id> =>
-  idsIn(['file'], [documents, drawings]);
+/** The files that a workspace refers to without having them. */
+const fileIdsIn = ({ documents, drawings, attachments }: WorkspaceSnapshot): Id[] => {
+  const ids = idsIn(['file'], [documents, drawings]);
+  for (const { id } of attachments) ids.delete(id);
+  return [...ids];
+};
 
 /**
- * The files that a workspace refers to without having them. A copy from before an update is made
+ * Finds files that a workspace refers to without having them. A copy from before an update is made
  * without files, which never change: a full disk or a single unreadable image would otherwise prevent
  * the update, and with it every start of the app. `lender` is the kept workspace that has the file.
  *
@@ -194,11 +202,10 @@ async function findFiles(
   storage: Storage,
   kept: readonly KeptWorkspace[],
   info: KeptWorkspace,
-  snapshot: WorkspaceSnapshot,
+  ids: readonly Id[],
   migrations: readonly Migration[],
 ): Promise<{ file: Attachment; lender?: string }[]> {
-  const missing = fileIdsIn(snapshot);
-  for (const { id } of snapshot.attachments) missing.delete(id);
+  const missing = new Set(ids);
   const found: { file: Attachment; lender?: string }[] = [];
   const take = (files: readonly Attachment[] = [], lender?: string) => {
     for (const file of files) {

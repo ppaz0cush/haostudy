@@ -72,7 +72,8 @@ async function createChecked(
   return {
     file,
     problem: [...problems, ...trial.problems].join('. ') || null,
-    missingFiles: [...new Set([...missingFiles, ...trial.missingFiles])],
+    // Restoring notices those that were left out as well.
+    missingFiles: trial.problems.length === 0 ? trial.missingFiles : missingFiles,
   };
 }
 

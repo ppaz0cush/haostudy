@@ -52,6 +52,7 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 - Renaming closes at once in tables that are grouped by topic (`concept-table.tsx`).
 - The context menu can act on other rows than the selection bar shows (`DataTable.tsx`).
 - A practice session in two tabs loses progress, and undoing a rating leaves its summary wrong (`practice-session.ts`).
+- The number of reviews is one too low, until the next one, after two tabs rated the same question within milliseconds (`merge.ts`).
 - "Just now" does not change while a page stays open (`shared/lib/format.ts`).
 
 **App and settings**
