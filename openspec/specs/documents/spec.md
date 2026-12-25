@@ -61,6 +61,7 @@ The app SHALL let the user draw boxes, arrows, lines and text, and place images,
 
 - **WHEN** the user clicks on a picture, in the editor or while reading
 - **THEN** the canvas opens with everything as it was left
+- **AND** after closing it, the keyboard continues where it was, or at the picture when the text was loaded meanwhile
 
 #### Scenario: Themes
 

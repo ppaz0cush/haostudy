@@ -50,3 +50,12 @@ The app SHALL offer a dark and a light theme, dark by default, and settings for 
 
 - **WHEN** the user switches the theme
 - **THEN** it applies at once everywhere, including editor and canvas, and is remembered
+
+### Requirement: Running version
+
+The app SHALL show in the settings which version is running: the commit it was built from, whether it contains changes that are in no commit, and when it was built.
+
+#### Scenario: Check for an update
+
+- **WHEN** the user opens the settings
+- **THEN** the version and its time are below the list of settings

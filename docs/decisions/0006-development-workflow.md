@@ -18,15 +18,19 @@ wrong soon.
 
 - **OpenSpec:** adopted for the format and validation of specs. Its generated agent commands are not installed. The CLI is
   run with a pinned version through `npx`, because as a dependency it brings packages with known vulnerabilities.
-- **AGENTS.md:** the canonical instructions. `CLAUDE.md` only points to it.
-- **Agent Skills:** four short ones for tasks that are easy to get wrong.
+- **AGENTS.md:** the canonical instructions. `CLAUDE.md` and `.gemini/settings.json` only point to it.
+- **Agent Skills:** four short ones for tasks that are easy to get wrong. Claude Code looks for them only in `.claude/skills`, so
+  that folder contains a link to each. Copilot CLI and Gemini CLI read `.agents/skills` themselves.
+- **Git hook** in `.githooks`: runs `npm run check` before every commit and merge, so that it does not depend on anybody
+  remembering it. `npm install` switches it on with one Git setting, which does not justify a dependency such as Husky.
 - **Superpowers:** not installed. Its useful parts (test first, verify before claiming success) are rules in `AGENTS.md`; the rest
   duplicates OpenSpec.
 - **Context7:** optional for the agent, nothing to install here. Several libraries ship their documentation in `node_modules`,
   which always matches the installed version.
 - **Playwright Test:** regression and performance tests. For looking at the app, a short script using the same library replaces
   the separate Playwright CLI.
-- **Git worktrees:** fine for independent work, for example content. Give each worktree its own `PORT`.
+- **Git worktrees:** fine for independent work, for example content. Give each worktree its own
+  `PORT` for the development server and `E2E_PORT` for the tests.
 
 **Consequences.** Documentation is part of a change, not an afterthought: behavior changes its spec, structure changes the module
 README, progress changes the status.

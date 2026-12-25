@@ -5,7 +5,7 @@ Building blocks without any knowledge of concepts, questions or boards.
 | Folder           | Contains                                                                                   |
 | ---------------- | ------------------------------------------------------------------------------------------ |
 | `styles/`        | `tokens.css`: every color, size and font, for both themes. **Restyle the app here**        |
-| `config/`        | `ui-config.ts`: sizes and timings that are likely to be tuned                              |
+| `config/`        | `ui-config.ts`: sizes and timings to tune. `build-info.ts`: the version that is running    |
 | `preferences/`   | What the user chooses in Settings, and how it is applied                                   |
 | `shortcuts/`     | `registry.ts`: every keyboard shortcut; the help page is generated from it                 |
 | `ui/`            | The design system. Base UI is wrapped here and nowhere else                                |

@@ -46,8 +46,9 @@ function findSkipped(file: string): string[] {
 /**
  * The compiler skips what it does not understand without a word, and the component renders more often than
  * it has to. Write it differently, or state the reason next to a 'use no memo' directive.
+ * Compiling the whole app takes long on a busy computer, and that must not refuse a commit.
  */
-it('React Compiler optimizes every component', { timeout: 60_000 }, () => {
+it('React Compiler optimizes every component', { timeout: 120_000 }, () => {
   expect(FILES.length).toBeGreaterThan(200);
   expect(FILES.flatMap(findSkipped)).toEqual([]);
 });

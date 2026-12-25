@@ -11,8 +11,10 @@ import {
 import type { ComponentType } from 'react';
 import { NavLink, useParams } from 'react-router';
 import { routes, type SettingsSection } from '@/navigation';
+import { BUILD } from '@/shared/config/build-info';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { cn } from '@/shared/lib/cn';
+import { formatDateTime } from '@/shared/lib/format';
 import { AiAccessSettings } from './AiAccessSettings';
 import { AppearanceSettings } from './AppearanceSettings';
 import { ConnectionSettings } from './ConnectionSettings';
@@ -58,6 +60,11 @@ export function SettingsPage() {
               {label}
             </NavLink>
           ))}
+          <p className="mt-4 px-2 text-xs text-fg-faint">
+            Version {BUILD.commit}
+            <br />
+            Built {formatDateTime(BUILD.builtAt)}
+          </p>
         </nav>
         <div className="min-w-0 flex-1 pt-1">
           <current.Content />

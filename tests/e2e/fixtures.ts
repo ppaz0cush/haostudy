@@ -4,13 +4,13 @@ import { test as base, expect, type Locator, type Page } from '@playwright/test'
  * Every test starts in a fresh browser profile, so the app creates the demo workspace anew.
  * A test fails when the page logs an error, unless it opts out with `allowErrors`.
  */
-export const test = base.extend<{ allowErrors: RegExp[]; failOnErrors: void }>({
-  allowErrors: [[], { option: true }],
+export const test = base.extend<{ allowErrors: RegExp | null; failOnErrors: void }>({
+  allowErrors: [null, { option: true }],
   failOnErrors: [
     async ({ page, allowErrors }, use) => {
       const errors: string[] = [];
       const record = (text: string) => {
-        if (!allowErrors.some((pattern) => pattern.test(text))) errors.push(text);
+        if (!allowErrors?.test(text)) errors.push(text);
       };
       page.on('pageerror', (error) => record(String(error.stack ?? error)));
       page.on('console', (message) => {

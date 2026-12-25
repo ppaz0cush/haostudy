@@ -80,6 +80,7 @@ function Picture({ drawing, caption, width }: Omit<DrawingViewProps, 'id'> & { d
     <button
       type="button"
       onClick={() => openDrawing(id)}
+      data-picture-of={id}
       aria-label={description ? `Open drawing: ${description}` : 'Open drawing'}
       className="block max-w-full cursor-pointer rounded-md text-left outline-none hover:ring-1 hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent"
       style={{ width: isEmpty || !preview ? undefined : (width ?? preview.width) }}

@@ -364,7 +364,7 @@ test.describe('backup', () => {
 
 test.describe('data of other versions', () => {
   // The browser reports the errors that these tests are about.
-  test.use({ allowErrors: [/Error|haostudy|database/i] });
+  test.use({ allowErrors: /Error|haostudy|database/i });
   // The database belongs to the address, so it can be filled before the app starts.
   test.beforeEach(async ({ page }) => {
     await page.goto('/favicon.svg');

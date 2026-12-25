@@ -44,15 +44,16 @@ Skills for recurring tasks are in `.agents/skills`: `verify-app`, `add-feature`,
 ## Commands
 
 ```bash
-npm run dev                         # http://localhost:5181 (PORT=5191 for a second instance)
-npm run check                       # before every commit
+npm run dev                         # http://localhost:5181 (PORT=5191 in a second worktree)
+npm run check                       # runs by itself before every commit
 npx vitest run src/domain           # unit tests of one module
-E2E_PORT=5191 npx playwright test --project=e2e boards   # scenarios against a running dev server
+E2E_PORT=5191 npx playwright test --project=e2e boards.spec   # scenarios against a running dev server
 npm run test:e2e                    # all scenarios on a production build
 npm run test:perf                   # after changes to tables, boards, editor or data layer
 ```
 
-Port 5180 belongs to the user and holds real data. Never use it for development or tests.
+Port 5180 and the folder `dist-app` are the user's running app with real data. Never use them, and never run `npm start`. In a second
+worktree, choose your own `PORT` and `E2E_PORT` ([testing](docs/testing.md)).
 
 ## Workflow
 
@@ -63,6 +64,7 @@ Port 5180 belongs to the user and holds real data. Never use it for development 
 4. **Look at it.** Open the app in a browser, use the feature, check both themes and the console (`verify-app`). A passing build proves
    nothing about a feature.
 5. **Write it down** in the same commit: behavior in the spec, structure in the module README, progress in `docs/STATUS.md`.
-6. **Commit** with a message that says what changes for the user (`feat(boards): …`). Do not push or publish without being asked.
+6. **Commit** with a message that says what changes for the user (`feat(boards): …`). When a check refuses it, fix the cause; never use
+   `--no-verify`. Do not push or publish without being asked.
 
 If you cannot finish, describe the state and the next step in `docs/STATUS.md` so that the next agent can continue.

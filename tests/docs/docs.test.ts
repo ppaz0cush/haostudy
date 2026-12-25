@@ -1,9 +1,17 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = join(import.meta.dirname, '../..');
-const IGNORED = new Set(['node_modules', '.git', 'dist', 'test-results', 'playwright-report']);
+const IGNORED = new Set([
+  'node_modules',
+  '.git',
+  'dist',
+  'dist-app',
+  'dist-test',
+  'test-results',
+  'playwright-report',
+]);
 
 function filesBelow(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -58,5 +66,29 @@ describe('documentation', () => {
       (name) => !existsSync(join(ROOT, 'src', name, 'README.md')),
     );
     expect(undocumented).toEqual([]);
+  });
+});
+
+/** Every tool looks for its instructions in another place. All of them must end up in the same files. */
+describe('instructions for AI tools', () => {
+  const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+
+  it('reach Claude Code', () => {
+    expect(read('CLAUDE.md').trim()).toBe('@AGENTS.md');
+    expect(read('AGENTS.md')).toContain('# Working on HaoStudy');
+  });
+
+  it('reach Gemini CLI', () => {
+    expect(JSON.parse(read('.gemini/settings.json'))).toMatchObject({
+      context: { fileName: 'AGENTS.md' },
+    });
+  });
+
+  it('include every skill for Claude Code, which does not look into .agents', () => {
+    const skills = readdirSync(join(ROOT, '.agents/skills'));
+    const linked = readdirSync(join(ROOT, '.claude/skills'));
+    expect(linked.map((name) => readlinkSync(join(ROOT, '.claude/skills', name)))).toEqual(
+      skills.map((name) => `../../.agents/skills/${name}`),
+    );
   });
 });
