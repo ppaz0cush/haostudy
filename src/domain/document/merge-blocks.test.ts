@@ -101,4 +101,38 @@ describe('mergeBlocks', () => {
     const red = { ...plain!, props: { textColor: 'red' } };
     expect(mergeBlocks([plain!], [plain!], [red])).toEqual([red]);
   });
+
+  it('does not repeat a table that was edited here and only completed by an editor there', () => {
+    const [table] = markdownToBlocks('| Mode | Loss |\n| --- | --- |\n| RDB | minutes |');
+    const withRows = (change: (cell: unknown) => unknown): DocBlock => {
+      const content = table!.content as DocTable;
+      const rows = content.rows.map(({ cells }) => ({ cells: cells.map(change) }));
+      return { ...table!, content: { ...content, rows } as DocTable };
+    };
+    const completed = withRows((content) => ({
+      type: 'tableCell',
+      content,
+      props: { colspan: 1, rowspan: 1, textColor: 'default', textAlignment: 'left' },
+    }));
+    const edited = withRows(() => [{ type: 'text', text: 'edited', styles: {} }]);
+    expect(mergeBlocks([table!], [edited], [completed])).toEqual([edited]);
+  });
+
+  it('notices that the first row of a table became a header', () => {
+    const [table] = markdownToBlocks('| Mode | Loss |\n| --- | --- |\n| RDB | minutes |');
+    const { rows } = table!.content as DocTable;
+    const plain: DocBlock = { ...table!, content: { type: 'tableContent', rows } };
+    const headed: DocBlock = { ...plain, content: { type: 'tableContent', rows, headerRows: 1 } };
+    expect(mergeBlocks([plain], [plain], [headed])).toEqual([headed]);
+  });
+
+  it('gives a second version ids of its own, also for the blocks inside', () => {
+    const [parent] = blocks('a');
+    const version = (text: string): DocBlock => ({ ...parent!, children: blocks(`b:${text}`) });
+    const merged = mergeBlocks([parent!], [version('mine')], [version('theirs')]);
+    expect(merged.map(({ id, children }) => [id, ...show(children)])).toEqual([
+      ['a', 'b:mine'],
+      ['a-2', 'b-2:theirs'],
+    ]);
+  });
 });

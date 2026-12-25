@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { createDocument, retryDocument, saveDocument, useDocument, useHistoryEpoch } from '@/data';
-import { isEmptyDocument, type DocBlock, type Id } from '@/domain';
+import { isEmptyDocument, type Id } from '@/domain';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
 import { DocumentReader } from './DocumentReader';
@@ -57,24 +57,21 @@ function StoredDocument({
       />
     );
   }
-  const blocks = entry.status === 'ready' ? entry.value.blocks : NO_BLOCKS;
+  const stored = entry.status === 'ready' ? entry.value.blocks : null;
   return (
-    <Suspense fallback={<DocumentReader blocks={blocks} className="doc-pending" />}>
+    <Suspense fallback={<DocumentReader blocks={stored ?? []} className="doc-pending" />}>
       <BlockEditor
-        initialBlocks={blocks}
-        externalRevision={entry.status === 'ready' ? entry.externalRevision : 0}
+        stored={stored}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        onChange={(next) => {
-          saveDocument(id, next);
+        onChange={(blocks, basedOn) => {
+          saveDocument(id, blocks, basedOn);
           onEdited?.();
         }}
       />
     </Suspense>
   );
 }
-
-const NO_BLOCKS: readonly DocBlock[] = [];
 
 interface NewDocumentProps extends EditorProps {
   /** Set as soon as the first edit has created the document. */
@@ -92,20 +89,18 @@ function NewDocument({
   autoFocus,
 }: NewDocumentProps) {
   const entry = useDocument(id);
-  const document = entry.status === 'ready' ? entry : null;
   return (
     <Suspense fallback={<Loading />}>
       <BlockEditor
-        initialBlocks={document?.value.blocks ?? NO_BLOCKS}
-        externalRevision={document?.externalRevision ?? 0}
+        stored={entry.status === 'ready' ? entry.value.blocks : null}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        onChange={(blocks) => {
+        onChange={(blocks, basedOn) => {
           if (id) {
-            saveDocument(id, blocks);
+            saveDocument(id, blocks, basedOn);
             onEdited?.();
           } else if (!isEmptyDocument(blocks)) {
-            const newId = createDocument(ownerId, blocks);
+            const newId = createDocument(ownerId, blocks, basedOn);
             onIdChange(newId);
             onCreate(newId);
           }

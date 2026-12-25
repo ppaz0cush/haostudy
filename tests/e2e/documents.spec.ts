@@ -24,6 +24,18 @@ async function pasteImage(editor: Locator): Promise<void> {
   }, PNG);
 }
 
+const pageEditor = (page: Page) => page.getByRole('main').locator('.bn-editor');
+const panelEditor = (page: Page) =>
+  page.getByRole('complementary', { name: 'Concept' }).locator('.bn-editor');
+
+/** Adds a paragraph at the end of the document about rate limiting. */
+async function addParagraph(page: Page, editor: Locator, text: string): Promise<void> {
+  await editor.getByText('A limit is a policy').click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(text);
+}
+
 test.describe('documents', () => {
   test('rich text written with the keyboard survives a reload', async ({ page }) => {
     const editor = await openEmptyDocument(page);
@@ -123,5 +135,39 @@ test.describe('documents', () => {
     await expect(editor.locator('img')).toHaveJSProperty('complete', true);
     await expect(editor.locator('table')).toContainText('MOVED');
     await expect(page.getByLabel('Filter concepts')).toHaveValue('redis cluster');
+  });
+
+  test('a document that is open on the page and in the side panel keeps what is written in both', async ({
+    page,
+  }) => {
+    await page.goto('/concepts/cpt_rate-limiting?peek=concept:cpt_rate-limiting');
+    await addParagraph(page, pageEditor(page), 'Written on the page.');
+    await expect(panelEditor(page)).toContainText('Written on the page.');
+    await addParagraph(page, panelEditor(page), 'Written in the panel.');
+    // Going on at once in the other one, without a pause.
+    await addParagraph(page, pageEditor(page), 'And on the page again.');
+    for (const editor of [pageEditor(page), panelEditor(page)]) {
+      await expect(editor).toContainText('Written on the page.');
+      await expect(editor).toContainText('Written in the panel.');
+      await expect(editor).toContainText('And on the page again.');
+    }
+    await reload(page);
+    await expect(pageEditor(page)).toContainText('Written on the page.');
+    await expect(pageEditor(page)).toContainText('Written in the panel.');
+    await expect(pageEditor(page)).toContainText('And on the page again.');
+  });
+
+  test('the last words before opening the panel as a page are shown there and stay', async ({
+    page,
+  }) => {
+    // From one concept to another, so that the page is there before the panel has saved.
+    await page.goto('/concepts/cpt_redis-functions?peek=concept:cpt_rate-limiting');
+    await addParagraph(page, panelEditor(page), 'The last words.');
+    await page.keyboard.press('Control+Shift+E');
+    await expect(pageEditor(page)).toContainText('The last words.');
+    await addParagraph(page, pageEditor(page), 'More on the page.');
+    await reload(page);
+    await expect(pageEditor(page)).toContainText('The last words.');
+    await expect(pageEditor(page)).toContainText('More on the page.');
   });
 });

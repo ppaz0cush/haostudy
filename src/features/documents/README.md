@@ -8,8 +8,10 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
 - `BlockEditor` adapts BlockNote: our stored blocks have the same structure, so `toEditor`/`fromEditor` only
   change types. Replacing the editor means rewriting this file, the files for drawings and
   `editor-theme.css`.
-- When a document changes elsewhere, for example in another tab, `BlockEditor` merges what was typed since the last save
-  (`mergeBlocks` in the domain). Editors complete blocks with default properties; `isSameContent` ignores those.
+- A document can be open several times: on the page, in the side panel and in other tabs. `BlockEditor` remembers the content
+  it last had in common with the store. Whatever else is stored gets shown, merged with what was typed since
+  (`mergeBlocks` in the domain), and every save says what it is based on, so that `saveDocument` can merge as well. Editors
+  complete blocks with default properties; `isSameContent` ignores those.
 - `editor-schema.ts` lists the kinds of blocks. The reader must be able to show all of them.
 - `DrawingBlock.tsx`, `BlockMenu.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, its
   entry in the “/” menu, and pasting, which creates independent copies.

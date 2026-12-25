@@ -20,6 +20,25 @@ The app SHALL offer headings, bold, italic, underline, strikethrough, inline cod
 - **WHEN** the page is reloaded after editing
 - **THEN** the document has the same structure and formatting
 
+### Requirement: One document in several places
+
+The app SHALL keep everything that is written into a document that is open in more than one place, be it the page and the side panel or two tabs, and SHALL show it in all of them.
+
+#### Scenario: Page and side panel
+
+- **WHEN** the user writes on the page and in the side panel, which show the same document
+- **THEN** both texts appear in both places and are still there after a reload
+
+#### Scenario: Continue on the page
+
+- **WHEN** the user opens the side panel as a page right after typing in it
+- **THEN** the page shows the last words, too
+
+#### Scenario: The same block
+
+- **WHEN** a block was changed in two places before either knew of the other
+- **THEN** both versions are kept, one below the other
+
 ### Requirement: Images
 
 The app SHALL store pasted, dropped and uploaded images with the workspace, separate from the text.

@@ -3,6 +3,9 @@ import { isSameContent } from './same-content';
 
 const byId = (blocks: readonly DocBlock[]) => new Map(blocks.map((block) => [block.id, block]));
 
+const allIds = (blocks: readonly DocBlock[]): string[] =>
+  blocks.flatMap(({ id, children }) => [id, ...allIds(children)]);
+
 /**
  * Combines two versions of a document that were both derived from `base`. Text is never lost:
  * when both sides changed the same block, both versions are kept, one below the other, and a block
@@ -16,13 +19,13 @@ export function mergeBlocks(
   const before = byId(base);
   const here = byId(mine);
   const there = byId(theirs);
-  const usedIds = new Set([...before.keys(), ...here.keys(), ...there.keys()]);
+  const usedIds = new Set([base, mine, theirs].flatMap(allIds));
   const copyOf = (block: DocBlock): DocBlock => {
     let number = 2;
     while (usedIds.has(`${block.id}-${number}`)) number++;
     const id = `${block.id}-${number}`;
     usedIds.add(id);
-    return { ...block, id };
+    return { ...block, id, children: block.children.map(copyOf) };
   };
 
   const resolve = (id: string): DocBlock[] => {
