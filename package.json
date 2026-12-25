@@ -27,7 +27,6 @@
     "boundaries:map": "depcruise src --config .dependency-cruiser.cjs --collapse \"^src/(features/)?[^/]+\" --output-type mermaid",
     "unused": "knip",
     "test": "vitest run",
-    "test:watch": "vitest",
     "test:e2e": "playwright test --project=e2e",
     "test:perf": "playwright test --project=perf",
     "specs": "npx -y @fission-ai/openspec@2.4.1 validate --specs --strict",
