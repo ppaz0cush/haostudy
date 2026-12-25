@@ -17,6 +17,11 @@
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
+# The fonts of drawings. They change only with a new version of Excalidraw, and some have no hash in their name.
+/excalidraw/fonts/*
+  ! Cache-Control
+  Cache-Control: public, max-age=2592000
+
 # Excalidraw shortens fonts in a worker that has to compile code. It sees only fonts, and can reach nothing.
 /assets/subset-worker*
   ! Content-Security-Policy

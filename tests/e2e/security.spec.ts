@@ -25,11 +25,13 @@ test.describe('the page', () => {
     }
   });
 
-  test('is asked for again at every visit, and its files never', async ({ page }) => {
+  test('is asked for again at every visit, and its files are not', async ({ page }) => {
     const cacheOf = async (path: string) => (await visit(page, path)).headers()['cache-control'];
     expect(await cacheOf('/')).toBe('public, max-age=0, must-revalidate');
     expect(await cacheOf('/concepts')).toBe('public, max-age=0, must-revalidate');
     expect(await cacheOf(await hashedFile(page))).toBe('public, max-age=31536000, immutable');
+    const font = '/excalidraw/fonts/Assistant/Assistant-Regular.woff2';
+    expect(await cacheOf(font)).toBe('public, max-age=2592000');
   });
 
   test('says that a file of an earlier version is gone, and never sends the page instead', async ({

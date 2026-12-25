@@ -1,0 +1,83 @@
+import { createServer, type Server } from 'node:http';
+import { afterEach, expect, it } from 'vitest';
+import { checkServer } from '../../tools/release/smoke-test.ts';
+
+const COMMIT = '0123456789abcdef0123456789abcdef01234567';
+const PAGE = '<div id="root"></div><script type="module" src="/assets/index-1a2b.js"></script>';
+const PROTECTED = {
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+  'Strict-Transport-Security': 'max-age=31536000',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'Cache-Control': 'public, max-age=0, must-revalidate',
+};
+
+type Answer = [status: number, body: string, headers?: Record<string, string>];
+
+const healthy: Record<string, Answer> = {
+  '/api/v1/health': [200, JSON.stringify({ commit: '0123456', environment: 'production' })],
+  '/api/v1/account': [200, JSON.stringify({ canSetUp: false, password: {} })],
+  '/api/v1/account/': [401, '{}'],
+  '/api/v1/': [401, '{}'],
+  '/assets/index-1a2b.js': [
+    200,
+    '',
+    { 'Content-Type': 'text/javascript', 'Cache-Control': 'public, max-age=31536000, immutable' },
+  ],
+  '/assets/': [404, ''],
+  '/': [200, PAGE, PROTECTED],
+};
+
+let server: Server | undefined;
+afterEach(() => server?.close());
+
+/** Answers with the longest path that fits, except for what is different in the test. */
+async function start(different: Record<string, Answer> = {}): Promise<URL> {
+  const answers = Object.entries({ ...healthy, ...different }).toSorted(
+    ([one], [other]) => other.length - one.length,
+  );
+  server = createServer((request, response) => {
+    const [, [status, body, headers]] = answers.find(([path]) => request.url!.startsWith(path))!;
+    response.writeHead(status, headers).end(body);
+  });
+  await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done));
+  return new URL(`http://127.0.0.1:${(server.address() as { port: number }).port}`);
+}
+
+const check = async (different?: Record<string, Answer>) =>
+  checkServer(await start(different), { commit: COMMIT, pause: 0 });
+
+it('is satisfied with a healthy server', async () => {
+  expect(await check()).toEqual(['Version: 0123456']);
+});
+
+it('mentions that there is no password yet', async () => {
+  const account = JSON.stringify({ canSetUp: false, password: null });
+  expect(await check({ '/api/v1/account': [200, account] })).toHaveLength(2);
+});
+
+it.each<[string, Record<string, Answer>, string]>([
+  [
+    'an earlier version still runs',
+    { '/api/v1/health': [200, JSON.stringify({ commit: 'fedcba9' })] },
+    'does not run the expected version',
+  ],
+  [
+    'it is a build for a local computer',
+    {
+      '/api/v1/health': [200, JSON.stringify({ commit: '0123456', environment: 'local' })],
+      '/api/v1/account': [200, JSON.stringify({ canSetUp: true, password: null })],
+    },
+    'Whoever comes first can choose the password',
+  ],
+  ['data is open to everybody', { '/api/v1/': [200, '{}'] }, '/api/v1/workspace answers 200'],
+  ['the protection is missing', { '/': [200, PAGE] }, 'Content-Security-Policy is missing'],
+  [
+    'the page may be kept without asking',
+    { '/': [200, PAGE, { ...PROTECTED, 'Cache-Control': 'max-age=3600' }] },
+    'may be kept without asking',
+  ],
+  ['a missing file is answered with the page', { '/assets/': [200, PAGE] }, 'answered with 200'],
+])('fails when %s', async (_name, different, problem) => {
+  await expect(check(different)).rejects.toThrow(problem);
+});

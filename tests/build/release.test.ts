@@ -1,0 +1,225 @@
+import { readFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, expect, it } from 'vitest';
+import { prepareConfiguration } from '../../tools/release/configuration.ts';
+import { createProduction } from '../../tools/release/production.ts';
+import { release } from '../../tools/release/release.ts';
+import { readSettings } from '../../tools/release/settings.ts';
+import { withoutPrivateParts } from '../../tools/release/wrangler.ts';
+
+const COMMIT = '0123456789abcdef0123456789abcdef01234567';
+const FIRST = '0001_initial.sql';
+const SECOND = '0002_more.sql';
+const DATABASE_ID = '6d0fbb0e-7ab0-4c47-a7f2-7e7b0a1b2c3d';
+const variables = {
+  CLOUDFLARE_API_TOKEN: 'token',
+  CLOUDFLARE_ACCOUNT_ID: 'account',
+  HAOSTUDY_DATABASE_ID: DATABASE_ID,
+  HAOSTUDY_URL: 'https://haostudy.somebody.workers.dev',
+};
+
+describe('the settings of a release', () => {
+  it('are refused with everything that is missing', () => {
+    expect(() => readSettings({ CLOUDFLARE_API_TOKEN: ' ' })).toThrow(
+      /CLOUDFLARE_API_TOKEN is missing[^]*CLOUDFLARE_ACCOUNT_ID is missing[^]*HAOSTUDY_DATABASE_ID is missing[^]*HAOSTUDY_URL is missing/,
+    );
+  });
+
+  it('are refused with the placeholder from wrangler.jsonc', () => {
+    const placeholder = /"database_id": "([^"]+)"/.exec(readFileSync('wrangler.jsonc', 'utf8'))![1];
+    expect(() => readSettings({ ...variables, HAOSTUDY_DATABASE_ID: placeholder })).toThrow(
+      'HAOSTUDY_DATABASE_ID is not the number of a database',
+    );
+  });
+
+  it('are refused with an address without encryption or with a path', () => {
+    for (const HAOSTUDY_URL of ['http://haostudy.example', 'https://haostudy.example/topics']) {
+      expect(() => readSettings({ ...variables, HAOSTUDY_URL })).toThrow('HAOSTUDY_URL has to');
+    }
+  });
+});
+
+describe('the configuration of a release', () => {
+  const built = {
+    name: 'haostudy',
+    vars: { ENVIRONMENT: 'production' },
+    d1_databases: [{ binding: 'DB', database_id: '00000000-0000-0000-0000-000000000000' }],
+    workers_dev: false,
+  };
+  const settings = readSettings(variables);
+
+  it('has the real database and only one address', () => {
+    expect(prepareConfiguration(built, settings)).toMatchObject({
+      d1_databases: [{ binding: 'DB', database_id: DATABASE_ID }],
+      workers_dev: true,
+      preview_urls: false,
+    });
+    const ownDomain = { ...settings, address: new URL('https://haostudy.example') };
+    expect(prepareConfiguration(built, ownDomain)).toMatchObject({ workers_dev: false });
+  });
+
+  it('is refused for a build in which the first visitor chooses the password', () => {
+    for (const vars of [{ ENVIRONMENT: 'local' }, undefined]) {
+      expect(() => prepareConfiguration({ ...built, vars }, settings)).toThrow('local server');
+    }
+  });
+});
+
+const NOTE = 'CREATE TABLE notes (text TEXT); INSERT INTO notes';
+
+/** Answers as Wrangler does, and remembers what it was asked. */
+function fakeCloudflare({
+  applied = [FIRST],
+  failing = '',
+  isHalfPublished = false,
+  exports = ["VALUES ('as stored')"],
+} = {}) {
+  const migrations = [...applied];
+  const exported = [...exports];
+  const database = new DatabaseSync(':memory:');
+  database.exec(`${NOTE} VALUES ('as stored')`);
+  let version = 'version-before';
+  const asked: string[] = [];
+  const wrangler = async (...args: string[]) => {
+    const command = args.join(' ');
+    asked.push(command);
+    if (command.startsWith('deploy ') && isHalfPublished) version = 'version-after';
+    if (failing && command.startsWith(failing)) throw new Error('Cloudflare said no');
+    if (command.startsWith('deployments status')) {
+      if (applied.length === 0) throw new Error('This Worker does not exist. [code: 10007]');
+      return JSON.stringify({ versions: [{ version_id: version, percentage: 100 }] });
+    }
+    if (command.includes('time-travel')) return JSON.stringify({ bookmark: 'bookmark-before' });
+    if (command.includes('sqlite_master')) {
+      return JSON.stringify([{ results: migrations.length ? [{ name: 'd1_migrations' }] : [] }]);
+    }
+    if (command.includes('FROM d1_migrations')) {
+      return JSON.stringify([{ results: migrations.map((name) => ({ name })) }]);
+    }
+    if (command.startsWith('d1 export')) {
+      const notes = exported.length > 1 ? exported.shift()! : exported[0]!;
+      await writeFile(args.at(-1)!, `BEGIN TRANSACTION; ${NOTE} ${notes}; COMMIT;`);
+    }
+    if (command.includes('AS bytes')) {
+      const questions = args.at(-1)!.split(';\n');
+      return JSON.stringify(questions.map((sql) => ({ results: database.prepare(sql).all() })));
+    }
+    return '';
+  };
+  return { wrangler, asked };
+}
+
+async function run(
+  cloudflare: ReturnType<typeof fakeCloudflare>,
+  { migrations = [FIRST, SECOND], checkServer = async () => {} } = {},
+) {
+  const told: string[] = [];
+  const failure = await release({
+    commit: COMMIT,
+    migrations,
+    startedAt: new Date('2027-01-02T03:04:05Z'),
+    production: createProduction(cloudflare.wrangler),
+    checkServer: async () => {
+      cloudflare.asked.push('smoke test');
+      await checkServer();
+    },
+    tell: (text) => told.push(text),
+  }).then(
+    () => null,
+    (error: Error) => error.message,
+  );
+  const changes = cloudflare.asked
+    .map((command) => command.split(' --')[0]!)
+    .filter((command) => !/^(deployments|d1 execute|d1 time-travel)/.test(command));
+  return { told: told.join('\n'), failure, changes };
+}
+
+describe('a release', () => {
+  it('makes a backup before it changes anything, and looks at the result', async () => {
+    const { told, failure, changes } = await run(fakeCloudflare());
+    expect(failure).toBeNull();
+    expect(changes).toEqual([
+      'd1 export haostudy',
+      'r2 object put haostudy-backups/before-release/2027-01-02T03-04-05-0123456.sql.gz',
+      'd1 migrations apply haostudy',
+      'deploy',
+      'smoke test',
+    ]);
+    expect(told).toContain('version-before');
+    expect(told).toContain('bookmark-before');
+    expect(told).toContain('(tables: 1, rows: 1)');
+  });
+
+  it('copies the database again when the user has saved something at the same time', async () => {
+    const exports = ["VALUES ('before')", "VALUES ('as stored')"];
+    const { failure, changes } = await run(fakeCloudflare({ exports }));
+    expect(failure).toBeNull();
+    expect(changes.filter((change) => change === 'd1 export haostudy')).toHaveLength(2);
+  });
+
+  it('changes nothing when the backup is not the same as the database', async () => {
+    const { failure, changes } = await run(fakeCloudflare({ exports: ["VALUES ('as stor')"] }));
+    expect(failure).toContain('not the same as the database, in: notes');
+    expect(new Set(changes)).toEqual(new Set(['d1 export haostudy']));
+  });
+
+  it('needs no backup of an empty database', async () => {
+    const { failure, changes } = await run(fakeCloudflare({ applied: [] }));
+    expect(failure).toBeNull();
+    expect(changes).toEqual(['d1 migrations apply haostudy', 'deploy', 'smoke test']);
+  });
+
+  it('changes nothing when the backup fails', async () => {
+    for (const failing of ['d1 export', 'r2 object put']) {
+      const { failure, changes } = await run(fakeCloudflare({ failing }));
+      expect(failure).toContain('Cloudflare said no');
+      expect(changes.at(-1)).toMatch(failing);
+    }
+  });
+
+  it('changes nothing when it cannot find out what runs now', async () => {
+    const { failure, changes } = await run(fakeCloudflare({ failing: 'deployments status' }));
+    expect(failure).toContain('Cloudflare said no');
+    expect(changes).toEqual([]);
+  });
+
+  it('refuses a version that is older than the data', async () => {
+    const cloudflare = fakeCloudflare({ applied: [FIRST, SECOND] });
+    const { failure, changes } = await run(cloudflare, { migrations: [FIRST] });
+    expect(failure).toContain(`already has ${SECOND}. Nothing was changed.`);
+    expect(changes).toEqual([]);
+  });
+
+  it('does not publish after a failed migration, and says that the app runs as before', async () => {
+    const { failure, changes } = await run(fakeCloudflare({ failing: 'd1 migrations apply' }));
+    expect(changes.at(-1)).toBe('d1 migrations apply haostudy');
+    expect(failure).toContain('Cloudflare said no');
+    expect(failure).toContain('not published, and the app runs as before');
+  });
+
+  it('finds out whether the new version runs when publishing fails', async () => {
+    const before = await run(fakeCloudflare({ failing: 'deploy ' }));
+    expect(before.changes.at(-1)).toBe('deploy');
+    expect(before.failure).toContain('not published, and the app runs as before');
+    const after = await run(fakeCloudflare({ failing: 'deploy ', isHalfPublished: true }));
+    expect(after.failure).toContain('npx wrangler rollback version-before');
+  });
+
+  it('says how to go back when the published app does not work', async () => {
+    const { failure } = await run(fakeCloudflare(), {
+      checkServer: () => Promise.reject(new Error('The page has no script')),
+    });
+    expect(failure).toContain('The page has no script');
+    expect(failure).toContain('npx wrangler rollback version-before --name haostudy');
+    expect(failure).toContain('bookmark-before');
+  });
+});
+
+it('leaves out what must not be public from what Cloudflare says', () => {
+  expect(
+    withoutPrivateParts(
+      'Download https://abc.r2.cloudflarestorage.com/x.sql?X-Amz-Signature=1 by a.b@example.com. See https://developers.cloudflare.com/d1/',
+    ),
+  ).toBe('Download (address) by (e-mail address). See https://developers.cloudflare.com/d1/');
+});
