@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DocBlock, RichDocument } from '@/domain';
+import { BLOCK_KINDS, type DocBlock, type RichDocument } from '@/domain';
 import { createNames } from '../../tools/backup/pages/file-names.ts';
 import { writePages } from '../../tools/backup/pages/write-pages.ts';
 import { awkwardContent } from './awkward-content.ts';
@@ -130,6 +130,13 @@ describe('pages for reading without the app', () => {
       '![How it works](../files/att_preview.svg)',
     );
     expect(pages.get('concepts/Everything.md')).toContain('Drawing (without a picture): Client');
+  });
+
+  it.each(Object.keys(BLOCK_KINDS))('knows blocks of the kind %s', (type) => {
+    const pages = pagesOf([{ id: 'b', type, props: {}, children: [] }]);
+    for (const format of ['html', 'md']) {
+      expect(pages.get(`concepts/Everything.${format}`)).not.toContain('is not known');
+    }
   });
 
   it('shows the text of blocks that nobody knows yet', () => {
