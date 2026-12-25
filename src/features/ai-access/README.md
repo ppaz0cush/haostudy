@@ -44,17 +44,15 @@ On the server: `mcp/plugin.ts` (protocol), `mcp/access.ts` (who may connect), `m
 
 ## Before a tool may write
 
-Tools only read so far. One that writes must not cost the user any text:
+Tools only read so far. Whoever wants to change something uses a key. A tool that writes should ask the API as well, because the API changes
+texts block by block, combines a change with what somebody else has written, and keeps what was there before. Three things are missing:
 
-1. **Records** are changed with `transact` and a label, so that the user can undo it.
-2. **The text of a document** is not part of `transact`, and undoing does not bring it back. Load it with `loadDocument`, which is right
-   here, because saving compares with the version in the cache. Change the blocks, and call `saveDocument(id, blocks, basedOn)` with
-   the blocks that were loaded as `basedOn`. That combines the change with what the user is writing at that moment. Without
-   `basedOn` the user's words are overwritten.
-3. **Never write back Markdown from `get_record`.** Where `isComplete` is false, details would be gone. Convert only the new
-   parts, with `markdownToBlocks` and an id prefix that is new in this document, and add them to the blocks that were loaded.
-4. Set `changesData: true` for the tool, so that assistants know and can ask the user first.
-5. Update what users and assistants are told: the text in Settings, the instructions in `mcp/plugin.ts`, and the spec.
+1. The history has to name the assistant. A request of a tab counts as the user's own.
+2. The tab has to ask for changes afterwards (`checkNow`), or the user sees them only half a minute later.
+3. Users and assistants are told that tools cannot change anything: `changesData` in `tools.ts`, the text in Settings, the instructions in
+   `mcp/plugin.ts`, and the spec.
+
+Never change the user's text from here with what `get_record` returned: where `isComplete` is false, details would be gone.
 
 Spec: `openspec/specs/ai-access`. Decision: `docs/decisions/0008-ai-access.md`. Tests: `mcp/mcp.test.ts`,
 `tests/e2e/ai-access.spec.ts`.
