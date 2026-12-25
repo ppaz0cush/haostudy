@@ -15,6 +15,8 @@ remind you of.** Paths are relative to `src/features`, and `concept-…` stands 
 Follow `change-data-model` first. Then, each step is usable by itself:
 
 1. Fixed values: a list of `Choice` in `knowledge/labels.ts`. Menus, filter, sorting and groups all take it (`shared/ui/choices.ts`).
+   A name to be typed once and chosen again later: `OptionPicker` with `onCreate`, as in `topics/TopicPicker.tsx`. A longer text: `openNoteEditor`
+   in `questions/QuestionNote.tsx`.
 2. Changing it, with undo, for one and for many: `choose…` in `concept-actions.ts`, and an entry in the menu there.
 3. The row on the page and in the side panel: `ConceptProperties.tsx`.
 4. The column with `render`, `edit` and `compare`, and the group: `concept-table.tsx`. Hide it at first if not everybody needs it.
