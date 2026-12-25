@@ -85,7 +85,27 @@ function tryWithData(migrations: string[]): void {
   }
 }
 
+/**
+ * Cloudflare looks for the exact word to find the end of a trigger, and does not find it after a line that ends as in
+ * Windows. SQLite does not care, so it would only fail in production (cloudflare/workers-sdk#15314).
+ */
+const hasTriggersForCloudflare = (sql: string) =>
+  !sql.includes('\r') &&
+  sql
+    .split(/\bCREATE\s+TRIGGER\b/i)
+    .slice(1)
+    .every((trigger) => /\bBEGIN\b/i.exec(trigger)?.[0] === 'BEGIN');
+
 describe('migrations', () => {
+  it('have triggers that Cloudflare understands', () => {
+    expect(released.join('\n')).toMatch(/CREATE TRIGGER/);
+    expect(released.every(hasTriggersForCloudflare)).toBe(true);
+    const trigger = 'CREATE TRIGGER t AFTER DELETE ON files BEGIN SELECT 1; END;';
+    expect(hasTriggersForCloudflare(trigger)).toBe(true);
+    expect(hasTriggersForCloudflare(trigger.toLowerCase())).toBe(false);
+    expect(hasTriggersForCloudflare(trigger.replace('BEGIN ', 'BEGIN\r\n'))).toBe(false);
+  });
+
   it('keep everything that was in the database before', () => {
     tryWithData(released);
   });

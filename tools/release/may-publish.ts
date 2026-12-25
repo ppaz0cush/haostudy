@@ -62,14 +62,15 @@ async function requireChecks(sha: string, ask: AskGitHub): Promise<void> {
 async function requireApproval({ isConfirmed }: Request, ask: AskGitHub): Promise<void> {
   const environment = (await ask('/environments/production')) as {
     protection_rules?: { type: string }[];
-    deployment_branch_policy: object | null;
+    deployment_branch_policy: { custom_branch_policies: boolean } | null;
   } | null;
   const asks = environment?.protection_rules?.some(({ type }) => type === 'required_reviewers');
-  if (asks && environment?.deployment_branch_policy) return;
+  // Not "Protected branches only": while no branch is protected, that allows all of them.
+  if (asks && environment?.deployment_branch_policy?.custom_branch_policies) return;
   const repository = (await ask('')) as { private: boolean };
   if (!repository.private) {
     throw new Error(
-      `GitHub has to ask you before anything is published, and must give the access to Cloudflare to the branch "main" only. The environment "production" needs a required reviewer and a rule for branches. ${SETUP}`,
+      `GitHub has to ask you before anything is published, and must give the access to Cloudflare to the branch "main" only. The environment "production" needs a required reviewer, and "Selected branches and tags" with the branch "main". ${SETUP}`,
     );
   }
   if (!isConfirmed) {

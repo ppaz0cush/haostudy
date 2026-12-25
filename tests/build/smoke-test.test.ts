@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { checkServer } from '../../tools/release/smoke-test.ts';
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
@@ -80,4 +80,16 @@ it.each<[string, Record<string, Answer>, string]>([
   ['a missing file is answered with the page', { '/assets/': [200, PAGE] }, 'answered with 200'],
 ])('fails when %s', async (_name, different, problem) => {
   await expect(check(different)).rejects.toThrow(problem);
+});
+
+it('says that there is no such address, instead of calling the version wrong', async () => {
+  // Without the internet, the computer could not know that.
+  const cause = Object.assign(new Error('getaddrinfo'), { code: 'ENOTFOUND' });
+  const request = vi
+    .spyOn(globalThis, 'fetch')
+    .mockRejectedValue(new TypeError('failed', { cause }));
+  const typo = new URL('https://haostudy.invalid');
+  const looking = checkServer(typo, { commit: COMMIT, pause: 0 });
+  await expect(looking).rejects.toThrow('The address of the app (HAOSTUDY_URL) does not exist');
+  request.mockRestore();
 });

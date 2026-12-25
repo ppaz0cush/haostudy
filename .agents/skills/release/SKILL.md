@@ -26,6 +26,7 @@ add `-f confirmed=true` only after asking the user. `gh run watch` follows it, a
 | ---------------------- | -------------------------------------------- | --------------------------------------------------------- |
 | May it be published?   | Nothing was changed                          | The message names what is missing                         |
 | Settings, build        | Nothing was changed                          | The same                                                  |
+| "Database is empty"    | Nothing was changed                          | The user corrects the secret `HAOSTUDY_DATABASE_ID`       |
 | Backup                 | Nothing was changed                          | Close the app in all browsers, start again                |
 | Migrations             | The version from before runs                 | See [When a migration fails](#when-a-migration-fails)     |
 | Publishing             | The message says which version runs          | Start again, or go back                                   |
@@ -80,10 +81,13 @@ the three settings of the workflow "Backup".
 
 ## When a migration fails
 
+Read the message first. **"All migrations were applied, only the answer got lost":** start the release again, and change no file. The same when
+it names a file, but the error above it is about the connection, the token or a daily limit. In all other cases:
+
 1. Get the backup of this release as above, and look at it only on this computer.
 2. Reproduce it: `npx wrangler d1 execute haostudy --local --persist-to <empty folder> --file backup.sql`, then
    `npx wrangler d1 migrations apply haostudy --local --persist-to <the same folder>`, both in the project.
-3. Correct the file that failed. It was never applied, so it may be changed. Files that were applied before it may not.
+3. Correct the file that the message names. It was never applied, so it may be changed. Files that were applied before it may not.
 4. Add the kind of row that broke it to `tests/build/migrations.test.ts`, without the user's words. Delete the copy, and release again.
 
 ## Investigating the published app

@@ -35,7 +35,8 @@ In the repository, open **Settings, Environments** and create `production`:
 
 - _Required reviewers:_ yourself. Leave _Prevent self-review_ off, because nobody else could approve.
 - _Allow administrators to bypass configured protection rules:_ off.
-- _Deployment branches and tags:_ selected branches, only `main`.
+- _Deployment branches and tags:_ _Selected branches and tags_, and add the branch `main`. The release refuses _Protected branches only_,
+  because that means every branch as long as none is protected.
 - _Environment secrets_, also the two that are no real secrets, because GitHub then hides them in its logs:
 
   | Name                    | Value                                                             |
@@ -132,10 +133,13 @@ settings of the bucket. GitHub stops schedules in public repositories after 60 d
 
 ## When a migration fails
 
-Nothing of the failed migration was applied, and the new version was not published. The app keeps running as before. If several were
-waiting, the ones before it stay. Your data is as it was, so there is nothing to go back to.
+The new version was not published, and the app keeps running as before. Your data is as it was, so there is nothing to go back to. The page
+of the run says which of these two it was:
 
-Let an agent find the cause with a copy of the real data: the file of the backup from this release, which the page of the run names. Migrations that
+- **"All migrations were applied, only the answer got lost."** The connection broke at the last moment. Start the release again.
+- **It names a file that failed.** Nothing of that one was applied. If several were waiting, the ones before it stay.
+
+For the second, let an agent find the cause with a copy of the real data: the file of the backup from this release, which the page of the run names. Migrations that
 only fail with real data are the reason why the backup comes first. How to correct it: [database.md](database.md).
 
 ## Investigating problems

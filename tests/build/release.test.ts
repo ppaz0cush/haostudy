@@ -6,7 +6,8 @@ import { prepareConfiguration } from '../../tools/release/configuration.ts';
 import { createProduction } from '../../tools/release/production.ts';
 import { release } from '../../tools/release/release.ts';
 import { readDatabaseId, readSettings } from '../../tools/release/settings.ts';
-import { withoutPrivateParts } from '../../tools/release/wrangler.ts';
+import { AddressError } from '../../tools/release/smoke-test.ts';
+import { explainFailure, withoutPrivateParts } from '../../tools/release/wrangler.ts';
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
 const FIRST = '0001_initial.sql';
@@ -81,6 +82,10 @@ function fakeCloudflare({
   applied = [FIRST],
   failing = '',
   isHalfPublished = false,
+  /** Those that are applied although the answer says that it failed. */
+  appliedAnyway = [] as string[],
+  /** Together with an empty `applied`, the settings name the wrong database. */
+  isPublished = true,
   exports = ["VALUES ('as stored')"],
 } = {}) {
   const migrations = [...applied];
@@ -93,9 +98,10 @@ function fakeCloudflare({
     const command = args.join(' ');
     asked.push(command);
     if (command.startsWith('deploy ') && isHalfPublished) version = 'version-after';
+    if (command.startsWith('d1 migrations apply')) migrations.push(...appliedAnyway);
     if (failing && command.startsWith(failing)) throw new Error('Cloudflare said no');
     if (command.startsWith('deployments status')) {
-      if (applied.length === 0) throw new Error('This Worker does not exist. [code: 10007]');
+      if (!isPublished) throw new Error('This Worker does not exist. [code: 10007]');
       return JSON.stringify({ versions: [{ version_id: version, percentage: 100 }] });
     }
     if (command.includes('time-travel')) return JSON.stringify({ bookmark: 'bookmark-before' });
@@ -173,7 +179,7 @@ describe('a release', () => {
   });
 
   it('needs no backup of an empty database', async () => {
-    const { failure, changes } = await run(fakeCloudflare({ applied: [] }));
+    const { failure, changes } = await run(fakeCloudflare({ applied: [], isPublished: false }));
     expect(failure).toBeNull();
     expect(changes).toEqual(['d1 migrations apply haostudy', 'deploy', 'smoke test']);
   });
@@ -199,11 +205,36 @@ describe('a release', () => {
     expect(changes).toEqual([]);
   });
 
+  it('refuses an empty database when the app was published before', async () => {
+    const wrongDatabase = fakeCloudflare({ applied: [] });
+    const { failure, changes } = await run(wrongDatabase);
+    expect(failure).toContain('HAOSTUDY_DATABASE_ID probably names another one. Nothing was');
+    expect(changes).toEqual([]);
+  });
+
   it('does not publish after a failed migration, and says that the app runs as before', async () => {
     const { failure, changes } = await run(fakeCloudflare({ failing: 'd1 migrations apply' }));
     expect(changes.at(-1)).toBe('d1 migrations apply haostudy');
     expect(failure).toContain('Cloudflare said no');
+    expect(failure).toContain(`${SECOND} failed, and nothing of it was applied`);
     expect(failure).toContain('not published, and the app runs as before');
+  });
+
+  it('names the migration that failed, and those before it that stay', async () => {
+    const third = '0003_even-more.sql';
+    const cloudflare = fakeCloudflare({ failing: 'd1 migrations apply', appliedAnyway: [SECOND] });
+    const { failure } = await run(cloudflare, { migrations: [FIRST, SECOND, third] });
+    expect(failure).toContain(`${third} failed`);
+    expect(failure).toContain(`applied before it, and stays: ${SECOND}.`);
+  });
+
+  it('does not call a migration failed when only the answer got lost', async () => {
+    const cloudflare = fakeCloudflare({ failing: 'd1 migrations apply', appliedAnyway: [SECOND] });
+    const { failure, changes } = await run(cloudflare);
+    expect(changes.at(-1)).toBe('d1 migrations apply haostudy');
+    expect(failure).toContain('All migrations were applied, only the answer got lost.');
+    expect(failure).toContain('Do not change their files, and start the release again.');
+    expect(failure).not.toContain('When a migration fails');
   });
 
   it('finds out whether the new version runs when publishing fails', async () => {
@@ -222,6 +253,27 @@ describe('a release', () => {
     expect(failure).toContain('npx wrangler rollback version-before --name haostudy');
     expect(failure).toContain('bookmark-before');
   });
+});
+
+it('does not suggest to go back when only the address is wrong', async () => {
+  const { failure } = await run(fakeCloudflare(), {
+    checkServer: () => Promise.reject(new AddressError()),
+  });
+  expect(failure).toContain('The address of the app (HAOSTUDY_URL) does not exist');
+  expect(failure).toContain('The new version is published');
+  expect(failure).not.toContain('rollback');
+});
+
+it.each([
+  ['Authentication error [code: 10000]\n    at throwFetchError (cli.js:1)', true],
+  ['Unauthorized to access requested resource [code: 9109]\n    at async main (cli.js:2)', true],
+  ['no such table: notes: SQLITE_ERROR [code: 7500]', false],
+])('explains what is wrong with the token in “%s”', (said, isToken) => {
+  const failure = explainFailure(['d1', 'export', 'haostudy', '--output', '/tmp/x'], said);
+  expect(failure).toContain('"wrangler d1 export haostudy" failed');
+  expect(failure.includes('The token is wrong, has expired, or lacks a permission')).toBe(isToken);
+  expect(failure.includes('at ')).toBe(false);
+  expect(failure.includes(said)).toBe(!isToken);
 });
 
 it('leaves out what must not be public from what Cloudflare says', () => {
