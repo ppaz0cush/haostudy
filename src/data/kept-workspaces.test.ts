@@ -100,6 +100,91 @@ describe('replaced data', () => {
   });
 });
 
+describe('several kept workspaces', () => {
+  /** Notes that were updated from the version before, which leaves a copy. */
+  async function createUpdatedNotes(name: string) {
+    const tab = await openTab();
+    const before = tab.createIndexedDbGateway({ name, migrations: MIGRATIONS.slice(0, -1) });
+    await before.initialize(tab.emptySnapshot({ topics: [{ id: 'top_1' } as never] }));
+    return createNotes(name);
+  }
+
+  it('share images, and deleting one leaves the others complete', async () => {
+    const name = nextDatabase();
+    const { imageId } = await createNotes(name);
+    const { gateway } = await openWith(name, faulty);
+    await gateway.replaceAll((await openTab()).emptySnapshot());
+    const { kept: copies } = (await gateway.loadWorkspace())!;
+    const [upgraded, replaced] = ['upgraded', 'replaced'].map((wanted) =>
+      copies.find(({ reason }) => reason === wanted)!,
+    );
+    await gateway.deleteKept(replaced!.id);
+    const { snapshot } = await gateway.readKept(upgraded!.id);
+    expect(snapshot.attachments.map(({ id }) => id)).toEqual([imageId]);
+    // The image belongs to that copy, and disappears together with it.
+    expect((await gateway.exportAll()).attachments).toEqual([]);
+    await gateway.deleteKept(upgraded!.id);
+    const { Dexie } = await import('dexie');
+    const db = await new Dexie(name).open();
+    expect(await db.table('meta').where('key').startsWith('kept').toArray()).toEqual([]);
+    db.close();
+  });
+
+  it('give back images in the form that their version knows', async () => {
+    const name = nextDatabase();
+    await createNotes(name);
+    await openWith(name, faulty);
+    const renameFiles = {
+      version: next + 1,
+      description: '',
+      tables: { attachments: (file: { name: string }) => ({ ...file, name: `new ${file.name}` }) },
+    };
+    const { gateway, workspace } = await openWith(name, [...faulty, renameFiles]);
+    const oldest = workspace.kept.at(-1)!;
+    expect(oldest.schemaVersion).toBe(next - 1);
+    const files = async () => (await gateway.readKept(oldest.id)).snapshot.attachments;
+    expect((await files()).map((file) => file.name)).toEqual(['diagram.png']);
+    await gateway.deleteKept(workspace.kept[0]!.id);
+    expect((await files()).map((file) => file.name)).toEqual(['diagram.png']);
+    await gateway.bringBack(oldest.id);
+    const { attachments } = await gateway.exportAll();
+    expect(attachments.map((file) => file.name)).toEqual(['new diagram.png']);
+  });
+
+  it('do not keep a tab with unsaved changes from finding its data again', async () => {
+    const name = nextDatabase();
+    const { app: frozen } = await createUpdatedNotes(name);
+    expect(kept(frozen)).toMatchObject([{ reason: 'upgraded' }]);
+    const other = await openApp(name);
+    await other.gateway.replaceAll(other.emptySnapshot());
+    const copies = (await other.gateway.loadWorkspace())!.kept;
+    await other.gateway.bringBack(copies.find(({ reason }) => reason === 'replaced')!.id);
+    // Only now does the browser let the first tab go on.
+    frozen.addConcept('Typed before the tab was frozen');
+    expect(await frozen.persistence.flush()).toBe(true);
+    expect(titles(await openApp(name))).toContain('Typed before the tab was frozen');
+  });
+
+  it('can be brought back when they lack a kind of record that came later', async () => {
+    const name = nextDatabase();
+    const { app } = await createNotes(name);
+    await app.replaceWorkspace(app.emptySnapshot());
+    const { Dexie } = await import('dexie');
+    const db = await new Dexie(name).open();
+    await db
+      .table('meta')
+      .where('key')
+      .startsWith('kept-content:')
+      .modify((record: { snapshot: { collections: { questionReviews?: object } } }) => {
+        delete record.snapshot.collections.questionReviews;
+      });
+    db.close();
+    const later = await openApp(name);
+    await later.bringBackLatest();
+    expect(titles(await openApp(name))).toEqual(['Redis']);
+  });
+});
+
 describe('an update that changes the data', () => {
   it('can be taken back when it did the wrong thing', async () => {
     const name = nextDatabase();

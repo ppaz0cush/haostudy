@@ -58,6 +58,14 @@ export async function openTab() {
   return { ...data, ...testing, ...snapshot, ...sync, createIndexedDbGateway };
 }
 
+/** Stores a record as it is, which the app would never do. */
+export async function damage(name: string, table: string, record: object): Promise<void> {
+  const { Dexie } = await import('dexie');
+  const db = await new Dexie(name).open();
+  await db.table(table).put(record);
+  db.close();
+}
+
 /** Opens the app in a tab. `control` breaks or delays its writes. */
 export async function openApp(name: string, { fail = false } = {}) {
   const tab = await openTab();

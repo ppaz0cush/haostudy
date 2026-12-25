@@ -22,16 +22,23 @@ const DEFLATED = 8;
 const MAX_SIZE = 0xffffffff;
 const MAX_ENTRIES = 0xffff;
 
-/** A file that cannot be read is left out, so that it does not take everything else with it. */
-export async function createZip(entries: readonly ZipEntry[], at = new Date()): Promise<Blob> {
+/** A file that cannot be read is skipped, so that it does not take everything else with it. */
+export async function createZip(
+  entries: readonly ZipEntry[],
+  at = new Date(),
+): Promise<{ file: Blob; skipped: string[] }> {
   const files: BlobPart[] = [];
+  const skipped: string[] = [];
   const directory: BlobPart[] = [];
   let filesSize = 0;
   let directorySize = 0;
   let count = 0;
   for (const { path, content, compress } of entries) {
     const sum = await checksum(content).catch(() => null);
-    if (sum === null) continue;
+    if (sum === null) {
+      skipped.push(path);
+      continue;
+    }
     count++;
     const name = new TextEncoder().encode(path);
     const packed = compress ? await pipe(content, new CompressionStream('deflate-raw')) : content;
@@ -72,7 +79,7 @@ export async function createZip(entries: readonly ZipEntry[], at = new Date()): 
     [4, filesSize],
     [2, 0],
   ]);
-  return new Blob([...files, ...directory, end], { type: 'application/zip' });
+  return { file: new Blob([...files, ...directory, end], { type: 'application/zip' }), skipped };
 }
 
 /** Whether a file starts like an archive, complete or not. */

@@ -48,8 +48,10 @@ from `index.ts` only.
   had not saved is added to the data that was put aside. Messages between tabs carry the id, too. Two states of a workspace must
   never share an id.
 - What was put aside is never changed. Late changes are stored beside it and applied when it is brought back.
-- A copy from before an update is made without files, which never change. They are looked up when it is brought back, and
-  `cleanup.ts` leaves them alone (`getKeptFileIds`).
+- A copy from before an update is made without files, which never change. They are looked up when it is brought back
+  (`findFiles`), `cleanup.ts` leaves them alone, and deleting another copy leaves them to it (`kept-files:<id>`).
+- Inside of a Dexie transaction, only await requests, and do not let several async functions end one after the other. Dexie loses
+  the transaction otherwise ("committed too early").
 - The journal is only forgotten once its changes are stored. What fits to no workspace stays in it.
 - `updatedAt` is what the user sees and may have been set by hand. When something was really changed is the later of
   `updatedAt` and `datesSetAt`.

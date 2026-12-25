@@ -84,8 +84,18 @@ The app SHALL export the complete workspace into one file that can also be opene
 
 #### Scenario: A backup that is of no use
 
-- **WHEN** a backup cannot be created, or could not be restored
-- **THEN** the user is told why, and can still download what there is
+- **WHEN** a backup could not be restored
+- **THEN** the user is told why before getting it, and can still download it
+
+#### Scenario: A backup that cannot be created
+
+- **WHEN** creating a backup fails
+- **THEN** the user is told why, and the last backup is still shown as the last one
+
+#### Scenario: Unpacked and packed again
+
+- **WHEN** the chosen file is a backup that another program has packed again, or only the file with the records out of it
+- **THEN** everything in it is restored, and the user is told beforehand how many images are missing
 
 #### Scenario: An image that cannot be read
 
@@ -120,6 +130,11 @@ The app SHALL ask before replacing the workspace with a backup, the demo content
 - **WHEN** the user restores a wrong file, and then the right one
 - **THEN** both earlier states can be brought back, downloaded as a backup, or deleted
 
+#### Scenario: Deleting earlier data
+
+- **WHEN** the user deletes one earlier state, and another one still needs images of it
+- **THEN** the other one stays complete
+
 #### Scenario: Another tab is open
 
 - **WHEN** the workspace is replaced while another tab still shows the old data
@@ -151,7 +166,12 @@ The app SHALL copy all data before an update changes how it is stored, and SHALL
 
 ### Requirement: Data is within reach when something is broken
 
-The app SHALL offer to download all data, including unsaved changes, whenever it cannot start or a page fails.
+The app SHALL offer to download the current data, including unsaved changes, whenever it cannot start or a page fails. It SHALL say what could not be read, and that earlier data stays in the browser.
+
+#### Scenario: A damaged record
+
+- **WHEN** a stored record is damaged so that an unsaved change does not fit to it
+- **THEN** the app starts with everything else, and the change is kept
 
 #### Scenario: A page fails
 

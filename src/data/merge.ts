@@ -55,10 +55,14 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
   return isSame(merged, mine) ? value : (merged as unknown as Row);
 }
 
-/** A snapshot as it would be if the changes had been saved before it was taken. */
+/**
+ * A snapshot as it would be if the changes had been saved before it was taken. Changes that do not
+ * fit to a damaged record are passed to `onFailure` and left out; without it, they are an error.
+ */
 export function applyChanges(
   { collections, documents, drawings, attachments }: WorkspaceSnapshot,
   changes: readonly UnsavedChange[],
+  onFailure?: (change: UnsavedChange) => void,
 ): WorkspaceSnapshot {
   const tables = new Map(
     Object.entries({ ...collections, documents, drawings, attachments }).map(([name, records]) => [
@@ -68,9 +72,14 @@ export function applyChanges(
   );
   for (const change of changes) {
     const records = tables.get(change.table);
-    const value = resolveChange(change, records?.get(change.id));
-    if (value) records?.set(change.id, value);
-    else records?.delete(change.id);
+    try {
+      const value = resolveChange(change, records?.get(change.id));
+      if (value) records?.set(change.id, value);
+      else records?.delete(change.id);
+    } catch (error) {
+      if (!onFailure) throw error;
+      onFailure(change);
+    }
   }
   const rowsOf = (name: string) => [...(tables.get(name)?.values() ?? [])];
   return {

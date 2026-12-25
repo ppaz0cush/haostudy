@@ -4,7 +4,13 @@ export {
   readAttachment,
   resolveAttachmentUrl,
 } from './attachments';
-export { createBackup, createBackupOfKept, readBackup, type RestoredBackup } from './backup';
+export {
+  createBackup,
+  createBackupOfKept,
+  readBackup,
+  type Backup,
+  type RestoredBackup,
+} from './backup';
 export { canCleanUp, deleteUnusedContent, findUnusedContent, type UnusedContent } from './cleanup';
 export {
   createDocument,

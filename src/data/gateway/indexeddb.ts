@@ -4,6 +4,7 @@ import { currentSchemaVersion, MIGRATIONS } from '../migrations';
 import { openDatabase, TABLES, type DatabaseOptions } from './database';
 import {
   addLateChanges,
+  deleteKept,
   keepWorkspace,
   listKept,
   listKeptFileIds,
@@ -172,11 +173,14 @@ export function createIndexedDbGateway(options: DatabaseOptions = {}): DataGatew
         // An original of an older version stays, because upgrading it may turn out to be wrong.
         const isExchanged = info.reason === 'replaced' && info.schemaVersion === schemaVersion;
         if (isExchanged) await removeKept(db, keptId);
-        // Open tabs and late changes recognize their data by the id. Two states of one workspace
-        // must therefore not share it.
-        const others = await listKept(db);
-        const isUsed = others.some(({ workspaceId }) => workspaceId === info.workspaceId);
-        const id = info.workspaceId && !isUsed ? info.workspaceId : crypto.randomUUID();
+        // Open tabs and late changes recognize their data by the id. A state from before an update
+        // must therefore not take it, and neither must one of two that were replaced.
+        const isOriginal =
+          info.reason === 'replaced' &&
+          !(await listKept(db)).some(
+            (other) => other.reason === 'replaced' && other.workspaceId === info.workspaceId,
+          );
+        const id = isOriginal && info.workspaceId ? info.workspaceId : crypto.randomUUID();
         await writeSnapshot(id, snapshot);
         return id;
       }),
@@ -193,7 +197,8 @@ export function createIndexedDbGateway(options: DatabaseOptions = {}): DataGatew
       return { snapshot, schemaVersion: version };
     },
 
-    deleteKept: (keptId) => db.transaction('rw', ['meta'], () => removeKept(db, keptId)),
+    deleteKept: (keptId) =>
+      db.transaction('rw', ['meta', 'attachments'], () => deleteKept(db, keptId, migrations)),
     getKeptFileIds: () => db.transaction('r', ['meta'], () => listKeptFileIds(db)),
   };
 }

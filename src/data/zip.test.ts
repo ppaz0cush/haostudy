@@ -23,7 +23,7 @@ const change = async (file: Blob, position: number) => {
 
 describe('zip', () => {
   it('gives back exactly what was put in', async () => {
-    const file = await createZip(ENTRIES);
+    const { file } = await createZip(ENTRIES);
     expect(file.size).toBeLessThan(IMAGE.length + TEXT.length / 10);
     const files = await openZip(file);
     expect([...files.keys()]).toEqual(ENTRIES.map(({ path }) => path));
@@ -34,7 +34,7 @@ describe('zip', () => {
 
   it('can be opened by other programs', async () => {
     const path = join(mkdtempSync(join(tmpdir(), 'haostudy-zip-')), 'backup.zip');
-    writeFileSync(path, await bytesOf(await createZip(ENTRIES)));
+    writeFileSync(path, await bytesOf((await createZip(ENTRIES)).file));
     // Python is the program most likely to be installed; without it, the format is read by hand.
     const python = `import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; sys.stdout.buffer.write(z.read('data.json'))`;
     try {
@@ -49,7 +49,7 @@ describe('zip', () => {
   });
 
   it('notices a file that was damaged or cut off', async () => {
-    const file = await createZip(ENTRIES);
+    const { file } = await createZip(ENTRIES);
     const damaged = await openZip(await change(file, file.size - IMAGE.length / 2));
     await expect(damaged.get('files/ä.png')!()).rejects.toThrow('files/ä.png');
     expect(await (await damaged.get('data.json')!()).text()).toBe(TEXT);

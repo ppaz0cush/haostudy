@@ -95,16 +95,19 @@ async function recoverUnsavedChanges(): Promise<void> {
 
   const recovered = contents.filter(isCurrent);
   const changes = recovered.flatMap((content) => content.changes);
+  const failed = new Set<UnsavedChange>();
   for (const change of changes.toSorted((a, b) => a.at.localeCompare(b.at))) {
-    const waiting = persistence.get(change.table, change.id);
-    const stored = waiting
-      ? waiting.value
-      : isContentTable(change.table)
-        ? await getGateway().getContent(change.table, change.id)
-        : change.table === 'attachments'
-          ? undefined
-          : useEntities.getState()[change.table].get(change.id);
-    const value = resolveChange(change, stored);
+    let stored: object | null | undefined;
+    let value: UnsavedChange['value'];
+    try {
+      stored = await findCurrent(change);
+      value = resolveChange(change, stored as never);
+    } catch (error) {
+      // It is damaged or cannot be read. Refusing to start would put everything else out of reach.
+      console.warn(error);
+      failed.add(change);
+      continue;
+    }
     if (isSame(value, stored ?? null)) continue;
     persistence.enqueue([{ ...change, value, base: stored ?? undefined } as UnsavedChange]);
     // Content is loaded later, and then comes from the queue.
@@ -118,14 +121,23 @@ async function recoverUnsavedChanges(): Promise<void> {
   recountReviews(changes);
   // The old copies must stay until there is another one.
   const isStored = () => changes.every(({ table, id }) => !persistence.get(table, id));
-  if (persistence.secure() || isStored()) journal.forget(recovered);
+  if (persistence.secure() || isStored()) journal.forget(recovered, failed);
   else {
     const stop = onChangesSaved(() => {
       if (!isStored()) return;
-      journal.forget(recovered);
+      journal.forget(recovered, failed);
       stop();
     });
   }
+}
+
+/** The record as this tab knows it while it starts. */
+async function findCurrent({ table, id }: UnsavedChange): Promise<object | null | undefined> {
+  const waiting = persistence.get(table, id);
+  if (waiting) return waiting.value;
+  if (isContentTable(table)) return getGateway().getContent(table, id);
+  // Files are never part of a journal.
+  return table === 'attachments' ? undefined : useEntities.getState()[table].get(id);
 }
 
 /** A review that had been stored before it was recovered must not count twice. */

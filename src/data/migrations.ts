@@ -1,5 +1,10 @@
 import { COLLECTION_NAMES } from '@/domain';
-import type { TableName, UnsavedChange, WorkspaceSnapshot } from './gateway/types';
+import type {
+  TableName,
+  UnsavedChange,
+  WorkspaceCollections,
+  WorkspaceSnapshot,
+} from './gateway/types';
 
 export interface Migration {
   /** The schema version that this migration produces. */
@@ -137,7 +142,12 @@ export function migrateSnapshot(
   fromVersion: number,
   migrations: readonly Migration[] = MIGRATIONS,
 ): WorkspaceSnapshot {
-  let { collections, documents, attachments } = snapshot;
+  let { documents, attachments } = snapshot;
+  // Collections that came later were empty.
+  let collections: WorkspaceCollections = {
+    ...Object.fromEntries(COLLECTION_NAMES.map((name) => [name, []])),
+    ...snapshot.collections,
+  };
   // Snapshots from before version 2 have none.
   let drawings = (snapshot as Partial<WorkspaceSnapshot>).drawings ?? [];
   for (const { version, tables } of migrations) {
@@ -145,9 +155,9 @@ export function migrateSnapshot(
     collections = Object.fromEntries(
       Object.entries(collections).map(([name, records]) => {
         const upgrade = tables[name as TableName];
-        return [name, upgrade ? (records as unknown[]).map(upgrade) : records];
+        return [name, upgrade ? records.map(upgrade) : records];
       }),
-    ) as typeof collections;
+    ) as unknown as WorkspaceCollections;
     if (tables.documents) documents = documents.map(tables.documents) as typeof documents;
     if (tables.drawings) drawings = drawings.map(tables.drawings) as typeof drawings;
     if (tables.attachments) attachments = attachments.map(tables.attachments) as typeof attachments;

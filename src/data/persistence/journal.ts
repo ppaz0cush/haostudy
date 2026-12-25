@@ -90,7 +90,13 @@ export const journal = {
     );
   },
 
-  forget(contents: readonly JournalContent[]): void {
-    for (const { key } of contents) localStorage.removeItem(key);
+  /** Call once the changes are safe. Those in `except` stay for a later attempt. */
+  forget(contents: readonly JournalContent[], except?: ReadonlySet<UnsavedChange>): void {
+    for (const { key, workspaceId, changes } of contents) {
+      const entries = changes.filter((change) => except?.has(change));
+      const version = currentSchemaVersion();
+      if (entries.length === 0) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify({ version, workspaceId, entries }));
+    }
   },
 };

@@ -1,4 +1,4 @@
-import { COLLECTION_NAMES, nowIso } from '@/domain';
+import { COLLECTION_NAMES } from '@/domain';
 import { writeBackup, type Backup } from './backup';
 import type { UnsavedChange, WorkspaceSnapshot } from './gateway/types';
 import { applyChanges } from './merge';
@@ -6,19 +6,22 @@ import { currentSchemaVersion, migrateChange, MIGRATIONS } from './migrations';
 import { journal, type JournalEntry } from './persistence/journal';
 
 const TIMEOUT = 10_000;
-const CONTENT = ['documents', 'drawings', 'attachments', 'meta'];
+const CONTENT = ['documents', 'drawings', 'attachments'];
+
+export interface Rescue extends Backup {
+  /** Data that was put aside. It stays in the browser and is not part of the file. */
+  hasEarlierData: boolean;
+}
 
 /**
- * Everything in the browser's database as a backup file, for when the app cannot start or breaks. It is
- * read without the rest of the data layer and in the version it has, which may be a newer one.
+ * The current data in the browser's database as a backup file, for when the app cannot start or breaks.
+ * It is read without the rest of the data layer and in the version it has, which may be a newer one.
  */
-export async function rescueData(name = 'haostudy'): Promise<Backup> {
-  const at = nowIso();
+export async function rescueData(name = 'haostudy'): Promise<Rescue> {
   const db = await openAsIs(name);
   const version = Math.floor(db.version / 10);
-  const { tables, unreadable } = await readTables(db);
+  const { tables, unreadable, workspaceId, hasEarlierData } = await readDatabase(db);
   db.close();
-  const workspace = tables.meta?.find(({ key }) => key === 'workspace');
   const { documents = [], drawings = [], attachments = [] } = tables;
   const stored = {
     collections: Object.fromEntries([
@@ -31,9 +34,10 @@ export async function rescueData(name = 'haostudy'): Promise<Backup> {
     attachments,
   } as unknown as WorkspaceSnapshot;
   const unsaved = journal.readRaw();
-  const changes = unsaved.flatMap(({ text }) => readChanges(text, workspace?.id, version));
-  const snapshot = applyChanges(stored, changes);
-  const file = await writeBackup(
+  const changes = unsaved.flatMap(({ text }) => readChanges(text, workspaceId, version));
+  let failures = 0;
+  const snapshot = applyChanges(stored, changes, () => failures++);
+  const { file, missingFiles } = await writeBackup(
     snapshot,
     version,
     unsaved.map(({ text }, index) => ({
@@ -41,9 +45,15 @@ export async function rescueData(name = 'haostudy'): Promise<Backup> {
       content: new Blob([text]),
     })),
   );
-  const problem =
-    unreadable.length > 0 ? `This part could not be read: ${unreadable.join(', ')}` : null;
-  return { file, at, problem, missingFiles: [] };
+  const problems = [
+    ...(unreadable.length > 0 ? [`This part could not be read: ${unreadable.join(', ')}`] : []),
+    ...(failures > 0
+      ? [
+          `${failures} unsaved ${failures === 1 ? 'change does' : 'changes do'} not fit to the stored data, which is damaged there`,
+        ]
+      : []),
+  ];
+  return { file, problem: problems.join('. ') || null, missingFiles, hasEarlierData };
 }
 
 /**
@@ -80,26 +90,40 @@ function openAsIs(name: string): Promise<IDBDatabase> {
 
 type Rows = Record<string, unknown>[];
 
+const answerOf = <T>(request: IDBRequest<T>, onError: () => T): Promise<T> =>
+  new Promise((resolve) => {
+    request.addEventListener('success', () => resolve(request.result));
+    request.addEventListener('error', (event) => {
+      // Otherwise the browser gives up on all other requests, too.
+      event.preventDefault();
+      resolve(onError());
+    });
+  });
+
 /** All tables at the same moment. One that cannot be read does not keep the others from being saved. */
-async function readTables(db: IDBDatabase) {
-  const names = [...db.objectStoreNames];
-  const transaction = db.transaction(names);
+async function readDatabase(db: IDBDatabase) {
+  const transaction = db.transaction([...db.objectStoreNames]);
   const unreadable: string[] = [];
-  const tables = await Promise.all(
-    names.map(
-      (name) =>
-        new Promise<[string, Rows]>((resolve) => {
-          const request = transaction.objectStore(name).getAll();
-          request.addEventListener('success', () => resolve([name, request.result]));
-          request.addEventListener('error', (event) => {
-            event.preventDefault();
-            unreadable.push(name);
-            resolve([name, []]);
-          });
-        }),
-    ),
-  );
-  return { tables: Object.fromEntries(tables) as Record<string, Rows | undefined>, unreadable };
+  const read = async (name: string): Promise<[string, Rows]> => {
+    const rows = await answerOf<Rows>(transaction.objectStore(name).getAll(), () => {
+      unreadable.push(name);
+      return [];
+    });
+    return [name, rows];
+  };
+  // The other records in there are earlier data, which can be many times as large as the current one.
+  const meta = transaction.objectStore('meta');
+  const [workspace, keys, ...tables] = await Promise.all([
+    answerOf<{ id?: string } | undefined>(meta.get('workspace'), () => undefined),
+    answerOf(meta.getAllKeys(), () => []),
+    ...[...db.objectStoreNames].filter((name) => name !== 'meta').map(read),
+  ]);
+  return {
+    tables: Object.fromEntries(tables) as Record<string, Rows | undefined>,
+    unreadable,
+    workspaceId: workspace?.id,
+    hasEarlierData: keys.some((key) => /^(kept:|previous$)/.test(String(key))),
+  };
 }
 
 /** Unsaved changes in the version of the stored data, as far as they can be brought there. */

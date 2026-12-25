@@ -6,7 +6,7 @@ import {
 } from '@/domain';
 import { receiveDocument } from './documents';
 import { receiveDrawing } from './drawings';
-import type { TableName } from './gateway/types';
+import type { TableName, WorkspaceSnapshot } from './gateway/types';
 import { getGateway, journal, persistence } from './persistence';
 import { currentSnapshot } from './snapshot';
 import { isOnlyTab } from './tab-sync';
@@ -25,7 +25,17 @@ const GRACE_PERIOD = 60 * 60_000;
  * Finds documents, drawings and files that nothing refers to any more. They remain when a concept or
  * question is deleted, so that deleting can be undone without copying documents around.
  */
-export async function findUnusedContent(now: number = Date.now()): Promise<UnusedContent> {
+export async function findUnusedContent(now?: number): Promise<UnusedContent> {
+  const { documents, drawings, attachments } = await findUnused(now);
+  const idsOf = (records: readonly { id: Id }[]) => records.map(({ id }) => id);
+  return {
+    documentIds: idsOf(documents),
+    drawingIds: idsOf(drawings),
+    attachmentIds: idsOf(attachments),
+  };
+}
+
+async function findUnused(now = Date.now()): Promise<Omit<WorkspaceSnapshot, 'collections'>> {
   const { collections, documents, drawings, attachments } = await currentSnapshot();
   const owned = new Set<Id | null>([
     ...collections.concepts.map(({ documentId }) => documentId),
@@ -45,11 +55,9 @@ export async function findUnusedContent(now: number = Date.now()): Promise<Unuse
     ...drawings.filter((drawing) => !isUnused(drawing)).flatMap(drawingAttachmentIds),
   ]);
   return {
-    documentIds: [...unusedIds],
-    drawingIds: drawings.filter(isUnused).map(({ id }) => id),
-    attachmentIds: attachments
-      .filter((attachment) => !referenced.has(attachment.id) && isOld(attachment))
-      .map(({ id }) => id),
+    documents: unused,
+    drawings: drawings.filter(isUnused),
+    attachments: attachments.filter((file) => !referenced.has(file.id) && isOld(file)),
   };
 }
 
@@ -73,20 +81,21 @@ export async function deleteUnusedContent(
   // Editors hand over what was typed last while they start anew.
   await new Promise((resolve) => setTimeout(resolve));
   if (!(await persistence.flush())) return false;
-  const current = await findUnusedContent(now);
-  const still = (ids: readonly Id[], confirmedIds: readonly Id[]) =>
-    ids.filter((id) => confirmedIds.includes(id));
-  const remove = (table: TableName, ids: readonly Id[]) =>
-    ids.map((id) => ({ table, id, value: null }));
-  const documentIds = still(current.documentIds, confirmed.documentIds);
-  const drawingIds = still(current.drawingIds, confirmed.drawingIds);
-  persistence.enqueue([
-    ...remove('documents', documentIds),
-    ...remove('drawings', drawingIds),
-    ...remove('attachments', still(current.attachmentIds, confirmed.attachmentIds)),
-  ]);
+  const { documents, drawings, attachments } = await findUnused(now);
+  const remove = (table: TableName, records: readonly { id: Id }[], ids: readonly Id[]) =>
+    records
+      .filter(({ id }) => ids.includes(id))
+      .map((base) => ({ table, id: base.id, value: null, base }));
+  const changes = [
+    ...remove('documents', documents, confirmed.documentIds),
+    ...remove('drawings', drawings, confirmed.drawingIds),
+    ...remove('attachments', attachments, confirmed.attachmentIds),
+  ];
+  persistence.enqueue(changes);
   // Otherwise something deleted would look as if it was still there.
-  for (const id of documentIds) receiveDocument(id, null);
-  for (const id of drawingIds) receiveDrawing(id, null);
+  for (const { table, id } of changes) {
+    if (table === 'documents') receiveDocument(id, null);
+    if (table === 'drawings') receiveDrawing(id, null);
+  }
   return persistence.flush();
 }

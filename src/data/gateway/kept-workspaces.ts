@@ -1,5 +1,5 @@
 import type { Table } from 'dexie';
-import { nowIso, type Id } from '@/domain';
+import { nowIso, type Attachment, type Id } from '@/domain';
 import { applyChanges } from '../merge';
 import {
   currentSchemaVersion,
@@ -11,19 +11,27 @@ import type { KeptWorkspace, UnsavedChange, WorkspaceSnapshot } from './types';
 
 /**
  * Workspaces that were put aside. They live among the single records of the database, so that no
- * version of the app needs a table for them: a small record for the list, the content, and changes
- * that arrived late. All functions must be called inside of a transaction.
+ * version of the app needs a table for them: a small record for the list, the content, changes that
+ * arrived late, and files that were left to it by another one. All functions must be called inside
+ * of a transaction.
  */
 const INFO = 'kept:';
 const CONTENT = 'kept-content:';
 const LATE = 'kept-late:';
+const FILES = 'kept-files:';
 
 /** Copies from before an update are made without being asked for, so they do not stay forever. */
 const UPGRADED_LIMIT = 5;
 const UPGRADED_MIN_AGE = 30 * 24 * 60 * 60_000;
 
+interface Content {
+  snapshot: WorkspaceSnapshot;
+}
 interface Late {
   batches: { schemaVersion: number; changes: readonly UnsavedChange[] }[];
+}
+interface Files {
+  attachments: readonly Attachment[];
 }
 
 /** A database, or a transaction on it. */
@@ -78,7 +86,29 @@ export async function keepWorkspace(
 }
 
 export const removeKept = (storage: Storage, id: string): Promise<void> =>
-  storage.table('meta').bulkDelete([INFO + id, CONTENT + id, LATE + id]);
+  storage.table('meta').bulkDelete([INFO, CONTENT, LATE, FILES].map((prefix) => prefix + id));
+
+/** Removes one for good, and leaves its files to those that would lose them. */
+export async function deleteKept(
+  storage: Storage,
+  id: string,
+  migrations: readonly Migration[],
+): Promise<void> {
+  const kept = await listKept(storage);
+  for (const info of kept) {
+    if (info.id === id || info.reason !== 'upgraded') continue;
+    const content = await read<Content>(storage, CONTENT + info.id);
+    if (!content) continue;
+    const found = await findFiles(storage, kept, info, content.snapshot, migrations);
+    const left = found.filter(({ lender }) => lender === id).map(({ file }) => file);
+    if (left.length === 0) continue;
+    const { attachments = [] } = (await read<Files>(storage, FILES + info.id)) ?? {};
+    await storage
+      .table('meta')
+      .put({ key: FILES + info.id, attachments: [...attachments, ...left] });
+  }
+  await removeKept(storage, id);
+}
 
 /** Late changes are stored beside a workspace: it may be the only one of its version. */
 export async function addLateChanges(
@@ -107,9 +137,12 @@ export async function readKeptWorkspace(
   upgrade: boolean,
 ): Promise<{ info: KeptWorkspace; snapshot: WorkspaceSnapshot; schemaVersion: number }> {
   const info = await read<KeptWorkspace>(storage, INFO + id);
-  const content = await read<{ snapshot: WorkspaceSnapshot }>(storage, CONTENT + id);
+  const content = await read<Content>(storage, CONTENT + id);
   if (!info || !content) throw new Error('This data is no longer stored');
-  const snapshot = await addMissingFiles(storage, content.snapshot);
+  const kept = await listKept(storage);
+  const found = await findFiles(storage, kept, info, content.snapshot, migrations);
+  const attachments = [...content.snapshot.attachments, ...found.map(({ file }) => file)];
+  const snapshot = { ...content.snapshot, attachments };
   const { batches = [] } = (await read<Late>(storage, LATE + id)) ?? {};
   // Late changes were made with a newer version than the workspace, and need it in that version.
   if (!upgrade && batches.length === 0)
@@ -131,25 +164,42 @@ const fileIdsIn = ({ documents, drawings }: WorkspaceSnapshot): Set<Id> =>
   new Set(JSON.stringify([documents, drawings]).match(/\batt_[\w-]+/g));
 
 /**
- * Files never change, so a copy from before an update is made without them: a full disk or a single
- * unreadable image would otherwise prevent the update, and with it every start of the app.
+ * The files that a workspace refers to without having them. A copy from before an update is made
+ * without files, which never change: a full disk or a single unreadable image would otherwise prevent
+ * the update, and with it every start of the app. `lender` is the kept workspace that has the file.
+ *
+ * It only awaits requests, and takes the list instead of asking for it: Dexie loses its transaction when
+ * several async functions end one after the other.
  */
-async function addMissingFiles(
+async function findFiles(
   storage: Storage,
+  kept: readonly KeptWorkspace[],
+  info: KeptWorkspace,
   snapshot: WorkspaceSnapshot,
-): Promise<WorkspaceSnapshot> {
+  migrations: readonly Migration[],
+): Promise<{ file: Attachment; lender?: string }[]> {
   const missing = fileIdsIn(snapshot);
-  const attachments = [...snapshot.attachments];
-  const take = (files: WorkspaceSnapshot['attachments']) => {
-    for (const file of files) if (missing.delete(file.id)) attachments.push(file);
+  for (const { id } of snapshot.attachments) missing.delete(id);
+  const found: { file: Attachment; lender?: string }[] = [];
+  const take = (files: readonly Attachment[] = [], lender?: string) => {
+    for (const file of files) {
+      if (missing.delete(file.id)) found.push({ file, ...(lender ? { lender } : {}) });
+    }
   };
-  for (const { id } of attachments) missing.delete(id);
-  if (missing.size > 0) take(await storage.table('attachments').toArray());
-  for (const { id } of missing.size > 0 ? await listKept(storage) : []) {
-    const other = await read<{ snapshot: WorkspaceSnapshot }>(storage, CONTENT + id);
-    take(other?.snapshot.attachments ?? []);
+  const current = () => storage.table('attachments').toArray();
+
+  take((await read<Files>(storage, FILES + info.id))?.attachments);
+  const isOutdated = migrations.some(
+    ({ version, tables }) => version > info.schemaVersion && tables.attachments,
+  );
+  if (!isOutdated && missing.size > 0) take(await current());
+  // The earliest one after this has them in the form that this version knows.
+  for (const { id } of kept.filter(({ at }) => at > info.at).toReversed()) {
+    if (missing.size === 0) break;
+    take((await read<Content>(storage, CONTENT + id))?.snapshot.attachments, id);
   }
-  return { ...snapshot, attachments };
+  if (missing.size > 0) take(await current());
+  return found;
 }
 
 /** Cleaning up must not delete these. */
@@ -157,7 +207,7 @@ export async function listKeptFileIds(storage: Storage): Promise<Set<Id>> {
   const ids = new Set<Id>();
   for (const { id, reason } of await listKept(storage)) {
     if (reason !== 'upgraded') continue;
-    const content = await read<{ snapshot: WorkspaceSnapshot }>(storage, CONTENT + id);
+    const content = await read<Content>(storage, CONTENT + id);
     if (content) for (const fileId of fileIdsIn(content.snapshot)) ids.add(fileId);
   }
   return ids;

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { markdownToBlocks } from '@/domain';
 import { MIGRATIONS } from './migrations';
-import { nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
+import { damage, nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
 import { openZip } from './zip';
 
 beforeEach(resetBrowser);
@@ -90,6 +90,43 @@ describe('rescuing data without the app', () => {
     // The unsaved change has an older form that only the newer version can upgrade.
     expect(data.collections.concepts).toEqual([{ ...stored, aliases: [] }]);
     expect(await gateway.loadWorkspace()).toEqual(before);
+  });
+
+  it('works when an unsaved change does not fit to a damaged record', async () => {
+    const name = nextDatabase();
+    await createNotes(name);
+    const damaged = { id: 'doc_1', blocks: null, plainText: 'Years of notes', updatedAt: '' };
+    await damage(name, 'documents', damaged);
+    const { file, problem } = await rescue(name);
+    const data = await dataOf(file);
+    expect(data.documents).toEqual([damaged]);
+    expect(data.collections.concepts).toMatchObject([
+      { title: 'Stored' },
+      { title: 'Not saved yet' },
+    ]);
+    // The change that did not fit is there as well, as it was written.
+    expect(problem).toContain('1 unsaved change');
+    const files = await openZip(file);
+    const unsaved = await (await files.get('unsaved/1.json')!()).text();
+    expect(unsaved).toContain('Years of notes, and one more');
+  });
+
+  it('names images that cannot be read, and does not read earlier data', async () => {
+    const name = nextDatabase();
+    const app = await openApp(name);
+    app.addAttachment(new File(['readable'], 'fine.png', { type: 'image/png' }));
+    app.addAttachment(new File(['x'], 'broken.png', { type: 'image/png' }));
+    await app.persistence.flush();
+    const { arrayBuffer } = Blob.prototype;
+    vi.spyOn(Blob.prototype, 'arrayBuffer').mockImplementation(function (this: Blob) {
+      return this.size === 1 ? Promise.reject(new Error('disk')) : arrayBuffer.call(this);
+    });
+    const { missingFiles, hasEarlierData } = await rescue(name);
+    expect(missingFiles).toEqual(['broken.png']);
+    expect(hasEarlierData).toBe(false);
+    vi.restoreAllMocks();
+    await app.replaceWorkspace(app.emptySnapshot());
+    expect((await rescue(name)).hasEarlierData).toBe(true);
   });
 
   it('says so when there is nothing, and does not create a database', async () => {

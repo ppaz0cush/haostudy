@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FALLBACK_RELATIONSHIP_TYPE_ID, markdownToBlocks, updateConcepts } from '@/domain';
 import type { DataGateway } from './gateway/types';
 import { MIGRATIONS, type Migration } from './migrations';
-import { nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
+import { damage, nextDatabase, openApp, openTab, resetBrowser } from './testing-tabs';
+import { createZip, openZip } from './zip';
 
 beforeEach(resetBrowser);
 
@@ -76,6 +77,38 @@ describe('workspace', () => {
     expect(recovered.getCachedDocument('doc_1')?.plainText).toBe('Unsaved note');
     await recovered.persistence.flush();
     expect(Object.keys(localStorage).filter((key) => key.includes('unsaved'))).toEqual([]);
+  });
+
+  it('starts although an unsaved change does not fit to a damaged record', async () => {
+    const name = nextDatabase();
+    const app = await openApp(name);
+    app.saveDocument('doc_1', markdownToBlocks('Note'));
+    await app.persistence.flush();
+    app.control.fail = true;
+    app.saveDocument('doc_1', markdownToBlocks('Note, and one more'));
+    app.addConcept('Not saved yet');
+    await app.persistence.flush();
+    await damage(name, 'documents', { id: 'doc_1', blocks: null, plainText: '', updatedAt: '' });
+
+    const next = await openApp(name);
+    const concepts = [...next.useEntities.getState().concepts.values()];
+    expect(concepts.map(({ title }) => title)).toEqual(['Not saved yet']);
+    await next.persistence.flush();
+    // The change that did not fit is not thrown away, and the others are not repeated.
+    const journals = () => JSON.stringify(Object.entries(localStorage));
+    expect(journals()).toContain('Note, and one more');
+    expect(journals()).not.toContain('Not saved yet');
+
+    // The same when the browser cannot read the document at all.
+    const third = await openTab();
+    const gateway = third.createIndexedDbGateway({ name });
+    const getContent = () => Promise.reject(new Error('Internal error'));
+    await third.startWorkspace({
+      gateway: { ...gateway, getContent },
+      createInitialWorkspace: async () => third.emptySnapshot(),
+    });
+    expect(third.useEntities.getState().concepts.size).toBe(1);
+    expect(journals()).toContain('Note, and one more');
   });
 
   it('writes a batch completely or not at all', async () => {
@@ -323,6 +356,46 @@ describe('backup', () => {
     expect((await app.createBackup()).problem).toMatch(/questions #1, status/);
   });
 
+  it('of earlier data is tried as well, and says what it lacks', async () => {
+    const name = nextDatabase();
+    const app = await openApp(name);
+    app.addAttachment(new File(['x'], 'broken.png', { type: 'image/png' }));
+    await app.persistence.flush();
+    await app.replaceWorkspace(app.emptySnapshot());
+    const later = await openApp(name);
+    const { id } = later.useKeptWorkspaces.getState().kept[0]!;
+    expect(await later.createBackupOfKept(id)).toMatchObject({ problem: null, missingFiles: [] });
+    const { arrayBuffer } = Blob.prototype;
+    vi.spyOn(Blob.prototype, 'arrayBuffer').mockImplementation(function (this: Blob) {
+      return this.size === 1 ? Promise.reject(new Error('disk')) : arrayBuffer.call(this);
+    });
+    expect(await later.createBackupOfKept(id)).toMatchObject({ missingFiles: ['broken.png'] });
+  });
+
+  it('can be restored after it was unpacked and packed again', async () => {
+    const app = await openApp(nextDatabase());
+    const concept = app.addConcept('Redis');
+    app.addAttachment(new File(['png'], 'diagram.png', { type: 'image/png' }));
+    const files = await openZip((await app.createBackup()).file);
+    const unpacked = await Promise.all(
+      [...files].map(async ([path, read]) => ({ path, content: await read() })),
+    );
+    // Most programs put the folder itself into the archive, and macOS adds files of its own.
+    const repacked = await createZip([
+      { path: '__MACOSX/backup/._data.json', content: new Blob(['']) },
+      ...unpacked.map(({ path, content }) => ({ path: `my backup/${path}`, content })),
+    ]);
+    const restored = await app.readBackup(repacked.file);
+    expect(restored.collections.concepts).toEqual([concept]);
+    expect(await restored.attachments[0]?.blob.text()).toBe('png');
+    expect(restored.missingFiles).toEqual([]);
+
+    // The records alone are worth restoring, too, if the user knows that the images are missing.
+    const alone = await app.readBackup(await files.get('data.json')!());
+    expect(alone.collections.concepts).toEqual([concept]);
+    expect(alone.missingFiles).toEqual(['diagram.png']);
+  });
+
   it('explains why a file cannot be restored', async () => {
     const tab = await openTab();
     await expect(tab.readBackup(new Blob(['{}']))).rejects.toThrow('not a HaoStudy backup');
@@ -378,5 +451,17 @@ describe('cleaning up', () => {
     expect(await tab.deleteUnusedContent(unused, later)).toBe(true);
     expect(await gateway.getContent('documents', 'doc_unused')).toBeUndefined();
     expect(await gateway.getContent('documents', 'doc_used')).toBeDefined();
+  });
+
+  it('works when the clock of the computer was set back since', async () => {
+    const app = await openApp(nextDatabase());
+    app.saveDocument('doc_unused', markdownToBlocks('Not needed'));
+    await app.persistence.flush();
+    const later = Date.now() + 2 * 60 * 60_000;
+    const unused = await app.findUnusedContent(later);
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 60_000 });
+    expect(await app.deleteUnusedContent(unused, later)).toBe(true);
+    vi.useRealTimers();
+    expect(await app.gateway.getContent('documents', 'doc_unused')).toBeUndefined();
   });
 });
