@@ -35,7 +35,7 @@ The app SHALL offer shortcuts for frequent actions, list them in one place, and 
 
 ### Requirement: Undo
 
-The app SHALL undo and redo the latest changes with Ctrl+Z and Ctrl+Shift+Z on every page, and SHALL offer Undo in the message after deleting something.
+The app SHALL undo and redo the latest changes with Ctrl+Z and Ctrl+Shift+Z on every page, wherever the focus is except in a text field, and SHALL offer Undo in the message after deleting something. It SHALL say what was undone or redone, in one message that is replaced while the keys are pressed repeatedly.
 
 #### Scenario: Text fields
 

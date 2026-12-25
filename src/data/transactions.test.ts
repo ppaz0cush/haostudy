@@ -7,12 +7,14 @@ import {
   createRelationship,
   createRelationshipType,
   createTopic,
+  deleteBoard,
   deleteConcepts,
   deleteRelationships,
   ensureFallbackRelationshipType,
   recordReview,
   removeNodesFromBoard,
   setDates,
+  updateBoard,
   updateBoardNodes,
   updateConcepts,
   updateQuestions,
@@ -22,7 +24,16 @@ import {
 import { replaceEntities, useEntities } from './entity-store';
 import { emptySnapshot } from './snapshot';
 import { addConcept, addQuestion } from './testing';
-import { boardScope, clearHistory, redo, transact, undo, undoHandle } from './transactions';
+import {
+  APP_SCOPE,
+  boardScope,
+  clearHistory,
+  redo,
+  transact,
+  undo,
+  undoHandle,
+  type UndoResult,
+} from './transactions';
 
 const state = () => useEntities.getState();
 const concept = (id: string) => state().concepts.get(id);
@@ -307,5 +318,83 @@ describe('undoing that something was created', () => {
     undo(BOARD);
     expect(undo()).toEqual({ label: 'Create board', done: true });
     expect([state().boards.size, state().boardNodes.size]).toEqual([0, 0]);
+  });
+});
+
+describe('undo over several histories', () => {
+  const ONE = boardScope('one');
+  const TWO = boardScope('two');
+  const BOTH = [ONE, APP_SCOPE];
+  // Everything happens within the same millisecond, so the clock cannot tell what came first.
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
+  afterEach(() => void vi.useRealTimers());
+
+  /** One concept per step, named like its label, so that the state shows what is undone. */
+  const add = (label: string, scope?: string) =>
+    transact({ label, scope }, (tx) => createConcept(tx, { title: label }));
+  const labels = (results: (UndoResult | null)[]) => results.map((result) => result?.label);
+  const titles = () => [...state().concepts.values()].map(({ title }) => title).toSorted();
+
+  it('takes the newest step, and redoes the one that was undone last', () => {
+    add('1 board', ONE);
+    add('2 app');
+    add('3 other board', TWO);
+    add('4 board', ONE);
+    add('5 app');
+    expect(labels([undo(BOTH), undo(BOTH), undo(BOTH)])).toEqual(['5 app', '4 board', '2 app']);
+    expect(titles()).toEqual(['1 board', '3 other board']);
+    expect(labels([redo(BOTH), redo(BOTH)])).toEqual(['2 app', '4 board']);
+    expect(labels([undo(BOTH), undo(BOTH), undo(BOTH), undo(BOTH)])).toEqual([
+      '4 board',
+      '2 app',
+      '1 board',
+      undefined,
+    ]);
+    expect(labels([undo(TWO)])).toEqual(['3 other board']);
+  });
+
+  it('counts a step from when it was last extended', () => {
+    const redis = addConcept('Redis');
+    const nudge = (title: string) =>
+      transact({ label: 'Nudge', scope: ONE, mergeKey: 'nudge' }, (tx) =>
+        updateConcepts(tx, [redis.id], { title }),
+      );
+    nudge('Redis 1');
+    add('In between');
+    nudge('Redis 2');
+    expect(labels([undo(BOTH), undo(BOTH)])).toEqual(['Nudge', 'In between']);
+    expect(titles()).toEqual(['Redis']);
+  });
+
+  it.each([
+    ['board', 'app', ONE, APP_SCOPE],
+    ['app', 'board', APP_SCOPE, ONE],
+  ])('redoes nothing of the %s after something new in the %s', (_, __, undone, changed) => {
+    add('Undone', undone);
+    undo(BOTH);
+    add('New', changed);
+    expect(redo(BOTH)).toBeNull();
+    expect(titles()).toEqual(['New']);
+    // What is new can still be undone and redone.
+    expect(labels([undo(BOTH), redo(BOTH), redo(BOTH)])).toEqual(['New', 'New', undefined]);
+  });
+
+  it('never removes the board that is open', () => {
+    add('Before');
+    const board = transact({ label: 'Create board' }, (tx) => createBoard(tx, { name: 'Board' }));
+    const scopes = [boardScope(board.id), APP_SCOPE];
+    transact({ label: 'Rename board', scope: scopes[0] }, (tx) =>
+      updateBoard(tx, board.id, { name: 'Renamed' }),
+    );
+    expect(labels([undo(scopes, board.id), undo(scopes, board.id)])).toEqual([
+      'Rename board',
+      undefined,
+    ]);
+    expect(titles()).toEqual(['Before']);
+
+    transact({ label: 'Delete board' }, (tx) => deleteBoard(tx, board.id));
+    undo();
+    expect(redo(scopes, board.id)).toBeNull();
+    expect(labels([redo()])).toEqual(['Delete board']);
   });
 });

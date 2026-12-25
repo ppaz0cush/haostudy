@@ -83,9 +83,24 @@ The app SHALL highlight, hide and expand connections without changing the stored
 
 ### Requirement: Undo per board
 
-The app SHALL undo and redo everything done on a board, including renaming and connecting, independently of other boards.
+The app SHALL undo and redo everything done on a board, including renaming and connecting, and everything done outside of boards, such as deleting a concept or editing it in the panel. It SHALL take the newest step first and SHALL leave steps of other boards alone. The buttons in the header SHALL name and do the same as the keys.
 
 #### Scenario: Undo a move
 
 - **WHEN** the user moves a concept and presses Ctrl+Z
 - **THEN** it returns to its previous position
+
+#### Scenario: Undo a deletion
+
+- **WHEN** the user moves a concept, deletes another one everywhere, and presses Ctrl+Z
+- **THEN** the deleted concept is back, and the moved one stays where it is until Ctrl+Z is pressed again
+
+#### Scenario: Redo ends with something new
+
+- **WHEN** the user undoes a step on a board and then does something new, on the board or outside of boards
+- **THEN** the undone step cannot be redone any more
+
+#### Scenario: The beginning of a board
+
+- **WHEN** the user creates a board and undoes everything done on it
+- **THEN** the open board stays, and nothing older is undone from there

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { boardScope, redo, undo, useEntities, useHistory } from '@/data';
+import { useEntities } from '@/data';
 import type { Board, Id } from '@/domain';
 import { openDatesEditor } from '@/features/knowledge';
 import { openTopicPicker, TopicTags } from '@/features/topics';
@@ -28,6 +28,7 @@ import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { boardActions } from './board-actions';
+import { redoOnBoard, undoOnBoard, useBoardHistory } from './board-history';
 import { arrangeMenu, type BoardCommands } from './board-menus';
 
 interface BoardHeaderProps {
@@ -52,8 +53,7 @@ export function BoardHeader({
   onFind,
 }: BoardHeaderProps) {
   const navigate = useNavigate();
-  const scope = boardScope(board.id);
-  const { undoLabel, redoLabel } = useHistory(scope);
+  const { undoLabel, redoLabel } = useBoardHistory(board.id);
   const tool = usePreferences((state) => state.boardTool);
   const arrange = arrangeMenu(commands);
 
@@ -89,14 +89,14 @@ export function BoardHeader({
             label={undoLabel ? `Undo: ${undoLabel}` : 'Undo'}
             shortcut={SHORTCUTS.undo.keys}
             disabled={!undoLabel}
-            onClick={() => undo(scope)}
+            onClick={() => undoOnBoard(board.id)}
           />
           <IconButton
             icon={Redo2}
             label={redoLabel ? `Redo: ${redoLabel}` : 'Redo'}
             shortcut={SHORTCUTS.redo.keys}
             disabled={!redoLabel}
-            onClick={() => redo(scope)}
+            onClick={() => redoOnBoard(board.id)}
           />
           <span className="mx-1 h-4 w-px bg-line" />
           <IconButton

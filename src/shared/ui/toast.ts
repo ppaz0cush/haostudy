@@ -29,10 +29,15 @@ export function toast({ title, description, action, id }: ToastOptions): void {
             onClick: () => {
               const outcome = action.onClick();
               toastManager.close(toastId);
-              if (outcome && !outcome.done) toast(undoMessage('undone', outcome));
+              if (outcome && !outcome.done) toastUndo('undone', outcome);
             },
           },
         }
       : {}),
   });
+}
+
+/** Says what undo or redo did, and nothing when there was nothing to do. */
+export function toastUndo(verb: 'undone' | 'redone', outcome: UndoOutcome | null): void {
+  if (outcome) toast(undoMessage(verb, outcome));
 }

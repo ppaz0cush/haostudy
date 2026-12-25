@@ -123,6 +123,34 @@ test.describe('boards', () => {
     expect(await positionOnBoard(target)).toBe(moved);
   });
 
+  test('undo on a board also covers what was done elsewhere, newest first', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const target = node(page, 'redis-pubsub');
+    const before = await positionOnBoard(target);
+    const start = await centerOf(target);
+    await drag(page, start, { x: start.x - 20, y: start.y + 70 });
+    const moved = await positionOnBoard(target);
+    await node(page, 'valkey').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Delete concept everywhere' }).click();
+    await expect(node(page, 'valkey')).toHaveCount(0);
+    await page.getByLabel('Dismiss').click();
+
+    await page.keyboard.press('Control+z');
+    await expect(node(page, 'valkey')).toBeVisible();
+    await expect(page.getByText('Undone: delete concept')).toBeVisible();
+    expect(await positionOnBoard(target)).toBe(moved);
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => positionOnBoard(target)).toBe(before);
+    await expect(page.getByText(/^Undone: /)).toHaveText('Undone: move concept');
+
+    // The buttons do the same, and leave the focus in the header.
+    await page.getByRole('button', { name: 'Redo: Move concept' }).click();
+    await expect.poll(() => positionOnBoard(target)).toBe(moved);
+    await expect(page.getByText('Redone: move concept')).toBeVisible();
+    await page.keyboard.press('Control+Shift+z');
+    await expect(node(page, 'valkey')).toHaveCount(0);
+  });
+
   test('removing a node keeps the concept and its document', async ({ page }) => {
     await openBoard(page, 'redis-in-practice');
     await node(page, 'rate-limiting').click({ button: 'right' });

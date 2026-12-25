@@ -1,9 +1,10 @@
-import { redo, transact, undo, undoHandle, boardScope } from '@/data';
+import { transact, undoHandle, boardScope } from '@/data';
 import { deleteRelationships, type Board, type Id } from '@/domain';
 import type { ConceptNode } from '@/features/graph-canvas';
 import { setPreferences } from '@/shared/preferences';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { toast } from '@/shared/ui/toast';
+import { redoOnBoard, undoOnBoard } from './board-history';
 import { isSuggestionNode } from './use-board-graph';
 import type { useBoardCommands } from './use-board-commands';
 
@@ -42,8 +43,8 @@ export function useBoardShortcuts({
   const single = selected.length === 1 && first ? first : null;
   const onBoard = selected.filter((node) => !isSuggestionNode(node.id));
 
-  useShortcut(SHORTCUTS.undo.keys, () => undo(scope));
-  useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => redo(scope));
+  useShortcut(SHORTCUTS.undo.keys, () => undoOnBoard(board.id));
+  useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => redoOnBoard(board.id));
   useShortcut(SHORTCUTS.boardAdd.keys, () => commands.addConceptAt(canvasCenter()));
   useShortcut(SHORTCUTS.boardFind.keys, onFind, { inInputs: true });
   useShortcut(SHORTCUTS.boardFit.keys, commands.fit);
