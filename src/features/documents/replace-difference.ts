@@ -1,4 +1,4 @@
-import type { Node } from '@tiptap/pm/model';
+import type { Fragment, Node } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
 
 /**
@@ -24,8 +24,26 @@ function replaceText(tr: Transaction, start: number, node: Node, next: Node): vo
   if (from === null || !to) return;
   // In "aa" → "aaa" the same letter is found from both sides.
   const overlap = Math.max(0, from - Math.min(to.a, to.b));
-  const added = next.content.cut(from, to.b + overlap);
-  tr.replaceWith(start + from, start + to.a + overlap, added);
+  const [end, nextEnd] = [to.a + overlap, to.b + overlap];
+  let shift = 0;
+  if (end === from) shift = distanceToWord(next.content, from, nextEnd);
+  else if (nextEnd === from) shift = distanceToWord(node.content, from, end);
+  const added = next.content.cut(from - shift, nextEnd - shift);
+  tr.replaceWith(start + from - shift, start + end - shift, added);
+}
+
+/**
+ * "cat" → "car cat" could mean that "r ca" was added within "cat", or "car " in front of it. This
+ * tells how much further to the left an added or removed piece has to begin to consist of whole words.
+ */
+function distanceToWord(content: Fragment, from: number, to: number): number {
+  for (let distance = 0; distance <= from; distance++) {
+    const [start, end] = [from - distance, to - distance];
+    if (start === 0 || !/[\p{L}\p{N}]/u.test(content.textBetween(start - 1, start)))
+      return distance;
+    if (!content.cut(start - 1, start).eq(content.cut(end - 1, end))) break;
+  }
+  return 0;
 }
 
 function replaceChildren(tr: Transaction, start: number, node: Node, next: Node): void {

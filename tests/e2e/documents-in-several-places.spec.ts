@@ -94,6 +94,39 @@ test.describe('a document that is open in several places', () => {
     await expect(last(pageEditor(page))).toHaveText('To be moved. KEEP THIS.');
   });
 
+  test('a block that is moved in both places is there once after undoing one move', async ({
+    page,
+  }) => {
+    await page.goto('/concepts/cpt_rate-limiting?peek=concept:cpt_rate-limiting');
+    await addParagraph(page, pageEditor(page), 'To be moved.');
+    const moved = (editor: Locator) =>
+      editor.locator('.bn-block-content', { hasText: 'To be moved.' });
+    /** How many blocks follow it. */
+    const below = (editor: Locator) =>
+      moved(editor).evaluate((element) => {
+        const all = [...element.closest('.bn-editor')!.querySelectorAll('.bn-block-content')];
+        return all.length - 1 - all.indexOf(element);
+      });
+    const editors = [panelEditor(page), pageEditor(page)] as const;
+    for (const [count, editor] of editors.entries()) {
+      await moved(editor).click();
+      await page.keyboard.press('Control+Shift+ArrowUp');
+      for (const each of editors) await expect.poll(() => below(each)).toBe(count + 1);
+    }
+    await moved(panelEditor(page)).click();
+    await page.keyboard.press('Control+z');
+    // Typing in it shows whether both editors still mean the same block.
+    await moved(pageEditor(page)).click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Once.');
+    for (const editor of editors) {
+      await expect(moved(editor)).toHaveText('To be moved. Once.');
+      await expect.poll(() => below(editor)).toBe(2);
+    }
+    await reload(page);
+    await expect(moved(pageEditor(page))).toHaveText('To be moved. Once.');
+  });
+
   test('typing goes on in the same cell while others change elsewhere', async ({
     page,
     context,

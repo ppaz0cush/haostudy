@@ -1,0 +1,124 @@
+import { closeHistory } from '@tiptap/pm/history';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { DocumentEditor } from './editor-schema';
+import { showOutsideChange } from './outside-changes';
+import { openEditor, outline, paragraph, press, setCursor, shown } from './testing';
+
+/**
+ * Two editors of one document, in which random things happen. Every word is there once, so it is known
+ * who has written and who has removed it, and undo must only ever concern the own steps.
+ */
+const ROUNDS = 100;
+const STEPS = 14;
+
+/** The same numbers for the same seed, so that a round can be repeated. */
+function createRandom(seed: number) {
+  let state = seed;
+  const next = () => {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    return state / 2 ** 32;
+  };
+  return { next, pick: <T,>(list: readonly T[]): T => list[Math.floor(next() * list.length)]! };
+}
+
+const wordsOf = (editor: DocumentEditor): string[] =>
+  outline(shown(editor))
+    .join('\n')
+    .match(/[a-z]\d+/g) ?? [];
+const idsOf = (editor: DocumentEditor): string[] => {
+  const ids: string[] = [];
+  editor.forEachBlock(({ id }) => Boolean(ids.push(id)));
+  return ids;
+};
+
+const START = [
+  paragraph('a', 'a1 a2 a3'),
+  paragraph('b', 'b1 b2 b3', [paragraph('n', 'n1 n2'), paragraph('m', 'm1 m2')]),
+  paragraph('c', 'c1 c2 c3'),
+  paragraph('d', 'd1 d2'),
+];
+
+/** Returns what went wrong, with the steps that led to it. */
+function play(editors: readonly [DocumentEditor, DocumentEditor], seed: number): string | null {
+  const { next, pick } = createRandom(seed);
+  /** The words that each of them has written, or has removed at some time. */
+  const own = [new Set<string>(), new Set<string>()] as const;
+  const removedBy = new Map<string, number>();
+  let typed = 0;
+
+  const atWord = (run: (editor: DocumentEditor) => void) => (editor: DocumentEditor) => {
+    const words = wordsOf(editor);
+    if (words.length === 0) return;
+    setCursor(editor, pick(words));
+    run(editor);
+  };
+  const steps: Record<string, (editor: DocumentEditor) => void> = {
+    type: atWord((editor) => editor.insertInlineContent(` w${++typed}`)),
+    enter: atWord((editor) => press(editor, 'Enter')),
+    join: (editor) => {
+      editor.setTextCursorPosition(pick(idsOf(editor)), 'start');
+      press(editor, 'Backspace');
+    },
+    up: atWord((editor) => editor.moveBlocksUp()),
+    down: atWord((editor) => editor.moveBlocksDown()),
+    nest: atWord((editor) => editor.nestBlock()),
+    unnest: atWord((editor) => editor.unnestBlock()),
+    remove: atWord((editor) => {
+      const { from } = editor.prosemirrorState.selection;
+      editor.transact((tr) => tr.delete(from - 2, from));
+    }),
+    format: atWord((editor) =>
+      editor.updateBlock(editor.getTextCursorPosition().block, { type: 'quote' }),
+    ),
+    undo: (editor) => void editor.undo(),
+    redo: (editor) => void editor.redo(),
+  };
+  // Some are more likely than others.
+  const names = [...Object.keys(steps), ...'type type up down undo undo undo redo'.split(' ')];
+  const log = [`Seed ${seed}`, ...outline(START)];
+
+  for (let count = 0; count < STEPS; count++) {
+    const index = next() < 0.5 ? 0 : 1;
+    const [editor, other] = [editors[index], editors[1 - index]!];
+    const name = pick(names);
+    const before = wordsOf(editor);
+    editor.transact((tr) => closeHistory(tr));
+    steps[name]!(editor);
+    editor.prosemirrorState.doc.check();
+
+    const after = wordsOf(editor);
+    log.push(`${index === 0 ? 'First' : 'Second'} editor, ${name}:`, ...outline(shown(editor)));
+    const failed = (reason: string) => [...log, reason].join('\n');
+    const ids = idsOf(editor);
+    if (new Set(ids).size < ids.length) return failed('The same block is there twice.');
+    const gone = before.filter((word) => !after.includes(word));
+    const back = after.filter((word) => !before.includes(word));
+    if (name === 'undo' || name === 'redo') {
+      const lost = gone.filter((word) => !own[index].has(word));
+      if (lost.length > 0) return failed(`Lost what was not written here: ${lost.join(' ')}`);
+      const returned = back.filter((word) => removedBy.get(word) !== index);
+      if (returned.length > 0) return failed(`Removed elsewhere, and back: ${returned.join(' ')}`);
+    }
+    for (const word of [...gone, ...back]) own[index].add(word);
+    for (const word of gone) removedBy.set(word, index);
+    showOutsideChange(other, shown(editor));
+    if (outline(shown(other)).join('\n') !== outline(shown(editor)).join('\n')) {
+      return failed('The other editor shows something else.');
+    }
+  }
+  return null;
+}
+
+// What is written within half a second is one step, and the computer may be busy.
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
+
+it('undo in one of two editors never reverses what was done in the other one', () => {
+  const failures = Array.from({ length: ROUNDS }, (_, index) => {
+    const editors = [openEditor(START), openEditor(START)] as const;
+    const failure = play(editors, index + 1);
+    for (const editor of editors) editor.unmount();
+    return failure;
+  });
+  expect(failures.filter(Boolean).join('\n\n')).toBe('');
+});

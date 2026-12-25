@@ -1,11 +1,10 @@
-import { BlockNoteEditor } from '@blocknote/core';
 import { closeHistory } from '@tiptap/pm/history';
 import { TextSelection } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
 import { documentToPlainText, markdownToBlocks, type DocBlock, type DocTable } from '@/domain';
-import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
+import { fromEditor, type DocumentEditor } from './editor-schema';
 import { showOutsideChange } from './outside-changes';
-import { keepOutsideText } from './outside-text';
+import { openEditor, outline, paragraph, press, setCursor, shown } from './testing';
 
 const NOTE = `Intro
 
@@ -32,30 +31,10 @@ const drawing: DocBlock = {
   children: [],
 };
 const note = (): DocBlock[] => [...markdownToBlocks(NOTE), drawing];
-
-function openEditor(blocks: DocBlock[]): DocumentEditor {
-  const editor = BlockNoteEditor.create({
-    schema,
-    extensions: [keepOutsideText],
-    initialContent: toEditor(blocks),
-  });
-  // Undo does nothing in an editor that is not on the page.
-  editor.mount(document.body.appendChild(document.createElement('div')));
-  return editor;
-}
-
-const shown = (editor: DocumentEditor) => fromEditor(editor.document);
 const text = (editor: DocumentEditor) => documentToPlainText(shown(editor)).split('\n');
-/** One line for each block, indented like the block. */
-const outline = (blocks: DocBlock[], indentation = ''): string[] =>
-  blocks.flatMap((block) => [
-    indentation + documentToPlainText([{ ...block, children: [] }]),
-    ...outline(block.children, `${indentation}  `),
-  ]);
 /** Replaces words wherever they are, as another editor would have done. */
 const reword = (blocks: DocBlock[], from: string, to: string): DocBlock[] =>
   JSON.parse(JSON.stringify(blocks).replace(from, to)) as DocBlock[];
-const paragraph = (id: string, words: string): DocBlock => ({ ...markdownToBlocks(words)[0]!, id });
 
 function type(editor: DocumentEditor, blockId: string, words: string): void {
   editor.setTextCursorPosition(blockId, 'end');
@@ -202,6 +181,73 @@ describe('showing what was written elsewhere', () => {
         undone: ['Alpha', 'Beta', 'New KEEP', 'Gamma', '  Nested'],
       },
       {
+        name: 'in a block that was moved here, by deleting some of it',
+        here: (editor) => {
+          at(editor, 'c');
+          editor.moveBlocksUp();
+        },
+        elsewhere: (blocks) =>
+          blocks.map((block) =>
+            block.id === 'c'
+              ? { ...block, children: [{ ...block.children[0]!, content: [] }] }
+              : block,
+          ),
+        undone: ['Alpha', 'Beta', 'Gamma', '  '],
+      },
+      {
+        name: 'by moving the block that was moved here, too',
+        here: (editor) => {
+          at(editor, 'c');
+          editor.moveBlocksUp();
+        },
+        elsewhere: ([a, c, b]) => [{ ...a!, children: [c!] }, b!],
+        // It is there once, and where it was put last.
+        undone: ['Alpha', '  Gamma', '    Nested', 'Beta'],
+      },
+      {
+        name: 'by joining the block that was moved here to another one',
+        here: (editor) => {
+          at(editor, 'c');
+          editor.moveBlocksUp();
+        },
+        elsewhere: ([a, c, b]) => [
+          a!,
+          { ...b!, content: paragraph('b', 'BetaGamma').content, children: c!.children },
+        ],
+        undone: ['Alpha', 'BetaGamma', '  Nested'],
+      },
+      {
+        name: 'by deleting what is below the block that was moved here',
+        here: (editor) => {
+          at(editor, 'c');
+          editor.moveBlocksUp();
+        },
+        elsewhere: ([a, c, b]) => [a!, { ...c!, children: [] }, b!],
+        undone: ['Alpha', 'Beta', 'Gamma'],
+      },
+      {
+        name: 'by formatting the second half of a line that was split here',
+        here: (editor) => {
+          at(editor, 'b');
+          editor.transact((tr) =>
+            tr.setSelection(TextSelection.create(tr.doc, tr.selection.from + 2)),
+          );
+          press(editor, 'Enter');
+        },
+        elsewhere: (blocks) =>
+          blocks.map((block, index) => (index === 2 ? { ...block, type: 'quote' } : block)),
+        undone: ['Alpha', 'Beta', 'Gamma', '  Nested'],
+      },
+      {
+        name: 'in front of a word that begins with the same letters',
+        here: (editor) => {
+          at(editor, 'c');
+          editor.insertInlineContent('cat ');
+        },
+        elsewhere: (blocks) => reword(blocks, 'cat Gamma', 'car cat Gamma'),
+        undone: ['Alpha', 'Beta', 'car Gamma', '  Nested'],
+      },
+      {
         name: 'in a line above, which begins with the letters that were typed here',
         here: (editor) => {
           at(editor, 'c');
@@ -242,6 +288,65 @@ describe('showing what was written elsewhere', () => {
       editor.redo();
       expect(outline(shown(editor))).toEqual(written);
     });
+
+    it('and own text that cannot return to where it was', () => {
+      const [first, last] = [paragraph('n', 'First'), paragraph('m', 'Last')];
+      const parent = { ...paragraph('a', 'Alpha'), children: [first, last] };
+      const editor = openEditor([parent, paragraph('b', 'Beta')]);
+      type(editor, 'b', ' mine');
+      editor.transact((tr) => closeHistory(tr));
+      at(editor, 'n');
+      press(editor, 'Backspace');
+      expect(outline(shown(editor))).toEqual(['AlphaFirst', '  Last', 'Beta mine']);
+      // Nothing is below "Alpha" any more, and undo can only put a block next to others.
+      const [joined, beta] = shown(editor);
+      showOutsideChange(editor, [{ ...joined!, children: [] }, last, beta!]);
+      const written = outline(shown(editor));
+      editor.undo();
+      expect(outline(shown(editor))).toEqual(written);
+      editor.undo();
+      expect(outline(shown(editor))).toEqual(['AlphaFirst', 'Last', 'Beta']);
+      editor.redo();
+      editor.redo();
+      expect(outline(shown(editor))).toEqual(written);
+    });
+
+    it('and what was below a block that is not there any more', () => {
+      const editor = openEditor(start);
+      at(editor, 'c');
+      editor.moveBlocksUp();
+      // Joined to the block above, which leaves the nested one behind, right below.
+      const [a, c, b] = shown(editor);
+      const joined = { ...a!, content: paragraph('a', 'AlphaGamma').content };
+      showOutsideChange(editor, [joined, ...c!.children, b!]);
+      editor.undo();
+      expect(outline(shown(editor)).toSorted()).toEqual(['AlphaGamma', 'Beta', 'Nested']);
+    });
+
+    it('and every block of a document in which an id was stored twice', () => {
+      const editor = openEditor([paragraph('a', 'Alpha'), paragraph('b', 'Beta')]);
+      const twins = [paragraph('a', 'Alpha'), paragraph('b', 'Beta'), paragraph('a', 'Twin')];
+      showOutsideChange(editor, twins);
+      expect(shown(editor).map(({ id }) => id)).toEqual(['a', 'b', 'a']);
+      type(editor, 'b', ' mine');
+      editor.undo();
+      expect(outline(shown(editor))).toEqual(['Alpha', 'Beta', 'Twin']);
+      editor.redo();
+      expect(outline(shown(editor))).toEqual(['Alpha', 'Beta mine', 'Twin']);
+    });
+
+    it('also after something was typed in the middle of it', () => {
+      const editor = openEditor(start);
+      at(editor, 'c');
+      editor.moveBlocksUp();
+      showOutsideChange(editor, reword(shown(editor), 'Gamma', 'Gamma KEEP THIS'));
+      setCursor(editor, 'KEEP');
+      editor.insertInlineContent(' all of');
+      expect(outline(shown(editor))).toContain('Gamma KEEP all of THIS');
+      editor.undo();
+      editor.undo();
+      expect(outline(shown(editor))).toEqual(['Alpha', 'Beta', 'Gamma KEEP THIS', '  Nested']);
+    });
   });
 
   describe('leaves the cursor where it is', () => {
@@ -255,15 +360,6 @@ Outro
 | --- | --- |
 | RDB | minutes |
 | AOF | seconds |`;
-    /** Puts the cursor behind the given words, which may be in the middle of a block or in a cell. */
-    function setCursor(editor: DocumentEditor, words: string): void {
-      let position = 0;
-      editor.prosemirrorState.doc.descendants((node, start) => {
-        if (node.text?.includes(words)) position = start + node.text.indexOf(words) + words.length;
-      });
-      editor.focus();
-      editor.transact((tr) => tr.setSelection(TextSelection.create(tr.doc, position)));
-    }
     const colored = (blocks: DocBlock[], id: string): DocBlock[] =>
       blocks.map((block) => ({
         ...block,
@@ -344,6 +440,7 @@ Outro
       ],
     ])('%s', (_, cursor, change, expected) => {
       const editor = openEditor(markdownToBlocks(list));
+      editor.focus();
       setCursor(editor, cursor);
       const next = change(shown(editor), editor.getTextCursorPosition().block.id);
       showOutsideChange(editor, next);

@@ -3,12 +3,22 @@ import { closeHistory, redoDepth, undoDepth } from '@tiptap/pm/history';
 import type { Node } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { findContents, locate, type Place } from './block-place';
-import { moveLost, putBack, takeLost, type LostPiece } from './put-back';
+import {
+  findUnwanted,
+  moveLost,
+  moveUnwanted,
+  putBack,
+  removeUnwanted,
+  takeLost,
+  type LostPiece,
+  type UnwantedBlock,
+} from './put-back';
 import { replaceDifference } from './replace-difference';
 
 /**
- * Text that was written elsewhere. Steps that were made here before do not know it, so undoing or
- * redoing them can remove it, for example by bringing back a block as it was before it was moved.
+ * Text that was written elsewhere, or the place from which some was deleted. Steps that were made
+ * here before do not know that, so undoing or redoing them can reverse it, for example by bringing
+ * back a block as it was before it was moved.
  */
 interface OutsideText extends Place {
   /** How many of the steps that can be undone and redone are older than the text. */
@@ -21,7 +31,8 @@ interface Mistake {
   /** Which of the steps in the history it was, counted from the first one. */
   step: number;
   before: Node;
-  /** What to do about it: put back these pieces, or show this document. */
+  /** What to do about it: remove these blocks and put back these pieces, or show this document. */
+  unwanted: UnwantedBlock[];
   lost: LostPiece[];
   expected: Node | undefined;
 }
@@ -35,6 +46,8 @@ interface Correction {
 
 interface OutsideState {
   texts: OutsideText[];
+  /** The ids of blocks that were removed elsewhere. */
+  removed: ReadonlySet<string>;
   /** The document before each step was made, and after that before it was last undone or redone. */
   starts: ReadonlyMap<number, Node>;
   mistake: Mistake | undefined;
@@ -51,14 +64,20 @@ export function markAsOutside(tr: Transaction): Transaction {
   return tr.setMeta(key, true).setMeta('addToHistory', false).setMeta('preventAutolink', true);
 }
 
-/** Puts back what was written elsewhere if undo or redo has removed it. */
+/** Restores what was done elsewhere if undo or redo has reversed it. */
 export const keepOutsideText = createExtension({
   key: 'keepOutsideText',
   prosemirrorPlugins: [
     new Plugin<OutsideState>({
       key,
       state: {
-        init: () => ({ texts: [], starts: new Map(), mistake: undefined, corrections: [] }),
+        init: () => ({
+          texts: [],
+          removed: new Set(),
+          starts: new Map(),
+          mistake: undefined,
+          corrections: [],
+        }),
         apply: (tr, value, state) => {
           if (tr.getMeta(key) === true) return followOutside(tr, value, state);
           if (!tr.docChanged) return value;
@@ -77,6 +96,7 @@ export const keepOutsideText = createExtension({
           if (mistake.expected) {
             replaceDifference(tr, 0, tr.doc.firstChild!, mistake.expected.firstChild!);
           } else {
+            removeUnwanted(tr, mistake.unwanted);
             for (const piece of mistake.lost) putBack(tr, piece);
           }
           view.dispatch(tr);
@@ -95,20 +115,28 @@ function followOutside(tr: Transaction, value: OutsideState, state: EditorState)
   if (undoable + redoable > 0) {
     texts.push(...findChanged(tr).map((place) => ({ ...place, undoable, redoable })));
   }
+  const removed = new Set(value.removed);
   const corrections = [...value.corrections];
   if (mistake) corrections.push({ step: mistake.step, before: mistake.before, after: tr.doc });
-  return { ...value, texts, mistake: undefined, corrections };
+  else for (const id of findContents(tr.before).keys()) removed.add(id);
+  for (const id of findContents(tr.doc).keys()) removed.delete(id);
+  return { ...value, texts, removed, mistake: undefined, corrections };
 }
 
 function followTyping(tr: Transaction, value: OutsideState, state: EditorState): OutsideState {
   const { mistake } = value;
   const { texts } = followTexts(tr, value.texts, state);
   if (tr.getMeta('appendedTransaction')) {
-    const lost = mistake?.lost.map((piece) => moveLost(piece, tr));
-    return { ...value, texts, mistake: mistake && { ...mistake, lost: lost! } };
+    const moved = mistake && {
+      ...mistake,
+      unwanted: moveUnwanted(mistake.unwanted, tr),
+      lost: mistake.lost.map((piece) => moveLost(piece, tr)),
+    };
+    return { ...value, texts, mistake: moved };
   }
   const step = undoDepth(state) + 1;
   return {
+    ...value,
     texts,
     starts: new Map(value.starts).set(step, tr.before),
     mistake,
@@ -128,15 +156,17 @@ function followHistory(
   const step = undoDepth(state) + (redo ? 1 : 0);
   const start = value.starts.get(step);
   if (start) lost.push(...findDropped(tr, start));
-  const expected = corrections.findLast(
+  const unwanted = findUnwanted(tr, value.removed);
+  let expected = corrections.findLast(
     (correction) => correction.step === step && correction.after.eq(tr.before),
   )?.before;
-  const isCorrect = expected ? expected.eq(tr.doc) : lost.length === 0;
+  if (texts.length > 0 && start && losesText(tr, start, lost)) expected ??= tr.before;
+  const isCorrect = expected ? expected.eq(tr.doc) : lost.length + unwanted.length === 0;
   return {
+    ...value,
     texts,
     starts: new Map(value.starts).set(step, tr.before),
-    mistake: isCorrect ? undefined : { step, before: tr.before, lost, expected },
-    corrections,
+    mistake: isCorrect ? undefined : { step, before: tr.before, unwanted, lost, expected },
   };
 }
 
@@ -171,16 +201,35 @@ function followTexts(
     // It was deleted here before, and may come back.
     if (previous === undefined || !tr.before.nodeAt(previous)!.eq(text.content)) return;
 
-    const piece = takeLost(tr, text);
-    const { start, end } = piece;
-    const place = start < end && locate(tr.doc, start, end);
-    const isWhole =
-      place &&
-      tr.doc.slice(start, end).eq(tr.before.slice(previous + text.from, previous + text.to));
-    if (older.has(text) && !isWhole) lost.push(piece);
+    const { place, isKept } = findAgain(tr, text, previous, position !== undefined);
+    if (older.has(text) && !isKept) lost.push(takeLost(tr, text, previous));
     else if (place) texts[index] = { ...text, ...place };
   });
   return { texts, lost };
+}
+
+/** Where a piece of a block is now, and whether what was done there elsewhere is still the same. */
+function findAgain(
+  tr: Transaction,
+  { content, from, to }: Place,
+  previous: number,
+  isBlockThere: boolean,
+): { place: Place | null; isKept: boolean } {
+  const move = (position: number, side: number) => tr.mapping.mapResult(previous + position, side);
+  // Undoing Enter takes the block away, but its text is still there, at the end of the line above.
+  const isJoined = !isBlockThere && content.isTextblock;
+  const first = isJoined ? Math.max(from, 1) : from;
+  const last = isJoined ? Math.min(to, content.nodeSize - 1) : to;
+  if (first < last) {
+    const [start, end] = [move(first, 1).pos, move(last, -1).pos];
+    const place = start < end ? locate(tr.doc, start, end) : null;
+    const before = tr.before.slice(previous + first, previous + last);
+    return { place, isKept: place !== null && tr.doc.slice(start, end).eq(before) };
+  }
+  // Text that was deleted elsewhere only comes back when the whole block is replaced by a former one.
+  const isReplaced = move(0, 1).deletedAcross && move(content.nodeSize, -1).deletedAcross;
+  const { pos } = move(first, -1);
+  return { place: locate(tr.doc, pos, pos), isKept: !isBlockThere || !isReplaced };
 }
 
 /**
@@ -193,7 +242,22 @@ function findDropped(tr: Transaction, start: Node): LostPiece[] {
   return [...findContents(tr.before)].flatMap(([blockId, position]) => {
     if (after.has(blockId) || !older.has(blockId)) return [];
     const content = tr.before.nodeAt(position)!;
-    return [takeLost(tr, { blockId, content, from: 0, to: content.nodeSize })];
+    return [takeLost(tr, { blockId, content, from: 0, to: content.nodeSize }, position)];
+  });
+}
+
+/**
+ * Whether text that is older than the step disappears, apart from what is put back. To undo that a
+ * line was joined to another one, the history removes it there, and then cannot insert it where it
+ * was if that place is gone. Such a step stays as it is.
+ */
+function losesText(tr: Transaction, start: Node, lost: readonly LostPiece[]): boolean {
+  const textOf = (doc: Node) => doc.textBetween(0, doc.content.size, '\n');
+  const [before, after] = [textOf(tr.before), textOf(tr.doc)];
+  const returning = new Set(lost.map(({ blockId }) => blockId));
+  return [...findContents(start)].some(([blockId, position]) => {
+    const text = start.nodeAt(position)!.textContent;
+    return !after.includes(text) && before.includes(text) && !returning.has(blockId);
   });
 }
 
@@ -214,7 +278,7 @@ function findChanged(tr: Transaction): Place[] {
           from -= /[\p{L}\p{N}]*$/u.exec(text.slice(0, from - position - 1))![0].length;
           to += /^[\p{L}\p{N}]*/u.exec(text.slice(to - position - 1))![0].length;
         }
-        const place = from < to && locate(tr.doc, from, to);
+        const place = from <= to && locate(tr.doc, from, to);
         if (place) places.push(place);
         return false;
       });
