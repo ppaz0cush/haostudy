@@ -12,6 +12,7 @@ import { BlockMenu } from './BlockMenu';
 import { useFollowLink } from './document-links';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
 import { fromEditor, schema, toEditor } from './editor-schema';
+import { EditorToolbar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
 import { showOutsideChange } from './outside-changes';
 import { insertImageFile, storeInsertedImages } from './pasted-images';
@@ -124,10 +125,12 @@ export function BlockEditor({ stored, onChange, autoFocus, placeholder }: BlockE
         event.stopPropagation();
       }}
       slashMenu={false}
+      formattingToolbar={false}
       className="doc-editor"
       data-testid="document-editor"
     >
       <BlockMenu editor={editor} />
+      <EditorToolbar />
     </BlockNoteView>
   );
 }

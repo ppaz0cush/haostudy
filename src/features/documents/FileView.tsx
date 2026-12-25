@@ -1,11 +1,13 @@
 import { FileX, Paperclip } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { resolveAttachmentUrl } from '@/data';
-import { attachmentIdFromUrl, type DocBlock } from '@/domain';
+import type { DocBlock } from '@/domain';
 import { position } from './block-look';
+import { fileName, isStoredFile } from './stored-files';
 
 /** An image, video, recording or any other file, with its caption. */
-export function FileView({ block: { type, props } }: { block: DocBlock }) {
+export function FileView({ block }: { block: DocBlock }) {
+  const { type, props } = block;
   const url = String(props.url ?? '');
   const caption = String(props.caption ?? '');
   return (
@@ -15,7 +17,8 @@ export function FileView({ block: { type, props } }: { block: DocBlock }) {
           key={url}
           kind={type}
           url={url}
-          name={String(props.name || caption || `The ${type}`)}
+          name={fileName(block)}
+          isStored={isStoredFile(block)}
           width={typeof props.previewWidth === 'number' ? props.previewWidth : undefined}
         />
       )}
@@ -28,10 +31,11 @@ interface ContentProps {
   kind: string;
   url: string;
   name: string;
+  isStored: boolean;
   width: number | undefined;
 }
 
-function Content({ kind, url, name, width }: ContentProps) {
+function Content({ kind, url, name, isStored, width }: ContentProps) {
   const [source, setSource] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -73,10 +77,7 @@ function Content({ kind, url, name, width }: ContentProps) {
       return (
         <a
           href={source}
-          // A stored file is saved instead of opened: opened, it would run with access to the app's data.
-          {...(attachmentIdFromUrl(url)
-            ? { download: name }
-            : { target: '_blank', rel: 'noopener' })}
+          {...(isStored ? { download: name } : { target: '_blank', rel: 'noopener' })}
         >
           <Paperclip size={16} aria-hidden /> {name}
         </a>

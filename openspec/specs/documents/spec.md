@@ -64,6 +64,11 @@ The app SHALL store pasted, dropped and uploaded images with the workspace, sepa
 - **THEN** every image that the website lets others read is stored
 - **AND** a message says how many are only linked, that they disappear when the website removes them, and how to keep them
 
+#### Scenario: Download
+
+- **WHEN** the user downloads a stored image or file in the editor
+- **THEN** it is saved under its name and never opened, because a script in it could read the app's data
+
 #### Scenario: Table with a picture of itself
 
 - **WHEN** cells copied from a spreadsheet are pasted, which brings a picture of them along

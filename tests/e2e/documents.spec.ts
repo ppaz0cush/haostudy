@@ -380,8 +380,6 @@ test.describe('documents', () => {
 });
 
 test.describe('documents that the editor cannot open', () => {
-  test.use({ allowErrors: [/initialContent|React will try to recreate/] });
-
   const newer = () => [
     block('timeline', { scale: 'years' }, styled('Released in 2009'), [
       block('paragraph', {}, styled('Nested in the timeline')),
@@ -438,8 +436,13 @@ test.describe('documents that the editor cannot open', () => {
       await expect(pageEditor(page)).toHaveCount(0);
     }
   });
+});
 
-  test('fail inside the side panel only', async ({ page }) => {
+test.describe('an error in the side panel', () => {
+  // The error that the scenario causes, as a development and as a production build report it.
+  test.use({ allowErrors: [/React will try to recreate|Cannot (read|convert) .*undefined/] });
+
+  test('can be closed, and leaves everything else as it is', async ({ page }) => {
     await page.goto('/knowledge');
     await waitUntilSaved(page);
     await addStoredBlocks(page, 'cpt_rate-limiting', [block('paragraph', {}, [{ type: 'text' }])]);
@@ -523,6 +526,42 @@ test.describe('images from websites', () => {
     answer();
     await page.goBack();
     await expect(editor.locator('img')).toHaveAttribute('src', /^blob:/);
+  });
+
+  test('are saved by "Download", and never opened with access to the app', async ({
+    page,
+    context,
+  }) => {
+    const script = "localStorage.setItem('opened', 'yes')";
+    const body = `<svg xmlns="http://www.w3.org/2000/svg" width="90" height="60"><rect width="90" height="60"/><script>${script}</script></svg>`;
+    await context.route(`${WEBSITE}/**`, (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body,
+        headers: {
+          'access-control-allow-origin': route.request().url().includes('public') ? '*' : WEBSITE,
+        },
+      }),
+    );
+    const editor = await openEmptyDocument(page);
+    await insert(editor, 'paste', {
+      html: `<p>First</p><img src="${WEBSITE}/public.svg" alt="diagram.svg">
+        <p>Second</p><img src="${WEBSITE}/private.svg">`,
+    });
+    await expect(editor.locator('img').first()).toHaveAttribute('src', /^blob:/);
+
+    await editor.locator('img').first().click();
+    const download = page.waitForEvent('download', { timeout: 5000 });
+    await page.getByRole('button', { name: 'Download image' }).click();
+    expect((await download).suggestedFilename()).toBe('diagram.svg');
+    expect(context.pages()).toHaveLength(1);
+    expect(await page.evaluate(() => localStorage.getItem('opened'))).toBeNull();
+
+    // A linked image is opened where it comes from.
+    await editor.locator('img').last().click();
+    const website = context.waitForEvent('page');
+    await page.getByRole('button', { name: 'Download image' }).click();
+    await expect(await website).toHaveURL(`${WEBSITE}/private.svg`);
   });
 
   test('do not replace a table that comes with a picture of itself', async ({ page }) => {
