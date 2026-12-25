@@ -101,6 +101,7 @@ This protects the data: an app that starts with an empty database looks as if ev
 - **"written by a newer version":** use the newer version of the project again. Only if that is not possible, go back as
   [below](#going-back-to-the-version-before-an-update).
 - **"is in use" or "is using http://localhost:5180":** the app or a command is still running. `health` says whether it answers.
+- **"bad option" or "Unknown file extension .ts":** this terminal finds a Node.js that is too old. The README says which one is needed.
 - **Building fails:** the message says why. `npm ci` first, if the project was updated.
 
 ### The database is damaged

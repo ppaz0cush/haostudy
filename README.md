@@ -8,8 +8,8 @@ It belongs to one person. A small server with a password keeps everything, eithe
 
 ## Start on a new computer
 
-Needs [Node.js](https://nodejs.org) 22.22 or newer and Git, on Linux or in Windows with
-[WSL](https://learn.microsoft.com/windows/wsl/install).
+Needs Git and [Node.js](https://nodejs.org) 24.15 or newer, on Linux or in Windows with
+[WSL](https://learn.microsoft.com/windows/wsl/install). The Node.js that Ubuntu installs by itself is too old (`node --version`).
 
 ```bash
 git clone https://github.com/ppaz0cush/haostudy.git
