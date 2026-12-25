@@ -21,6 +21,7 @@ import { ApiError, explainDatabaseError, explainRefusal } from './http/errors';
 import { describeApi } from './http/openapi';
 import { requireSafeAddress, sendHeaders } from './http/protection';
 import { createRouter, type AppEnv } from './http/router';
+import { backupRoutes } from './maintenance/backup';
 import { healthRoutes } from './maintenance/health';
 import { overviewRoutes } from './overview/routes';
 import { questionRoutes } from './questions/routes';
@@ -109,6 +110,7 @@ export function createApp() {
   api.route('/', documentRoutes);
   api.route('/', drawingRoutes);
   api.route('/', settingsRoutes);
+  api.route('/', backupRoutes);
 
   const app = createRouter();
   app.get('*', sendPage);

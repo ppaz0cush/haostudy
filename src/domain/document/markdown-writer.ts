@@ -4,10 +4,7 @@ import { cellContent, inlineContent, inlineToText, isTable } from './plain-text'
 
 /** Portable export. Formatting that Markdown cannot express (colors, sizes) is dropped. */
 export function blocksToMarkdown(blocks: readonly DocBlock[]): string {
-  return `${writeBlocks(blocks, '')
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()}\n`;
+  return `${writeBlocks(blocks, '').join('\n').trim()}\n`;
 }
 
 const LIST_TYPES = new Set([
@@ -24,8 +21,11 @@ function writeBlocks(blocks: readonly DocBlock[], indent: string): string[] {
     number = block.type === 'numberedListItem' ? number + 1 : 0;
     const isList = LIST_TYPES.has(block.type);
     const previous = blocks[index - 1];
-    if (previous && !(isList && LIST_TYPES.has(previous.type))) lines.push('');
-    lines.push(...writeBlock(block, number).map((line) => (line ? indent + line : line)));
+    // Only between blocks. The empty lines in code belong to it.
+    const isApart = previous && !(isList && LIST_TYPES.has(previous.type));
+    if (isApart && lines.at(-1) !== '') lines.push('');
+    const written = writeBlock(block, number);
+    if (written.some(Boolean)) lines.push(...written.map((line) => (line ? indent + line : line)));
     if (block.children.length > 0) {
       const childIndent = indent + (block.type === 'numberedListItem' ? '   ' : '  ');
       lines.push(...writeBlocks(block.children, isList ? childIndent : indent));
@@ -52,7 +52,9 @@ function writeBlock(block: DocBlock, number: number): string[] {
       return inline.split('\n').map((line) => `> ${line}`);
     case 'codeBlock': {
       const language = props.language === 'text' ? '' : (props.language ?? '');
-      return ['```' + String(language), ...inlineToText(inlineContent(block)).split('\n'), '```'];
+      const code = inlineToText(inlineContent(block));
+      const fence = '`'.repeat(Math.max(3, longestRun(code) + 1));
+      return [fence + String(language), ...code.split('\n'), fence];
     }
     case 'image':
       return [`![${String(props.caption ?? props.name ?? '')}](${String(props.url ?? '')})`];
@@ -68,6 +70,10 @@ function writeBlock(block: DocBlock, number: number): string[] {
       return inline.split('\n');
   }
 }
+
+/** Code ends at as many backticks as it starts with, so there have to be more than in the code itself. */
+const longestRun = (code: string): number =>
+  Math.max(0, ...(code.match(/`+/g) ?? []).map((run) => run.length));
 
 function writeTable(table: DocTable): string[] {
   const rows = table.rows.map(
@@ -88,7 +94,10 @@ const writeInline = (content: readonly DocInline[]): string =>
 
 function writeText({ text, styles }: DocText): string {
   if (!text) return '';
-  if (styles.code) return `\`${text}\``;
+  if (styles.code) {
+    const mark = '`'.repeat(longestRun(text) + 1);
+    return mark + text + mark;
+  }
   const core = text.trim();
   if (!core) return text;
   // Spaces stay outside of the marks: Markdown ignores marks that have a space inside.

@@ -1,0 +1,228 @@
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, expect, it } from 'vitest';
+import { createServerGateway } from '@/data/server/gateway';
+import { copyDatabase } from '../../tools/data/copies.ts';
+import { dataFolderAt, databaseIn, type DataFolder } from '../../tools/data/folder.ts';
+import { keyOfFile } from '../../tools/data/runtime.ts';
+import { withServer } from '../../tools/data/server.ts';
+import { compare } from '../../tools/stored/compare.ts';
+import { checkIntegrity } from '../../tools/stored/integrity.ts';
+import { withSource } from '../../tools/places.ts';
+import { describeSchema, findSchemaDifferences } from '../../tools/stored/schema.ts';
+import { sourceFrom } from '../../tools/stored/source.ts';
+import { readStatistics } from '../../tools/stored/statistics.ts';
+import { changeByHand, filledData, temporaryFolder, withRuntime } from './temporary-data.ts';
+
+const check = (folder: DataFolder) => withSource(folder.path, checkIntegrity);
+const problemsOf = async (folder: DataFolder) =>
+  (await check(folder)).filter(({ isProblem }) => isProblem).map(({ check: name }) => name);
+
+const CURRENT = "workspace_id = (SELECT id FROM workspaces WHERE status = 'current')";
+
+const kindsOfVersions = (folder: DataFolder) =>
+  withSource(folder.path, ({ db }) =>
+    Promise.resolve(
+      db
+        .prepare('SELECT DISTINCT typeof(record) AS type FROM content_versions ORDER BY type')
+        .all()
+        .map(({ type }) => type),
+    ),
+  );
+
+describe('integrity', () => {
+  it('finds no problem in content that is only unusual, and says what is unusual', async () => {
+    const findings = await check(await filledData());
+    expect(findings.filter(({ isProblem }) => isProblem)).toEqual([]);
+    const notes = Object.fromEntries(findings.map(({ check: name, items }) => [name, items]));
+    expect(Object.keys(notes).toSorted()).toEqual([
+      'conflicts',
+      'documents-without-owner',
+      'not-editable',
+      'unused-drawings',
+      'unused-files',
+    ]);
+    expect(notes['unused-files']).toEqual(['att_copy: copy']);
+    expect(notes['unused-drawings']).toEqual(['drw_alone']);
+    expect(await kindsOfVersions(await filledData())).toEqual(['blob', 'text']);
+    expect(notes['documents-without-owner']).toEqual(['doc_nobody: Belongs to nothing']);
+  });
+
+  it.each<[problem: string, sql: string, values?: string[]]>([
+    ['foreign-keys', `DELETE FROM topics WHERE id = 'top_1' AND ${CURRENT}`],
+    ['refused-records', `UPDATE concepts SET status = 'odd' WHERE id = 'cpt_1'`],
+    ['refused-records', `UPDATE documents SET blocks = '[{"type": 1}]' WHERE id = 'doc_answer'`],
+    ['broken-references', `DELETE FROM drawings WHERE id = 'drw_unfinished' AND ${CURRENT}`],
+    ['broken-references', `DELETE FROM attachments WHERE id = 'att_notes' AND ${CURRENT}`],
+    ['damaged-versions', `UPDATE content_versions SET record = X'1F8B00'`],
+    ['damaged-versions', `UPDATE content_versions SET size = size - 1`],
+  ])('reports %s', async (problem, sql) => {
+    const folder = await filledData();
+    changeByHand(folder, sql);
+    expect(await problemsOf(folder)).toContain(problem);
+  });
+
+  it('does not say that a text belongs to nothing when its question is in the trash', async () => {
+    const folder = await filledData();
+    await withRuntime(folder, (runtime) =>
+      withServer(runtime, async (connection) => {
+        const gateway = createServerGateway(connection);
+        const { id, position } = (await gateway.loadWorkspace())!;
+        await gateway.save({
+          id: 'batch-delete',
+          workspaceId: id,
+          since: position,
+          changes: [
+            { table: 'questionReviews', id: 'rev_1', value: null },
+            { table: 'questions', id: 'qst_1', value: null },
+          ],
+          lost: [],
+        });
+      }),
+    );
+    const lost = (await check(folder)).find(
+      ({ check: name }) => name === 'documents-without-owner',
+    );
+    expect(lost?.items).toEqual(['doc_nobody: Belongs to nothing']);
+  });
+
+  it('reads a copy from before an update, which does not have every column yet', async () => {
+    const folder = await filledData();
+    const before = await check(folder);
+    for (const sql of [
+      'DROP INDEX changes_by_step',
+      'DROP INDEX changes_deletions',
+      'ALTER TABLE changes DROP COLUMN step_id',
+    ]) {
+      changeByHand(folder, sql);
+    }
+    expect(await check(folder)).toEqual(before);
+  });
+
+  it('names what lost something, and what it was', async () => {
+    const folder = await filledData();
+    changeByHand(folder, `DELETE FROM documents WHERE id = 'doc_answer' AND ${CURRENT}`);
+    const lost = (await check(folder)).find(({ check: name }) => name === 'foreign-keys');
+    expect(lost?.items).toEqual([
+      expect.stringMatching(/^questions \S+ \S+: documents \S+ doc_answer is missing$/),
+    ]);
+  });
+
+  it('reports files that are missing or damaged, and content that nobody knows', async () => {
+    const folder = await filledData();
+    const list = async (sql: string) => {
+      const db = new DatabaseSync(databaseIn(folder.state));
+      try {
+        return db
+          .prepare(sql)
+          .all()
+          .map((row) => String(row.sha256));
+      } finally {
+        db.close();
+      }
+    };
+    const [first, second] = await list('SELECT sha256 FROM files WHERE size > 0 ORDER BY sha256');
+    await withRuntime(folder, async ({ files }) => {
+      await files.delete(keyOfFile(first!));
+      await files.put(keyOfFile(second!), 'something else');
+      await files.put(keyOfFile('f'.repeat(64)), 'unknown');
+    });
+    const findings = await check(folder);
+    const itemsOf = (name: string) =>
+      findings.find((finding) => finding.check === name)?.items.join();
+    expect(itemsOf('missing-files')).toContain(first!.slice(0, 12));
+    expect(itemsOf('damaged-files')).toContain(second!.slice(0, 12));
+    expect(itemsOf('unknown-files')).toContain('ffffffffffff');
+  });
+});
+
+describe('comparing', () => {
+  const compareAfter = async (sql: string) => {
+    const [before, after] = [await filledData(), await filledData()];
+    changeByHand(after, sql);
+    return withSource(before.path, (old) =>
+      withSource(after.path, (present) => compare(old, present, 'everything')),
+    );
+  };
+
+  it('finds the same in a copy', async () => {
+    const result = await compareAfter('PRAGMA user_version = 0');
+    expect(result).toMatchObject({ isSame: true, newTables: [], newColumns: [] });
+    expect(result.files.checked).toBe(5);
+  });
+
+  it('sees what a migration does to a copy that shares its files', async () => {
+    const folder = await filledData();
+    const copy = join(temporaryFolder().path, 'copy.sqlite');
+    await copyDatabase(databaseIn(folder.state), copy);
+    changeByHand(folder, `UPDATE concepts SET title = 'Another' WHERE id = 'cpt_1'`);
+    await withSource(folder.path, async (source) => {
+      const before = sourceFrom('before', copy, source, async () => {});
+      expect((await compare(before, source, 'everything')).isSame).toBe(false);
+      await before.close();
+    });
+  });
+
+  it('allows a new table and a new column', async () => {
+    const result = await compareAfter('ALTER TABLE concepts ADD COLUMN mood TEXT');
+    expect(result).toMatchObject({ isSame: true, newColumns: ['concepts.mood'] });
+  });
+
+  it.each([
+    ['a missing row', `DELETE FROM saved_views WHERE ${CURRENT}`, 'saved_views'],
+    [
+      'one blank more',
+      `UPDATE concepts SET description = description || ' ' WHERE id = 'cpt_1' AND ${CURRENT}`,
+      'concepts',
+    ],
+    [
+      'the last digit of a number',
+      `UPDATE board_nodes SET x = 1055.0833333333333 WHERE ${CURRENT}`,
+      'board_nodes',
+    ],
+    ['another type', `UPDATE board_nodes SET color = '' WHERE ${CURRENT}`, 'board_nodes'],
+    [
+      'another order of a list',
+      `UPDATE concept_topics SET position = 1 - position + 5 WHERE concept_id = 'cpt_1' AND ${CURRENT}`,
+      'concept_topics',
+    ],
+    [
+      'an additional row',
+      `INSERT INTO settings (name, value, updated_at) VALUES ('x', '1', '2026')`,
+      'settings',
+    ],
+  ])('notices %s', async (_, sql, table) => {
+    const result = await compareAfter(sql);
+    expect(result.isSame).toBe(false);
+    const different = result.tables.filter(
+      ({ missing, added, changed }) => missing.length + added.length + changed.length > 0,
+    );
+    expect(different.map(({ table: name }) => name)).toEqual([table]);
+  });
+});
+
+describe('describing the database', () => {
+  it('measures every table and names the largest records', async () => {
+    const folder = await filledData();
+    const { tables, largest, limits } = await withSource(folder.path, async ({ db }) =>
+      readStatistics(db),
+    );
+    expect(tables.find(({ table }) => table === 'concepts')?.rows).toBe(6);
+    expect(tables.every(({ bytes }) => bytes > 0)).toBe(true);
+    expect(largest[0]).toMatchObject({ id: 'doc_everything', name: 'concept “Everything”' });
+    expect(limits.every(({ used, limit }) => used < limit)).toBe(true);
+  });
+
+  it('explains every table that the migrations create', async () => {
+    const folder = dataFolderAt((await filledData()).path);
+    await withSource(folder.path, async ({ db }) => {
+      expect(findSchemaDifferences(db)).toEqual([]);
+      const unexplained = describeSchema(db).filter(({ about }) => !about);
+      expect(unexplained.map(({ table }) => table)).toEqual([]);
+    });
+    changeByHand(folder, 'ALTER TABLE topics ADD COLUMN mood TEXT');
+    await withSource(folder.path, async ({ db }) => {
+      expect(findSchemaDifferences(db)).toEqual(['topics']);
+    });
+  });
+});

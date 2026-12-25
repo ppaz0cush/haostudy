@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BUILD } from '../../src/shared/config/build-info.ts';
-import { readBuild } from '../../vite.config.ts';
+import { readBuild } from '../../tools/build-information.ts';
 import * as repository from './temporary-repository.ts';
 
 let folder: string;

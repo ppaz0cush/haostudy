@@ -3,7 +3,7 @@
     "tsBuildInfoFile": "./.tmp/tsconfig.node.tsbuildinfo",
     "target": "es2024",
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["node"],
+    "types": ["vite/client", "node"],
     "skipLibCheck": true,
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -11,6 +11,8 @@
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "noEmit": true,
+    "jsx": "react-jsx",
+    "paths": { "@/*": ["./src/*"] },
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
@@ -18,5 +20,12 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "tests", "mcp", "tools"]
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "tests",
+    "mcp",
+    "tools",
+    "src/mock-data/yaml.d.ts"
+  ]
 }

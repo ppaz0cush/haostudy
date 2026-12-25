@@ -8,8 +8,9 @@
     "node": ">=22.22"
   },
   "scripts": {
-    "start": "vite build --outDir dist-app && vite preview --outDir dist-app",
-    "dev": "vite",
+    "start": "npm run --silent tool -- start",
+    "dev": "npm run --silent tool -- dev",
+    "tool": "node --disable-warning=ExperimentalWarning tools/cli.ts",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "lint": "oxlint --deny-warnings",
@@ -23,7 +24,7 @@
     "test:e2e": "playwright test --project=e2e",
     "test:perf": "playwright test --project=perf",
     "specs": "npx -y @fission-ai/openspec@2.4.1 validate --specs --strict",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run boundaries && npm run unused && npm run test",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run boundaries && npm run unused && npm run test -- --project=!tools",
     "prepare": "test ! -e .git || git config core.hooksPath .githooks || true"
   },
   "dependencies": {

@@ -54,6 +54,7 @@ CREATE TABLE uploads (
   started_at TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
 
+-- The files of the user, by their names. Several can have the same content.
 CREATE TABLE attachments (
   workspace_id TEXT NOT NULL REFERENCES workspaces (id),
   id TEXT NOT NULL,
@@ -98,6 +99,7 @@ CREATE TABLE documents (
   PRIMARY KEY (workspace_id, id)
 ) STRICT;
 
+-- The areas of knowledge, for example Java, in the order of the sidebar.
 CREATE TABLE topics (
   workspace_id TEXT NOT NULL REFERENCES workspaces (id),
   id TEXT NOT NULL,
@@ -111,6 +113,7 @@ CREATE TABLE topics (
   PRIMARY KEY (workspace_id, id)
 ) STRICT, WITHOUT ROWID;
 
+-- What the user knows something about. The text is in its document, which exists as soon as something was written.
 CREATE TABLE concepts (
   workspace_id TEXT NOT NULL REFERENCES workspaces (id),
   id TEXT NOT NULL,
@@ -140,6 +143,7 @@ CREATE TABLE concept_topics (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX concept_topics_by_topic ON concept_topics (workspace_id, topic_id);
 
+-- The links to other websites below a concept.
 CREATE TABLE concept_references (
   workspace_id TEXT NOT NULL,
   concept_id TEXT NOT NULL,
@@ -163,6 +167,7 @@ CREATE TABLE topic_fundamentals (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX topic_fundamentals_by_concept ON topic_fundamentals (workspace_id, concept_id);
 
+-- The kinds of connections between concepts, for example "is part of".
 CREATE TABLE relationship_types (
   workspace_id TEXT NOT NULL REFERENCES workspaces (id),
   id TEXT NOT NULL,
@@ -198,6 +203,7 @@ CREATE TABLE relationships (
 CREATE INDEX relationships_by_source ON relationships (workspace_id, source_id);
 CREATE INDEX relationships_by_target ON relationships (workspace_id, target_id);
 
+-- Drawings of concepts and their connections that the user arranges.
 CREATE TABLE boards (
   workspace_id TEXT NOT NULL REFERENCES workspaces (id),
   id TEXT NOT NULL,
@@ -210,6 +216,7 @@ CREATE TABLE boards (
   PRIMARY KEY (workspace_id, id)
 ) STRICT, WITHOUT ROWID;
 
+-- The topics that a board is about.
 CREATE TABLE board_topics (
   workspace_id TEXT NOT NULL,
   board_id TEXT NOT NULL,
@@ -253,6 +260,7 @@ CREATE TABLE board_nodes (
 CREATE UNIQUE INDEX board_nodes_once_per_board ON board_nodes (workspace_id, board_id, concept_id);
 CREATE INDEX board_nodes_by_concept ON board_nodes (workspace_id, concept_id);
 
+-- Interview questions, and how well the user knows the answer. The answer is in its document.
 CREATE TABLE questions (
   workspace_id TEXT NOT NULL REFERENCES workspaces (id),
   id TEXT NOT NULL,
@@ -274,6 +282,7 @@ CREATE TABLE questions (
   FOREIGN KEY (workspace_id, answer_document_id) REFERENCES documents (workspace_id, id)
 ) STRICT, WITHOUT ROWID;
 
+-- The topics of a question. The first one gives it its color.
 CREATE TABLE question_topics (
   workspace_id TEXT NOT NULL,
   question_id TEXT NOT NULL,
@@ -285,6 +294,7 @@ CREATE TABLE question_topics (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX question_topics_by_topic ON question_topics (workspace_id, topic_id);
 
+-- The concepts that a question is about.
 CREATE TABLE question_concepts (
   workspace_id TEXT NOT NULL,
   question_id TEXT NOT NULL,
@@ -376,6 +386,7 @@ CREATE TABLE credentials (
   changed_at TEXT NOT NULL
 ) STRICT;
 
+-- Browsers that are signed in, and keys for programs. Only a hash of their secret is stored.
 CREATE TABLE sessions (
   id TEXT PRIMARY KEY,
   token_hash TEXT NOT NULL,
