@@ -14,8 +14,9 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   it last had in common with the store. Whatever else is stored gets shown, merged with what was typed since
   (`mergeBlocks` in the domain), and every save says what it is based on, so that `saveDocument` can merge as well. Editors
   complete blocks with default properties; `isSameContent` ignores those.
-- `outside-changes.ts` puts what was written elsewhere into the editor. It replaces only what differs and leaves the undo
-  history alone. Do not use `editor.replaceBlocks` for that: Ctrl+Z would then remove the text of the other tab.
+- `outside-changes.ts` puts what was written elsewhere into the editor and leaves the undo history alone. Do not use
+  `editor.replaceBlocks` for that: Ctrl+Z would then remove the text of the other tab. `replace-difference.ts` replaces only
+  what differs, down to the letters of one cell, because the cursor and the undo steps are lost with the text around them.
 - `editor-schema.ts` lists the kinds of blocks. The reader must show all of them: a new kind needs a case in `DocumentReader`,
   otherwise `DocumentReader.test.tsx` fails. `TableView`, `FileView`, `CodeView` and `InlineContent` are its parts.
 - `DrawingBlock.tsx`, `BlockMenu.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, its

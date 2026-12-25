@@ -42,7 +42,12 @@ The app SHALL keep everything that is written into a document that is open in mo
 #### Scenario: Undo
 
 - **WHEN** the user undoes changes after something was written into the document elsewhere
-- **THEN** only what was written here is taken back, and the cursor stays where it is when text arrives
+- **THEN** only what was written here is taken back
+
+#### Scenario: Go on typing
+
+- **WHEN** something is written elsewhere while the cursor is in a paragraph, a nested list or a cell of a table
+- **THEN** the cursor stays between the same words, and typing goes on there
 
 ### Requirement: Images
 

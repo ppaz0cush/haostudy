@@ -1,0 +1,98 @@
+import type { BrowserContext, Page } from '@playwright/test';
+import { addParagraph, pageEditor, panelEditor } from './editors';
+import { expect, reload, test } from './fixtures';
+
+/** Opens the document about rate limiting in a second tab, too. */
+async function openTwice(page: Page, context: BrowserContext): Promise<Page> {
+  const other = await context.newPage();
+  for (const tab of [page, other]) {
+    await tab.goto('/concepts/cpt_rate-limiting');
+    await expect(pageEditor(tab)).toContainText('A limit is a policy');
+  }
+  await page.bringToFront();
+  return other;
+}
+
+test.describe('a document that is open in several places', () => {
+  test('the page and the side panel keep what is written in both', async ({ page }) => {
+    await page.goto('/concepts/cpt_rate-limiting?peek=concept:cpt_rate-limiting');
+    await addParagraph(page, pageEditor(page), 'Written on the page.');
+    await expect(panelEditor(page)).toContainText('Written on the page.');
+    await addParagraph(page, panelEditor(page), 'Written in the panel.');
+    // Going on at once in the other one, without a pause.
+    await addParagraph(page, pageEditor(page), 'And on the page again.');
+    for (const editor of [pageEditor(page), panelEditor(page)]) {
+      await expect(editor).toContainText('Written on the page.');
+      await expect(editor).toContainText('Written in the panel.');
+      await expect(editor).toContainText('And on the page again.');
+    }
+    await reload(page);
+    await expect(pageEditor(page)).toContainText('Written on the page.');
+    await expect(pageEditor(page)).toContainText('Written in the panel.');
+    await expect(pageEditor(page)).toContainText('And on the page again.');
+  });
+
+  test('the last words before opening the panel as a page are shown there and stay', async ({
+    page,
+  }) => {
+    // From one concept to another, so that the page is there before the panel has saved.
+    await page.goto('/concepts/cpt_redis-functions?peek=concept:cpt_rate-limiting');
+    await addParagraph(page, panelEditor(page), 'The last words.');
+    await page.keyboard.press('Control+Shift+E');
+    await expect(pageEditor(page)).toContainText('The last words.');
+    await addParagraph(page, pageEditor(page), 'More on the page.');
+    await reload(page);
+    await expect(pageEditor(page)).toContainText('The last words.');
+    await expect(pageEditor(page)).toContainText('More on the page.');
+  });
+
+  test('undo takes back what was written here, not what another tab wrote', async ({
+    page,
+    context,
+  }) => {
+    const other = await openTwice(page, context);
+    await addParagraph(page, pageEditor(page), 'From this tab.');
+    await expect(pageEditor(other)).toContainText('From this tab.');
+    await addParagraph(other, pageEditor(other), 'From the other tab.');
+    await expect(pageEditor(page)).toContainText('From the other tab.');
+
+    await page.bringToFront();
+    // The cursor is still where it was.
+    await page.keyboard.type(' Typed later.');
+    await expect(pageEditor(page).getByText('From this tab.')).toHaveText(
+      'From this tab. Typed later.',
+    );
+    for (let count = 0; count < 5; count++) await page.keyboard.press('Control+z');
+    await expect(pageEditor(page)).not.toContainText('From this tab.');
+    await expect(pageEditor(page)).toContainText('From the other tab.');
+    await expect(pageEditor(page)).toContainText('A limit is a policy');
+    await reload(page);
+    await expect(pageEditor(page)).toContainText('From the other tab.');
+    await expect(pageEditor(page)).not.toContainText('From this tab.');
+  });
+
+  test('typing goes on in the same cell while others change elsewhere', async ({
+    page,
+    context,
+  }) => {
+    const other = await openTwice(page, context);
+    const cell = (tab: Page, text: string) => pageEditor(tab).locator('td, th', { hasText: text });
+    await cell(page, 'More state').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' to keep');
+    await expect(cell(other, 'More state to keep')).toBeVisible();
+
+    await other.bringToFront();
+    for (const text of ['Burst behavior', 'Queue management']) {
+      await cell(other, text).click();
+      await other.keyboard.press('End');
+      await other.keyboard.type(' (new)');
+    }
+    await expect(cell(page, 'Queue management (new)')).toBeVisible();
+    await expect(cell(page, 'Burst behavior (new)')).toBeVisible();
+
+    await page.bringToFront();
+    await page.keyboard.type(' for each key');
+    await expect(cell(other, 'More state')).toHaveText('More state to keep for each key');
+  });
+});

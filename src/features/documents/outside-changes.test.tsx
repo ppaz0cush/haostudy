@@ -1,6 +1,7 @@
 import { BlockNoteEditor } from '@blocknote/core';
+import { TextSelection } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
-import { documentToPlainText, markdownToBlocks, type DocBlock } from '@/domain';
+import { documentToPlainText, markdownToBlocks, type DocBlock, type DocTable } from '@/domain';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { showOutsideChange } from './outside-changes';
 
@@ -48,6 +49,10 @@ function type(editor: DocumentEditor, blockId: string, words: string): void {
   editor.setTextCursorPosition(blockId, 'end');
   editor.insertInlineContent(words);
 }
+const withNested = (blocks: DocBlock[], id: string): DocBlock[] =>
+  blocks.map((block) =>
+    block.id === id ? { ...block, children: [paragraph('nested', 'Nested')] } : block,
+  );
 const idOf = (editor: DocumentEditor, words: string): string => {
   let found = '';
   editor.forEachBlock((block) => {
@@ -113,12 +118,113 @@ describe('showing what was written elsewhere', () => {
     expect(text(editor)[0]).toBe('The intro');
   });
 
-  it('leaves the cursor where it is', () => {
-    const editor = openEditor(note());
-    type(editor, idOf(editor, 'Outro'), ' mine');
-    const changed = reword(shown(editor), 'Outro mine', 'An outro mine');
-    showOutsideChange(editor, [paragraph('n', 'New'), ...changed.slice(1)]);
-    editor.insertInlineContent('!');
-    expect(text(editor)).toContain('An outro mine!');
+  describe('leaves the cursor where it is', () => {
+    const list = `- Parent
+  - First child
+  - Second child
+
+Outro
+
+| Mode | Loss |
+| --- | --- |
+| RDB | minutes |
+| AOF | seconds |`;
+    /** Puts the cursor behind the given words, which may be in the middle of a block or in a cell. */
+    function setCursor(editor: DocumentEditor, words: string): void {
+      let position = 0;
+      editor.prosemirrorState.doc.descendants((node, start) => {
+        if (node.text?.includes(words)) position = start + node.text.indexOf(words) + words.length;
+      });
+      editor.focus();
+      editor.transact((tr) => tr.setSelection(TextSelection.create(tr.doc, position)));
+    }
+    const colored = (blocks: DocBlock[], id: string): DocBlock[] =>
+      blocks.map((block) => ({
+        ...block,
+        props: block.id === id ? { ...block.props, textColor: 'red' } : block.props,
+        children: colored(block.children, id),
+      }));
+
+    it.each<[string, string, (blocks: DocBlock[], id: string) => DocBlock[], string]>([
+      [
+        'in a cell while others change',
+        'RD',
+        (blocks) => reword(reword(blocks, 'Loss', 'Lost'), 'seconds', 'a second'),
+        'RD!B',
+      ],
+      [
+        'in a cell while a row and a column are added',
+        'RD',
+        (blocks) =>
+          blocks.map((block) => {
+            if (block.type !== 'table') return block;
+            const content = block.content as DocTable;
+            const [head, ...rows] = content.rows.map(({ cells }) => ({
+              cells: [...cells, cells[0]!],
+            }));
+            return { ...block, content: { ...content, rows: [head!, ...rows, rows[0]!] } };
+          }),
+        'RD!B',
+      ],
+      [
+        'in a nested block while its neighbors change',
+        'Fir',
+        (blocks) => reword(reword(blocks, 'Parent', 'Father'), 'Second', 'Next'),
+        'Fir!st child',
+      ],
+      [
+        'in a nested block while one is added and one is removed',
+        'Fir',
+        ([first, ...others]) => [
+          {
+            ...first!,
+            children: [paragraph('n', 'New'), first!.children[0]!],
+          },
+          ...others,
+        ],
+        'Fir!st child',
+      ],
+      [
+        'in a cell with a text that is replaced',
+        'min',
+        (blocks) => reword(blocks, 'minutes', 'a day'),
+        'a d!ay',
+      ],
+      ['in a block that gets a color', 'Out', colored, 'Out!ro'],
+      ['in a block that gets something nested', 'Out', withNested, 'Out!ro'],
+      [
+        'in a block that becomes another kind',
+        'Out',
+        (blocks, id) => blocks.map((b) => (b.id === id ? { ...b, type: 'quote' } : b)),
+        'Out!ro',
+      ],
+      [
+        'in a block that is moved',
+        'Out',
+        (blocks, id) => {
+          const moved = blocks.find((block) => block.id === id)!;
+          return [...blocks.filter((block) => block !== moved), moved];
+        },
+        'Out!ro',
+      ],
+      [
+        'in a block that gets a new line above, which takes over its id',
+        'Out',
+        (blocks, id) =>
+          blocks.flatMap((block) =>
+            block.id === id ? [paragraph(id, 'Other line'), { ...block, id: 'below' }] : [block],
+          ),
+        'Out!ro',
+      ],
+    ])('%s', (_, cursor, change, expected) => {
+      const editor = openEditor(markdownToBlocks(list));
+      setCursor(editor, cursor);
+      const next = change(shown(editor), editor.getTextCursorPosition().block.id);
+      showOutsideChange(editor, next);
+      expect(shown(editor)).toEqual(shown(openEditor(next)));
+      expect(editor.isFocused()).toBe(true);
+      editor.insertInlineContent('!');
+      expect(JSON.stringify(shown(editor))).toContain(`"${expected}"`);
+    });
   });
 });

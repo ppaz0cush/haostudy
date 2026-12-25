@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { addParagraph, pageEditor } from './editors';
 import { expect, reload, test, waitUntilSaved } from './fixtures';
 
 /** A 2x2 PNG. */
@@ -140,18 +141,6 @@ const lookOf = (container: Locator, text: string) =>
       lines: new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size,
     };
   });
-
-const pageEditor = (page: Page) => page.getByRole('main').locator('.bn-editor');
-const panelEditor = (page: Page) =>
-  page.getByRole('complementary', { name: 'Concept' }).locator('.bn-editor');
-
-/** Adds a paragraph at the end of the document about rate limiting. */
-async function addParagraph(page: Page, editor: Locator, text: string): Promise<void> {
-  await editor.getByText('A limit is a policy').click();
-  await page.keyboard.press('Control+End');
-  await page.keyboard.press('Enter');
-  await page.keyboard.type(text);
-}
 
 test.describe('documents', () => {
   test('rich text written with the keyboard survives a reload', async ({ page }) => {
@@ -315,69 +304,6 @@ test.describe('documents', () => {
     await expect(editor.locator('img')).not.toHaveJSProperty('naturalWidth', 0);
     await expect(editor.locator('table')).toContainText('MOVED');
     await expect(page.getByLabel('Filter concepts')).toHaveValue('redis cluster');
-  });
-
-  test('a document that is open on the page and in the side panel keeps what is written in both', async ({
-    page,
-  }) => {
-    await page.goto('/concepts/cpt_rate-limiting?peek=concept:cpt_rate-limiting');
-    await addParagraph(page, pageEditor(page), 'Written on the page.');
-    await expect(panelEditor(page)).toContainText('Written on the page.');
-    await addParagraph(page, panelEditor(page), 'Written in the panel.');
-    // Going on at once in the other one, without a pause.
-    await addParagraph(page, pageEditor(page), 'And on the page again.');
-    for (const editor of [pageEditor(page), panelEditor(page)]) {
-      await expect(editor).toContainText('Written on the page.');
-      await expect(editor).toContainText('Written in the panel.');
-      await expect(editor).toContainText('And on the page again.');
-    }
-    await reload(page);
-    await expect(pageEditor(page)).toContainText('Written on the page.');
-    await expect(pageEditor(page)).toContainText('Written in the panel.');
-    await expect(pageEditor(page)).toContainText('And on the page again.');
-  });
-
-  test('the last words before opening the panel as a page are shown there and stay', async ({
-    page,
-  }) => {
-    // From one concept to another, so that the page is there before the panel has saved.
-    await page.goto('/concepts/cpt_redis-functions?peek=concept:cpt_rate-limiting');
-    await addParagraph(page, panelEditor(page), 'The last words.');
-    await page.keyboard.press('Control+Shift+E');
-    await expect(pageEditor(page)).toContainText('The last words.');
-    await addParagraph(page, pageEditor(page), 'More on the page.');
-    await reload(page);
-    await expect(pageEditor(page)).toContainText('The last words.');
-    await expect(pageEditor(page)).toContainText('More on the page.');
-  });
-
-  test('undo takes back what was written here, not what another tab wrote', async ({
-    page,
-    context,
-  }) => {
-    const other = await context.newPage();
-    for (const tab of [page, other]) {
-      await tab.goto('/concepts/cpt_rate-limiting');
-      await expect(pageEditor(tab)).toContainText('A limit is a policy');
-    }
-    await addParagraph(page, pageEditor(page), 'From this tab.');
-    await expect(pageEditor(other)).toContainText('From this tab.');
-    await addParagraph(other, pageEditor(other), 'From the other tab.');
-    await expect(pageEditor(page)).toContainText('From the other tab.');
-
-    await page.bringToFront();
-    // The cursor is still where it was.
-    await page.keyboard.type(' Typed later.');
-    await expect(pageEditor(page).getByText('From this tab.')).toHaveText(
-      'From this tab. Typed later.',
-    );
-    for (let count = 0; count < 5; count++) await page.keyboard.press('Control+z');
-    await expect(pageEditor(page)).not.toContainText('From this tab.');
-    await expect(pageEditor(page)).toContainText('From the other tab.');
-    await expect(pageEditor(page)).toContainText('A limit is a policy');
-    await reload(page);
-    await expect(pageEditor(page)).toContainText('From the other tab.');
-    await expect(pageEditor(page)).not.toContainText('From this tab.');
   });
 });
 
