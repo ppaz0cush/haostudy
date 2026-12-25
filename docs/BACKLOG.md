@@ -44,11 +44,8 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **Boards and exploration**
 
-- Connecting with R to a concept that is created on the way takes two undo steps (`use-board-commands.ts`).
-- Ctrl+Z in exploration can undo changes that are not visible there (`ExplorationWorkspace.tsx`).
-- "Arrange all" also moves concepts that "Hide others" hides (`use-board-commands.ts`).
-- About one in five new nodes overlaps another when expanding (`domain/queries/force-layout.ts`).
-- Several tabs overwrite each other's zoom and position of a board (`BoardWorkspace.tsx`).
+- Creating a topic or a concept while choosing some takes two undo steps, each of them named in its message: first the link, then what was
+  created (`TopicPicker.tsx`, `ConceptPicker.tsx`). One step would need a transaction from every place that opens these pickers.
 - Undoing "Delete question" and then the later "Delete topic" brings both back, but not the link between them (`domain/operations/restoring.ts`).
 
 **Tables and practice**

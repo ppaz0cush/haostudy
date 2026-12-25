@@ -42,6 +42,8 @@ from `index.ts` only.
   on a board, so that Ctrl+Z on other boards leaves it alone.
 - `undo` and `redo` take one history or several, and then the newest step of all of them. Redo is over in all of them as
   soon as something new happens in one. Something new on a board also ends redo of the general history, which every page shows.
+- Steps that are not stored, like hiding a concept while exploring, are kept by the feature. `takeTurn` and `historyTurns` give them their
+  place among the others.
 - What changes nothing but dates is no step, and does not set new dates either. Pass `restoresDates` when the dates are what the
   user changes, and `undoable: false` when a date is all there is to note, as after writing in a document.
 - `mergeKey` extends the last step only while nothing else has changed the same records in between.

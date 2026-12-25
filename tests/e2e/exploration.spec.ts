@@ -54,6 +54,39 @@ test.describe('exploration', () => {
     await expect(page.locator('.react-flow__node')).toHaveCount(count);
   });
 
+  test('undo takes back what was done to the picture, before anything that is not on the screen', async ({
+    page,
+  }) => {
+    await page.goto('/concepts/cpt_rate-limiting');
+    await page.getByLabel('Title').fill('Rate Limits');
+    await page.keyboard.press('Enter');
+    await page.getByRole('link', { name: 'Explore' }).click();
+    const target = node(page, 'circuit-breaker');
+    await expect(target).toBeVisible();
+
+    const before = await positionOnBoard(target);
+    const start = await centerOf(target);
+    await drag(page, start, { x: start.x + 30, y: start.y + 50 });
+    const moved = await positionOnBoard(target);
+    expect(moved).not.toBe(before);
+    await page.keyboard.press('Delete');
+    await expect(target).toHaveCount(0);
+
+    await page.keyboard.press('Control+z');
+    await expect(page.getByText('Undone: hide concept')).toBeVisible();
+    await expect.poll(() => positionOnBoard(target)).toBe(moved);
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => positionOnBoard(target)).toBe(before);
+    await page.keyboard.press('Control+Shift+z');
+    await expect.poll(() => positionOnBoard(target)).toBe(moved);
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => positionOnBoard(target)).toBe(before);
+
+    // What comes next was done elsewhere, and the message says so.
+    await page.keyboard.press('Control+z');
+    await expect(page.getByText(/^Undone: /)).toHaveText('Undone: rename concept');
+  });
+
   test('keys in the side panel do not change the exploration', async ({ page }) => {
     await page.goto('/explore/cpt_rate-limiting');
     const target = node(page, 'circuit-breaker');

@@ -205,6 +205,17 @@ export function undoHandle(scope: string = APP_SCOPE): () => UndoResult | null {
   };
 }
 
+/**
+ * For steps that are not stored, like hiding a concept while exploring: their place among the steps
+ * of the general history. 0 where there is no such step.
+ */
+export const takeTurn = (): number => ++lastTurn;
+export function historyTurns(): { undo: number; redo: number; changedAt: number } {
+  const turnOf = (direction: Direction) =>
+    nextStep(useHistoryStore.getState(), APP_SCOPE, direction)?.entry.turn ?? 0;
+  return { undo: turnOf('undo'), redo: turnOf('redo'), changedAt: stacksOf(APP_SCOPE).changedAt };
+}
+
 /** What `undo` and `redo` with the same arguments would do. */
 export function useHistory(
   scopes: Scopes,

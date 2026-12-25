@@ -69,7 +69,9 @@ export { emptySnapshot } from './snapshot';
 export {
   APP_SCOPE,
   boardScope,
+  historyTurns,
   redo,
+  takeTurn,
   transact,
   undo,
   undoHandle,
