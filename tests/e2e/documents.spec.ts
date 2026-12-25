@@ -13,15 +13,67 @@ async function openEmptyDocument(page: Page): Promise<Locator> {
   return editor;
 }
 
-async function pasteImage(editor: Locator): Promise<void> {
-  await editor.evaluate((element, base64) => {
-    const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
-    const data = new DataTransfer();
-    data.items.add(new File([bytes], 'diagram.png', { type: 'image/png' }));
-    element.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    );
-  }, PNG);
+/**
+ * Pastes or drops what a browser or another program offers: formatted text, an image file, or both.
+ * Dropping happens in the middle of the element.
+ */
+async function insert(
+  target: Locator,
+  kind: 'paste' | 'drop',
+  content: { html?: string; image?: string },
+): Promise<void> {
+  await target.evaluate(
+    (element, { type, html, image }) => {
+      const data = new DataTransfer();
+      if (html) data.setData('text/html', html);
+      if (image) {
+        const bytes = Uint8Array.from(atob(image), (character) => character.charCodeAt(0));
+        data.items.add(new File([bytes], 'diagram.png', { type: 'image/png' }));
+      }
+      const { left, top, width, height } = element.getBoundingClientRect();
+      const options = { bubbles: true, cancelable: true };
+      element.dispatchEvent(
+        type === 'paste'
+          ? new ClipboardEvent('paste', { ...options, clipboardData: data })
+          : new DragEvent('drop', {
+              ...options,
+              dataTransfer: data,
+              clientX: left + width / 2,
+              clientY: top + height / 2,
+            }),
+      );
+    },
+    { type: kind, ...content },
+  );
+}
+
+const WEBSITE = 'https://website.example';
+
+/** A website whose images can be shown by others. Only one of them may also be read by scripts. */
+async function openWebsite(page: Page): Promise<void> {
+  await page.route(`${WEBSITE}/**`, (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(PNG, 'base64'),
+      headers: {
+        // Playwright would allow everybody to read it if this was missing.
+        'access-control-allow-origin': route.request().url().endsWith('/public.png')
+          ? '*'
+          : WEBSITE,
+      },
+    }),
+  );
+}
+
+/** Whether all images are shown although the website does not exist any more. */
+async function expectStoredImages(page: Page, count: number): Promise<void> {
+  await waitUntilSaved(page);
+  await page.unroute(`${WEBSITE}/**`);
+  await page.route(`${WEBSITE}/**`, (route) => route.abort());
+  await page.reload();
+  const images = page.locator('.bn-editor img');
+  await expect(images).toHaveCount(count);
+  for (const image of await images.all()) await expect(image).toHaveJSProperty('naturalWidth', 2);
 }
 
 const pageEditor = (page: Page) => page.getByRole('main').locator('.bn-editor');
@@ -101,7 +153,7 @@ test.describe('documents', () => {
   test('a pasted image is stored with the document', async ({ page }) => {
     const editor = await openEmptyDocument(page);
     await page.keyboard.type('Before the image');
-    await pasteImage(editor);
+    await insert(editor, 'paste', { image: PNG });
     const image = editor.locator('img');
     await expect(image).toHaveJSProperty('naturalWidth', 2);
     await reload(page);
@@ -198,5 +250,79 @@ test.describe('documents', () => {
     await reload(page);
     await expect(pageEditor(page)).toContainText('From the other tab.');
     await expect(pageEditor(page)).not.toContainText('From this tab.');
+  });
+});
+
+test.describe('images from websites', () => {
+  // A website that forbids reading its images is reported by the browser, too.
+  test.use({ allowErrors: [/CORS policy|Failed to load resource/] });
+
+  test('are stored when the image itself is copied or dragged', async ({ page }) => {
+    await openWebsite(page);
+    const editor = await openEmptyDocument(page);
+    await page.keyboard.type('Two diagrams');
+    const html = `<meta charset='utf-8'><img src="${WEBSITE}/private.png" alt="A diagram">`;
+    await insert(editor, 'paste', { html, image: PNG });
+    await expect(editor.locator('img')).toHaveCount(1);
+    await insert(editor.getByText('Two diagrams'), 'drop', { html, image: PNG });
+    await expect(editor.locator('img')).toHaveCount(2);
+    await expectStoredImages(page, 2);
+    await expect(page.getByText(/only linked/)).toHaveCount(0);
+  });
+
+  test('are stored with a pasted article if possible, and the others are announced', async ({
+    page,
+  }) => {
+    await openWebsite(page);
+    const editor = await openEmptyDocument(page);
+    await insert(editor, 'paste', {
+      html: `<h2>An article</h2><p>First</p><img src="${WEBSITE}/public.png">
+        <p>Second</p><img src="${WEBSITE}/private.png">
+        <p>Third</p><img src="data:image/png;base64,${PNG}">`,
+    });
+    await expect(page.getByText('1 image is only linked')).toBeVisible();
+    await expect(editor).toContainText('Third');
+    const sources = () =>
+      editor
+        .locator('img')
+        .evaluateAll((images) => images.map((image) => image.getAttribute('src')!.split(':')[0]));
+    await expect.poll(sources).toEqual(['blob', 'https', 'blob']);
+
+    // Storing the images is not a step of its own.
+    await page.keyboard.press('Control+z');
+    await expect(editor).not.toContainText('An article');
+    await page.keyboard.press('Control+Shift+z');
+    await expect.poll(sources).toEqual(['blob', 'https', 'blob']);
+  });
+
+  test('are stored even if the page is left before they have arrived', async ({ page }) => {
+    let answer = () => {};
+    const isRequested = new Promise<void>((resolve) => {
+      void page.route(`${WEBSITE}/**`, async (route) => {
+        // The image that is shown and the copy that is stored are requested separately.
+        if (route.request().resourceType() !== 'fetch') return route.abort();
+        resolve();
+        await new Promise<void>((next) => (answer = next));
+        await route.fulfill({ contentType: 'image/png', body: Buffer.from(PNG, 'base64') });
+      });
+    });
+    const editor = await openEmptyDocument(page);
+    await insert(editor, 'paste', { html: `<p>First</p><img src="${WEBSITE}/slow.png">` });
+    await isRequested;
+    await page.getByRole('link', { name: 'Boards' }).click();
+    await expect(editor).toHaveCount(0);
+    answer();
+    await page.goBack();
+    await expect(editor.locator('img')).toHaveAttribute('src', /^blob:/);
+  });
+
+  test('do not replace a table that comes with a picture of itself', async ({ page }) => {
+    const editor = await openEmptyDocument(page);
+    await insert(editor, 'paste', {
+      html: '<table><tr><td>Mode</td><td>Loss</td></tr><tr><td>RDB</td><td>minutes</td></tr></table>',
+      image: PNG,
+    });
+    await expect(editor.locator('table')).toContainText('minutes');
+    await expect(editor.locator('img')).toHaveCount(0);
   });
 });

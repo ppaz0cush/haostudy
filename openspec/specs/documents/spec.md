@@ -46,12 +46,28 @@ The app SHALL keep everything that is written into a document that is open in mo
 
 ### Requirement: Images
 
-The app SHALL store pasted, dropped and uploaded images with the workspace, separate from the text.
+The app SHALL store pasted, dropped and uploaded images with the workspace, separate from the text. It SHALL tell the user when an image could not be stored.
 
 #### Scenario: Paste an image
 
 - **WHEN** an image is pasted into a document
 - **THEN** it appears at once and is still there after a reload
+
+#### Scenario: Image from a website
+
+- **WHEN** the user copies an image on a website, or drags it from there into a document
+- **THEN** the image itself is stored, and is shown even when the website does not exist any more
+
+#### Scenario: Article with images
+
+- **WHEN** formatted text with images is pasted or dropped
+- **THEN** every image that the website lets others read is stored
+- **AND** a message says how many are only linked, that they disappear when the website removes them, and how to keep them
+
+#### Scenario: Table with a picture of itself
+
+- **WHEN** cells copied from a spreadsheet are pasted, which brings a picture of them along
+- **THEN** the document gets the table, not the picture
 
 ### Requirement: Loading on demand
 

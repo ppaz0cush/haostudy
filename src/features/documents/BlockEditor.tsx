@@ -14,6 +14,7 @@ import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
 import { fromEditor, schema, toEditor } from './editor-schema';
 import { getHighlighter } from './highlight';
 import { showOutsideChange } from './outside-changes';
+import { insertImageFile, storeInsertedImages } from './pasted-images';
 
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
 
@@ -35,10 +36,8 @@ export default function BlockEditor({
 }: BlockEditorProps) {
   const theme = useResolvedTheme();
   const follow = useFollowLink();
-  const followRef = useRef(follow);
-  useEffect(() => {
-    followRef.current = follow;
-  });
+  /** For handlers that the editor keeps from the first rendering on. */
+  const latest = useRef({ follow, save: () => {} });
 
   const editor = useCreateBlockNote({
     schema,
@@ -51,11 +50,15 @@ export default function BlockEditor({
       isValidLink: (href) => /^(https?:|mailto:|\/)/.test(href),
       onClick: (event) => {
         const href = (event.target as Element).closest('a')?.getAttribute('href');
-        if (href) followRef.current(href, event);
+        if (href) latest.current.follow(href, event);
       },
     },
-    pasteHandler: ({ event, editor: target, defaultPasteHandler }) =>
-      pasteDrawings(event, target) || defaultPasteHandler(),
+    pasteHandler: ({ event, editor: target, defaultPasteHandler }) => {
+      if (!insertImageFile(event, target) && !pasteDrawings(event, target)) {
+        void storeInsertedImages(target, defaultPasteHandler, () => latest.current.save());
+      }
+      return true;
+    },
     tables: { headers: true, cellBackgroundColor: true, cellTextColor: true, splitCells: true },
   });
 
@@ -75,6 +78,10 @@ export default function BlockEditor({
     synced.current = blocks;
     onChange(blocks, basedOn);
   }, UI.documentSaveDelay);
+
+  useEffect(() => {
+    latest.current = { follow, save: save.call };
+  });
 
   const show = useEffectEvent((blocks: readonly DocBlock[]) => {
     if (isSame(blocks, synced.current)) return;
@@ -101,6 +108,20 @@ export default function BlockEditor({
       theme={theme}
       onChange={() => save.call()}
       onBlur={() => save.flush()}
+      onDropCapture={(event) => {
+        if (insertImageFile(event.nativeEvent, editor)) {
+          event.preventDefault();
+          event.stopPropagation();
+        } else {
+          // The editor gets the event after this handler.
+          const insertion = new Promise((resolve) => setTimeout(resolve));
+          void storeInsertedImages(
+            editor,
+            () => insertion,
+            () => latest.current.save(),
+          );
+        }
+      }}
       onKeyDownCapture={(event) => {
         if (event.key !== 'Enter' || event.target !== editor.domElement) return;
         if (!openSelectedDrawing(editor)) return;

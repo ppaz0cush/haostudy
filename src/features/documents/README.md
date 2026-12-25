@@ -17,6 +17,8 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
 - `editor-schema.ts` lists the kinds of blocks. The reader must be able to show all of them.
 - `DrawingBlock.tsx`, `BlockMenu.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, its
   entry in the “/” menu, and pasting, which creates independent copies.
+- `pasted-images.ts` makes sure that images from websites are stored. BlockNote prefers formatted text to files, so an image
+  copied in a browser would only be linked. Images within pasted text are downloaded afterwards, if the website allows it.
 - `highlight.ts` is the shared syntax highlighter. Add a language to both maps there.
 - Links to `/concepts/…` and `/questions/…` open the side panel (`document-links.ts`).
 
