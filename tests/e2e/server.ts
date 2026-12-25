@@ -37,6 +37,8 @@ export interface TestServer {
 /** `stress` is several times the demo content, see `src/mock-data/testing-stress.ts`. */
 export type Dataset = 'demo' | 'stress';
 
+const KEPT_TESTS = 10;
+
 /** The finished app on a server of its own, with a database that nobody else uses. */
 export async function startTestServer(dataset: Dataset): Promise<TestServer> {
   const harness = createTestHarness({
@@ -70,17 +72,31 @@ export async function startTestServer(dataset: Dataset): Promise<TestServer> {
     )
     .all();
 
-  /** Those of earlier tests stay, because deleting takes longer. Nobody sees them. */
+  /** Nobody sees the data of earlier tests any more. */
   const hideAll = () => [
     db.prepare('DELETE FROM sessions'),
     db.prepare('DELETE FROM credentials'),
     db.prepare('DELETE FROM settings'),
     db.prepare("UPDATE workspaces SET status = 'importing', kept_at = NULL"),
   ];
+  /** The database would reach the limit of 500 MB after ninety tests. */
+  const deleteEarlier = () =>
+    db.batch([
+      db.prepare('PRAGMA defer_foreign_keys = on'),
+      // What refers to others goes first. Otherwise the database looks for it again and again.
+      ...tables
+        .toReversed()
+        .map(({ name }) =>
+          db.prepare(`DELETE FROM ${String(name)} WHERE workspace_id <> ?1`).bind(template),
+        ),
+      db.prepare('DELETE FROM workspaces WHERE id <> ?1').bind(template),
+    ]);
+  let resets = 0;
   return {
     url: origin,
     db,
     async reset() {
+      if (++resets % KEPT_TESTS === 0) await deleteEarlier();
       const id = `wsp_${crypto.randomUUID()}`;
       await db.batch([
         // Copying in the order of the tables is enough then.
