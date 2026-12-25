@@ -176,6 +176,20 @@ test.describe('questions', () => {
     await expect.poll(() => count(page)).toBe(found - 2);
   });
 
+  test('keys that lead to another page win over those of the active row', async ({ page }) => {
+    for (const [key, path] of [
+      ['s', /settings/],
+      ['r', /revision/],
+    ] as const) {
+      await page.goto('/questions');
+      await grid(page).focus();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('g');
+      await page.keyboard.press(key);
+      await expect(page).toHaveURL(path);
+    }
+  });
+
   test('the table scrolls sideways only when its columns do not fit', async ({ page }) => {
     const hidden = () => grid(page).evaluate((table) => table.scrollWidth - table.clientWidth);
     expect(await hidden()).toBe(0);

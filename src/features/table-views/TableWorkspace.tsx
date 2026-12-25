@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import type { Id } from '@/domain';
 import { setPeekList, usePeek, type PeekTarget } from '@/navigation';
 import { capitalize, plural } from '@/shared/lib/format';
+import { completesSequence } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import {
   arrangeRows,
@@ -141,6 +142,7 @@ export function TableWorkspace<T extends { id: Id }, F>({
           getMenu={getMenu}
           onRowKey={(event, row, cell) => {
             if (event.ctrlKey || event.metaKey || event.altKey) return;
+            if (completesSequence(event.nativeEvent)) return;
             const action = rowKeys[event.key];
             if (!action) return;
             event.preventDefault();

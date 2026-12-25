@@ -30,14 +30,28 @@ function keyOf(event: KeyboardEvent): string {
   return parts.join('+');
 }
 
+/** The key together with the one pressed right before it, such as "g s". Empty when there was none. */
+const sequenceOf = (event: KeyboardEvent): string =>
+  pendingKey && event.timeStamp - pendingSince < SEQUENCE_TIMEOUT
+    ? `${pendingKey} ${keyOf(event)}`
+    : '';
+
+/**
+ * Whether this key completes a shortcut of two keys. Components that handle single keys themselves
+ * get to see it first and have to let it pass.
+ */
+export function completesSequence(event: KeyboardEvent): boolean {
+  const sequence = sequenceOf(event);
+  return bindings.some(({ keys }) => keys.includes(sequence));
+}
+
 function onKeyDown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.isComposing) return;
   if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
   // Something that covers the whole app has its own keys.
   if (document.querySelector('[data-overlay="full"]')) return;
   const key = keyOf(event);
-  const sequence =
-    pendingKey && event.timeStamp - pendingSince < SEQUENCE_TIMEOUT ? `${pendingKey} ${key}` : '';
+  const sequence = sequenceOf(event);
   pendingKey = '';
   const editing = isEditable(event.target);
   // Menus, pickers and dialogs handle their own keys.
