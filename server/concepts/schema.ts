@@ -130,15 +130,10 @@ const references = z.array(sentReferenceSchema).meta({
 
 export const newConceptSchema = named(
   'NewConcept',
-  z.strictObject({
-    title: content.title,
-    description: content.description.optional(),
-    topicIds: content.topicIds.optional(),
-    status: content.status.optional(),
-    priority: content.priority.optional(),
-    references: references.optional(),
-    document: newTextSchema.optional(),
-  }),
+  z
+    .strictObject({ ...content, references })
+    .partial()
+    .extend({ title: content.title, document: newTextSchema.optional() }),
   {
     title: 'Cache-aside',
     description: 'The application reads from the cache first and fills it on a miss.',

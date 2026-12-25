@@ -7,6 +7,7 @@ import {
   rateLine,
   type DocBlock,
 } from '@/domain';
+import { toPage } from '../shared/pages';
 import { CURRENT_WORKSPACE } from '../shared/selection';
 import type { SearchRequest } from './schema';
 import { prepareTexts } from './texts';
@@ -102,16 +103,16 @@ export async function search(db: D1Database, request: SearchRequest): Promise<Fo
     )
     .bind(...words, words.join(' '), request.limit, request.offset)
     .all<Row>();
-  const total = results[0]?.total ?? 0;
-  const end = request.offset + results.length;
-  return {
-    // Without a title, it was deleted in this very moment.
-    items: results.flatMap(({ title, ...row }) =>
-      title === null ? [] : [toResult({ ...row, title }, words)],
-    ),
-    total,
-    next: end < total ? end : null,
-  };
+  // Without a title, it was deleted in this very moment.
+  const items = results.flatMap(({ title, ...row }) =>
+    title === null ? [] : [toResult({ ...row, title }, words)],
+  );
+  // Every row says how many there are, but a page beyond the last one has none.
+  const isBeyond = results.length === 0 && request.offset > 0;
+  const total = isBeyond
+    ? (await search(db, { ...request, limit: 1, offset: 0 })).total
+    : (results[0]?.total ?? 0);
+  return toPage(items, total, request.offset);
 }
 
 /** Topics and boards cannot be archived. */

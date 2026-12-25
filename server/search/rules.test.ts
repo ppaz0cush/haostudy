@@ -199,7 +199,7 @@ it('finds what has all words, in the order of its rules', async () => {
           blockId: isInText ? expect.any(String) : null,
         };
       }),
-      total: page.length > 0 ? matching.length : 0,
+      total: matching.length,
     });
     found += page.length;
   }

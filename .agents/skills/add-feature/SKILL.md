@@ -23,7 +23,7 @@ URL builder in `navigation/routes.ts`, route in `app/router.tsx`, export in the 
 
 ## Something that only the server knows
 
-1. A route in `server`, if none fits (`server/README.md`).
+1. A route in `server`, if none fits ("Where a change goes" in `server/README.md`).
 2. What app and server exchange, as a type in `src/contract`.
 3. Method in `DataGateway` (`src/data/gateway/types.ts`), written in `src/data/server/gateway.ts` and passed on by `simulated.ts`,
    so that failures can be tried in the developer settings. A function for features in `src/data`, exported in `index.ts`.

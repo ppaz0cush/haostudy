@@ -10,7 +10,7 @@ _Empty until the user has given feedback._
 
 - **AI assistants that write through MCP.** With a key, they can do that through the API already ([api.md](api.md)). MCP would make it easier for
   assistants without a terminal. To decide: which changes need a confirmation, and how the user sees what was changed.
-- **Full-text search** in documents and drawings for the user. `ai-access/search.ts` does it for assistants already.
+- **Full-text search** in documents and drawings for the user. `GET /search` does it for programs and assistants already.
 - **Diagrams from text** (Mermaid) as another kind of block, when drawing them is too slow.
 - **Spaced repetition.** Suggest due questions from the review history (`QuestionReview`), which is recorded already.
 - **Interview simulation.** Timed sessions with follow-up questions, based on the practice session.
