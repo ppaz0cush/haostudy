@@ -37,7 +37,7 @@ The app SHALL keep everything that is written into a document that is open in mo
 #### Scenario: The first words
 
 - **WHEN** the cursor is in an empty document and its first words are written elsewhere
-- **THEN** they appear, and typing goes on in the document without another click
+- **THEN** they appear, and typing goes on below them, in a line of its own, without another click
 - **AND** when they cannot be loaded, the app says so, and what is typed is stored together with them
 
 #### Scenario: The same block
@@ -57,6 +57,7 @@ The app SHALL keep everything that is written into a document that is open in mo
 
 - **WHEN** something is written elsewhere while the cursor is in a paragraph, a nested list or a cell of a table
 - **THEN** the cursor stays between the same words, and typing goes on there
+- **AND** when its line was removed elsewhere, it moves to other text and never selects a drawing or an image, which typing or pasting would replace
 
 ### Requirement: Images
 

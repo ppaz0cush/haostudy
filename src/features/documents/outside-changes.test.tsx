@@ -449,5 +449,15 @@ Outro
       editor.insertInlineContent('!');
       expect(JSON.stringify(shown(editor))).toContain(`"${expected}"`);
     });
+
+    it('but next to a drawing when its line is gone, so that nothing replaces the drawing', () => {
+      const editor = openEditor([paragraph('a', 'Alpha'), drawing, paragraph('b', 'Beta')]);
+      editor.focus();
+      setCursor(editor, 'Al');
+      showOutsideChange(editor, [drawing, paragraph('b', 'Beta')]);
+      editor.insertInlineContent('!');
+      expect(shown(editor)[0]!.type).toBe('drawing');
+      expect(text(editor).at(-1)).toBe('!Beta');
+    });
   });
 });

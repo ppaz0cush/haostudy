@@ -19,6 +19,7 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
 - `outside-changes.ts` puts what was written elsewhere into the editor and leaves the undo history alone. Do not use
   `editor.replaceBlocks` for that: Ctrl+Z would then remove the text of the other tab. `replace-difference.ts` replaces only
   what differs, down to the letters of one cell, because the cursor and the undo steps are lost with the text around them.
+  The empty line of an empty document stays while the cursor waits in it, so that nobody types into the words of others.
 - `outside-text.ts` remembers what was written, deleted and moved elsewhere, because undo and redo can reverse it: they bring back
   a moved block as it was before the move. It then puts the text back and removes blocks that are not wanted (`put-back.ts`), and
   the opposite of a corrected undo leads to the document from before. A block in which something was written elsewhere stays when

@@ -170,8 +170,11 @@ test.describe('a document that is open in several places', () => {
       await expect(pageEditor(tab)).toContainText('Such words go on for a while.');
     }
     await reload(page);
-    await expect(pageEditor(page)).toContainText('Written first.');
-    await expect(pageEditor(page)).toContainText('Such words go on for a while.');
+    // Each of them in a line of its own, and not as one sentence.
+    await expect(pageEditor(page).getByText('Written first.', { exact: true })).toBeVisible();
+    await expect(
+      pageEditor(page).getByText('Such words go on for a while.', { exact: true }),
+    ).toBeVisible();
   });
 
   test('the first words on the page leave the cursor in the side panel', async ({ page }) => {

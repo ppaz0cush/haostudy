@@ -14,7 +14,7 @@ import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
 import { fromEditor, schema, toEditor } from './editor-schema';
 import { EditorToolbar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
-import { showOutsideChange } from './outside-changes';
+import { findWaitingLine, showOutsideChange } from './outside-changes';
 import { keepOutsideText } from './outside-text';
 import { insertImageFile, storeInsertedImages } from './pasted-images';
 
@@ -84,10 +84,11 @@ export function BlockEditor({ stored, onChange, autoFocus, placeholder }: BlockE
     if (isSame(blocks, synced.current)) return;
     const hasDraft = save.cancel();
     // What was typed since the last save must survive, too.
-    const next = hasDraft
-      ? mergeBlocks(synced.current, fromEditor(editor.document), blocks)
-      : blocks;
-    showOutsideChange(editor, next);
+    if (hasDraft) {
+      showOutsideChange(editor, mergeBlocks(synced.current, fromEditor(editor.document), blocks));
+    } else {
+      showOutsideChange(editor, blocks, findWaitingLine(editor, synced.current));
+    }
     // Replacing counts as a change for the editor, but there is only something to save for a
     // draft. Two editors of the same document would otherwise keep each other saving.
     save.cancel();

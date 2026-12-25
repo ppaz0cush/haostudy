@@ -31,8 +31,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 - When the page is closed or reloaded before a pasted image has been downloaded from its website, the image stays a link, without a
   message (`features/documents/pasted-images.ts`).
-- When the first words of a document arrive from another tab while the cursor waits in the empty editor, typing continues that
-  paragraph (`features/documents/outside-changes.ts`).
 - Undoing a new block keeps it, with the user's own words, when another tab has written into it (`features/documents/put-back.ts`).
 - Undo can leave words there twice after two editors have joined, split or moved the same lines (`features/documents/outside-text.ts`).
 
