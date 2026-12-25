@@ -41,6 +41,6 @@ describe('the version of the running app', () => {
 
   it('is known to the code of the app', () => {
     expect(BUILD.commit).not.toBe('');
-    expect(Date.now() - Date.parse(BUILD.builtAt)).toBeLessThan(3_600_000);
+    expect(new Date(BUILD.builtAt).toISOString()).toBe(BUILD.builtAt);
   });
 });

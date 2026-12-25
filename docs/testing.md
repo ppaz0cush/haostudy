@@ -8,8 +8,9 @@
 | `npm run specs`         | the format of the functional specs                                  | 5 s   |
 | `npx vitest run <path>` | unit tests of one module                                            | 1 s   |
 
-Run `check` before every commit, `test:e2e` when behavior changed, and `test:perf` after changes to tables, boards, the
-editor or the data layer.
+`check` runs by itself before every commit and merge, and refuses it when something fails (`.githooks`, switched on by
+`npm install`). It looks at the files as they are, not only at what is part of the commit. Run `test:e2e` when behavior
+changed, and `test:perf` after changes to tables, boards, the editor or the data layer.
 
 ## What is tested where
 
