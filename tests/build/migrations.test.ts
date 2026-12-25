@@ -168,6 +168,25 @@ function compareBothUpgrades(
   }
 }
 
+/**
+ * The version before has to understand what the new one stores: that is what makes it possible to take back a change without
+ * losing what was written since (docs/maintenance.md). So a changed meaning is a new property, and the old one stays.
+ */
+function expectOnlyAdditions(example: { data: string }, next: readonly Migration[] = []): void {
+  const { schemaVersion, ...data } = JSON.parse(example.data) as Records;
+  const upgraded = migrateSnapshot(
+    migrateSnapshot(data, schemaVersion),
+    currentSchemaVersion(),
+    next,
+  );
+  const [before, after] = [data, upgraded].map((all) => ({ ...all, ...all.collections }));
+  for (const table of PARENTS_FIRST) {
+    expect(after![table], `${table}: what is stored may only grow`).toMatchObject(
+      before![table] ?? [],
+    );
+  }
+}
+
 describe('migrations', () => {
   it('are not changed any more once they were applied', () => {
     const present = files.map((file, index) => [
@@ -191,6 +210,34 @@ describe('migrations', () => {
       const versions = Array.from({ length: currentSchemaVersion() - 5 }, (_, index) => index + 6);
       const found = complete.map(({ data }) => (JSON.parse(data) as Records).schemaVersion);
       expect(new Set(found)).toEqual(new Set(versions));
+    });
+
+    it.each(complete)('only add something to $file', (example) => {
+      expectOnlyAdditions(example);
+    });
+
+    it('may add a property, and not change or rename one', () => {
+      const change = (questions: (record: object) => object): Migration[] => [
+        { version: currentSchemaVersion() + 1, description: 'A change', tables: { questions } },
+      ];
+      const [example] = complete;
+      const refused = /questions: what is stored may only grow/;
+      expectOnlyAdditions(
+        example!,
+        change((question) => ({ askedBy: '', ...question })),
+      );
+      expect(() =>
+        expectOnlyAdditions(
+          example!,
+          change((question) => ({ ...question, status: 'open' })),
+        ),
+      ).toThrow(refused);
+      expect(() =>
+        expectOnlyAdditions(
+          example!,
+          change(({ note, ...question }: { note?: string }) => ({ ...question, remark: note })),
+        ),
+      ).toThrow(refused);
     });
 
     it('cannot change something in one place only', () => {
