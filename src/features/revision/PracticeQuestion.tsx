@@ -45,7 +45,10 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
   const reveal = () => setRevealed(true);
   const skip = () => finishQuestion('skipped');
   const rate = (confidence: Confidence) => {
-    const reviewId = questionActions.rate(questionId, confidence, earlierReview?.reviewId);
+    // Going back to a question is meant to correct it, and its answer is visible already.
+    const reviewId = questionActions.rate(questionId, confidence, earlierReview?.reviewId, {
+      atAnyTime: true,
+    });
     if (reviewId) finishQuestion({ confidence, reviewId });
   };
   useShortcut(SHORTCUTS.reveal.keys, reveal, { enabled: !revealed });

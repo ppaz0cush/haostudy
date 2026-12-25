@@ -83,13 +83,24 @@ export function recordReview(tx: Tx, questionId: Id, confidence: Confidence): Id
   return review.id;
 }
 
+/** Whoever rates again after this has recalled the answer once more. */
+const CORRECTION_WINDOW = 5 * 60_000;
+
 /**
  * Changes the rating of a review, for example after pressing the wrong key. The confidence only
- * follows if this is still the latest review. Returns false when the review no longer exists.
+ * follows if this is still the latest review. Returns false when the review no longer exists or is
+ * too old to be corrected; `atAnyTime` is for a user who went back to it on purpose.
  */
-export function correctReview(tx: Tx, reviewId: Id, confidence: Confidence): boolean {
+export function correctReview(
+  tx: Tx,
+  reviewId: Id,
+  confidence: Confidence,
+  { atAnyTime = false } = {},
+): boolean {
   const review = tx.get('questionReviews', reviewId);
   if (!review) return false;
+  const age = Date.now() - Date.parse(review.reviewedAt);
+  if (age > CORRECTION_WINDOW && !atAnyTime) return false;
   tx.update('questionReviews', reviewId, { confidence });
   if (reviewsOf(tx, review.questionId).at(-1)?.id === reviewId) {
     tx.update('questions', review.questionId, { confidence });

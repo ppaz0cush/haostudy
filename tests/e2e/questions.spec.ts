@@ -69,6 +69,22 @@ test.describe('questions', () => {
     await expect(panel(page).getByRole('button', { name: /Reveal answer/ })).toBeVisible();
   });
 
+  test('hiding the answer ends the attempt, so rating again is a second review', async ({
+    page,
+  }) => {
+    await page.getByLabel('Filter questions').fill('fan out invoices');
+    await grid(page).getByRole('link').first().click();
+    await expect(panel(page)).toContainText('3 times in total');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('2');
+    await expect(panel(page)).toContainText('4 times in total');
+    await panel(page).getByRole('button', { name: 'Hide' }).click();
+    await page.keyboard.press('Space');
+    await expect(panel(page).getByRole('button', { name: 'Weak', pressed: true })).toHaveCount(0);
+    await page.keyboard.press('5');
+    await expect(panel(page)).toContainText('5 times in total');
+  });
+
   test('stepping through questions and closing the panel keeps the list as it was', async ({
     page,
   }) => {

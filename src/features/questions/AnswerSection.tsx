@@ -1,6 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
-import { transact } from '@/data';
+import { transact, useEntities } from '@/data';
 import {
   confidenceLabel,
   updateQuestions,
@@ -49,23 +49,23 @@ export function AnswerEditor({ question }: { question: Question }) {
 export function AnswerSection({ question }: { question: Question }) {
   // Without an answer there is nothing to hide, only something to write.
   const [revealed, setRevealed] = useState(question.answerDocumentId === null);
-  /** The review that was made since the answer was revealed. */
-  const [review, setReview] = useState<{ id: Id; confidence: Confidence } | null>(null);
+  /** The review that was made since the answer was revealed. It may have been taken back since. */
+  const [reviewId, setReviewId] = useState<Id | null>(null);
+  const rating = useEntities((state) => state.questionReviews.get(reviewId ?? '')?.confidence);
   useShortcut(SHORTCUTS.reveal.keys, () => setRevealed(true), { enabled: !revealed });
 
+  const hide = () => {
+    setRevealed(false);
+    // The attempt is over: revealing the answer again starts a new one.
+    setReviewId(null);
+  };
   const rate = (confidence: Confidence) => {
-    const id = questionActions.rate(question.id, confidence, review?.id);
+    const id = questionActions.rate(question.id, confidence, reviewId);
     if (!id) return;
-    setReview({ id, confidence });
+    setReviewId(id);
     toast({
       title: `Recall rated “${confidenceLabel(confidence)}”`,
-      action: {
-        label: 'Undo',
-        onClick: () => {
-          questionActions.removeReview(id);
-          setReview(null);
-        },
-      },
+      action: { label: 'Undo', onClick: () => questionActions.removeReview(id) },
     });
   };
 
@@ -91,7 +91,7 @@ export function AnswerSection({ question }: { question: Question }) {
       <div className="mb-1 flex h-6 items-center justify-between">
         <h3 className="font-semibold">Answer</h3>
         {question.answerDocumentId && (
-          <Button size="sm" variant="ghost" icon={EyeOff} onClick={() => setRevealed(false)}>
+          <Button size="sm" variant="ghost" icon={EyeOff} onClick={hide}>
             Hide
           </Button>
         )}
@@ -99,7 +99,7 @@ export function AnswerSection({ question }: { question: Question }) {
       <AnswerEditor question={question} />
       <div className="mt-5">
         <p className="mb-1.5 text-fg-muted">How well did you recall it?</p>
-        <RecallRating value={review?.confidence ?? null} onRate={rate} />
+        <RecallRating value={rating ?? null} onRate={rate} />
       </div>
     </div>
   );

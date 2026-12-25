@@ -79,11 +79,16 @@ export const questionActions = {
 
   /**
    * Records how well the answer was recalled. Pass the review when the same attempt is rated
-   * again: then it is corrected instead. Returns the review.
+   * again: then it is corrected instead, as long as `correctReview` allows. Returns the review.
    */
-  rate(id: Id, confidence: Confidence, reviewId: Id | null = null): Id | null {
+  rate(
+    id: Id,
+    confidence: Confidence,
+    reviewId: Id | null = null,
+    options?: { atAnyTime: boolean },
+  ): Id | null {
     return transact({ label: 'Rate recall' }, (tx) =>
-      reviewId && correctReview(tx, reviewId, confidence)
+      reviewId && correctReview(tx, reviewId, confidence, options)
         ? reviewId
         : recordReview(tx, id, confidence),
     );

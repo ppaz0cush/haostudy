@@ -226,6 +226,20 @@ describe('questions and topics', () => {
     vi.useRealTimers();
   });
 
+  it('corrects a review only right after rating, unless someone went back to it', () => {
+    vi.useFakeTimers();
+    const { question } = createSample();
+    const id = run((tx) => recordReview(tx, question.id, 2))!;
+    vi.advanceTimersByTime(4 * 60_000);
+    expect(run((tx) => correctReview(tx, id, 3))).toBe(true);
+    vi.advanceTimersByTime(2 * 60_000);
+    expect(run((tx) => correctReview(tx, id, 4))).toBe(false);
+    expect(state().questionReviews.get(id)?.confidence).toBe(3);
+    expect(run((tx) => correctReview(tx, id, 5, { atAnyTime: true }))).toBe(true);
+    expect(state().questions.get(question.id)).toMatchObject({ confidence: 5, reviewCount: 1 });
+    vi.useRealTimers();
+  });
+
   it('new views and topics go last, even when others were moved or deleted before', () => {
     const layout = {
       sorting: [],
