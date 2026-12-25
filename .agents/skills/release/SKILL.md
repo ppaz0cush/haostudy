@@ -66,6 +66,9 @@ $wrangler d1 execute haostudy-restored --remote --file backup.sql
 $wrangler d1 execute haostudy-restored --remote --command 'SELECT count(*) FROM concepts'
 ```
 
+In the project, `npm run tool -- integrity --from <path>/backup.sql` looks for damage before. It misses the content of files, which is
+in `haostudy-files` and not in the copy.
+
 Then the user changes the secret `HAOSTUDY_DATABASE_ID` to the new id, also for the environment `backup`, and starts a release. Delete `backup.sql`
 afterwards: it is everything the user knows. Delete the old database only when the user says so.
 
