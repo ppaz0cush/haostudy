@@ -122,6 +122,16 @@ The app SHALL show a document that contains something this version does not know
 - **WHEN** another tab adds such content to a document that is being edited
 - **THEN** what was written last is stored together with it, and the document is shown for reading from then on
 
+### Requirement: Errors in the side panel
+
+The app SHALL keep an error in the side panel from affecting anything else.
+
+#### Scenario: Unreadable document
+
+- **WHEN** something in the side panel cannot be shown
+- **THEN** the panel says why and offers "Try again" and "Close"
+- **AND** the page, the sidebar and stepping to the next item keep working
+
 ### Requirement: Drawings
 
 The app SHALL let the user draw boxes, arrows, lines and text, and place images, on a canvas that belongs to the document, and SHALL show the result as a picture within the text.

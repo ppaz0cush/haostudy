@@ -438,6 +438,28 @@ test.describe('documents that the editor cannot open', () => {
       await expect(pageEditor(page)).toHaveCount(0);
     }
   });
+
+  test('fail inside the side panel only', async ({ page }) => {
+    await page.goto('/knowledge');
+    await waitUntilSaved(page);
+    await addStoredBlocks(page, 'cpt_rate-limiting', [block('paragraph', {}, [{ type: 'text' }])]);
+    await page.reload();
+    const filter = page.getByLabel('Filter concepts');
+    await filter.fill('rate limiting');
+    await page.getByRole('link', { name: 'Rate Limiting', exact: true }).click();
+    const panel = page.getByRole('complementary', { name: 'Concept' });
+    const failure = panel.getByRole('alert');
+    await expect(failure).toContainText('could not be shown');
+
+    // Another item starts without the error, and the page keeps its state.
+    await panel.getByRole('button', { name: 'Next' }).click();
+    await expect(panel.locator('.bn-editor')).toBeVisible();
+    await expect(failure).toHaveCount(0);
+    await panel.getByRole('button', { name: 'Previous' }).click();
+    await failure.getByRole('button', { name: 'Close' }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(filter).toHaveValue('rate limiting');
+  });
 });
 
 test.describe('images from websites', () => {
