@@ -6,6 +6,7 @@ import { requireAllData } from '../data/check.ts';
 import { REPOSITORY, userData, type DataFolder } from '../data/folder.ts';
 import { takeLock } from '../data/lock.ts';
 import { updateDatabase } from '../data/update.ts';
+import { openInWindows } from '../windows/open.ts';
 
 export const PORT = 5180;
 
@@ -16,9 +17,10 @@ export const start: Command = {
 Ctrl+C. When it is running already, nothing happens.
 
   --data <folder>     Where the data is. Otherwise HAOSTUDY_DATA, or ~/.haostudy
-  --port <number>     Otherwise PORT, or ${PORT}`,
-  options: { data: { type: 'string' }, port: { type: 'string' } },
-  async run({ option }) {
+  --port <number>     Otherwise PORT, or ${PORT}
+  --open              Shows it in the browser of Windows. For tools/windows/HaoStudy.cmd, in WSL`,
+  options: { data: { type: 'string' }, port: { type: 'string' }, open: { type: 'boolean' } },
+  async run({ option, has }) {
     const folder = userData(option('data'));
     const port = Number(option('port') ?? process.env.PORT ?? PORT);
     const address = `http://localhost:${port}`;
@@ -31,6 +33,7 @@ Ctrl+C. When it is running already, nothing happens.
           `The data in ${folder.path} is in use, but HaoStudy does not answer at ${address}. It is just starting, runs at another port, or another command is working with the data.`,
         );
       }
+      if (has('open')) await openInWindows(address);
       return {
         isFine: true,
         text: `HaoStudy is running already: ${address}`,
@@ -45,6 +48,7 @@ Ctrl+C. When it is running already, nothing happens.
       }
       await serve(folder, port);
       tell(`\nHaoStudy is running: ${address}\nYour data is in ${folder.path}. Ctrl+C stops it.\n`);
+      if (has('open')) void openInWindows(address);
       await untilStopped();
     } finally {
       release();

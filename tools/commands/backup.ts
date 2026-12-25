@@ -53,6 +53,9 @@ ${PLACES}`,
 };
 
 function folderFor({ home }: Source, chosen: string | undefined): string {
+  if (chosen?.endsWith('.zip')) {
+    throw new Refusal('--to names the folder. The archive gets its name from the time.');
+  }
   if (chosen !== undefined) return resolve(chosen);
   if (home === null) throw new Refusal('Say where the backup should be: --to <folder>');
   mkdirSync(home, { recursive: true, mode: 0o700 });

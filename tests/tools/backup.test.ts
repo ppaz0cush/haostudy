@@ -280,6 +280,11 @@ describe('a damaged backup', () => {
     writeFileSync(half, readFileSync((await shared()).file).subarray(0, -500));
     await expect(verify(half)).rejects.toThrow('damaged or incomplete');
   });
+
+  it('is not guessed when a folder has several', async () => {
+    const folder = dirname((await shared()).file);
+    await expect(verify(folder)).rejects.toThrow('name one of the archives');
+  });
 });
 
 const replaceIn = (file: string, from: string, to: string): void =>
