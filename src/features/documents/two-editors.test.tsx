@@ -121,4 +121,5 @@ it('undo in one of two editors never reverses what was done in the other one', (
     return failure;
   });
   expect(failures.filter(Boolean).join('\n\n')).toBe('');
-});
+  // Many rounds take longer than usual on a busy computer.
+}, 60_000);

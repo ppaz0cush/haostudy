@@ -130,6 +130,19 @@ export default defineConfig(async ({ mode }) => ({
         },
       },
       {
+        extends: true,
+        test: {
+          name: 'tools',
+          environment: 'node',
+          include: ['tests/tools/*.test.ts'],
+          testTimeout: 120_000,
+          hookTimeout: 120_000,
+          // They start real runtimes. After all others and a few at a time, they slow nobody down.
+          maxWorkers: 2,
+          sequence: { groupOrder: 1 },
+        },
+      },
+      {
         // Runs inside of the runtime of Cloudflare. Each file starts with an empty database.
         plugins: [
           cloudflareTest({

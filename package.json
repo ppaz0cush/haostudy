@@ -8,8 +8,9 @@
     "node": ">=22.22"
   },
   "scripts": {
-    "start": "vite build --outDir dist-app && vite preview --outDir dist-app",
-    "dev": "vite",
+    "start": "npm run --silent tool -- start",
+    "dev": "npm run --silent tool -- dev",
+    "tool": "node --disable-warning=ExperimentalWarning tools/cli.ts",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "lint": "oxlint --deny-warnings",
