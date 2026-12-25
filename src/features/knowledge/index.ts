@@ -6,7 +6,12 @@ export { ConceptPanel } from './ConceptPanel';
 export { openConceptPicker } from './ConceptPicker';
 export { ConceptQuickAdd } from './ConceptQuickAdd';
 export { ConceptTable } from './ConceptTable';
-export { connectionMenu, connectionTypeMenu, editConnectionLabel } from './connection-actions';
+export {
+  connectionMenu,
+  connectionTypeMenu,
+  editConnectionLabel,
+  removeConnection,
+} from './connection-actions';
 export { openConnectionPicker } from './ConnectionPicker';
 export { useLastConnection } from './last-connection';
 export { PRIORITY_CHOICES, STATUS_CHOICES } from './labels';

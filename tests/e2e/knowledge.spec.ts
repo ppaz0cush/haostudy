@@ -17,6 +17,23 @@ test.describe('knowledge', () => {
     await expect(grid(page)).toBeVisible();
   });
 
+  test('a concept is added to a board, which then says that it is there', async ({ page }) => {
+    await page.getByLabel('Filter concepts').fill('hateoas');
+    const concept = grid(page).getByRole('row', { name: /HATEOAS/ });
+    const chooseBoard = async () => {
+      await concept.click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Add to board' }).click();
+      await page.getByRole('combobox', { name: 'Boards' }).fill('java core');
+    };
+    await chooseBoard();
+    const board = page.getByRole('option', { name: /Java Core/ });
+    await expect(board).not.toContainText('already there');
+    await board.click();
+    await expect(page.getByText('Added 1 concept to “Java Core”')).toBeVisible();
+    await chooseBoard();
+    await expect(board).toContainText('already there');
+  });
+
   test('a new concept keeps its properties and document after a reload', async ({ page }) => {
     await grid(page).focus();
     await page.keyboard.press('c');
