@@ -12,6 +12,7 @@ import {
   deleteTopic,
   ensureFallbackRelationshipType,
   idsIn,
+  idsInUse,
   linkFieldsOf,
   removeNodesFromBoard,
   removeReview,
@@ -82,5 +83,19 @@ describe('nothing refers to something that does not exist', () => {
       COLLECTION_NAMES.map((name) => ({ collection: name, id: name })),
     );
     expect(findBroken(tx)).toEqual([]);
+  });
+});
+
+describe('undo does not take away what a record needs', () => {
+  const needed = COLLECTION_NAMES.flatMap((collection) =>
+    linkFieldsOf(collection).map(([field, target]) => ({ collection, field, target })),
+  ).filter(({ field }) => field !== 'hiddenRelationshipIds');
+
+  it.each(needed)('$collection.$field', ({ collection, field, target }) => {
+    const record = { id: collection, [field]: field.endsWith('Ids') ? [target] : target };
+    replaceEntities({ ...emptySnapshot().collections, [collection]: [record] });
+    const tx = createRecordingTx(useEntities.getState());
+    expect(idsInUse(tx, new Set())).toContain(target);
+    expect(idsInUse(tx, new Set([collection]))).not.toContain(target);
   });
 });
