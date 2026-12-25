@@ -155,8 +155,8 @@ export function Sidebar() {
         </Section>
       </div>
       <BackupReminder />
-      <div className="flex h-10 shrink-0 items-center gap-1 border-t border-line pr-1.5 pl-3.5">
-        <span className="flex-1">
+      <div className="flex h-10 shrink-0 items-center border-t border-line pr-1.5 pl-3.5">
+        <span className="flex-1 whitespace-nowrap">
           <SaveIndicator />
         </span>
         {themeButton}
