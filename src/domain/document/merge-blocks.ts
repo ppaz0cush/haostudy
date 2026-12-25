@@ -7,6 +7,24 @@ const allIds = (blocks: readonly DocBlock[]): string[] =>
   blocks.flatMap(({ id, children }) => [id, ...allIds(children)]);
 
 /**
+ * Gives a block that occurs again an id of its own. That is the second version of a block, or a
+ * block that one side changed while the other one moved it into another block.
+ */
+function withUniqueIds(blocks: readonly DocBlock[], usedIds: readonly string[]): DocBlock[] {
+  const used = new Set(usedIds);
+  const seen = new Set<string>();
+  const unique = (block: DocBlock): DocBlock => {
+    let { id } = block;
+    for (let number = 2; seen.has(id) || (id !== block.id && used.has(id)); number++) {
+      id = `${block.id}-${number}`;
+    }
+    seen.add(id);
+    return { ...block, id, children: block.children.map(unique) };
+  };
+  return blocks.map(unique);
+}
+
+/**
  * Combines two versions of a document that were both derived from `base`. Text is never lost:
  * when both sides changed the same block, both versions are kept, one below the other, and a block
  * that one side deleted remains if the other side changed it.
@@ -19,15 +37,6 @@ export function mergeBlocks(
   const before = byId(base);
   const here = byId(mine);
   const there = byId(theirs);
-  const usedIds = new Set([base, mine, theirs].flatMap(allIds));
-  const copyOf = (block: DocBlock): DocBlock => {
-    let number = 2;
-    while (usedIds.has(`${block.id}-${number}`)) number++;
-    const id = `${block.id}-${number}`;
-    usedIds.add(id);
-    return { ...block, id, children: block.children.map(copyOf) };
-  };
-
   const resolve = (id: string): DocBlock[] => {
     const original = before.get(id);
     const own = here.get(id);
@@ -39,7 +48,7 @@ export function mergeBlocks(
     }
     if (isSameContent(own, other) || isSameContent(other, original)) return [own];
     if (isSameContent(own, original)) return [other];
-    return [own, copyOf(other)];
+    return [own, other];
   };
 
   // Follow the side that moved blocks around; additions of the other side are filled in.
@@ -60,5 +69,5 @@ export function mergeBlocks(
     ids.splice(previous ? ids.indexOf(previous.id) + 1 : 0, 0, id);
     listed.add(id);
   });
-  return ids.flatMap(resolve);
+  return withUniqueIds(ids.flatMap(resolve), [base, mine, theirs].flatMap(allIds));
 }

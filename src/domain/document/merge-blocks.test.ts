@@ -135,4 +135,25 @@ describe('mergeBlocks', () => {
       ['a-2', 'b-2:theirs'],
     ]);
   });
+
+  it('does not use an id twice when a block was indented here and changed there', () => {
+    const [parent, child] = blocks('a', 'b') as [DocBlock, DocBlock];
+    const base = [parent, child];
+    const merged = mergeBlocks(
+      base,
+      [{ ...parent, children: [child] }],
+      [parent, ...blocks('b:theirs')],
+    );
+    expect(show(merged)).toEqual(['a', 'b-2:theirs']);
+    expect(show(merged[0]!.children)).toEqual(['b']);
+
+    // Outdented again, both versions remain when the next change is combined.
+    const outdented = [parent, ...merged[0]!.children, merged[1]!];
+    expect(show(mergeBlocks(merged, outdented, [...merged, ...blocks('c')]))).toEqual([
+      'a',
+      'b',
+      'b-2:theirs',
+      'c',
+    ]);
+  });
 });
