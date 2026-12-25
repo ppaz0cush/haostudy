@@ -146,8 +146,15 @@ describe('persistence queue', () => {
     await saving;
     expect(queue.get('concepts', '1')).toMatchObject({ value: { title: 'second' }, base });
     expect(queue.get('concepts', '1')?.sent).toHaveLength(1);
+    // However long there is no answer, the batch keeps its name. Hundreds of them would not fit.
     await queue.flush();
-    expect(new Set(queue.get('concepts', '1')?.sent).size).toBe(2);
+    expect(queue.get('concepts', '1')?.sent).toHaveLength(1);
+    control.error = null;
+    await queue.flush();
+    queue.enqueue([change('1', 'third')]);
+    control.error = new Error('offline');
+    await queue.flush();
+    expect(queue.get('concepts', '1')?.sent).toHaveLength(1);
   });
 
   it('saves changes made during a save afterwards', async () => {
@@ -219,18 +226,22 @@ describe('persistence queue', () => {
     expect(saved).toEqual([['meanwhile']]);
   });
 
-  it('forgets everything when it is told to', async () => {
+  it('forgets what was saved in another way, but not what was changed since', async () => {
     const { queue, saved, control, journaled } = setup();
     control.error = new Error('offline');
-    queue.enqueue([change('1', 'obsolete')]);
+    queue.enqueue([change('1', 'saved elsewhere'), change('2', 'saved elsewhere')]);
     await queue.flush();
     control.error = null;
     await queue.pause();
-    queue.discard();
+    const work = queue.work();
+    queue.enqueue([change('2', 'changed since')]);
+    queue.forget(work);
+    queue.secure();
+    expect(journaled()).toEqual(['changed since']);
+    expect(queue.pending()).toMatchObject([{ base: { title: 'saved elsewhere' } }]);
     queue.resume();
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(saved).toEqual([]);
-    expect(journaled()).toEqual([]);
+    expect(saved).toEqual([['changed since']]);
   });
 });
 

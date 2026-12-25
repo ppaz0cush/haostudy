@@ -1,0 +1,298 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  createTopic,
+  deleteConcepts,
+  deleteQuestions,
+  deleteTopic,
+  markdownToBlocks,
+  recordReview,
+  updateConcepts,
+  updateQuestions,
+  type Concept,
+  type Tx,
+} from '@/domain';
+import { runSql } from './testing-server';
+import { openApp, resetBrowser, saveElsewhere, type App } from './testing-tabs';
+
+/** What was written but not saved yet meets a crash, another tab, another computer, or a server that does not answer. */
+beforeEach(resetBrowser);
+
+const act = <T>(app: App, change: (tx: Tx) => T): T => app.transact({ label: 'Change' }, change);
+const describeConcept = (app: App, id: string, description: string) =>
+  act(app, (tx) => updateConcepts(tx, [id], { description }));
+
+/** Everything that the server or this browser still knows, with the history and the trash. */
+const isKnown = async (text: string): Promise<boolean> => {
+  const tables = ['concepts', 'questions', 'documents', 'changes'];
+  const rows = await Promise.all(tables.map((table) => runSql(`SELECT * FROM ${table}`)));
+  return JSON.stringify([rows, Object.entries(localStorage)]).includes(text);
+};
+
+/** Another computer edits the same concept a minute later. */
+const editElsewhere = (app: App, concept: Concept, patch: Partial<Concept>) =>
+  saveElsewhere(app, {
+    table: 'concepts',
+    id: concept.id,
+    value: { ...concept, ...patch, updatedAt: new Date(Date.now() + 60_000).toISOString() },
+  });
+
+const close = (...apps: App[]) => {
+  for (const app of apps) {
+    app.persistence.secure();
+    app.close();
+  }
+};
+
+describe('something that is deleted before it was saved', () => {
+  it('is in the trash', async () => {
+    const app = await openApp();
+    app.control.isOffline = true;
+    const { id } = app.addQuestion('How does ZGC work?', { note: 'An hour of notes' });
+    act(app, (tx) => recordReview(tx, id, 4));
+    act(app, (tx) => deleteQuestions(tx, [id]));
+    app.control.isOffline = false;
+    await app.persistence.flush();
+
+    const { entries } = await app.readTrash();
+    expect(entries).toMatchObject([{ items: [{ name: 'How does ZGC work?' }] }]);
+    await app.restoreFromTrash(entries[0]!.step, 'Restore');
+    const { questions, questionReviews } = app.useEntities.getState();
+    expect(questions.get(id)).toMatchObject({ note: 'An hour of notes', reviewCount: 1 });
+    expect(questionReviews.size).toBe(1);
+  });
+
+  it('comes back with its latest edits, and the version before them stays in the history', async () => {
+    const app = await openApp();
+    const { id } = app.addQuestion('ZGC', { note: 'First version' });
+    await app.persistence.flush();
+    app.control.isOffline = true;
+    act(app, (tx) => updateQuestions(tx, [id], { note: 'An hour of notes' }));
+    act(app, (tx) => deleteQuestions(tx, [id]));
+    close(app);
+
+    // Also after the tab was closed.
+    const next = await openApp();
+    await next.persistence.flush();
+    const { entries } = await next.readTrash();
+    await next.restoreFromTrash(entries[0]!.step, 'Restore');
+    expect(next.useEntities.getState().questions.get(id)?.note).toBe('An hour of notes');
+    expect(await isKnown('First version')).toBe(true);
+  });
+
+  it('comes back with what another tab had written into it', async () => {
+    const [a, b] = [await openApp(), await openApp()];
+    const { id } = a.addConcept('ZGC');
+    await a.persistence.flush();
+    await b.checkNow();
+    a.control.isOffline = b.control.isOffline = true;
+    describeConcept(a, id, 'From the first tab');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    act(b, (tx) => deleteConcepts(tx, [id]));
+    close(a, b);
+
+    const next = await openApp();
+    await next.persistence.flush();
+    const { entries } = await next.readTrash();
+    await next.restoreFromTrash(entries[0]!.step, 'Restore');
+    expect(next.useEntities.getState().concepts.get(id)?.description).toBe('From the first tab');
+  });
+
+  it('can be deleted even if the server did not accept it', async () => {
+    const app = await openApp();
+    const { id } = app.addConcept('Broken', { status: 'unknown' as never });
+    expect(await app.persistence.flush()).toBe(false);
+    act(app, (tx) => deleteConcepts(tx, [id]));
+    expect(await app.persistence.flush()).toBe(true);
+  });
+});
+
+describe('an edit that is overruled', () => {
+  it('is in the history, also when two closed tabs had written into the same field', async () => {
+    const a = await openApp();
+    const { id } = a.addConcept('Cache');
+    await a.persistence.flush();
+    const b = await openApp();
+    a.control.isOffline = b.control.isOffline = true;
+    describeConcept(a, id, 'From the first tab');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    describeConcept(b, id, 'From the second tab');
+    close(a, b);
+
+    const next = await openApp();
+    await next.persistence.flush();
+    expect(next.useEntities.getState().concepts.get(id)?.description).toBe('From the second tab');
+    expect(await isKnown('From the first tab')).toBe(true);
+  });
+
+  it('is in the history together with another one of the same record', async () => {
+    const a = await openApp();
+    const concept = a.addConcept('Cache');
+    await a.persistence.flush();
+    const b = await openApp();
+    a.control.isOffline = b.control.isOffline = true;
+    describeConcept(a, concept.id, 'From the first tab');
+    act(b, (tx) => updateConcepts(tx, [concept.id], { title: 'From the second tab' }));
+    close(a, b);
+    await editElsewhere(a, concept, { title: 'Later', description: 'Later' });
+
+    const next = await openApp();
+    await next.persistence.flush();
+    expect(await isKnown('From the first tab')).toBe(true);
+    expect(await isKnown('From the second tab')).toBe(true);
+    expect(next.useSaveStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0 });
+  });
+
+  it('waits when the server fails for some seconds', async () => {
+    const app = await openApp();
+    const concept = app.addConcept('Cache');
+    await app.persistence.flush();
+    app.control.isOffline = true;
+    describeConcept(app, concept.id, 'Overruled');
+    await editElsewhere(app, concept, { description: 'Later' });
+    app.control.isOffline = false;
+    await app.checkNow();
+    await runSql(
+      "CREATE TRIGGER broken BEFORE UPDATE ON workspaces BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END",
+    );
+    for (let attempt = 0; attempt < 5; attempt++) await app.persistence.flush();
+    expect(app.useSaveStatus.getState()).toMatchObject({ phase: 'error', unsaved: 1 });
+    await runSql('DROP TRIGGER broken');
+    await app.persistence.flush();
+    expect(app.useSaveStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0 });
+    expect(await isKnown('Overruled')).toBe(true);
+  });
+
+  it('is in the history of its own data when everything was replaced meanwhile', async () => {
+    const a = await openApp();
+    const concept = a.addConcept('Cache');
+    await a.persistence.flush();
+    a.control.isOffline = true;
+    describeConcept(a, concept.id, 'Overruled');
+    await editElsewhere(a, concept, { description: 'Later' });
+    const b = await openApp({ on: 2 });
+    await b.replaceWorkspace(b.emptySnapshot());
+    close(a);
+
+    const next = await openApp();
+    await next.persistence.flush();
+    expect(Object.entries(localStorage)).toEqual([]);
+    expect(await isKnown('Overruled')).toBe(true);
+  });
+});
+
+describe('no connection for hours after an answer got lost', () => {
+  const loseAnswer = async (app: App) => {
+    app.control.losesAnswers = true;
+    await app.persistence.flush();
+    Object.assign(app.control, { losesAnswers: false, isOffline: true });
+  };
+  const reconnect = async (app: App) => {
+    for (let attempt = 0; attempt < 200; attempt++) await app.persistence.flush();
+    app.control.isOffline = false;
+    await app.persistence.flush();
+  };
+
+  it('does not double text that was written further', async () => {
+    const app = await openApp();
+    app.saveDocument('doc_1', markdownToBlocks('one'));
+    await app.persistence.flush();
+    const write = (text: string) => {
+      const [block] = app.getCachedDocument('doc_1')!.blocks;
+      app.saveDocument('doc_1', [{ ...block!, content: [{ type: 'text', text, styles: {} }] }]);
+    };
+    write('one two');
+    await loseAnswer(app);
+    write('one two three');
+    await reconnect(app);
+    expect(app.getCachedDocument('doc_1')!.plainText).toBe('one two three');
+  });
+
+  it('does not delete again what the user has brought back', async () => {
+    const app = await openApp();
+    const { id } = app.addConcept('Kept');
+    await app.persistence.flush();
+    act(app, (tx) => deleteConcepts(tx, [id]));
+    await loseAnswer(app);
+    app.undo();
+    await reconnect(app);
+    expect(app.useEntities.getState().concepts.has(id)).toBe(true);
+  });
+});
+
+it('what is typed while a tab leaves replaced data is added to it once, and takes nothing away', async () => {
+  const a = await openApp();
+  a.saveDocument('doc_1', markdownToBlocks('one'));
+  await a.persistence.flush();
+  const b = await openApp({ on: 2 });
+  // The first tab never gets to see this.
+  await b.loadDocument('doc_1');
+  const { blocks } = b.getCachedDocument('doc_1')!;
+  const [other] = markdownToBlocks('From elsewhere');
+  b.saveDocument('doc_1', [...blocks, { ...other!, id: 'another' }]);
+  await b.replaceWorkspace(b.emptySnapshot());
+
+  const reload = vi.spyOn(window.location, 'reload');
+  a.control.latency = 50;
+  const write = (text: string) => {
+    const [block] = a.getCachedDocument('doc_1')!.blocks;
+    a.saveDocument('doc_1', [{ ...block!, content: [{ type: 'text', text, styles: {} }] }]);
+  };
+  write('one two');
+  void a.persistence.flush();
+  await new Promise((resolve) => setTimeout(resolve, 130));
+  write('one two three');
+  await vi.waitFor(() => expect(reload).toHaveBeenCalled(), { timeout: 5000 });
+  close(a);
+
+  const next = await openApp();
+  await next.persistence.flush();
+  expect(Object.entries(localStorage)).toEqual([]);
+  await next.bringBackLatest();
+  const last = await openApp();
+  await last.loadDocument('doc_1');
+  expect(last.getCachedDocument('doc_1')?.plainText).toBe('one two three\nFrom elsewhere');
+});
+
+describe('a deletion that waited in a closed tab', () => {
+  it('is saved although others refer to the record by now', async () => {
+    const a = await openApp();
+    const topic = act(a, (tx) => createTopic(tx, { name: 'Redis' }));
+    const concept = a.addConcept('Cache');
+    await a.persistence.flush();
+    a.control.isOffline = true;
+    act(a, (tx) => deleteTopic(tx, topic.id));
+    close(a);
+    await saveElsewhere(a, {
+      table: 'concepts',
+      id: concept.id,
+      value: { ...concept, topicIds: [topic.id] },
+    });
+
+    const next = await openApp();
+    await next.persistence.flush();
+    expect(next.useSaveStatus.getState()).toMatchObject({ phase: 'saved', refused: 0 });
+    const { collections } = (await next.gateway.loadWorkspace())!;
+    expect(collections.topics).toEqual([]);
+    expect(collections.concepts).toMatchObject([{ id: concept.id, topicIds: [] }]);
+  });
+});
+
+it('a question that is restored has the review that another computer had added', async () => {
+  const a = await openApp();
+  const { id } = a.addQuestion('What is Redis?');
+  await a.persistence.flush();
+  const b = await openApp({ on: 2 });
+  a.control.isOffline = true;
+  act(a, (tx) => deleteQuestions(tx, [id]));
+  act(b, (tx) => recordReview(tx, id, 4));
+  await b.persistence.flush();
+  a.control.isOffline = false;
+  await a.persistence.flush();
+
+  const { entries } = await a.readTrash();
+  expect(entries).toHaveLength(1);
+  await a.restoreFromTrash(entries[0]!.step, 'Restore');
+  const { questions, questionReviews } = a.useEntities.getState();
+  expect(questionReviews.size).toBe(1);
+  expect(questions.get(id)?.reviewCount).toBe(1);
+});

@@ -4,6 +4,7 @@ import {
   type RecordChange,
   type RefusedRecord,
   type TableName,
+  type WireRecord,
 } from '@/contract';
 import { ApiError } from '../http/errors';
 import { maxByteLength, MAX_PARAMETER_BYTES } from './write';
@@ -62,6 +63,9 @@ function findProblem({ table, id: recordId, value }: RecordChange): string | nul
   return hasEnd(value) ? 'A text contains the character U+0000' : null;
 }
 
+export const isStorable = ({ table, id: recordId }: RecordChange, value: WireRecord): boolean =>
+  findProblem({ table, id: recordId, value }) === null && !isTooLarge({ value });
+
 /** Tools for databases take this character for the end of a text, so a backup would lack the rest. */
 const hasEnd = (value: unknown): boolean =>
   typeof value === 'string'
@@ -69,7 +73,7 @@ const hasEnd = (value: unknown): boolean =>
     : typeof value === 'object' && value !== null && Object.values(value).some(hasEnd);
 
 /** The database makes JSON of a whole record when it is read, which has to fit as well. */
-const isTooLarge = ({ value }: RecordChange): boolean =>
+const isTooLarge = ({ value }: Pick<RecordChange, 'value'>): boolean =>
   value !== null && maxByteLength(JSON.stringify(value)) > MAX_PARAMETER_BYTES;
 
 /**

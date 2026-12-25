@@ -12,6 +12,7 @@ import { tidyUp } from '../history/retention';
 import { keepVersions } from '../history/versions';
 import { DEFINITIONS } from '../records/definitions';
 import { SQL } from '../records/statements';
+import { isStorable } from '../records/validate';
 import { toJsonLists, writeRecords } from '../records/write';
 import { readDelta } from './delta';
 import { findWorkspace, isRefusedByGuard, positionOf, type WorkspaceRow } from './workspaces';
@@ -69,7 +70,10 @@ export async function saveChanges(
 
 type Target = Parameters<typeof writeRecords>[0];
 
-/** Notes what is changed, with the records as they still are. Has to run before anything is written. */
+/**
+ * Notes what is changed, with the records as they still are. Has to run before anything is written. When a deleted record
+ * was never saved as it was at last (`last`), the log looks as if that had happened right before.
+ */
 function logChanges(
   { db, workspaceId, revision, actor }: Target,
   changes: readonly RecordChange[],
@@ -82,7 +86,7 @@ function logChanges(
   );
   const stepOf = ({ step }: RecordChange) => step ?? (deletesWithoutStep ? batch : null);
   return [...Map.groupBy(changes, ({ table }) => table)].flatMap(([table, group]) => {
-    const log = (logged: readonly RecordChange[], kind: string, join: string) =>
+    const log = (logged: readonly RecordChange[], kind: string, join: string, withStep = true) =>
       logged.length === 0
         ? []
         : [
@@ -97,20 +101,34 @@ function logChanges(
                 workspaceId,
                 revision,
                 table,
-                JSON.stringify(Object.fromEntries(logged.map((one) => [one.id, stepOf(one)]))),
+                JSON.stringify(
+                  Object.fromEntries(logged.map((one) => [one.id, withStep ? stepOf(one) : null])),
+                ),
                 batch,
                 at,
                 actor,
                 currentSchemaVersion(),
               ),
           ];
-    const [removed, stored] = [true, false].map((isRemoval) =>
-      group.filter(({ value }) => (value === null) === isRemoval),
-    ) as [RecordChange[], RecordChange[]];
+    const stored = group.filter(({ value }) => value !== null);
+    const removed = group.filter(({ value }) => value === null);
+    const [unseen = [], seen = []] = [true, false].map((isUnseen) =>
+      removed.filter((one) => isUnseen === (one.last !== undefined && isStorable(one, one.last))),
+    );
+    const last = unseen.map((one) => ({ id: one.id, step: stepOf(one), record: one.last }));
     return [
       ...log(stored, `iif(t.id IS NULL, 'create', 'update')`, 'LEFT'),
       // Deleting what is gone already is no change. "CROSS" makes SQLite begin with the ids, and not read the whole table.
-      ...log(removed, `'delete'`, 'CROSS'),
+      ...log(seen, `'delete'`, 'CROSS'),
+      ...log(unseen, `'update'`, 'CROSS', false),
+      ...toJsonLists(last).map((list) =>
+        db
+          .prepare(
+            `INSERT INTO changes (workspace_id, revision, table_name, record_id, kind, batch_id, step_id, at, actor, data_version, before)
+             SELECT ?1, ?2, ?3, r.value->>'$.id', 'delete', ?5, r.value->>'$.step', ?6, ?7, ?8, r.value->'$.record' FROM json_each(?4) r`,
+          )
+          .bind(workspaceId, revision, table, list, batch, at, actor, currentSchemaVersion()),
+      ),
     ];
   });
 }

@@ -23,6 +23,11 @@ export type SentChange = StorageChange & {
   step?: string | undefined;
   /** What this replaces becomes a version of its own, however soon this follows. */
   keepsVersion?: boolean | undefined;
+  /**
+   * How the record was right before the deletion that `step` names, if that was never stored. A record that was deleted goes
+   * into the trash like this. One that only lost a link gets it back if the deletion does not happen after all.
+   */
+  last?: object | undefined;
 };
 
 /** A change that is not stored yet. */
@@ -33,7 +38,8 @@ export type UnsavedChange = SentChange & {
   base?: object | undefined;
   /**
    * The batches in which a version of this change was sent. When an answer gets lost, nobody here knows whether it
-   * was stored. The server names the batch of everything it has, so the change is recognized then.
+   * was stored. The server names the batch of everything it has, so the change is recognized then. An attempt that
+   * follows without an answer uses the same name, because there can be hundreds of them while there is no connection.
    */
   sent?: readonly string[] | undefined;
   /** The value can be made again, so leaving the page without having saved it loses nothing. */

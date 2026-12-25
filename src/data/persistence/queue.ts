@@ -10,6 +10,7 @@ import {
   type StorageChange,
   type UnsavedChange,
 } from '../gateway/types';
+import { firstOfEach, keyOf } from '../record-key';
 
 export interface SaveStatus {
   phase: 'saved' | 'pending' | 'saving' | 'error';
@@ -43,8 +44,6 @@ interface QueueOptions {
   };
 }
 
-type RecordKey = Pick<StorageChange, 'table' | 'id'>;
-
 export interface PersistenceQueue {
   useStatus: UseBoundStore<StoreApi<SaveStatus>>;
   enqueue: (changes: readonly QueuedChange[]) => void;
@@ -59,6 +58,10 @@ export interface PersistenceQueue {
   drop: (table: TableName, id: string) => void;
   /** Keeps an edit in the history that a later one from elsewhere has overruled. */
   noteLost: (change: UnsavedChange) => void;
+  /** Everything unsaved, for saving it in another way. Call `pause` first. */
+  work: () => UnsavedWork;
+  /** Forgets what was saved that way, except what the user has changed again since. */
+  forget: (saved: UnsavedWork) => void;
   /**
    * Runs something while nothing is being saved. Whatever changes what this tab knows about the server has to run
    * in here: a batch says "I know everything up to there", and that must be true for each of its changes.
@@ -67,17 +70,21 @@ export interface PersistenceQueue {
   /** Stops saving, after a running save has finished. Changes are still collected. */
   pause: () => Promise<void>;
   resume: () => void;
-  /** Forgets everything unsaved. Call `pause` first. */
-  discard: () => void;
   /** Unsaved changes in the order they were made. */
   pending: () => UnsavedChange[];
   /** Secures unsaved changes synchronously because the page may be about to close. */
   secure: () => boolean;
 }
 
+export interface UnsavedWork {
+  changes: readonly UnsavedChange[];
+  /** Edits that were overruled, and are not in the history yet. */
+  lost: readonly UnsavedChange[];
+}
+
 export type QueuedChange = StorageChange & Partial<Omit<UnsavedChange, keyof StorageChange>>;
 
-const keyOf = ({ table, id }: RecordKey) => `${table}:${id}`;
+/** Only batches that were answered with "behind" or refused get another name, so this is more than enough. */
 const MAX_SENT = 50;
 /** More would take the server too long. Such an operation is saved in several steps. */
 const MAX_BATCH = 400;
@@ -96,7 +103,20 @@ const supersede = (older: UnsavedChange, newer: UnsavedChange): UnsavedChange =>
   // The record goes with what was deleted, and the version is worth keeping, whatever happens afterwards.
   step: newer.step ?? older.step,
   keepsVersion: newer.keepsVersion ?? older.keepsVersion,
+  last: lastOf(older, newer),
 });
+
+function lastOf(older: UnsavedChange, newer: UnsavedChange): object | undefined {
+  if (!newer.step) return older.last;
+  const before = older.value ?? undefined;
+  // Several deletions can take links from a record, one after the other. It had all of them before the first one.
+  return newer.value ? (older.last ?? before) : (newer.last ?? before ?? older.last);
+}
+
+const sentIn = (change: UnsavedChange, batchId: string): UnsavedChange =>
+  change.sent?.includes(batchId)
+    ? change
+    : { ...change, sent: [...(change.sent ?? []), batchId].slice(-MAX_SENT) };
 
 /** A record can only be stored after what it refers to, and deleted before that. */
 const placeOf = ({ table, value }: StorageChange) => {
@@ -128,6 +148,8 @@ export function createPersistenceQueue({
   let failures = 0;
   let paused = false;
   let lost: UnsavedChange[] = [];
+  /** Of the batch that is sent now, or was sent last and got no answer. */
+  let batchId: string | null = null;
   /** Gets smaller to find out which change the server does not accept. */
   let limit = MAX_BATCH;
 
@@ -155,13 +177,14 @@ export function createPersistenceQueue({
     }
     return changes;
   };
+  const isIdle = () => waiting.size === 0 && lost.length === 0;
   const publish = (patch: Partial<SaveStatus>) =>
-    useStatus.setState({ ...patch, unsaved: all().size, refused: refused.size });
+    useStatus.setState({ ...patch, unsaved: all().size + lost.length, refused: refused.size });
   /** What to show when nothing is going on. */
   const settle = (patch: Partial<SaveStatus> = {}) => {
     const [first] = refused.values();
     if (first) publish({ ...patch, phase: 'error', error: first.reason });
-    else publish({ ...patch, phase: waiting.size > 0 ? 'pending' : 'saved', error: null });
+    else publish({ ...patch, phase: isIdle() ? 'saved' : 'pending', error: null });
   };
 
   const secure = (): boolean => {
@@ -206,7 +229,7 @@ export function createPersistenceQueue({
       const change = get(key)!;
       refused.delete(key);
       waiting.delete(key);
-      inFlight.set(key, { ...change, sent: [...(change.sent ?? []), id].slice(-MAX_SENT) });
+      inFlight.set(key, sentIn(change, id));
     }
     return [...inFlight.values()];
   };
@@ -231,16 +254,19 @@ export function createPersistenceQueue({
     let failuresInARow = 0;
 
     /** What to do about a batch that cannot be stored as it is. */
-    const examine = async ([change, ...others]: readonly UnsavedChange[], reason: string) => {
+    const examine = async (batch: readonly UnsavedChange[], noted: typeof lost, error: Error) => {
+      const [change, ...others] = batch;
       if (others.length > 0) {
         limit = Math.ceil((others.length + 1) / 2);
         return;
       }
       if (!change) {
-        // It was only about edits that were overruled. They are not worth more attempts.
-        lost = [];
+        // It was only about edits that were overruled. They can wait, but not for something that never works.
+        if (!(error instanceof UnsuitableBatchError)) throw error;
+        lost = lost.filter((edit) => !noted.includes(edit));
         return;
       }
+      const reason = error.message;
       const key = keyOf(change);
       const value = repaired.has(key) ? null : await repair(change);
       const current = waiting.get(key);
@@ -251,12 +277,12 @@ export function createPersistenceQueue({
       waiting.set(key, { ...current, value } as UnsavedChange);
     };
 
-    while (waiting.size > 0 || lost.length > 0) {
-      const id = crypto.randomUUID();
+    while (!isIdle()) {
+      const id = (batchId ??= crypto.randomUUID());
       const known = new Set(refused.keys());
       const batch = takeBatch(id);
-      const isComplete = waiting.size === 0;
-      const noted = lost;
+      const noted = firstOfEach(lost);
+      const isComplete = waiting.size === 0 && noted.length === lost.length;
       // Before it is sent: if the page closes now, the next start must recognize what was stored.
       secure();
       let result: SaveResult;
@@ -270,9 +296,10 @@ export function createPersistenceQueue({
           error instanceof UnsuitableBatchError ||
           (isFailure && isSearching && ++failuresInARow <= FAILURES_IN_A_ROW);
         if (!isToBlame) throw error;
-        await examine(batch, error.message);
+        await examine(batch, noted, error);
         continue;
       }
+      batchId = null;
       failuresInARow = 0;
       if (result.type === 'saved') {
         inFlight = new Map();
@@ -326,7 +353,7 @@ export function createPersistenceQueue({
       await running;
       return waiting.size > 0 && failures === 0 ? saveNow() : failures === 0 && refused.size === 0;
     }
-    if (waiting.size === 0 && lost.length === 0) return refused.size === 0;
+    if (isIdle()) return refused.size === 0;
     if (paused) return false;
     running = exclusive(run);
     try {
@@ -393,6 +420,22 @@ export function createPersistenceQueue({
       lost = [...lost, change];
       secureSoon();
       if (failures === 0 && !running) schedule(persistDelay);
+      publish({});
+    },
+    work: () => ({ changes: [...all().values()], lost }),
+    forget(saved) {
+      for (const { value, ...record } of saved.changes) {
+        const key = keyOf(record);
+        const current = get(key);
+        waiting.delete(key);
+        refused.delete(key);
+        // It may have been merged with something that nobody here has seen. What was sent is part of it in any case.
+        if (current && current.value !== value) {
+          waiting.set(key, { ...current, base: value ?? undefined });
+        }
+      }
+      lost = lost.filter((edit) => !saved.lost.includes(edit));
+      settle();
     },
     exclusive,
     async pause() {
@@ -403,15 +446,7 @@ export function createPersistenceQueue({
     },
     resume() {
       paused = false;
-      if (waiting.size > 0) schedule(persistDelay);
-    },
-    discard() {
-      waiting = new Map();
-      refused = new Map();
-      lost = [];
-      failures = 0;
-      secure();
-      settle();
+      if (!isIdle()) schedule(persistDelay);
     },
     pending: () => [...all().values()],
     secure,

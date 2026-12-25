@@ -173,18 +173,24 @@ describe('restoring from the trash', () => {
     expect(state(app).relationships.size).toBe(1);
   });
 
-  it('tells about links to something that was deleted as well', async () => {
-    const { app, kafka, question } = await openWithKafka();
-    act(app, (tx) => deleteQuestions(tx, [question.id]));
-    const ofQuestion = await latest(app);
-    act(app, (tx) => deleteConcepts(tx, [kafka.id]));
-    expect(await restore(app, ofQuestion)).toMatchObject({ lostLinks: 1 });
-    app.undo();
-    const ofKafka = (await entries(app)).find(({ step }) => step !== ofQuestion)!.step;
-    expect(await restore(app, ofKafka)).toMatchObject({ lostLinks: 0 });
-    expect(await restore(app, ofQuestion)).toMatchObject({ lostLinks: 0 });
-    expect(state(app).questions.get(question.id)?.conceptIds).toContain(kafka.id);
-  });
+  it.each(['at once', 'later'])(
+    'tells about links to something that was deleted as well, and keeps them when undone %s',
+    async (when) => {
+      const { app, kafka, question } = await openWithKafka();
+      const { conceptIds } = state(app).questions.get(question.id)!;
+      act(app, (tx) => deleteQuestions(tx, [question.id]));
+      const ofQuestion = await latest(app);
+      act(app, (tx) => deleteConcepts(tx, [kafka.id]));
+      expect(await restore(app, ofQuestion)).toMatchObject({ lostLinks: 1 });
+      if (when === 'later') await app.persistence.flush();
+      app.undo();
+      for (const name of ['Kafka', 'Why Kafka?']) {
+        const entry = (await entries(app)).find(({ items }) => items[0]!.name === name)!;
+        expect(await restore(app, entry.step)).toMatchObject({ lostLinks: 0 });
+      }
+      expect(state(app).questions.get(question.id)?.conceptIds).toEqual(conceptIds);
+    },
+  );
 
   it('can be undone, and is refused when somebody else was faster', async () => {
     const { app, kafka } = await openWithKafka();

@@ -86,6 +86,33 @@ export function losesEdit({ table, value, base }: UnsavedChange, resolved: Row |
   );
 }
 
+/** What becomes of a change that meets the record as it is by now. */
+interface Outcome {
+  /** What must be stored. */
+  value: Row | null;
+  /** The version for the trash, if this is still a deletion and nobody has stored it. */
+  last: Row | undefined;
+  /** What the user has written here, if some of it is in neither. It goes into the history. */
+  lost: UnsavedChange | undefined;
+}
+
+/**
+ * Decides like `resolveChange`, and also about what the user had written right before deleting the record: it is part
+ * of what goes into the trash, or of the record itself if the deletion does not happen after all.
+ */
+export function reconcile(change: UnsavedChange, stored: Row | undefined | null): Outcome {
+  const value = resolveChange(change, stored);
+  const written = change.value ? change : change.last && withValue(change, change.last as Row);
+  if (!written) return { value, last: undefined, lost: undefined };
+  const combined = change.value ? value : resolveChange(written, stored);
+  const lost = losesEdit(written, combined) ? written : undefined;
+  if (change.value || value) return { value: combined, last: undefined, lost };
+  return { value, last: combined && !isSame(combined, stored) ? combined : undefined, lost };
+}
+
+const withValue = (change: UnsavedChange, value: Row): UnsavedChange =>
+  ({ ...change, value, last: undefined }) as UnsavedChange;
+
 /**
  * A snapshot as it would be if the changes had been saved before it was taken. Changes that do not
  * fit to a damaged record are passed to `onFailure` and left out; without it, they are an error.

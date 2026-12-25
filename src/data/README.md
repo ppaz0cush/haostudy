@@ -53,14 +53,15 @@ from `index.ts` only.
 - `undo`, `redo` and `undoHandle` return an `UndoResult`. With `done: false` nothing was taken back; `toast` and
   `toastUndo` say so.
 
-**Saving.** Each of these was once a way to lose text. `tabs.test.ts` has a scenario for every one of them.
+**Saving.** Each of these was once a way to lose text. `tabs.test.ts` or `unsaved-work.test.ts` has a scenario for every one of them.
 
 - Whatever changes `position` runs in `persistence.exclusive`. A batch says "I know everything up to there", and that must be true for
   each of its changes.
 - A tab knows a change only when it has also loaded the text that it shows or has changed (`loadNeeded`). A document that it has never
   loaded is looked up before the first save (`findUnseen`).
 - An answer can get lost. Every change remembers the batches it was sent in, and the server names the batch of everything it has. That is
-  how a tab recognizes its own work (`recognizeOwn`), also after a crash. Never compare times or contents for that.
+  how a tab recognizes its own work (`recognizeOwn`), also after a crash. Never compare times or contents for that. A batch keeps its
+  name until there is an answer: hundreds of attempts without a connection would push the one that counts out of the list.
 - An unsaved change is newer than what is stored. Everything that loads by id asks the queue first.
 - Never write a record without its `base`.
 - What was combined may contradict itself, for example a concept in a topic that is gone. `repairReferences` in the domain fixes that. The
@@ -72,14 +73,22 @@ from `index.ts` only.
   forgotten once its changes are in the journal of the new tab. What fits to no workspace stays.
 - Times only decide between two real changes, because clocks are set back now and then. When something was really changed is the later
   of `updatedAt`, which the user may have set by hand, and `datesSetAt`.
-- An edit that a later one overrules is noted in the history (`noteLost`).
+- An edit that a later one overrules is noted in the history (`noteLost`). That waits like any other change, also for hours.
+- `reconcile` is the only place that decides what becomes of a change that meets another version. Everything that combines asks it: catching
+  up, recovering what closed tabs left, and adding to data that was put aside.
+- What was written and deleted before it could be saved goes into the trash as it was at last (`last`), because the server has never
+  seen it. When only a link was taken from a record, `last` is how it was before, to give the link back.
+- A field that keeps its text until it is left tells the app about it (`useUncommittedInput` in `shared`). Otherwise Ctrl+S would claim that
+  everything is saved.
 - A deletion that was not saved yet gives way to a later edit from elsewhere. Then everything that would have gone with the record stays as well
-  (`belongings.ts`). Once a deletion is saved, it counts, and the record is in the trash.
+  (`belongings.ts`), but what the user has written into it does. Once a deletion is saved, it counts, and the record is in the trash.
+- What cannot stay because of a deletion that waits gets the same `step`, so that both come back together.
 
 **Replacing everything**
 
 - A workspace has an id. After it was replaced, tabs that still show the old one cannot write into the new one; what they had not saved
-  is added to the data that was put aside (`saveLate`). Two states of a workspace must never share an id.
+  is added to the data that was put aside (`saveLate`). What is stored there then is merged with texts that the tab has never seen, so
+  it must not take it for its own work. Two states of a workspace must never share an id.
 - An import fills a new workspace, reads everything back, compares it, and only then switches (`server/import.ts`).
 - The server remembers where the data came from (`source`). It names the data and not the way it arrived, so `findEarlierImport` recognizes
   the same data the second time. Give every new kind of import a `source` like that.
@@ -101,7 +110,8 @@ Changing a stored type needs a migration. Follow `.agents/skills/change-data-mod
 
 ## Tests
 
-`tabs.test.ts` (tabs, computers, crashes, lost answers), `workspace.test.ts` (start, import, replacing), `backup.test.ts`,
+`tabs.test.ts` (tabs, computers, crashes, lost answers), `unsaved-work.test.ts` (what is written or deleted before it was saved),
+`overruled-deletion.test.ts`, `workspace.test.ts` (start, import, replacing), `backup.test.ts`,
 `drawings.test.ts`, `documents.test.ts`, `earlier-versions.test.ts` (data of every version so far), `legacy/browser-data.test.ts`,
 `transactions.test.ts` and `revert.test.ts` (undo), `settings.test.ts`, `persistence/queue.test.ts`, `merge.test.ts`,
 `zip.test.ts`, `server/copy.test.ts`, `server/import.test.ts`.

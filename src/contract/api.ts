@@ -86,6 +86,8 @@ export interface RecordChange {
   step?: string | undefined;
   /** What this replaces must stay in the history: the user has decided to replace it, or a program does. */
   keepsVersion?: boolean | undefined;
+  /** How a deleted record was at last, if the server has never seen it like that. The trash gets it. */
+  last?: WireRecord | undefined;
 }
 
 const recordChange = z.object({
@@ -99,15 +101,18 @@ const recordChange = z.object({
   keepsVersion: z.boolean().optional().meta({
     description: 'Keep the text or drawing that this replaces as a version, whatever its age',
   }),
+  last: z.record(z.string(), z.unknown()).optional().meta({
+    description:
+      'For a deletion: how the record was at last, if that was never saved. Then this goes into the trash',
+  }),
 });
 
 export const saveRequestSchema = z.object({
   since: positionSchema.meta({ description: 'What the client knows already' }),
-  batch: z
-    .string()
-    .min(8)
-    .max(64)
-    .meta({ description: 'A new id for every attempt, by which clients recognize their own work' }),
+  batch: z.string().min(8).max(64).meta({
+    description:
+      'A new id for every batch, by which clients recognize their own work. The same again if there was no answer',
+  }),
   changes: z.array(recordChange).max(10_000),
   lost: z
     .array(recordChange)

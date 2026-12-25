@@ -127,14 +127,17 @@ async function exchangeWorkspace(exchange: () => Promise<string>): Promise<void>
   await leaveReplacedWorkspace();
 }
 
+let leaving: Promise<void> | null = null;
+/** Several messages can tell a tab at once that its data was replaced. */
+const leaveReplacedWorkspace = (): Promise<void> =>
+  (leaving ??= leave().finally(() => (leaving = null)));
+
 /** What this tab has not saved belongs to the data that was put aside. */
-async function leaveReplacedWorkspace(): Promise<void> {
+async function leave(): Promise<void> {
   await persistence.pause();
-  const changes = persistence.pending();
-  if (changes.length > 0 && (await saveLate(current!.id, currentPosition(), changes))) {
-    persistence.discard();
-  }
-  // The journal keeps what is left, together with the workspace it belongs to.
+  const work = persistence.work();
+  if (await saveLate(current!.id, currentPosition(), work)) persistence.forget(work);
+  // The journal keeps what is left, together with the workspace it belongs to. The user may have gone on typing.
   persistence.secure();
   window.location.reload();
 }

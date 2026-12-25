@@ -111,7 +111,12 @@ export const migrateRecord = (
 
 /** Upgrades a change that was put aside by an older version, together with what it was based on. */
 export const migrateChange = <
-  C extends { table: TableName; value: object | null; base?: object | undefined },
+  C extends {
+    table: TableName;
+    value: object | null;
+    base?: object | undefined;
+    last?: object | undefined;
+  },
 >(
   change: C,
   fromVersion: number,
@@ -122,6 +127,7 @@ export const migrateChange = <
     ...change,
     value: change.value && upgrade(change.value),
     base: change.base && upgrade(change.base),
+    ...(change.last && { last: upgrade(change.last) }),
   };
 };
 

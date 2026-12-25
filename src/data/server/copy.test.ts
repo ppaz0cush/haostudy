@@ -120,12 +120,22 @@ describe('the copy of the workspace in this browser', () => {
     );
   });
 
-  it('is no reason not to start when it cannot be read', async () => {
+  it('is no reason not to start when it cannot be read, or lacks something', async () => {
     const app = await openApp();
     app.addConcept('Redis');
     await app.persistence.flush();
-    const read = () => Promise.reject(new Error('Damaged'));
-    const { collections } = await start({ ...copyOn(1), read });
-    expect(collections).toEqual(await everythingOnTheServer(app));
+    await renewCopy();
+    const complete = (await copyOn(1).read())!;
+    const { questions: _, ...collections } = complete.collections;
+    const damaged: (() => Promise<unknown>)[] = [
+      () => Promise.reject(new Error('Damaged')),
+      async () => ({}),
+      async () => ({ ...complete, position: undefined }),
+      async () => ({ ...complete, collections }),
+    ];
+    for (const read of damaged) {
+      const started = await start({ ...copyOn(1), read: read as CopyStore['read'] });
+      expect(started.collections).toEqual(await everythingOnTheServer(app));
+    }
   });
 });

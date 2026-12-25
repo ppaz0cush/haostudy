@@ -11,6 +11,7 @@ import { createRecordingTx, useEntities, type EntityChange } from './entity-stor
 import type { DeletedRecord } from './gateway/history';
 import { idsIn } from './ids-in';
 import { getGateway, journal, persistence } from './persistence';
+import { rememberOriginal } from './publish';
 import { revert } from './revert';
 import { checkNow } from './sync';
 import { transact } from './transactions';
@@ -73,7 +74,7 @@ function toChanges(records: readonly DeletedRecord[]): EntityChange[] {
   );
 }
 
-/** What has come back of these changes, and what has not. */
+/** What has come back of these changes, and what has not. Remembers what is missing. */
 function compare(changes: readonly EntityChange[]): RestoreResult {
   const result: RestoreResult = { restored: {}, incomplete: {}, replaced: {}, lostLinks: 0 };
   const lostLinks = new Set<string>();
@@ -87,9 +88,9 @@ function compare(changes: readonly EntityChange[]): RestoreResult {
       if (!current) continue;
     } else if (current) continue;
     const present = new Set(linksOf(collection, current ?? after!));
-    for (const link of linksOf(collection, before!)) {
-      if (!present.has(link)) lostLinks.add(`${id} ${link}`);
-    }
+    const missing = linksOf(collection, before!).filter((link) => !present.has(link));
+    for (const link of missing) lostLinks.add(`${id} ${link}`);
+    if (current && missing.length > 0) rememberOriginal(id, current, before!);
   }
   return { ...result, lostLinks: lostLinks.size };
 }

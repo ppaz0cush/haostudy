@@ -25,7 +25,7 @@ import {
   type StorageChange,
 } from '../gateway/types';
 import { RequestError, type Connection } from './connection';
-import type { CopyStore, WorkspaceCopy } from './copy';
+import { isComplete, type CopyStore, type WorkspaceCopy } from './copy';
 import { checksumOf, downloadFile, PARALLEL_FILES, uploadFile } from './files';
 import { createHistoryGateway } from './history';
 import { importSnapshot } from './import';
@@ -110,7 +110,8 @@ export function createServerGateway(
 
   return {
     async loadWorkspace() {
-      const copy = (await copies?.read().catch(() => null)) ?? null;
+      const found = await copies?.read().catch(() => null);
+      const copy = found && isComplete(found) ? found : null;
       const known = copy && (await readFromCopy(copy));
       const read = known ?? (await readCurrent(COLLECTION_NAMES));
       if (!read) return null;
@@ -223,13 +224,17 @@ async function saveBatch(
   });
   if (refused.length > 0) return { type: 'refused', refused };
 
-  const toChange = ({ table, id, value, step, keepsVersion }: SentChange): RecordChange => ({
-    table,
-    id,
-    value: value && toWire(table, value, checksums.get(id)),
-    step,
-    keepsVersion,
-  });
+  const toChange = (change: SentChange): RecordChange => {
+    const { table, id, value, step, keepsVersion, last } = change;
+    return {
+      table,
+      id,
+      value: value && toWire(table, value, checksums.get(id)),
+      step,
+      keepsVersion,
+      last: value || !last ? undefined : toWire(table, last as StoredRecords[TableName]),
+    };
+  };
   try {
     const position = await connection.send<Position>('POST', pathOf(workspaceId, 'changes'), {
       since,

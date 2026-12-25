@@ -8,7 +8,7 @@ import {
 } from '@/domain';
 import type { Position } from '@/contract';
 import { UI } from '@/shared/config/ui-config';
-import { keepBelongings } from './belongings';
+import { keepBelongings, mentions } from './belongings';
 import { isDocumentKnown, receiveDocument } from './documents';
 import { isDrawingKnown, receiveDrawing } from './drawings';
 import {
@@ -26,7 +26,7 @@ import {
   type StorageChange,
   type UnsavedChange,
 } from './gateway/types';
-import { isSame, losesEdit, recognizeOwn, resolveChange } from './merge';
+import { isSame, recognizeOwn, reconcile } from './merge';
 import { connectHandlers, getGateway, persistence } from './persistence';
 import { publish } from './publish';
 import { keyOf } from './record-key';
@@ -197,16 +197,15 @@ export function mergeUnsaved(
   if (!local) return { apply: () => found, overruled: [] };
   const { table, id } = found;
   const own = recognizeOwn(local, found);
-  const value = resolveChange(own, found.value);
-  const isLost = losesEdit(own, value);
+  const { value, last, lost } = reconcile(own, found.value);
   return {
     overruled: !own.value && value ? [own] : [],
     apply() {
-      if (isLost) persistence.noteLost(own);
-      if (isSame(value, found.value)) persistence.drop(table, id);
+      if (lost) persistence.noteLost(lost);
+      if (isSame(value, found.value) && !last) persistence.drop(table, id);
       else {
         const base = found.value ?? undefined;
-        persistence.rebase({ ...own, value, base } as UnsavedChange);
+        persistence.rebase({ ...own, value, last, base } as UnsavedChange);
       }
       return { table, id, value } as StorageChange;
     },
@@ -236,8 +235,17 @@ export function fitTogether(records: readonly { table: string; id: Id }[]): void
   const tx = createRecordingTx();
   repairReferences(tx, refs);
   for (const id of findRated(refs)) summarizeReviews(tx, id);
-  publish(tx.changes().filter(({ before, after }) => !isSame(before, after)));
+  const changes = tx.changes().filter(({ before, after }) => !isSame(before, after));
+  for (const [cause, group] of Map.groupBy(changes, ({ before }) => findCause(before))) {
+    publish(group, cause);
+  }
 }
+
+/** The deletion that waits here and takes away what the record needs. Both have to return from the trash together. */
+const findCause = (record: object | undefined): string | undefined =>
+  persistence
+    .pending()
+    .find(({ id, value, step }) => !value && step && mentions(record, new Set([id])))?.step;
 
 /**
  * Questions whose reviews have to be counted again, because both versions of them may count the same review. A
@@ -249,7 +257,8 @@ function findRated(refs: readonly { collection: CollectionName; id: Id }[]): Set
     const unsaved = persistence.get(collection, id);
     if (unsaved?.table === 'questions') return [id];
     if (unsaved?.table !== 'questionReviews') return [];
-    return (unsaved.value ?? (unsaved.base as QuestionReview | undefined))?.questionId ?? [];
+    const review = unsaved.value ?? unsaved.last ?? unsaved.base;
+    return (review as QuestionReview | undefined)?.questionId ?? [];
   });
   return new Set(ids);
 }

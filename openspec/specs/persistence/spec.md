@@ -15,6 +15,12 @@ The app SHALL save every change on the server without an explicit action, SHALL 
 - **WHEN** the page is closed immediately after the last keystroke
 - **THEN** that keystroke is present on the next start
 
+#### Scenario: Ctrl+S while typing a title or description
+
+- **WHEN** the user presses Ctrl+S without leaving the field
+- **THEN** what was typed so far is stored, and typing goes on
+- **AND** the app does not say that everything is saved while that is not true
+
 #### Scenario: The clock was set back
 
 - **WHEN** something is changed or deleted after the clock of the computer was set back
@@ -32,7 +38,7 @@ The app SHALL keep changes that could not be saved, retry automatically, and res
 #### Scenario: An answer gets lost
 
 - **WHEN** the server has saved something, but the answer does not arrive
-- **THEN** nothing is doubled, brought back or deleted when saving is repeated, also after a restart
+- **THEN** nothing is doubled, brought back or deleted when saving is repeated, also after a restart or many hours without a connection
 
 #### Scenario: One change is not accepted
 
@@ -57,11 +63,13 @@ The app SHALL show changes from one tab in all others at once, and those from ot
 
 - **WHEN** two computers change the same title without knowing of each other
 - **THEN** the later one counts, and the other one is kept in the history
+- **AND** the same is true for two tabs that were closed before they could save
 
 #### Scenario: Deleted without a connection, and edited elsewhere since
 
 - **WHEN** a question or a concept is deleted on a computer without a connection, and edited on another one before that computer is online again
 - **THEN** it stays with the edit, and with its reviews, connections, places on boards and links
+- **AND** nothing that was written on the first computer is taken back
 
 #### Scenario: One deletes what the other one uses
 

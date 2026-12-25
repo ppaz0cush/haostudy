@@ -90,6 +90,11 @@ The app SHALL list everything that was deleted, latest first, until the user del
 - **WHEN** a concept with 14 connections and places on three boards was deleted
 - **THEN** the trash has one entry for all of it
 
+#### Scenario: Deleted before it was saved
+
+- **WHEN** something was written or changed without a connection and deleted before it could be saved
+- **THEN** the trash has it with the last words that were written
+
 #### Scenario: Removed from a board
 
 - **WHEN** a concept is only removed from a board
@@ -108,6 +113,11 @@ The app SHALL restore everything that was deleted in the same step, with the sam
 
 - **WHEN** a concept is restored while one of its boards is in the trash
 - **THEN** everything else is restored, the app says that one place on a board is still in the trash, and restoring the entry again after the board brings it back
+
+#### Scenario: Restore in another order
+
+- **WHEN** a question comes back without a link, because the concept is in the trash as well, and the user takes that back
+- **THEN** the question is in the trash with all of its links, and has them when it is restored after the concept
 
 #### Scenario: Restored elsewhere
 

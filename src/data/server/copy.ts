@@ -1,4 +1,5 @@
 import { currentSchemaVersion, type Position, type WorkspaceCollections } from '@/contract';
+import { COLLECTION_NAMES } from '@/domain';
 
 /**
  * The metadata of the workspace as the server had it at one moment. With it, a start only has to ask for what has
@@ -11,6 +12,11 @@ export interface WorkspaceCopy {
   /** When everything was loaded for the last time. */
   loadedAt: number;
 }
+
+/** Whatever the reason is that something is missing: the server has everything, so the app must start. */
+export const isComplete = (copy: Partial<WorkspaceCopy>): copy is WorkspaceCopy =>
+  Boolean(copy.id && copy.position?.head) &&
+  COLLECTION_NAMES.every((name) => Array.isArray(copy.collections?.[name]));
 
 export interface CopyStore {
   /** Null when there is none that this version of the app can use. */

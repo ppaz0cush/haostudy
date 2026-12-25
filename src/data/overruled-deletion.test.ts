@@ -137,4 +137,57 @@ describe('a deletion that was overruled', () => {
     expect(questions.find(({ id }) => id === asked.id)?.title).toBe('What is Redis for?');
     expect(questionReviews.filter(({ questionId }) => questionId === asked.id)).toHaveLength(2);
   });
+
+  it('does not take back what was written in the questions about it, before or after', async () => {
+    const setup = await openTwoComputers();
+    const { a, b, redis, kafka, asked } = setup;
+    const edit = (patch: object) => run(a, (tx) => updateQuestions(tx, [asked.id], patch));
+    await meet(
+      setup,
+      () => {
+        edit({ title: 'A better title' });
+        // Two deletions take links from the same question, and only one of them happens.
+        edit({ conceptIds: [redis.id, kafka.id] });
+        run(a, (tx) => deleteConcepts(tx, [redis.id]));
+        run(a, (tx) => deleteConcepts(tx, [kafka.id]));
+        edit({ note: 'Learned today' });
+      },
+      () => run(b, (tx) => updateConcepts(tx, [redis.id], { description: 'In-memory' })),
+    );
+    for (const { questions } of [await storedIn(b), await storedIn(a)]) {
+      expect(questions.find(({ id }) => id === asked.id)).toMatchObject({
+        title: 'A better title',
+        note: 'Learned today',
+        conceptIds: [redis.id],
+      });
+    }
+  });
+
+  it('gives back links and reviews that were not saved yet', async () => {
+    const setup = await openTwoComputers();
+    const { a, b, redis, asked } = setup;
+    let id = '';
+    await meet(
+      setup,
+      () => {
+        ({ id } = a.addQuestion('Is Redis fast?', { conceptIds: [redis.id] }));
+        run(a, (tx) => recordReview(tx, asked.id, 5));
+        run(a, (tx) => deleteConcepts(tx, [redis.id]));
+        run(a, (tx) => deleteQuestions(tx, [asked.id]));
+      },
+      () => {
+        run(b, (tx) => updateConcepts(tx, [redis.id], { description: 'In-memory' }));
+        run(b, (tx) => updateQuestions(tx, [asked.id], { title: 'What is Redis for?' }));
+      },
+    );
+    const { questions, questionReviews } = await storedIn(b);
+    expect(questions.find((question) => question.id === id)?.conceptIds).toEqual([redis.id]);
+    expect(questions.find((question) => question.id === asked.id)).toMatchObject({
+      title: 'What is Redis for?',
+      conceptIds: [redis.id],
+      reviewCount: 3,
+      confidence: 5,
+    });
+    expect(questionReviews.filter(({ questionId }) => questionId === asked.id)).toHaveLength(3);
+  });
 });
