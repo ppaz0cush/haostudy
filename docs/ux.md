@@ -26,7 +26,7 @@ what the existing screens do.
 | Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages        |
 | Actions on several           | Select with checkbox, X, Shift or Ctrl; the filter row turns into a toolbar       |
 | Filter                       | `FilterButton`, always visible, so that a filter is one click away                |
-| Confirmation with a way back | `toast` with an Undo action                                                       |
+| Confirmation with a way back | `toast` with an Undo action. It mentions the trash when knowledge was deleted     |
 | Nothing to show              | `EmptyState` with the next sensible action                                        |
 
 In tables, a click on the title opens the item; a click on any other cell edits it.

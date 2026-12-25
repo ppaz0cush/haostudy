@@ -298,7 +298,7 @@ describe('texts and drawings that belong to nothing', () => {
     const { items } = await app.readOwnerless();
     expect(items).toMatchObject([{ id: `doc_${kafka.id}`, excerpt: 'About Kafka' }]);
     expect(await app.adoptOwnerless(items[0]!)).toEqual({ collection: 'concepts', id: kafka.id });
-    await app.persistence.flush();
+    // It is about what this tab has just done, whether that is saved already or not.
     expect((await app.readOwnerless()).items).toEqual([]);
   });
 

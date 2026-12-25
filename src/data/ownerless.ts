@@ -9,15 +9,18 @@ import {
 import type { OwnerlessContent, OwnerlessList } from '@/contract';
 import { saveDocument } from './documents';
 import { useEntities } from './entity-store';
-import { getGateway } from './persistence';
+import { getGateway, persistence } from './persistence';
 import { checkNow } from './sync';
 import { transact } from './transactions';
 
 /**
- * Texts and drawings that belong to nothing. This only happens when something went wrong, for example on another
- * computer that saved very late.
+ * Texts and drawings that belong to nothing: a drawing that was removed from its text, or a text that a computer saved
+ * very late. What this tab has changed a moment ago is considered.
  */
-export const readOwnerless = (): Promise<OwnerlessList> => getGateway().history.readOwnerless();
+export async function readOwnerless(): Promise<OwnerlessList> {
+  await persistence.flush();
+  return getGateway().history.readOwnerless();
+}
 
 /**
  * Gives a text or drawing an owner again: the one it was written for if that has no other text by now, and otherwise

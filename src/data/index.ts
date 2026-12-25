@@ -58,7 +58,15 @@ export {
   type TextOwner,
 } from './history';
 export * from './indexes';
-export { currentSchemaVersion, migrateRecord, type KeptWorkspace } from '@/contract';
+export {
+  currentSchemaVersion,
+  migrateRecord,
+  type ContentTable,
+  type ContentVersion,
+  type KeptWorkspace,
+  type OwnerlessContent,
+  type TrashEntry,
+} from '@/contract';
 export { adoptOwnerless, readOwnerless } from './ownerless';
 export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readAttachment, readContent } from './read-content';

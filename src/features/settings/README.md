@@ -2,7 +2,7 @@
 
 - `AppearanceSettings` edits `shared/preferences`. A new preference needs a default there and a row here.
 - `TopicSettings` and `ConnectionSettings` manage topics and kinds of connection. Both are workspace data.
-- `DataSettings` shows how much is stored, cleans up unused documents, and replaces the workspace. `BackupSettings` downloads and
+- `DataSettings` shows how much is stored, leads to the trash (`features/history`), and replaces the workspace. `BackupSettings` downloads and
   restores backups. `EarlierData` lists everything that was replaced.
 - `BackupReminder` is shown in the sidebar. `last-backup.ts` notes when the first change was made that is in no backup.
 - `AiAccessSettings` switches AI access on and copies the configuration for assistants (`features/ai-access`).

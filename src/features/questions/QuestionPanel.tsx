@@ -1,6 +1,7 @@
 import { FileQuestion } from 'lucide-react';
 import { useQuestion } from '@/data';
 import type { Id, Question } from '@/domain';
+import { TrashLink } from '@/features/history';
 import { cn } from '@/shared/lib/cn';
 import { ArchivedBanner } from '@/shared/ui/ArchivedBanner';
 import { DetailSection } from '@/shared/ui/DetailPage';
@@ -60,6 +61,7 @@ export function MissingQuestion() {
       icon={FileQuestion}
       title="This question no longer exists"
       description="It was deleted, or the link belongs to different data."
+      action={<TrashLink />}
     />
   );
 }

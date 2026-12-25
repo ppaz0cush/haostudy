@@ -1,4 +1,6 @@
+import { useNavigate } from 'react-router';
 import { emptySnapshot, replaceWorkspace, useEntities, type WorkspaceSnapshot } from '@/data';
+import { routes } from '@/navigation';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
@@ -20,6 +22,7 @@ export function DataSettings() {
 }
 
 function StorageSettings() {
+  const navigate = useNavigate();
   const concepts = useEntities((state) => state.concepts.size);
   const relationships = useEntities((state) => state.relationships.size);
   const questions = useEntities((state) => state.questions.size);
@@ -34,6 +37,12 @@ function StorageSettings() {
         label="Content"
         description={`${plural(concepts, 'concept')}, ${plural(relationships, 'connection')}, ${plural(questions, 'question')}, ${plural(boards, 'board')}`}
       />
+      <SettingRow
+        label="Trash"
+        description="What you have deleted stays there until you delete it for good."
+      >
+        <Button onClick={() => void navigate(routes.trash)}>Open trash</Button>
+      </SettingRow>
     </SettingGroup>
   );
 }

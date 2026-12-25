@@ -32,8 +32,10 @@ function remove(type: RelationshipType, usage: number): void {
   transact({ label: 'Delete kind of connection' }, (tx) => deleteRelationshipType(tx, type.id));
   toast({
     title: `Deleted “${type.name}”`,
-    description:
-      usage > 0 ? `${plural(usage, 'connection')} became “related to” instead.` : undefined,
+    description: [
+      'It is in the trash.',
+      ...(usage > 0 ? [`${plural(usage, 'connection')} became “related to” instead.`] : []),
+    ].join(' '),
     action: { label: 'Undo', onClick: undoHandle() },
   });
 }

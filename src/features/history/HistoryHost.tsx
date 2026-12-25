@@ -1,0 +1,24 @@
+import { lazy, Suspense, useEffect } from 'react';
+import { useLocation } from 'react-router';
+import { closeHistory, useOpenHistory } from './history-session';
+
+const HistoryDialog = lazy(() =>
+  import('./HistoryDialog').then((module) => ({ default: module.HistoryDialog })),
+);
+
+/** Mounted once in the app shell, so that every menu can open the history. */
+export function HistoryHost() {
+  return <OpenHistory key={useLocation().key} />;
+}
+
+/** Closes with the page that it was opened on. */
+function OpenHistory() {
+  const owner = useOpenHistory((state) => state.owner);
+  useEffect(() => closeHistory, []);
+  if (!owner) return null;
+  return (
+    <Suspense>
+      <HistoryDialog key={owner.id} owner={owner} />
+    </Suspense>
+  );
+}

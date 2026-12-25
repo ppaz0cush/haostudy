@@ -122,7 +122,11 @@ export function useTableView<F extends { archived: boolean }>(source: TableViewS
     deleteView: (id: Id) => {
       const title = `Deleted view “${nameOf(id)}”`;
       transact({ label: 'Delete view' }, (tx) => deleteSavedView(tx, id));
-      toast({ title, action: { label: 'Undo', onClick: undoHandle() } });
+      toast({
+        title,
+        description: 'It is in the trash.',
+        action: { label: 'Undo', onClick: undoHandle() },
+      });
     },
   };
 }

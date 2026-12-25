@@ -85,14 +85,14 @@ The app SHALL show changes from one tab in all others at once, and those from ot
 - **WHEN** two versions of a drawing exist, for example after a crash
 - **THEN** both are kept, and the user can look at both before deleting one
 
-### Requirement: Cleaning up is safe
+### Requirement: Nothing is cleaned up on its own
 
-The app SHALL delete unused documents, drawings and files only on request, and only while nothing can bring back their owners.
+The app SHALL keep the texts and drawings of what was deleted until the user deletes them for good in the trash (see the capability `history`).
 
-#### Scenario: Another tab is open
+#### Scenario: Another tab still has something to save
 
-- **WHEN** the user asks to clean up while another tab is open
-- **THEN** nothing is deleted and the app asks to close the other tabs
+- **WHEN** the user empties the trash while another tab of this browser has unsaved changes of a text in it
+- **THEN** that text is kept
 
 ### Requirement: Backup and restore
 

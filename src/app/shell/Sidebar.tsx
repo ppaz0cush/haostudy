@@ -10,6 +10,7 @@ import {
   Search,
   Settings,
   Sun,
+  Trash2,
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
@@ -89,30 +90,13 @@ export function Sidebar() {
           shortcut={SHORTCUTS.search.keys}
           onClick={openSearch}
         />
-        {MAIN.map(({ to, label, icon: Icon, shortcut }) => (
-          <Tooltip key={to} label={label} shortcut={shortcut} side="right">
-            <NavLink
-              to={to}
-              aria-label={label}
-              className={({ isActive }) =>
-                cn(ITEM, 'w-7 justify-center px-0', isActive && 'bg-active text-fg')
-              }
-            >
-              <Icon size={16} aria-hidden />
-            </NavLink>
-          </Tooltip>
+        {MAIN.map(({ to, label, icon, shortcut }) => (
+          <IconLink key={to} to={to} label={label} icon={icon} shortcut={shortcut} side="right" />
         ))}
         <div className="mt-auto flex flex-col items-center gap-1">
           {themeButton}
-          <Tooltip label="Settings" side="right">
-            <NavLink
-              to={routes.settings()}
-              aria-label="Settings"
-              className={cn(ITEM, 'w-7 justify-center px-0')}
-            >
-              <Settings size={16} aria-hidden />
-            </NavLink>
-          </Tooltip>
+          <IconLink to={routes.trash} label="Trash" icon={Trash2} side="right" />
+          <IconLink to={routes.settings()} label="Settings" icon={Settings} side="right" />
         </div>
       </nav>
     );
@@ -176,15 +160,14 @@ export function Sidebar() {
           <SaveIndicator />
         </span>
         {themeButton}
-        <Tooltip label="Settings" shortcut={SHORTCUTS.goSettings.keys} side="top">
-          <NavLink
-            to={routes.settings()}
-            aria-label="Settings"
-            className={cn(ITEM, 'w-7 justify-center px-0')}
-          >
-            <Settings size={16} aria-hidden />
-          </NavLink>
-        </Tooltip>
+        <IconLink to={routes.trash} label="Trash" icon={Trash2} side="top" />
+        <IconLink
+          to={routes.settings()}
+          label="Settings"
+          icon={Settings}
+          shortcut={SHORTCUTS.goSettings.keys}
+          side="top"
+        />
       </div>
       <ResizeHandle
         label="Resize sidebar"
@@ -196,6 +179,30 @@ export function Sidebar() {
         onResize={(width) => useShell.setState({ sidebarWidth: width })}
       />
     </nav>
+  );
+}
+
+interface IconLinkProps {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  shortcut?: string;
+  side: 'top' | 'right';
+}
+
+function IconLink({ to, label, icon: Icon, shortcut, side }: IconLinkProps) {
+  return (
+    <Tooltip label={label} shortcut={shortcut} side={side}>
+      <NavLink
+        to={to}
+        aria-label={label}
+        className={({ isActive }) =>
+          cn(ITEM, 'w-7 justify-center px-0', isActive && 'bg-active text-fg')
+        }
+      >
+        <Icon size={16} aria-hidden />
+      </NavLink>
+    </Tooltip>
   );
 }
 
