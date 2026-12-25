@@ -48,10 +48,17 @@ The app SHALL connect concepts by dragging from one to another, and SHALL offer 
 - **WHEN** a connection is dropped on empty space
 - **THEN** the app asks for a concept, creates or places it there, and connects it
 
+#### Scenario: Connect again in another way
+
+- **WHEN** the two concepts are connected with the usual kind already
+- **THEN** the kinds that connect them are marked, and choosing another one adds a second connection
+- **AND** closing the menu adds nothing
+
 #### Scenario: Hide on one board
 
 - **WHEN** the user hides a connection on a board
 - **THEN** it remains part of the knowledge and visible elsewhere
+- **AND** drawing it again on that board shows it again
 
 ### Requirement: Removing is not deleting
 

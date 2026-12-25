@@ -23,24 +23,21 @@ function resolveType(tx: Tx, typeId: Id | undefined): RelationshipType | undefin
   );
 }
 
-/** Another connection that says the same: same type and ends, in either order if undirected. */
-function findDuplicate(
-  tx: Tx,
-  candidate: Pick<Relationship, 'sourceId' | 'targetId' | 'typeId' | 'directed'>,
-  ignoredId?: Id,
-): Relationship | undefined {
-  const { sourceId, targetId, typeId, directed } = candidate;
+type Connection = Pick<Relationship, 'sourceId' | 'targetId' | 'typeId' | 'directed'>;
+
+/** Whether two connections say the same: same type and ends, in either order if undirected. */
+export function isSameConnection(a: Connection, b: Connection): boolean {
+  return (
+    a.typeId === b.typeId &&
+    ((a.sourceId === b.sourceId && a.targetId === b.targetId) ||
+      ((!a.directed || !b.directed) && a.sourceId === b.targetId && a.targetId === b.sourceId))
+  );
+}
+
+function findDuplicate(tx: Tx, candidate: Connection, ignoredId?: Id): Relationship | undefined {
   return tx
     .list('relationships')
-    .find(
-      (existing) =>
-        existing.id !== ignoredId &&
-        existing.typeId === typeId &&
-        ((existing.sourceId === sourceId && existing.targetId === targetId) ||
-          ((!existing.directed || !directed) &&
-            existing.sourceId === targetId &&
-            existing.targetId === sourceId)),
-    );
+    .find((existing) => existing.id !== ignoredId && isSameConnection(existing, candidate));
 }
 
 /** Applies a change, or drops the connection when the result already exists. */

@@ -185,6 +185,59 @@ test.describe('boards', () => {
     await expect(panel.getByRole('link', { name: 'Hash Tags' })).toBeVisible();
   });
 
+  test('connecting two concepts again adds a second kind of connection', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const source = node(page, 'valkey');
+    const box = (await source.boundingBox())!;
+    const target = await centerOf(node(page, 'redis-hash-tags'));
+    const connect = () => drag(page, { x: box.x + box.width / 2, y: box.y - 1 }, target);
+    const header = page.locator('header').filter({ hasText: 'Redis Overview' });
+    await expect(header).toContainText(', 90 connections');
+    await source.hover();
+    await connect();
+    await page.keyboard.press('Escape');
+    await expect(header).toContainText(', 91 connections');
+
+    // Drawing a hidden connection shows it again, and only looking at the menu adds nothing.
+    const middle = await centerOf(page.locator('.react-flow__edge.selected text'));
+    await page.mouse.click(middle.x, middle.y, { button: 'right' });
+    await page.getByRole('menuitem', { name: 'Hide on this board' }).click();
+    await expect(header).toContainText(', 90 connections');
+    await connect();
+    const kinds = page.getByRole('menuitem');
+    await expect(kinds.filter({ has: page.getByLabel('Selected') })).toHaveText(['related to']);
+    await page.keyboard.press('Escape');
+    await expect(kinds).toHaveCount(0);
+    await expect(header).toContainText(', 91 connections');
+
+    await connect();
+    await page.getByRole('menuitem', { name: 'alternative to' }).click();
+    await expect(header).toContainText(', 92 connections');
+    await source.dblclick();
+    const panel = page.getByRole('complementary', { name: 'Concept' });
+    await panel.getByRole('tab', { name: 'Connections 2' }).click();
+    await expect(panel.getByRole('heading', { name: 'related to' })).toBeVisible();
+    await expect(panel.getByRole('heading', { name: 'alternative to' })).toBeVisible();
+  });
+
+  test('a connection hidden on one board stays on others', async ({ page }) => {
+    const line = page.locator('[data-id="rel_redis--redis-session-store"]');
+    await openBoard(page, 'redis-overview');
+    const middle = await centerOf(line.locator('text'));
+    await page.mouse.click(middle.x, middle.y, { button: 'right' });
+    await page.getByRole('menuitem', { name: 'Hide on this board' }).click();
+    await expect(line).toHaveCount(0);
+    await openBoard(page, 'redis-in-practice');
+    await expect(line).toHaveCount(1);
+
+    await openBoard(page, 'redis-overview');
+    await expect(line).toHaveCount(0);
+    const spot = await emptySpot(page);
+    await page.mouse.click(spot.x, spot.y, { button: 'right' });
+    await page.getByRole('menuitem', { name: 'Show 1 hidden connection' }).click();
+    await expect(line).toHaveCount(1);
+  });
+
   test('dropping a connection on empty space creates a connected concept', async ({ page }) => {
     await openBoard(page, 'redis-overview');
     const source = node(page, 'valkey');

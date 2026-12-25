@@ -20,6 +20,7 @@ import {
 import { createPersistedStore } from '@/shared/lib/persisted-store';
 import { usePreferences } from '@/shared/preferences';
 import { openMenu } from '@/shared/ui/overlays';
+import { anotherConnectionMenu } from './another-connection-menu';
 import { edgeMenu, nodeMenu, paneMenu, selectionMenu, suggestionMenu } from './board-menus';
 import { ALL, type BoardView, type Suggestion } from './board-view';
 import { BoardHeader } from './BoardHeader';
@@ -174,12 +175,22 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
     const targetId = state.toNode && conceptOf(state.toNode.id);
     if (targetId) {
       if (targetId === source) return;
-      const relationshipId = actions.connect(source, targetId, typeId);
+      const known = useEntities.getState().relationships;
+      const connect = (kind: Id) => {
+        const relationshipId = actions.connect(source, targetId, kind);
+        setSelectedEdgeId(relationshipId);
+        return relationshipId;
+      };
+      const relationshipId = connect(typeId);
       if (!relationshipId) return;
-      setSelectedEdgeId(relationshipId);
-      // The usual type is applied already; the menu offers to change it right away.
+      // The usual kind is applied already; the menu offers to choose another one right away.
       const point = { x: event.clientX, y: event.clientY };
-      openMenu(point, connectionTypeMenu(relationshipId, boardScope(board.id)));
+      openMenu(
+        point,
+        known.has(relationshipId)
+          ? anotherConnectionMenu(source, targetId, connect)
+          : connectionTypeMenu(relationshipId, boardScope(board.id)),
+      );
       return;
     }
     const from = flow.flowToScreenPosition(state.from ?? { x: 0, y: 0 });

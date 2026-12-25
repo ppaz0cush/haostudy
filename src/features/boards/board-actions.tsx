@@ -7,6 +7,7 @@ import {
   deleteBoard,
   forceLayout,
   removeNodesFromBoard,
+  setRelationshipsHidden,
   suggestNodeSize,
   updateBoard,
   updateBoardNodes,
@@ -166,11 +167,16 @@ export function createNodeActions(boardId: Id) {
       });
     },
 
-    connect(sourceId: Id, targetId: Id, typeId?: Id): Id | null {
-      return transact(
-        { label: 'Connect concepts', scope },
-        (tx) => createRelationship(tx, { sourceId, targetId, typeId })?.id ?? null,
-      );
+    /** A connection that exists already is returned, and shown again if it is hidden here. */
+    connect(sourceId: Id, targetId: Id, typeId: Id): Id | null {
+      return transact({ label: 'Connect concepts', scope }, (tx) => {
+        const relationship = createRelationship(tx, { sourceId, targetId, typeId });
+        if (!relationship) return null;
+        if (tx.get('boards', boardId)?.hiddenRelationshipIds.includes(relationship.id)) {
+          setRelationshipsHidden(tx, boardId, [relationship.id], false);
+        }
+        return relationship.id;
+      });
     },
   };
 }

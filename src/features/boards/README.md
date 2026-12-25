@@ -8,6 +8,7 @@ connections belong to the workspace and appear on many boards.
 | Canvas events and gestures             | `BoardWorkspace.tsx`           |
 | What can be done, shared by all inputs | `use-board-commands.ts`        |
 | Context menus                          | `board-menus.ts`               |
+| Connecting a pair in a second way      | `another-connection-menu.ts`   |
 | Keyboard                               | `use-board-shortcuts.ts`       |
 | From data to nodes and lines           | `use-board-graph.ts`           |
 | Highlighting and suggestions           | `board-view.ts`, `ViewBar.tsx` |
