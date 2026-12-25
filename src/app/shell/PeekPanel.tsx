@@ -39,6 +39,7 @@ function OpenPanel({ target }: { target: PeekTarget }) {
 
   return (
     <aside
+      data-panel
       aria-label={target.type === 'concept' ? 'Concept' : 'Question'}
       style={{ width }}
       className="relative flex max-w-[70vw] shrink-0 flex-col border-l border-line bg-bg"

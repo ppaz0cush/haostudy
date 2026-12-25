@@ -294,6 +294,60 @@ test.describe('boards', () => {
     await expect(target).toHaveCount(0);
   });
 
+  test('keys work right after opening a board from the sidebar', async ({ page }) => {
+    await page.goto('/boards');
+    const sidebar = page.getByRole('navigation', { name: 'Main' });
+    await sidebar.getByRole('link', { name: 'Redis Overview' }).click();
+    await expect(node(page, 'valkey')).toBeVisible();
+    await page.keyboard.press('Control+a');
+    await expect(page.locator('.react-flow__node:not(.selected)')).toHaveCount(0);
+    await page.keyboard.press('n');
+    await expect(page.getByPlaceholder('Concept name')).toBeFocused();
+  });
+
+  test('Escape closes the side panel first when the focus is there', async ({ page }) => {
+    await openBoard(page, 'redis-overview');
+    const target = node(page, 'valkey');
+    const selected = page.locator('.react-flow__node.selected');
+    await target.dblclick();
+    const panel = page.getByRole('complementary', { name: 'Concept' });
+    await expect(panel).toBeVisible();
+    // Selected again while the panel is open, so the selection is what came last.
+    const spot = await emptySpot(page);
+    await page.mouse.click(spot.x, spot.y);
+    await expect(selected).toHaveCount(0);
+    await target.click();
+    await panel.getByRole('tab', { name: 'Connections' }).click();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(selected).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(selected).toHaveCount(0);
+  });
+
+  test('Delete leaves a connection alone that is not on the board any more', async ({ page }) => {
+    const line = page.locator('[data-id="rel_redis--redis-session-store"]');
+    const clickLine = async (button: 'left' | 'right') => {
+      const middle = await centerOf(line.locator('text'));
+      await page.mouse.click(middle.x, middle.y, { button });
+    };
+    await openBoard(page, 'redis-overview');
+    await clickLine('right');
+    await page.getByRole('menuitem', { name: 'Hide on this board' }).click();
+    await expect(line).toHaveCount(0);
+    await page.keyboard.press('Delete');
+    await openBoard(page, 'redis-in-practice');
+    await expect(line).toHaveCount(1);
+
+    await clickLine('left');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Delete');
+    await expect(page.locator('.react-flow__node')).toHaveCount(0);
+    await page.keyboard.press('Delete');
+    await page.goto('/explore/cpt_redis-session-store');
+    await expect(line).toHaveCount(1);
+  });
+
   test('holding Delete removes concepts from the board, but no connection', async ({ page }) => {
     const line = page.locator('[data-id="rel_redis--redis-session-store"]');
     await openBoard(page, 'redis-overview');
@@ -360,6 +414,25 @@ test.describe('boards', () => {
     await panel.getByRole('tab', { name: 'Connections 2' }).click();
     await expect(panel.getByRole('heading', { name: 'related to' })).toBeVisible();
     await expect(panel.getByRole('heading', { name: 'alternative to' })).toBeVisible();
+  });
+
+  test('choosing the kind of a hidden connection shows that one again', async ({ page }) => {
+    const line = page.locator('[data-id="rel_redis--redis-session-store"]');
+    const header = page.locator('header').filter({ hasText: 'Redis Overview' });
+    await openBoard(page, 'redis-overview');
+    const middle = await centerOf(line.locator('text'));
+    await page.mouse.click(middle.x, middle.y, { button: 'right' });
+    await page.getByRole('menuitem', { name: 'Hide on this board' }).click();
+    await expect(line).toHaveCount(0);
+
+    const source = node(page, 'redis');
+    await source.hover();
+    const box = (await source.boundingBox())!;
+    const target = await centerOf(node(page, 'redis-session-store'));
+    await drag(page, { x: box.x + box.width / 2, y: box.y - 1 }, target);
+    await page.getByRole('menuitem', { name: 'enables' }).click();
+    await expect(line).toHaveCount(1);
+    await expect(header).toContainText(', 90 connections');
   });
 
   test('a connection hidden on one board stays on others', async ({ page }) => {

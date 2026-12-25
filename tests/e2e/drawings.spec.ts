@@ -371,13 +371,14 @@ test.describe('drawings', () => {
     await waitUntilSaved(page);
 
     const editorCode = Promise.withResolvers<void>();
-    await page.route(/\/BlockEditor/, async (route) => {
+    await page.route(/\/(Safe|Block)Editor/, async (route) => {
       await editorCode.promise;
       await route.continue();
     });
     await page.reload();
     await open(page, 'Early').click();
     await waitForCanvas(page);
+    await expect(page.locator('.bn-editor')).toHaveCount(0);
     editorCode.resolve();
     await expect(page.locator('.bn-editor')).toBeAttached();
     await page.getByRole('button', { name: 'Done' }).click();

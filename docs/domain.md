@@ -34,9 +34,13 @@ exists; when another kind is deleted, its relationships become "related to".
 Documents of deleted owners remain until the user cleans up in Settings, which keeps undo simple. The same holds for drawings
 whose block was deleted.
 
-**Taking back that something was created** removes it only while nothing else depends on it (`isInUse`) and nobody has changed it.
+**Taking back that something was created** removes it only while nothing else uses it (`idsInUse`) and nobody has changed it.
 A question with an answer, a rearranged board, or a topic that something is filed under stays, and with it everything that was
 created in the same step. Dates do not count as a change.
+
+**What undo brings back** has to follow these rules, too, whatever has happened since (`fitRestored`). It no longer refers to
+anything that is gone, a connection whose kind was deleted becomes "related to", and a connection does not return, or get its former
+kind back, when the two concepts are connected in that way again.
 
 **Drawings** belong to the documents that show them. Copying or pasting a drawing creates an independent one. Its images are
 shared, because files never change. When a drawing was changed in two places at the same time, both versions are kept until
@@ -50,7 +54,8 @@ hand. Practicing does not change it: how well an answer was recalled is the conf
 content. Below 4, or without a rating, a question "needs practice". A review can be taken back right after rating. Rating again within
 five minutes corrects it; hiding the answer or waiting longer makes the next rating a new review. Going back to a question in the
 running practice session is an explicit correction, so it changes that review at any time. Otherwise a review is never touched
-later, because future spaced repetition depends on it. `reviewCount`, `lastReviewedAt` and `confidence` of the
+later, because future spaced repetition depends on it. Taking a review back leaves no trace of it: the review after it then started
+from the confidence before both, unless another one was set by hand in between. `reviewCount`, `lastReviewedAt` and `confidence` of the
 question are a summary of its reviews; confidence can also be set by hand.
 
 **Note.** One per question, for what to remember next time. Writing it is an edit, not a review. It can give hints, so it is hidden

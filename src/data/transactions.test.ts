@@ -9,7 +9,6 @@ import {
   createTopic,
   deleteBoard,
   deleteConcepts,
-  deleteRelationships,
   ensureFallbackRelationshipType,
   recordReview,
   removeNodesFromBoard,
@@ -112,16 +111,15 @@ describe('undo and redo', () => {
   });
 
   it('keeps list items that were added after the undone change', () => {
-    const redis = addConcept('Redis', { topicIds: ['a', 'b'] });
-    transact({ label: 'Remove topic' }, (tx) =>
-      updateConcepts(tx, [redis.id], { topicIds: ['b'] }),
-    );
+    const [a, b, c] = transact({ label: 'Add topics' }, (tx) =>
+      (['A', 'B', 'C'] as const).map((name) => createTopic(tx, { name }).id),
+    ) as [string, string, string];
+    const redis = addConcept('Redis', { topicIds: [a, b] });
+    transact({ label: 'Remove topic' }, (tx) => updateConcepts(tx, [redis.id], { topicIds: [b] }));
     const undoRemoval = undoHandle();
-    transact({ label: 'Add topic' }, (tx) =>
-      updateConcepts(tx, [redis.id], { topicIds: ['b', 'c'] }),
-    );
+    transact({ label: 'Add topic' }, (tx) => updateConcepts(tx, [redis.id], { topicIds: [b, c] }));
     undoRemoval();
-    expect(concept(redis.id)?.topicIds).toEqual(['b', 'c', 'a']);
+    expect(concept(redis.id)?.topicIds).toEqual([b, c, a]);
   });
 
   it('takes back nothing for an action that changed nothing', () => {
@@ -134,16 +132,29 @@ describe('undo and redo', () => {
     expect(undo()).toEqual({ label: 'Rename', done: true });
   });
 
-  it('does not bring back a connection whose concept is gone', () => {
-    const [a, b] = [addConcept('A'), addConcept('B')];
-    const relationship = transact({ label: 'Connect' }, (tx) =>
-      createRelationship(tx, { sourceId: a.id, targetId: b.id }),
-    )!;
-    transact({ label: 'Disconnect' }, (tx) => deleteRelationships(tx, [relationship.id]));
-    const undoDisconnect = undoHandle();
-    transact({ label: 'Delete' }, (tx) => deleteConcepts(tx, [a.id]));
-    undoDisconnect();
-    expect(state().relationships.size).toBe(0);
+  it('leaves out an action that would only set new dates', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const redis = addConcept('Redis');
+    const { board, node } = transact({ label: 'Board' }, (tx) => {
+      const created = createBoard(tx, { name: 'Board' });
+      return { board: created, node: addConceptToBoard(tx, created.id, redis.id, { x: 5, y: 5 })! };
+    });
+    const scope = boardScope(board.id);
+    vi.advanceTimersByTime(60_000);
+    // For example arranging what has been arranged already.
+    transact({ label: 'Arrange', scope }, (tx) =>
+      updateBoardNodes(tx, board.id, [{ id: node.id, x: 5, y: 5 }]),
+    );
+    expect(undo(scope)).toBeNull();
+    expect(state().boardNodes.get(node.id)).toEqual(node);
+    expect(state().boards.get(board.id)?.updatedAt).toBe(node.updatedAt);
+
+    // Writing in a document only dates its owner.
+    transact({ label: 'Edit document', undoable: false }, (tx) =>
+      updateConcepts(tx, [redis.id], {}),
+    );
+    expect(concept(redis.id)!.updatedAt > redis.updatedAt).toBe(true);
+    vi.useRealTimers();
   });
 
   it('brings back the dates from before they were set by hand, unless edited since', () => {
@@ -190,6 +201,36 @@ describe('undo and redo', () => {
     expect(state().boardNodes.get(node.id)?.x).toBe(0);
     redo(scope);
     expect(state().boardNodes.get(node.id)?.x).toBe(30);
+
+    // To the right and back again leaves nothing to undo but the step before.
+    for (const x of [40, 30]) {
+      transact({ label: 'Move', scope, mergeKey: 'back' }, (tx) =>
+        updateBoardNodes(tx, board.id, [{ id: node.id, x }]),
+      );
+    }
+    undo(scope);
+    expect(state().boardNodes.get(node.id)?.x).toBe(0);
+  });
+
+  it('does not merge over a change in between that is no step', () => {
+    const { id } = addQuestion('Why?');
+    const typeNote = (note: string) =>
+      transact({ label: 'Edit note', mergeKey: 'note' }, (tx) =>
+        updateQuestions(tx, [id], { note }),
+      );
+    typeNote('First');
+    typeNote('First thought');
+    transact({ label: 'Write answer', undoable: false }, (tx) =>
+      updateQuestions(tx, [id], { answerDocumentId: 'doc_1' }),
+    );
+    typeNote('Second thought');
+    undo();
+    expect(state().questions.get(id)).toMatchObject({
+      note: 'First thought',
+      answerDocumentId: 'doc_1',
+    });
+    undo();
+    expect(state().questions.get(id)).toMatchObject({ note: '', answerDocumentId: 'doc_1' });
   });
 });
 
@@ -387,6 +428,17 @@ describe('undo over several histories', () => {
     expect(titles()).toEqual(['New']);
     // What is new can still be undone and redone.
     expect(labels([undo(BOTH), redo(BOTH), redo(BOTH)])).toEqual(['New', 'New', undefined]);
+  });
+
+  it('ends redo of the general history on every page, but not on other boards', () => {
+    add('General');
+    add('Other board', TWO);
+    undo(BOTH);
+    undo(TWO);
+    add('New', ONE);
+    expect(redo()).toBeNull();
+    expect(titles()).toEqual(['New']);
+    expect(labels([redo(TWO)])).toEqual(['Other board']);
   });
 
   it('never removes the board that is open', () => {

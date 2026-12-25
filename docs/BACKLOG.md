@@ -44,7 +44,7 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 - "Arrange all" also moves concepts that "Hide others" hides (`use-board-commands.ts`).
 - About one in five new nodes overlaps another when expanding (`domain/queries/force-layout.ts`).
 - Several tabs overwrite each other's zoom and position of a board (`BoardWorkspace.tsx`).
-- After drawing a connection, choosing a kind that is hidden on this board shows nothing.
+- Undoing "Delete question" and then the later "Delete topic" brings both back, but not the link between them (`domain/operations/restoring.ts`).
 
 **Tables and practice**
 
@@ -71,8 +71,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 - `Question.difficulty` is stored, but not shown since schema version 5. The user was told that the values are kept, so ask before
   a migration removes it.
-- Deleting a kind of connection that thousands of connections use freezes the app for seconds, because each one is compared with all
-  others (`findDuplicate` in `domain/operations/relationships.ts`).
 - Many tests depend on details of the demo content (`src/mock-data/generate.ts`).
 - The scenario "other websites are turned away" runs into its time limit against a development server.
 - `useBoardGraph` rebuilds all nodes when any concept changes. Unnoticeable with 100 nodes; look here first if boards

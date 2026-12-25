@@ -31,6 +31,8 @@ import {
   setRelationshipsHidden,
   updateBoardNodes,
   updateConcepts,
+  updateQuestions,
+  updateRelationship,
   updateTopic,
   type Tx,
 } from '..';
@@ -120,7 +122,7 @@ describe('relationships', () => {
   });
 
   it('merge when reversing or retyping makes them identical to another one', () => {
-    const { redis, kafka } = createSample();
+    const { redis, kafka, relationship } = createSample();
     const uses = run((tx) => createRelationshipType(tx, { name: 'uses' }));
     const [there, back] = run((tx) => [
       createRelationship(tx, { sourceId: redis.id, targetId: kafka.id, typeId: uses.id })!,
@@ -128,12 +130,27 @@ describe('relationships', () => {
     ]);
     run((tx) => reverseRelationship(tx, back.id));
     expect(state().relationships.has(back.id)).toBe(false);
-    run((tx) => changeRelationshipType(tx, there.id, FALLBACK_RELATIONSHIP_TYPE_ID));
-    expect(state().relationships.size).toBe(1);
+    // Whoever retypes it goes on with the connection that remains.
+    expect(run((tx) => changeRelationshipType(tx, there.id, FALLBACK_RELATIONSHIP_TYPE_ID))).toBe(
+      relationship.id,
+    );
+    expect([...state().relationships.keys()]).toEqual([relationship.id]);
+  });
+
+  it('merge when their direction no longer tells them apart', () => {
+    const { redis, kafka } = createSample();
+    const uses = run((tx) => createRelationshipType(tx, { name: 'uses' }));
+    const [there, back] = run((tx) => [
+      createRelationship(tx, { sourceId: redis.id, targetId: kafka.id, typeId: uses.id })!,
+      createRelationship(tx, { sourceId: kafka.id, targetId: redis.id, typeId: uses.id })!,
+    ]);
+    run((tx) => updateRelationship(tx, back.id, { directed: false }));
+    expect(state().relationships.has(there.id)).toBe(true);
+    expect(state().relationships.has(back.id)).toBe(false);
   });
 
   it('fall back to the generic type when their type is deleted', () => {
-    const { redis } = createSample();
+    const { redis, kafka, boards } = createSample();
     const [type, relationship] = run((tx) => {
       const created = createRelationshipType(tx, { name: 'uses' });
       const other = createConcept(tx, { title: 'Lua' });
@@ -142,7 +159,14 @@ describe('relationships', () => {
         createRelationship(tx, { sourceId: redis.id, targetId: other.id, typeId: created.id })!,
       ] as const;
     });
+    // These two are connected with the generic type already.
+    const doubled = run((tx) =>
+      createRelationship(tx, { sourceId: kafka.id, targetId: redis.id, typeId: type.id }),
+    )!;
+    run((tx) => setRelationshipsHidden(tx, boards[0].id, [doubled.id], true));
     run((tx) => deleteRelationshipType(tx, type.id));
+    expect(state().relationships.has(doubled.id)).toBe(false);
+    expect(state().boards.get(boards[0].id)?.hiddenRelationshipIds).toEqual([]);
     run((tx) => deleteRelationshipType(tx, FALLBACK_RELATIONSHIP_TYPE_ID));
     expect(state().relationships.get(relationship.id)?.typeId).toBe(FALLBACK_RELATIONSHIP_TYPE_ID);
     expect(state().relationshipTypes.size).toBe(1);
@@ -161,7 +185,8 @@ describe('dates set by hand', () => {
   it('last until the next edit', () => {
     const { redis } = createSample();
     const chosen = { createdAt: '2020-01-01T08:00:00.000Z', updatedAt: '2021-01-01T08:00:00.000Z' };
-    expect(run((tx) => setDates(tx, 'concepts', redis.id, chosen))).toBe(true);
+    const byHand = { label: 'Change dates', restoresDates: true };
+    expect(transact(byHand, (tx) => setDates(tx, 'concepts', redis.id, chosen))).toBe(true);
     expect(dates(redis.id)).toEqual(chosen);
     run((tx) => updateConcepts(tx, [redis.id], { title: 'Redis 8' }));
     expect(dates(redis.id)).toEqual({ ...chosen, updatedAt: NOW });
@@ -220,9 +245,30 @@ describe('questions and topics', () => {
 
     run((tx) => removeReview(tx, first));
     expect(current()).toMatchObject({ confidence: 5, reviewCount: 1 });
+    // It leaves no trace: this is how it was before both.
     run((tx) => removeReview(tx, second));
-    expect(current()).toMatchObject({ confidence: 2, reviewCount: 0, lastReviewedAt: null });
+    expect(current()).toMatchObject({ confidence: null, reviewCount: 0, lastReviewedAt: null });
     expect(run((tx) => correctReview(tx, second, 3))).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('keeps a confidence that was set by hand when a review next to it is taken back', () => {
+    vi.useFakeTimers();
+    const { question } = createSample();
+    const setByHand = (confidence: 1 | 5) =>
+      run((tx) => updateQuestions(tx, [question.id], { confidence }));
+    const first = run((tx) => recordReview(tx, question.id, 2))!;
+    setByHand(5);
+    vi.advanceTimersByTime(1000);
+    const second = run((tx) => recordReview(tx, question.id, 3))!;
+    run((tx) => removeReview(tx, first));
+    run((tx) => removeReview(tx, second));
+    expect(state().questions.get(question.id)?.confidence).toBe(5);
+
+    const third = run((tx) => recordReview(tx, question.id, 4))!;
+    setByHand(1);
+    run((tx) => removeReview(tx, third));
+    expect(state().questions.get(question.id)?.confidence).toBe(1);
     vi.useRealTimers();
   });
 

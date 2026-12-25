@@ -5,6 +5,7 @@ import {
   type RelationshipType,
 } from '../entities';
 import { createId, nowIso } from '../ids';
+import { indexBy } from '../queries/indexes';
 import type { Tx } from '../transaction';
 import { lastPlace } from './ordering';
 
@@ -34,18 +35,50 @@ export function isSameConnection(a: Connection, b: Connection): boolean {
   );
 }
 
-function findDuplicate(tx: Tx, candidate: Connection, ignoredId?: Id): Relationship | undefined {
-  return tx
-    .list('relationships')
-    .find((existing) => existing.id !== ignoredId && isSameConnection(existing, candidate));
+type FindDuplicate = (candidate: Connection, ignoredId?: Id) => Relationship | undefined;
+
+const duplicateFinder =
+  (tx: Tx): FindDuplicate =>
+  (candidate, ignoredId) =>
+    tx
+      .list('relationships')
+      .find((existing) => existing.id !== ignoredId && isSameConnection(existing, candidate));
+
+const pairOf = ({ sourceId, targetId }: Connection): string =>
+  [sourceId, targetId].toSorted().join(' ');
+
+/**
+ * For checking many connections, which would take seconds if each was compared with all others.
+ * Knows the connections that exist now; their kinds may change and they may be deleted meanwhile.
+ */
+export function indexedDuplicateFinder(tx: Tx): FindDuplicate {
+  const byPair = indexBy(tx.list('relationships'), (relationship) => [pairOf(relationship)]);
+  return (candidate, ignoredId) =>
+    byPair
+      .get(pairOf(candidate))
+      ?.map(({ id }) => tx.get('relationships', id))
+      .find(
+        (existing) =>
+          existing && existing.id !== ignoredId && isSameConnection(existing, candidate),
+      );
 }
 
-/** Applies a change, or drops the connection when the result already exists. */
-function changeOrMerge(tx: Tx, id: Id, patch: Partial<Relationship>): void {
+/**
+ * Applies a change, or drops the connection when another one says the same afterwards. Returns the
+ * id of the one that remains.
+ */
+function changeOrMerge(
+  tx: Tx,
+  id: Id,
+  patch: Partial<Relationship>,
+  findDuplicate = duplicateFinder(tx),
+): Id {
   const relationship = tx.get('relationships', id);
-  if (!relationship) return;
-  if (findDuplicate(tx, { ...relationship, ...patch }, id)) deleteRelationships(tx, [id]);
+  if (!relationship) return id;
+  const duplicate = findDuplicate({ ...relationship, ...patch }, id);
+  if (duplicate) deleteRelationships(tx, [id]);
   else tx.update('relationships', id, { ...patch, updatedAt: nowIso() });
+  return duplicate?.id ?? id;
 }
 
 /** Creates a connection, or returns the existing one when it would be an exact duplicate. */
@@ -66,30 +99,34 @@ export function createRelationship(tx: Tx, draft: RelationshipDraft): Relationsh
     createdAt: now,
     updatedAt: now,
   };
-  const duplicate = findDuplicate(tx, relationship);
+  const duplicate = duplicateFinder(tx)(relationship);
   if (duplicate) return duplicate;
   tx.put('relationships', relationship);
   return relationship;
 }
 
+/** Like every change of kind, ends or direction, this returns the id of the connection that remains. */
 export function updateRelationship(
   tx: Tx,
   id: Id,
   patch: Partial<Pick<Relationship, 'label' | 'directed'>>,
-): void {
+): Id {
+  if (patch.directed !== undefined) return changeOrMerge(tx, id, patch);
   tx.update('relationships', id, { ...patch, updatedAt: nowIso() });
+  return id;
 }
 
 /** Changing the type also adopts that type's default direction. */
-export function changeRelationshipType(tx: Tx, id: Id, typeId: Id): void {
+export function changeRelationshipType(tx: Tx, id: Id, typeId: Id): Id {
   const type = resolveType(tx, typeId);
-  if (type) changeOrMerge(tx, id, { typeId: type.id, directed: type.directed });
+  return type ? changeOrMerge(tx, id, { typeId: type.id, directed: type.directed }) : id;
 }
 
-export function reverseRelationship(tx: Tx, id: Id): void {
+export function reverseRelationship(tx: Tx, id: Id): Id {
   const relationship = tx.get('relationships', id);
-  if (!relationship) return;
-  changeOrMerge(tx, id, { sourceId: relationship.targetId, targetId: relationship.sourceId });
+  if (!relationship) return id;
+  const { sourceId, targetId } = relationship;
+  return changeOrMerge(tx, id, { sourceId: targetId, targetId: sourceId });
 }
 
 export function deleteRelationships(tx: Tx, ids: readonly Id[]): void {
@@ -153,9 +190,11 @@ export function ensureFallbackRelationshipType(tx: Tx): void {
 /** Connections of a deleted type are kept and fall back to the generic type. */
 export function deleteRelationshipType(tx: Tx, id: Id): void {
   if (id === FALLBACK_RELATIONSHIP_TYPE_ID) return;
+  const findDuplicate = indexedDuplicateFinder(tx);
   for (const relationship of tx.list('relationships')) {
     if (relationship.typeId === id) {
-      changeOrMerge(tx, relationship.id, { typeId: FALLBACK_RELATIONSHIP_TYPE_ID });
+      const patch = { typeId: FALLBACK_RELATIONSHIP_TYPE_ID };
+      changeOrMerge(tx, relationship.id, patch, findDuplicate);
     }
   }
   tx.remove('relationshipTypes', id);

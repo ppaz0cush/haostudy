@@ -54,6 +54,24 @@ test.describe('exploration', () => {
     await expect(page.locator('.react-flow__node')).toHaveCount(count);
   });
 
+  test('keys in the side panel do not change the exploration', async ({ page }) => {
+    await page.goto('/explore/cpt_rate-limiting');
+    const target = node(page, 'circuit-breaker');
+    await target.dblclick();
+    const panel = page.getByRole('complementary', { name: 'Concept' });
+    await expect(panel).toBeVisible();
+    // Selected again while the panel is open, so the selection is what came last.
+    await page.locator('.react-flow__pane').click({ position: { x: 60, y: 60 } });
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
+    await target.click();
+    await panel.getByRole('tab', { name: 'Connections' }).click();
+    await page.keyboard.press('Delete');
+    await expect(target).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(1);
+  });
+
   test('direction and kind of connection narrow the view and survive a reload', async ({
     page,
   }) => {

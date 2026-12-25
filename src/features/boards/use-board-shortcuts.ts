@@ -1,4 +1,3 @@
-import type { RefObject } from 'react';
 import { transact, undoHandle, boardScope } from '@/data';
 import { deleteRelationships, type Board, type Id } from '@/domain';
 import type { ConceptNode } from '@/features/graph-canvas';
@@ -11,8 +10,6 @@ import type { useBoardCommands } from './use-board-commands';
 
 interface ShortcutOptions {
   board: Board;
-  /** The canvas with its header. Elsewhere, for example in the side panel, keys mean something else. */
-  area: RefObject<Element | null>;
   commands: ReturnType<typeof useBoardCommands>;
   nodes: readonly ConceptNode[];
   selectedEdgeId: Id | null;
@@ -32,7 +29,6 @@ const NUDGES: Record<string, [number, number]> = {
 
 export function useBoardShortcuts({
   board,
-  area,
   commands,
   nodes,
   selectedEdgeId,
@@ -51,7 +47,7 @@ export function useBoardShortcuts({
   useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => redoOnBoard(board.id));
   useShortcut(SHORTCUTS.boardFind.keys, onFind, { inInputs: true });
 
-  const always = { within: area };
+  const always = { outsidePanel: true };
   useShortcut(SHORTCUTS.boardAdd.keys, () => commands.addConceptAt(canvasCenter()), always);
   useShortcut(SHORTCUTS.boardFit.keys, commands.fit, always);
   useShortcut(SHORTCUTS.boardSelectAll.keys, commands.selectAll, always);
@@ -59,7 +55,7 @@ export function useBoardShortcuts({
   useShortcut(SHORTCUTS.boardSelect.keys, () => setPreferences({ boardTool: 'select' }), always);
 
   const withSingle = (run: (node: ConceptNode) => void) => () => single && run(single);
-  const forSingle = { enabled: single !== null, within: area };
+  const forSingle = { enabled: single !== null, outsidePanel: true };
   useShortcut(
     SHORTCUTS.tableOpen.keys,
     withSingle((node) => commands.open(node.data.conceptId)),
@@ -92,7 +88,7 @@ export function useBoardShortcuts({
         selected.map((node) => node.data.conceptId),
         1,
       ),
-    { enabled: selected.length > 0, within: area },
+    { enabled: selected.length > 0, outsidePanel: true },
   );
 
   useShortcut(
@@ -114,7 +110,7 @@ export function useBoardShortcuts({
         });
       }
     },
-    { enabled: selected.length > 0 || selectedEdgeId !== null, within: area },
+    { enabled: selected.length > 0 || selectedEdgeId !== null, outsidePanel: true },
   );
 
   const nudge = (event: KeyboardEvent) => {
@@ -133,7 +129,7 @@ export function useBoardShortcuts({
   useShortcut(
     Object.keys(NUDGES).flatMap((key) => [key, `shift+${key}`]),
     nudge,
-    { enabled: onBoard.length > 0, within: area },
+    { enabled: onBoard.length > 0, outsidePanel: true },
   );
 
   useShortcut(
@@ -142,6 +138,9 @@ export function useBoardShortcuts({
       if (isTemporary) commands.clearView();
       else clearSelection();
     },
-    { enabled: isTemporary || selected.length > 0 || selectedEdgeId !== null },
+    {
+      enabled: isTemporary || selected.length > 0 || selectedEdgeId !== null,
+      outsidePanel: true,
+    },
   );
 }

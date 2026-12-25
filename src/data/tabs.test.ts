@@ -412,6 +412,29 @@ describe('closing a tab', () => {
     const saved = (await next.gateway.loadWorkspace())?.collections.questions;
     expect(saved).toMatchObject([{ reviewCount: 2, confidence: 4 }]);
   });
+
+  it('take back their own review only, even when both gave the same rating', async () => {
+    const name = nextDatabase();
+    const a = await openApp(name);
+    const { id } = a.transact({ label: 'Add' }, (tx) => createQuestion(tx, { title: 'Why?' }));
+    await a.persistence.flush();
+    const b = await openApp(name);
+    const question = () => a.useEntities.getState().questions.get(id);
+    a.transact({ label: 'Rate' }, (tx) => recordReview(tx, id, 4));
+    await a.persistence.flush();
+    await eventually(() => expect(b.useEntities.getState().questionReviews.size).toBe(1));
+    b.transact({ label: 'Rate' }, (tx) => recordReview(tx, id, 4));
+    await b.persistence.flush();
+    await eventually(() => expect(question()?.reviewCount).toBe(2));
+
+    a.undo();
+    const [review] = [...a.useEntities.getState().questionReviews.values()];
+    expect(question()).toMatchObject({
+      confidence: 4,
+      reviewCount: 1,
+      lastReviewedAt: review?.reviewedAt,
+    });
+  });
 });
 
 describe('cleaning up', () => {

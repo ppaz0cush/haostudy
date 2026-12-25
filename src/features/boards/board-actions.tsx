@@ -172,9 +172,7 @@ export function createNodeActions(boardId: Id) {
       return transact({ label: 'Connect concepts', scope }, (tx) => {
         const relationship = createRelationship(tx, { sourceId, targetId, typeId });
         if (!relationship) return null;
-        if (tx.get('boards', boardId)?.hiddenRelationshipIds.includes(relationship.id)) {
-          setRelationshipsHidden(tx, boardId, [relationship.id], false);
-        }
+        setRelationshipsHidden(tx, boardId, [relationship.id], false);
         return relationship.id;
       });
     },

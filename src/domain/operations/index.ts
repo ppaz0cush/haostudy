@@ -4,5 +4,6 @@ export * from './dates';
 export * from './ordering';
 export * from './questions';
 export * from './relationships';
+export * from './restoring';
 export * from './saved-views';
 export * from './topics';

@@ -342,7 +342,7 @@ export function paneMenu(
 
 export const edgeMenu = (boardId: Id, relationshipId: Id, anchor: PopupAnchor): MenuEntry[] =>
   connectionMenu(relationshipId, anchor, {
-    scope: boardScope(boardId),
+    boardId,
     extra: [
       {
         label: 'Hide on this board',

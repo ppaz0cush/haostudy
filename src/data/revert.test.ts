@@ -1,0 +1,173 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  changeRelationshipType,
+  createBoard,
+  createConcept,
+  createQuestion,
+  createRelationship,
+  createRelationshipType,
+  createTopic,
+  deleteBoard,
+  deleteConcepts,
+  deleteQuestions,
+  deleteRelationships,
+  deleteRelationshipType,
+  deleteTopic,
+  ensureFallbackRelationshipType,
+  FALLBACK_RELATIONSHIP_TYPE_ID,
+  setRelationshipsHidden,
+  updateConcepts,
+  updateRelationship,
+  updateTopic,
+  type Concept,
+  type Tx,
+} from '@/domain';
+import { replaceEntities, useEntities } from './entity-store';
+import { emptySnapshot } from './snapshot';
+import { addConcept } from './testing';
+import { clearHistory, redo, transact, undo, undoHandle } from './transactions';
+
+/** What undo does when something else has changed since: a later step, another board, another tab. */
+const state = () => useEntities.getState();
+const connections = () => [...state().relationships.values()];
+/** Runs a step and returns the "Undo" of its message, which can be used after later steps. */
+function step(operation: (tx: Tx) => unknown, scope?: string) {
+  transact({ label: 'Step', scope }, operation);
+  return undoHandle(scope);
+}
+
+let a: Concept;
+let b: Concept;
+beforeEach(() => {
+  replaceEntities(emptySnapshot().collections);
+  transact({ label: 'setup' }, ensureFallbackRelationshipType);
+  a = addConcept('A');
+  b = addConcept('B');
+  clearHistory();
+});
+
+const connect = (typeId?: string) => (tx: Tx) =>
+  createRelationship(tx, { sourceId: a.id, targetId: b.id, typeId })!;
+const addKind = (name: string) =>
+  transact({ label: 'Add kind' }, (tx) => createRelationshipType(tx, { name }));
+
+describe('a connection that was taken back or deleted', () => {
+  it('does not return when its concept is gone', () => {
+    const { id } = transact({ label: 'Connect' }, connect());
+    const undoDisconnect = step((tx) => deleteRelationships(tx, [id]));
+    step((tx) => deleteConcepts(tx, [a.id]));
+    expect(undoDisconnect()?.done).toBe(false);
+    expect(connections()).toEqual([]);
+  });
+
+  it('does not return next to one that was drawn again', () => {
+    const { id } = transact({ label: 'Connect' }, connect());
+    step((tx) => deleteRelationships(tx, [id]), 'one');
+    const again = transact({ label: 'Connect', scope: 'two' }, connect());
+    expect(undo('one')?.done).toBe(false);
+    expect(connections()).toEqual([again]);
+  });
+
+  it('is not drawn a second time by redo', () => {
+    step(connect(), 'one');
+    undo('one');
+    const again = transact({ label: 'Connect', scope: 'two' }, connect());
+    expect(redo('one')?.done).toBe(false);
+    expect(connections()).toEqual([again]);
+  });
+
+  it('gets the generic kind when its own was deleted, and leaves no trace on boards', () => {
+    const uses = addKind('uses');
+    const { id } = transact({ label: 'Connect' }, connect(uses.id));
+    const board = transact({ label: 'Add board' }, (tx) => createBoard(tx, { name: 'Board' }));
+    const hidden = () => state().boards.get(board.id)?.hiddenRelationshipIds;
+    step((tx) => setRelationshipsHidden(tx, board.id, [id], true));
+    const undoDisconnect = step((tx) => deleteRelationships(tx, [id]));
+    step((tx) => deleteRelationshipType(tx, uses.id));
+    expect(undoDisconnect()?.done).toBe(true);
+    expect(connections()).toMatchObject([{ id, typeId: FALLBACK_RELATIONSHIP_TYPE_ID }]);
+    expect(hidden()).toEqual([id]);
+
+    // The same again, but by now the two are connected with the generic kind.
+    const undoAgain = step((tx) => deleteRelationships(tx, [id]));
+    transact({ label: 'Connect' }, connect());
+    undoAgain();
+    expect(connections()).toHaveLength(1);
+    expect(hidden()).toEqual([]);
+  });
+
+  it('is no longer hidden anywhere when drawing it is undone', () => {
+    const board = transact({ label: 'Add board' }, (tx) => createBoard(tx, { name: 'Board' }));
+    const { id } = transact({ label: 'Connect', scope: 'one' }, connect());
+    step((tx) => setRelationshipsHidden(tx, board.id, [id], true), 'two');
+    expect(undo('one')?.done).toBe(true);
+    expect(state().boards.get(board.id)?.hiddenRelationshipIds).toEqual([]);
+  });
+});
+
+describe('an edited connection', () => {
+  it('keeps its kind when the two are connected with the former one again', () => {
+    const uses = addKind('uses');
+    const { id } = transact({ label: 'Connect' }, connect(uses.id));
+    const undoKind = step((tx) => changeRelationshipType(tx, id, FALLBACK_RELATIONSHIP_TYPE_ID));
+    const again = transact({ label: 'Connect' }, connect(uses.id));
+    expect(undoKind()?.done).toBe(false);
+    expect(connections().map(({ typeId }) => typeId)).toEqual([
+      FALLBACK_RELATIONSHIP_TYPE_ID,
+      again.typeId,
+    ]);
+  });
+
+  it('gets its label back even if two tabs have drawn it twice', () => {
+    const { id } = transact({ label: 'Connect' }, connect());
+    step((tx) => tx.put('relationships', { ...tx.get('relationships', id)!, id: 'rel_twin' }));
+    const undoLabel = step((tx) => updateRelationship(tx, id, { label: 'as a cache' }));
+    expect(undoLabel()?.done).toBe(true);
+    expect(connections().map(({ label }) => label)).toEqual(['', '']);
+  });
+});
+
+describe('a record that returns', () => {
+  it('does not refer to anything that was deleted in the meantime', () => {
+    const { topic, records } = transact({ label: 'Add' }, (tx) => {
+      const created = createTopic(tx, { name: 'Deleted later' });
+      const topicIds = [created.id];
+      const other = createTopic(tx, { name: 'Topic' });
+      updateTopic(tx, other.id, { fundamentalConceptIds: [a.id, b.id] });
+      return {
+        topic: created,
+        records: {
+          topic: other.id,
+          concept: createConcept(tx, { title: 'C', topicIds }).id,
+          question: createQuestion(tx, { title: 'Why?', topicIds, conceptIds: [a.id] }).id,
+          board: createBoard(tx, { name: 'Board', topicIds }).id,
+        },
+      };
+    });
+    const undoDeletion = step((tx) => {
+      deleteTopic(tx, records.topic);
+      deleteConcepts(tx, [records.concept]);
+      deleteQuestions(tx, [records.question]);
+      deleteBoard(tx, records.board);
+    });
+    step((tx) => {
+      deleteTopic(tx, topic.id);
+      deleteConcepts(tx, [a.id]);
+    });
+    expect(undoDeletion()?.done).toBe(true);
+    const { topics, concepts, questions, boards } = state();
+    expect(topics.get(records.topic)?.fundamentalConceptIds).toEqual([b.id]);
+    expect(concepts.get(records.concept)?.topicIds).toEqual([]);
+    expect(questions.get(records.question)).toMatchObject({ topicIds: [], conceptIds: [] });
+    expect(boards.get(records.board)?.topicIds).toEqual([]);
+  });
+
+  it('is not filed under a topic again that was deleted in the meantime', () => {
+    const topic = transact({ label: 'Add' }, (tx) => createTopic(tx, { name: 'Topic' }));
+    step((tx) => updateConcepts(tx, [a.id], { topicIds: [topic.id] }));
+    const undoFiling = step((tx) => updateConcepts(tx, [a.id], { topicIds: [], title: 'New' }));
+    step((tx) => deleteTopic(tx, topic.id));
+    undoFiling();
+    expect(state().concepts.get(a.id)).toMatchObject({ title: 'A', topicIds: [] });
+  });
+});

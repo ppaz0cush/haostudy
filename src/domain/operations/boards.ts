@@ -119,5 +119,6 @@ export function setRelationshipsHidden(
     if (hidden) next.add(id);
     else next.delete(id);
   }
+  if (next.size === board.hiddenRelationshipIds.length) return;
   updateBoard(tx, boardId, { hiddenRelationshipIds: [...next] });
 }
