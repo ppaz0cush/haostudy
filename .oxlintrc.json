@@ -4,39 +4,47 @@
   "categories": { "correctness": "error", "suspicious": "error" },
   "options": { "typeAware": true },
   "env": { "browser": true, "es2024": true },
-  "ignorePatterns": [
-    "dist",
-    "dist-app",
-    "dist-test",
-    "coverage",
-    "playwright-report",
-    "test-results"
-  ],
+  "ignorePatterns": ["dist", "dist-test", "coverage", "playwright-report", "test-results"],
   "rules": {
-    "react/react-in-jsx-scope": "off",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
     "import/no-cycle": "error",
-    "import/no-unassigned-import": "off",
     "typescript/no-floating-promises": "error",
     "typescript/no-explicit-any": "error",
     "typescript/consistent-type-imports": "error",
+    "no-console": ["error", { "allow": ["warn", "error"] }],
+    "eqeqeq": "error",
+
+    // Rules that are off, because all they find is on purpose. Switching one on shows where.
+
+    // JSX does not need it since React 17.
+    "react/react-in-jsx-scope": "off",
+    // Style sheets, and modules that are there for what they do.
+    "import/no-unassigned-import": "off",
+    // At the borders (stored records, answers of the server) zod checks what the types only claim.
+    "typescript/no-unsafe-type-assertion": "off",
+    // Returning nothing is an answer as well, such as from an effect that has nothing to clean up.
+    "typescript/consistent-return": "off",
+    // Our objects are made of functions that do not use "this".
+    "typescript/unbound-method": "off",
+    // Fields of forms and of stored records that are known to be text.
+    "typescript/no-base-to-string": "off",
+    // A small function belongs next to the only place that uses it.
+    "unicorn/consistent-function-scoping": "off",
+    // Takes a BroadcastChannel for a window.
+    "unicorn/require-post-message-target-origin": "off",
+    // Sockets and readers of files have one listener.
+    "unicorn/prefer-add-event-listener": "off",
+    // TanStack Virtual. tests/build/react-compiler.test.ts watches which components are not optimized.
+    "react/incompatible-library": "off",
+    // Fields in dialogs and new rows, where typing goes on at once.
+    "jsx-a11y/no-autofocus": "off",
+    // Rows, cells and canvases that are more than a button. The scenarios use them by role and with the keyboard.
     "jsx-a11y/prefer-tag-over-role": "off",
     "jsx-a11y/click-events-have-key-events": "off",
     "jsx-a11y/interactive-supports-focus": "off",
-    "jsx-a11y/no-autofocus": "off",
     "jsx-a11y/no-noninteractive-tabindex": "off",
     "jsx-a11y/no-noninteractive-element-interactions": "off",
-    "jsx-a11y/no-noninteractive-element-to-interactive-role": "off",
-    "typescript/no-base-to-string": "off",
-    "unicorn/require-post-message-target-origin": "off",
-    "unicorn/prefer-add-event-listener": "off",
-    "unicorn/consistent-function-scoping": "off",
-    "react/incompatible-library": "off",
-    "typescript/no-unsafe-type-assertion": "off",
-    "typescript/consistent-return": "off",
-    "typescript/unbound-method": "off",
-    "no-console": ["error", { "allow": ["warn", "error"] }],
-    "eqeqeq": "error"
+    "jsx-a11y/no-noninteractive-element-to-interactive-role": "off"
   }
 }

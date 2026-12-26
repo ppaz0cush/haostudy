@@ -21,3 +21,5 @@ copied into the repository, such as shadcn/ui (more code to maintain than we nee
 
 **Consequences.** Versions are pinned and at least three days old when installed. When the ESLint ecosystem has caught up,
 switching back is a matter of configuration.
+
+What every library is for, how to get rid of it and what is held back on purpose: [libraries](../libraries.md).

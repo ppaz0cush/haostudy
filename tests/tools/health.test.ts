@@ -16,7 +16,7 @@ import { addWorkspace, changeByHand, temporaryData, withRuntime } from './tempor
 const DAY = 24 * 60 * 60 * 1000;
 
 /** What is not in order, by the name of the check. */
-async function findProblems({ path }: DataFolder, port = 1): Promise<Record<string, string>> {
+async function findProblems({ path }: DataFolder, port = 1024): Promise<Record<string, string>> {
   const report = (await health.run({
     words: [],
     option: (name) => ({ from: path, port: String(port) })[name],
