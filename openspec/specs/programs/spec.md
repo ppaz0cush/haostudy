@@ -8,7 +8,7 @@ An AI agent or a script can do with a key what the user can do in the app, witho
 
 ### Requirement: Everything the app can do
 
-The server SHALL let a program with a key read, search, create, change, connect, arrange and delete concepts, topics, connections and their kinds, boards, questions, reviews and texts, and SHALL apply the same rules as the app. Drawings and saved views can only be read.
+The server SHALL let a program with a key read, search, create, change, connect, arrange and delete concepts, topics, connections and their kinds, boards, questions, reviews and texts, and SHALL apply the same rules as the app. Drawings, saved views and attempts can only be read.
 
 #### Scenario: One concept with everything
 

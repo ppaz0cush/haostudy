@@ -71,7 +71,12 @@ The app SHALL show one question at a time, with a field for sketching an attempt
 #### Scenario: The attempt has done its job
 
 - **WHEN** a question is rated or skipped
-- **THEN** its attempt is gone, because what to remember belongs into the note
+- **THEN** what was sketched for it is gone, because what to remember belongs into the note
+
+#### Scenario: More than a sketch
+
+- **WHEN** a question needs room, a drawing or a clock
+- **THEN** a full attempt can be started, which is kept (see `attempts`)
 
 #### Scenario: Going back
 

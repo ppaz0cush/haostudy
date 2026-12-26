@@ -9,7 +9,7 @@ fields, and a trash for everything that was deleted.
 
 ### Requirement: Earlier versions of a text
 
-The app SHALL keep earlier versions of the text of every concept and question, and show them by date with their author, their size and a preview, from the menu of the concept or question. A version SHALL be kept about every ten minutes while somebody writes, before somebody else writes, before every change by a program, and before more than half of a text disappears.
+The app SHALL keep earlier versions of the text of every concept, question, attempt and template, and show them by date with their author, their size and a preview, from the menu of what it belongs to. A version SHALL be kept about every ten minutes while somebody writes, before somebody else writes, before every change by a program, and before more than half of a text disappears.
 
 #### Scenario: Look at an earlier version
 
@@ -83,7 +83,7 @@ The app SHALL show what the title, description, note, status, priority, confiden
 
 ### Requirement: Trash
 
-The app SHALL list everything that was deleted, latest first, until the user deletes it for good: concepts, questions, boards, topics, connections, kinds of connection, views and templates. What was deleted in one step SHALL be one entry that says what it was, what belonged to it, when it was deleted and by whom. The trash SHALL be reachable from the sidebar, the commands, the settings, and the address of something that was deleted. Every message about a deletion of knowledge SHALL mention it.
+The app SHALL list everything that was deleted, latest first, until the user deletes it for good: concepts, questions, boards, topics, connections, kinds of connection, attempts, views and templates. What was deleted in one step SHALL be one entry that says what it was, what belonged to it, when it was deleted and by whom. The trash SHALL be reachable from the sidebar, the commands, the settings, and the address of something that was deleted. Every message about a deletion of knowledge SHALL mention it.
 
 #### Scenario: A concept with its connections
 

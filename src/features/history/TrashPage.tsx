@@ -6,6 +6,7 @@ import {
   PenTool,
   Spline,
   Table2,
+  Timer,
   Trash2,
   Workflow,
   type LucideIcon,
@@ -27,6 +28,7 @@ import { usePages } from './use-pages';
 const ICONS: Partial<Record<TrashEntry['items'][number]['table'], LucideIcon>> = {
   concepts: Lightbulb,
   questions: MessageCircleQuestion,
+  attempts: Timer,
   boards: Workflow,
   topics: Hash,
   relationships: Spline,

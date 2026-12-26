@@ -5,9 +5,9 @@ tested in `operations.test.ts`. Types and field descriptions are in `src/domain/
 
 ```
 Topic ─┬─ groups ──► Concept ◄── relates to ── Question ──► QuestionReview (append-only)
-       │               │  ▲                       │
+       │               │  ▲                       │  └────► Attempt ──► QuestionReview, once it is rated
        │               │  └─ Relationship ─► Concept
-       └─ groups ──► Board ──► BoardNode ──► Concept       Concept, Question, Template ──► one RichDocument each
+       └─ groups ──► Board ──► BoardNode ──► Concept       Concept, Question, Attempt, Template ──► one RichDocument each
 ```
 
 | Record             | Id     | What it is                                                                                             |
@@ -19,7 +19,8 @@ Topic ─┬─ groups ──► Concept ◄── relates to ── Question �
 | `Board`            | `brd_` | A canvas                                                                                               |
 | `BoardNode`        | `nod_` | One concept on one board, with its place and size                                                      |
 | `Question`         | `qst_` | An interview question. Has at most one text, its answer                                                |
-| `QuestionReview`   | `rev_` | One attempt to recall an answer                                                                        |
+| `QuestionReview`   | `rev_` | How well an answer was recalled once                                                                   |
+| `Attempt`          | `atm_` | A question answered from memory, in writing. Has at most one text. Not knowledge                       |
 | `SavedView`        | `viw_` | Filter, columns and order of a table                                                                   |
 | `Template`         | `tpl_` | What a new text can start with. Has at most one text. Not knowledge                                    |
 | `RichDocument`     | `doc_` | A text as a list of blocks. Loaded when it is shown, as are drawings and files                         |
@@ -49,15 +50,16 @@ mentioned is not stored anywhere. The server looks it up in the texts whenever s
 
 **Removing, archiving, deleting**
 
-| Action              | Effect                                                                             |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| Remove from a board | Deletes the node. The concept, its document and relationships stay                 |
-| Archive             | Hides it from tables, search and exploration. Nothing is deleted                   |
-| Delete a concept    | Also deletes its nodes and relationships, and unlinks it from questions and topics |
-| Delete a question   | Also deletes its reviews. Concepts stay                                            |
-| Delete a topic      | Deletes the label. Everything filed under it stays                                 |
-| Delete a board      | Deletes its nodes. Concepts and relationships stay                                 |
-| Delete a template   | Texts that were started with it stay as they are                                   |
+| Action                | Effect                                                                             |
+| --------------------- | ---------------------------------------------------------------------------------- |
+| Remove from a board   | Deletes the node. The concept, its document and relationships stay                 |
+| Archive               | Hides it from tables, search and exploration. Nothing is deleted                   |
+| Delete a concept      | Also deletes its nodes and relationships, and unlinks it from questions and topics |
+| Delete a question     | Also deletes its reviews and attempts. Concepts stay                               |
+| Throw away an attempt | Its review stays                                                                   |
+| Delete a topic        | Deletes the label. Everything filed under it stays                                 |
+| Delete a board        | Deletes its nodes. Concepts and relationships stay                                 |
+| Delete a template     | Texts that were started with it stay as they are                                   |
 
 What was deleted stays in the trash, with its text, until the user deletes it there for good. Texts and drawings that lost their owner
 in another way are listed there as well, for example a drawing whose block was deleted.
@@ -86,6 +88,13 @@ review at any time. Otherwise a review is never touched later, because future sp
 back leaves no trace of it: the review after it then started from the confidence before both, unless another one was set by hand
 in between. The same goes for undoing a correction. `reviewCount`, `lastReviewedAt` and `confidence` of the question are a summary of its reviews; confidence can also be
 set by hand.
+
+**Attempts.** Most questions are answered in the head or in the field for sketching, which is emptied with the rating. For a complete problem there
+is an `Attempt`: a text with a clock. It refers to its review, and not the other way round, so a review is the same with and without one. As long as
+it refers to none it is unfinished, also when its review was taken back: nobody's writing disappears because of a wrong number. One without a
+text and with less than a minute on the clock is untouched (`isUntouched`): nothing offers it, and the next attempt at the question uses it again. No table,
+search, number or "Mentioned in" contains attempts, because they may be wrong; backups, history and trash do. The clock counts the time in which the
+text could be written, not the time between beginning and rating (`domain/attempt-clock.ts`).
 
 **Note.** One per question, for what to remember next time. Writing it is an edit, not a review. It can give hints, so it is hidden
 together with the answer, except in the table.

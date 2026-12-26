@@ -2,23 +2,23 @@
 
 One folder per capability. Each has a README; read that one before changing the feature.
 
-| Feature        | Purpose                                                        |
-| -------------- | -------------------------------------------------------------- |
-| `topics`       | Topic labels, picker and filter                                |
-| `documents`    | Rich-text editor and reader                                    |
-| `table-views`  | Complete table page with filters and saved views               |
-| `graph-canvas` | Canvas shared by boards and exploration                        |
-| `knowledge`    | Concepts, connections, side panel, quick creation              |
-| `questions`    | Question table, answers, recall rating, practice session state |
-| `boards`       | Boards arranged by hand                                        |
-| `exploration`  | Discovering connections across boards                          |
-| `revision`     | Topic pages, session builder, practice                         |
-| `history`      | Earlier versions of texts and fields, and the trash            |
-| `templates`    | What a new text can start with, and saving a text as that      |
-| `settings`     | Preferences, topics, kinds of connection, templates, data      |
-| `account`      | Password, signing in, computers and keys that have access      |
-| `welcome`      | The first screen, as long as there is no data                  |
-| `ai-access`    | Reading and navigation for AI assistants (MCP)                 |
+| Feature        | Purpose                                                                       |
+| -------------- | ----------------------------------------------------------------------------- |
+| `topics`       | Topic labels, picker and filter                                               |
+| `documents`    | Rich-text editor and reader                                                   |
+| `table-views`  | Complete table page with filters and saved views                              |
+| `graph-canvas` | Canvas shared by boards and exploration                                       |
+| `knowledge`    | Concepts, connections, side panel, quick creation                             |
+| `questions`    | Question table, answers, recall rating, full attempts, practice session state |
+| `boards`       | Boards arranged by hand                                                       |
+| `exploration`  | Discovering connections across boards                                         |
+| `revision`     | Topic pages, session builder, practice                                        |
+| `history`      | Earlier versions of texts and fields, and the trash                           |
+| `templates`    | What a new text can start with, and saving a text as that                     |
+| `settings`     | Preferences, topics, kinds of connection, templates, data                     |
+| `account`      | Password, signing in, computers and keys that have access                     |
+| `welcome`      | The first screen, as long as there is no data                                 |
+| `ai-access`    | Reading and navigation for AI assistants (MCP)                                |
 
 Which feature may import which is defined and enforced in `.dependency-cruiser.cjs`; `npm run boundaries:map`
 draws the actual graph. Prefer a link (`src/navigation`) over an import. When one feature has to _show_ part

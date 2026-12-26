@@ -13,7 +13,8 @@ This is what one person knows, in that person's words, collected over years. You
 2. **Say what you are going to change** when the request leaves it open, and wait for the answer. Changing content is not developing: do not
    try things out with the user's data. For that, use a development server with the demo content (`verify-app`).
 3. **Read first.** `GET /overview` for the topics and kinds of connection, then `GET /search` for what you are about to write. If it exists,
-   extend it instead of creating it a second time. If something similar exists, ask.
+   extend it instead of creating it a second time. If something similar exists, ask. When the user wants to hear what was missing in an attempt,
+   `GET /questions/{id}/attempts` has it, with the text next to the answer. What it says may be wrong, so never take it over as knowledge.
 4. **Write like the user does.** Read two or three neighbours, and use their language, length and structure. A description is one or two
    sentences; everything longer belongs into the document.
 5. **Start a new text with the headings of the user.** `GET /templates` has them, for example those of a design problem. Leave out a heading

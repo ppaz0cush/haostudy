@@ -148,13 +148,13 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
                     className="mt-6 px-3 py-2.5 leading-normal"
                   />
                   <div className="mt-2">
+                    <UnfinishedAttempts questionId={questionId} origin={ORIGIN} />
                     <BeginAttempt
                       questionId={questionId}
                       origin={ORIGIN}
                       sketch={attempt}
                       onBegin={() => sketchAttempt('')}
                     />
-                    <UnfinishedAttempts questionId={questionId} origin={ORIGIN} />
                   </div>
                 </>
               )}

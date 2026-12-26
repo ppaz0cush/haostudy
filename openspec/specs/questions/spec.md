@@ -66,6 +66,7 @@ The app SHALL record a review with a rating from 1 (blank) to 5 (fluent) and upd
 
 - **WHEN** the user hides the answer, reveals it and rates again, or rates again more than five minutes later
 - **THEN** a second review is recorded and the first one stays as it is
+- **AND** what was written from memory can be kept with its review (see `attempts`)
 
 #### Scenario: Undo
 

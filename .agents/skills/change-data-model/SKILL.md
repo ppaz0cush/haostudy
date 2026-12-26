@@ -37,10 +37,11 @@ There are two histories to continue: the **data format** (records as the app and
    ```bash
    npm run tool -- restore src/data/earlier-versions/<newest>.zip --data /tmp/example   # a folder that does not exist yet
    npm start -- --data /tmp/example --port 5190                                         # use what is new on one record, then stop it
-   npm run tool -- backup --from /tmp/example --to /tmp/example-backup                  # becomes version-<n>.zip
+   npm run tool -- backup --from /tmp/example --to /tmp/example-backup                  # becomes version-<n>-complete.zip
    ```
 
-   Never change these files afterwards. If the migration changes the meaning of something, state in the test what must come out.
+   The restored app has no password, and asks for a new one first. Leave everything else in it as it is: the tests compare titles, texts and reviews
+   of all versions with each other. Never change these files afterwards. If the migration changes the meaning of something, state in the test what must come out.
    `server/records/records.test.ts` stores and reads one record of every kind; add the new field there.
 
 6. **Demo content.** Adjust `src/mock-data/generate.ts` if the field should be visible there.
@@ -55,7 +56,14 @@ A new column of a table appears in all views that the user has saved; hide it in
 A **new kind of record** begins with `Collections` in `src/domain/transaction.ts`, and the compiler names the rest. What it refers to is written
 in `src/domain/references.ts`; undo, the trash, merging and restoring follow from there. Not reported: with a text of its own, every place
 that says whose text it is ("A new kind of record" in `server/README.md`). Until they know the new kind, its text is shown as belonging to
-nothing. `templates` is the example to follow: `git log --stat --grep 'feat(templates): keep'` shows every file.
+nothing. `templates` is the example to follow: `git log --stat --grep 'feat(templates): keep'` shows every file. For a kind that belongs to
+something else and is deleted with it, follow `attempts`: `git log --stat --grep 'attempts at a question are stored'`. It also needs a line where its owner is deleted
+(`src/domain/operations`), and in `tests/tools/inspection.test.ts`, which deletes a question by hand.
+
+**Several branches at once** take the same number of the migration and of the format. Whoever is merged later renames the SQL file, moves the entry in
+`MIGRATIONS`, corrects the checksum in `tests/build/migrations.test.ts`, keeps the example of the other branch, and makes a new one for the
+next version from it. The development data of the branch cannot be opened any more after that: `.wrangler/state` in the worktree can go,
+because it only contains demo content.
 
 **Records that everybody should have from the beginning** come from the migration as well, as the first templates did (version 7): `adds` in
 its entry of `MIGRATIONS` for backups and new data, and `INSERT` in the SQL file for the data that is there. Both must be the same, with
