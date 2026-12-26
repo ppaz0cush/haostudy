@@ -65,15 +65,16 @@ browser; the app offers to take it over when it is opened there.
 
 Nothing has to be set. An option such as `--port` or `--data` counts more than its variable.
 
-| Variable                             | What it does                                                                                  |
-| ------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `PORT`                               | Another port for `start` (5180) or `dev` (5181)                                               |
-| `HAOSTUDY_DATA`                      | Another data folder for `start` and all commands                                              |
-| `HAOSTUDY_KEY`                       | The key for reading a published app with `--from https://…`                                   |
-| `VITEST_MAX_WORKERS`, `E2E_WORKERS`  | How many tests run at once, when others need the computer as well. Scenarios: 6 unless told   |
-| `E2E_BUILD`                          | `keep` runs the scenarios with the build from before ([testing](testing.md#end-to-end-tests)) |
-| `HISTORIES`, `SEED`, `WORD`, `DEBUG` | Tests of the data layer ([testing](testing.md#random-histories-of-the-data-layer))            |
-| `HAOSTUDY_STATE`                     | Set by `start` and `dev` to tell Vite where the data is. Never set it yourself                |
+| Variable                             | What it does                                                                                          |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `PORT`                               | Another port for `start` (5180) or `dev` (5181)                                                       |
+| `HAOSTUDY_DATA`                      | Another data folder for `start` and all commands                                                      |
+| `HAOSTUDY_KEY`                       | The key for reading a published app with `--from https://…`                                           |
+| `VITEST_MAX_WORKERS`, `E2E_WORKERS`  | How many tests run at once, when others need the computer as well. Scenarios: 6 unless told           |
+| `E2E_BUILD`                          | `keep` runs the scenarios with the build from before ([testing](testing.md#end-to-end-tests))         |
+| `HISTORIES`, `SEED`, `WORD`, `DEBUG` | Tests of the data layer ([testing](testing.md#random-histories-of-the-data-layer))                    |
+| `HAOSTUDY_STATE`                     | Set by `start` and `dev` to tell Vite where the data is. Never set it yourself                        |
+| `X_LOCAL_OBSERVABILITY`              | `true` lets Cloudflare's runtime record every request again. Off, because nothing deletes the records |
 
 Those of a release exist only at GitHub ([deployment](deployment.md#2-github)).
 
