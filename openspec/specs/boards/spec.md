@@ -25,6 +25,12 @@ The app SHALL place a concept on a board through a double-click, a name and Ente
 - **WHEN** the chosen concept is on the board already
 - **THEN** it is selected and not placed twice
 
+#### Scenario: A name with several lines
+
+- **WHEN** the name of a concept has line breaks
+- **THEN** it is drawn as high as they need, up to five lines, on every board, and as before when they are removed
+- **AND** the size that was chosen for it on a board stays the same
+
 ### Requirement: Arranging
 
 The app SHALL let the user move, resize, recolor and reshape nodes, select several of them, and arrange all or the selected ones automatically. Every change SHALL be saved without further action.

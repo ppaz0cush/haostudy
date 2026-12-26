@@ -1,6 +1,7 @@
 import { transact, useEntities } from '@/data';
 import { createQuestion, topicsOfConcepts, type Id } from '@/domain';
-import { Input } from '@/shared/ui/Input';
+import { textIn } from '@/shared/lib/form-text';
+import { LineInput } from '@/shared/ui/Input';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
 
@@ -30,7 +31,7 @@ export function openNewQuestion({
       className="w-120 p-2"
       onSubmit={(event) => {
         event.preventDefault();
-        const title = String(new FormData(event.currentTarget).get('title')).trim();
+        const title = textIn(event.currentTarget, 'title');
         if (!title) return;
         const { topics } = useEntities.getState();
         const question = transact({ label: 'Add question' }, (tx) =>
@@ -46,7 +47,7 @@ export function openNewQuestion({
         open(question.id);
       }}
     >
-      <Input name="title" aria-label="Question" autoFocus placeholder={placeholder} />
+      <LineInput name="title" aria-label="Question" autoFocus placeholder={placeholder} />
     </form>
   ));
 }

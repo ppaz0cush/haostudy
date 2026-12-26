@@ -52,6 +52,14 @@ describe('the texts that are prepared for the search', () => {
     expect(await countRows('search_texts')).toBe(2);
   });
 
+  it('find a title across its line breaks like one without any', async () => {
+    await user.save([
+      concept('other', { title: 'Design of a large system design' }),
+      concept('lines', { title: 'System\nDesign' }),
+    ]);
+    expect(await find('system design')).toEqual(['lines', 'other']);
+  });
+
   it('are complete when several searches begin at once', async () => {
     await user.save([concept('sale', { description: 'Overselling' })]);
     const searches = Array.from({ length: 5 }, () => find('overselling'));

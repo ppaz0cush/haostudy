@@ -4,6 +4,7 @@ import {
   cellContent,
   DRAWING_BLOCK,
   isTable,
+  onOneLine,
   type DocBlock,
   type DocInline,
   type DocText,
@@ -15,12 +16,14 @@ export function pageToMarkdown(
   addresses: Addresses,
 ): string {
   const plain = (value: string) => blocksToMarkdown([paragraph([textItem(value)])]).trim();
-  const writeItem = ({ text: content, url }: Item) => {
+  const writeItem = (item: Item) => {
+    const { url } = item;
+    const content = item.text.replaceAll(/\s*\n\s*/g, ' ');
     const address = url === undefined ? null : addresses.resolve(url);
     return address ? `[${plain(content || url!)}](${address})` : plain(content);
   };
   const parts = [
-    `# ${plain(title.replaceAll(/\s+/g, ' ')) || 'Untitled'}`,
+    `# ${plain(onOneLine(title)) || 'Untitled'}`,
     facts
       .filter(({ items }) => items.length > 0)
       .map(({ name, items }) => `- ${name}: ${items.map(writeItem).join(', ')}`)
@@ -31,7 +34,7 @@ export function pageToMarkdown(
       .filter(({ text: about, items }) => about || items.length > 0)
       .map(({ title: heading, text: about, items }) =>
         [
-          `## ${plain(heading)}`,
+          `## ${plain(onOneLine(heading))}`,
           plain(about),
           items.map((item) => `- ${writeItem(item)}`).join('\n'),
         ]

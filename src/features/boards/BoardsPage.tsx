@@ -8,11 +8,13 @@ import { dateColumns } from '@/features/knowledge';
 import { TopicTags } from '@/features/topics';
 import { openInNewTab, routes } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
+import { cn } from '@/shared/lib/cn';
 import { createPersistedStore, inParts } from '@/shared/lib/persisted-store';
 import { keyOf, SHORTCUTS } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import {
   arrangeRows,
+  CELL_TEXT,
   DataTable,
   DEFAULT_TABLE_LAYOUT,
   type DataTableColumn,
@@ -56,6 +58,7 @@ export function BoardsPage() {
       width: 280,
       grow: true,
       hideable: false,
+      text: ({ name }) => name,
       compare: (a, b) => a.name.localeCompare(b.name),
       render: (board) =>
         board.id === renamingId ? (
@@ -73,7 +76,8 @@ export function BoardsPage() {
             <Link
               to={routes.board(board.id)}
               onClick={(event) => event.stopPropagation()}
-              className="truncate font-medium hover:underline"
+              title={board.name}
+              className={cn(CELL_TEXT, 'font-medium hover:underline')}
             >
               {board.name}
             </Link>
@@ -85,7 +89,12 @@ export function BoardsPage() {
       header: 'Description',
       width: 320,
       grow: true,
-      render: (board) => <span className="truncate text-fg-muted">{board.description}</span>,
+      text: ({ description }) => description,
+      render: ({ description }) => (
+        <span title={description} className={cn(CELL_TEXT, 'text-fg-muted')}>
+          {description}
+        </span>
+      ),
     },
     {
       id: 'topics',

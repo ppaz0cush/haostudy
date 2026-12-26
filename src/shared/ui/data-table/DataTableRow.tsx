@@ -48,7 +48,8 @@ function Row<T>({
       onMouseDown={(event) => event.shiftKey && event.preventDefault()}
       onContextMenu={onContextMenu}
       className={cn(
-        'group/row absolute top-0 left-0 flex w-full border-b border-line',
+        // A name that is being edited can become higher than its row. It covers the next ones, which stay where they are.
+        'group/row absolute top-0 left-0 flex w-full border-b border-line has-[textarea]:z-1',
         active ? 'bg-hover' : 'hover:bg-hover',
         (open || selected) && 'bg-accent-soft hover:bg-accent-soft',
         active && 'shadow-[inset_2px_0_0_var(--accent)]',
@@ -81,6 +82,7 @@ function Row<T>({
           }
           className={cn(
             'flex min-w-0 items-center gap-1 overflow-hidden px-2 whitespace-nowrap',
+            'has-[textarea]:items-start has-[textarea]:overflow-visible has-[textarea]:pt-(--cell-top)',
             column.align === 'end' && 'justify-end tabular-nums',
             column.edit && 'hover:bg-active',
           )}

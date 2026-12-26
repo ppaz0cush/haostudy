@@ -76,7 +76,7 @@ export function PracticeSummary({ session }: { session: PracticeSession }) {
                     items.map((item) => item.question.id),
                   )
                 }
-                className="min-w-0 flex-1"
+                className="min-w-0 flex-1 whitespace-pre-line"
               >
                 {question.title}
               </PeekLink>

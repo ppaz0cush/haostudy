@@ -251,7 +251,9 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
               conceptActions.update([conceptId], { title }, 'Rename concept', scope);
             },
             onRenameEnd: () => setRenamingId(null),
-            onResizeEnd: (nodeId, box) =>
+            onResizeEnd: (nodeId, box) => {
+              const drawn = graph.nodes.find(({ id }) => id === nodeId);
+              const height = Math.round(box.height);
               actions.update(
                 [
                   {
@@ -259,11 +261,13 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
                     x: Math.round(box.x),
                     y: Math.round(box.y),
                     width: Math.round(box.width),
-                    height: Math.round(box.height),
+                    // What only the lines of the title need goes away with them.
+                    ...(height !== drawn?.height && { height }),
                   },
                 ],
                 'Resize concept',
-              ),
+              );
+            },
             onExpand: commands.expand,
             onKeep: (conceptId) => commands.keepSuggestions([conceptId]),
           }}

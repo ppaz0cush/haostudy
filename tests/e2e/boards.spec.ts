@@ -582,6 +582,42 @@ test.describe('boards', () => {
     await expect(page.locator('.react-flow__edge.selected, .relationship-strong')).toHaveCount(1);
   });
 
+  test('a concept is drawn as high as the lines of its name, and small again without them', async ({
+    page,
+  }) => {
+    await openBoard(page, 'redis-overview');
+    const before = await layoutOf(page);
+    const rename = async (...lines: string[]) => {
+      await node(page, 'valkey').click();
+      await page.keyboard.press('F2');
+      await page.keyboard.press('Control+a');
+      for (const [index, line] of lines.entries()) {
+        if (index > 0) await page.keyboard.press('Shift+Enter');
+        await page.keyboard.type(line);
+      }
+      await page.keyboard.press('Enter');
+    };
+    await rename('Valkey', 'A fork of Redis', 'Since 2024', 'Open source');
+    const name = node(page, 'valkey').getByText('A fork of Redis');
+    await expect(name).toBeVisible();
+    const high = await layoutOf(page);
+    expect(changedIn(before, high)).toEqual(['valkey']);
+    expect(high.valkey!.height).toBe(78);
+
+    // Only the width is changed, so the height still belongs to the lines.
+    const edge = await centerOf(page.locator('.concept-resize-handle.bottom.right'));
+    await drag(page, edge, { x: edge.x + 40, y: edge.y });
+    await expect
+      .poll(async () => (await layoutOf(page)).valkey!.width)
+      .not.toBe(high.valkey!.width);
+    await reload(page);
+    await expect.poll(async () => (await layoutOf(page)).valkey?.height).toBe(78);
+    await rename('Valkey');
+    await expect
+      .poll(async () => (await layoutOf(page)).valkey!.height)
+      .toBe(before.valkey!.height);
+  });
+
   test('renaming on one board renames the concept everywhere', async ({ page }) => {
     await openBoard(page, 'redis-overview');
     await node(page, 'redis-pubsub').click();

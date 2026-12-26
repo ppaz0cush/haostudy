@@ -112,7 +112,7 @@ function FundamentalSection({ concept, ids }: { concept: Concept; ids: readonly 
       className="scroll-mt-4 border-b border-line pb-6 not-first:pt-6 last:border-0"
     >
       <div className="flex items-center gap-2">
-        <h2 className="min-w-0 text-2xl font-semibold">
+        <h2 className="min-w-0 text-2xl font-semibold whitespace-pre-line">
           <PeekLink
             item={{ type: 'concept', id: concept.id }}
             onClick={() => setPeekList('concept', ids)}
@@ -130,7 +130,9 @@ function FundamentalSection({ concept, ids }: { concept: Concept; ids: readonly 
           <IconButton icon={Pencil} size="sm" label="Edit" onClick={() => show('document')} />
         </span>
       </div>
-      {concept.description && <p className="mt-0.5 text-fg-muted">{concept.description}</p>}
+      {concept.description && (
+        <p className="mt-0.5 whitespace-pre-line text-fg-muted">{concept.description}</p>
+      )}
       {concept.documentId && (
         <StoredReader documentId={concept.documentId} className="doc-nested mt-2" />
       )}

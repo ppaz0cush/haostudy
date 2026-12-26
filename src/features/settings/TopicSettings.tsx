@@ -32,7 +32,7 @@ export function TopicSettings() {
     >
       <ul>
         {topics.map((topic, index) => (
-          <li key={topic.id} className="flex min-h-9 items-center gap-2 border-b border-line">
+          <li key={topic.id} className="flex min-h-9 items-center gap-2 border-b border-line py-1">
             <button
               type="button"
               aria-label={`Color of ${topic.name}`}

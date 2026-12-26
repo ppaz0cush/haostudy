@@ -98,6 +98,20 @@ describe('pages for reading without the app', () => {
     expect(everything().get('index.html')).toContain('href="concepts/Everything.html"');
   });
 
+  it('keeps names with line breaks in the heading or the point of a list that they belong to', () => {
+    const content = awkwardContent();
+    const topics = content.collections.topics.map((topic) => ({
+      ...topic,
+      name: 'System\nDesign',
+    }));
+    const collections = { ...content.collections, topics };
+    const pages = writePages({ ...content, collections }, files, 'About');
+    const textOf = (wanted: string) => pages.find(({ path }) => path === wanted)?.text;
+    expect(textOf('index.md')).toContain('## System Design');
+    expect(textOf('concepts/Everything.md')).toMatch(/^- .*System Design/m);
+    expect(textOf('concepts/Everything.md')).toMatch(/^- \[Why\? .*Because.*\]\(/m);
+  });
+
   it('says how concepts are connected, as far as the connection has a name', () => {
     expect(everything().get('concepts/Everything.html')).toContain('> because : CON/../');
     expect(everything().get('concepts/CON .. “Titel” i 日本語.html')).toContain('>Everything</a>');

@@ -1,7 +1,7 @@
 import { Combobox } from '@base-ui/react/combobox';
 import { Check, Pencil, Plus } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
-import { rankByText, type ColorName } from '@/domain';
+import { onOneLine, rankByText, type ColorName } from '@/domain';
 import { UI } from '../config/ui-config';
 import { cn } from '../lib/cn';
 import { keyOf, SHORTCUTS } from '../shortcuts';
@@ -70,7 +70,9 @@ export function OptionPicker({
   const canCreate =
     onCreate &&
     name !== '' &&
-    !options.some((option) => option.label.toLowerCase() === name.toLowerCase());
+    !options.some(
+      (option) => onOneLine(option.label).toLowerCase() === onOneLine(name).toLowerCase(),
+    );
   const items = [...matches.map((option) => option.value), ...(canCreate ? [CREATE] : [])];
 
   const select = (next: string[]) => {

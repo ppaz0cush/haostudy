@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, reload, test } from './fixtures';
 
 const grid = (page: Page) => page.getByRole('grid', { name: 'Questions' });
@@ -198,6 +198,57 @@ test.describe('questions', () => {
       .getByRole('button', { name: /Reveal answer/ })
       .click();
     await expect(panel(page)).toContainText('memory is fast');
+  });
+
+  test('questions and notes keep their lines, and the table shows up to five of them', async ({
+    page,
+  }) => {
+    const heightOf = async (row: Locator) => (await row.boundingBox())!.height;
+    const all = grid(page).getByRole('row');
+    const usual = await heightOf(all.nth(1));
+
+    await grid(page).focus();
+    await page.keyboard.press('q');
+    await page.keyboard.type('Compare two caches:');
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type('Redis or Valkey?');
+    await page.keyboard.press('Enter');
+    const title = panel(page).getByRole('textbox', { name: 'Question' });
+    await expect(title).toHaveValue('Compare two caches:\nRedis or Valkey?');
+    const row = all.filter({ hasText: 'Compare two caches' });
+    await expect.poll(() => heightOf(row)).toBe(usual + 20);
+
+    // In the table, what is written covers the next rows instead of moving them.
+    await grid(page).focus();
+    const next = all.nth(2);
+    const place = await next.boundingBox();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('F2');
+    await page.keyboard.press('End');
+    for (const line of ['Third', 'Fourth', 'Fifth', 'Sixth']) {
+      await page.keyboard.press('Shift+Enter');
+      await page.keyboard.type(line);
+    }
+    const field = row.getByRole('textbox', { name: 'Question' });
+    expect((await field.boundingBox())!.height).toBe(100);
+    expect(await next.boundingBox()).toEqual(place);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => heightOf(row)).toBe(usual + 80);
+
+    await row.locator('[data-column=note]').click();
+    await page.keyboard.type('Persistence');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Licence');
+    await page.keyboard.press('Escape');
+
+    await reload(page);
+    await expect(row.locator('[data-column=note]')).toHaveText(/^Persistence\nLicence$/, {
+      useInnerText: true,
+    });
+    await expect(title).toHaveValue(/Valkey\?\nThird\nFourth\nFifth\nSixth$/);
+    expect(await heightOf(row)).toBe(usual + 80);
+    await page.getByLabel('Filter questions').fill('caches: redis or');
+    await expect.poll(() => count(page)).toBe(1);
   });
 
   test('a question that is added to a concept belongs to the topics of the concept', async ({

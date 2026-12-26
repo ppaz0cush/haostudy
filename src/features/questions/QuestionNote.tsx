@@ -51,7 +51,10 @@ export function NoteField({ question, autoFocus, onClose, className }: NoteField
         onClose?.();
       }}
       placeholder="What did you forget? What is still weak?"
-      className={cn('field-sizing-content resize-none px-2.5', className)}
+      className={cn(
+        'field-sizing-content max-h-[calc(5lh+0.875rem)] resize-none px-2.5',
+        className,
+      )}
     />
   );
 }
@@ -76,7 +79,7 @@ function NotePopover({ questionId, onClose }: { questionId: Id; onClose: () => v
   if (!question) return null;
   return (
     <div className="w-88 p-2">
-      <NoteField question={question} autoFocus onClose={onClose} className="max-h-80 min-h-20" />
+      <NoteField question={question} autoFocus onClose={onClose} className="min-h-20" />
     </div>
   );
 }

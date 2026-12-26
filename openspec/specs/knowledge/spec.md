@@ -98,6 +98,12 @@ The app SHALL let the user edit the title and the description where they are sho
 - **WHEN** the user types a title or a description and leaves without pressing Enter, for example by reloading, going back or opening another concept
 - **THEN** the text is saved in the concept it was typed for, as one step that can be undone
 
+#### Scenario: Several lines
+
+- **WHEN** the user presses Shift+Enter in a title, a description, a name or a label, or pastes text with line breaks
+- **THEN** the lines are kept as they are, and Enter still saves
+- **AND** the field grows with them up to five lines and scrolls then, and a row in a table shows the first five
+
 #### Scenario: Changing one's mind
 
 - **WHEN** the user presses Escape while typing, or leaves a title empty

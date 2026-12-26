@@ -1,7 +1,7 @@
 import { CornerDownLeft, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useEntities } from '@/data';
-import { normalizeText, rankByText, type Concept, type Id } from '@/domain';
+import { isSameName, rankByText, type Concept, type Id } from '@/domain';
 import { cn } from '@/shared/lib/cn';
 import { Dot } from '@/shared/ui/Tag';
 
@@ -22,8 +22,8 @@ const MAX_SUGGESTIONS = 7;
 type Item = { kind: 'existing'; concept: Concept } | { kind: 'create' };
 
 /**
- * Type a name and press Enter. Existing concepts are suggested to avoid duplicates: one with the
- * same name is preselected, otherwise Enter creates a new concept.
+ * Type a name and press Enter, or Shift+Enter for another line of it. Existing concepts are suggested to avoid
+ * duplicates: one with the same name is preselected, otherwise Enter creates a new concept.
  */
 export function ConceptQuickAdd({
   onPick,
@@ -47,7 +47,7 @@ export function ConceptQuickAdd({
   const matches = name
     ? rankByText(candidates, name, (concept) => concept.title, MAX_SUGGESTIONS)
     : [];
-  const hasExactMatch = matches[0] && normalizeText(matches[0].title) === normalizeText(name);
+  const hasExactMatch = matches[0] && isSameName(matches[0].title, name);
   const existing: Item[] = matches.map((concept) => ({ kind: 'existing', concept }));
   const create: Item[] = onCreate && name ? [{ kind: 'create' }] : [];
   const items = hasExactMatch ? [...existing, ...create] : [...create, ...existing];
@@ -60,7 +60,8 @@ export function ConceptQuickAdd({
 
   return (
     <div className={cn('w-72 overflow-hidden rounded-lg bg-raised shadow-popup', className)}>
-      <input
+      <textarea
+        rows={1}
         autoFocus
         role="combobox"
         aria-label={placeholder}
@@ -81,7 +82,7 @@ export function ConceptQuickAdd({
             event.preventDefault();
             const step = event.key === 'ArrowDown' ? 1 : -1;
             setActive((current) => (current + step + items.length) % Math.max(1, items.length));
-          } else if (event.key === 'Enter') {
+          } else if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault();
             choose(items[active]);
           } else if (event.key === 'Escape' && onCancel) {
@@ -90,7 +91,7 @@ export function ConceptQuickAdd({
             onCancel();
           }
         }}
-        className="h-9 w-full bg-transparent px-3 outline-none"
+        className="block field-sizing-content max-h-[calc(5lh+1rem)] w-full resize-none bg-transparent px-3 py-2 outline-none"
       />
       {items.length > 0 && (
         <ul

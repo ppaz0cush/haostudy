@@ -24,12 +24,14 @@ export function RelatedKnowledge({ question }: { question: Question }) {
                 <PeekLink
                   item={{ type: 'concept', id: concept.id }}
                   onClick={() => setPeekList('concept', question.conceptIds)}
-                  className="font-medium"
+                  className="font-medium whitespace-pre-line"
                 >
                   {concept.title}
                 </PeekLink>
                 {concept.description && (
-                  <p className="line-clamp-2 text-xs text-fg-muted">{concept.description}</p>
+                  <p className="line-clamp-5 text-xs whitespace-pre-line text-fg-muted">
+                    {concept.description}
+                  </p>
                 )}
               </div>
               <StatusBadge status={concept.status} />

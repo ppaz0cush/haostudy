@@ -10,8 +10,9 @@ import {
 import { createTableViewStore } from '@/features/table-views';
 import { TopicTags, useTopicGrouping } from '@/features/topics';
 import { PeekLink } from '@/navigation';
+import { cn } from '@/shared/lib/cn';
 import { choiceGroup, compareChoices } from '@/shared/ui/choices';
-import type { DataTableColumn, TableGrouping } from '@/shared/ui/data-table';
+import { CELL_TEXT, type DataTableColumn, type TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
 import { RelativeTime } from '@/shared/ui/RelativeTime';
@@ -73,6 +74,7 @@ export function useQuestionColumns({
       minWidth: 200,
       grow: true,
       hideable: false,
+      text: ({ title }) => title,
       compare: (a, b) => a.title.localeCompare(b.title),
       render: (question, key) =>
         key === renamingKey ? (
@@ -89,7 +91,7 @@ export function useQuestionColumns({
             <PeekLink
               item={{ type: 'question', id: question.id }}
               title={question.title}
-              className="truncate font-medium"
+              className={cn(CELL_TEXT, 'font-medium')}
             >
               {question.title}
             </PeekLink>
@@ -147,8 +149,9 @@ export function useQuestionColumns({
       id: 'note',
       header: 'Note',
       width: 160,
+      text: ({ note }) => note,
       render: ({ note }) => (
-        <span title={note} className="truncate text-fg-muted">
+        <span title={note} className={cn(CELL_TEXT, 'text-fg-muted')}>
           {note}
         </span>
       ),

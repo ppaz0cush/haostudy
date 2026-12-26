@@ -8,6 +8,7 @@ import {
   forceLayout,
   hiddenNeighbors,
   suggestNodeSize,
+  withRoomForLines,
   type Board,
   type BoardNode,
   type Id,
@@ -66,7 +67,13 @@ export function useBoardCommands({
   const actions = createNodeActions(board.id);
 
   // Read on demand: commands run in event handlers and must see the current data.
-  const storedNodes = () => selectNodesByBoard(useEntities.getState()).get(board.id) ?? NONE;
+  const storedNodes = () => {
+    const state = useEntities.getState();
+    // As high as they are drawn, or others would be placed on their last lines.
+    return (selectNodesByBoard(state).get(board.id) ?? NONE).map((node) =>
+      withRoomForLines(node, state.concepts.get(node.conceptId)?.title ?? ''),
+    );
+  };
   /** Without those that "Hide others" hides: nobody can see what a command would do to them. */
   const drawnNodes = () => storedNodes().filter(({ id }) => flow.getNode(id) !== undefined);
   const isShown = (conceptId: Id) =>

@@ -1,3 +1,4 @@
+export { CELL_TEXT } from './cell-style';
 export { DataTable, type DataTableHandle } from './DataTable';
 export {
   arrangeRows,

@@ -1,3 +1,4 @@
+import { shownLines } from '../lines';
 import type { ColorName, EditableTimestamps, Id, Timestamps } from './common';
 
 export const NODE_SHAPES = [
@@ -38,10 +39,22 @@ export interface BoardNode extends Timestamps {
 }
 
 export const DEFAULT_NODE_SIZE = { width: 160, height: 42 } as const;
-/** Wide enough for the title on one line, within reason. */
-export const suggestNodeSize = (title: string): { width: number; height: number } => ({
-  width: Math.min(230, Math.max(104, Math.round((title.length * 7.3 + 36) / 4) * 4)),
-  height: 42,
-});
+/** What the line breaks of a title need. Nothing without any: lines that are wrapped have always fitted somehow. */
+export const heightOfLines = (title: string): number => {
+  const lines = shownLines(title);
+  return lines > 1 ? 10 + lines * 17 : 0;
+};
+/** The box as it is drawn. A title belongs to many boards, so its lines do not change what is stored for each of them. */
+export const withRoomForLines = <T extends { height: number }>(box: T, title: string): T => {
+  const height = heightOfLines(title);
+  return height > box.height ? { ...box, height } : box;
+};
+
+/** Wide enough for the longest line of the title, within reason, and as high as its lines. */
+export const suggestNodeSize = (title: string): { width: number; height: number } => {
+  const longest = Math.max(...title.split('\n').map(({ length }) => length));
+  const width = Math.min(230, Math.max(104, Math.round((longest * 7.3 + 36) / 4) * 4));
+  return withRoomForLines({ width, height: 42 }, title);
+};
 
 export const MIN_NODE_SIZE = { width: 72, height: 32 } as const;

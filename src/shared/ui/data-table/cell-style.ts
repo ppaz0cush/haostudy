@@ -2,6 +2,9 @@ import type { CSSProperties } from 'react';
 import type { TableLayout } from '@/domain';
 import type { DataTableColumn } from './table-model';
 
+/** Text of the user in a cell, with his line breaks. A line that is too long ends with “…”, and so does the last one shown. */
+export const CELL_TEXT = 'line-clamp-5 min-w-0 text-ellipsis whitespace-pre';
+
 const widthVariable = (id: string): string => `--col-${id}`;
 const growVariable = (id: string): string => `--grow-${id}`;
 

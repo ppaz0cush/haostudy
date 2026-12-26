@@ -15,7 +15,7 @@ export function useFittingTabs(names: readonly string[], current: number) {
   const tail = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLDivElement>(null);
   const [sizes, setSizes] = useState<TabSizes>({ room: 0, more: 0, tabs: [] });
-  const joined = names.join('\n');
+  const namesAsText = JSON.stringify(names);
 
   useLayoutEffect(() => {
     // Rounded to the safe side: a tab that lacks a fraction of a pixel would lose its last letter.
@@ -23,16 +23,16 @@ export function useFittingTabs(names: readonly string[], current: number) {
       setSizes({
         room: Math.floor(widthOf(room.current) - widthOf(tail.current)),
         more: Math.ceil(widthOf(ruler.current?.lastElementChild)),
-        tabs: joined
-          .split('\n')
-          .map((_, index) => Math.ceil(widthOf(ruler.current?.children[index]))),
+        tabs: (JSON.parse(namesAsText) as string[]).map((_, index) =>
+          Math.ceil(widthOf(ruler.current?.children[index])),
+        ),
       });
     // The window, the side panel, the font and the interface scale all change what fits.
     const observer = new ResizeObserver(measure);
     for (const ref of [room, tail, ruler]) if (ref.current) observer.observe(ref.current);
     measure();
     return () => observer.disconnect();
-  }, [joined]);
+  }, [namesAsText]);
 
   return { room, tail, ruler, shown: fitTabs(sizes, current) };
 }

@@ -1,0 +1,14 @@
+/** How high text of the user becomes where he writes it, in tables and on boards. More lines than these are kept, of course. */
+export const MAX_LINES = 5;
+
+/** How many lines are shown of a text that is not wrapped. */
+export function shownLines(text: string): number {
+  let lines = 1;
+  for (let at = text.indexOf('\n'); at >= 0 && lines < MAX_LINES; at = text.indexOf('\n', at + 1)) {
+    lines++;
+  }
+  return lines;
+}
+
+/** For places with a single line, and to compare names: a line break is like a space there. */
+export const onOneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();

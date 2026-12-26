@@ -115,7 +115,9 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
         <div className="mx-auto w-full max-w-(--doc-width) px-6 pt-10 pb-10">
           {question ? (
             <>
-              <h2 className="text-2xl leading-snug font-semibold">{question.title}</h2>
+              <h2 className="text-2xl leading-snug font-semibold whitespace-pre-line">
+                {question.title}
+              </h2>
               <ReferenceLinks references={question.references} />
               {revealed ? (
                 <>

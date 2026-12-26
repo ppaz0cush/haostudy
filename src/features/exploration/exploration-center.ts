@@ -1,4 +1,4 @@
-import type { Concept, Id, Question } from '@/domain';
+import { MAX_LINES, type Concept, type Id, type Question } from '@/domain';
 import type { Box, ConceptNode } from '@/features/graph-canvas';
 
 /** What an exploration starts from: a concept, or a question together with its concepts. */
@@ -23,7 +23,13 @@ const QUESTION_WIDTH = 264;
 const CHARACTERS_PER_LINE = 31;
 
 export function questionCenter({ id, title, topicIds, conceptIds }: Question): ExplorationCenter {
-  const lines = Math.min(5, Math.ceil(title.length / CHARACTERS_PER_LINE));
+  const wrapped = title
+    .split('\n')
+    .map(({ length }) => Math.ceil(length / CHARACTERS_PER_LINE) || 1);
+  const lines = Math.min(
+    MAX_LINES,
+    wrapped.reduce((sum, count) => sum + count),
+  );
   const size = { width: QUESTION_WIDTH, height: 26 + lines * 17 };
   return { type: 'question', id, title, topicIds, attachedIds: conceptIds, size };
 }

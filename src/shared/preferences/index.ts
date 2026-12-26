@@ -50,6 +50,10 @@ const FONT_SIZES = { small: '15px', default: '16px', large: '17.5px' } as const;
 const DOCUMENT_TEXT = { small: '0.875rem', default: '0.9375rem', large: '1.0625rem' } as const;
 const DOCUMENT_WIDTH = { normal: '46rem', wide: '68rem' } as const;
 
+/** The height of a line in the interface, in pixels: `--text-base--line-height`. */
+export const lineHeightOf = (scale: Preferences['interfaceScale']): number =>
+  1.25 * Number.parseFloat(FONT_SIZES[scale]);
+
 /** Reflects preferences on <html>, where the design tokens read them. */
 export function useApplyPreferences(): void {
   const preferences = usePreferences();

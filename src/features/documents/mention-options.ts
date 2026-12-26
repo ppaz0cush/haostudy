@@ -1,5 +1,5 @@
 import type { EntityState } from '@/data';
-import { normalizeText, rankByText, type Id, type LinkedItem } from '@/domain';
+import { isSameName, rankByText, type Id, type LinkedItem } from '@/domain';
 
 /**
  * What the list behind “@” offers: a concept or question, or a new concept with this title. “none” is not shown. It comes
@@ -51,11 +51,10 @@ export function mentionOptions(
     hint: topics.get(item.topicIds[0] ?? '')?.name,
   }));
 
-  const wanted = normalizeText(title);
   const isNew = ![...concepts.values()].some(
-    (concept) => concept.archivedAt === null && normalizeText(concept.title) === wanted,
+    (concept) => concept.archivedAt === null && isSameName(concept.title, title),
   );
-  if (!wanted || !isNew || isSentence(title)) return options;
+  if (!title || !isNew || isSentence(title)) return options;
   return [
     ...(options.length === 0 ? [{ type: 'none' as const }] : options),
     { type: 'new', title },

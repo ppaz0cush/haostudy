@@ -2,10 +2,11 @@ import { useId, useState, type SubmitEvent } from 'react';
 import { copyText, saveDocument, transact, useDocument } from '@/data';
 import { createId, createTemplate, headingsOf, type Id } from '@/domain';
 import { routes } from '@/navigation';
+import { textIn } from '@/shared/lib/form-text';
 import { reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { Checkbox } from '@/shared/ui/controls';
-import { Input } from '@/shared/ui/Input';
+import { LineInput } from '@/shared/ui/Input';
 import { toast } from '@/shared/ui/toast';
 
 interface SaveAsTemplateProps {
@@ -23,14 +24,14 @@ export function SaveAsTemplate({ documentId, navigate, onDone }: SaveAsTemplateP
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const name = String(new FormData(event.currentTarget).get('name')).trim();
+    const name = textIn(event.currentTarget, 'name');
     if (!name) return;
     onDone();
     void save(documentId, name, onlyHeadings, navigate);
   };
   return (
     <form className="w-68 p-2" onSubmit={submit}>
-      <Input
+      <LineInput
         name="name"
         aria-label="Name of the template"
         placeholder="Name of the template"

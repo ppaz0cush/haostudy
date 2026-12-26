@@ -1,7 +1,8 @@
 import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { createId, type ExternalReference } from '@/domain';
+import { textIn } from '@/shared/lib/form-text';
 import { Button, IconButton } from '@/shared/ui/Button';
-import { Input } from '@/shared/ui/Input';
+import { Input, LineInput } from '@/shared/ui/Input';
 import { openPopover } from '@/shared/ui/overlays';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 
@@ -120,7 +121,7 @@ function ReferenceForm({
           field.reportValidity();
           return;
         }
-        const title = String(data.get('title')).trim() || new URL(url).hostname;
+        const title = textIn(form, 'title') || new URL(url).hostname;
         onSubmit({ id: reference?.id ?? createId('ref'), title, url });
       }}
     >
@@ -133,7 +134,7 @@ function ReferenceForm({
         defaultValue={reference?.url}
         onInput={(event) => event.currentTarget.setCustomValidity('')}
       />
-      <Input
+      <LineInput
         name="title"
         aria-label="Title"
         placeholder="Title (optional)"

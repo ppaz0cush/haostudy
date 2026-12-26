@@ -1,4 +1,5 @@
 import { useInternalNode, type EdgeProps, type InternalNode } from '@xyflow/react';
+import { MAX_LINES } from '@/domain';
 import { cn } from '@/shared/lib/cn';
 import { edgeGeometry, type ShapedBox } from './geometry';
 import type { ConceptNode, RelationshipEdge } from './types';
@@ -33,6 +34,7 @@ export function RelationshipEdgeView({
     data.directed,
   );
   const strong = selected || data.active;
+  const lines = data.label.split('\n').slice(0, MAX_LINES);
   return (
     <g
       data-tone={data.color}
@@ -70,7 +72,11 @@ export function RelationshipEdgeView({
           data.showLabel || strong ? '' : 'relationship-label-hover',
         )}
       >
-        {data.label}
+        {lines.map((line, index) => (
+          <tspan key={index} x={label.x} dy={`${index === 0 ? (1 - lines.length) * 0.6 : 1.2}em`}>
+            {line}
+          </tspan>
+        ))}
       </text>
     </g>
   );

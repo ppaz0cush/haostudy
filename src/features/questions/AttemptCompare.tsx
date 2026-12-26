@@ -55,7 +55,7 @@ export function AttemptCompare({ question, attempt, canRate, onRate }: AttemptCo
         </div>
       </div>
       <footer className="grid shrink-0 gap-x-6 gap-y-2 border-t border-line bg-panel px-6 py-3 @4xl:grid-cols-2 @4xl:items-center">
-        <NoteField question={question} className="max-h-32" />
+        <NoteField question={question} />
         {canRate || !review ? (
           <RecallRating value={review?.confidence ?? null} onRate={onRate} />
         ) : (

@@ -23,6 +23,7 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 | Refer to something in a text | “@” in every document (`MentionMenu`): type, Enter. “Create …” needs ↓ before     |
 | Change what is in that list  | `renderEditor` with an `OptionEditor`: pencil or F2, then back to the list        |
 | Edit text                    | `InlineEdit`: looks like text, Enter or leaving saves, Escape restores            |
+| Ask for a name in a form     | `LineInput`: Enter sends the form                                                 |
 | Write a longer note          | `QuestionNote`: line breaks, saved while typing, Escape leaves and keeps the text |
 | Offer a beginning            | One quiet line in what is empty (`StartLine`). Nobody has to dismiss it           |
 | Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages        |
@@ -37,6 +38,11 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 | Nobody would miss it         | Nothing at all, without a heading: `MentionedIn`, `DocumentOutline`               |
 | Not in memory, being loaded  | `useLoaded` with `Loading`, which appears only after a moment                     |
 | It could not be loaded       | `LoadProblem`: says why, and offers another attempt                               |
+
+**Everything the user writes can have several lines.** Shift+Enter starts a new one, and in notes Enter does. A field grows up to five lines (`MAX_LINES`)
+and scrolls then. A row of a table is as high as its line breaks need, also up to five lines: give the column `text`, and show it with `CELL_TEXT`. Nothing is
+ever cut off in what is stored. Where there is only one line, such as in the sidebar, in tabs, tags and menus, a line break looks like a space. Only searches,
+addresses, dates, passwords, names of keys and captions of drawings have a single line.
 
 In tables, a click on the title opens the item; a click on any other cell edits it.
 

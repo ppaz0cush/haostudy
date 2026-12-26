@@ -1,7 +1,7 @@
 import { Handle, NodeResizer, Position, useConnectionStore, type NodeProps } from '@xyflow/react';
 import { FileText, MessageCircleQuestion, Pin, Plus } from 'lucide-react';
 import { useContext } from 'react';
-import { MIN_NODE_SIZE } from '@/domain';
+import { heightOfLines, MAX_LINES, MIN_NODE_SIZE, shownLines } from '@/domain';
 import { cn } from '@/shared/lib/cn';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { CanvasActionsContext } from './canvas-actions';
@@ -39,7 +39,7 @@ export function ConceptNodeView({ id, data, selected, isConnectable }: NodeProps
           <InlineEdit
             label="Concept name"
             value={title}
-            multiline
+            wrap
             required
             autoFocus
             onCommit={(next) => onRename(id, next)}
@@ -50,9 +50,10 @@ export function ConceptNodeView({ id, data, selected, isConnectable }: NodeProps
       ) : (
         <span
           className={cn(
-            'pointer-events-none relative min-w-0 leading-tight font-medium break-words',
-            isQuestion ? 'line-clamp-5' : 'line-clamp-3 text-center',
+            'pointer-events-none relative line-clamp-3 min-w-0 leading-tight font-medium break-words whitespace-pre-line',
+            !isQuestion && 'text-center',
           )}
+          style={{ WebkitLineClamp: isQuestion ? MAX_LINES : Math.max(3, shownLines(title)) }}
         >
           {title}
         </span>
@@ -118,7 +119,7 @@ export function ConceptNodeView({ id, data, selected, isConnectable }: NodeProps
       {selected && isConnectable && !isRenaming && (
         <NodeResizer
           minWidth={MIN_NODE_SIZE.width}
-          minHeight={MIN_NODE_SIZE.height}
+          minHeight={Math.max(MIN_NODE_SIZE.height, heightOfLines(title))}
           lineClassName="concept-resize-line"
           handleClassName="concept-resize-handle"
           onResizeEnd={(_, box) => onResizeEnd(id, box)}

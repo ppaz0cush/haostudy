@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   arrangeRows,
   DEFAULT_TABLE_LAYOUT,
+  linesOfItems,
   moveColumn,
   orderColumns,
+  pageEnd,
   sortRows,
   toggleSort,
   type DataTableColumn,
@@ -43,6 +45,29 @@ const byTopic: TableGrouping<Row> = {
       : [{ key: 'none', label: 'No topic', order: 1 }],
 };
 const ids = (list: Row[]) => list.map((row) => row.id).join('');
+
+describe('rows with several lines', () => {
+  it('are as high as the longest text needs, up to five lines', () => {
+    const texts = ['one', 'one\ntwo', 'a\nb\nc\nd\ne\nf\ng'];
+    const { items } = arrangeRows(
+      texts.map((name, rank) => ({ id: name, name, rank, topics: [] })),
+      columns,
+      { ...DEFAULT_TABLE_LAYOUT, groupBy: 'topic' },
+      [byTopic],
+    );
+    const shown = [column('rank'), { ...column('name'), text: ({ name }: Row) => name }];
+    expect(linesOfItems(items, shown)).toEqual([1, 1, 2, 5]);
+    expect(linesOfItems(items, [column('rank')])).toEqual([1, 1, 1, 1]);
+  });
+
+  it('do not make a page longer than what is seen', () => {
+    const heights = [30, 30, 30, 110, 110, 30];
+    expect(pageEnd(heights, 0, 1, 180)).toBe(3);
+    expect(pageEnd(heights, 5, -1, 180)).toBe(4);
+    expect(pageEnd(heights, 2, 1, 50)).toBe(3);
+    expect(pageEnd(heights, 5, 1, 180)).toBe(6);
+  });
+});
 
 describe('sortRows', () => {
   it('uses later columns to break ties', () => {

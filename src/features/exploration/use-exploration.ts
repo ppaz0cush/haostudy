@@ -5,6 +5,7 @@ import {
   exploreFrom,
   hiddenNeighbors,
   ownLabels,
+  withRoomForLines,
   type Direction,
   type Id,
   type OwnLabel,
@@ -121,12 +122,14 @@ export function useExploration({
 
   const nodes = useMemo(
     () =>
-      [...placement].flatMap(([id, { x, y, width, height }]): ConceptNode[] => {
+      [...placement].flatMap(([id, box]): ConceptNode[] => {
         if (id === centerId && center.type === 'question') {
-          return [questionNode(center, { x, y, width, height })];
+          const height = Math.max(box.height, center.size?.height ?? 0);
+          return [questionNode(center, { ...box, height })];
         }
         const concept = concepts.get(id);
         if (!concept) return [];
+        const { x, y, width, height } = withRoomForLines(box, concept.title);
         return [
           {
             id,

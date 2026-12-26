@@ -1,12 +1,12 @@
 import type { TableName } from '@/contract';
-import { normalizeText } from '@/domain';
+import { normalizeText, onOneLine } from '@/domain';
 import { toJsonLists } from '../records/write';
 
 /**
  * Raise it when the texts are made or folded in another way, also when `normalizeText` changes: all of them are made again
  * then. A test notices the second case.
  */
-const FORM = 1;
+const FORM = 2;
 
 const DRAWING = `'"drawingId":"'`;
 const afterDrawing = (blocks: string) =>
@@ -68,8 +68,8 @@ const toRow = (table: TableName, { id, title, text, ...rest }: Source) => ({
   ...rest,
   table,
   id,
-  title: withSingleSpaces(title),
-  text: foldForSearch(title ? `${title}\n${text}` : text),
+  title: withSingleSpaces(onOneLine(title)),
+  text: foldForSearch(title ? `${onOneLine(title)}\n${text}` : text),
 });
 
 const PUT = `INSERT OR REPLACE INTO search_texts

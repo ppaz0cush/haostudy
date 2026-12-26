@@ -54,7 +54,7 @@ export function RelatedQuestions({ concept }: { concept: Concept }) {
                     sorted.map(({ id }) => id),
                   )
                 }
-                className="flex-1"
+                className="flex-1 whitespace-pre-line"
               >
                 {question.title}
               </PeekLink>

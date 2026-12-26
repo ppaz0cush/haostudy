@@ -22,11 +22,12 @@ import {
 } from '@/domain';
 import { openDatesEditor } from '@/features/knowledge';
 import { openTopicPicker } from '@/features/topics';
+import { textIn } from '@/shared/lib/form-text';
 import { plural } from '@/shared/lib/format';
 import { live } from '@/shared/lib/live';
 import { usePreferences } from '@/shared/preferences';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
-import { Input } from '@/shared/ui/Input';
+import { LineInput } from '@/shared/ui/Input';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
@@ -95,13 +96,13 @@ function DescriptionEditor({ boardId, scope, onDone }: DescriptionEditorProps) {
         label="Board description"
         placeholder="Description"
         value={board.description}
-        multiline
+        wrap
         autoFocus
         onCommit={(description) =>
           boardActions.update(boardId, { description }, 'Edit board description', scope)
         }
         onDone={onDone}
-        className="max-h-80 min-h-12 py-0.5"
+        className="max-h-[calc(5lh+0.25rem)] min-h-12 py-0.5"
       />
     </div>
   );
@@ -168,13 +169,13 @@ export function openNewBoard(
       className="p-2"
       onSubmit={(event) => {
         event.preventDefault();
-        const name = String(new FormData(event.currentTarget).get('name')).trim();
+        const name = textIn(event.currentTarget, 'name');
         if (!name) return;
         close();
         onCreated(transact({ label: 'Create board' }, (tx) => createBoard(tx, { name, topicIds })));
       }}
     >
-      <Input
+      <LineInput
         name="name"
         aria-label="Board name"
         placeholder="Board name"

@@ -119,6 +119,11 @@ The app SHALL keep one note per question for what to remember next time, such as
 - **WHEN** the user looks through the question table
 - **THEN** the notes are shown in a column and can be edited there
 
+#### Scenario: A note with several lines
+
+- **WHEN** a note or the wording of a question has line breaks
+- **THEN** the table shows up to five lines of it in a row that is as high as they need, and practicing shows the whole wording
+
 #### Scenario: Leaving at once
 
 - **WHEN** the user closes the page or goes to another question right after typing

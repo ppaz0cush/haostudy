@@ -17,7 +17,7 @@ export function ConceptHeading({ concept, large }: { concept: Concept; large?: b
       <InlineEdit
         label="Title"
         value={concept.title}
-        multiline
+        wrap
         required
         onCommit={(title) => conceptActions.update([concept.id], { title }, 'Rename concept')}
         className={cn('font-semibold', large ? 'text-2xl' : 'text-xl')}
@@ -25,7 +25,7 @@ export function ConceptHeading({ concept, large }: { concept: Concept; large?: b
       <InlineEdit
         label="Description"
         value={concept.description}
-        multiline
+        wrap
         placeholder="Describe it in one sentence"
         onCommit={(description) =>
           conceptActions.update([concept.id], { description }, 'Edit description')

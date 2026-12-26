@@ -1,3 +1,5 @@
+import { onOneLine } from '../lines';
+
 /** Case- and accent-insensitive form used for every search ("Đồng bộ" matches "dong bo"). */
 export const normalizeText = (text: string): string => fold(text).trim();
 
@@ -26,6 +28,9 @@ export function foldLetters(text: string): { folded: string; positions: number[]
   return { folded, positions };
 }
 
+export const isSameName = (a: string, b: string): boolean =>
+  normalizeText(onOneLine(a)) === normalizeText(onOneLine(b));
+
 export const queryWords = (query: string): string[] =>
   normalizeText(query).split(/\s+/).filter(Boolean);
 
@@ -37,9 +42,9 @@ export function containsWords(text: string, words: readonly string[]): boolean {
 
 /** Relevance of `text` for `query`: 0 means no match, higher is better. */
 export function matchScore(query: string, text: string): number {
-  const needle = normalizeText(query);
+  const needle = normalizeText(onOneLine(query));
   if (!needle) return 0;
-  const haystack = normalizeText(text);
+  const haystack = normalizeText(onOneLine(text));
   const brevity = Math.max(0, 10 - haystack.length / 10);
   if (haystack === needle) return 100;
   if (haystack.startsWith(needle)) return 80 + brevity;

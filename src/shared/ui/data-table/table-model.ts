@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { ColorName, TableLayout } from '@/domain';
+import { shownLines, type ColorName, type TableLayout } from '@/domain';
 
 export interface DataTableColumn<T> {
   id: string;
@@ -13,6 +13,8 @@ export interface DataTableColumn<T> {
   hideable?: boolean;
   /** `key` tells the places of a row apart that is listed in several groups. */
   render: (row: T, key: string) => ReactNode;
+  /** What the user has written there. The row is as high as its line breaks need; `render` shows them with `CELL_TEXT`. */
+  text?: (row: T) => string;
   /** Ascending order. A column without it cannot be sorted. */
   compare?: (a: T, b: T) => number;
   /** The first click sorts descending, as expected for dates and counts. */
@@ -137,6 +139,33 @@ export function arrangeRows<T extends { id: string }>(
     }
   }
   return { items, orderedIds: [...orderedIds] };
+}
+
+/** How many lines each item needs in these columns. */
+export function linesOfItems<T>(
+  items: readonly TableItem<T>[],
+  columns: readonly DataTableColumn<T>[],
+): number[] {
+  const texts = columns.flatMap(({ text }) => text ?? []);
+  return items.map((item) =>
+    item.kind === 'group' ? 1 : Math.max(1, ...texts.map((text) => shownLines(text(item.row)))),
+  );
+}
+
+/** The last item that fits into `room` when going on from `index`, but at least the next one. */
+export function pageEnd(
+  heights: readonly number[],
+  index: number,
+  step: 1 | -1,
+  room: number,
+): number {
+  let end = index + step;
+  let left = room - (heights[end] ?? 0);
+  while (heights[end + step] !== undefined && left >= heights[end + step]!) {
+    end += step;
+    left -= heights[end]!;
+  }
+  return end;
 }
 
 /** The row at an index, or the next one in the direction of `step`, or else in the other one. */

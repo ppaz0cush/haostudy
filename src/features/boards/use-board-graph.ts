@@ -4,6 +4,7 @@ import {
   buildAdjacency,
   hiddenNeighbors,
   neighborhood,
+  withRoomForLines,
   type Board,
   type BoardNode,
   type Id,
@@ -85,12 +86,13 @@ export function useBoardGraph(
     ) => {
       const concept = concepts.get(conceptId);
       if (!concept || (hideOthers && isOutside(conceptId))) return;
+      const { x, y, width, height } = withRoomForLines(box, concept.title);
       nodes.push({
         id,
         type: 'concept',
-        position: { x: box.x, y: box.y },
-        width: box.width,
-        height: box.height,
+        position: { x, y },
+        width,
+        height,
         connectable: style !== null,
         data: {
           conceptId,

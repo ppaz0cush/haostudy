@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { useUncommittedInput } from '../hooks/use-uncommitted-input';
 import { IconButton } from './Button';
-import { Input } from './Input';
+import { LineInput } from './Input';
 
 interface OptionEditorProps {
   /** Names the field, for example "Topic name". */
@@ -68,7 +68,7 @@ export function OptionEditor({
         {backLabel && (
           <IconButton icon={ArrowLeft} size="sm" label={backLabel} onClick={() => onDone()} />
         )}
-        <Input
+        <LineInput
           aria-label={label}
           placeholder={label}
           autoFocus

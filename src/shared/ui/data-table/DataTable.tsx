@@ -14,7 +14,7 @@ import {
 } from 'react';
 import type { TableLayout } from '@/domain';
 import { UI } from '../../config/ui-config';
-import { usePreferences } from '../../preferences';
+import { lineHeightOf, usePreferences } from '../../preferences';
 import { keyOf, SHORTCUTS } from '../../shortcuts';
 import type { MenuEntry, PopupAnchor } from '../menu-types';
 import { openMenu } from '../overlays';
@@ -22,7 +22,9 @@ import { widthVariables } from './cell-style';
 import { DataTableHeader } from './DataTableHeader';
 import { DataTableGroupRow, DataTableRow } from './DataTableRow';
 import {
+  linesOfItems,
   nearestRow,
+  pageEnd,
   placeOf,
   visibleColumns,
   type ArrangedRows,
@@ -92,12 +94,17 @@ export function DataTable<T extends { id: string }>({
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const rangeAnchor = useRef<string | null>(null);
   const columns = useMemo(() => visibleColumns(allColumns, layout), [allColumns, layout]);
+  const lineHeight = lineHeightOf(usePreferences((state) => state.interfaceScale));
+  const heights = useMemo(
+    () => linesOfItems(items, columns).map((lines) => rowHeight + (lines - 1) * lineHeight),
+    [items, columns, rowHeight, lineHeight],
+  );
 
   const activeIndex = items.findIndex((item) => item.key === activeKey);
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scroller.current,
-    estimateSize: () => rowHeight,
+    estimateSize: (index) => heights[index] ?? rowHeight,
     overscan: UI.table.overscan,
     initialOffset: () => scrollPositions.get(scrollKey) ?? 0,
     getItemKey: (index) => items[index]?.key ?? index,
@@ -111,7 +118,7 @@ export function DataTable<T extends { id: string }>({
     // The header takes away this much of the height, and a horizontal scrollbar some more.
     scrollPaddingEnd: UI.table.headerHeight + SCROLLBAR,
   });
-  useEffect(() => virtualizer.measure(), [virtualizer, rowHeight]);
+  useEffect(() => virtualizer.measure(), [virtualizer, heights]);
 
   /** The rows when the active one was last among them. An edit can move it out of the table. */
   const itemsWithActive = useRef(items);
@@ -190,12 +197,12 @@ export function DataTable<T extends { id: string }>({
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
-    const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / rowHeight) - 2);
+    const room = (scroller.current?.clientHeight ?? 0) - 2 * rowHeight;
     const moves: Record<string, [index: number, step: 1 | -1]> = {
       ArrowDown: [placeBelow(), 1],
       ArrowUp: [place() - 1, -1],
-      PageDown: [place() + page, 1],
-      PageUp: [place() - page, -1],
+      PageDown: [pageEnd(heights, place(), 1, room), 1],
+      PageUp: [pageEnd(heights, place(), -1, room), -1],
       Home: [0, 1],
       End: [items.length - 1, -1],
     };
@@ -240,7 +247,10 @@ export function DataTable<T extends { id: string }>({
       aria-activedescendant={activeItem ? `${idPrefix}${activeItem.key}` : undefined}
       onKeyDown={onKeyDown}
       onScroll={(event) => scrollPositions.set(scrollKey, event.currentTarget.scrollTop)}
-      style={widthVariables(columns, layout.columnWidths)}
+      style={{
+        ...widthVariables(columns, layout.columnWidths),
+        ['--cell-top' as string]: `${(rowHeight - lineHeight) / 2}px`,
+      }}
       className="relative min-h-0 flex-1 overflow-auto outline-none focus-visible:shadow-[inset_0_1px_0_var(--accent)]"
     >
       <div className="w-max min-w-full">
@@ -279,7 +289,7 @@ export function DataTable<T extends { id: string }>({
                   row={row}
                   columns={columns}
                   offset={virtualRow.start}
-                  height={rowHeight}
+                  height={virtualRow.size}
                   active={key === activeKey}
                   open={row.id === openId}
                   selected={selection.has(row.id)}

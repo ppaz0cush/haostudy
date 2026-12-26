@@ -38,7 +38,7 @@ export function TemplateEditor({ template }: { template: Template }) {
         value={name}
         required
         onCommit={(value) => templateActions.rename(id, value)}
-        className="mb-3 border-b border-line pb-2 text-xl font-semibold"
+        className="mb-3 max-h-[calc(5lh+0.5rem+1px)] border-b border-line pb-2 text-xl font-semibold"
       />
       <EditableDocument
         ownerId={id}

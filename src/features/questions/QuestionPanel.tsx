@@ -65,7 +65,7 @@ export function QuestionHeading({ question, large }: { question: Question; large
       <InlineEdit
         label="Question"
         value={question.title}
-        multiline
+        wrap
         required
         onCommit={(title) => questionActions.update([question.id], { title }, 'Edit question')}
         className={cn('leading-snug font-semibold', large ? 'text-2xl' : 'text-xl')}

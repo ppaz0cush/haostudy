@@ -9,8 +9,8 @@ interface InlineEditProps {
   value: string;
   onCommit: (value: string) => void;
   placeholder?: string;
-  /** Grows with its content and keeps line breaks out of titles. */
-  multiline?: boolean;
+  /** Long lines go on in the next one. Without it they are cut off, as in tables. */
+  wrap?: boolean;
   required?: boolean;
   /** For a field that is only there while something is renamed. */
   autoFocus?: boolean;
@@ -20,8 +20,8 @@ interface InlineEditProps {
 }
 
 /**
- * Text that is edited where it is shown. Enter or leaving in any way commits, also when the field
- * disappears, the page is closed or the user switches to another window. Whoever comes back from there goes on in the
+ * Text that is edited where it is shown. Shift+Enter starts a new line. Enter or leaving in any way commits, also when
+ * the field disappears, the page is closed or the user switches to another window. Whoever comes back from there goes on in the
  * field. Escape restores what was there before. A field that is always there also commits when the user stops typing. One
  * for renaming does not: its row would move to another place in the table meanwhile.
  */
@@ -30,7 +30,7 @@ export function InlineEdit({
   value,
   onCommit,
   placeholder,
-  multiline,
+  wrap,
   required,
   autoFocus,
   onDone,
@@ -56,7 +56,7 @@ export function InlineEdit({
   }, [autoFocus]);
 
   const takeOver = () => {
-    const next = uncommitted.current?.replace(/\s*\n\s*/g, ' ').trim();
+    const next = uncommitted.current?.trim();
     uncommitted.current = null;
     if (next === undefined || next === value || (!next && required)) return;
     const before = replaced.current?.by === value ? replaced.current.before : value;
@@ -80,7 +80,7 @@ export function InlineEdit({
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return;
-    if (event.key === 'Enter' && !(multiline && event.shiftKey)) {
+    if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       leave();
     } else if (event.key === 'Escape') {
@@ -110,16 +110,16 @@ export function InlineEdit({
       onBlur={(event) => {
         input.commit();
         const isComingBack = document.activeElement === event.currentTarget;
-        // A space at the end is not committed, but the next word follows after it.
-        setDraft(isComingBack && draft?.endsWith(' ') ? draft : null);
+        // A space or a new line at the end is not committed, but the next word follows after it.
+        setDraft(isComingBack && draft && /\s$/.test(draft) ? draft : null);
         if (isComingBack) return;
         replaced.current = null;
         onDone?.();
       }}
       onKeyDown={onKeyDown}
       className={cn(
-        '-mx-1 block field-sizing-content w-[calc(100%+0.5rem)] resize-none rounded-sm bg-transparent px-1 outline-none hover:bg-hover focus:bg-bg focus:ring-1 focus:ring-accent',
-        !multiline && 'overflow-hidden whitespace-nowrap',
+        '-mx-1 block field-sizing-content max-h-[5lh] w-[calc(100%+0.5rem)] resize-none rounded-sm bg-transparent px-1 outline-none hover:bg-hover focus:bg-bg focus:ring-1 focus:ring-accent',
+        !wrap && 'overflow-x-hidden whitespace-pre',
         className,
       )}
     />

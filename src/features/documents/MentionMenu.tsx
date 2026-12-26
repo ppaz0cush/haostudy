@@ -9,7 +9,7 @@ import type { Transaction } from '@tiptap/pm/state';
 import { Plus } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { transact, useEntities } from '@/data';
-import { createConcept, type Id } from '@/domain';
+import { createConcept, onOneLine, type Id } from '@/domain';
 import { peekHref } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { Kbd } from '@/shared/ui/Kbd';
@@ -79,7 +79,9 @@ function insertLink(editor: DocumentEditor, option: Linkable, ownerId: Id): void
       {
         type: 'link',
         href: peekHref(target),
-        content: [{ type: 'text', text: option.title, styles: editor.getActiveStyles() }],
+        content: [
+          { type: 'text', text: onOneLine(option.title), styles: editor.getActiveStyles() },
+        ],
       },
     ],
     { updateSelection: true },

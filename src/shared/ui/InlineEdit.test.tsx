@@ -134,6 +134,11 @@ describe('InlineEdit', () => {
     ]);
   });
 
+  it('starts a new line with Shift+Enter and keeps the lines as they are', async () => {
+    const { onCommit } = await edit('{Shift>}{Enter}{Enter}{/Shift}  Cluster{Enter}');
+    expect(onCommit.mock.calls).toEqual([['Redis\n\n  Cluster']]);
+  });
+
   it('never saves after Escape', async () => {
     const { onCommit, unmount } = await edit(' Cluster{Escape}');
     expect(screen.queryByLabelText('Title')).toBeNull();
@@ -165,6 +170,13 @@ describe('InlineEdit', () => {
       await userEvent.keyboard('depth{Enter}');
       expect(onCommit.mock.calls).toEqual([['Redis in'], ['Redis in depth']]);
       expect(screen.queryByLabelText('Title')).toBeNull();
+    });
+
+    it('goes on in the line that was just started', async () => {
+      const onCommit = await type('{Shift>}{Enter}{/Shift}');
+      switchWindow();
+      await userEvent.keyboard('Streams{Enter}');
+      expect(onCommit.mock.calls).toEqual([['Redis\nStreams']]);
     });
 
     it('restores what was there before with Escape', async () => {

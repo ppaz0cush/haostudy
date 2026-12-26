@@ -12,7 +12,7 @@ import {
 import { indexBy } from './indexes';
 import { questionsForPractice, readinessOf } from './practice';
 import { EMPTY_QUESTION_FILTER, filterQuestions } from './question-filter';
-import { containsWords, matchScore, rankByText } from './text';
+import { containsWords, isSameName, matchScore, rankByText } from './text';
 
 const relationship = (sourceId: string, targetId: string, extra: Partial<Relationship> = {}) =>
   ({
@@ -89,6 +89,11 @@ describe('text search', () => {
       'Write-Ahead Log',
       'Firewall',
     ]);
+  });
+
+  it('takes a line break for a space', () => {
+    expect(matchScore('system design', 'System\nDesign')).toBe(100);
+    expect(isSameName('System\n Design', 'system design')).toBe(true);
   });
 
   it('finds initials and forgives one typo', () => {

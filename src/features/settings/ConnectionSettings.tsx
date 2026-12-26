@@ -72,7 +72,7 @@ export function ConnectionSettings() {
           return (
             <div
               key={type.id}
-              className="col-span-full grid min-h-9 grid-cols-subgrid items-center border-b border-line"
+              className="col-span-full grid min-h-9 grid-cols-subgrid items-center border-b border-line py-1"
             >
               <button
                 type="button"

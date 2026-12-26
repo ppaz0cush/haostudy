@@ -9,10 +9,11 @@ import {
   type Id,
   type Tx,
 } from '@/domain';
+import { textIn } from '@/shared/lib/form-text';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu, openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { Input } from '@/shared/ui/Input';
+import { LineInput } from '@/shared/ui/Input';
 import { useLastConnection } from './last-connection';
 
 /** What is changed on a board belongs to the undo history of that board. */
@@ -116,14 +117,14 @@ export function editConnectionLabel(id: Id, anchor: PopupAnchor, boardId?: Id): 
       className="p-2"
       onSubmit={(event) => {
         event.preventDefault();
-        const label = String(new FormData(event.currentTarget).get('label')).trim();
+        const label = textIn(event.currentTarget, 'label');
         transact({ label: 'Edit connection label', scope: scopeOf(boardId) }, (tx) =>
           updateRelationship(tx, id, { label }),
         );
         close();
       }}
     >
-      <Input
+      <LineInput
         name="label"
         aria-label="Connection label"
         autoFocus

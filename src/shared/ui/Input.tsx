@@ -1,5 +1,5 @@
 import { Search, X } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, KeyboardEvent } from 'react';
 import { cn } from '../lib/cn';
 
 const FIELD =
@@ -11,6 +11,32 @@ export function Input({ className, ...props }: ComponentProps<'input'>) {
 
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
   return <textarea className={cn(FIELD, 'resize-y py-1.5 leading-snug', className)} {...props} />;
+}
+
+/**
+ * For a name or a title that is asked for in a form: Enter sends it, and Shift+Enter starts a new line. It grows with them
+ * up to `MAX_LINES`.
+ */
+export function LineInput({ className, ...props }: ComponentProps<'textarea'>) {
+  return (
+    <textarea
+      rows={1}
+      autoComplete="off"
+      className={cn(
+        FIELD,
+        'block field-sizing-content max-h-[calc(5lh+0.5rem)] min-h-7 resize-none py-[3px]',
+        className,
+      )}
+      onKeyDown={submitWithEnter}
+      {...props}
+    />
+  );
+}
+
+function submitWithEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
+  if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+  event.preventDefault();
+  event.currentTarget.form?.requestSubmit();
 }
 
 interface SearchInputProps extends Omit<ComponentProps<'input'>, 'value' | 'onChange'> {

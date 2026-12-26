@@ -2,7 +2,8 @@ import { History, LayoutTemplate, Trash2 } from 'lucide-react';
 import { transact, undoHandle } from '@/data';
 import { createTemplate, deleteTemplate, updateTemplate, type Id, type Template } from '@/domain';
 import { openHistory } from '@/features/history';
-import { Input } from '@/shared/ui/Input';
+import { textIn } from '@/shared/lib/form-text';
+import { LineInput } from '@/shared/ui/Input';
 import type { MenuEntry, MenuItem, PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
@@ -17,13 +18,13 @@ export const templateActions = {
         className="p-2"
         onSubmit={(event) => {
           event.preventDefault();
-          const name = String(new FormData(event.currentTarget).get('name')).trim();
+          const name = textIn(event.currentTarget, 'name');
           if (!name) return;
           close();
           open(transact({ label: 'Add template' }, (tx) => createTemplate(tx, { name })).id);
         }}
       >
-        <Input
+        <LineInput
           name="name"
           aria-label="Name of the template"
           placeholder="Name of the template"

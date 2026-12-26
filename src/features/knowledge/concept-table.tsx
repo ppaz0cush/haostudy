@@ -9,8 +9,9 @@ import { EMPTY_CONCEPT_FILTER, type Concept, type ConceptView } from '@/domain';
 import { createTableViewStore } from '@/features/table-views';
 import { TopicTags, useTopicGrouping } from '@/features/topics';
 import { PeekLink } from '@/navigation';
+import { cn } from '@/shared/lib/cn';
 import { choiceGroup, compareChoices } from '@/shared/ui/choices';
-import type { DataTableColumn, TableGrouping } from '@/shared/ui/data-table';
+import { CELL_TEXT, type DataTableColumn, type TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { PriorityBadge, StatusBadge } from './badges';
 import { conceptActions } from './concept-actions';
@@ -69,6 +70,7 @@ export function useConceptColumns({
       minWidth: 160,
       grow: true,
       hideable: false,
+      text: ({ title }) => title,
       compare: (a, b) => a.title.localeCompare(b.title),
       render: (concept, key) =>
         key === renamingKey ? (
@@ -82,7 +84,11 @@ export function useConceptColumns({
           />
         ) : (
           <>
-            <PeekLink item={{ type: 'concept', id: concept.id }} className="truncate font-medium">
+            <PeekLink
+              item={{ type: 'concept', id: concept.id }}
+              title={concept.title}
+              className={cn(CELL_TEXT, 'font-medium')}
+            >
               {concept.title}
             </PeekLink>
             {concept.documentId && (
@@ -120,7 +126,12 @@ export function useConceptColumns({
       id: 'description',
       header: 'Description',
       width: 360,
-      render: (concept) => <span className="truncate text-fg-muted">{concept.description}</span>,
+      text: ({ description }) => description,
+      render: ({ description }) => (
+        <span title={description} className={cn(CELL_TEXT, 'text-fg-muted')}>
+          {description}
+        </span>
+      ),
     },
     {
       id: 'connections',
