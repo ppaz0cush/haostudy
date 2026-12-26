@@ -93,9 +93,12 @@ it('deletes what was taken out of a text, once nothing has used it for 30 days',
   };
   const RECORDS = `SELECT id, sha256 FROM attachments
     WHERE workspace_id = (SELECT id FROM workspaces WHERE status = 'current') ORDER BY id`;
-  const HEADS = 'SELECT status, head FROM workspaces ORDER BY status';
+  const PUT_ASIDE = `SELECT * FROM attachments
+    WHERE workspace_id = (SELECT id FROM workspaces WHERE status = 'kept') ORDER BY id`;
+  const HEAD = "SELECT head FROM workspaces WHERE status = 'current'";
   const before = await query(RECORDS);
-  const heads = await query(HEADS);
+  const putAside = await query(PUT_ASIDE);
+  const head = await query(HEAD);
   const contents = await listFiles(folder);
 
   // Nobody knows since when, so the first time it only notes them.
@@ -115,7 +118,7 @@ it('deletes what was taken out of a text, once nothing has used it for 30 days',
   expect(await listFiles(folder)).toEqual(contents.filter((key) => key !== keyOfFile(unshown)));
 
   // Browsers with a copy of the records load them again. Data that was put aside is not touched.
-  const [current, kept] = await query(HEADS);
-  expect(current!.head).not.toBe(heads[0]!.head);
-  expect(kept).toEqual(heads[1]);
+  expect(await query(HEAD)).not.toEqual(head);
+  expect(putAside).not.toEqual([]);
+  expect(await query(PUT_ASIDE)).toEqual(putAside);
 });
