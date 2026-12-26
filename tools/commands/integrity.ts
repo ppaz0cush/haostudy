@@ -17,13 +17,17 @@ missing. A note is only worth knowing, for example a document that belongs to no
 ${PLACES}`,
   options: { ...FROM, all: { type: 'boolean' } },
   run: ({ option, has }) =>
-    withSource(option('from'), async (source) => {
-      const findings = await checkIntegrity(source);
-      const problems = findings.filter(({ isProblem }) => isProblem);
-      return {
-        isFine: problems.length === 0,
-        text: `${source.description}\n\n${describeFindings(findings, has('all'))}`,
-        data: { findings },
-      };
-    }),
+    withSource(
+      option('from'),
+      async (source) => {
+        const findings = await checkIntegrity(source);
+        const problems = findings.filter(({ isProblem }) => isProblem);
+        return {
+          isFine: problems.length === 0,
+          text: `${source.description}\n\n${describeFindings(findings, has('all'))}`,
+          data: { findings },
+        };
+      },
+      { asPresent: true },
+    ),
 };

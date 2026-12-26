@@ -7,7 +7,7 @@ import { askWhoIsThere } from '../data/address.ts';
 import { DamagedDatabase, findDamageIn } from '../data/damage.ts';
 import { dataFolderAt } from '../data/folder.ts';
 import { takeLock } from '../data/lock.ts';
-import { hasTable, readMigrations } from '../data/migrations.ts';
+import { readMigrations } from '../data/migrations.ts';
 import { PLACES, withSource } from '../places.ts';
 import { APP_PORT, choosePort } from '../ports.ts';
 import type { Source } from '../stored/source.ts';
@@ -71,19 +71,20 @@ async function checkServer(server: string): Promise<Check[]> {
 }
 
 const checkData = (place: string | undefined, address: string): Promise<Check[]> =>
-  withSource(place, (source) => checkAll(source, address)).catch((error: unknown) => {
-    if (!(error instanceof DamagedDatabase)) throw error;
-    return [{ name: 'Database', isFine: false, text: error.message }];
-  });
+  withSource(place, (source) => checkAll(source, address), { asPresent: true }).catch(
+    (error: unknown) => {
+      if (!(error instanceof DamagedDatabase)) throw error;
+      return [{ name: 'Database', isFine: false, text: error.message }];
+    },
+  );
 
 async function checkAll(source: Source, address: string): Promise<Check[]> {
-  const { db, home } = source;
+  const { home } = source;
   return [
     ...(home === null ? [] : [await checkApp(home, address)]),
     checkDatabase(source),
     checkMigrations(source),
-    // Before the first migration there is nothing to measure.
-    ...(hasTable(db, 'files') ? [checkLimits(source)] : []),
+    checkLimits(source),
     ...(home === null ? [] : [checkLastBackup(home)]),
   ];
 }

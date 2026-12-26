@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
@@ -17,8 +17,10 @@ export const hasTable = (db: DatabaseSync, name: string): boolean =>
   db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?").get(name) !==
   undefined;
 
+const FOLDER = join(REPOSITORY, 'server/migrations');
+
 export function readMigrations(db: DatabaseSync | null): MigrationStatus {
-  const available = readdirSync(join(REPOSITORY, 'server/migrations'))
+  const available = readdirSync(FOLDER)
     .filter((name) => name.endsWith('.sql'))
     .toSorted();
   const applied =
@@ -34,6 +36,17 @@ export function readMigrations(db: DatabaseSync | null): MigrationStatus {
     waiting: available.filter((name) => !names.includes(name)),
     unknown: names.filter((name) => !available.includes(name)),
   };
+}
+
+/**
+ * Gives a copy that belongs to a command alone the tables of this version, because everything that reads expects them.
+ * `readMigrations` still names the ones that are waiting where the copy comes from.
+ */
+export function updateCopy(db: DatabaseSync): void {
+  const waiting = readMigrations(db).waiting.map((name) =>
+    readFileSync(join(FOLDER, name), 'utf8'),
+  );
+  db.exec(['BEGIN;', ...waiting, 'COMMIT;'].join('\n'));
 }
 
 /** Each migration is applied completely or not at all. */

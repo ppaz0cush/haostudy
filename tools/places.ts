@@ -4,8 +4,9 @@ import { DATA_PATH, DUMP_PATH, openContents } from './backup/contents.ts';
 import { findDamage, readManifest } from './backup/manifest.ts';
 import { openComplete, openPresent, openSql, packAgain } from './backup/open-backup.ts';
 import { Refusal, tell } from './command.ts';
+import { findDamageIn } from './data/damage.ts';
 import { dataFolderAt, persistedIn, userData, type DataFolder } from './data/folder.ts';
-import { hasTable } from './data/migrations.ts';
+import { hasTable, updateCopy } from './data/migrations.ts';
 import { filesOf, openDatabase, openLocal } from './stored/local.ts';
 import { isAddress, openRemote } from './stored/remote.ts';
 import type { Source } from './stored/source.ts';
@@ -25,6 +26,8 @@ interface Choice {
   onlyPresent?: boolean;
   /** Takes what is left of a backup. */
   despiteDamage?: boolean;
+  /** Also reads what an earlier version of the app has written, in the form of this one. */
+  asPresent?: boolean;
 }
 
 async function openPlace(place: string | undefined, choice: Choice): Promise<Source> {
@@ -112,6 +115,9 @@ export async function withSource<T>(
 ): Promise<T> {
   const source = await openPlace(place, choice);
   try {
+    if (choice.asPresent && findDamageIn(source.db, 'quick_check').length === 0) {
+      updateCopy(source.db);
+    }
     return await work(source);
   } finally {
     await source.close();
