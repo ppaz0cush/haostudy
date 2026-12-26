@@ -15,6 +15,7 @@ interface Target {
   concepts: Selection<'concepts'>;
   questions: Selection<'questions'>;
   attempts: Selection<'attempts'>;
+  templates: Selection<'templates'>;
   /** Selects the ids of the document, for the use in other conditions. */
   documentIds: Subquery;
 }
@@ -49,6 +50,7 @@ export function targetOf(id: Id): Target {
         ),
       ),
       attempts: select('attempts', is('t.document_id', id)),
+      templates: select('templates', is('t.document_id', id)),
       documentIds: { select: 'SELECT ?', values: [id] },
     };
   }
@@ -56,8 +58,9 @@ export function targetOf(id: Id): Target {
     select: `SELECT ? UNION ALL
           SELECT document_id FROM concepts WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND document_id IS NOT NULL UNION ALL
           SELECT answer_document_id FROM questions WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND answer_document_id IS NOT NULL UNION ALL
-          SELECT document_id FROM attempts WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND document_id IS NOT NULL`,
-    values: [documentIdFor(id), id, id, id],
+          SELECT document_id FROM attempts WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND document_id IS NOT NULL UNION ALL
+          SELECT document_id FROM templates WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND document_id IS NOT NULL`,
+    values: [documentIdFor(id), id, id, id, id],
   };
   return {
     documents: select('documents', isOneOf('t.id', documentIds)),
@@ -67,6 +70,7 @@ export function targetOf(id: Id): Target {
       withAttempted({ select: 'SELECT ?', values: [id] }, is('id', id)),
     ),
     attempts: select('attempts', is('t.id', id)),
+    templates: select('templates', is('t.id', id)),
     documentIds,
   };
 }

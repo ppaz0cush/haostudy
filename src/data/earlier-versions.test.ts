@@ -18,6 +18,14 @@ const backupIn = (file: string) => new Blob([readFileSync(`${FOLDER}/${file}`)])
 
 beforeEach(resetBrowser);
 
+const textsOfItems = (
+  documents: WorkspaceSnapshot['documents'],
+  { templates, attempts }: WorkspaceSnapshot['collections'],
+) => {
+  const others = new Set([...templates, ...attempts].map(({ documentId }) => documentId));
+  return documents.filter(({ id }) => !others.has(id));
+};
+
 /** What the user would miss if it was gone, without what only later versions know. */
 const outline = ({ collections, documents, attachments }: WorkspaceSnapshot) => {
   const titles = new Map(
@@ -74,7 +82,8 @@ const outline = ({ collections, documents, attachments }: WorkspaceSnapshot) => 
       layout.groupBy,
       { ...filter, topicIds: filter.topicIds.map((id) => topics.get(id)) },
     ]),
-    texts: documents.map(({ plainText }) =>
+    // Without those that every version gets when templates came, and without attempts.
+    texts: textsOfItems(documents, collections).map(({ plainText }) =>
       // The caption of a drawing, which version 1 did not have.
       plainText.replace('\nReplication', ''),
     ),

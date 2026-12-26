@@ -1,4 +1,10 @@
-import { COLLECTION_NAMES } from '@/domain';
+import {
+  COLLECTION_NAMES,
+  STARTING_TEMPLATE_TEXTS,
+  STARTING_TEMPLATES,
+  type CollectionName,
+  type RichDocument,
+} from '@/domain';
 import type { TableName, WorkspaceCollections, WorkspaceSnapshot } from './stored';
 
 export interface Migration {
@@ -9,6 +15,11 @@ export interface Migration {
   // Old shapes are by definition not described by the current types.
   // oxlint-disable-next-line typescript/no-explicit-any
   tables: Partial<Record<TableName, (record: any) => unknown>>;
+  /**
+   * What everybody gets once, with this version. It needs fixed ids and dates, because the database adds the same with a
+   * migration of its own. Whoever deletes it does not get it again.
+   */
+  adds?: { collections: Partial<WorkspaceCollections>; documents: readonly RichDocument[] };
 }
 
 /** Keeps a value that is there: data put aside by an older version can contain newer records. */
@@ -93,6 +104,15 @@ const MIGRATIONS: readonly Migration[] = [
   },
   {
     version: 7,
+    description: 'There are templates to start a text with, and four of them in the beginning',
+    tables: {},
+    adds: {
+      collections: { templates: [...STARTING_TEMPLATES] },
+      documents: STARTING_TEMPLATE_TEXTS,
+    },
+  },
+  {
+    version: 8,
     description: 'Questions have links and attempts',
     tables: { questions: (record: object) => ({ references: [], ...record }) },
   },
@@ -136,6 +156,15 @@ export const migrateChange = <
   };
 };
 
+/** Data put aside by an older version can contain newer records, which stay as they are. */
+const addMissing = <T extends { id: string }>(
+  records: readonly T[],
+  added: readonly T[] = [],
+): T[] => {
+  const ids = new Set(records.map(({ id }) => id));
+  return [...records, ...added.filter(({ id }) => !ids.has(id))];
+};
+
 export function migrateSnapshot(
   snapshot: WorkspaceSnapshot,
   fromVersion: number,
@@ -149,15 +178,20 @@ export function migrateSnapshot(
   };
   // Snapshots from before version 2 have none.
   let drawings = (snapshot as Partial<WorkspaceSnapshot>).drawings ?? [];
-  for (const { version, tables } of migrations) {
+  for (const { version, tables, adds } of migrations) {
     if (version <= fromVersion) continue;
     collections = Object.fromEntries(
       Object.entries(collections).map(([name, records]) => {
         const upgrade = tables[name as TableName];
-        return [name, upgrade ? records.map(upgrade) : records];
+        const upgraded = upgrade ? (records.map(upgrade) as typeof records) : records;
+        return [
+          name,
+          addMissing<{ id: string }>(upgraded, adds?.collections[name as CollectionName]),
+        ];
       }),
     ) as unknown as WorkspaceCollections;
     if (tables.documents) documents = documents.map(tables.documents) as typeof documents;
+    documents = addMissing(documents, adds?.documents);
     if (tables.drawings) drawings = drawings.map(tables.drawings) as typeof drawings;
     if (tables.attachments) attachments = attachments.map(tables.attachments) as typeof attachments;
   }

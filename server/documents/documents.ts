@@ -33,6 +33,7 @@ function editDocument(
     target.concepts,
     target.questions,
     target.attempts,
+    target.templates,
     ...loadShown(referencesIn(sent), target),
   ];
   return edit(editor, {
@@ -50,6 +51,7 @@ function editDocument(
         concepts: everything('concepts'),
         questions: everything('questions'),
         attempts: everything('attempts'),
+        templates: everything('templates'),
       });
       if (owner?.table === 'attempts') {
         throw new ApiError(

@@ -9,6 +9,7 @@ import type {
   Relationship,
   RelationshipType,
   SavedView,
+  Template,
   Topic,
 } from './entities';
 
@@ -24,6 +25,7 @@ export interface Collections {
   questionReviews: QuestionReview;
   attempts: Attempt;
   savedViews: SavedView;
+  templates: Template;
 }
 
 export type CollectionName = keyof Collections;
@@ -39,6 +41,7 @@ export const COLLECTION_NAMES = [
   'questionReviews',
   'attempts',
   'savedViews',
+  'templates',
 ] as const satisfies readonly CollectionName[];
 
 /**

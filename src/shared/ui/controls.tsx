@@ -8,6 +8,8 @@ import { IconButton } from './Button';
 import { RadioGroup } from './RadioGroup';
 
 interface CheckboxProps {
+  /** For a visible label next to it. */
+  id?: string;
   label: string;
   checked: boolean;
   indeterminate?: boolean;

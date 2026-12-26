@@ -48,6 +48,7 @@ export function AnswerEditor({
       }}
       onOpenHistory={() => openHistory({ collection: 'questions', id: question.id })}
       placeholder="Write the answer you want to give in an interview"
+      offersTemplates
       passage={passage}
     />
   );

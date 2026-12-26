@@ -65,6 +65,31 @@
   padding-left: 3.1rem;
 }
 
+/* What an empty text can start with, below its first line. */
+.doc-editor {
+  --start-line: calc(var(--doc-font-size, 0.9375rem) * 2.05 + 0.25rem);
+  position: relative;
+}
+.doc-start {
+  position: absolute;
+  top: var(--start-line);
+  left: 3.1rem;
+  right: 0;
+  height: 1.5rem;
+  font-family: var(--font-sans);
+}
+/* A placeholder on two lines would cover it. */
+.doc-editor:has(.doc-start) .bn-block-content::after {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doc-editor-start,
+.doc-editor:has(.doc-start) {
+  /* As high as with one written line and the empty block below it. */
+  min-height: calc(var(--start-line) + 1.625rem);
+}
+
 /* The same height with and without the block that the editor shows below everything but an empty line, or the page would
    jump with every Enter at the end. */
 .doc-editor-last .bn-trailing-block,

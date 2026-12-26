@@ -31,6 +31,7 @@ export const PARENTS_FIRST = [
   'questionReviews',
   'attempts',
   'savedViews',
+  'templates',
 ] as const satisfies readonly TableName[];
 
 export type WorkspaceCollections = { [K in CollectionName]: Collections[K][] };

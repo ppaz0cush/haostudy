@@ -73,6 +73,8 @@ describe('integrity', () => {
           workspaceId: id,
           since: position,
           changes: [
+            { table: 'attempts', id: 'atm_1', value: null },
+            { table: 'attempts', id: 'atm_2', value: null },
             { table: 'questionReviews', id: 'rev_1', value: null },
             { table: 'questions', id: 'qst_1', value: null },
           ],

@@ -98,7 +98,7 @@ export const documentSchema = named(
       version: versionField,
       owner: z
         .object({
-          type: z.enum(['concept', 'question', 'attempt']),
+          type: z.enum(['concept', 'question', 'attempt', 'template']),
           id: z.string(),
           title: z.string().meta({ description: 'For an attempt, that of its question' }),
         })

@@ -7,6 +7,7 @@ import {
   nowIso,
   updateConcepts,
   updateQuestions,
+  updateTemplate,
   type DocBlock,
   type Id,
 } from '@/domain';
@@ -51,11 +52,11 @@ export const loadShown = (
 ];
 
 interface Owner {
-  table: 'concepts' | 'questions' | 'attempts';
+  table: 'concepts' | 'questions' | 'attempts' | 'templates';
   id: Id;
 }
 
-/** Stores a text as a document, and counts that as a change of the concept or question, as the app does. */
+/** Stores a text as a document, and counts that as a change of whose text it is, as the app does. */
 export function writeText(
   copy: WorkingCopy,
   { owner, id, blocks }: { owner: Owner | null; id?: Id; blocks: readonly DocBlock[] },
@@ -82,6 +83,7 @@ export function writeText(
     if (owner?.table === 'questions') {
       updateQuestions(copy, [owner.id], { answerDocumentId: documentId });
     }
+    if (owner?.table === 'templates') updateTemplate(copy, owner.id, { documentId });
   }
   return documentId;
 }

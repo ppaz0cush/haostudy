@@ -10,6 +10,7 @@ import {
   deleteRelationships,
   deleteRelationshipType,
   deleteSavedView,
+  deleteTemplate,
   deleteTopic,
   ensureFallbackRelationshipType,
   idsIn,
@@ -45,6 +46,7 @@ const DELETE: Record<CollectionName, (tx: Tx, id: Id) => void> = {
   questionReviews: removeReview,
   attempts: (tx, id) => deleteAttempts(tx, [id]),
   savedViews: deleteSavedView,
+  templates: deleteTemplate,
 };
 
 const findBroken = (tx: Tx): string[] =>

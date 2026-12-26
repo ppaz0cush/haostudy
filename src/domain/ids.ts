@@ -15,6 +15,7 @@ export type IdPrefix =
   | 'rev'
   | 'atm'
   | 'viw'
+  | 'tpl'
   | 'doc'
   | 'att'
   | 'ref'
@@ -29,7 +30,7 @@ export function createId(prefix: IdPrefix): Id {
 }
 
 /**
- * The text of a concept, a question or an attempt. Its id follows from the owner, so everybody who starts writing at the same time,
+ * The text of a concept, question, attempt or template. Its id follows from the owner, so everybody who starts writing at the same time,
  * in the app or as a program, shares one text.
  */
 export const documentIdFor = (ownerId: Id): Id => `doc_${ownerId}`;

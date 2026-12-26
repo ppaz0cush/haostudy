@@ -90,4 +90,4 @@ Look yourself for its preferences, its lines in `.dependency-cruiser.cjs`, and w
 
 - Copy the structure of the closest existing feature. `knowledge` is the reference for tables, `boards` for canvases.
 - Empty, loading and error states, both themes, keyboard use, and a narrow window with the side panel open.
-- Finish with `verify-app`, then update the spec, the README and `docs/STATUS.md`.
+- Finish with `verify-app`, then update the spec, the README and `docs/STATUS.md` (when several agents work, only the one who merges does the last).

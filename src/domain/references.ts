@@ -25,6 +25,7 @@ export const REFERENCES = {
   questionReviews: { questionId: 'questions' },
   attempts: { questionId: 'questions', documentId: 'documents', reviewId: 'questionReviews' },
   savedViews: {},
+  templates: { documentId: 'documents' },
 } as const satisfies {
   [K in CollectionName]: Readonly<Record<FieldWithIds<K>, CollectionName | 'documents'>>;
 };

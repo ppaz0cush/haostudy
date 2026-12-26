@@ -166,6 +166,7 @@ function AttemptText({
             onOpenHistory={() => openHistory({ collection: 'attempts', id: attempt.id })}
             placeholder="Answer from memory. Press “/” for headings, lists and drawings"
             autoFocus="end"
+            offersTemplates
             isLast
           />
         </article>

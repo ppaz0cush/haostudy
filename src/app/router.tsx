@@ -44,7 +44,7 @@ export const router = createBrowserRouter([
       page('revision', revision, 'RevisionPage'),
       page('revision/practice', revision, 'PracticePage'),
       page('trash', history, 'TrashPage'),
-      page('settings/:section?', settings, 'SettingsPage'),
+      page('settings/:section?/:itemId?', settings, 'SettingsPage'),
       { path: '*', element: <RouteError notFound /> },
     ],
   },

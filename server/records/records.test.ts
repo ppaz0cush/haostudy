@@ -182,6 +182,14 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     createdAt: T1,
     updatedAt: T2,
   },
+  templates: {
+    id: 'tpl_1',
+    name: NASTY,
+    documentId: 'doc_1',
+    order: 0.5,
+    createdAt: T1,
+    updatedAt: T2,
+  },
 };
 
 const put = (table: TableName, records: readonly object[], revision = 1) => {

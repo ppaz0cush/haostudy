@@ -19,7 +19,9 @@ const MEANING = {
   confidence:
     'How well the user could answer without looking: 1 blank, 2 weak, 3 partial, 4 good, 5 fluent; null: not rated yet. Below 4, or null, the question needs practice',
   document:
-    'The text of a concept, the answer of a question, or an attempt. It consists of blocks, such as paragraphs, lists, tables, code and drawings',
+    'The text of a concept or template, the answer of a question, or an attempt. It consists of blocks, such as paragraphs, lists, tables, code and drawings',
+  template:
+    'The headings that the user starts a kind of text with, such as the answer to a design problem. It is no knowledge. GET /templates has all of them: when you write a new text, begin with the one that fits',
   status:
     'How far a concept or question is. Only the user decides: new is only noted down, editing is still being written, learning is ready and being learned, solid is known well',
   priority: 'How important it is for the user: high, medium or low',

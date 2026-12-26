@@ -27,6 +27,7 @@ export const routes = {
   practice: '/revision/practice',
   trash: '/trash',
   settings: (section: SettingsSection = 'appearance') => `/settings/${section}`,
+  template: (id: Id) => `/settings/templates/${id}`,
 } as const;
 
 const FIRST_PARTS = new Set(
@@ -55,4 +56,12 @@ export const TOPIC_TABS = ['fundamentals', 'graph', 'questions', 'concepts'] as 
 export type TopicTab = (typeof TOPIC_TABS)[number];
 
 export type SettingsSection =
-  'appearance' | 'topics' | 'relationships' | 'data' | 'account' | 'ai' | 'shortcuts' | 'developer';
+  | 'appearance'
+  | 'topics'
+  | 'templates'
+  | 'relationships'
+  | 'data'
+  | 'account'
+  | 'ai'
+  | 'shortcuts'
+  | 'developer';

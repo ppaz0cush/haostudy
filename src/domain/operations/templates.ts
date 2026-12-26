@@ -1,0 +1,29 @@
+import type { Id, Template } from '../entities';
+import { createId, nowIso } from '../ids';
+import type { Tx } from '../transaction';
+import { lastPlace } from './ordering';
+
+export type TemplatePatch = Partial<Pick<Template, 'name' | 'documentId'>>;
+
+export function createTemplate(tx: Tx, draft: Pick<Template, 'name'> & TemplatePatch): Template {
+  const now = nowIso();
+  const template: Template = {
+    id: createId('tpl'),
+    name: draft.name.trim(),
+    documentId: draft.documentId ?? null,
+    order: lastPlace(tx.list('templates')),
+    createdAt: now,
+    updatedAt: now,
+  };
+  tx.put('templates', template);
+  return template;
+}
+
+export function updateTemplate(tx: Tx, id: Id, patch: TemplatePatch): void {
+  tx.update('templates', id, { ...patch, updatedAt: nowIso() });
+}
+
+/** Texts that were started with it stay as they are. */
+export function deleteTemplate(tx: Tx, id: Id): void {
+  tx.remove('templates', id);
+}

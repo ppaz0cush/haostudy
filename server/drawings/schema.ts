@@ -10,7 +10,7 @@ export const drawingSchema = named(
       text: z.string().meta({ description: 'All text in the drawing' }),
       shownIn: z
         .object({
-          type: z.enum(['concept', 'question', 'attempt']),
+          type: z.enum(['concept', 'question', 'attempt', 'template']),
           id: z.string(),
           title: z.string(),
         })

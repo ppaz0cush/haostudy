@@ -30,6 +30,7 @@ api GET '/concepts/cpt_redis?include=document'          # only with its text
 api GET '/questions?topicIds=top_redis&needsPractice=true&sort=practice'
 api GET '/graph?of=cpt_redis&depth=2'                   # what is connected to it, over two steps
 api GET '/mentions?of=cpt_redis'                        # which texts and answers link to it, or to a question
+api GET /templates                                      # the headings that the user wants texts to start with
 ```
 
 The description of the API is long. This shows one route of it:
@@ -57,7 +58,7 @@ api PUT /documents/cpt_…/blocks/<id> -d '{"markdown":"The corrected paragraph.
 api POST /documents/cpt_…/blocks -d '{"after":"<id>","markdown":"Another one."}'
 ```
 
-A text is addressed by the id of its concept or question.
+A text is addressed by the id of its concept, question or template.
 
 ## Rules
 

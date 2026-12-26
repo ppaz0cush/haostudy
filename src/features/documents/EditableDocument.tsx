@@ -34,7 +34,7 @@ function useEditor() {
 }
 
 interface EditableDocumentProps {
-  /** The concept or question that the document belongs to. */
+  /** The concept, question or template that the document belongs to. */
   ownerId: Id;
   /** Null when nothing has been written yet. The document is created with the first edit. */
   documentId: Id | null;
@@ -48,6 +48,8 @@ interface EditableDocumentProps {
   autoFocus?: boolean | 'end';
   /** Nothing comes below it on the page, so the empty space there belongs to the text. */
   isLast?: boolean;
+  /** Whether an empty text says what it can start with. */
+  offersTemplates?: boolean;
   /** Where to go in the text. */
   passage?: PassageTarget | null;
 }
@@ -68,6 +70,7 @@ function OpenDocument({
   placeholder = 'Write something, or press “/” for blocks',
   autoFocus,
   isLast,
+  offersTemplates,
   passage,
 }: EditableDocumentProps) {
   const entry = useDocument(documentId);
@@ -120,6 +123,7 @@ function OpenDocument({
           placeholder={placeholder}
           autoFocus={autoFocus || startsAgain}
           isLast={isLast}
+          offersTemplates={offersTemplates}
           onChange={(blocks, basedOn) => {
             if (documentId) {
               saveDocument(documentId, blocks, basedOn);

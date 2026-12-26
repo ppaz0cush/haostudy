@@ -12,9 +12,14 @@ import { TrashLink } from './TrashLink';
 
 type HistoryTab = 'text' | 'drawings' | 'details';
 
-const NOUNS = { attempts: 'attempt', concepts: 'concept', questions: 'question' };
+const NOUNS = {
+  attempts: 'attempt',
+  concepts: 'concept',
+  questions: 'question',
+  templates: 'template',
+};
 
-/** Everything that a concept, question or attempt has been, with a way back to it. */
+/** Everything that a concept, question, attempt or template has been, with a way back to it. */
 export function HistoryDialog({ owner }: { owner: TextOwner }) {
   const title = useTitle(owner);
   const details = useDetails(owner);
@@ -33,7 +38,7 @@ export function HistoryDialog({ owner }: { owner: TextOwner }) {
   const tabs: TabItem<HistoryTab>[] = [
     { value: 'text', label: owner.collection === 'questions' ? 'Answer' : 'Text' },
     ...(drawing ? [{ value: 'drawings', label: 'Drawings' } as const] : []),
-    // An attempt has nothing but its text.
+    // Attempts and templates have nothing but their text, and a name.
     ...(details ? [{ value: 'details', label: 'Details' } as const] : []),
   ];
 
@@ -82,6 +87,7 @@ export function HistoryDialog({ owner }: { owner: TextOwner }) {
 /** Undefined when it does not exist any more. An attempt is called like its question. */
 function useTitle({ collection, id }: TextOwner): string | undefined {
   return useEntities((state) => {
+    if (collection === 'templates') return state.templates.get(id)?.name;
     if (collection !== 'attempts') return state[collection].get(id)?.title;
     return state.questions.get(state.attempts.get(id)?.questionId ?? '')?.title;
   });
@@ -89,8 +95,8 @@ function useTitle({ collection, id }: TextOwner): string | undefined {
 
 function useDetails({ collection, id }: TextOwner): DetailHistoryProps | null {
   const record = useEntities((state) =>
-    collection === 'attempts' ? undefined : state[collection].get(id),
+    collection === 'attempts' || collection === 'templates' ? undefined : state[collection].get(id),
   );
-  if (!record || collection === 'attempts') return null;
+  if (!record || collection === 'attempts' || collection === 'templates') return null;
   return { owner: { collection, id }, record };
 }

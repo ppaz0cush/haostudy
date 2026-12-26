@@ -15,6 +15,7 @@ export const NAMES = {
   questionReviews: 'review',
   attempts: 'attempt',
   savedViews: 'view',
+  templates: 'template',
   documents: 'document',
   drawings: 'drawing',
   attachments: 'file',
@@ -32,8 +33,9 @@ const LISTS: Record<TableName, string> = {
   questionReviews: 'GET /questions/{id} lists the reviews of a question',
   attempts: 'GET /questions/{id}/attempts lists the attempts at a question',
   savedViews: 'GET /views lists all',
+  templates: 'GET /templates lists all',
   documents:
-    'A document has the id of its concept, question or attempt, or the one that these name',
+    'A document has the id of its concept, question, attempt or template, or the one that these name',
   drawings: 'GET /drawings lists all',
   attachments: 'GET /files lists all',
 };

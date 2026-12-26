@@ -19,10 +19,11 @@ interface Records {
   concepts?: readonly Found<'concepts'>[];
   questions?: readonly Found<'questions'>[];
   attempts?: readonly Found<'attempts'>[];
+  templates?: readonly Found<'templates'>[];
 }
 
 interface Owner {
-  table: 'concepts' | 'questions' | 'attempts';
+  table: 'concepts' | 'questions' | 'attempts' | 'templates';
   id: Id;
   /** For an attempt, that of its question. */
   title: string;
@@ -38,19 +39,22 @@ interface Text {
 /** Brings together a text and whose it is. One of the two can be missing, but not both. */
 export function textOf(
   id: Id,
-  { documents, concepts = [], questions = [], attempts = [] }: Records,
+  { documents, concepts = [], questions = [], attempts = [], templates = [] }: Records,
 ): Text {
   const concept = concepts[0]?.value;
   const question = questions[0]?.value;
   const attempt = attempts[0]?.value;
-  const named =
-    concept?.documentId ?? (attempt ? attempt.documentId : question?.answerDocumentId) ?? undefined;
+  const template = templates[0]?.value;
+  // An attempt comes with its question, whose answer is another text.
+  const owning = concept ?? attempt ?? template;
+  const named = (owning ? owning.documentId : question?.answerDocumentId) ?? undefined;
   const document = documents.find((found) => found.id === named) ?? documents[0];
-  if (!document && !concept && !question) throw notFound('documents', id);
+  if (!document && !owning && !question) throw notFound('documents', id);
   let owner: Owner | null = null;
   if (concept) owner = { table: 'concepts', id: concept.id, title: concept.title };
   else if (attempt) owner = { table: 'attempts', id: attempt.id, title: question?.title ?? '' };
   else if (question) owner = { table: 'questions', id: question.id, title: question.title };
+  else if (template) owner = { table: 'templates', id: template.id, title: template.name };
   return {
     documentId: document?.id ?? named ?? documentIdFor(id),
     document,
@@ -88,8 +92,8 @@ export async function readDocument(
   id: Id,
   format: Format,
 ): Promise<DocumentAnswer> {
-  const { documents, concepts, questions, attempts } = targetOf(id);
-  const text = textOf(id, await read(db, { documents, concepts, questions, attempts }));
+  const { documents, concepts, questions, attempts, templates } = targetOf(id);
+  const text = textOf(id, await read(db, { documents, concepts, questions, attempts, templates }));
   const document = toDocument(text, format);
   if (!document) {
     throw new ApiError(

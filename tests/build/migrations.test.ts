@@ -23,7 +23,8 @@ const released = files.map((file) => readFileSync(`server/migrations/${file}`, '
 const CHECKSUMS = {
   '0001_initial.sql': '2570ba99e3318d74ad03700d4bacf61f1f854a18f6032ae8d1e9dc8f1c09fac9',
   '0002_search_texts.sql': 'a838cd5a8ee309b2c36409f7d25be34022e8bd1771036cd60d005c70f7fa5774',
-  '0003_interview.sql': '6e5b64fff48230d19f664f85d6aed150f7745e697e07754d500b33a2d12ae151',
+  '0003_templates.sql': '1abe31f3787564a35ed54af245859073b7b1e401bd960524d82b96ccf6719ee4',
+  '0004_interview.sql': '6e5b64fff48230d19f664f85d6aed150f7745e697e07754d500b33a2d12ae151',
 };
 
 interface Column {
@@ -183,9 +184,12 @@ function expectOnlyAdditions(example: { data: string }, next: readonly Migration
   );
   const [before, after] = [data, upgraded].map((all) => ({ ...all, ...all.collections }));
   for (const table of PARENTS_FIRST) {
-    expect(after![table], `${table}: what is stored may only grow`).toMatchObject(
-      before![table] ?? [],
-    );
+    const records = before![table] ?? [];
+    const ids = new Set(records.map(({ id }) => id));
+    expect(
+      after![table].filter(({ id }) => ids.has(id)),
+      `${table}: what is stored may only grow`,
+    ).toMatchObject(records);
   }
 }
 

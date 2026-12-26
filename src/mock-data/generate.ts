@@ -4,6 +4,8 @@ import {
   EMPTY_CONCEPT_FILTER,
   EMPTY_QUESTION_FILTER,
   markdownToBlocks,
+  STARTING_TEMPLATE_TEXTS,
+  STARTING_TEMPLATES,
   type Attachment,
   type Collections,
   type Concept,
@@ -208,8 +210,9 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
       questionReviews,
       attempts: [],
       savedViews: createSavedViews(daysAgo(30)),
+      templates: [...STARTING_TEMPLATES],
     },
-    documents,
+    documents: [...documents, ...STARTING_TEMPLATE_TEXTS],
     drawings: [],
     attachments: Object.entries(imageContents).map(([name, svg]) => {
       const blob = new Blob([svg], { type: 'image/svg+xml' });
