@@ -91,7 +91,7 @@ export const TOOLS = {
   get_record: {
     title: 'Read one item',
     description:
-      'Everything about one item, whatever it is. A concept comes with its document as Markdown, connections, boards and questions; a question with its answer, concepts and reviews, where a confidence goes from 1 (blank) to 5 (fluent); a board with its concepts, positions and connections; a topic with everything that belongs to it. What is archived is included, and has the date in archivedAt. isComplete: false says that a text contains something that Markdown cannot express, such as a color or the width of an image; the id of the document with raw returns the original. Works with any id: cpt_, qst_, brd_, top_, doc_, drw_, att_ and so on.',
+      'Everything about one item, whatever it is. A concept comes with its document as Markdown, connections, boards and questions; a question with its answer, concepts and reviews, where a confidence goes from 1 (blank) to 5 (fluent); both with the texts that link to them in mentionedIn; a board with its concepts, positions and connections; a topic with everything that belongs to it. What is archived is included, and has the date in archivedAt. isComplete: false says that a text contains something that Markdown cannot express, such as a color or the width of an image; the id of the document with raw returns the original. Works with any id: cpt_, qst_, brd_, top_, doc_, drw_, att_ and so on.',
     changesData: false,
     inputSchema: object(
       {

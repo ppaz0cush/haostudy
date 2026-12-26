@@ -1,6 +1,6 @@
 import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 
-const TABS = ['document', 'connections', 'questions', 'boards'] as const;
+const TABS = ['document', 'connections', 'questions', 'boards', 'mentions'] as const;
 export type ConceptTab = (typeof TABS)[number];
 
 /** What the side panel shows of a concept. Stepping through concepts keeps it. */

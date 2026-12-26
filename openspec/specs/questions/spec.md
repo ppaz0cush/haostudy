@@ -108,6 +108,15 @@ The app SHALL keep one note per question for what to remember next time, such as
 - **WHEN** the user closes the page or goes to another question right after typing
 - **THEN** the note is complete and belongs to the question it was written for
 
+### Requirement: Mentioned in
+
+The app SHALL show on the page and in the side panel of a question which concepts and other questions link to it in their text, in the same way as for a concept (see `knowledge`).
+
+#### Scenario: No hints
+
+- **WHEN** the answer of the question that is shown is still hidden
+- **THEN** "Mentioned in" lists who links to it, and nothing about what its own answer links to
+
 ### Requirement: Creation from anywhere
 
 The app SHALL create a question from its wording alone, from any page, and from a concept or board node with topic and concept already linked.

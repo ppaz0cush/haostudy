@@ -1,3 +1,4 @@
+import type { MentionPage } from '@/contract';
 import { findAttachment, readAttachment, readAllContent, readContent, useEntities } from '@/data';
 import { COLLECTION_NAMES, type CollectionName, type Concept, type Id } from '@/domain';
 import { askServer } from './ask-server';
@@ -139,12 +140,24 @@ interface Item {
 }
 
 async function describeItem(collection: CollectionName, id: Id): Promise<ToolContent[]> {
-  const item = await askServer<Item>(`/${collection}/${id}`, { include: PARTS[collection] });
+  const [item, mentions] = await Promise.all([
+    askServer<Item>(`/${collection}/${id}`, { include: PARTS[collection] }),
+    collection === 'boards'
+      ? undefined
+      : askServer<Partial<MentionPage>>('/mentions', { of: id, limit: 200 }),
+  ]);
   const document = separate(item.document);
   const answer = separate(item.answer);
   const topics = item.topics ?? item.topicIds.map((topic) => state().topics.get(topic)).map(toName);
   return [
-    json({ collection, ...item, topics, document: document.about, answer: answer.about }),
+    json({
+      collection,
+      ...item,
+      topics,
+      mentionedIn: mentions?.items,
+      document: document.about,
+      answer: answer.about,
+    }),
     ...document.content,
     ...answer.content,
   ];

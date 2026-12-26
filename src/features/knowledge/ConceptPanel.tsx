@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useConcept, useEntities } from '@/data';
 import type { Id } from '@/domain';
+import { MentionList, useMentions } from '@/features/documents';
 import { TrashLink } from '@/features/history';
 import type { PassageTarget } from '@/navigation';
 import { EmptyState } from '@/shared/ui/feedback';
@@ -23,7 +24,13 @@ export function ConceptPanel({
   passage: PassageTarget | null;
 }) {
   const concept = useConcept(conceptId);
-  const { tab } = useConceptTab();
+  const { tab: wanted } = useConceptTab();
+  const found = useMentions(conceptId);
+  // Most concepts have no such tab. Until that is known, it stays for somebody who steps through concepts with it.
+  const isMentioned = found.mentions
+    ? found.mentions.length > 0
+    : wanted === 'mentions' || found.problem !== undefined;
+  const tab = wanted === 'mentions' && !isMentioned ? 'document' : wanted;
   const section = CONCEPT_SECTIONS.find((candidate) => candidate.tab === tab);
   const counts = useEntities(
     useShallow((state) =>
@@ -56,11 +63,16 @@ export function ConceptPanel({
             label: title,
             count: counts[index]!,
           })),
+          ...(isMentioned
+            ? [{ value: 'mentions' as const, label: 'Mentioned in', count: found.mentions?.length }]
+            : []),
         ]}
         className="sticky -top-1 z-10 mb-3 bg-bg pt-1"
       />
       {section ? (
         <section.Content concept={concept} />
+      ) : tab === 'mentions' ? (
+        <MentionList {...found} />
       ) : (
         <ConceptDocument key={concept.id} concept={concept} passage={passage} />
       )}
