@@ -17,8 +17,8 @@ The app, `src`:
 - `data`: store, transactions, undo, saving on the server, recovery, backup
 - `shared`: design system, tokens, preferences, shortcuts
 - `navigation`: URLs and side panel
-- `features/<name>`: topics, documents, drawings, table-views, knowledge, questions, graph-canvas, boards, exploration, revision, history, settings, ai-access,
-  account, welcome
+- `features/<name>`: topics, documents, drawings, table-views, knowledge, questions, graph-canvas, boards, exploration, revision, history, templates, settings,
+  ai-access, account, welcome
 - `app`: shell, router, startup
 - `mock-data`: demo content and its generator
 
