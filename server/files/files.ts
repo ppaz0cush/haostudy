@@ -76,16 +76,18 @@ const MOST_AT_ONCE = 40;
 
 /** Finds out whether files are stored whose upload has never ended, for example because the server was stopped. */
 async function settleOldUploads({ DB: db, FILES: files }: Storage): Promise<void> {
+  const limit = new Date(Date.now() - OLD).toISOString();
   const { results: old } = await db
     .prepare('SELECT DISTINCT sha256 FROM uploads WHERE started_at < ?1 LIMIT ?2')
-    .bind(new Date(Date.now() - OLD).toISOString(), MOST_AT_ONCE)
+    .bind(limit, MOST_AT_ONCE)
     .all<{ sha256: string }>();
   const statements = await Promise.all(
     old.map(async ({ sha256 }) => {
       const file = await files.head(keyOf(sha256));
-      return file
-        ? noteStored(db, sha256, file.size)
-        : [db.prepare('DELETE FROM uploads WHERE sha256 = ?1').bind(sha256)];
+      if (file) return noteStored(db, sha256, file.size);
+      // The same content may be on its way again at this moment.
+      const forget = db.prepare('DELETE FROM uploads WHERE sha256 = ?1 AND started_at < ?2');
+      return [forget.bind(sha256, limit)];
     }),
   );
   if (old.length > 0) await db.batch(statements.flat());

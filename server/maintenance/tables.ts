@@ -51,8 +51,12 @@ export async function readTablePage(
   after: readonly unknown[],
   limit: number,
 ): Promise<TablePage> {
+  // Only a name in exactly this spelling. Everywhere else, SQLite takes “Credentials” for “credentials”, and the list does not.
   const { results: columns } = await db
-    .prepare('SELECT name, pk FROM pragma_table_info(?1)')
+    .prepare(
+      `SELECT c.name, c.pk FROM sqlite_schema t JOIN pragma_table_info(t.name) c
+       WHERE t.type = 'table' AND t.name = ?1`,
+    )
     .bind(table)
     .all<{ name: string; pk: number }>();
   if (columns.length === 0 || NOT_COPIED_TABLES.includes(table)) {
