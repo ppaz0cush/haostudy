@@ -18,6 +18,7 @@ import { EditorToolbar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
 import { findWaitingLine, showOutsideChange } from './outside-changes';
 import { keepOutsideText } from './outside-text';
+import { pasteContent } from './pasted-content';
 import { insertImageFile, storeInsertedImages } from './pasted-images';
 
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
@@ -66,7 +67,8 @@ export function BlockEditor({
     },
     pasteHandler: ({ event, editor: target, defaultPasteHandler }) => {
       if (!insertImageFile(event, target) && !pasteDrawings(event, target)) {
-        void storeInsertedImages(target, defaultPasteHandler, () => latest.current.save());
+        const paste = () => pasteContent(event, target, defaultPasteHandler);
+        void storeInsertedImages(target, paste, () => latest.current.save());
       }
       return true;
     },

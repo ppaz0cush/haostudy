@@ -42,6 +42,10 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   reader is what the user sees until the editor is there. That belongs to this browser and not to the document.
 - `DrawingBlock.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, and inserting and pasting,
   which creates independent copies.
+- `pasted-content.ts` decides how text from elsewhere is read. BlockNote does most of it, but takes the plain text for Markdown as soon as
+  anything in it looks like that, and knows no boxes and no folded parts of websites. `pasted-html.ts` rewrites the elements of websites
+  into what the editor understands, `notion-blocks.ts` reads Notion's own format, and the domain reads Markdown. What the
+  clipboard of each program looks like is in [pasted-examples](pasted-examples/README.md).
 - `pasted-images.ts` makes sure that images from websites are stored. BlockNote prefers formatted text to files, so an image
   copied in a browser would only be linked. Images within pasted text are downloaded afterwards, if the website allows it.
   What was undone at that moment is a link again when redo brings it back, and is downloaded then.

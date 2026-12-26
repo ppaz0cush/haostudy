@@ -134,7 +134,7 @@ const writeInline = (content: readonly DocInline[]): string =>
     .join('');
 
 /** What somebody writes about these tags must not fold anything. */
-const FOLD_TAG = /<(?=\/?(?:details|summary|h[1-6])\b)/gi;
+const FOLD_TAG = /<(?=\/?(?:details|summary|aside|h[1-6])\b)/gi;
 
 function writeText({ text, styles }: DocText): string {
   if (!text) return '';

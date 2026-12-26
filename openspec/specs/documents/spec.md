@@ -142,6 +142,37 @@ The app SHALL keep everything that is written into a document that is open in mo
 - **THEN** the cursor stays between the same words, and typing goes on there
 - **AND** when its line was removed elsewhere, it moves to other text and never selects a drawing or an image, which typing or pasting would replace
 
+### Requirement: Text from elsewhere
+
+Text that is copied in Notion, Google Docs, on a website, on GitHub or in an AI chat SHALL look the same after pasting: headings, lists, tasks, tables, links, images, code with its language, folded parts and boxes for hints stay what they are.
+
+#### Scenario: Page of a website
+
+- **WHEN** a page with boxes, folded solutions and code is copied on Hello Interview or GitHub and pasted into a document
+- **THEN** boxes become callouts of the kind that fits best, solutions can be folded, and code has its language
+- **AND** buttons, icons and titles that only repeat the kind of a box are left out
+
+#### Scenario: Text that looks like Markdown
+
+- **WHEN** the plain text of a copied page contains something that Markdown knows as well, such as a comment in its code
+- **THEN** the formatted text is used, unless the plain text is the Markdown of all of it
+
+#### Scenario: Markdown
+
+- **WHEN** Markdown is pasted, for example from the copy button of an AI chat
+- **THEN** it becomes formatted text, with `> [!NOTE]` and `<details>` as callouts and folded parts
+
+#### Scenario: Page of Notion
+
+- **WHEN** blocks are copied in Notion
+- **THEN** callouts, toggles and headings that can be folded stay that
+- **AND** when something among them has no equal here, such as a mentioned person, the Markdown that Notion offers with them is used, so that no words are lost
+
+#### Scenario: Folded parts that the website keeps for itself
+
+- **WHEN** a copied page has closed parts whose text is not on the clipboard
+- **THEN** their titles are pasted, and a message says how many are without text and how to get it
+
 ### Requirement: Images
 
 The app SHALL store pasted, dropped and uploaded images with the workspace, separate from the text. It SHALL tell the user when an image could not be stored.

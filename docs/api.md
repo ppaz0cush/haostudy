@@ -61,6 +61,8 @@ A text is addressed by the id of its concept or question.
 ## Rules
 
 - **Only what is sent changes.** A list, such as `topicIds`, is replaced as a whole.
+- **Markdown is GitHub's**, with boxes for hints (`> [!NOTE]`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`) and parts that can be folded
+  (`<details>` with a `<summary>`, and a blank line before what is inside). Text within them can be found like any other.
 - **Markdown cannot express everything** that a text can have, such as colors, underlined words or the width of an image. Whoever would
   destroy something by that gets the error `loses_formatting` with the blocks it is about. Change other blocks, or send `blocks`
   instead of `markdown`.

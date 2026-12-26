@@ -11,3 +11,18 @@ export const DEFAULT_CALLOUT: CalloutKind = 'note';
 
 export const calloutKind = (props: DocBlock['props']): CalloutKind =>
   CALLOUT_KINDS.find((kind) => kind === props.kind) ?? DEFAULT_CALLOUT;
+
+/** What the signs say that Notion puts in front of a callout: an emoji, or an icon of its own. */
+const SIGNS: Readonly<Record<CalloutKind, string>> = {
+  note: 'ℹ 📝 📖 🔎 🔍 info info-alternate note',
+  tip: '💡 ✅ ✔ 👍 🎯 light-bulb lightbulb check checkmark',
+  important: '📌 ❗ ‼ ⭐ 🔑 pin star key',
+  warning: '⚠ 🚧 warning construction',
+  caution: '🚨 🛑 ⛔ 🚫 ❌ alert no-entry stop',
+};
+
+/** `sign` is an emoji or an address such as "/icons/warning_red.svg". */
+export function calloutOfSign(sign: string): CalloutKind | undefined {
+  const name = /([a-z-]+)(?:_[a-z]+)?\.svg/.exec(sign)?.[1] ?? sign.replace('\uFE0F', '');
+  return CALLOUT_KINDS.find((kind) => SIGNS[kind].split(' ').includes(name));
+}

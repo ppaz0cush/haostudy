@@ -3,8 +3,9 @@ import { CALLOUT_KINDS, DEFAULT_CALLOUT, type CalloutKind } from '@/domain';
 
 /** The kind of callout that an element stands for, or undefined if it is something else. */
 export function calloutOf(element: HTMLElement): CalloutKind | undefined {
-  if (element.tagName !== 'ASIDE') return undefined;
   const written = element.dataset.callout;
+  // The aside of a website is often something else, such as a list of links.
+  if (element.tagName !== 'ASIDE' || written === undefined) return undefined;
   return CALLOUT_KINDS.find((kind) => kind === written) ?? DEFAULT_CALLOUT;
 }
 

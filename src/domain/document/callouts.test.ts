@@ -91,6 +91,38 @@ describe('a callout in Markdown', () => {
   });
 });
 
+describe('a callout as Notion writes it', () => {
+  it('ends where its tag ends, and keeps what is in it', () => {
+    const blocks = markdownToBlocks(
+      '- Point\n\n  <aside>\n  💡 Hint\n\n  - Inside\n\n  </aside>\n\nAfter it',
+    );
+    expect(outline(blocks)).toEqual([
+      ['bulletListItem', 'Point', ['callout', 'Hint', ['bulletListItem', 'Inside']]],
+      ['paragraph', 'After it'],
+    ]);
+  });
+
+  it.each([
+    ['💡 Text', 'tip', 'Text'],
+    ['⚠️ Text', 'warning', 'Text'],
+    ['🦊 Text', 'note', '🦊 Text'],
+    ['<img src="/icons/no-entry_red.svg" alt="" width="40px" /> Text', 'caution', 'Text'],
+    ['Text', 'note', 'Text'],
+  ])('takes its kind from the sign: %s', (inner, kind, text) => {
+    const [callout] = markdownToBlocks(`<aside>\n${inner}\n\n</aside>`);
+    expect([callout!.props.kind, inlineToText(inlineContent(callout!))]).toEqual([kind, text]);
+  });
+
+  it.each(['<aside>\nOne\n\nTwo', 'Write <aside> and </aside> around it'])(
+    'is only text when it is written about: %s',
+    (markdown) => {
+      const blocks = markdownToBlocks(markdown);
+      expect(blocks.some(({ type }) => type === 'callout')).toBe(false);
+      expect(fitsMarkdown(blocks)).toBe(true);
+    },
+  );
+});
+
 describe('a folded part in Markdown', () => {
   it('is written with its title and with everything that is hidden in it', () => {
     const markdown = [
