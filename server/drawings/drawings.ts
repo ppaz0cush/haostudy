@@ -16,6 +16,9 @@ const SHOWN = `
     UNION ALL
     SELECT 'question', id, title, answer_document_id FROM questions
     WHERE workspace_id = ${CURRENT_WORKSPACE} AND answer_document_id IN (SELECT id FROM showing)
+    UNION ALL
+    SELECT 'template', id, name, document_id FROM templates
+    WHERE workspace_id = ${CURRENT_WORKSPACE} AND document_id IN (SELECT id FROM showing)
   )`;
 
 /** Without the content, which can be large and which only the drawing program understands. */

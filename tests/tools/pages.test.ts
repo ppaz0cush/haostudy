@@ -59,6 +59,7 @@ const NOT_SHOWN = {
   topics: ['color', 'createdAt', 'updatedAt'],
   concepts: ['datesSetAt'],
   questions: ['datesSetAt', 'difficulty'],
+  templates: ['createdAt', 'updatedAt'],
 };
 
 function somethingElse(value: unknown): unknown {
@@ -68,20 +69,25 @@ function somethingElse(value: unknown): unknown {
 }
 
 describe('pages for reading without the app', () => {
-  it.each(['topics', 'concepts', 'questions'] as const)('show every property of %s', (name) => {
-    const isShown = (property: string) => {
-      const content = awkwardContent();
-      const records = content.collections[name].map((record) => ({
-        ...record,
-        [property]: somethingElse(record[property as keyof typeof record]),
-      }));
-      const collections = { ...content.collections, [name]: records };
-      const pages = writePages({ ...content, collections }, files, 'About');
-      return pages.some(({ path, text: page }) => everything().get(path) !== page);
-    };
-    const properties = Object.keys(awkwardContent().collections[name][0]!);
-    expect(properties.filter((property) => !isShown(property)).toSorted()).toEqual(NOT_SHOWN[name]);
-  });
+  it.each(['topics', 'concepts', 'questions', 'templates'] as const)(
+    'show every property of %s',
+    (name) => {
+      const isShown = (property: string) => {
+        const content = awkwardContent();
+        const records = content.collections[name].map((record) => ({
+          ...record,
+          [property]: somethingElse(record[property as keyof typeof record]),
+        }));
+        const collections = { ...content.collections, [name]: records };
+        const pages = writePages({ ...content, collections }, files, 'About');
+        return pages.some(({ path, text: page }) => everything().get(path) !== page);
+      };
+      const properties = Object.keys(awkwardContent().collections[name][0]!);
+      expect(properties.filter((property) => !isShown(property)).toSorted()).toEqual(
+        NOT_SHOWN[name],
+      );
+    },
+  );
 
   it('has one for everything with a text, and a first one that leads there', () => {
     const paths = [...everything().keys()];

@@ -2,6 +2,12 @@
 # Git tells its hooks which repository they belong to. Tests that create repositories would change this one.
 unset $(git rev-parse --local-env-vars)
 
+# The checks read the folder. What is committed can still have the marks of a conflict that was corrected there.
+if marks=$(git diff --cached --check | grep 'leftover conflict marker'); then
+  printf '%s\n\nNothing was committed, because of these lines. Add the corrected files again.\n' "$marks" >&2
+  exit 1
+fi
+
 # When only documents have changed, nothing can fail that does not read them.
 check=check
 [ -n "$(git status --porcelain | grep -v '\.md$')" ] || check=check:docs

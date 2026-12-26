@@ -1,10 +1,10 @@
 import {
   closeLegacyTabs,
   createWorkspace,
-  emptySnapshot,
   fitSnapshot,
   prepareBrowserData,
   readBackup,
+  startingSnapshot,
   type WorkspaceSnapshot,
 } from '@/data';
 import { nowIso } from '@/domain';
@@ -35,7 +35,7 @@ export async function startEmpty(onProgress: OnProgress): Promise<string[]> {
     createdAt: now,
     updatedAt: now,
   }));
-  await createWorkspace(emptySnapshot({ relationshipTypes }), { onProgress });
+  await createWorkspace(startingSnapshot(relationshipTypes), { onProgress });
   return [];
 }
 

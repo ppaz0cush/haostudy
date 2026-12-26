@@ -97,11 +97,15 @@ export const documentSchema = named(
       id: z.string(),
       version: versionField,
       owner: z
-        .object({ type: z.enum(['concept', 'question']), id: z.string(), title: z.string() })
+        .object({
+          type: z.enum(['concept', 'question', 'template']),
+          id: z.string(),
+          title: z.string(),
+        })
         .nullable()
         .meta({
           description:
-            'Whose text this is. Null when the concept or question was deleted; the text is kept until the user removes it',
+            'Whose text this is. Null when the concept, question or template was deleted; the text is kept until the user removes it',
         }),
       markdown: z.string().optional().meta({ description: 'For format=markdown' }),
       isComplete: isComplete.optional(),

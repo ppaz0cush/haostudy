@@ -79,9 +79,23 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
     });
   }
 
+  const templates = collections.templates.toSorted((a, b) => a.order - b.order);
+  const nameOfTemplate = createNames();
+  for (const { id, name, documentId } of templates) {
+    pages.set(addressOfTemplate(id), {
+      path: `templates/${nameOfTemplate(name)}`,
+      title: name.trim() || 'Untitled',
+      facts: [],
+      text: '',
+      blocks: blocksOf(documentId),
+      lists: [],
+    });
+  }
+
   const owned = new Set([
     ...concepts.map(({ documentId }) => documentId),
     ...questions.map(({ answerDocumentId }) => answerDocumentId),
+    ...templates.map(({ documentId }) => documentId),
   ]);
   const ownerless = documents.filter(({ id }) => !owned.has(id));
   const nameOfDocument = createNames();
@@ -115,6 +129,14 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
         ]),
       ...listsOf('Without a topic: ', inNoTopic),
       {
+        title: 'Templates',
+        text: '',
+        items: templates.map(({ id }) => {
+          const url = addressOfTemplate(id);
+          return { text: pages.get(url)!.title, url };
+        }),
+      },
+      {
         title: 'Documents that belong to nothing any more',
         text: '',
         items: ownerless.map(({ id }) => {
@@ -141,7 +163,8 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
 
 const addressOfConcept = (id: Id) => `/concepts/${id}`;
 const addressOfQuestion = (id: Id) => `/questions/${id}`;
-/** The app has no page for them. */
+/** The app has no page for these. */
+const addressOfTemplate = (id: Id) => `/templates/${id}`;
 const addressOfDocument = (id: Id) => `/documents/${id}`;
 
 const titleOf = ({ title, archivedAt }: Concept | Question): string =>

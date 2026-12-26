@@ -28,6 +28,7 @@ import { overviewRoutes } from './overview/routes';
 import { questionRoutes } from './questions/routes';
 import { searchRoutes } from './search/routes';
 import { settingsRoutes } from './settings/routes';
+import { templateRoutes } from './templates/routes';
 import { topicRoutes } from './topics/routes';
 import { viewRoutes } from './views/routes';
 import { workspaceRoutes } from './workspaces/routes';
@@ -113,6 +114,7 @@ export function createApp() {
   api.route('/', questionRoutes);
   api.route('/', documentRoutes);
   api.route('/', drawingRoutes);
+  api.route('/', templateRoutes);
   api.route('/', settingsRoutes);
   api.route('/', backupRoutes);
 

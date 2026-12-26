@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Attachment, DrawingContent } from '@/domain';
+import type { Attachment, DocBlock, DrawingContent } from '@/domain';
 import { openApp, resetBrowser, saveElsewhere, type App } from './testing-tabs';
 
 beforeEach(resetBrowser);
@@ -214,6 +214,28 @@ describe('drawings', () => {
     expect(copied).toEqual(content('Original', { f1: image.id }));
     expect(await (await app.readAttachment(preview!.attachmentId)).text()).toContain('original');
     await expect(app.copyDrawing('drw_unknown')).rejects.toThrow('no longer stored');
+  });
+
+  it('are copied together with the text that shows them, or the text is not copied at all', async () => {
+    const app = await openApp();
+    const id = app.createDrawing(content('Original'));
+    const showing = (drawingId: string): DocBlock => ({
+      id: drawingId,
+      type: 'drawing',
+      props: { drawingId },
+      content: undefined,
+      children: [],
+    });
+    app.saveDocument('doc_source', [showing(id), showing(id)]);
+    const [first, second] = await app.copyText('doc_source');
+    const copy = String(first!.props['drawingId']);
+    expect(copy).not.toBe(id);
+    expect(second!.props['drawingId']).toBe(copy);
+    expect(shown(app, copy)).toBe('Original');
+
+    app.saveDocument('doc_source', [showing('drw_unknown')]);
+    await expect(app.copyText('doc_source')).rejects.toThrow('no longer stored');
+    await expect(app.copyText('doc_unknown')).rejects.toThrow('no longer stored');
   });
 });
 

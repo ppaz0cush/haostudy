@@ -6,4 +6,5 @@ export * from './questions';
 export * from './relationships';
 export * from './restoring';
 export * from './saved-views';
+export * from './templates';
 export * from './topics';

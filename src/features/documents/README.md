@@ -31,7 +31,7 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   find everything. A round that fails belongs to its `FORMER_FAILURES`.
 - `editor-schema.ts` lists the kinds of blocks. The reader must show all of them: a new kind needs a case in `DocumentReader`,
   otherwise `DocumentReader.test.tsx` fails. `TableView`, `FileView`, `CodeView` and `InlineContent` are its parts.
-- `block-types.ts` lists what a line can become, with the names under which it is found: `BlockMenu.tsx` offers that after “/”,
+- `block-types.ts` lists what a line can become, with the names under which it is found: `BlockMenu.tsx` offers that and the templates after “/”,
   `BlockTypeSelect.tsx` in the toolbar. `turn-into.ts` changes what is written already: a heading that folds takes its section along,
   several lines become one callout. Lines of the app's menus look the same everywhere (`shared/ui/menu-look.ts`).
 - `CalloutBlock.tsx` is the box for hints. What it contains is nested in it, which is why every tool that visits the children of a block
@@ -40,6 +40,9 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   the text; `EditableDocument` puts them there. Which headings, and from which length on, says `documentOutline` in the domain.
 - `FoldedPart.tsx` folds in the reader. `left-open.ts` keeps what is open where BlockNote does (`toggle-<id of the block>` in the browser), because the
   reader is what the user sees until the editor is there. That belongs to this browser and not to the document.
+- `StartLine.tsx` offers the templates while the text is one empty line, and `insert-template.ts` puts a copy of one at the cursor, as one step
+  for Ctrl+Z. The line lies over the space that `editor-theme.css` reserves for it, so nothing moves when it goes. Which templates there
+  are and how they are changed is in `features/templates`.
 - `DrawingBlock.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, and inserting and pasting,
   which creates independent copies.
 - `pasted-content.ts` decides how text from elsewhere is read. BlockNote does most of it, but takes the plain text for Markdown as soon as

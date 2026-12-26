@@ -20,6 +20,7 @@ export {
   type RestoredBackup,
 } from './backup';
 export { summarize, summarizeCurrent, type ContentSummary } from './content-summary';
+export { copyText } from './copy-text';
 export {
   createDocument,
   getCachedDocument,
@@ -81,7 +82,7 @@ export { browserCopy } from './server/copy';
 export { createServerGateway } from './server/gateway';
 export { startSettings } from './settings';
 export { readStorageUse, type StorageUse } from './storage-use';
-export { emptySnapshot } from './snapshot';
+export { emptySnapshot, startingSnapshot } from './snapshot';
 export { checkNow } from './sync';
 export {
   APP_SCOPE,

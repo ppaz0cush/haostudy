@@ -27,6 +27,7 @@ import {
 } from '@/domain';
 import { openHistory } from '@/features/history';
 import { openConceptPicker, PRIORITY_CHOICES, STATUS_CHOICES } from '@/features/knowledge';
+import { saveAsTemplate } from '@/features/templates';
 import { openTopicPicker } from '@/features/topics';
 import { copyLink, openInNewTab, routes } from '@/navigation';
 import { plural } from '@/shared/lib/format';
@@ -230,6 +231,7 @@ export function questionMenu(
             icon: History,
             onSelect: () => openHistory({ collection: 'questions', id: first.id }),
           },
+          saveAsTemplate(first.answerDocumentId, anchor, navigate),
           { type: 'separator' },
         ] satisfies MenuEntry[])
       : ([{ type: 'label', label: plural(questions.length, 'question') }] satisfies MenuEntry[])),

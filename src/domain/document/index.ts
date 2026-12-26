@@ -1,4 +1,5 @@
 export * from './callouts';
+export * from './copy-blocks';
 export * from './drawings';
 export * from './links';
 export * from './markdown-fidelity';

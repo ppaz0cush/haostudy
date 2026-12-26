@@ -32,6 +32,7 @@ function editDocument(
     target.documents,
     target.concepts,
     target.questions,
+    target.templates,
     ...loadShown(referencesIn(sent), target),
   ];
   return edit(editor, {
@@ -48,6 +49,7 @@ function editDocument(
         documents: everything('documents'),
         concepts: everything('concepts'),
         questions: everything('questions'),
+        templates: everything('templates'),
       });
       if (isWholeText && !editor.expected && !isEmptyDocument(before)) {
         throw new ApiError(

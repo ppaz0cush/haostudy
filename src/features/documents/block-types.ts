@@ -201,7 +201,7 @@ export const TEXT_TYPES: readonly BlockType[] = [
 ];
 
 /** The best first: names before other names, and beginnings before what is in the middle of a word. */
-export function findBlockTypes(query: string): BlockType[] {
+export function findBlockTypes(query: string, templates: readonly BlockType[] = []): BlockType[] {
   const wanted = query.trim().toLowerCase();
   const rankOf = ({ label, aliases }: BlockType): number => {
     const name = label.toLowerCase();
@@ -211,7 +211,7 @@ export function findBlockTypes(query: string): BlockType[] {
     if (aliases.some((alias) => alias.startsWith(wanted))) return 3;
     return name.includes(wanted) || aliases.some((alias) => alias.includes(wanted)) ? 4 : 5;
   };
-  return [...BLOCK_GROUPS.flatMap(({ types }) => types), ...CALLOUTS]
+  return [...BLOCK_GROUPS.flatMap(({ types }) => types), ...CALLOUTS, ...templates]
     .map((type) => ({ type, rank: rankOf(type) }))
     .filter(({ rank }) => rank < 5)
     .toSorted((a, b) => a.rank - b.rank)

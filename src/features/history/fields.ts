@@ -2,6 +2,11 @@ import type { EntityState } from '@/data';
 import { confidenceLabel, type Concept, type Id, type Question } from '@/domain';
 import { capitalize, formatDateTime } from '@/shared/lib/format';
 
+export interface DetailOwner {
+  collection: 'concepts' | 'questions';
+  id: Id;
+}
+
 /** What a concept or a question says about itself, apart from its text. */
 export type Details = Partial<Concept & Question>;
 

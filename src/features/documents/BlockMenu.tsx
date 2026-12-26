@@ -3,29 +3,40 @@ import {
   insertOrUpdateBlockForSlashMenu,
 } from '@blocknote/core/extensions';
 import { SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
-import { DRAWING_BLOCK } from '@/domain';
+import { LayoutTemplate } from 'lucide-react';
+import { selectTemplates, useEntities } from '@/data';
+import { DRAWING_BLOCK, type Template } from '@/domain';
 import { createEmptyDrawing, openDrawing } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
 import { BLOCK_GROUPS, EMOJI, findBlockTypes, type BlockType } from './block-types';
 import type { DocumentEditor } from './editor-schema';
+import { insertTemplate } from './insert-template';
 import { isMentioning, startsWord } from './MentionMenu';
 
 interface Entry extends BlockType {
   /** Shown above the first one of its group. */
   group?: string;
+  template?: Template;
 }
 
 /** What "/" offers: everything in groups, or what fits to the letters behind it. */
 export function BlockMenu({ editor }: { editor: DocumentEditor }) {
+  const templates = useEntities(selectTemplates).map((template) => ({
+    label: template.name,
+    icon: LayoutTemplate,
+    type: 'template',
+    aliases: ['template'],
+    template,
+  }));
   return (
     <SuggestionMenuController<(query: string) => Promise<Entry[]>>
       triggerCharacter="/"
       shouldOpen={(tr) => !isMentioning(editor) && startsWord(tr)}
       getItems={async (query) =>
         query
-          ? findBlockTypes(query)
-          : BLOCK_GROUPS.flatMap(({ name, types }) =>
+          ? findBlockTypes(query, templates)
+          : [...BLOCK_GROUPS, { name: 'Templates', types: templates }].flatMap(({ name, types }) =>
               types.map((type, index) => (index === 0 ? { ...type, group: name } : type)),
             )
       }
@@ -38,8 +49,10 @@ export function BlockMenu({ editor }: { editor: DocumentEditor }) {
 /** These open something or have content from the start, which the editor knows best. */
 const BY_EDITOR = ['table', 'image', 'file', 'video', 'audio', EMOJI];
 
-function insert(editor: DocumentEditor, { type, props }: BlockType): void {
-  if (BY_EDITOR.includes(type)) {
+function insert(editor: DocumentEditor, { type, props, template }: Entry): void {
+  if (template) {
+    void insertTemplate(editor, template);
+  } else if (BY_EDITOR.includes(type)) {
     getDefaultSlashMenuItems(editor)
       .find(({ key }) => key === type)
       ?.onItemClick();

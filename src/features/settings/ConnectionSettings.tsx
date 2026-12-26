@@ -5,6 +5,7 @@ import {
   deleteRelationshipType,
   FALLBACK_RELATIONSHIP_TYPE_ID,
   LINE_STYLES,
+  moveBy,
   reorder,
   updateRelationshipType,
   type Id,
@@ -17,7 +18,6 @@ import { colorEntries } from '@/shared/ui/color-menu';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { moveBy } from './move-by';
 import { SettingGroup } from '@/shared/ui/SettingRow';
 
 const update = (id: Id, patch: Parameters<typeof updateRelationshipType>[2], label: string) =>

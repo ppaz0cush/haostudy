@@ -17,6 +17,7 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `settings/`                                                                                          | What the user has chosen, and how much space is used                                                       |
 | `maintenance/`                                                                                       | Health, and everything that is stored, for a backup over the internet (`tools/stored/remote.ts`)           |
 | `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them              |
+| `templates/`                                                                                         | What the user wants texts to start with. Its text is changed like any other                                |
 | `overview/`, `search/`, `graph/`, `mentions/`                                                        | Finding one's way. The app uses `search/` and `mentions/` as well, for what is inside of texts             |
 | `shared/`                                                                                            | What these areas have in common: selecting, reading and changing records                                   |
 | `http/`                                                                                              | Errors, routes, headers and the OpenAPI document, the same everywhere. Refuses addresses that are not safe |

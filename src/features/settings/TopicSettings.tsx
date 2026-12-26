@@ -6,7 +6,7 @@ import {
   transact,
   useEntities,
 } from '@/data';
-import { createTopic, reorder, type Id } from '@/domain';
+import { createTopic, moveBy, reorder, type Id } from '@/domain';
 import { topicActions } from '@/features/topics';
 import { plural } from '@/shared/lib/format';
 import { Button, IconButton } from '@/shared/ui/Button';
@@ -14,7 +14,6 @@ import { colorEntries } from '@/shared/ui/color-menu';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
 import { Dot } from '@/shared/ui/Tag';
-import { moveBy } from './move-by';
 import { SettingGroup } from '@/shared/ui/SettingRow';
 
 const move = (ids: readonly Id[], id: Id, by: number) =>

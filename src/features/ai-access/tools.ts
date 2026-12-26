@@ -14,6 +14,7 @@ const COLLECTIONS = [
   'questions',
   'questionReviews',
   'savedViews',
+  'templates',
   'documents',
   'drawings',
   'attachments',

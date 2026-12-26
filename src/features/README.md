@@ -14,7 +14,8 @@ One folder per capability. Each has a README; read that one before changing the 
 | `exploration`  | Discovering connections across boards                          |
 | `revision`     | Topic pages, session builder, practice                         |
 | `history`      | Earlier versions of texts and fields, and the trash            |
-| `settings`     | Preferences, topics, kinds of connection, data                 |
+| `templates`    | What a new text can start with, and saving a text as that      |
+| `settings`     | Preferences, topics, kinds of connection, templates, data      |
 | `account`      | Password, signing in, computers and keys that have access      |
 | `welcome`      | The first screen, as long as there is no data                  |
 | `ai-access`    | Reading and navigation for AI assistants (MCP)                 |
