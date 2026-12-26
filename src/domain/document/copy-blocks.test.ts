@@ -51,6 +51,14 @@ describe('the headings of a text', () => {
     expect(headingsOf([list]).map(({ type }) => type)).toEqual(['heading', 'paragraph']);
   });
 
+  it('keep their empty line inside when they fold', () => {
+    const [heading, below] = markdownToBlocks('## Deep dives\n\nText');
+    const folding = { ...heading!, props: { level: 2, isToggleable: true }, children: [below!] };
+    const [kept, ...others] = headingsOf([folding]);
+    expect(others).toEqual([]);
+    expect(kept!.children).toMatchObject([{ type: 'paragraph', content: [] }]);
+  });
+
   it('are none in a text without headings', () => {
     expect(headingsOf(markdownToBlocks('Only words'))).toEqual([]);
   });

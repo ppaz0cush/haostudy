@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { defaultToggledState } from '@blocknote/core/blocks';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DataGateway } from '@/data/gateway/types';
@@ -197,5 +198,38 @@ describe('content of a newer version', () => {
       block('paragraph', { content: [...words('Ask '), mention, ...words(' first')] }),
     );
     expect(container).toHaveTextContent('Ask “mention” Ada first');
+  });
+});
+
+describe('folded parts', () => {
+  const part = block('toggleListItem', {
+    id: 'b_part',
+    content: words('Great'),
+    children: [paragraph('A lock')],
+  });
+  beforeEach(() => localStorage.clear());
+
+  it('are as open as the user has left them in the editor', () => {
+    show(part);
+    expect(screen.getByRole('group')).not.toHaveAttribute('open');
+    cleanup();
+    // The editor writes the same.
+    defaultToggledState.set({ id: 'b_part' } as never, true);
+    show(part);
+    expect(screen.getByRole('group')).toHaveAttribute('open');
+  });
+
+  it('keep for the editor what is opened in the reader', () => {
+    show(part);
+    const folded = screen.getByRole<HTMLDetailsElement>('group');
+    folded.open = true;
+    fireEvent(folded, new Event('toggle'));
+    expect(defaultToggledState.get({ id: 'b_part' } as never)).toBe(true);
+  });
+
+  it('are open where a text is looked through, which is not kept', () => {
+    render(<DocumentReader blocks={[part]} showsEverything />, { wrapper: MemoryRouter });
+    expect(screen.getByRole('group')).toHaveAttribute('open');
+    expect(localStorage).toHaveLength(0);
   });
 });

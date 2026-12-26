@@ -4,36 +4,34 @@ Two rounds by an independent agent on 2026-12-25: the server and the app first, 
 `baac5e6`). It read the code and tried single points in memory. No attack was carried out against a running app, and nothing was tried at
 the real Cloudflare. HaoStudy was not published at that time.
 
-**Result: 15 findings. 9 are from the first round and were fixed; one of those fixes has a gap (13). 12 and 14 could cost the user his own words
-through the mistake of an agent, and were fixed on 2026-12-26. 4 are open.**
+**Result: 15 findings, 13 of them fixed.** 12 and 14 could cost the user his own words through the mistake of an agent. 11 and 13 were fixed on
+2026-12-26, when the user decided to publish the app. The two that are open are about this computer and not about the published app: fix them
+before a backup of somebody else is restored, or before somebody else gets an account on the computer.
 
-**The user decided on 2026-12-26 that security has no priority:** only he uses the app, on his own computer. Fix the open ones before the app is
-published, or before a backup of somebody else is restored.
+| #   | Severity  | State    | Finding                                                                    | Where                                             | Confidence |
+| --- | --------- | -------- | -------------------------------------------------------------------------- | ------------------------------------------------- | ---------- |
+| 10  | 🟠 HIGH   | **open** | Checking or restoring the backup of somebody else runs any SQL in it       | `tools/backup/dump.ts`, `tools/backup/restore.ts` | 9/10       |
+| 11  | 🟡 MEDIUM | fixed    | A key can read the stored form of the password                             | `server/maintenance/tables.ts`                    | 9/10       |
+| 12  | 🟡 MEDIUM | fixed    | A key can remove all images, and the app cannot bring them back            | `server/workspaces/routes.ts`                     | 9/10       |
+| 13  | ⚪ LOW    | fixed    | Old reservations still allow going over the storage limit                  | `server/files/files.ts`                           | 9/10       |
+| 14  | ⚪ LOW    | fixed    | Fields that a key has overwritten are lost after 90 days                   | `server/history/retention.ts`                     | 9/10       |
+| 15  | ⚪ LOW    | **open** | Other accounts on the computer may read the data folder                    | `tools/data/lock.ts`                              | 9/10       |
+| 1   | 🟠 HIGH   | fixed    | A key could delete all knowledge for good                                  | `server/workspaces/routes.ts`                     | 9/10       |
+| 2   | 🟡 MEDIUM | fixed    | A script in the picture of a drawing ran as the app                        | `src/features/drawings/picture.ts`                | 8/10       |
+| 3   | 🟡 MEDIUM | fixed    | Anybody could keep the user from signing in                                | `server/auth/attempts.ts`                         | 9/10       |
+| 4   | 🟡 MEDIUM | fixed    | Few sign-in attempts could use up the daily limit of the database          | `server/auth/attempts.ts`                         | 8/10       |
+| 5   | 🟡 MEDIUM | fixed    | Uploads at the same moment could get past the storage limit and cost money | `server/files/files.ts`                           | 8/10       |
+| 6   | ⚪ LOW    | fixed    | An AI assistant could read a password while it was typed                   | `src/features/ai-access/describe-element.ts`      | 9/10       |
+| 7   | ⚪ LOW    | fixed    | A key could be created without the password                                | `server/auth/routes.ts`                           | 9/10       |
+| 8   | ⚪ LOW    | fixed    | Other servers on the same computer received the whole session              | `server/auth/access.ts`                           | 9/10       |
+| 9   | ⚪ LOW    | fixed    | Images stayed in the browser after signing out                             | `server/files/files.ts`                           | 9/10       |
 
-| #   | Severity  | State                | Finding                                                                    | Where                                             | Confidence |
-| --- | --------- | -------------------- | -------------------------------------------------------------------------- | ------------------------------------------------- | ---------- |
-| 10  | 🟠 HIGH   | **open**             | Checking or restoring the backup of somebody else runs any SQL in it       | `tools/backup/dump.ts`, `tools/backup/restore.ts` | 9/10       |
-| 11  | 🟡 MEDIUM | **open**             | A key can read the stored form of the password                             | `server/maintenance/tables.ts`                    | 9/10       |
-| 12  | 🟡 MEDIUM | fixed                | A key can remove all images, and the app cannot bring them back            | `server/workspaces/routes.ts`                     | 9/10       |
-| 13  | ⚪ LOW    | **open**             | Old reservations still allow going over the storage limit                  | `server/files/files.ts`                           | 9/10       |
-| 14  | ⚪ LOW    | fixed                | Fields that a key has overwritten are lost after 90 days                   | `server/history/retention.ts`                     | 9/10       |
-| 15  | ⚪ LOW    | **open**             | Other accounts on the computer may read the data folder                    | `tools/data/lock.ts`                              | 9/10       |
-| 1   | 🟠 HIGH   | fixed                | A key could delete all knowledge for good                                  | `server/workspaces/routes.ts`                     | 9/10       |
-| 2   | 🟡 MEDIUM | fixed                | A script in the picture of a drawing ran as the app                        | `src/features/drawings/picture.ts`                | 8/10       |
-| 3   | 🟡 MEDIUM | fixed                | Anybody could keep the user from signing in                                | `server/auth/attempts.ts`                         | 9/10       |
-| 4   | 🟡 MEDIUM | fixed                | Few sign-in attempts could use up the daily limit of the database          | `server/auth/attempts.ts`                         | 8/10       |
-| 5   | 🟡 MEDIUM | fixed, except for 13 | Uploads at the same moment could get past the storage limit and cost money | `server/files/files.ts`                           | 8/10       |
-| 6   | ⚪ LOW    | fixed                | An AI assistant could read a password while it was typed                   | `src/features/ai-access/describe-element.ts`      | 9/10       |
-| 7   | ⚪ LOW    | fixed                | A key could be created without the password                                | `server/auth/routes.ts`                           | 9/10       |
-| 8   | ⚪ LOW    | fixed                | Other servers on the same computer received the whole session              | `server/auth/access.ts`                           | 9/10       |
-| 9   | ⚪ LOW    | fixed                | Images stayed in the browser after signing out                             | `server/files/files.ts`                           | 9/10       |
-
-The fixes are in commit `13cbb1f`, with tests. Those of 12 and 14 are in `server/workspaces/routes.ts` and `server/history/retention.ts`.
+The fixes of the first round are in commit `13cbb1f`, with tests. Those of 11 to 14 are in the files that the table names.
 
 ## Until the open findings are fixed
 
 - Use `verify`, `restore`, `compare` and every other command only with backups and SQL files that you have made yourself (10).
-- Give a key only to programs that you trust with everything (11).
+- Give a key only to programs that you trust with everything: it can read all that is written, and change it.
 
 ## Open findings
 
@@ -49,21 +47,6 @@ after restoring looks at rows and not at triggers.
 
 _Suggested:_ deny `ATTACH` with `setAuthorizer` before the SQL runs (check that the oldest supported Node has it), and refuse to restore when tables, indexes
 or triggers differ from what the applied migrations make. The same for `.sqlite` files.
-
-### 11. A key can read the stored form of the password
-
-`GET /backup/tables/{table}` compares the name with the list of private tables in exactly this spelling. SQLite ignores upper and lower case, so
-`Credentials` passes the check and returns salt, rounds and verifier. Whoever has them can guess the password without any limit of attempts, and could
-then delete for good. Confirmed with the SQLite of Node, not with D1.
-
-_Suggested:_ accept only names that `sqlite_schema` contains in exactly this spelling, and then check the list.
-
-### 13. Old reservations still allow going over the storage limit
-
-`settleOldUploads` looks for uploads that are older than a day, but then deletes every reservation with the same checksum, also of an upload that is
-running. A program with a key could prepare many old reservations and use them later to store more than 9 GB, which can cost money.
-
-_Suggested:_ the same condition for the date in the `DELETE`.
 
 ### 15. Other accounts on the computer may read the data folder
 

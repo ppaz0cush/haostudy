@@ -1,3 +1,4 @@
+export * from './callouts';
 export * from './copy-blocks';
 export * from './drawings';
 export * from './links';
@@ -5,6 +6,7 @@ export * from './markdown-fidelity';
 export * from './markdown-parser';
 export * from './markdown-writer';
 export * from './merge-blocks';
+export * from './outline';
 export * from './passage';
 export * from './plain-text';
 export * from './replace-with-markdown';

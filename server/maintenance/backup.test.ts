@@ -52,6 +52,8 @@ it('gives the SQL that creates the same database', async () => {
 it.each([
   'sessions',
   'credentials',
+  // SQLite takes this for the same table.
+  'Credentials',
   'failed_sign_ins',
   'remembered_answers',
   'x"; DROP TABLE settings; --',

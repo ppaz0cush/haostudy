@@ -37,7 +37,7 @@ export function TextHistory({
       {(revision) => (
         <div onClickCapture={openDrawing}>
           {revision === null ? (
-            <StoredReader documentId={id} />
+            <StoredReader documentId={id} showsEverything />
           ) : (
             <EarlierText key={revision} id={id} revision={revision} />
           )}
@@ -60,7 +60,7 @@ function EarlierText({ id, revision }: { id: Id; revision: number }) {
           Drawings are shown as they are now. Click one to see its own versions.
         </p>
       )}
-      <DocumentReader blocks={value.blocks} />
+      <DocumentReader blocks={value.blocks} showsEverything />
     </>
   );
 }

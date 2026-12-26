@@ -1,5 +1,6 @@
 import { documentToPlainText, type Id } from '@/domain';
 import { fromEditor, type DocumentEditor } from './editor-schema';
+import { contentOf, openFolded } from './show-passage';
 
 /**
  * Puts the cursor below a file that was just inserted, into an empty line. The editor would leave it above, or select the
@@ -32,4 +33,14 @@ export function continueLastLine(editor: DocumentEditor): boolean {
   editor.setTextCursorPosition(last, 'end');
   editor.focus();
   return true;
+}
+
+/**
+ * Opens the closed part that the cursor has come into. Backspace joins a line with the last one above, which may be in
+ * such a part: what was written would seem to be gone.
+ */
+export function openAroundCursor(editor: DocumentEditor): void {
+  const { block } = editor.getTextCursorPosition();
+  const content = editor.domElement && contentOf(editor.domElement, block.id);
+  if (content) openFolded(content);
 }

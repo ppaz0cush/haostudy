@@ -1,0 +1,329 @@
+{
+ "blocks": [
+  {
+   "blockId": "n1",
+   "blockSubtree": {
+    "__version__": 3,
+    "block": {
+     "n1": {
+      "value": {
+       "id": "n1",
+       "version": 1,
+       "type": "sub_header",
+       "properties": {
+        "title": [
+         [
+          "Selling tickets"
+         ]
+        ]
+       },
+       "parent_table": "block",
+       "alive": true,
+       "content": [
+        "n2"
+       ],
+       "format": {
+        "toggleable": true
+       }
+      },
+      "role": "editor"
+     },
+     "n2": {
+      "value": {
+       "id": "n2",
+       "version": 1,
+       "type": "text",
+       "properties": {
+        "title": [
+         [
+          "Two people want the same seat."
+         ]
+        ]
+       },
+       "parent_table": "block",
+       "alive": true
+      },
+      "role": "editor"
+     }
+    }
+   }
+  },
+  {
+   "blockId": "n3",
+   "blockSubtree": {
+    "__version__": 3,
+    "block": {
+     "n3": {
+      "value": {
+       "id": "n3",
+       "version": 1,
+       "type": "callout",
+       "properties": {
+        "title": [
+         [
+          "Say what happens when the buyer "
+         ],
+         [
+          "leaves",
+          [
+           [
+            "b"
+           ]
+          ]
+         ],
+         [
+          "."
+         ]
+        ]
+       },
+       "parent_table": "block",
+       "alive": true,
+       "content": [
+        "n4"
+       ],
+       "format": {
+        "page_icon": "💡",
+        "block_color": "yellow_background"
+       }
+      },
+      "role": "editor"
+     },
+     "n4": {
+      "value": {
+       "id": "n4",
+       "version": 1,
+       "type": "bulleted_list",
+       "properties": {
+        "title": [
+         [
+          "Name the time limit"
+         ]
+        ]
+       },
+       "parent_table": "block",
+       "alive": true
+      },
+      "role": "editor"
+     }
+    }
+   }
+  },
+  {
+   "blockId": "n5",
+   "blockSubtree": {
+    "__version__": 3,
+    "block": {
+     "n5": {
+      "value": {
+       "id": "n5",
+       "version": 1,
+       "type": "toggle",
+       "properties": {
+        "title": [
+         [
+          "Great"
+         ]
+        ]
+       },
+       "parent_table": "block",
+       "alive": true,
+       "content": [
+        "n6"
+       ]
+      },
+      "role": "editor"
+     },
+     "n6": {
+      "value": {
+       "id": "n6",
+       "version": 1,
+       "type": "text",
+       "properties": {
+        "title": [
+         [
+          "A queue, see "
+         ],
+         [
+          "queues",
+          [
+           [
+            "a",
+            "https://example.com/queue"
+           ]
+          ]
+         ],
+         [
+          "."
+         ]
+        ]
+       },
+       "parent_table": "block",
+       "alive": true
+      },
+      "role": "editor"
+     }
+    }
+   }
+  },
+  {
+   "blockId": "n7",
+   "blockSubtree": {
+    "__version__": 3,
+    "block": {
+     "n7": {
+      "value": {
+       "id": "n7",
+       "version": 1,
+       "type": "to_do",
+       "properties": {
+        "checked": [
+         [
+          "Yes"
+         ]
+        ],
+        "title": [
+         [
+          "Try it again"
+         ]
+        ]
+       },
+       "parent_table": "block",
+       "alive": true
+      },
+      "role": "editor"
+     }
+    }
+   }
+  },
+  {
+   "blockId": "n8",
+   "blockSubtree": {
+    "__version__": 3,
+    "block": {
+     "n8": {
+      "value": {
+       "id": "n8",
+       "version": 1,
+       "type": "code",
+       "properties": {
+        "language": [
+         [
+          "Python"
+         ]
+        ],
+        "title": [
+         [
+          "# one seat, one buyer\nreserve(seat)"
+         ]
+        ]
+       },
+       "parent_table": "block",
+       "alive": true
+      },
+      "role": "editor"
+     }
+    }
+   }
+  },
+  {
+   "blockId": "n9",
+   "blockSubtree": {
+    "__version__": 3,
+    "block": {
+     "n9": {
+      "value": {
+       "id": "n9",
+       "version": 1,
+       "type": "divider",
+       "properties": {},
+       "parent_table": "block",
+       "alive": true
+      },
+      "role": "editor"
+     }
+    }
+   }
+  },
+  {
+   "blockId": "t1",
+   "blockSubtree": {
+    "__version__": 3,
+    "block": {
+     "t1": {
+      "value": {
+       "id": "t1",
+       "version": 1,
+       "type": "table",
+       "properties": {},
+       "parent_table": "block",
+       "alive": true,
+       "content": [
+        "t2",
+        "t3"
+       ],
+       "format": {
+        "table_block_column_order": [
+         "a",
+         "b"
+        ],
+        "table_block_column_header": true
+       }
+      },
+      "role": "editor"
+     },
+     "t2": {
+      "value": {
+       "id": "t2",
+       "version": 1,
+       "type": "table_row",
+       "properties": {
+        "a": [
+         [
+          "Store"
+         ]
+        ],
+        "b": [
+         [
+          "Speed"
+         ]
+        ]
+       },
+       "parent_table": "block",
+       "alive": true
+      },
+      "role": "editor"
+     },
+     "t3": {
+      "value": {
+       "id": "t3",
+       "version": 1,
+       "type": "table_row",
+       "properties": {
+        "a": [
+         [
+          "Redis",
+          [
+           [
+            "c"
+           ]
+          ]
+         ]
+        ],
+        "b": [
+         [
+          "fast"
+         ]
+        ]
+       },
+       "parent_table": "block",
+       "alive": true
+      },
+      "role": "editor"
+     }
+    }
+   }
+  }
+ ],
+ "action": "copy",
+ "wasContiguousSelection": true
+}

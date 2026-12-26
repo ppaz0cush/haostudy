@@ -1,51 +1,106 @@
-import { filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from '@blocknote/core/extensions';
 import {
-  getDefaultReactSlashMenuItems,
-  SuggestionMenuController,
-  type DefaultReactSuggestionItem,
-} from '@blocknote/react';
-import { LayoutTemplate, PenTool } from 'lucide-react';
+  getDefaultSlashMenuItems,
+  insertOrUpdateBlockForSlashMenu,
+} from '@blocknote/core/extensions';
+import { SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
+import { LayoutTemplate } from 'lucide-react';
 import { selectTemplates, useEntities } from '@/data';
-import { DRAWING_BLOCK } from '@/domain';
+import { DRAWING_BLOCK, type Template } from '@/domain';
 import { createEmptyDrawing, openDrawing } from '@/features/drawings';
+import { cn } from '@/shared/lib/cn';
+import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
+import { BLOCK_GROUPS, EMOJI, findBlockTypes, type BlockType } from './block-types';
 import type { DocumentEditor } from './editor-schema';
 import { insertTemplate } from './insert-template';
-import { isMentioning } from './MentionMenu';
+import { isMentioning, startsWord } from './MentionMenu';
 
-/** BlockNote's block menu with entries for drawings and for the templates of the user. */
+interface Entry extends BlockType {
+  /** Shown above the first one of its group. */
+  group?: string;
+  template?: Template;
+}
+
+/** What "/" offers: everything in groups, or what fits to the letters behind it. */
 export function BlockMenu({ editor }: { editor: DocumentEditor }) {
-  const drawing: DefaultReactSuggestionItem = {
-    title: 'Drawing',
-    subtext: 'Boxes, arrows and text',
-    aliases: ['whiteboard', 'excalidraw', 'diagram', 'canvas', 'sketch'],
-    group: 'Media',
-    icon: <PenTool size={18} />,
-    onItemClick: () => {
-      const drawingId = createEmptyDrawing();
-      insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
-      openDrawing(drawingId);
-    },
-  };
   const templates = useEntities(selectTemplates).map((template) => ({
-    title: template.name,
+    label: template.name,
+    icon: LayoutTemplate,
+    type: 'template',
     aliases: ['template'],
-    group: 'Templates',
-    icon: <LayoutTemplate size={18} />,
-    onItemClick: () => void insertTemplate(editor, template),
+    template,
   }));
   return (
-    <SuggestionMenuController
+    <SuggestionMenuController<(query: string) => Promise<Entry[]>>
       triggerCharacter="/"
-      shouldOpen={() => !isMentioning(editor)}
-      getItems={async (query) => {
-        const items = getDefaultReactSlashMenuItems(editor);
-        // Entries of one group must stay together.
-        const position = items.findIndex(({ group }) => group === drawing.group);
-        return filterSuggestionItems(
-          [...items.toSpliced(position, 0, drawing), ...templates],
-          query,
-        );
-      }}
+      shouldOpen={(tr) => !isMentioning(editor) && startsWord(tr)}
+      getItems={async (query) =>
+        query
+          ? findBlockTypes(query, templates)
+          : BLOCK_GROUPS.toSpliced(-1, 0, { name: 'Templates', types: templates }).flatMap(
+              ({ name, types }) =>
+                types.map((type, index) => (index === 0 ? { ...type, group: name } : type)),
+            )
+      }
+      suggestionMenuComponent={Menu}
+      onItemClick={(entry) => insert(editor, entry)}
     />
   );
 }
+
+/** These open something or have content from the start, which the editor knows best. */
+const BY_EDITOR = ['table', 'image', 'file', 'video', 'audio', EMOJI];
+
+function insert(editor: DocumentEditor, { type, props, template }: Entry): void {
+  if (template) {
+    void insertTemplate(editor, template);
+  } else if (BY_EDITOR.includes(type)) {
+    getDefaultSlashMenuItems(editor)
+      .find(({ key }) => key === type)
+      ?.onItemClick();
+  } else if (type === DRAWING_BLOCK) {
+    const drawingId = createEmptyDrawing();
+    insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
+    openDrawing(drawingId);
+  } else {
+    insertOrUpdateBlockForSlashMenu(editor, { type, props } as never);
+  }
+}
+
+/** The editor keeps the focus and refers to the entries by these ids. */
+function Menu({ items, selectedIndex, onItemClick }: SuggestionMenuProps<Entry>) {
+  return (
+    <div
+      id="bn-suggestion-menu"
+      role="listbox"
+      aria-label="Blocks"
+      className={cn(MENU_POPUP, 'w-64')}
+    >
+      {items.map((entry, index) => {
+        const { label, icon: Icon, hint, group, template } = entry;
+        const isSelected = index === selectedIndex;
+        return (
+          <div key={template?.id ?? label}>
+            {group && <div className={MENU_LABEL}>{group}</div>}
+            <div
+              id={`bn-suggestion-menu-item-${index}`}
+              role="option"
+              aria-selected={isSelected}
+              ref={isSelected ? showInMenu : undefined}
+              // The cursor stays in the text.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onItemClick?.(entry)}
+              className={cn(MENU_ITEM, 'hover:bg-active', isSelected && 'bg-active')}
+            >
+              <Icon size={14} aria-hidden className="shrink-0 text-fg-muted" />
+              <span className="flex-1 truncate">{label}</span>
+              {hint && <span className="pl-3 text-xs text-fg-faint">{hint}</span>}
+            </div>
+          </div>
+        );
+      })}
+      {items.length === 0 && <div className={MENU_LABEL}>No block with this name</div>}
+    </div>
+  );
+}
+
+const showInMenu = (entry: HTMLElement | null) => entry?.scrollIntoView({ block: 'nearest' });
