@@ -157,6 +157,13 @@ export const COLLECTION_SCHEMAS = {
       }),
     }),
   ]),
+  templates: z.object({
+    id,
+    name: z.string(),
+    documentId: id.nullable(),
+    order: z.number(),
+    ...timestamps,
+  }),
 } satisfies { [K in CollectionName]: z.ZodType<Collections[K]> };
 
 /** Blocks belong to the editor and may contain types this version does not know. */

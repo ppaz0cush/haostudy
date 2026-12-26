@@ -53,8 +53,13 @@ There are two histories to continue: the **data format** (records as the app and
 A new column of a table appears in all views that the user has saved; hide it in them by the migration if it would disturb.
 
 A **new kind of record** begins with `Collections` in `src/domain/transaction.ts`, and the compiler names the rest. What it refers to is written
-in `src/domain/references.ts`; undo, the trash, merging and restoring follow from there. Not reported: with a text of its own, readable
-backups list that text as belonging to nothing until `tools/backup/pages/build-pages.ts` knows the new kind.
+in `src/domain/references.ts`; undo, the trash, merging and restoring follow from there. Not reported: with a text of its own, every place
+that says whose text it is ("A new kind of record" in `server/README.md`). Until they know the new kind, its text is shown as belonging to
+nothing. `templates` is the example to follow: `git log --stat --grep 'feat(templates): keep'` shows every file.
+
+**Records that everybody should have from the beginning** come from the migration as well, as the first templates did (version 7): `adds` in
+its entry of `MIGRATIONS` for backups and new data, and `INSERT` in the SQL file for the data that is there. Both must be the same, with
+fixed ids and dates; `tests/build/migrations.test.ts` compares them. Do not add them when the app starts, because then nobody could delete them.
 
 A **new kind of block** in texts needs no new version and no migration. It needs its component and `src/features/documents/editor-schema.ts`,
 `src/domain/document/vocabulary.ts`, `DocumentReader.tsx`, and `document-html.ts` and `markdown.ts` in `tools/backup/pages`; tests report each

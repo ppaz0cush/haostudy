@@ -26,6 +26,7 @@ export const routes = {
   practice: '/revision/practice',
   trash: '/trash',
   settings: (section: SettingsSection = 'appearance') => `/settings/${section}`,
+  template: (id: Id) => `/settings/templates/${id}`,
 } as const;
 
 const FIRST_PARTS = new Set(
@@ -52,6 +53,7 @@ export type TopicTab = (typeof TOPIC_TABS)[number];
 export type SettingsSection =
   | 'appearance'
   | 'topics'
+  | 'templates'
   | 'relationships'
   | 'data'
   | 'updates'

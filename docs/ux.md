@@ -21,9 +21,11 @@ what the existing screens do.
 | Choose one of a few values   | `openChoices`, or `choiceEntries` in a menu, with a list of `Choice`              |
 | Choose where all are visible | `Segmented`, or `RadioGroup` for a look of its own: Tab, then the arrow keys      |
 | Choose from many             | `OptionPicker` in a popover: type, Enter, stays open for more                     |
+| Refer to something in a text | “@” in every document (`MentionMenu`): type, Enter. “Create …” needs ↓ before     |
 | Change what is in that list  | `renderEditor` with an `OptionEditor`: pencil or F2, then back to the list        |
 | Edit text                    | `InlineEdit`: looks like text, Enter or leaving saves, Escape restores            |
 | Write a longer note          | `QuestionNote`: line breaks, saved while typing, Escape leaves and keeps the text |
+| Offer a beginning            | One quiet line in what is empty (`StartLine`). Nobody has to dismiss it           |
 | Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages        |
 | Actions on several           | Select with checkbox, X, Shift or Ctrl; the filter row turns into a toolbar       |
 | Filter                       | `ChoiceFilter` or `FilterButton`, always visible: a filter is one click away      |
@@ -32,6 +34,7 @@ what the existing screens do.
 | Bad news that must be read   | `tell`. A `toast` disappears after a few seconds                                  |
 | How long ago something was   | `RelativeTime`: goes on while a page stays open, the exact time is in its tooltip |
 | Nothing to show              | `EmptyState` with the next sensible action                                        |
+| Nobody would miss it         | Nothing at all, without a heading: `MentionedIn`                                  |
 | Not in memory, being loaded  | `useLoaded` with `Loading`, which appears only after a moment                     |
 | It could not be loaded       | `LoadProblem`: says why, and offers another attempt                               |
 
@@ -50,7 +53,7 @@ there would push the content down, so filters that are not in use become icons.
 
 Single letters act on the active row or node, `G` followed by a letter navigates, Ctrl+K finds everything. The arrow keys reach the
 table of a page from everywhere on it (`useTableKeys`). After creating something, the keyboard is where the user goes on: in the
-document of a new concept, below a pasted image.
+document of a new concept, below a pasted image, below the first heading of a template.
 `src/shared/shortcuts/registry.ts` is the complete list. New shortcuts go there first, which adds them to the help.
 
 ## Look

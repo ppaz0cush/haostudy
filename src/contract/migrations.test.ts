@@ -101,6 +101,29 @@ describe('upgrading data of an earlier version', () => {
     expect(collections.questionReviews).toEqual([]);
   });
 
+  it('adds the templates once, and never again after they were changed or deleted', () => {
+    const old = snapshotWith({ concepts: [] });
+    const upgraded = migrateSnapshot(old, 6);
+    expect(upgraded.collections.templates.map(({ name }) => name)).toEqual([
+      'Design problem',
+      'Pattern',
+      'Coding problem',
+      'Story',
+    ]);
+    const texts = new Set(upgraded.documents.map(({ id }) => id));
+    expect(upgraded.collections.templates.every(({ documentId }) => texts.has(documentId!))).toBe(
+      true,
+    );
+    expect(old.documents).toEqual([]);
+
+    const mine = { ...upgraded.collections.templates[0]!, name: 'My way' };
+    const kept = snapshotWith({ templates: [mine] });
+    expect(migrateSnapshot(kept, 7).collections.templates).toEqual([mine]);
+    // Data that was put aside by an older version can contain what a newer one has written.
+    expect(migrateSnapshot(kept, 6).collections.templates).toHaveLength(4);
+    expect(migrateSnapshot(kept, 6).collections.templates).toContainEqual(mine);
+  });
+
   it('upgrades an unsaved change together with what it was based on, and only once', () => {
     const migrations: Migration[] = [
       {

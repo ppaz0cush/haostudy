@@ -1,10 +1,10 @@
-import { transact, undoHandle, type TextOwner } from '@/data';
+import { transact, undoHandle } from '@/data';
 import { setDates, updateConcepts, updateQuestions, type Id, type Tx } from '@/domain';
 import { toast } from '@/shared/ui/toast';
-import { fieldLabel, type Details, type FieldName } from './fields';
+import { fieldLabel, type DetailOwner, type Details, type FieldName } from './fields';
 
 /** Gives a field the value that it had, as an ordinary change with its own undo. */
-export function putBack(owner: TextOwner, field: FieldName, earlier: Details): void {
+export function putBack(owner: DetailOwner, field: FieldName, earlier: Details): void {
   const name = fieldLabel(field);
   const { isDone, missing } = transact(
     { label: `Restore ${name.toLowerCase()}`, restoresDates: field === 'createdAt' },
@@ -33,7 +33,7 @@ export function putBack(owner: TextOwner, field: FieldName, earlier: Details): v
 /** `missing` counts the links that cannot come back, because they lead to something that is deleted. */
 function change(
   tx: Tx,
-  { collection, id }: TextOwner,
+  { collection, id }: DetailOwner,
   field: FieldName,
   earlier: Details,
 ): { isDone: boolean; missing: number } {

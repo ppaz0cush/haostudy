@@ -29,12 +29,12 @@ export function Tabs<T extends string>({
       onValueChange={(next) => onValueChange(next as T)}
       className={cn('flex shrink-0 items-center border-b border-line', className)}
     >
-      <Base.List aria-label={label} activateOnFocus={false} className="flex gap-1">
+      <Base.List aria-label={label} activateOnFocus={false} className="flex flex-wrap gap-x-1">
         {items.map((item) => (
           <Base.Tab
             key={item.value}
             value={item.value}
-            className="-mb-px flex h-8 items-center gap-1.5 border-b-2 border-transparent px-2 font-medium text-fg-muted outline-offset-[-3px] hover:text-fg data-active:border-accent data-active:text-fg"
+            className="-mb-px flex h-8 items-center gap-1.5 border-b-2 border-transparent px-2 font-medium whitespace-nowrap text-fg-muted outline-offset-[-3px] hover:text-fg data-active:border-accent data-active:text-fg"
           >
             {item.label}
             {item.count !== undefined && (

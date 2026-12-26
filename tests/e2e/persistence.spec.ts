@@ -219,7 +219,9 @@ test.describe('the copy in this browser', () => {
     });
     await page.goto('/concepts/cpt_redis');
     await expect(page.getByText('Redis, renamed elsewhere').first()).toBeVisible();
-    expect(new Set(loaded)).toEqual(new Set(['workspace', 'changes', 'settings', 'doc_redis']));
+    await expect
+      .poll(() => new Set(loaded))
+      .toEqual(new Set(['workspace', 'changes', 'settings', 'doc_redis', 'mentions']));
   });
 
   test.describe('after the session has ended', () => {

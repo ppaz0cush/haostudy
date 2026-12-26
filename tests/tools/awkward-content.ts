@@ -308,11 +308,16 @@ export function awkwardContent(): WorkspaceSnapshot {
           ...dates,
         },
       ],
+      templates: [
+        { id: 'tpl_1', name: 'Story: <b>?', documentId: 'doc_template', order: 1, ...dates },
+        { id: 'tpl_empty', name: '', documentId: null, order: 0, ...dates },
+      ],
     },
     documents: [
       document('doc_everything', everyBlock),
       document('doc_future', fromTheFuture),
       document('doc_answer', [block('paragraph', [text('Because.')])]),
+      document('doc_template', [block('heading', [text('Situation')], { level: 2 })]),
       document('doc_nobody', [block('paragraph', [text('Belongs to nothing')])]),
     ],
     drawings: [

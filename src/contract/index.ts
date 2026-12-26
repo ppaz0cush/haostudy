@@ -2,6 +2,7 @@ export * from './account';
 export * from './api';
 export * from './computer';
 export * from './history';
+export * from './mentions';
 export * from './migrations';
 export * from './password';
 export * from './schemas';

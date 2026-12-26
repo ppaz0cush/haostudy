@@ -7,13 +7,13 @@ const DESCRIPTION = `HaoStudy is the knowledge base of one person, who also revi
 
 **Key.** Send \`Authorization: Bearer hsk_…\`. The user creates a key in the app under Settings, Account.
 
-**Where to start.** \`GET /overview\` explains the words and lists all topics and kinds of connection. \`GET /search\` finds things by their words. \`GET /concepts/{id}\` returns a concept with its text, connections, boards and questions.
+**Where to start.** \`GET /overview\` explains the words and lists all topics and kinds of connection. \`GET /search\` finds things by their words. \`GET /concepts/{id}\` returns a concept with its text, connections, boards and questions. \`GET /mentions\` finds the texts that link to it.
 
-**How things belong together.** A concept is one piece of knowledge and exists once. Topics group concepts and questions. A connection links two concepts with words that read like a sentence. A board shows concepts and the connections between them. A question belongs to any number of concepts, and reviews say how well the user could answer it. The long text of a concept and the answer to a question are documents.
+**How things belong together.** A concept is one piece of knowledge and exists once. Topics group concepts and questions. A connection links two concepts with words that read like a sentence. A board shows concepts and the connections between them. A question belongs to any number of concepts, and reviews say how well the user could answer it. The long text of a concept and the answer to a question are documents. A text can link to a concept or question, with \`[Redis](/concepts/<id>)\` or \`[…](/questions/<id>)\`; that is a link in a sentence, not a connection. A template has the headings that the user wants to start such a text with.
 
 **Changing.** Only the fields that you send change; a list, such as \`topicIds\`, is replaced as a whole. The open app shows a change within seconds, with the name of the key as its author. Every record has a \`version\`: send it as \`If-Match\` if your change depends on what you have read. Send an \`Idempotency-Key\` if you may have to repeat a request.
 
-**Texts** consist of blocks. To correct one paragraph, read \`GET /documents/{id}?format=parts\` and replace only that block. Markdown cannot express everything that a text can have, for example colors. Nothing gets lost by accident: such a request is refused, and the error says which blocks it is about.
+**Texts** consist of blocks. To correct one paragraph, read \`GET /documents/{id}?format=parts\` and replace only that block. For a new text, look whether one of \`GET /templates\` fits, and use its headings. Markdown cannot express everything that a text can have, for example colors. Nothing gets lost by accident: such a request is refused, and the error says which blocks it is about.
 
 **Errors** say in \`error.message\` what to do differently. A request that is refused has changed nothing.
 
@@ -29,6 +29,7 @@ const TAGS = {
   Questions: 'What the user practices, with the answers and how well it went',
   Boards: 'Arrangements of concepts. A concept can be on many boards and stays the same one',
   Documents: 'The long texts: those of concepts and the answers to questions',
+  Templates: 'The headings that the user starts such a text with',
   Drawings: 'Drawings inside of texts. They can only be read here; the user draws in the app',
   Files: 'Images and other files that texts show',
   'History and trash': 'Earlier versions, and what was deleted',

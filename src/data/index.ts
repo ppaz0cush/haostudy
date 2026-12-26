@@ -29,6 +29,7 @@ export {
   watchComputer,
 } from './computer';
 export { summarize, summarizeCurrent, type ContentSummary } from './content-summary';
+export { copyText } from './copy-text';
 export {
   createDocument,
   getCachedDocument,
@@ -80,6 +81,7 @@ export {
   type Settings,
   type TrashEntry,
 } from '@/contract';
+export { findMentions, useMentionsVersion, type Mention } from './mentions';
 export { adoptOwnerless, readOwnerless } from './ownerless';
 export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readAttachment, readContent } from './read-content';
@@ -89,7 +91,7 @@ export { browserCopy } from './server/copy';
 export { createServerGateway } from './server/gateway';
 export { startSettings } from './settings';
 export { readStorageUse, type StorageUse } from './storage-use';
-export { emptySnapshot } from './snapshot';
+export { emptySnapshot, startingSnapshot } from './snapshot';
 export { checkNow } from './sync';
 export {
   APP_SCOPE,

@@ -58,7 +58,7 @@ export const backupRoutes = createRouter()
       path: '/backup/files/{sha256}',
       tags,
       summary: 'The content of a file by its checksum, also when only earlier data uses it',
-      request: { params: z.object({ sha256: z.string() }) },
+      request: { params: z.object({ sha256: z.string().regex(/^[0-9a-f]{64}$/) }) },
       responses: {
         200: {
           description: 'The file',

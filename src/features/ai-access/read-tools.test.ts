@@ -117,6 +117,20 @@ describe('what the server is asked for', () => {
     expect(get).toHaveBeenCalledWith('/search?query=a+b&types=concept%2Cboard');
   });
 
+  it('includes what mentions a concept', async () => {
+    const mention = { type: 'question', id: 'qst_1', title: 'Design Ticketmaster' };
+    vi.spyOn(persistence, 'flush').mockResolvedValue(true);
+    vi.spyOn(connection, 'get').mockImplementation((path) =>
+      Promise.resolve(
+        path.startsWith('/mentions') ? { items: [mention] } : { title: 'Redis', topicIds: [] },
+      ),
+    );
+    expect(await read(getRecord({ id: redis.id }))).toMatchObject({
+      title: 'Redis',
+      mentionedIn: [mention],
+    });
+  });
+
   it('says when something is missing because it could not be saved', async () => {
     vi.spyOn(persistence, 'flush').mockResolvedValue(false);
     const get = vi

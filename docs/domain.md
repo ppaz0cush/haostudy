@@ -7,7 +7,7 @@ tested in `operations.test.ts`. Types and field descriptions are in `src/domain/
 Topic ─┬─ groups ──► Concept ◄── relates to ── Question ──► QuestionReview (append-only)
        │               │  ▲                       │
        │               │  └─ Relationship ─► Concept
-       └─ groups ──► Board ──► BoardNode ──► Concept       Concept, Question ──► one RichDocument each
+       └─ groups ──► Board ──► BoardNode ──► Concept       Concept, Question, Template ──► one RichDocument each
 ```
 
 | Record             | Id     | What it is                                                                                             |
@@ -21,6 +21,7 @@ Topic ─┬─ groups ──► Concept ◄── relates to ── Question �
 | `Question`         | `qst_` | An interview question. Has at most one text, its answer                                                |
 | `QuestionReview`   | `rev_` | One attempt to recall an answer                                                                        |
 | `SavedView`        | `viw_` | Filter, columns and order of a table                                                                   |
+| `Template`         | `tpl_` | What a new text can start with. Has at most one text. Not knowledge                                    |
 | `RichDocument`     | `doc_` | A text as a list of blocks. Loaded when it is shown, as are drawings and files                         |
 | `Drawing`          | `drw_` | A drawing. The block in a text has its id                                                              |
 | `Attachment`       | `att_` | Name and kind of a file. Blocks and drawings have its id. The file itself is stored under its checksum |
@@ -31,12 +32,20 @@ Which property refers to what is in one table: `src/domain/references.ts`. Prefe
 **Concepts are global.** A concept exists once. Boards, questions and topics refer to it. Titles do not have to be
 unique, but the interface suggests existing ones first.
 
+**Templates are not knowledge.** No table, search, number or practice contains them, but backups, history and trash do. Inserting one copies
+its text, so neither changes the other later. The four that everybody begins with are ordinary records from a migration
+(`starting-templates.ts`), and nothing brings them back when the user has deleted them.
+
 **Relationships are global, too.** They connect concepts, not nodes. A board shows every relationship between the
 concepts on it, except those hidden on that board. The same pair can be connected several times with different
 kinds, but not twice with the same kind and direction.
 
 **Kinds of connection** (`RelationshipType`) read from both sides ("uses", "used by"). "related to" always
 exists; when another kind is deleted, its relationships become "related to".
+
+**Links in texts** are normal links to `/concepts/<id>` and `/questions/<id>` (`src/domain/document/links.ts`). They are words, not
+relationships: a board does not show them, and nothing changes them when their target is renamed, archived or deleted. Where something is
+mentioned is not stored anywhere. The server looks it up in the texts whenever somebody asks, so it cannot be out of date.
 
 **Removing, archiving, deleting**
 
@@ -48,6 +57,7 @@ exists; when another kind is deleted, its relationships become "related to".
 | Delete a question   | Also deletes its reviews. Concepts stay                                            |
 | Delete a topic      | Deletes the label. Everything filed under it stays                                 |
 | Delete a board      | Deletes its nodes. Concepts and relationships stay                                 |
+| Delete a template   | Texts that were started with it stay as they are                                   |
 
 What was deleted stays in the trash, with its text, until the user deletes it there for good. Texts and drawings that lost their owner
 in another way are listed there as well, for example a drawing whose block was deleted.

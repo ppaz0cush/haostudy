@@ -17,7 +17,8 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `settings/`                                                                                          | What the user has chosen, and how much space is used                                                       |
 | `maintenance/`                                                                                       | Health, and everything that is stored, for a backup over the internet (`tools/stored/remote.ts`)           |
 | `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them              |
-| `overview/`, `search/`, `graph/`                                                                     | Finding one's way. The app uses `search/` as well, for what is inside of texts                             |
+| `templates/`                                                                                         | What the user wants texts to start with. Its text is changed like any other                                |
+| `overview/`, `search/`, `graph/`, `mentions/`                                                        | Finding one's way. The app uses `search/` and `mentions/` as well, for what is inside of texts             |
 | `shared/`                                                                                            | What these areas have in common: selecting, reading and changing records                                   |
 | `http/`                                                                                              | Errors, routes, headers and the OpenAPI document, the same everywhere. Refuses addresses that are not safe |
 | `testing/`                                                                                           | Helpers for tests, which run inside of the Workers runtime                                                 |
@@ -61,8 +62,8 @@ reports:
   of `src/data`: without that, it is shown as a text that belongs to nothing
 
 **A new question about everything**, such as "which texts link to this concept". Texts are only on the server, so a question about them is
-a route with one query. The app asks it through `src/data`, after `handOverInput()` and `persistence.flush()`, because the server does not
-know what is not saved yet (`src/data/search.ts`); an assistant through `askServer`. A question about anything but texts is a function in `src/domain/queries` for the app. If
+a route with one query, such as `mentions/`. The app asks it through `src/data`, after `persistence.flush()`, because the server does not know
+what is not saved yet (`src/data/search.ts`); an assistant through `askServer`. A question about anything but texts is a function in `src/domain/queries` for the app. If
 programs need it as well, it is a route in addition, and a test compares both.
 
 ## When something fails

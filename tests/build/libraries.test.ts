@@ -39,6 +39,11 @@ it.each([
   expect(areLibrariesInstalled(project)).toBe(false);
 });
 
+// After a merge, everything else can pass with the libraries from before.
+it('finds in this folder what it names; otherwise run "npm ci"', () => {
+  expect(areLibrariesInstalled('.')).toBe(true);
+});
+
 it('says what to do before a command needs the first library', () => {
   for (const file of ['package.json', 'package-lock.json', 'tools']) {
     cpSync(file, join(project, file), { recursive: true });

@@ -2,13 +2,14 @@ import '@blocknote/shadcn/style.css';
 import { SyntaxHighlightingExtension } from '@blocknote/core/extensions';
 import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { addAttachment, isSame, resolveAttachmentUrl } from '@/data';
-import { mergeBlocks, type DocBlock } from '@/domain';
+import { isEmptyDocument, mergeBlocks, type DocBlock, type Id } from '@/domain';
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { cn } from '@/shared/lib/cn';
 import { useResolvedTheme } from '@/shared/preferences';
+import { keyOf, SHORTCUTS } from '@/shared/shortcuts';
 import { BlockMenu } from './BlockMenu';
 import { useFollowLink } from './document-links';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
@@ -16,13 +17,17 @@ import { continueBelow, continueLastLine } from './cursor';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { EditorToolbar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
+import { MentionMenu, prepareEnter } from './MentionMenu';
 import { findWaitingLine, showOutsideChange } from './outside-changes';
 import { keepOutsideText } from './outside-text';
 import { insertImageFile, storeInsertedImages } from './pasted-images';
+import { StartLine } from './StartLine';
 
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
 
 export interface BlockEditorProps {
+  /** The concept or question that the text belongs to. */
+  ownerId: Id;
   /** The stored content, or null while nothing is stored. What others write into it is shown. */
   stored: readonly DocBlock[] | null;
   /** `basedOn` is the stored content that the change was made to. */
@@ -30,15 +35,19 @@ export interface BlockEditorProps {
   autoFocus?: boolean;
   /** Nothing comes below it on the page, so the empty space there belongs to the text. */
   isLast?: boolean;
+  /** Whether an empty text says what it can start with. */
+  offersTemplates?: boolean;
   placeholder: string;
 }
 
 /** The rich-text editor. It fails with content that its schema does not know, see SafeEditor. */
 export function BlockEditor({
+  ownerId,
   stored,
   onChange,
   autoFocus,
   isLast,
+  offersTemplates,
   placeholder,
 }: BlockEditorProps) {
   const theme = useResolvedTheme();
@@ -114,6 +123,10 @@ export function BlockEditor({
     if (stored) show(stored);
   }, [stored]);
 
+  const startLine = useRef<HTMLDivElement>(null);
+  // The room for that line stays when it disappears, or what is below would move with the first letter.
+  const [startsEmpty] = useState(() => offersTemplates && isEmptyDocument(stored ?? []));
+
   return (
     <BlockNoteView
       editor={editor}
@@ -142,18 +155,28 @@ export function BlockEditor({
         event.stopPropagation();
       }}
       onKeyDownCapture={(event) => {
-        if (event.key !== 'Enter' || event.target !== editor.domElement) return;
-        if (!openSelectedDrawing(editor)) return;
+        if (event.target !== editor.domElement) return;
+        if (startLine.current && keyOf(event.nativeEvent) === SHORTCUTS.startWith.keys) {
+          startLine.current.querySelector('button')?.focus();
+        } else {
+          if (event.key !== 'Enter') return;
+          // While Chinese is typed, for example, Enter chooses the characters.
+          if (event.nativeEvent.isComposing) return;
+          prepareEnter(editor);
+          if (!openSelectedDrawing(editor)) return;
+        }
         event.preventDefault();
         event.stopPropagation();
       }}
       slashMenu={false}
       formattingToolbar={false}
-      className={cn('doc-editor', isLast && 'doc-editor-last')}
+      className={cn('doc-editor', isLast && 'doc-editor-last', startsEmpty && 'doc-editor-start')}
       data-testid="document-editor"
     >
       <BlockMenu editor={editor} />
+      <MentionMenu editor={editor} ownerId={ownerId} />
       <EditorToolbar />
+      {offersTemplates && <StartLine editor={editor} ref={startLine} />}
     </BlockNoteView>
   );
 }

@@ -5,5 +5,6 @@ export * from './document';
 export * from './question';
 export * from './relationship';
 export * from './saved-view';
+export * from './template';
 export * from './topic';
 export * from './drawing';

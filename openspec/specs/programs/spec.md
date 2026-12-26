@@ -21,6 +21,11 @@ The server SHALL let a program with a key read, search, create, change, connect,
 - **THEN** the concept or question it belongs to is found, with the passage, and with the address of its block
 - **AND** what is saved a moment earlier is found as well
 
+#### Scenario: What mentions a concept
+
+- **WHEN** a program asks what mentions a concept or a question
+- **THEN** it gets every concept and question whose text links to it, with the blocks that contain the link
+
 #### Scenario: Deleting a concept
 
 - **WHEN** a program deletes a concept
