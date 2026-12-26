@@ -63,15 +63,14 @@ interface SliderProps {
   max: number;
   step?: number;
   onValueChange: (value: number) => void;
-  className?: string;
 }
 
-export function Slider({ label, value, onValueChange, className, ...range }: SliderProps) {
+export function Slider({ label, value, onValueChange, ...range }: SliderProps) {
   return (
     <BaseSlider.Root
       value={value}
       onValueChange={(next) => onValueChange(Array.isArray(next) ? (next[0] ?? value) : next)}
-      className={cn('w-32', className)}
+      className="w-32"
       {...range}
     >
       <BaseSlider.Control className="flex h-5 items-center">

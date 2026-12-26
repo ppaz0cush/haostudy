@@ -2,7 +2,7 @@ import { transact, undoHandle, useEntities } from '@/data';
 import { addConceptToBoard, createBoard, findFreeSpots, type Id } from '@/domain';
 import { plural } from '@/shared/lib/format';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
-import { OptionPicker } from '@/shared/ui/OptionPicker';
+import { OptionPicker, type Option } from '@/shared/ui/OptionPicker';
 import { openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 
@@ -60,7 +60,7 @@ function BoardPicker({
       multiple={false}
       options={[...boards.values()]
         .toSorted((a, b) => a.name.localeCompare(b.name))
-        .map((board) => ({
+        .map((board): Option => ({
           value: board.id,
           label: board.name,
           hint: present.get(board.id) === conceptIds.length ? 'already there' : undefined,

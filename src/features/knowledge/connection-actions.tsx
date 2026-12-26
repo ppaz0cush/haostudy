@@ -46,6 +46,15 @@ export function connectionTypeMenu(id: Id, boardId?: Id): MenuEntry[] {
   }));
 }
 
+export function removeConnection(id: Id, boardId?: Id): void {
+  const scope = scopeOf(boardId);
+  transact({ label: 'Delete connection', scope }, (tx) => deleteRelationships(tx, [id]));
+  toast({
+    title: 'Connection deleted',
+    action: { label: 'Undo', onClick: undoHandle(scope) },
+  });
+}
+
 /** Changes to one connection, shared by the detail panel and boards. */
 export function connectionMenu(
   id: Id,
@@ -89,14 +98,7 @@ export function connectionMenu(
       icon: Trash2,
       danger: true,
       hint: extra.length > 0 ? 'everywhere' : undefined,
-      onSelect: () => {
-        const scope = scopeOf(boardId);
-        transact({ label: 'Delete connection', scope }, (tx) => deleteRelationships(tx, [id]));
-        toast({
-          title: 'Connection deleted',
-          action: { label: 'Undo', onClick: undoHandle(scope) },
-        });
-      },
+      onSelect: () => removeConnection(id, boardId),
     },
   ];
 }

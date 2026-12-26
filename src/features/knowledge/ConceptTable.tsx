@@ -5,6 +5,7 @@ import { selectAdjacency, useEntities } from '@/data';
 import { filterConcepts, type Id } from '@/domain';
 import { TableWorkspace, useTableView } from '@/features/table-views';
 import { usePeek } from '@/navigation';
+import { SHORTCUTS } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import { openBoardPicker } from './board-picker';
 import { conceptActions, conceptMenu } from './concept-actions';
@@ -63,11 +64,13 @@ export function ConceptTable({ topicId }: { topicId?: Id }) {
         })
       }
       rowKeys={{
-        F2: (_, __, key) => setRenamingKey(key),
-        s: ({ id, status }, cell) => conceptActions.chooseStatus(cell('status'), [id], status),
-        p: ({ id, priority }, cell) =>
+        [SHORTCUTS.tableRename.keys]: (_, __, key) => setRenamingKey(key),
+        [SHORTCUTS.tableStatus.keys]: ({ id, status }, cell) =>
+          conceptActions.chooseStatus(cell('status'), [id], status),
+        [SHORTCUTS.tablePriority.keys]: ({ id, priority }, cell) =>
           conceptActions.choosePriority(cell('priority'), [id], priority),
-        t: ({ id }, cell) => conceptActions.chooseTopics(cell('topics'), [id]),
+        [SHORTCUTS.tableTopics.keys]: ({ id }, cell) =>
+          conceptActions.chooseTopics(cell('topics'), [id]),
       }}
       renderBulkActions={(ids) => (
         <>

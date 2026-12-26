@@ -72,6 +72,29 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
 | Saved views                                 | workspace data                        | belongs to the user's knowledge        |
 | Highlights, suggestions, selection          | component state                       | temporary by definition                |
 
+What the browser remembers was written by an earlier version of the app, or by a later one after going back. Every key of a
+`createPersistedStore` therefore has a check and a fallback, `z.boolean().catch(false)`, and falls back on its own when it is
+missing, damaged or unknown. Nothing else is needed for a new key or a new choice. A key that gets another meaning gets another name.
+
+## Errors
+
+An error is either told where the user looks, or it is not caught. Never catch one only to write it into the console, unless
+the user loses nothing by it; then a comment says why.
+
+| What fails                                         | What to do                                                                                                                       |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| An action, in a way that one can expect            | Catch it: `toast({ title: 'X could not be …', description: reasonOf(error) })`, or say it in place                               |
+| An action, in a way that nobody has expected       | Nothing. `app/report-failures.ts` tells the user, and the browser keeps the error in its console. A promise needs `void` at most |
+| Loading something that is not in memory            | `useLoaded` with `Loading` and `LoadProblem`, which offers another attempt. `history/use-pages.ts` does it for long lists        |
+| Saving                                             | Nothing. `data` tries again, and the state in the sidebar tells                                                                  |
+| Showing a page                                     | Nothing. `app/shell/RouteError.tsx` appears in its place                                                                         |
+| Showing something next to the pages, like a dialog | Put an `ErrorBoundary` around it where it is mounted. Without one, an error in it takes the whole app away                       |
+| Fetching a part of the app, after an update        | Add new pages to `preloadFeatures` in `app/startup.ts`, which also asks to reload when a part is gone                            |
+| A stored record that is not as expected            | Nothing in the interface. The server checks with `contract` what it stores, so what is in memory can be trusted                  |
+| The start                                          | A state of `startApp`. The screens for it need nothing that may be the reason, and always offer to download the data             |
+
+`reasonOf` turns whatever was thrown into a sentence, so another sentence can follow it.
+
 ## Replacing a part
 
 | Part                  | Known only to                                                                                                                |

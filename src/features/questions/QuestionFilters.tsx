@@ -10,18 +10,13 @@ import {
 import { useRef } from 'react';
 import { useEntities } from '@/data';
 import type { QuestionFilter } from '@/domain';
-import {
-  choiceLabels,
-  openConceptPicker,
-  PRIORITY_CHOICES,
-  STATUS_CHOICES,
-} from '@/features/knowledge';
+import { openConceptPicker, PRIORITY_CHOICES, STATUS_CHOICES } from '@/features/knowledge';
 import type { TableView } from '@/features/table-views';
 import { TopicFilter } from '@/features/topics';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
-import { FilterButton, openChoiceFilter } from '@/shared/ui/FilterButton';
+import { ChoiceFilter, FilterButton } from '@/shared/ui/FilterButton';
 import { SearchInput } from '@/shared/ui/Input';
-import { openChoices } from '@/shared/ui/Property';
+import { openChoices } from '@/shared/ui/choices';
 import { RATING_CHOICES } from './labels';
 
 interface QuestionFiltersProps {
@@ -54,38 +49,26 @@ export function QuestionFilters({ view, embedded }: QuestionFiltersProps) {
           onChange={(topicIds) => setFilter({ topicIds })}
         />
       )}
-      <FilterButton
+      <ChoiceFilter
         icon={CircleDashed}
         label="Status"
-        summary={choiceLabels(STATUS_CHOICES, filter.statuses)}
-        onOpen={(anchor) =>
-          openChoiceFilter(anchor, STATUS_CHOICES, liveFilter('statuses'), (statuses) =>
-            setFilter({ statuses }),
-          )
-        }
-        onClear={() => setFilter({ statuses: [] })}
+        options={STATUS_CHOICES}
+        value={liveFilter('statuses')}
+        onChange={(statuses) => setFilter({ statuses })}
       />
-      <FilterButton
+      <ChoiceFilter
         icon={SignalHigh}
         label="Confidence"
-        summary={choiceLabels(RATING_CHOICES, filter.confidences)}
-        onOpen={(anchor) =>
-          openChoiceFilter(anchor, RATING_CHOICES, liveFilter('confidences'), (confidences) =>
-            setFilter({ confidences }),
-          )
-        }
-        onClear={() => setFilter({ confidences: [] })}
+        options={RATING_CHOICES}
+        value={liveFilter('confidences')}
+        onChange={(confidences) => setFilter({ confidences })}
       />
-      <FilterButton
+      <ChoiceFilter
         icon={Flag}
         label="Priority"
-        summary={choiceLabels(PRIORITY_CHOICES, filter.priorities)}
-        onOpen={(anchor) =>
-          openChoiceFilter(anchor, PRIORITY_CHOICES, liveFilter('priorities'), (priorities) =>
-            setFilter({ priorities }),
-          )
-        }
-        onClear={() => setFilter({ priorities: [] })}
+        options={PRIORITY_CHOICES}
+        value={liveFilter('priorities')}
+        onChange={(priorities) => setFilter({ priorities })}
       />
       <FilterButton
         icon={CalendarClock}

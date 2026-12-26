@@ -45,7 +45,7 @@ export async function saveElsewhere(
     const changes = [{ table, id, value }];
     try {
       const body = { since, batch: crypto.randomUUID(), changes };
-      await server.request('POST', `/workspaces/${workspaceId}/changes`, body);
+      await server.saveFromBrowser(`/workspaces/${workspaceId}/changes`, body);
       return value;
     } catch (error) {
       // The page may have saved something in the meantime.

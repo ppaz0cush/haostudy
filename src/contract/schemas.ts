@@ -28,14 +28,20 @@ const timestamps = { createdAt: date, updatedAt: date };
 const editableTimestamps = { ...timestamps, datesSetAt: date.nullable() };
 const archivable = { archivedAt: date.nullable() };
 
-const layout = z.object({
+export const tableLayoutSchema = z.object({
   sorting: z.array(z.object({ id: z.string(), desc: z.boolean() })),
   hiddenColumns: z.array(z.string()),
   columnOrder: z.array(z.string()),
   columnWidths: z.record(z.string(), z.number()),
   groupBy: z.string().nullable(),
 });
-const savedView = { id, name: z.string(), layout, order: z.number(), ...timestamps };
+const savedView = {
+  id,
+  name: z.string(),
+  layout: tableLayoutSchema,
+  order: z.number(),
+  ...timestamps,
+};
 
 export const COLLECTION_SCHEMAS = {
   topics: z.object({

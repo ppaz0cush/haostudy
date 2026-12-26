@@ -1,17 +1,8 @@
 import {
-  BookOpen,
-  GraduationCap,
   Hash,
-  Keyboard,
   Lightbulb,
   MessageCircleQuestion,
-  Moon,
-  PanelLeft,
-  Plus,
   Search,
-  Settings,
-  Sun,
-  Trash2,
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
@@ -19,14 +10,12 @@ import { useDeferredValue, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { selectTopics, useEntities } from '@/data';
 import { rankByText, type ColorName } from '@/domain';
-import { openNewConcept, openNewQuestion } from '@/features/knowledge';
 import { peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
-import { setPreferences, useResolvedTheme } from '@/shared/preferences';
-import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
+import { formatShortcut } from '@/shared/shortcuts';
 import { Dialog } from '@/shared/ui/Dialog';
 import { Dot } from '@/shared/ui/Tag';
-import { toggleSidebar, useDialogs } from '../shell/shell-store';
+import { useCommands } from '../shell/commands';
 
 interface Result {
   id: string;
@@ -154,7 +143,7 @@ function useResults(query: string): Result[] {
   const { open } = usePeek();
   const entities = useEntities();
   const topics = selectTopics(entities);
-  const commands = useCommands();
+  const commands = useCommands().map((command): Result => ({ ...command, group: 'Commands' }));
 
   const go = (path: string) => (newTab: boolean) => {
     if (newTab) window.open(path, '_blank');
@@ -213,89 +202,4 @@ function useResults(query: string): Result[] {
     })),
     ...rankByText(commands, query, ({ label }) => label, LIMIT),
   ];
-}
-
-function useCommands(): Result[] {
-  const navigate = useNavigate();
-  const { open } = usePeek();
-  const theme = useResolvedTheme();
-  const visit = (path: string) => () => void navigate(path);
-  const commands: Omit<Result, 'group'>[] = [
-    {
-      id: 'new-concept',
-      label: 'New concept',
-      icon: Plus,
-      shortcut: SHORTCUTS.newConcept.keys,
-      run: () => openNewConcept({ open: (id) => open({ type: 'concept', id }) }),
-    },
-    {
-      id: 'new-question',
-      label: 'New question',
-      icon: Plus,
-      shortcut: SHORTCUTS.newQuestion.keys,
-      run: () => openNewQuestion({ open: (id) => open({ type: 'question', id }) }),
-    },
-    {
-      id: 'go-knowledge',
-      label: 'Go to Knowledge',
-      icon: BookOpen,
-      shortcut: SHORTCUTS.goKnowledge.keys,
-      run: visit(routes.knowledge),
-    },
-    {
-      id: 'go-questions',
-      label: 'Go to Questions',
-      icon: MessageCircleQuestion,
-      shortcut: SHORTCUTS.goQuestions.keys,
-      run: visit(routes.questions),
-    },
-    {
-      id: 'go-boards',
-      label: 'Go to Boards',
-      icon: Workflow,
-      shortcut: SHORTCUTS.goBoards.keys,
-      run: visit(routes.boards),
-    },
-    {
-      id: 'go-revision',
-      label: 'Start a revision session',
-      icon: GraduationCap,
-      shortcut: SHORTCUTS.goRevision.keys,
-      run: visit(routes.revision),
-    },
-    {
-      id: 'go-trash',
-      label: 'Open trash',
-      icon: Trash2,
-      run: visit(routes.trash),
-    },
-    {
-      id: 'go-settings',
-      label: 'Open settings',
-      icon: Settings,
-      shortcut: SHORTCUTS.goSettings.keys,
-      run: visit(routes.settings()),
-    },
-    {
-      id: 'theme',
-      label: theme === 'dark' ? 'Use light theme' : 'Use dark theme',
-      icon: theme === 'dark' ? Sun : Moon,
-      run: () => setPreferences({ theme: theme === 'dark' ? 'light' : 'dark' }),
-    },
-    {
-      id: 'sidebar',
-      label: 'Toggle sidebar',
-      icon: PanelLeft,
-      shortcut: SHORTCUTS.toggleSidebar.keys,
-      run: toggleSidebar,
-    },
-    {
-      id: 'shortcuts',
-      label: 'Keyboard shortcuts',
-      icon: Keyboard,
-      shortcut: SHORTCUTS.help.keys,
-      run: () => useDialogs.setState({ open: 'shortcuts' }),
-    },
-  ];
-  return commands.map((command) => ({ ...command, group: 'Commands' }));
 }

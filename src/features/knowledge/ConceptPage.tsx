@@ -8,13 +8,11 @@ import { DetailPage, DetailSection } from '@/shared/ui/DetailPage';
 import { openMenu } from '@/shared/ui/overlays';
 import { openBoardPicker } from './board-picker';
 import { conceptMenu } from './concept-actions';
-import { ConceptBoards } from './ConceptBoards';
+import { CONCEPT_SECTIONS } from './concept-sections';
 import { ConceptDocument } from './ConceptDocument';
 import { ConceptHeading } from './ConceptHeading';
 import { MissingConcept } from './ConceptPanel';
 import { ConceptProperties } from './ConceptProperties';
-import { ConnectionList } from './ConnectionList';
-import { RelatedQuestions } from './RelatedQuestions';
 
 /** Full-page reading and editing, with everything related next to the document. */
 export function ConceptPage() {
@@ -48,15 +46,11 @@ export function ConceptPage() {
       aside={
         <>
           <ConceptProperties concept={concept} />
-          <DetailSection title="Connections">
-            <ConnectionList conceptId={concept.id} />
-          </DetailSection>
-          <DetailSection title="Questions">
-            <RelatedQuestions concept={concept} />
-          </DetailSection>
-          <DetailSection title="Boards">
-            <ConceptBoards conceptId={concept.id} />
-          </DetailSection>
+          {CONCEPT_SECTIONS.map(({ tab, title, Content }) => (
+            <DetailSection key={tab} title={title}>
+              <Content concept={concept} />
+            </DetailSection>
+          ))}
         </>
       }
     >

@@ -1,7 +1,7 @@
 import { currentSchemaVersion, useEntities, useSaveStatus } from '@/data';
 import type { Id } from '@/domain';
 import { useOpenDrawing } from '@/features/drawings';
-import { routes } from '@/navigation';
+import { isPage, routes } from '@/navigation';
 import { BUILD } from '@/shared/config/build-info';
 import { usePreferences } from '@/shared/preferences';
 import { SHORTCUTS } from '@/shared/shortcuts';
@@ -92,8 +92,6 @@ export function getScreen(): ToolContent[] {
   ];
 }
 
-const PAGES = /^\/(knowledge|concepts|questions|boards|explore|topics|revision|settings)(\/|$)/;
-
 interface NavigateArgs {
   id?: Id;
   view?: 'page' | 'side_panel' | 'graph';
@@ -108,7 +106,7 @@ function resolvePath(args: NavigateArgs, current: string = window.location.href)
   if (args.path !== undefined) {
     const { origin } = new URL(current);
     const target = new URL(args.path, origin);
-    if (target.origin !== origin || !PAGES.test(target.pathname)) {
+    if (target.origin !== origin || !isPage(target.pathname)) {
       throw new Error(`"${args.path}" is not a page of the app.`);
     }
     return target.pathname + target.search;

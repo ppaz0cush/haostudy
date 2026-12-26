@@ -1,7 +1,7 @@
 import { Plus, Workflow } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { selectNodesByBoard, selectNodesByConcept, useEntities } from '@/data';
-import type { BoardNode, Id } from '@/domain';
+import type { BoardNode, Concept } from '@/domain';
 import { routes } from '@/navigation';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
@@ -11,7 +11,7 @@ import { openBoardPicker } from './board-picker';
 const NONE: readonly BoardNode[] = [];
 
 /** The boards on which the concept is drawn. */
-export function ConceptBoards({ conceptId }: { conceptId: Id }) {
+export function ConceptBoards({ concept: { id: conceptId } }: { concept: Concept }) {
   const nodes = useEntities(selectNodesByConcept).get(conceptId) ?? NONE;
   const nodesByBoard = useEntities(selectNodesByBoard);
   const boards = useEntities((state) => state.boards);

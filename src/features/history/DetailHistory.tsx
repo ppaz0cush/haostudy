@@ -2,12 +2,11 @@ import { isSame, readHistory, useEntities, type EarlierRecord, type TextOwner } 
 import type { Concept, Question } from '@/domain';
 import { formatDateTime } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
-import { EmptyState, Loading } from '@/shared/ui/feedback';
+import { EmptyState, Loading, LoadProblem } from '@/shared/ui/feedback';
 import { putBack } from './detail-actions';
 import { findChanges, type FieldChange } from './field-history';
 import { describeValue, fieldLabel, type FieldName } from './fields';
 import { usePages } from './use-pages';
-import { LoadProblem } from './VersionBrowser';
 
 /** Writing a text also touches its concept, so many earlier states in a row can have nothing to show. */
 const MAX_PAGES_AT_ONCE = 5;

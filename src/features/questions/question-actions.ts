@@ -2,8 +2,6 @@ import {
   Archive,
   ArchiveRestore,
   CircleDashed,
-  Copy,
-  ExternalLink,
   Flag,
   History,
   Lightbulb,
@@ -30,12 +28,13 @@ import {
 import { openHistory } from '@/features/history';
 import { openConceptPicker, PRIORITY_CHOICES, STATUS_CHOICES } from '@/features/knowledge';
 import { openTopicPicker } from '@/features/topics';
-import { routes } from '@/navigation';
+import { copyLink, openInNewTab, routes } from '@/navigation';
 import { plural } from '@/shared/lib/format';
 import { live, type Live } from '@/shared/lib/live';
+import { SHORTCUTS } from '@/shared/shortcuts';
+import { choiceEntries } from '@/shared/ui/choices';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
-import type { Choice } from '@/shared/ui/Property';
 import { toast } from '@/shared/ui/toast';
 import { RATING_CHOICES } from './labels';
 
@@ -158,31 +157,19 @@ function chooseLinks(key: keyof typeof LINKS, anchor: PopupAnchor, ids: readonly
   });
 }
 
-const entries = <T>(
-  choices: readonly Choice<T>[],
-  current: T | undefined,
-  onSelect: (value: T) => void,
-): MenuEntry[] =>
-  choices.map(({ value, label, tone }) => ({
-    label,
-    tone,
-    checked: value === current,
-    onSelect: () => onSelect(value),
-  }));
-
 const statusEntries = (ids: readonly Id[], current?: Question['status']) =>
-  entries(STATUS_CHOICES, current, (status) =>
+  choiceEntries(STATUS_CHOICES, current, (status) =>
     questionActions.update(ids, { status }, 'Set status'),
   );
 
 const priorityEntries = (ids: readonly Id[], current?: Question['priority']) =>
-  entries(PRIORITY_CHOICES, current, (priority) =>
+  choiceEntries(PRIORITY_CHOICES, current, (priority) =>
     questionActions.update(ids, { priority }, 'Set priority'),
   );
 
 /** Sets the value by hand. Rating a recall after revealing the answer is a review instead. */
 const confidenceEntries = (ids: readonly Id[], current?: Question['confidence']) =>
-  entries(RATING_CHOICES, current === undefined ? undefined : (current ?? 0), (value) =>
+  choiceEntries(RATING_CHOICES, current === undefined ? undefined : (current ?? 0), (value) =>
     questionActions.update(
       ids,
       { confidence: value === 0 ? null : (value satisfies Confidence) },
@@ -216,16 +203,12 @@ export function questionMenu(
                 {
                   label: 'Open',
                   icon: PanelRight,
-                  shortcut: 'enter',
+                  shortcut: SHORTCUTS.tableOpen.keys,
                   onSelect: () => open(first.id),
                 },
               ]
             : []),
-          {
-            label: 'Open in new tab',
-            icon: ExternalLink,
-            onSelect: () => window.open(routes.question(first.id), '_blank'),
-          },
+          openInNewTab(routes.question(first.id)),
           {
             label: 'Open graph',
             icon: Workflow,
@@ -236,19 +219,12 @@ export function questionMenu(
                 {
                   label: 'Edit wording',
                   icon: Pencil,
-                  shortcut: 'f2',
+                  shortcut: SHORTCUTS.tableRename.keys,
                   onSelect: () => rename(first.id),
                 },
               ]
             : []),
-          {
-            label: 'Copy link',
-            icon: Copy,
-            onSelect: () =>
-              void navigator.clipboard.writeText(
-                window.location.origin + routes.question(first.id),
-              ),
-          },
+          copyLink(routes.question(first.id)),
           {
             label: 'Version history…',
             icon: History,

@@ -15,6 +15,7 @@ import {
 import type { TableLayout } from '@/domain';
 import { UI } from '../../config/ui-config';
 import { usePreferences } from '../../preferences';
+import { keyOf, SHORTCUTS } from '../../shortcuts';
 import type { MenuEntry, PopupAnchor } from '../menu-types';
 import { openMenu } from '../overlays';
 import { columnVariable } from './cell-style';
@@ -211,7 +212,7 @@ export function DataTable<T extends { id: string }>({
       if (event.key === 'Enter') {
         event.preventDefault();
         onOpen(activeRow);
-      } else if (event.key === 'x' && !event.ctrlKey && !event.metaKey) {
+      } else if (keyOf(event.nativeEvent) === SHORTCUTS.tableSelect.keys) {
         event.preventDefault();
         toggle(activeRow.id, false);
       } else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {

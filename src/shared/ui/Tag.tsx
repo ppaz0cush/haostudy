@@ -3,22 +3,11 @@ import type { ColorName } from '@/domain';
 import { cn } from '../lib/cn';
 
 /** Small colored label for topics, statuses and similar values. */
-export function Tag({
-  tone,
-  children,
-  className,
-}: {
-  tone: ColorName;
-  children: ReactNode;
-  className?: string;
-}) {
+export function Tag({ tone, children }: { tone: ColorName; children: ReactNode }) {
   return (
     <span
       data-tone={tone}
-      className={cn(
-        'inline-flex h-4.5 max-w-full shrink-0 items-center gap-1 truncate rounded-sm bg-tone-bg px-1.5 text-xs font-medium text-tone-fg',
-        className,
-      )}
+      className="inline-flex h-4.5 max-w-full shrink-0 items-center gap-1 truncate rounded-sm bg-tone-bg px-1.5 text-xs font-medium text-tone-fg"
     >
       {children}
     </span>

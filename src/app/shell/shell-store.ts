@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { UI } from '@/shared/config/ui-config';
-import { createPersistedStore } from '@/shared/lib/persisted-store';
+import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 
 interface ShellState {
   sidebarCollapsed: boolean;
@@ -12,11 +12,11 @@ interface ShellState {
 
 /** Remembered layout of the window. */
 export const useShell = createPersistedStore<ShellState>('shell', {
-  sidebarCollapsed: false,
-  sidebarWidth: UI.sidebar.width,
-  peekWidth: UI.peekPanel.width,
-  topicsExpanded: true,
-  boardsExpanded: true,
+  sidebarCollapsed: z.boolean().catch(false),
+  sidebarWidth: z.number().catch(UI.sidebar.width),
+  peekWidth: z.number().catch(UI.peekPanel.width),
+  topicsExpanded: z.boolean().catch(true),
+  boardsExpanded: z.boolean().catch(true),
 });
 
 export const useDialogs = create<{ open: 'palette' | 'shortcuts' | null }>()(() => ({

@@ -2,6 +2,7 @@ import { PenTool } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { hasCurrentPreview, retryDrawing, useDrawing } from '@/data';
 import type { Drawing, Id } from '@/domain';
+import { reasonOf } from '@/shared/lib/format';
 import { useResolvedTheme } from '@/shared/preferences';
 import { Button } from '@/shared/ui/Button';
 import { openDrawing, useOpenDrawing } from './drawing-session';
@@ -47,7 +48,7 @@ function usePicture(drawing: Drawing): { url: string | null; problem: string | n
 
   useEffect(() => {
     if (!isOutdated) return;
-    updatePicture(id).catch((error: unknown) => setProblem(String(error)));
+    updatePicture(id).catch((error: unknown) => setProblem(reasonOf(error)));
   }, [id, isOutdated]);
 
   useEffect(() => {
@@ -63,7 +64,7 @@ function usePicture(drawing: Drawing): { url: string | null; problem: string | n
         await updatePicture(id, { isLost: true });
       }
     };
-    load().catch((error: unknown) => current && setProblem(String(error)));
+    load().catch((error: unknown) => current && setProblem(reasonOf(error)));
     return () => {
       current = false;
     };
