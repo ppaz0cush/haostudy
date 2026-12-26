@@ -11,6 +11,7 @@ import type {
 import { findRecords, readPage, readRecords } from '../records/read';
 import { ApiError } from '../http/errors';
 import { startWorkspace } from '../testing/database';
+import { LOAD_AGAIN, readDelta } from './delta';
 import { importRecords } from './import';
 import { saveChanges } from './save';
 import {
@@ -202,6 +203,24 @@ describe('saving', () => {
       );
       expect(answer).toEqual({ reload: true });
     }
+  });
+
+  it('makes a client start over after a change with SQL, also when somebody has saved since', async () => {
+    await save([concept('cpt_1')]);
+    const before = known;
+    const ask = async (since: Position) =>
+      JSON.parse(await readDelta(db, (await findWorkspace(db, workspaceId))!, since)) as unknown;
+    await db.batch([
+      db.prepare("UPDATE concepts SET title = 'Changed with SQL'"),
+      db.prepare(LOAD_AGAIN).bind('by hand'),
+    ]);
+    expect(await ask(before)).toEqual({ reload: true });
+
+    const loaded = { revision: before.revision, head: 'by hand' };
+    known = loaded;
+    await save([concept('cpt_2')]);
+    expect(await ask(before)).toEqual({ reload: true });
+    expect(await ask(loaded)).toMatchObject({ changes: [{ id: 'cpt_2' }] });
   });
 
   it('refuses changes to data that was replaced, unless they are meant for it', async () => {
