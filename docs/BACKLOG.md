@@ -12,9 +12,8 @@ _Empty until the user has given feedback._
   assistants without a terminal. To decide: which changes need a confirmation, and how the user sees what was changed.
 - **Diagrams from text** (Mermaid) as another kind of block, when drawing them is too slow.
 - **Spaced repetition.** Suggest due questions from the review history (`QuestionReview`), which is recorded already.
-- **Interview simulation.** Timed sessions with follow-up questions, based on the practice session.
 - **AI assistance.** Suggest connections, missing concepts and questions. The user reviews every suggestion.
-- **Import** from Markdown files or Notion. `domain/document` can parse Markdown already.
+- **Import** of many Markdown files or a whole Notion workspace at once. One page at a time can be pasted.
 - **Whole graph.** All concepts at once. A nice picture, but less useful than exploring from one concept.
 
 ## Small findings
@@ -34,6 +33,8 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **Everywhere**
 
+- "Sign in again" opens over somebody who is writing when his session has ended (after 30 days, or signed out elsewhere). No text is lost, but the letters
+  of that moment land in the field for the password.
 - With the keyboard only, the sidebar comes before the page, about 60 Tab steps with many topics and boards. A link "Skip to content" would help.
 
 **Boards and exploration**
@@ -56,6 +57,14 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 ## Technical debt
 
+- The first search after an import prepares all texts in one request: 16 ms here with the demo content, 89 ms with five times as much, and 3 to 4 times that at
+  Cloudflare, which allows 10 and tolerates exceptions. If it ever stops that one, prepare the texts part by part (`server/search/texts.ts`).
+- `npm start` takes the part that starts and updates versions from the folder of the project (`tools/versions`), not from the version in use. Half finished changes there can keep
+  the app on the own computer from starting. The website is not affected.
+- A kind of record with a text of its own is named in about ten lists (`server/README.md`, "A new kind of record"). One list from which types, SQL and wording follow
+  would make the next one easier.
+- `npm run check` does not run the tests of the tools, because they take two minutes. GitHub does.
+- Never tried for real: pasting from the user's own Notion and Google Docs, the start together with Windows, installing the app as a window, and a second folder in OneDrive.
 - Changing one thing at a time in the code, to see which mistake no test notices, was done for `src/domain` and `src/data`, for the server only as a
   spot check (26 changes), and not for `tools/backup`.
 - `@cloudflare/vite-plugin` 2 needs another configuration, and that decides the name of the user's database file. Try it with a copy of a data folder

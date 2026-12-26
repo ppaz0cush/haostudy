@@ -2,7 +2,7 @@
 
 The user's data is in a database: a file of SQLite on his computer, or Cloudflare D1 when the app is published. `server/migrations` is its
 complete history, as plain SQL with comments. How records map to tables is in `server/records/definitions.ts`, what they mean in
-[domain.md](domain.md). To change something, follow `.agents/skills/change-data-model`.
+[domain.md](domain.md).
 
 ## Everything, and its version
 
@@ -23,6 +23,27 @@ says what a record looks like (`MIGRATIONS` in `src/contract/migrations.ts`).
 | Preferences, columns of tables, the running practice    | `localStorage`, `haostudy:<name>`           | `version`; that of the data format for tables   | Every value is checked when it is read. What does not fit gets its default               | The same                                        |
 | Data of the version before the server (December 2026)   | IndexedDB `haostudy`                        | Data format × 10                                | The app offers to take it over, and never changes it (`src/data/legacy`)                 | Refused                                         |
 
+## What has to be true after a change
+
+- **Every backup and every database of an earlier version opens, with the same content.** `src/data/earlier-versions` has a backup of each version, which
+  nobody changes afterwards. `src/data/earlier-versions.test.ts` and `tests/build/migrations.test.ts` use all of them, and fail until there is one of the new
+  version: the newest one, restored into an empty folder, opened with the new app to use what is new on one record, and saved again (`npm run tool` can do both).
+- **Both ways lead to the same result:** the SQL file for the database, and the entry in `MIGRATIONS` for backups, the history, the trash and what a tab had not
+  saved before the update. The entry treats the old record as unknown: a field may be missing.
+- **"Not set" is a value,** not a missing property. That goes for saved views as well: restoring refuses one that lacks the empty value of a filter. A new column
+  appears in all of them, unless the migration hides it.
+- **A number is used once.** A file that was applied and an entry that exists never change; `tests/build/migrations.test.ts` has the checksum of each file. When
+  two branches have taken the same number, the one that is merged later takes the next.
+- **What everybody should have from the beginning,** such as the first templates, comes from the migration, with fixed ids and dates. Otherwise it would come back after
+  the user has deleted it.
+- **A new kind of record** names what it refers to in `src/domain/references.ts`. Undo, the trash, merging and restoring follow from there. What the search, programs
+  and the trash need besides is in `server/README.md`. `templates` and `attempts` are complete examples (`git log --stat --grep 'feat(templates): keep'`).
+- **A new kind of block** in a text needs no version: an app that does not know it shows the text without editing it, and loses nothing. Its place in the menu, in
+  Markdown (`src/domain/document`), in readable backups (`tools/backup/pages`) and in the description for programs (`server/documents/schema.ts`) is not
+  reported by any test.
+- **Whoever reads a backup without the app** finds what is new: `tests/tools/pages.test.ts` asks for it.
+- **An open tab from before the update** cannot save in the old form. It is asked to reload, and what it had not saved is upgraded.
+
 ## Rules for migrations
 
 - A file that was applied to real data is never changed. A new one gets the next number and is applied once, in order, by Wrangler, which notes
@@ -33,7 +54,6 @@ says what a record looks like (`MIGRATIONS` in `src/contract/migrations.ts`).
   everywhere else and fails only in production (cloudflare/workers-sdk#15314). `tests/build/migrations.test.ts` checks it.
 - There is no CHECK for lists of allowed values such as statuses. The application checks them, because SQLite can only change a CHECK
   by rebuilding the table.
-- Changing what records look like also needs a step for old backups. Follow `.agents/skills/change-data-model`.
 
 ## What is stored only grows
 
@@ -98,6 +118,7 @@ then `npm start -- --data <that folder> --port 5190`. The user is not affected: 
 before keeps running with the data as it was.
 
 **Published,** the page of the release names the file. When it says that only the answer got lost, change no file and start the release again.
-The app keeps running with the version before, because the new one is only deployed after its migrations. `.agents/skills/release` has the commands.
+The app keeps running with the version before, because the new one is only deployed after its migrations. [Publishing](deployment.md#when-a-migration-fails)
+says how to look at it.
 
 `tests/build/migrations.test.ts` applies every new migration to tables with rows in them, before it comes that far.

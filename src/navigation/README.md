@@ -12,4 +12,4 @@ How features link to each other without importing each other.
 - `PeekLink` opens the panel on click and the full page with Ctrl+click.
 - `setPeekList` tells the panel which list it came from, for stepping with Alt+Up and Alt+Down.
 
-What a new page needs is in the skill `add-feature`.
+What is expected of a new page: [docs/ux.md](../../docs/ux.md#what-everything-new-has).

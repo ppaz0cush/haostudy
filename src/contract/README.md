@@ -17,4 +17,4 @@ What the app, the server and backup files have to agree on. Both sides import it
 - **`currentSchemaVersion()`** is the version of the data format. The app sends it with every request, and the server refuses an
   app that was built for another one.
 - A change here is a change of both sides. They are always deployed together, but an open tab can be older than the server.
-- Changing a stored type: `.agents/skills/change-data-model`.
+- What has to be true after changing a stored type: [docs/database.md](../../docs/database.md#what-has-to-be-true-after-a-change).

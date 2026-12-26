@@ -1,7 +1,7 @@
 # Libraries
 
-What each one is for, and what to do when it is abandoned or changes completely. Read this before adding or updating one. How to update is in the
-skill `maintain-repo`. `.dependency-cruiser.cjs` enforces who may import the ones that have an owner.
+What each one is for, and what to do when it is abandoned or changes completely. Each has a reason that is written here, and an exact version.
+`.dependency-cruiser.cjs` enforces who may import the ones that have an owner.
 
 ## Those that would hurt
 
@@ -39,6 +39,19 @@ They never reach the user, so replacing one costs time and no data.
 | `oxlint`, `oxlint-tsgolint`, `prettier`, `knip`, `dependency-cruiser`         | The rest of `npm run check` ([decision 0002](decisions/0002-frontend-stack.md)) |
 | `@modelcontextprotocol/*`, `ws`                                               | AI access (`mcp`). Node has no server for WebSockets of its own                 |
 | `yaml`                                                                        | Demo content                                                                    |
+
+## Updating them
+
+Rehearsed on 2026-12-26 with 17 outdated libraries: 15 needed nothing but the new number. Small steps every few months stay that easy.
+
+- `.npmrc` leaves out versions that are less than three days old.
+- These belong together: the three of `@blocknote`, the four of `@shikijs`, and `wrangler` with `@cloudflare/*`.
+- `npx vitest run --project tools` creates and finds databases, so it fails when a new Wrangler keeps them in another place. Never adapt the path in
+  `tools/data/folder.ts` to make it pass: the user's data is at the old one.
+- Going back works as long as the user has not written with the new version. After that, an older BlockNote or Excalidraw may not know what the newer one has
+  stored.
+- Node 24 gets corrections until about April 2028. `tests/build/node-version.test.ts` names every place that has its number. The user has to install a newer one
+  himself.
 
 ## Held back on purpose
 

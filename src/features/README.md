@@ -45,4 +45,4 @@ of another, export that component from its `index.ts` and add the dependency the
 | a dialog                               | `account/NewKeyDialog.tsx`                                        |
 | something the browser remembers        | `revision/practice-options.ts`                                    |
 
-The skill `add-feature` lists the places that belong together.
+What is expected of everything new: [docs/ux.md](../../docs/ux.md#what-everything-new-has).

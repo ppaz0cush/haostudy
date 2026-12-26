@@ -25,7 +25,7 @@ While working, run what is in the second column. It takes seconds to a minute.
 | Changed                                                         | Run                                                                                                                                | A new test belongs                                                                              |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `src/domain`                                                    | `npx vitest run src/domain`                                                                                                        | next to the file                                                                                |
-| Entities, `src/contract`, `server/migrations`, `server/records` | `npx vitest run src/contract server/records tests/build/migrations`, then `--project tools`                                        | as the skill `change-data-model` says                                                           |
+| Entities, `src/contract`, `server/migrations`, `server/records` | `npx vitest run src/contract server/records tests/build/migrations`, then `--project tools`                                        | [database.md](database.md#what-has-to-be-true-after-a-change)                                   |
 | `src/data`                                                      | `npx vitest run src/data`, many random histories (below), `persistence.spec`, `accidents.spec`, `documents-in-several-places.spec` | next to the file, with `openApp` from `testing-tabs.ts`, which opens several tabs and computers |
 | `src/data/legacy`, `src/features/welcome`                       | `npx vitest run src/data/legacy`, `start.spec`                                                                                     | `tests/e2e/start.spec.ts`; `earlier-version.ts` fills the browser like the old app              |
 | `server`                                                        | `npx vitest run --project server`; for the API also `programs.spec`                                                                | next to the file, with the helpers in `server/testing`                                          |
@@ -58,8 +58,8 @@ topics are in `knowledge.spec` and `questions.spec`, `table-views` too, `graph-c
   several tabs in one test and a connection that can be cut.
 - **Components with logic of their own:** `*.test.tsx`, in jsdom. Only where a browser test would be clumsy.
 - **Demo content:** `src/mock-data/content.test.ts` checks completeness, references and copied wording.
-- **Documentation:** `tests/docs/docs.test.ts` fails when a document names a file that no longer exists, or when an AI
-  tool no longer finds `AGENTS.md` and the skills.
+- **Documentation:** `tests/docs/docs.test.ts` fails when a document names a file that no longer exists, or needs the notes of one
+  AI tool.
 - **The build:** `tests/build` checks the version that Settings shows, the Git hooks, and that React Compiler optimizes
   every component. The compiler skips what it does not understand without a word. To leave a component out on purpose, start it with
   `'use no memo'` and give the reason in a comment. It also covers what a release relies on: the security policy, the migrations on a
@@ -129,33 +129,48 @@ Within one worktree, Vite allows one development server, and two test runs at on
 
 ## Looking at the app
 
-After visual changes take screenshots in both themes and look at them. `.agents/skills/verify-app` has a script.
+What is visible has to look right in both themes, in a window of 1,000 pixels, and with the side panel open (`?peek=concept:cpt_redis`). Good places in the
+demo content: `/concepts/cpt_redis-cluster` (a long text with image, table and code), `/boards/brd_interview-big-picture` (100 nodes),
+`/explore/cpt_rate-limiting`, `/topics/top_redis`, and `/settings/developer`, which simulates failures. Before signing in, the console reports 401 and 404: that
+is right.
 
 ## Performance
 
-Measured on 2026-12-25 with the production build and `npm run test:perf`, on a fast PC with nothing else to do. "Demo" is the complete demo
+Measured on 2026-12-26 with the production build and `npm run test:perf`, on a fast PC with nothing else to do. "Demo" is the complete demo
 workspace (539 concepts, 2,379 connections, 1,021 questions, a board with 100 nodes), "stress" what many years could lead to (5,000 questions,
 a board with 300 nodes). Median and worst time from the input event to the frame that shows the result:
 
 | Interaction                                      | Target  | Demo          | Stress       |
 | ------------------------------------------------ | ------- | ------------- | ------------ |
-| Create a concept on a board                      | 50 ms   | 12 / 29 ms    | 25 / 64 ms   |
-| Open a context menu                              | 50 ms   | 15 / 54 ms    | 21 / 75 ms   |
-| Open a cached document                           | 100 ms  | 61 / 74 ms    | 72 / 78 ms   |
-| Filter all questions                             | 100 ms  | 8 / 11 ms     | 12 / 20 ms   |
-| Restore a board                                  | 100 ms  | 42 / 59 ms    | 79 / 97 ms   |
-| Find words in all texts²                         | 300 ms  | 85 / 104 ms   | 153 / 163 ms |
+| Create a concept on a board                      | 50 ms   | 9 / 18 ms     | 21 / 44 ms   |
+| Open a context menu                              | 50 ms   | 13 / 31 ms    | 20 / 61 ms   |
+| Open a cached document                           | 100 ms  | 53 / 59 ms    | 61 / 67 ms   |
+| Filter all questions                             | 100 ms  | 6 / 16 ms     | 11 / 18 ms   |
+| Restore a board                                  | 100 ms  | 38 / 48 ms    | 63 / 75 ms   |
+| Find words in all texts²                         | 300 ms  | 87 / 93 ms    | 113 / 115 ms |
 | Frame time while moving canvas or node           | 16.7 ms | 16.7 / 16.8   | 16.7 / 16.8  |
-| Type a letter in a document of 100 pages         | 50 ms   |               | 21 / 60 ms   |
-| Start for the first time in a browser¹           | 4 s     | 2.2 s         |              |
-| Every other start¹                               | 1.5 s   | 0.41 / 0.42 s |              |
-| Open a document that is not in this browser yet¹ | 0.5 s   | 0.24 / 0.39 s |              |
+| Type a letter in a document of 100 pages         | 50 ms   |               | 17 / 157 ms  |
+| Start for the first time in a browser¹           | 4 s     | 1.9 s         |              |
+| Every other start¹                               | 1.5 s   | 0.38 / 0.39 s |              |
+| Open a document that is not in this browser yet¹ | 0.5 s   | 0.22 / 0.48 s |              |
 
 ¹ With 150 ms of delay for every request, as if the server was far away.
-² Measured on 2026-12-26 on a busy computer. The app waits 50 ms before it asks, in case another letter follows.
+² The app waits 50 ms before it asks, in case another letter follows.
 
-**The server.** Writing for 15 seconds sends 3 requests, dragging a node five times sends one. A usual request needs 0.3 to 2 ms of CPU
-here, and Cloudflare's computers are about 2.5 times slower, for a limit of 10 ms. The exception is a text of 100 pages (680 kB): saving
-it takes 5 ms here, so it may be too much for the free plan when it happens often. So does the first search after an import, which prepares all
-texts at once; later ones prepare only what was changed. Importing the demo content writes 27,000 of the 100,000
-rows that are free per day. Memory of the page: 11 MB after the start, 20 MB after 15 documents and 3 boards.
+**The server.** Writing for 15 seconds sends 3 requests, dragging a node five times sends one. A usual request needs 0.3 to 2 ms of CPU here.
+
+**At Cloudflare,** the limit of the free plan is 10 ms, and its computers are 3 to 4 times slower. Measured on the website on 2026-12-26 with
+`wrangler tail`, in 110 requests: median 3 ms, nine of ten below 9 ms, the worst 17 ms. None was stopped, because Cloudflare tolerates exceptions.
+
+| What                                  | CPU there                                                          |
+| ------------------------------------- | ------------------------------------------------------------------ |
+| Save a usual text, or one of 20 pages | 3 to 5 ms                                                          |
+| Save a text of 100 pages (680 kB)     | 6 to 13 ms                                                         |
+| Search                                | 3 to 4 ms, up to 17 ms when several very long texts have the words |
+| The first request after a pause       | 8 to 17 ms, because the server has to start                        |
+| The first search after an import      | More than that, once: it prepares all texts                        |
+
+On the website, importing the demo content took 22 s, the first start with everything 2.3 s, later ones 0.4 s, and a search 0.4 to 0.8 s. The import writes
+27,000 of the 100,000 rows that are free per day.
+
+Memory of the page: 11 MB after the start, 20 MB after 15 documents and 3 boards.

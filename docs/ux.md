@@ -49,6 +49,16 @@ Nothing moves while the user is busy with something else. What comes and goes, s
 a number that changes with every keystroke does not stand next to tabs. Opening the side panel makes the page narrower: what wraps
 there would push the content down, so filters that are not in use become icons.
 
+## What everything new has
+
+- **What can be done with a thing can be done wherever it is shown:** in the table, on its page, on a board and while exploring. With the keyboard when it is
+  frequent, for several at once where that makes sense, and always with a way back.
+- **A property** is seen and changed in the table, on the page and in the side panel. It can be filtered, sorted and grouped where that helps, and programs can read
+  and change it. `priority` has all of this: `grep -rn "priority\|PRIORITY" src server` shows every place.
+- **A page** has an address of its own, can be reached with the keyboard, opens without a connection, and says something sensible while it is empty,
+  loading or broken.
+- **What only the server knows,** such as the history, says that it needs a connection. Everything else goes on without one.
+
 ## Keyboard
 
 Single letters act on the active row or node, `G` followed by a letter navigates, Ctrl+K finds everything. The arrow keys reach the

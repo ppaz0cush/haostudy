@@ -8,9 +8,8 @@ import { openApp, openTab, resetBrowser } from './testing-tabs';
 
 /**
  * One small, complete backup per data version, made by a build of that time. Never edit one: it stands
- * for what users have stored and downloaded. A new version needs one more; how to make it is described
- * in `.agents/skills/change-data-model`. From version 6 on, one of them contains the database as well,
- * for `tests/build/migrations.test.ts`.
+ * for what users have stored and downloaded. A new version needs one more (docs/database.md). From version 6
+ * on, one of them contains the database as well, for `tests/build/migrations.test.ts`.
  */
 const FOLDER = `${import.meta.dirname}/earlier-versions`;
 const FILES = readdirSync(FOLDER).toSorted();

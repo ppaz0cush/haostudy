@@ -28,12 +28,11 @@ somebody has seen it work.
 - [x] BE-13 Inspection and integrity tools, OpenAPI and the guide for agents
 - [x] BE-14 Browser scenarios on the server
 - [x] BE-15 Performance with the expected and the stress dataset (`docs/testing.md`)
-- [x] BE-16 CI and deployment. The checks run at GitHub after every push. Publishing was never tried at the real Cloudflare
+- [x] BE-16 CI and deployment. The checks run at GitHub after every push. Published on 2026-12-26 on the user's account at Cloudflare
 - [x] BE-17 Independent audits of data safety, use, operation and handover, and two security reviews. Everything significant is fixed, except for
-      six findings of the second security review that are open by the user's decision (`SECURITY-REVIEW.md`)
-- [ ] BE-18 Local environment for acceptance
+      two findings that concern only the tools on the user's computer (`SECURITY-REVIEW.md`)
+- [ ] BE-18 The user has brought his notes to the website, and accepts it
 
 ## Waiting for the user
 
-- For the real publication: a Cloudflare account and the settings at GitHub, step by step in `docs/deployment.md`. The code itself was
-  pushed on 2026-12-25, when the user asked for it.
+- His notes, his acceptance, and then his word for merging `feat/backend` into `main` (`docs/STATUS.md`, "Next").

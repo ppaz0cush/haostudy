@@ -115,7 +115,7 @@ from `index.ts` only.
 - Deleting for good must not take a text that some tab of this browser still has to save. `trash.ts` finds those by looking for ids in
   the text of the records (`ids-in.ts`), because records can be damaged or of another version.
 
-Changing a stored type needs a migration. Follow `.agents/skills/change-data-model`.
+Changing a stored type needs a migration: [docs/database.md](../../docs/database.md#what-has-to-be-true-after-a-change).
 
 ## Tests
 

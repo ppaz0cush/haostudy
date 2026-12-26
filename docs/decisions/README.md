@@ -19,3 +19,4 @@ context, decision, consequences.
 | [0011](0011-tools-and-data-on-this-computer.md) | Data in a folder of its own, tools that run the app's code |
 | [0012](0012-one-api-for-assistants.md)          | One implementation for programs and AI assistants          |
 | [0013](0013-finished-versions.md)               | Only what is on `main` opens the user's data               |
+| [0014](0014-expectations.md)                    | Agents get expectations, not instructions                  |

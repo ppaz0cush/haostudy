@@ -12,4 +12,4 @@ Everything a table page needs apart from its columns. Knowledge, Questions and t
   in several groups, so what belongs to one place in the table, such as the field for renaming, is found by `key`.
 - `useTableView` connects that state with saved views, which are workspace data and part of backups.
 
-What a new column or filter needs is in the skill `add-feature`.
+What is expected of a new column or filter: [docs/ux.md](../../../docs/ux.md#what-everything-new-has).

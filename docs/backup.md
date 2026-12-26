@@ -31,6 +31,8 @@ nobody should get in with it. An installation that is restored keeps its own pas
 
 ## Restoring
 
+**Only one thing is gone?** The trash and "Version history…" in the app bring it back, and nothing that was written since is lost. A backup replaces everything.
+
 **In the app,** also in a published one: Settings, Data and backup, _Restore a backup_. It takes the archive of the command as well, but only the present
 data out of it, without earlier versions. What was there before stays under _Earlier data_.
 
@@ -46,7 +48,7 @@ before is moved to `~/.haostudy/replaced` and never deleted; the message says ho
 
 **On a new computer:** follow the [README](../README.md) as far as `npm ci`, then the two commands above.
 
-**With the history, in the published app:** an agent does that with the skill `release`.
+**With the history, in the published app:** an agent can do that, see [Going back](deployment.md#going-back).
 
 ### When the backup is damaged
 

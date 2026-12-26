@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -25,6 +25,17 @@ const files = filesBelow(ROOT);
 const names = new Set(files.map((file) => basename(file)));
 const documents = files.filter((file) => file.endsWith('.md'));
 
+/** As GitHub writes them in addresses. */
+const sectionsOf = (document: string): Set<string> =>
+  new Set(
+    [...readFileSync(document, 'utf8').matchAll(/^#+ (.+)$/gm)].map(([, title = '']) =>
+      title
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+        .replaceAll(' ', '-'),
+    ),
+  );
+
 /** Agents rely on the documentation to find their way, so it must not name what no longer exists. */
 describe('documentation', () => {
   it('names only files that exist', () => {
@@ -47,12 +58,16 @@ describe('documentation', () => {
     expect(missing).toEqual([]);
   });
 
-  it('has working links', () => {
+  it('has working links, also to sections', () => {
+    const links = /\]\((?!https?:|asset:)([^)#\s]*)(?:#([^)\s]+))?\)/g;
     const broken = documents.flatMap((document) =>
-      [...readFileSync(document, 'utf8').matchAll(/\]\((?!https?:|#|asset:)([^)#\s]+)/g)]
-        .map(([, target = '']) => target)
-        .filter((target) => !existsSync(join(dirname(document), target)))
-        .map((target) => `${relative(ROOT, document)}: ${target}`),
+      [...readFileSync(document, 'utf8').matchAll(links)]
+        .filter(([, path, section]) => {
+          const target = path ? join(dirname(document), path) : document;
+          if (!existsSync(target)) return true;
+          return section && target.endsWith('.md') && !sectionsOf(target).has(section);
+        })
+        .map(([link]) => `${relative(ROOT, document)}: ${link}`),
     );
     expect(broken).toEqual([]);
   });
@@ -84,26 +99,15 @@ it('the status stays short, because every agent reads it first', () => {
   expect(lines.length, 'Remove what is no longer news from docs/STATUS.md').toBeLessThan(80);
 });
 
-/** Every tool looks for its instructions in another place. All of them must end up in the same files. */
-describe('instructions for AI tools', () => {
-  const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
-
-  it('reach Claude Code', () => {
-    expect(read('CLAUDE.md').trim()).toBe('@AGENTS.md');
-    expect(read('AGENTS.md')).toContain('# Working on HaoStudy');
-  });
-
-  it('reach Gemini CLI', () => {
-    expect(JSON.parse(read('.gemini/settings.json'))).toMatchObject({
-      context: { fileName: 'AGENTS.md' },
-    });
-  });
-
-  it('include every skill for Claude Code, which does not look into .agents', () => {
-    const skills = readdirSync(join(ROOT, '.agents/skills'));
-    const linked = readdirSync(join(ROOT, '.claude/skills'));
-    expect(linked.map((name) => readlinkSync(join(ROOT, '.claude/skills', name)))).toEqual(
-      skills.map((name) => `../../.agents/skills/${name}`),
-    );
-  });
+/** One tool keeps them for itself, and takes them along when it leaves. */
+it('no document needs the notes of one AI tool, except for the line that explains them', () => {
+  const NOTES = '.github/skills';
+  const depending = documents
+    .map((document) => relative(ROOT, document))
+    .filter(
+      (path) =>
+        !path.startsWith(NOTES) && path !== 'AGENTS.md' && !path.startsWith('docs/decisions'),
+    )
+    .filter((path) => readFileSync(join(ROOT, path), 'utf8').includes(NOTES));
+  expect(depending).toEqual([]);
 });

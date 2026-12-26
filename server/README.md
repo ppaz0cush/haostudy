@@ -43,7 +43,7 @@ translates, `topics.ts` does it, and `topics.test.ts` asks it like a program (`s
 
 ## Where a change goes
 
-How something is stored comes first: skill `change-data-model`. Then, for programs and assistants:
+How something is stored comes first: [docs/database.md](../docs/database.md#what-has-to-be-true-after-a-change). Then, for programs and assistants:
 
 **A new field.** `schema.ts` of its area: `to…` for reading and `content` for writing, both reported by the compiler. What can be sent to
 create and to change follows from `content`. Nothing reports these:
@@ -108,8 +108,8 @@ accents, by the same `normalizeText` that the app uses for titles. SQLite cannot
 
 The app can be published (`docs/deployment.md`). The free plan has limits that the user's own computer does not have:
 
-- **10 ms of CPU per request**, and Cloudflare's computers are about 2.5 times slower than a fast PC. Let SQLite build and split JSON, do
-  not parse what is only passed on, page large lists, and never hash a password here. Passing on 300 kB takes about 1 ms, compressing
+- **10 ms of CPU per request**, and Cloudflare's computers are 3 to 4 times slower than a fast PC ([measured](../docs/testing.md#performance)). Let SQLite build and
+  split JSON, do not parse what is only passed on, page large lists, never look through a text letter by letter, and never hash a password here. Passing on 300 kB takes about 1 ms, compressing
   80 kB as well. `npx playwright test --project=perf server.spec` prints what every request costs, also in rows of the database.
 - **Rows are limited per day.** A row counts each time it is read, also when it waits in a `MATERIALIZED` part of the query, or is sorted
   (`ORDER BY`, `GROUP BY`, `OVER`). So the search only puts together what is on the page that it returns (`search/`), and the overview

@@ -1,8 +1,7 @@
 # Publishing the app
 
 How HaoStudy gets to the internet, on Cloudflare's free plan, and how to go back. Cloudflare runs the app and its server, keeps the database (D1)
-and the files (R2). GitHub checks every version. An agent publishes one from the computer of the user when the user says so, and follows
-`.agents/skills/release`, which also has the commands.
+and the files (R2). GitHub checks every version. An agent publishes one from the computer of the user when the user says so.
 
 **Where it is.** The address and the numbers of the account and the database are in `~/.config/haostudy/website.env` on the computer of the user, and
 not here, because this repository is public. Wrangler, Cloudflare's tool, is signed in there for all projects of the user.
@@ -62,7 +61,8 @@ working, so that there is only one.
 
 `npm run release` publishes the present commit. It refuses when something is not committed, or when GitHub has not checked this commit with success.
 Then it builds the app, copies the database into `haostudy-backups`, applies the migrations, publishes the app, and opens it like a visitor: is it
-the expected version, is it protected, does it refuse strangers? It says what it does and prints nothing private.
+the expected version, is it protected, does it refuse strangers? It says what it does and prints nothing private. All of it takes about a minute. The
+last part of that is waiting: for some seconds, only a part of Cloudflare's computers has the new version.
 
 Every step starts only when the one before has worked. When one fails, the message says what is true now and how to go back. Nothing goes
 back by itself, because only you know whether something was written since.
@@ -140,9 +140,46 @@ of the document and at _Earlier data_ in the settings. Download a backup of the 
 \* What it writes counts for the [daily limit](#costs-and-limits), about two rows for each one in the copy: 32,675 rows wrote 66,841. More than
 45,000 rows do not fit into a day on the free plan. The page of the release names their number.
 
-The first three are commands, so ask an agent to follow `.agents/skills/release`. They contain no images: those stay in `haostudy-files`,
+The first three are commands, so [an agent has to do it](#working-on-it-by-command). They contain no images: those stay in `haostudy-files`,
 where a file is never changed. All of them are in the same Cloudflare account. **Only the backups that you download survive the loss of
 that account.**
+
+## Working on it by command
+
+**What has to be true:** the user has asked for it in this conversation, and knows what will be missing afterwards. There is a copy of the present state.
+No key, no password and nothing that he has written appears in an output. Copies that were made for looking are deleted, and an old database stays until he
+says otherwise.
+
+**What cannot be guessed:**
+
+- Only `npm run release` publishes. `wrangler deploy` would leave out the backup and the checks. `node tools/release/smoke-test.ts https://<address>` checks any
+  address, and `node tools/release/back-up.ts` stores a copy at any time.
+- Wrangler is signed in on the user's computer for all of his projects, so never sign it out. Run it in an empty folder outside of the project and with
+  `--name haostudy`: inside, it reads `wrangler.jsonc`, whose database id leads nowhere on purpose. Without a terminal, it answers its own questions with yes.
+- **An earlier version:** `wrangler rollback <version> --name haostudy`. The release has named it, and `wrangler deployments list` names all. For 16 seconds
+  afterwards, old and new computers answer in turns.
+- **An earlier moment:** `wrangler d1 time-travel info <database> --timestamp <in UTC>` names the bookmark, and `restore --bookmark` prints the one that undoes it. It
+  writes no rows. Browsers notice it and load everything again.
+- **A stored copy:** get it with `wrangler r2 object get haostudy-backups/before-release/<name>.sql.gz --remote`, unpack it, and put it into a new database with
+  `wrangler d1 execute <name> --remote --file backup.sql`. `npm run tool -- integrity --from backup.sql` looks for damage before. Then the new id goes into
+  `website.env`, and a release follows. An import that a daily limit has stopped does not go on: `wrangler d1 info <database>` says how much each project has written
+  today.
+- **Which database is in use:** `haostudy`, until a stored copy was restored. `wrangler versions view <version> --name haostudy --json` shows its id.
+- `wrangler d1 export` is no backup: it damages texts with a line break and the characters `\n`, which is common in code, and long ones cannot be read back.
+- `wrangler tail haostudy --format json` shows every request with `outcome` and `cpuTime`. Each answer has the header `X-Request-Id`, and its entry in the logs the same
+  as `requestId`.
+- What was changed by SQL, no browser notices by itself ([database.md](database.md#changing-data-with-sql)).
+
+All of this was done at Cloudflare on 2026-12-26 with the complete demo content: a migration on existing data, the copy and its comparison, going back to the
+version before that migration and forward again, a stored copy as a new database, and the complete backup below; and going back to an earlier moment with a
+small database (its first minute is refused with "internal error"). Nobody has seen yet what an answer looks like
+when a daily limit is reached. The app expects status 429 or the number 1027. Do not cause it on purpose, because it stops the user's other projects as well.
+
+## A complete backup on your computer
+
+Besides the one from the settings, an agent can make one that also has the history, the trash and the files: with a key of the app (_Settings,
+Account_) and `npm run tool -- backup --from https://<address>`, see [backup.md](backup.md). It restores the backup on trial and compares it with the
+website. For the demo content, this took half a minute.
 
 ## Backup every night
 
@@ -196,18 +233,18 @@ more than 1 million writes or 10 million reads of files a month, where those tha
 also when many arrive at once. The rest is for the backups, which it does not count: look at them when files come close to that. The number of
 reads and writes is far from what one person needs, and nothing limits it, so the budget alert is there for both.
 
-At a daily limit the app stops until 00:00 UTC. Restoring a backup that needs more than a day goes on when you restore the same file again the
+The daily limits and the storage count for all projects of the account together. At a daily limit the app stops until 00:00 UTC. Restoring a backup that needs more than a day goes on when you restore the same file again the
 next day; your present data stays in use until it is complete. A full database saves nothing new until something is deleted.
 
-| Free at Cloudflare                   | HaoStudy                                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------------------------ |
-| 100,000 requests to the server a day | A few when it opens, then one for each save, image or pause while searching                |
-| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000                                |
-| 5 million rows read a day            | Demo content: 17,000 for a new browser, up to 8,000 for a search in texts, so 600 searches |
-| 500 MB for the database              | The complete demo content needs 6 MB                                                       |
-| 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                                                  |
-| 10 ms of computing per request       | Measured with every request (`server/README.md`)                                           |
-| 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                                                   |
+| Free at Cloudflare                   | HaoStudy                                                                                                  |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| 100,000 requests to the server a day | A few when it opens, then one for each save, image or pause while searching                               |
+| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000                                               |
+| 5 million rows read a day            | Demo content: 17,000 for a new browser, up to 8,000 for a search in texts, so 600 searches                |
+| 500 MB for the database              | The complete demo content needs 6 MB                                                                      |
+| 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                                                                 |
+| 10 ms of computing per request       | Usual requests need 3 ms there, a few up to 17, and none was stopped ([measured](testing.md#performance)) |
+| 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                                                                  |
 
 GitHub is free for public repositories. A private one has 2,000 minutes a month, by our estimate enough for 50 pushes.
 

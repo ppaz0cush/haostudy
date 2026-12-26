@@ -1,5 +1,7 @@
 # 0006 Specs, agent instructions, skills
 
+_What it says about agent instructions and skills was replaced by [0014](0014-expectations.md) on 2026-12-26._
+
 **Context.** Different AI agents maintain the project without shared memory. Documentation that is long or duplicated will be
 wrong soon.
 
@@ -18,7 +20,7 @@ wrong soon.
 
 - **OpenSpec:** adopted for the format and validation of specs. Its generated agent commands are not installed. The CLI is
   run with a pinned version through `npx`, because as a dependency it brings packages with known vulnerabilities.
-- **AGENTS.md:** the canonical instructions. `CLAUDE.md` and `.gemini/settings.json` only point to it.
+- **AGENTS.md:** the canonical instructions. A file for Claude Code and a setting for Gemini only point to it.
 - **Agent Skills:** short ones for tasks that are easy to get wrong. Claude Code looks for them only in `.claude/skills`, so
   that folder contains a link to each. Copilot CLI and Gemini CLI read `.agents/skills` themselves.
 - **Git hook** in `.githooks`: runs `npm run check` before every commit and merge, so that it does not depend on anybody
