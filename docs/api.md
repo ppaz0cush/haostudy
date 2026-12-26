@@ -29,6 +29,7 @@ api GET /concepts/cpt_redis                             # with its text, connect
 api GET '/concepts/cpt_redis?include=document'          # only with its text
 api GET '/questions?topicIds=top_redis&needsPractice=true&sort=practice'
 api GET '/graph?of=cpt_redis&depth=2'                   # what is connected to it, over two steps
+api GET '/mentions?of=cpt_redis'                        # which texts and answers link to it, or to a question
 ```
 
 The description of the API is long. This shows one route of it:
@@ -89,7 +90,7 @@ On your own computer there are no such limits. At Cloudflare:
 - **Say who you are** with a header such as `User-Agent: my-script`. At `workers.dev`, Cloudflare refuses Python's default one with error
   1010, before the app hears of the request.
 - **A search reads everything**, and the free plan allows 5 million rows a day. When they are used up, the app does not open either until
-  midnight UTC. With 500 concepts and 1,000 questions, a search costs 3,000 to 8,000 rows, and so do `/overview` and two steps in `/graph`:
+  midnight UTC. With 500 concepts and 1,000 questions, a search costs 3,000 to 8,000 rows, and so do `/overview`, `/mentions` and two steps in `/graph`:
   500 a day are fine. A search and `/overview` grow with the content, so with five times as much, stay below 100. Keep the ids that you
   have found instead of searching for them again, because one concept or question costs a few hundred rows at most.
 - **Very long texts** (more than about 300 paragraphs, or 20 pages) can take more time than the free plan allows for a request. Read

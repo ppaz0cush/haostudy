@@ -17,7 +17,7 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `settings/`                                                                                          | What the user has chosen, and how much space is used                                                       |
 | `maintenance/`                                                                                       | Health, and everything that is stored, for a backup over the internet (`tools/stored/remote.ts`)           |
 | `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them              |
-| `overview/`, `search/`, `graph/`                                                                     | Finding one's way                                                                                          |
+| `overview/`, `search/`, `graph/`, `mentions/`                                                        | Finding one's way                                                                                          |
 | `shared/`                                                                                            | What these areas have in common: selecting, reading and changing records                                   |
 | `http/`                                                                                              | Errors, routes, headers and the OpenAPI document, the same everywhere. Refuses addresses that are not safe |
 | `testing/`                                                                                           | Helpers for tests, which run inside of the Workers runtime                                                 |
@@ -61,7 +61,7 @@ reports:
   `ownerless.ts`, `history.ts`, `fit-snapshot.ts` and `sync.ts` of `src/data`
 
 **A new question about everything**, such as "which texts link to this concept". Texts are only on the server, so a question about them is
-a route with one query. The app asks it through `src/data`, after `persistence.flush()`, because the server does not know what is not
+a route with one query, such as `mentions/`. The app asks it through `src/data`, after `persistence.flush()`, because the server does not know what is not
 saved yet; an assistant through `askServer`. A question about anything but texts is a function in `src/domain/queries` for the app. If
 programs need it as well, it is a route in addition, and a test compares both.
 

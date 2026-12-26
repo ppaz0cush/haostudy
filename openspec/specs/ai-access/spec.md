@@ -49,6 +49,11 @@ The app SHALL let an assistant read all records, documents, drawings and files, 
 - **WHEN** an assistant reads an item through an open tab or through the API for programs
 - **THEN** both give the same answer, include what is archived and mark it as archived, and say whether the Markdown of a text is complete
 
+#### Scenario: What mentions it
+
+- **WHEN** an assistant reads a concept or a question
+- **THEN** it also learns which texts link to it
+
 #### Scenario: Not saved
 
 - **WHEN** the latest changes of the user cannot be saved, and an assistant asks for something that they may concern

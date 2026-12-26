@@ -20,6 +20,11 @@ The server SHALL let a program with a key read, search, create, change, connect,
 - **WHEN** a program searches for words that only occur in a text or a drawing, with or without accents
 - **THEN** the concept or question it belongs to is found, with the passage
 
+#### Scenario: What mentions a concept
+
+- **WHEN** a program asks what mentions a concept or a question
+- **THEN** it gets every concept and question whose text links to it, with the blocks that contain the link
+
 #### Scenario: Deleting a concept
 
 - **WHEN** a program deletes a concept

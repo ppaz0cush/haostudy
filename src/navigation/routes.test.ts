@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { linkedItem } from '@/domain';
 import { isPage, routes } from './routes';
 
 describe('isPage', () => {
@@ -10,4 +11,9 @@ describe('isPage', () => {
       expect(isPage(path), path).toBe(false);
     }
   });
+});
+
+it('builds addresses that are found in texts', () => {
+  expect(linkedItem(routes.concept('cpt_1'))).toEqual({ type: 'concept', id: 'cpt_1' });
+  expect(linkedItem(routes.question('qst_1'))).toEqual({ type: 'question', id: 'qst_1' });
 });
