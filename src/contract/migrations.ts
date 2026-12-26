@@ -91,6 +91,11 @@ const MIGRATIONS: readonly Migration[] = [
         view.scope === 'questions' ? { ...view, filter: { statuses: [], ...view.filter } } : view,
     },
   },
+  {
+    version: 7,
+    description: 'Questions have links',
+    tables: { questions: (record: object) => ({ references: [], ...record }) },
+  },
 ];
 
 const INITIAL_SCHEMA_VERSION = 1;

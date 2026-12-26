@@ -132,6 +132,10 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     confidence: 3,
     lastReviewedAt: T2,
     reviewCount: 2,
+    references: [
+      { id: 'ref_b', title: NASTY, url: 'https://example.com/b' },
+      { id: 'ref_a', title: 'First', url: '' },
+    ],
     archivedAt: null,
     createdAt: T1,
     updatedAt: T2,

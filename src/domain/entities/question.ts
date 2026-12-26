@@ -1,4 +1,5 @@
 import type { Archivable, EditableTimestamps, Id, IsoDateTime, Priority, Status } from './common';
+import type { ExternalReference } from './concept';
 
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
@@ -24,6 +25,8 @@ export interface Question extends EditableTimestamps, Archivable {
   confidence: Confidence | null;
   lastReviewedAt: IsoDateTime | null;
   reviewCount: number;
+  /** Where the question comes from, such as the problem at LeetCode. They are visible before the answer is. */
+  references: readonly ExternalReference[];
 }
 
 /**

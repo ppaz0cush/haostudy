@@ -278,6 +278,9 @@ export function awkwardContent(): WorkspaceSnapshot {
           confidence: 3,
           lastReviewedAt: AT,
           reviewCount: 1,
+          references: [
+            { id: 'ref_1', title: AWKWARD_TEXT[4]!, url: 'https://example.com/?q=1&r=2' },
+          ],
           archivedAt: null,
           ...editable,
         },

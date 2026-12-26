@@ -106,6 +106,7 @@ for (let index = 0; index < 120; index++) {
     add('questions', {
       ...studied,
       note: description,
+      references: [],
       conceptIds: [],
       difficulty: 'easy',
       answerDocumentId: addDocument(index, texts),

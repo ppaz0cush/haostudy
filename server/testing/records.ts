@@ -48,6 +48,7 @@ export const question = (
     confidence: 3,
     lastReviewedAt: null,
     reviewCount: 0,
+    references: [],
     archivedAt: null,
     datesSetAt: null,
     ...stamps,

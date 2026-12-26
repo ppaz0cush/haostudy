@@ -37,7 +37,10 @@ export function ConceptProperties({ concept }: { concept: Concept }) {
         </ValueButton>
       </Property>
       <Property icon={Link2} label="References">
-        <ReferenceList concept={concept} />
+        <ReferenceList
+          references={concept.references}
+          onChange={(references) => conceptActions.update(ids, { references }, 'Edit references')}
+        />
       </Property>
       <DateProperties collection="concepts" record={concept} />
     </div>

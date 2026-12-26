@@ -109,6 +109,7 @@ beforeAll(async () => {
       difficulty: 'medium',
       confidence: 3,
       reviewCount: 1,
+      references: [{ id: 'ref_1', title: 'Source', url: 'https://example.com' }],
       lastReviewedAt: dates.createdAt,
       archivedAt: null,
       datesSetAt: null,

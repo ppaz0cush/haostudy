@@ -23,6 +23,13 @@ const ids = (table: string, owner: string, item: string): Field => ({
   owner,
   item,
 });
+/** Addresses outside of the app. */
+const links = (table: string, owner: string): Field => ({
+  kind: 'parts',
+  table,
+  owner,
+  columns: { id: 'id', title: 'title', url: 'url' },
+});
 
 const id = value('id');
 const timestamps = { createdAt: value('created_at'), updatedAt: value('updated_at') };
@@ -82,12 +89,7 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     topicIds: ids('concept_topics', 'concept_id', 'topic_id'),
     status: value('status'),
     priority: value('priority'),
-    references: {
-      kind: 'parts',
-      table: 'concept_references',
-      owner: 'concept_id',
-      columns: { id: 'id', title: 'title', url: 'url' },
-    },
+    references: links('concept_references', 'concept_id'),
     documentId: value('document_id'),
     archivedAt,
     ...timestamps,
@@ -146,6 +148,7 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     confidence: value('confidence'),
     lastReviewedAt: value('last_reviewed_at'),
     reviewCount: value('review_count'),
+    references: links('question_references', 'question_id'),
     archivedAt,
     ...timestamps,
     datesSetAt,

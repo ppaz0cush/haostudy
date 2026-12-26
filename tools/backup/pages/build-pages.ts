@@ -2,6 +2,7 @@ import {
   confidenceLabel,
   connectionPhrase,
   type Concept,
+  type ExternalReference,
   type Id,
   type Question,
   type Relationship,
@@ -41,7 +42,7 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
         {
           title: 'References',
           text: '',
-          items: references.map(({ title: name, url }) => ({ text: name || url, url })),
+          items: references.map(itemForReference),
         },
         {
           title: 'Connections',
@@ -75,7 +76,7 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
       ],
       text: note,
       blocks: blocksOf(answerDocumentId),
-      lists: [],
+      lists: [{ title: 'References', text: '', items: question.references.map(itemForReference) }],
     });
   }
 
@@ -150,6 +151,7 @@ const itemForConcept = (concept: Concept): Item => ({
   text: titleOf(concept),
   url: addressOfConcept(concept.id),
 });
+const itemForReference = ({ title, url }: ExternalReference): Item => ({ text: title || url, url });
 const itemForQuestion = (question: Question): Item => ({
   text: titleOf(question),
   url: addressOfQuestion(question.id),

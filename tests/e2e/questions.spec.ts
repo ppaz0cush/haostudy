@@ -316,6 +316,26 @@ test.describe('questions', () => {
     await expect(note).toHaveValue('Weak: routing keys');
   });
 
+  test('a question leads to where it comes from, also before its answer is revealed', async ({
+    page,
+  }) => {
+    await page.getByLabel('Filter questions').fill('fan out invoices');
+    await grid(page).getByRole('link').first().click();
+    await panel(page).getByRole('button', { name: 'Add link' }).click();
+    await page.getByRole('textbox', { name: 'Address' }).fill('leetcode.com/problems/lru-cache');
+    await page.getByRole('textbox', { name: 'Title' }).fill('LeetCode 146');
+    await page.keyboard.press('Enter');
+    const link = page.getByRole('link', { name: 'LeetCode 146' });
+    await expect(link).toHaveAttribute('href', 'https://leetcode.com/problems/lru-cache');
+
+    await reload(page);
+    await expect(panel(page).getByRole('button', { name: /Reveal answer/ })).toBeVisible();
+    await expect(link).toBeVisible();
+    await page.getByRole('button', { name: 'Practice these' }).click();
+    await expect(page.getByRole('button', { name: 'Reveal answer' })).toBeVisible();
+    await expect(link).toBeVisible();
+  });
+
   test('archived and deleted questions disappear and can be brought back', async ({ page }) => {
     const all = await count(page);
     const first = grid(page).getByRole('row').nth(1);

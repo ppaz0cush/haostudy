@@ -11,6 +11,7 @@ export const TABLES = [
   'relationships',
   'boards',
   'questions',
+  'question_references',
   'question_reviews',
   'documents',
   'drawings',

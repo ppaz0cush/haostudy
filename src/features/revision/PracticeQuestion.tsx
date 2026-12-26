@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { loadDocument, useEntities, useQuestion } from '@/data';
 import { confidenceLabel, type Confidence, type Id, type Question } from '@/domain';
 import { StoredReader } from '@/features/documents';
-import { PriorityBadge, StatusBadge } from '@/features/knowledge';
+import { PriorityBadge, ReferenceLinks, StatusBadge } from '@/features/knowledge';
 import {
   AnswerEditor,
   finishQuestion,
@@ -105,6 +105,7 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
             <>
               <QuestionFacts question={question} />
               <h2 className="mt-2.5 text-2xl leading-snug font-semibold">{question.title}</h2>
+              <ReferenceLinks references={question.references} />
               {revealed ? (
                 <Answer question={question} attempt={attempt.trim()} />
               ) : (
