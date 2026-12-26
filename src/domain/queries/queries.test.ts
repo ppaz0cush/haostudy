@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Concept, Question, Relationship } from '../entities';
 import { EMPTY_CONCEPT_FILTER, filterConcepts } from './concept-filter';
-import { buildAdjacency, exploreFrom, neighborhood } from './graph';
+import { buildAdjacency, exploreFrom, hiddenNeighbors, neighborhood } from './graph';
+import { indexBy } from './indexes';
 import { questionsForPractice, readinessOf } from './practice';
 import { EMPTY_QUESTION_FILTER, filterQuestions } from './question-filter';
 import { containsWords, matchScore, rankByText } from './text';
@@ -41,20 +42,44 @@ describe('neighborhood', () => {
     expect(reach('c', 1, { typeIds: ['causes'] })).toEqual({ c: 0, d: 1 });
     expect(reach('a', 3, { isVisible: (id: string) => id !== 'c' })).toEqual({ a: 0, b: 1 });
   });
+
+  it('knows which connected concepts are not shown yet', () => {
+    const shown = new Set(['b', 'c']);
+    expect([...hiddenNeighbors(adjacency, 'c', (id) => shown.has(id))]).toEqual(['d', 'e']);
+  });
+});
+
+it('indexBy finds everything that has a key', () => {
+  const index = indexBy(['ab', 'bc', 'b'], (word) => word.split(''));
+  expect(Object.fromEntries(index)).toEqual({ a: ['ab'], b: ['ab', 'bc', 'b'], c: ['bc'] });
 });
 
 describe('text search', () => {
   it('ignores case and accents, including Vietnamese', () => {
     expect(containsWords('Đồng bộ hóa dữ liệu', ['dong', 'du'])).toBe(true);
+    expect(containsWords('Đồng bộ hóa dữ liệu', ['dong', 'kafka'])).toBe(false);
+  });
+
+  it('finds everything when nothing was typed', () => {
+    expect(containsWords('Redis', [])).toBe(true);
   });
 
   it('ranks exact, prefix, word and substring matches in this order', () => {
-    const titles = ['Predis client', 'Using Redis', 'Redis Cluster', 'Redis', 'Kafka'];
+    const titles = ['Redos', 'Predis client', 'Using Redis', 'Redis Cluster', 'Redis', 'Kafka'];
     expect(rankByText(titles, 'redis', (title) => title)).toEqual([
       'Redis',
       'Redis Cluster',
       'Using Redis',
       'Predis client',
+      'Redos',
+    ]);
+    const words = ['A log for writing ahead', 'Write-Ahead Log', 'The write-ahead log'];
+    expect(rankByText(words, 'log writ', (title) => title)).toHaveLength(3);
+    expect(rankByText(words, 'write-ahead', (title) => title)).toEqual(words.slice(1));
+    expect(rankByText(['Walrus', 'Write-Ahead Log', 'Firewall'], 'wal', String)).toEqual([
+      'Walrus',
+      'Write-Ahead Log',
+      'Firewall',
     ]);
   });
 
@@ -63,6 +88,8 @@ describe('text search', () => {
     expect(matchScore('kafak', 'Kafka Broker')).toBe(0);
     expect(matchScore('kafkas', 'Kafka Broker')).toBeGreaterThan(0);
     expect(matchScore('redos', 'Redis')).toBeGreaterThan(0);
+    expect(matchScore('jawa', 'Java')).toBeGreaterThan(0);
+    expect(matchScore('awa', 'AWS')).toBe(0);
   });
 });
 
@@ -114,6 +141,19 @@ describe('filters', () => {
   it('treats unrated and never reviewed questions as needing review', () => {
     expect(match({ confidences: [0, 2] })).toEqual(['persistence rdb', 'partitions']);
     expect(match({ notReviewedForDays: 7 })).toEqual(['persistence aof', 'partitions']);
+  });
+
+  it('finds the questions about a concept, and those without an answer', () => {
+    const about = [
+      question('with', { conceptIds: ['redis'], answerDocumentId: 'doc' }),
+      question('without', { conceptIds: ['kafka', 'redis'] }),
+      question('other', { conceptIds: ['kafka'] }),
+    ];
+    const find = (patch: object) =>
+      filterQuestions(about, { ...EMPTY_QUESTION_FILTER, ...patch }, now).map(({ id }) => id);
+    expect(find({ conceptIds: ['redis'] })).toEqual(['with', 'without']);
+    expect(find({ answer: 'with' })).toEqual(['with']);
+    expect(find({ answer: 'without' })).toEqual(['without', 'other']);
   });
 
   it('searches the note', () => {
@@ -253,6 +293,21 @@ describe('practice', () => {
 
   it('starts with unrated and weak questions, those reviewed longest ago first', () => {
     expect(pick({ focus: 'weak' })).toEqual(['new', 'weak, longer ago', 'weak']);
+  });
+
+  it('starts with the weakest or with those reviewed longest ago, as the user wants it', () => {
+    const answers = ['fluent', 'important', 'weak', 'weak, longer ago'];
+    expect(pick({ order: 'weakest' })).toEqual(['new', ...answers.toReversed()]);
+    expect(pick({ order: 'oldest' })).toEqual([
+      'new',
+      'weak, longer ago',
+      'weak',
+      'important',
+      'fluent',
+    ]);
+    const equal = [question('medium'), question('high', { priority: 'high' }), question('later')];
+    const [first] = questionsForPractice(equal, { topicIds: [], focus: 'all', order: 'weakest' });
+    expect(first?.id).toBe('high');
   });
 
   it('finds what was not reviewed lately and what is important', () => {

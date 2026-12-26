@@ -15,8 +15,8 @@ function commit(name: string) {
   return git('commit', '--quiet', '--message', name);
 }
 
-/** The real hooks, and the real way to switch them on, with another check. */
-function installWithCheck(check: string): void {
+/** The real hooks, and the real way to switch them on, with other checks. */
+function installWithCheck(check: string, checkOfDocuments = check): void {
   const { scripts } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
     scripts: { prepare: string };
   };
@@ -26,7 +26,9 @@ function installWithCheck(check: string): void {
   });
   writeFileSync(
     join(folder, 'package.json'),
-    JSON.stringify({ scripts: { check, prepare: scripts.prepare } }),
+    JSON.stringify({
+      scripts: { check, 'check:docs': checkOfDocuments, prepare: scripts.prepare },
+    }),
   );
   expect(run('npm', 'run', 'prepare').status).toBe(0);
 }
@@ -49,6 +51,13 @@ describe('the check before every commit', () => {
   it('says nothing when everything is fine', () => {
     installWithCheck('echo Fine');
     expect(commit('a.ts')).toMatchObject({ status: 0, stdout: '', stderr: '' });
+  });
+
+  it('is short when nothing but documents has changed', () => {
+    installWithCheck('test ! -e notes.md', 'true');
+    expect(commit('start.ts').status).toBe(0);
+    expect(commit('notes.md').status).toBe(0);
+    expect(commit('a.ts').status).toBe(1);
   });
 
   it('refuses a merge of two changes that do not fit together', () => {

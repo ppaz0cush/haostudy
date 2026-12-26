@@ -112,7 +112,7 @@ test.describe('saving', () => {
     await waitUntilSaved(page);
     // Nothing is left to recover: now it really comes from the database.
     const journals = await page.evaluate(() =>
-      Object.keys(localStorage).filter((key) => key.includes('unsaved')),
+      Object.keys(localStorage).filter((key) => key.startsWith('haostudy:journal:')),
     );
     expect(journals).toEqual([]);
     await page.goto('/knowledge');

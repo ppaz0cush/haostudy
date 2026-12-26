@@ -35,6 +35,11 @@ The app SHALL keep changes that could not be saved, retry automatically, and res
 - **WHEN** the server cannot be reached or cannot save
 - **THEN** a message states how many changes are affected and offers a retry and a backup, and work continues normally
 
+#### Scenario: No space left while saving fails
+
+- **WHEN** the browser cannot keep a change either, and the user closes the tab, also right after typing
+- **THEN** the browser asks before it closes the tab, and everything is saved as soon as the server answers
+
 #### Scenario: An answer gets lost
 
 - **WHEN** the server has saved something, but the answer does not arrive
@@ -217,6 +222,11 @@ The app SHALL offer to copy what versions until December 2026 have stored in the
 
 - **WHEN** the server has no data yet and the browser has some
 - **THEN** the app says what it has found, and copies it on request, including what had not been saved before
+
+#### Scenario: Another tab has done it already
+
+- **WHEN** a tab still offers to begin, while the server has got data through another tab
+- **THEN** the tab opens that data when the user returns to it or chooses something, and nothing is copied again
 
 #### Scenario: Something does not fit
 

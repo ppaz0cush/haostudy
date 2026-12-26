@@ -11,6 +11,7 @@ import {
   deleteQuestions,
   deleteRelationships,
   deleteRelationshipType,
+  deleteTopic,
   FALLBACK_RELATIONSHIP_TYPE_ID,
   markdownToBlocks,
   recordReview,
@@ -129,6 +130,24 @@ describe('restoring from the trash', () => {
     const { title, note, conceptIds } = state(app).questions.get(question.id)!;
     expect({ title, note }).toEqual({ title: 'Why a log?', note: 'New' });
     expect(new Set(conceptIds)).toEqual(new Set([kafka.id, redis.id]));
+  });
+
+  it('gives back no link that was removed on purpose since', async () => {
+    const { app, kafka, redis, question, topic } = await openWithKafka();
+    act(app, (tx) => {
+      updateConcepts(tx, [kafka.id], { topicIds: [topic.id] });
+      updateQuestions(tx, [question.id], { topicIds: [topic.id] });
+    });
+    await app.persistence.flush();
+    // It takes the topic from the concept and from the question about it.
+    act(app, (tx) => deleteTopic(tx, topic.id));
+    act(app, (tx) => updateQuestions(tx, [question.id], { conceptIds: [redis.id] }));
+    await restore(app);
+    expect(state(app).concepts.get(kafka.id)?.topicIds).toEqual([topic.id]);
+    expect(state(app).questions.get(question.id)).toMatchObject({
+      topicIds: [topic.id],
+      conceptIds: [redis.id],
+    });
   });
 
   it('separates two deletions that were saved together', async () => {

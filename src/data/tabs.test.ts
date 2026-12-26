@@ -445,6 +445,21 @@ describe('a database that was set back to an earlier state', () => {
     await next.persistence.flush();
     expect((await stored(next, redis))?.title).toBe('Redis 8');
   });
+
+  it('does not load the page again while this browser has no space for what is not saved', async () => {
+    const { a, b, redis } = await openTwoTabs();
+    b.close();
+    const reload = vi.spyOn(window.location, 'reload');
+    await runSql("UPDATE workspaces SET revision = 1, head = 'restored', log_head = 'restored'");
+    await runSql('DELETE FROM changes');
+    a.place.computer.storage.limit(10);
+    edit(a, redis, { title: 'Redis 8' });
+    expect(await a.persistence.flush()).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    expect(shown(a, redis)?.title).toBe('Redis 8');
+    expect(a.useSaveStatus.getState()).toMatchObject({ phase: 'error', unsaved: 1 });
+    expect(a.useSaveStatus.getState().error).toContain('no space');
+  });
 });
 
 describe('a change that the server does not accept', () => {
@@ -498,6 +513,19 @@ describe('a change that the server does not accept', () => {
     expect(await a.persistence.flush()).toBe(true);
     expect(await stored(a, redis)).toMatchObject({ title: 'Redis', documentId: null });
     expect(shown(a, redis)?.documentId).toBeNull();
+  });
+
+  it('keeps its text when it is refused for another reason', async () => {
+    const { a, redis } = await openTwoTabs();
+    write(a, 'Important');
+    edit(a, redis, { documentId: 'doc_1' });
+    await a.persistence.flush();
+    edit(a, redis, { topicIds: ['top_missing'] });
+    expect(await a.persistence.flush()).toBe(false);
+    expect(shown(a, redis)?.documentId).toBe('doc_1');
+    edit(a, redis, { topicIds: [] });
+    expect(await a.persistence.flush()).toBe(true);
+    expect((await stored(a, redis))?.documentId).toBe('doc_1');
   });
 });
 

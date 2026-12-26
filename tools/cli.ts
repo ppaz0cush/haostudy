@@ -34,5 +34,8 @@ const { loadTypeScript } = await import('./typescript.ts');
 const { runTool } = await loadTypeScript<{ runTool: (words: string[]) => Promise<number> }>(
   'tools/program.ts',
 );
+const code = await runTool(words);
+// A program that reads slowly would otherwise get only the beginning of a long answer. One like "head" stops reading.
+await new Promise((resolve) => process.stdout.once('error', resolve).write('', resolve));
 // Whatever is still open, such as an idle connection, must not keep a finished command alive.
-process.exit(await runTool(words));
+process.exit(code);

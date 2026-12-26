@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { currentSchemaVersion } from '@/contract';
 import { deleteConcepts, updateConcepts } from '@/domain';
 import { connect, runSql } from '../testing-server';
 import { copyOn, openApp, openTab, resetBrowser, type App } from '../testing-tabs';
-import type { CopyStore } from './copy';
+import { browserCopy, type CopyStore, type WorkspaceCopy } from './copy';
 
 beforeEach(resetBrowser);
 
@@ -137,5 +138,42 @@ describe('the copy of the workspace in this browser', () => {
       const started = await start({ ...copyOn(1), read: read as CopyStore['read'] });
       expect(started.collections).toEqual(await everythingOnTheServer(app));
     }
+  });
+});
+
+describe('the place where a browser keeps the copy', () => {
+  const caches = new Map<string, Map<string, string>>();
+  beforeEach(() => {
+    caches.clear();
+    vi.stubGlobal('caches', {
+      match: async (address: string, { cacheName }: { cacheName: string }) => {
+        const text = caches.get(cacheName)?.get(address);
+        return text === undefined ? undefined : new Response(text);
+      },
+      open: async (name: string) => ({
+        put: async (address: string, response: Response) =>
+          void caches.set(name, new Map([[address, await response.text()]])),
+      }),
+      delete: async (name: string) => caches.delete(name),
+    });
+  });
+  afterEach(() => void vi.unstubAllGlobals());
+  const copy = { id: 'wks_1', position: { revision: 3, head: 'b' }, loadedAt: 5 } as WorkspaceCopy;
+
+  it('gives back what it was given, until that is removed', async () => {
+    expect(await browserCopy.read()).toBeNull();
+    await browserCopy.write(copy);
+    expect(await browserCopy.read()).toEqual(copy);
+    await browserCopy.remove();
+    expect(await browserCopy.read()).toBeNull();
+  });
+
+  it('holds nothing for a version of the app that stores its data in another way', async () => {
+    await browserCopy.write(copy);
+    const [[name, content]] = [...caches] as [[string, Map<string, string>]];
+    const [[address, text]] = [...content] as [[string, string]];
+    const earlier = { ...(JSON.parse(text) as object), version: currentSchemaVersion() - 1 };
+    caches.set(name, new Map([[address, JSON.stringify(earlier)]]));
+    expect(await browserCopy.read()).toBeNull();
   });
 });

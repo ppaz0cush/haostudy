@@ -123,6 +123,17 @@ test.describe('questions', () => {
     await expect(panel(page)).toContainText('memory is fast');
   });
 
+  test('a question that is added to a concept belongs to the topics of the concept', async ({
+    page,
+  }) => {
+    await page.goto('/concepts/cpt_redis-functions');
+    await page.getByRole('button', { name: 'Add question' }).click();
+    await page.keyboard.type('Where do functions live?');
+    await page.keyboard.press('Enter');
+    await expect(panel(page).getByRole('button', { name: 'Topics' })).toHaveText('Redis');
+    await expect(panel(page).getByRole('link', { name: 'Redis Functions' })).toBeVisible();
+  });
+
   test('undo keeps a new question once its answer has been written, and says so', async ({
     page,
   }) => {
