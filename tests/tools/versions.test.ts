@@ -397,6 +397,7 @@ describe('changing the version while the app is running', () => {
   it('brings the data back when the new version fails only with the data itself', async () => {
     const user = await used({ one: 'update' });
     const bad = user.commit({ name: 'bad', fails: 'data' });
+    const { ino } = statSync(join(user.home, 'state/v3/d1/notes.sqlite'));
     expect(await user.run('start')).toMatchObject({ code: 0 });
     expect(user.events().slice(4)).toEqual([started('bad')[0], started('one')[1]]);
     expect(user.readNotes()).toBe('Mine and one and one and one');
@@ -404,9 +405,11 @@ describe('changing the version while the app is running', () => {
       current: user.one,
       problem: { reason: expect.stringContaining('This data is different') },
     });
-    // What was replaced is still there.
-    expect(readdirSync(join(user.home, 'replaced'))).toHaveLength(1);
-    expect(existsSync(join(user.home, 'versions', bad, 'data-before'))).toBe(false);
+    // What was replaced is still there, as the same file and not as a copy: the disk may be full.
+    const [replaced] = readdirSync(join(user.home, 'replaced'));
+    const file = join(user.home, 'replaced', replaced!, 'state/v3/d1/notes.sqlite');
+    expect(statSync(file).ino).toBe(ino);
+    expect(existsSync(join(user.home, 'versions', bad))).toBe(false);
   });
 
   it('brings the data back also when everything was killed in the middle', async () => {

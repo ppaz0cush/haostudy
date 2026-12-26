@@ -86,7 +86,8 @@ The app SHALL copy the database before an update changes it, and SHALL keep the 
 #### Scenario: Interrupted while the version changes
 
 - **WHEN** the app is killed or the computer goes off before the new version has started
-- **THEN** the next start uses the version from before, with the data as it was
+- **THEN** the next start goes on with the update
+- **AND** when the new version does not start then either, the version from before runs with the data as it was before the update
 
 ### Requirement: Going back to the version before
 

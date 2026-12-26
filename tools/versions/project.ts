@@ -87,7 +87,8 @@ export const readDate = (folder: string, commit: string): Promise<string> =>
 
 /** Copies exactly what was committed, whatever the folder of the project looks like. */
 export async function copyCommit(project: string, commit: string, target: string): Promise<void> {
-  await git(project, 'clone', '--quiet', '--local', '--no-checkout', '--no-tags', project, target);
+  // Without “--local”, which would insist on hard links and fail when the data is on another disk.
+  await git(project, 'clone', '--quiet', '--no-checkout', '--no-tags', project, target);
   await git(target, 'checkout', '--quiet', '--detach', commit);
 }
 

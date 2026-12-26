@@ -17,7 +17,7 @@ its migrations to the only copy of his knowledge. Two agents have already had a 
 - _The user decides when._ A start never updates. The running app offers what is new, prepares it beside itself after a click, and ends. The program that
   `npm start` has left waiting then starts the new version. A server that exchanges itself would have to keep old and new code apart in one process.
 - _The version before stays responsible until the new one answers._ `in-use.json` names both until then, and the databases are copied while nobody
-  writes. Whoever starts next can therefore undo the change, also after a power failure.
+  writes. Whoever starts next can therefore finish or undo the change, also after a power failure.
 - _Going back takes the present data along,_ so it is only offered when both versions store the same. Otherwise the older one would drop what it does not
   know.
 

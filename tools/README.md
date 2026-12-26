@@ -53,7 +53,7 @@ committed on `main` into `~/.haostudy/versions/<commit>`, and that copy does eve
 
 Two processes change a version together. The app (`update.ts`) prepares the new one, writes it into `in-use.json` with the one before as `previous`, and
 ends. The launcher (`start.ts`) sees that, copies the databases, and starts the new one. As soon as that sends the message `IS_RUNNING`, `previous` is
-taken out of the note. While it is there, the change is not finished, and whoever comes next undoes it.
+taken out of the note. While it is there, the change is not finished: the next start tries the new version again, and undoes everything when that does not come up.
 
 - **They run before any library is loaded,** like `cli.ts`. So they, and what they import, use nothing but Node and relative paths.
 - **Another version may call this one, or be called by it.** `start --data … --port … --app … --trial`, the message `IS_RUNNING` and the layout of a

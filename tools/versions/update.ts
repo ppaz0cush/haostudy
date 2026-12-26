@@ -28,6 +28,21 @@ export function createUpdater(home: string): Updater | null {
   let failed: Failure | null = atStart.failed ?? null;
   const change = Promise.withResolvers<void>();
 
+  const describeFailure = ({ reason }: Failure): Problem =>
+    /ENOSPC|no space left|disk is full/i.test(reason)
+      ? {
+          title: 'No space for the new version',
+          description:
+            'The disk is full. You go on with the version that you had, and your notes are as they were. Delete something that you do not need, and try again.',
+          reason,
+        }
+      : {
+          title: 'Changing the version did not work',
+          description:
+            'You go on with the one that you had, and your notes are as they were. Give the reason to an agent, who can repair it.',
+          reason,
+        };
+
   const changeTo = async (commit: string, more: Partial<InUse>): Promise<void> => {
     if (isChanging) return;
     isChanging = true;
@@ -86,14 +101,7 @@ export function createUpdater(home: string): Updater | null {
         isChanging,
         problem:
           // About an older version, it would only confuse.
-          failed && [newest, before].includes(failed.commit)
-            ? {
-                title: 'Changing the version did not work',
-                description:
-                  'You go on with the one that you had, and your notes are as they were. Give the reason to an agent, who can repair it.',
-                reason: failed.reason,
-              }
-            : unreadable,
+          failed && [newest, before].includes(failed.commit) ? describeFailure(failed) : unreadable,
       };
     },
   };

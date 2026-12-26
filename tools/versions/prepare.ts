@@ -19,16 +19,22 @@ export async function prepareVersion(
   commit: string,
 ): Promise<Version> {
   const version = versionAt(home, commit);
-  if (!existsSync(version.ready)) {
-    // Left by an attempt that was stopped.
-    remove(version.folder);
-    mkdirSync(version.folder, { recursive: true, mode: 0o700 });
-    await copyCommit(project, commit, version.code);
-    await addLibraries(home, version);
+  try {
+    if (!existsSync(version.ready)) {
+      // Left by an attempt that was stopped.
+      remove(version.folder);
+      mkdirSync(version.folder, { recursive: true, mode: 0o700 });
+      await copyCommit(project, commit, version.code);
+      await addLibraries(home, version);
+    }
+    await tryVersion(home, version);
+    writeFileSync(version.ready, '');
+    return version;
+  } catch (error) {
+    // Perhaps the disk is full, and half a version would keep it full.
+    if (!existsSync(version.ready)) remove(version.folder);
+    throw error;
   }
-  await tryVersion(home, version);
-  writeFileSync(version.ready, '');
-  return version;
 }
 
 /**

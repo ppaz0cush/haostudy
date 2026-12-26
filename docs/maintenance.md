@@ -53,8 +53,8 @@ whenever its tab is opened again. It offers what is new in the sidebar and in Se
 1. The new version is prepared next to the running one, and has to start once with a copy of the databases, including the migrations.
 2. The app stops, the databases are copied into the folder of the new version, and that one starts. This takes a few seconds. Open pages keep what is
    written meanwhile, and save it afterwards.
-3. If anything fails before the new version answers, also when the computer goes off, the version from before starts with the databases as they were.
-   The app says why.
+3. If anything fails before the new version answers, the version from before starts with the databases as they were, and the app says why. When the
+   computer goes off in between, the next start goes on with the update, and knows the way back as well.
 
 The version before stays on the disk. Settings, _Updates_, _Back to the version before_ uses it again, as long as both versions store the same.
 

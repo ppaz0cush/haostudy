@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs';
+import { realpathSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Refusal, tell } from '../command.ts';
 import { userFolder } from '../data/home.ts';
@@ -133,7 +133,10 @@ async function undoChange(
   previous: InUse,
   reason: string,
 ): Promise<InUse> {
-  await bringBackDatabases(home, versionAt(home, current));
+  const version = versionAt(home, current);
+  bringBackDatabases(home, version);
+  // Its space may be what the version from before needs now.
+  rmSync(version.folder, { recursive: true, force: true });
   const inUse = { ...previous, failed: { commit: current, reason } };
   writeInUse(home, inUse);
   await tellLast(home, inUse, reason);
