@@ -150,10 +150,12 @@ test.describe('Ctrl+K', () => {
 
   test('leaves titles where they are when texts arrive', async ({ page }) => {
     let answer = () => {};
+    const mayAnswer = new Promise<void>((resolve) => (answer = resolve));
     const isAsked = new Promise<void>((resolve) => {
+      // On a busy computer the letters come slowly, and there is more than one request.
       void page.route('**/search?*', async (route) => {
         resolve();
-        await new Promise<void>((release) => (answer = release));
+        await mayAnswer;
         await route.continue();
       });
     });
