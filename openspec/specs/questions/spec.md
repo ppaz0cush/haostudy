@@ -117,6 +117,15 @@ The app SHALL keep links to where a question comes from, such as the problem at 
 - **WHEN** a question with links is opened or practiced and its answer is still hidden
 - **THEN** its links are shown, because they lead to the task and not to the user's answer
 
+### Requirement: Mentioned in
+
+The app SHALL show on the page and in the side panel of a question which concepts and other questions link to it in their text, in the same way as for a concept (see `knowledge`).
+
+#### Scenario: No hints
+
+- **WHEN** the answer of the question that is shown is still hidden
+- **THEN** "Mentioned in" lists who links to it, and nothing about what its own answer links to
+
 ### Requirement: Creation from anywhere
 
 The app SHALL create a question from its wording alone, from any page, and from a concept or board node with topic and concept already linked.

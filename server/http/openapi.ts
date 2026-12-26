@@ -7,9 +7,9 @@ const DESCRIPTION = `HaoStudy is the knowledge base of one person, who also revi
 
 **Key.** Send \`Authorization: Bearer hsk_…\`. The user creates a key in the app under Settings, Account.
 
-**Where to start.** \`GET /overview\` explains the words and lists all topics and kinds of connection. \`GET /search\` finds things by their words. \`GET /concepts/{id}\` returns a concept with its text, connections, boards and questions.
+**Where to start.** \`GET /overview\` explains the words and lists all topics and kinds of connection. \`GET /search\` finds things by their words. \`GET /concepts/{id}\` returns a concept with its text, connections, boards and questions. \`GET /mentions\` finds the texts that link to it.
 
-**How things belong together.** A concept is one piece of knowledge and exists once. Topics group concepts and questions. A connection links two concepts with words that read like a sentence. A board shows concepts and the connections between them. A question belongs to any number of concepts, and reviews say how well the user could answer it. An attempt is what the user wrote to answer it from memory. The long text of a concept, the answer to a question and an attempt are documents.
+**How things belong together.** A concept is one piece of knowledge and exists once. Topics group concepts and questions. A connection links two concepts with words that read like a sentence. A board shows concepts and the connections between them. A question belongs to any number of concepts, and reviews say how well the user could answer it. An attempt is what the user wrote to answer it from memory. The long text of a concept, the answer to a question and an attempt are documents. A text can link to a concept or question, with \`[Redis](/concepts/<id>)\` or \`[…](/questions/<id>)\`; that is a link in a sentence, not a connection.
 
 **Changing.** Only the fields that you send change; a list, such as \`topicIds\`, is replaced as a whole. The open app shows a change within seconds, with the name of the key as its author. Every record has a \`version\`: send it as \`If-Match\` if your change depends on what you have read. Send an \`Idempotency-Key\` if you may have to repeat a request.
 

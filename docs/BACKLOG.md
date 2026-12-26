@@ -14,7 +14,6 @@ _Empty until the user has given feedback._
 - **Spaced repetition.** Suggest due questions from the review history (`QuestionReview`), which is recorded already.
 - **Interview simulation.** Timed sessions with follow-up questions, based on the practice session.
 - **AI assistance.** Suggest connections, missing concepts and questions. The user reviews every suggestion.
-- **Mentions.** Link to a concept while typing in a document, with backlinks.
 - **Import** from Markdown files or Notion. `domain/document` can parse Markdown already.
 - **Whole graph.** All concepts at once. A nice picture, but less useful than exploring from one concept.
 
@@ -32,6 +31,10 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
   same lines (`features/documents/outside-text.ts`). Left on purpose: it happens in about 2 of 1000 random rounds of
   `two-editors.test.tsx`, and none of 9000 rounds lost text. The history of ProseMirror silently skips the half of a step whose place is
   gone. Only a history of our own could undo a step completely or not at all.
+
+**Everywhere**
+
+- With the keyboard only, the sidebar comes before the page, about 60 Tab steps with many topics and boards. A link "Skip to content" would help.
 
 **Boards and exploration**
 
@@ -53,6 +56,8 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 ## Technical debt
 
+- Changing one thing at a time in the code, to see which mistake no test notices, was done for `src/domain` and `src/data`, for the server only as a
+  spot check (26 changes), and not for `tools/backup`.
 - `@cloudflare/vite-plugin` 2 needs another configuration, and that decides the name of the user's database file. Try it with a copy of a data folder
   ([libraries](libraries.md)).
 - A backup reads every file into memory, about five times the size of the archive (`tools/backup`). Worth changing when an archive passes 1 GB.

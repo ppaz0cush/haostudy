@@ -41,16 +41,20 @@ const ODD_NUMBERS = [0, -1, 1.5, 1e308, 2 ** 53];
 const ODD_THINGS: unknown[] = [null, true, [], {}, [[]], [null], { toString: 1 }];
 const ODD: readonly unknown[] = [...ODD_TEXTS, ...ODD_NUMBERS, ...ODD_THINGS];
 
-/** The same sequence every time, so that a failure can be repeated. */
-function createRandom(seed: number) {
-  let state = seed;
-  const next = () => (state = (state * 1_664_525 + 1_013_904_223) >>> 0) / 2 ** 32;
-  return {
-    chance: (share: number) => next() < share,
-    pick: <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!,
-  };
-}
-const { chance, pick } = createRandom(7);
+/**
+ * The same sequence every time, so that a failure can be repeated. Each request begins one of its own. Otherwise a new route
+ * would change all others, and somebody would look for an old mistake of theirs in what he has just written.
+ */
+let state = 0;
+const beginSequence = (seed: string) => {
+  state = Array.from(seed, (letter) => letter.charCodeAt(0)).reduce(
+    (hash, code) => (hash * 31 + code) >>> 0,
+    7,
+  );
+};
+const next = () => (state = (state * 1_664_525 + 1_013_904_223) >>> 0) / 2 ** 32;
+const chance = (share: number) => next() < share;
+const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
 
 /** Whatever has "Id" in its name gets the id of something that exists, most of the time. */
 type Ids = Record<'concept' | 'topic' | 'kind' | 'board' | 'question' | 'connection', string[]>;
@@ -158,6 +162,7 @@ it('no request of a program leads to an internal error, however odd it is', asyn
   let carriedOut = 0;
   for (let round = 0; round < ROUNDS; round++) {
     for (const { path, method, operation } of routes) {
+      beginSequence(`${round} ${method} ${path}`);
       if (method === 'delete' && chance(0.7)) continue;
       const { address, body } = createRequest(path, operation);
       const response = await program.send(method.toUpperCase(), address, body);
