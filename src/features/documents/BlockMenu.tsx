@@ -3,6 +3,7 @@ import {
   insertOrUpdateBlockForSlashMenu,
 } from '@blocknote/core/extensions';
 import { SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
+import type { Transaction } from '@tiptap/pm/state';
 import { LayoutTemplate } from 'lucide-react';
 import { selectTemplates, useEntities } from '@/data';
 import { DRAWING_BLOCK, type Template } from '@/domain';
@@ -32,7 +33,7 @@ export function BlockMenu({ editor }: { editor: DocumentEditor }) {
   return (
     <SuggestionMenuController<(query: string) => Promise<Entry[]>>
       triggerCharacter="/"
-      shouldOpen={(tr) => !isMentioning(editor) && startsWord(tr)}
+      shouldOpen={(tr) => !isMentioning(editor) && startsWord(tr) && !isAfterMethod(tr)}
       getItems={async (query) =>
         query
           ? findBlockTypes(query, templates)
@@ -46,6 +47,10 @@ export function BlockMenu({ editor }: { editor: DocumentEditor }) {
     />
   );
 }
+
+/** “GET /files” is an address of an API, and answers to design problems are full of them. */
+const isAfterMethod = ({ selection: { $from } }: Pick<Transaction, 'selection'>): boolean =>
+  /\b(GET|POST|PUT|PATCH|DELETE)\s$/.test($from.parent.textBetween(0, $from.parentOffset));
 
 /** These open something or have content from the start, which the editor knows best. */
 const BY_EDITOR = ['table', 'image', 'file', 'video', 'audio', EMOJI];

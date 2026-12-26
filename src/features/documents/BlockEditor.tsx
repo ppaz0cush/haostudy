@@ -13,7 +13,7 @@ import { keyOf, SHORTCUTS } from '@/shared/shortcuts';
 import { BlockMenu } from './BlockMenu';
 import { useFollowLink } from './document-links';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
-import { continueBelow, continueLastLine, openAroundCursor } from './cursor';
+import { continueBelow, continueLastLine, openAroundCursor, typeInto } from './cursor';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { EditorToolbar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
@@ -40,6 +40,8 @@ export interface BlockEditorProps {
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
   placeholder: string;
+  /** Ends typing before the editor is there, and returns what was typed. */
+  takeTyped: () => string;
 }
 
 /** The rich-text editor. It fails with content that its schema does not know, see SafeEditor. */
@@ -51,6 +53,7 @@ export function BlockEditor({
   isLast,
   offersTemplates,
   placeholder,
+  takeTyped,
 }: BlockEditorProps) {
   const theme = useResolvedTheme();
   const follow = useFollowLink();
@@ -85,10 +88,16 @@ export function BlockEditor({
     tables: { headers: true, cellBackgroundColor: true, cellTextColor: true, splitCells: true },
   });
 
+  const goOnTyping = useEffectEvent(() => {
+    const typed = takeTyped();
+    if (typed) typeInto(editor, typed);
+  });
   useEffect(() => {
+    if (!autoFocus) return;
     // Behind a drawing there is no line to go on in, and opening a text must not change it.
     if (autoFocus === 'end') continueLastLine(editor);
-    else if (autoFocus) editor.focus();
+    else editor.focus();
+    goOnTyping();
   }, [editor, autoFocus]);
 
   /**

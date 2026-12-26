@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, reload, test } from './fixtures';
+import { expect, reload, test, waitUntilSaved } from './fixtures';
 
 const grid = (page: Page) => page.getByRole('grid', { name: 'Concepts' });
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Concept' });
@@ -65,6 +65,36 @@ test.describe('knowledge', () => {
     // Its first letter is the shortcut for another concept.
     await page.keyboard.type('Close the space between two rows.');
     await expect(panel(page).locator('.bn-editor')).toHaveText('Close the space between two rows.');
+  });
+
+  test('what is typed while the editor is still loading is not lost', async ({ page }) => {
+    // As from a server far away, right after the start.
+    let arrive = () => {};
+    const hasArrived = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route('**/assets/SafeEditor-*.js', async (route) => {
+      await hasArrived;
+      await route.continue();
+    });
+    await page.reload();
+    await grid(page).focus();
+    await page.keyboard.press('c');
+    await page.keyboard.type('Gap locks');
+    await page.keyboard.press('Enter');
+    await expect(panel(page).getByLabel('Title')).toHaveValue('Gap locks');
+    await page.keyboard.type('Close the space between two rows.');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Questions and gaps');
+    await expect(panel(page).locator('.bn-editor')).toHaveCount(0);
+    arrive();
+    await expect(panel(page).locator('.bn-editor p')).toHaveText([
+      'Close the space between two rows.',
+      'Questions and gaps',
+    ]);
+    await page.keyboard.type(', and more.');
+    await expect(panel(page).locator('.bn-editor')).toContainText('Questions and gaps, and more.');
+    await waitUntilSaved(page);
+    await reload(page);
+    await expect(panel(page).locator('.bn-editor')).toContainText('Questions and gaps, and more.');
   });
 
   const WAYS_TO_LEAVE = {

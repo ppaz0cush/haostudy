@@ -5,7 +5,8 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
 - `EditableDocument` is what other features use for editing. It creates the document with the first edit,
   shows load errors, and loads the editor's code (900 KB) on demand. Until that is there, or when it cannot be fetched, the
   document can be read. Give it a `key` with the owner's id. An editor that is open is never unmounted, whatever happens to the
-  document: the user may be typing, and without the editor the letters would be shortcuts.
+  document: the user may be typing, and without the editor the letters would be shortcuts. For the same reason, `use-early-typing.tsx` has
+  the keyboard while the editor of a new text is still loading, and hands over what was typed.
 - `StoredReader` and `DocumentReader` show a document without the editor. Many of them fit on one page.
 - `show-passage.ts` scrolls to the `passage` that `EditableDocument` is given and marks it. It finds blocks by their id in the
   editor and in the reader. It must not change the editor's elements, because the editor would take that for something written.

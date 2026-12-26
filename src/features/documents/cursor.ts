@@ -35,6 +35,16 @@ export function continueLastLine(editor: DocumentEditor): boolean {
   return true;
 }
 
+/** Writes text at the cursor, a line for each Enter. When the cursor is nowhere, it goes on below everything. */
+export function typeInto(editor: DocumentEditor, text: string): void {
+  if (!editor.isFocused()) {
+    const last = editor.document.at(-1)!;
+    editor.setTextCursorPosition(editor.insertBlocks([{ type: 'paragraph' }], last, 'after')[0]!);
+    editor.focus();
+  }
+  editor.pasteText(text);
+}
+
 /**
  * Opens the closed part that the cursor has come into. Backspace joins a line with the last one above, which may be in
  * such a part: what was written would seem to be gone.

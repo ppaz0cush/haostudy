@@ -73,12 +73,18 @@ test('the menu for blocks leaves alone a "/" that belongs to a text', async ({ p
   await page.keyboard.type('See /xyz');
   await expect(page.getByText('No block with this name')).toBeVisible();
   await page.keyboard.press('Enter');
+  // Design problems are full of these.
+  await page.keyboard.type('DELETE /table');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await page.keyboard.press('Enter');
   await page.keyboard.type('/todo');
   await expect(page.getByRole('option').first()).toContainText('To-do list');
   await page.keyboard.press('Enter');
   await page.keyboard.type('Buy');
   await waitUntilSaved(page);
-  expect(await readMarkdown(server, id)).toBe('Read and/or\n\nSee /xyz\n\n- [ ] Buy\n');
+  expect(await readMarkdown(server, id)).toBe(
+    'Read and/or\n\nSee /xyz\n\nDELETE /table\n\n- [ ] Buy\n',
+  );
 });
 
 test('several lines become one box, and text again', async ({ page, server }) => {

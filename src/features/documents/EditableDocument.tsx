@@ -9,6 +9,7 @@ import { DocumentReader } from './DocumentReader';
 import { MissingText } from './MissingText';
 import type SafeEditor from './SafeEditor';
 import { useShownPassage } from './show-passage';
+import { useEarlyTyping } from './use-early-typing';
 
 let loadedEditor: typeof SafeEditor | null = null;
 
@@ -59,7 +60,17 @@ interface EditableDocumentProps {
 export function EditableDocument(props: EditableDocumentProps) {
   // After the data was replaced, e.g. by a backup, nothing of the old editor may be left.
   const epoch = useHistoryEpoch((state) => state.epoch);
-  return <OpenDocument key={epoch} {...props} />;
+  return <WithKeyboard key={epoch} {...props} />;
+}
+
+function WithKeyboard(props: EditableDocumentProps) {
+  const { field, take } = useEarlyTyping(Boolean(props.autoFocus));
+  return (
+    <>
+      {field}
+      <OpenDocument {...props} takeTyped={take} />
+    </>
+  );
 }
 
 function OpenDocument({
@@ -73,7 +84,8 @@ function OpenDocument({
   isLast,
   offersTemplates,
   passage,
-}: EditableDocumentProps) {
+  takeTyped,
+}: EditableDocumentProps & { takeTyped: () => string }) {
   const entry = useDocument(documentId);
   const stored = entry.status === 'ready' ? entry.value.blocks : null;
   // Once there is something to write in, it stays whatever happens. When nothing was written yet, for example, the
@@ -126,6 +138,7 @@ function OpenDocument({
           autoFocus={autoFocus || startsAgain}
           isLast={isLast}
           offersTemplates={offersTemplates}
+          takeTyped={takeTyped}
           onChange={(blocks, basedOn) => {
             if (documentId) {
               saveDocument(documentId, blocks, basedOn);

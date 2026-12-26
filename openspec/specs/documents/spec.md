@@ -22,8 +22,13 @@ The app SHALL offer headings, bold, italic, underline, strikethrough, inline cod
 
 #### Scenario: A "/" that belongs to the text
 
-- **WHEN** the user types "and/or", or "/" with a word that no block has, and presses Enter
+- **WHEN** the user types "and/or", an address such as "DELETE /table", or "/" with a word that no block has, and presses Enter
 - **THEN** the line stays as it was typed, and the next one begins
+
+#### Scenario: Faster than the editor
+
+- **WHEN** the user creates a concept right after the start and writes on at once, while the editor is still loading
+- **THEN** everything that was typed is in the text, and writing goes on behind it
 
 #### Scenario: Empty space below the text
 
