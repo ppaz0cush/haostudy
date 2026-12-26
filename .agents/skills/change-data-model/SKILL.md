@@ -28,8 +28,8 @@ There are two histories to continue: the **data format** (records as the app and
    never change a file that was applied to real data or is on `main`, because no database would notice, and every request would fail.
    `tests/build/migrations.test.ts` has the checksum of each file. Then add the field to `server/records/definitions.ts`; all SQL is made
    from it.
-   - A new table that is private, or only derived from others, goes into its list in `server/maintenance/tables.ts`, and into `NOT_INCLUDED` in
-     `tools/backup/write.ts`. The user reads there what a backup leaves out.
+   - A new table that is private, or only derived from others, goes into its list in `server/maintenance/tables.ts`. Everything else is in every
+     backup and can be read by programs.
 4. **Creation.** Set the default in the `create…` operation.
 5. **Tests.** `src/data/earlier-versions.test.ts` restores and imports data of every version, and `tests/build/migrations.test.ts` checks
    that steps 2 and 3 lead to the same result with it. Both fail until there is a backup of the new version. Make it with the app:

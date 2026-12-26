@@ -1,17 +1,22 @@
 import { ApiError } from '../http/errors';
 
 /** Who may use the app, and what is going on at the moment. It belongs to one installation, so it never leaves it. */
-export const PRIVATE_TABLES: readonly string[] = [
+const PRIVATE = [
   'sessions',
   'credentials',
   'known_browsers',
   'failed_sign_ins',
   'remembered_answers',
   'uploads',
-];
+] as const;
+export const PRIVATE_TABLES: readonly string[] = PRIVATE;
 
 /** What the search has prepared from the records (`search/texts.ts`). It makes that again wherever it is missing. */
-export const DERIVED_TABLES: readonly string[] = ['search_texts', 'search_progress'];
+const DERIVED = ['search_texts', 'search_progress'] as const;
+export const DERIVED_TABLES: readonly string[] = DERIVED;
+
+/** The user reads about each of them in every backup, so the compiler asks for the words (`tools/backup/write.ts`). */
+export type NotCopiedTable = (typeof PRIVATE | typeof DERIVED)[number];
 
 /** What a copy of the data does without. */
 export const NOT_COPIED_TABLES: readonly string[] = [...PRIVATE_TABLES, ...DERIVED_TABLES];

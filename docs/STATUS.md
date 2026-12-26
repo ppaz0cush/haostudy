@@ -20,9 +20,10 @@ scenarios after every push.
 
 ## Now
 
-**In progress on 2026-12-26:** a review of the whole project in five areas, on the branches `ppaz0cush/review-app`, `-server`, `-tools`, `-versions` and
-`-tests`, each in a worktree of its own (`git worktree list`). They are merged into `feat/backend` one by one. New features for the user's preparation
-follow. If this was interrupted: merge what is complete, and give up the rest.
+**In progress on 2026-12-26:** the whole project was reviewed in five areas. App, server, tools and stored data are merged; the tests follow
+(`ppaz0cush/review-tests`). New features for the user are on `ppaz0cush/build-…`, each in a worktree of its own (`git worktree list`): links between
+texts with "@", templates, long notes and pasting from Notion, and a safe start with updates by a button (`everyday`). They are merged into
+`feat/backend` when they are finished. If this was interrupted: merge what is complete, and give up the rest.
 
 **Next: the user tries it.** An instance with demo content is at http://localhost:5200, with its data in `~/haostudy-acceptance`. If it does not
 run any more, start it in the folder of `feat/backend`: `npm start -- --data ~/haostudy-acceptance --port 5200`. Fix what the user finds first.
