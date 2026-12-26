@@ -80,6 +80,7 @@ port of its own: `npm start -- --data <empty folder> --port 5190`. In a second w
    short proposal in `openspec/changes/<name>/proposal.md`.
 2. **Change** the smallest set of files. Improve what you touch, leave alone what you do not.
 3. **Test.** Reproduce a bug with a failing test before fixing it. New behavior gets a scenario in `tests/e2e`.
+   [What to run after which change](docs/testing.md#what-to-run-after-a-change-and-where-a-test-belongs).
 4. **Look at it.** Open the app in a browser, use the feature, check both themes and the console (`verify-app`). A passing build proves
    nothing about a feature.
 5. **Write it down** in the same commit: behavior in the spec, structure in the module README, progress in `docs/STATUS.md`.
@@ -87,3 +88,7 @@ port of its own: `npm start -- --data <empty folder> --port 5190`. In a second w
    `--no-verify`. The check does not run the scenarios: do that yourself after merging branches. Do not push or publish without being asked.
 
 If you cannot finish, leave the work so that the next agent can go on (`continue-work`).
+
+**Several agents at once** work in worktrees of their own, with ports of their own, and with `export VITEST_MAX_WORKERS=4 E2E_WORKERS=2`: too many tests at
+once have already brought this computer down. One of them merges. He alone changes `docs/STATUS.md` and `docs/BACKLOG.md`, gives out the next numbers of
+migrations, data versions and decisions, and has all scenarios run after every merge.

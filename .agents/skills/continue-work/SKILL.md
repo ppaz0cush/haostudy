@@ -23,7 +23,8 @@ Without anything unfinished: "Next" in `docs/BACKLOG.md`, and otherwise ask the 
 
 ## Handing over
 
-1. Commit everything that works, in steps that make sense on their own. If the checks refuse the rest, leave it uncommitted and say so.
+1. Commit everything that works, in steps that make sense on their own. If the checks refuse the rest, leave it uncommitted and say so. Commit
+   early while you work, and keep no notes in `/tmp`: this computer has stopped without a warning before, and that folder was empty afterwards.
 2. In `docs/STATUS.md`, "Now": what works and how you have verified it, what is open, the next step, what is risky, and the files that matter. Replace
    what is no longer true. Tick a task only when it is verified.
 3. Decisions that somebody would question go to `docs/decisions`, and things you have noticed on the way to `docs/BACKLOG.md`.
