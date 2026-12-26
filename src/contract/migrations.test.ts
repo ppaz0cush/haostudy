@@ -51,7 +51,7 @@ describe('upgrading data of an earlier version', () => {
     };
     expect(migrateRecord('savedViews', simple, 4)).toEqual({
       id: 'a',
-      filter: { text: '', statuses: ['new', 'editing'] },
+      filter: { text: '', statuses: ['new', 'editing'], topicMatch: 'any' },
       layout: {
         sorting: [{ id: 'status', desc: false }],
         hiddenColumns: [],
@@ -76,7 +76,7 @@ describe('upgrading data of an earlier version', () => {
     };
     expect(migrateRecord('savedViews', withDifficulty, 4)).toEqual({
       id: 'b',
-      filter: { text: 'cache' },
+      filter: { text: 'cache', topicMatch: 'any' },
       layout: {
         sorting: [{ id: 'title', desc: false }],
         hiddenColumns: ['note'],

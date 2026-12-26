@@ -23,6 +23,7 @@ import {
   sentReferenceSchema,
   statusField,
   statusFilter,
+  linkMatch,
   topicFilter,
   topicIdsField,
 } from '../shared/fields';
@@ -101,7 +102,9 @@ export const questionPageSchema = pageOf(questionSchema);
 
 export const questionQuery = z.strictObject({
   topicIds: topicFilter,
+  topicMatch: linkMatch('topicIds'),
   conceptIds: listOf(z.string(), 'Ids of concepts that the question is about'),
+  conceptMatch: linkMatch('conceptIds'),
   status: statusFilter,
   priority: priorityFilter,
   confidence: listOf(

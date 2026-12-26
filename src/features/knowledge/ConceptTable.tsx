@@ -2,7 +2,7 @@ import { Archive, ArchiveRestore, BookOpen, CopyPlus, Tags, Trash2 } from 'lucid
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { selectAdjacency, useEntities } from '@/data';
-import { filterConcepts, type Id } from '@/domain';
+import { filterConcepts, linksToInherit, type Id } from '@/domain';
 import { TableWorkspace, useTableView } from '@/features/table-views';
 import { usePeek } from '@/navigation';
 import { SHORTCUTS } from '@/shared/shortcuts';
@@ -34,7 +34,7 @@ export function ConceptTable({ topicId }: { topicId?: Id }) {
     () =>
       filterConcepts(
         concepts.values(),
-        topicId ? { ...filter, topicIds: [topicId] } : filter,
+        topicId ? { ...filter, topicIds: [topicId], topicMatch: 'any' } : filter,
         (id) => adjacency.has(id),
       ),
     [concepts, filter, topicId, adjacency],
@@ -52,7 +52,10 @@ export function ConceptTable({ topicId }: { topicId?: Id }) {
       groupings={groupings}
       filters={<ConceptFilters view={view} embedded={topicId !== undefined} />}
       onCreate={() =>
-        openNewConcept({ topicIds: topicId ? [topicId] : filter.topicIds, open: openConcept })
+        openNewConcept({
+          topicIds: topicId ? [topicId] : linksToInherit(filter.topicIds, filter.topicMatch),
+          open: openConcept,
+        })
       }
       getMenu={(menuRows, anchor, key) =>
         conceptMenu(menuRows, {

@@ -1,5 +1,6 @@
 import type { Id, Priority, Status } from '../entities/common';
 import type { Confidence, Question } from '../entities/question';
+import { matchLinks, type LinkMatch } from './link-match';
 import { containsWords, queryWords } from './text';
 
 /** 0 stands for "not rated yet". */
@@ -8,7 +9,9 @@ export type ConfidenceFilterValue = Confidence | 0;
 export interface QuestionFilter {
   text: string;
   topicIds: Id[];
+  topicMatch: LinkMatch;
   conceptIds: Id[];
+  conceptMatch: LinkMatch;
   statuses: Status[];
   priorities: Priority[];
   confidences: ConfidenceFilterValue[];
@@ -21,7 +24,9 @@ export interface QuestionFilter {
 export const EMPTY_QUESTION_FILTER: QuestionFilter = {
   text: '',
   topicIds: [],
+  topicMatch: 'any',
   conceptIds: [],
+  conceptMatch: 'any',
   statuses: [],
   priorities: [],
   confidences: [],
@@ -39,8 +44,8 @@ export function filterQuestions(
   now: number = Date.now(),
 ): Question[] {
   const words = queryWords(filter.text);
-  const topics = new Set(filter.topicIds);
-  const concepts = new Set(filter.conceptIds);
+  const hasTopics = matchLinks(filter.topicIds, filter.topicMatch);
+  const hasConcepts = matchLinks(filter.conceptIds, filter.conceptMatch);
   const staleBefore =
     filter.notReviewedForDays === null
       ? null
@@ -48,8 +53,7 @@ export function filterQuestions(
   const result: Question[] = [];
   for (const question of questions) {
     if ((question.archivedAt !== null) !== filter.archived) continue;
-    if (topics.size > 0 && !question.topicIds.some((id) => topics.has(id))) continue;
-    if (concepts.size > 0 && !question.conceptIds.some((id) => concepts.has(id))) continue;
+    if (!hasTopics(question.topicIds) || !hasConcepts(question.conceptIds)) continue;
     if (filter.statuses.length > 0 && !filter.statuses.includes(question.status)) continue;
     if (filter.priorities.length > 0 && !filter.priorities.includes(question.priority)) continue;
     if (filter.confidences.length > 0 && !filter.confidences.includes(question.confidence ?? 0))

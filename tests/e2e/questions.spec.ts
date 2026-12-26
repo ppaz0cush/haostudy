@@ -35,6 +35,83 @@ test.describe('questions', () => {
     await expect.poll(() => count(page)).toBe(all);
   });
 
+  test('shows what does not have a topic or knowledge, and what has none', async ({ page }) => {
+    const all = await count(page);
+    const topic = page.getByRole('button', { name: /^(Filter by topic|Topic: )/ });
+    const knowledge = page.getByRole('button', { name: /^(Filter by knowledge|Knowledge: )/ });
+    const cells = (column: string) => grid(page).locator(`[role=gridcell][data-column=${column}]`);
+
+    await topic.click();
+    await page.getByRole('combobox', { name: 'Topics' }).fill('kafka');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => count(page)).toBeLessThan(all);
+    const kafka = await count(page);
+    await page.getByRole('radio', { name: 'Does not contain' }).click();
+    await expect.poll(() => count(page)).toBe(all - kafka);
+    await expect(topic).toHaveAccessibleName('Topic: not Kafka');
+    await expect(cells('topics').filter({ hasText: 'Kafka' })).toHaveCount(0);
+    // The arrow keys go through all four, although the list of topics comes and goes.
+    await page.keyboard.press('ArrowRight');
+    await expect(topic).toHaveAccessibleName('Topic: is empty');
+    await expect(page.getByRole('combobox', { name: 'Topics' })).toBeHidden();
+    await expect(page.getByText('No question matches these filters')).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => count(page)).toBe(all);
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('radio', { name: 'Contains', exact: true })).toBeFocused();
+    await expect(topic).toHaveAccessibleName('Topic: Kafka');
+    await page.keyboard.press('Escape');
+
+    // One topic without a part of it, which a new question must not get.
+    await knowledge.click();
+    await page.getByRole('combobox', { name: 'Concepts' }).fill('consumer group');
+    await page.keyboard.press('Enter');
+    await page.getByRole('radio', { name: 'Does not contain' }).click();
+    await page.keyboard.press('Escape');
+    const name = await knowledge.getAttribute('aria-label');
+    expect(name).toBe('Knowledge: not Kafka Consumer Group');
+    await expect.poll(() => count(page)).toBeLessThan(kafka);
+    const left = await count(page);
+    await reload(page);
+    await expect(knowledge).toHaveAccessibleName(name!);
+    await expect.poll(() => count(page)).toBe(left);
+    await page.getByRole('button', { name: 'New question' }).click();
+    await page.keyboard.type('What is left?');
+    await page.keyboard.press('Enter');
+    await expect(panel(page).getByRole('button', { name: 'Topics' })).toHaveText('Kafka');
+    await expect(panel(page).getByRole('button', { name: 'Link knowledge' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Clear topic filter' }).click();
+    await expect(topic).toHaveAccessibleName('Filter by topic');
+  });
+
+  test('knowledge brings its topics along, and they can be removed again', async ({ page }) => {
+    await page.getByRole('button', { name: 'New question' }).click();
+    await page.keyboard.type('What did I miss?');
+    await page.keyboard.press('Enter');
+    const topics = panel(page).getByRole('button', { name: 'Topics' });
+    await panel(page).getByRole('button', { name: 'Link knowledge' }).click();
+    await page.getByRole('combobox', { name: 'Concepts' }).fill('topic exchange');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await expect(topics).toContainText('RabbitMQ');
+    // One step, although two things have changed.
+    await page.keyboard.press('Control+z');
+    await expect(topics).not.toContainText('RabbitMQ');
+    await expect(panel(page).getByRole('link', { name: 'Topic Exchange' })).toHaveCount(0);
+    await page.keyboard.press('Control+Shift+z');
+    await expect(topics).toContainText('RabbitMQ');
+
+    await topics.click();
+    await page.getByRole('combobox', { name: 'Topics' }).fill('rabbitmq');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await expect(topics).not.toContainText('RabbitMQ');
+    await reload(page);
+    await expect(panel(page).getByRole('link', { name: 'Topic Exchange' })).toBeVisible();
+    await expect(topics).not.toContainText('RabbitMQ');
+  });
+
   test('sorts by several columns', async ({ page }) => {
     await page.getByRole('columnheader', { name: 'Priority' }).click();
     await page.getByRole('columnheader', { name: 'Confidence' }).click({ modifiers: ['Shift'] });

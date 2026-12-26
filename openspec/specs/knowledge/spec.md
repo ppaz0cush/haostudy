@@ -30,6 +30,7 @@ The app SHALL list all concepts in a table that can be filtered by text, topic, 
 
 - **WHEN** several filters are active
 - **THEN** a concept is shown if it matches any chosen value of each property
+- **AND** the filter for topics can also find concepts that do not have any of the chosen ones, have none at all, or have some (see `questions`)
 
 #### Scenario: Return to the table
 

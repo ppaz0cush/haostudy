@@ -146,6 +146,36 @@ describe('filters', () => {
     expect(match({ statuses: ['new'], priorities: ['high'] })).toEqual(['persistence aof']);
   });
 
+  it('finds what does not have a topic, what has none, and what has some', () => {
+    const filed = [...questions, question('unfiled', {})];
+    const find = (patch: object) =>
+      filterQuestions(filed, { ...EMPTY_QUESTION_FILTER, ...patch }, now).map(({ id }) => id);
+    expect(find({ topicIds: ['redis'], topicMatch: 'none' })).toEqual(['partitions', 'unfiled']);
+    expect(find({ topicIds: ['db', 'kafka'], topicMatch: 'none' })).toEqual([
+      'persistence rdb',
+      'unfiled',
+    ]);
+    // What was chosen before does not matter, and nothing chosen excludes nothing.
+    expect(find({ topicIds: ['redis'], topicMatch: 'empty' })).toEqual(['unfiled']);
+    expect(find({ topicIds: ['redis'], topicMatch: 'filled' })).toHaveLength(3);
+    expect(find({ topicMatch: 'none' })).toHaveLength(4);
+  });
+
+  it('finds a topic without the questions about one of its concepts', () => {
+    const java = [
+      question('volatile', { topicIds: ['java'] }),
+      question('n+1', { topicIds: ['java'], conceptIds: ['hibernate'] }),
+      question('acks', { topicIds: ['kafka'] }),
+    ];
+    const filter = {
+      ...EMPTY_QUESTION_FILTER,
+      topicIds: ['java'],
+      conceptIds: ['hibernate'],
+      conceptMatch: 'none' as const,
+    };
+    expect(filterQuestions(java, filter, now).map(({ id }) => id)).toEqual(['volatile']);
+  });
+
   it('treats unrated and never reviewed questions as needing review', () => {
     expect(match({ confidences: [0, 2] })).toEqual(['persistence rdb', 'partitions']);
     expect(match({ notReviewedForDays: 7 })).toEqual(['persistence aof', 'partitions']);

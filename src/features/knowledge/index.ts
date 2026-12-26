@@ -3,7 +3,7 @@ export { openBoardPicker } from './board-picker';
 export { conceptActions } from './concept-actions';
 export { showConceptTab } from './concept-tab';
 export { ConceptPanel } from './ConceptPanel';
-export { openConceptPicker } from './ConceptPicker';
+export { ConceptPicker, openConceptPicker } from './ConceptPicker';
 export { ConceptQuickAdd } from './ConceptQuickAdd';
 export { ConceptTable } from './ConceptTable';
 export {

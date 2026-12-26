@@ -90,7 +90,9 @@ export function useTableView<F extends { archived: boolean }>(source: TableViewS
     liveFilter: <K extends keyof F>(key: K) =>
       live(store, (state) => state.filter[key] ?? initial.filter[key]),
     liveLayout: live(store, (state) => state.layout),
-    setFilter: (patch: Partial<F>) => store.setState({ filter: { ...filter, ...patch } }),
+    /** A popover stays open for several changes, so each one starts from what is there by then. */
+    setFilter: (patch: Partial<F>) =>
+      store.setState((state) => ({ filter: { ...initial.filter, ...state.filter, ...patch } })),
     setLayout: (patch: Partial<TableLayout>) =>
       store.setState((state) => ({ layout: { ...state.layout, ...patch } })),
     clearFilter: () => store.setState({ filter: initial.filter }),

@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 import { currentSchemaVersion } from '@/data';
 import { EMPTY_CONCEPT_FILTER, type ConceptView } from '@/domain';
@@ -45,6 +45,15 @@ it('drops only what it cannot use from the filters and columns of another versio
     filter: { ...EMPTY_CONCEPT_FILTER, text: 'redis' },
     layout: { ...initial.layout, groupBy: 'topic' },
   });
+});
+
+it('keeps the first of two changes that a filter makes while its popover is open', () => {
+  const source = createView();
+  const { result } = renderHook(() => useTableView(source));
+  const { setFilter } = result.current;
+  act(() => setFilter({ topicIds: ['top_1'] }));
+  act(() => setFilter({ topicMatch: 'none' }));
+  expect(result.current.filter).toMatchObject({ topicIds: ['top_1'], topicMatch: 'none' });
 });
 
 it('does not take what it reads again for a change of the view', () => {

@@ -14,6 +14,7 @@ import {
   sentReferenceSchema,
   statusField,
   statusFilter,
+  linkMatch,
   topicFilter,
   topicIdsField,
 } from '../shared/fields';
@@ -69,6 +70,7 @@ export const conceptPageSchema = pageOf(conceptSchema);
 
 export const conceptQuery = z.strictObject({
   topicIds: topicFilter,
+  topicMatch: linkMatch('topicIds'),
   status: statusFilter,
   priority: priorityFilter,
   document: z.enum(['any', 'with', 'without']).default('any').meta({

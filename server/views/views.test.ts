@@ -11,7 +11,9 @@ it('programs can read what the user looks at often', async () => {
   const filter: QuestionView['filter'] = {
     text: '',
     topicIds: [],
+    topicMatch: 'empty',
     conceptIds: [],
+    conceptMatch: 'none',
     statuses: [],
     priorities: ['high'],
     confidences: [0, 1],

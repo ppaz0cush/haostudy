@@ -36,6 +36,22 @@ export function updateQuestions(tx: Tx, ids: readonly Id[], patch: QuestionPatch
   for (const id of ids) tx.update('questions', id, { ...patch, updatedAt });
 }
 
+/** Topics that a question about these concepts belongs to as well. */
+export const topicsOfConcepts = (tx: Tx, conceptIds: readonly Id[]): Id[] =>
+  conceptIds.flatMap((id) => tx.get('concepts', id)?.topicIds ?? []);
+
+/**
+ * Sets what a question is about. The topics of a concept come with it, but only at the moment when it is linked: whoever
+ * removes one of them afterwards wants the concept without it.
+ */
+export function linkConcepts(tx: Tx, questionId: Id, conceptIds: readonly Id[]): void {
+  const question = tx.get('questions', questionId);
+  if (!question) return;
+  const added = conceptIds.filter((id) => !question.conceptIds.includes(id));
+  const topicIds = [...new Set([...question.topicIds, ...topicsOfConcepts(tx, added)])];
+  updateQuestions(tx, [questionId], { conceptIds, topicIds });
+}
+
 export function setQuestionsArchived(tx: Tx, ids: readonly Id[], archived: boolean): void {
   updateQuestions(tx, ids, { archivedAt: archived ? nowIso() : null });
 }

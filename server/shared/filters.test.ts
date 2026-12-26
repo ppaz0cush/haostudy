@@ -84,6 +84,10 @@ it.each<[string, Partial<ConceptFilter>]>([
   ['document=with', { document: 'with' }],
   ['document=without', { document: 'without' }],
   ['isolated=true', { connections: 'isolated' }],
+  ['topicIds=top_0&topicMatch=none', { topicIds: ['top_0'], topicMatch: 'none' }],
+  ['topicMatch=none', { topicMatch: 'none' }],
+  ['topicMatch=empty', { topicMatch: 'empty' }],
+  ['topicMatch=filled', { topicMatch: 'filled' }],
   ['topicIds=top_2&isolated=true', { topicIds: ['top_2'], connections: 'isolated' }],
 ])('concepts with %s are those that the app shows', async (query, filter) => {
   const connected = new Set<string>(CONNECTED.flat());
@@ -99,6 +103,12 @@ it.each<[string, Partial<QuestionFilter>]>([
   ['archived=yes', { archived: true }],
   ['topicIds=top_0,top_2', { topicIds: ['top_0', 'top_2'] }],
   ['conceptIds=cpt_1,cpt_3', { conceptIds: ['cpt_1', 'cpt_3'] }],
+  [
+    'topicIds=top_0&conceptIds=cpt_1&conceptMatch=none',
+    { topicIds: ['top_0'], conceptIds: ['cpt_1'], conceptMatch: 'none' },
+  ],
+  ['topicMatch=empty&conceptMatch=filled', { topicMatch: 'empty', conceptMatch: 'filled' }],
+  ['topicMatch=filled&conceptMatch=empty', { topicMatch: 'filled', conceptMatch: 'empty' }],
   ['status=editing', { statuses: ['editing'] }],
   ['priority=medium,low', { priorities: ['medium', 'low'] }],
   ['confidence=0,4', { confidences: [0, 4] }],

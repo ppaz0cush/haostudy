@@ -116,6 +116,20 @@ const MIGRATIONS: readonly Migration[] = [
     description: 'Questions have links and attempts',
     tables: { questions: (record: object) => ({ references: [], ...record }) },
   },
+  {
+    version: 9,
+    description: 'Views can also show what does not have a topic or concept, or has none at all',
+    tables: {
+      savedViews: (view: { scope?: string; filter?: object }) => ({
+        ...view,
+        filter: {
+          topicMatch: 'any',
+          ...(view.scope === 'questions' && { conceptMatch: 'any' }),
+          ...view.filter,
+        },
+      }),
+    },
+  },
 ];
 
 const INITIAL_SCHEMA_VERSION = 1;

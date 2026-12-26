@@ -1,5 +1,5 @@
 import { transact, useEntities } from '@/data';
-import { createQuestion, type Id } from '@/domain';
+import { createQuestion, topicsOfConcepts, type Id } from '@/domain';
 import { Input } from '@/shared/ui/Input';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
@@ -16,7 +16,7 @@ interface NewQuestionOptions {
 
 /**
  * Quick capture of an interview question: wording, Enter, done. It is part of the knowledge
- * feature because questions are created from concepts and boards as well.
+ * feature because questions are created from concepts and boards as well. It gets the topics of its concepts, too.
  */
 export function openNewQuestion({
   topicIds = [],
@@ -37,7 +37,9 @@ export function openNewQuestion({
           createQuestion(tx, {
             title,
             conceptIds,
-            topicIds: topicIds.filter((id) => topics.has(id)),
+            topicIds: [...new Set([...topicIds, ...topicsOfConcepts(tx, conceptIds)])].filter(
+              (id) => topics.has(id),
+            ),
           }),
         );
         close();
@@ -49,7 +51,7 @@ export function openNewQuestion({
   ));
 }
 
-/** Adds a question about a concept, in the concept's topics. */
+/** Adds a question about a concept. */
 export function openNewQuestionFor(
   conceptId: Id,
   anchor: PopupAnchor,
@@ -61,7 +63,6 @@ export function openNewQuestionFor(
     anchor,
     open,
     conceptIds: [conceptId],
-    topicIds: concept.topicIds,
     placeholder: `Interview question about ${concept.title}`,
   });
 }

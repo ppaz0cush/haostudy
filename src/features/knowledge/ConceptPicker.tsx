@@ -19,12 +19,12 @@ export function openConceptPicker(
   anchor: PopupAnchor,
   value: Live<readonly Id[]>,
   onChange: (value: Id[]) => void,
-  options: Pick<ConceptPickerProps, 'canCreate' | 'topicIds'> = {},
+  options: Pick<ConceptPickerProps, 'topicIds'> = {},
 ): void {
   openPopover(anchor, () => <ConceptPicker value={value} onChange={onChange} {...options} />);
 }
 
-function ConceptPicker({ value, onChange, canCreate = true, topicIds }: ConceptPickerProps) {
+export function ConceptPicker({ value, onChange, canCreate = true, topicIds }: ConceptPickerProps) {
   const chosen = useLive(value);
   const concepts = useEntities((state) => state.concepts);
   const topics = useEntities((state) => state.topics);

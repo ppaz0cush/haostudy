@@ -1,27 +1,27 @@
 import { Tags } from 'lucide-react';
 import { useEntities } from '@/data';
-import type { Id } from '@/domain';
-import { useLive, type Live } from '@/shared/lib/live';
-import { FilterButton } from '@/shared/ui/FilterButton';
-import { openTopicPicker } from './TopicPicker';
+import type { Id, LinkMatch } from '@/domain';
+import type { Live } from '@/shared/lib/live';
+import { LinkFilter } from '@/shared/ui/LinkFilter';
+import { TopicPicker } from './TopicPicker';
 
 interface TopicFilterProps {
   value: Live<readonly Id[]>;
+  match: Live<LinkMatch>;
   onChange: (topicIds: Id[]) => void;
+  onMatchChange: (match: LinkMatch) => void;
 }
 
-/** Shows rows that belong to any of the chosen topics. */
-export function TopicFilter({ value, onChange }: TopicFilterProps) {
+/** Shows rows that have any or none of the chosen topics, no topic at all, or some topic. */
+export function TopicFilter(props: TopicFilterProps) {
   const topics = useEntities((state) => state.topics);
   return (
-    <FilterButton
+    <LinkFilter
+      {...props}
       icon={Tags}
       label="Topic"
-      summary={useLive(value)
-        .map((id) => topics.get(id)?.name ?? 'Deleted topic')
-        .join(', ')}
-      onOpen={(anchor) => openTopicPicker(anchor, value, onChange, { canCreate: false })}
-      onClear={() => onChange([])}
+      nameOf={(id) => topics.get(id)?.name ?? 'Deleted topic'}
+      picker={<TopicPicker value={props.value} onChange={props.onChange} canCreate={false} />}
     />
   );
 }

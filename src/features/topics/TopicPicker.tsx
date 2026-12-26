@@ -18,12 +18,11 @@ export function openTopicPicker(
   anchor: PopupAnchor,
   value: Live<readonly Id[]>,
   onChange: (value: Id[]) => void,
-  options: Pick<TopicPickerProps, 'canCreate'> = {},
 ): void {
-  openPopover(anchor, () => <TopicPicker value={value} onChange={onChange} {...options} />);
+  openPopover(anchor, () => <TopicPicker value={value} onChange={onChange} />);
 }
 
-function TopicPicker({ value, onChange, canCreate = true }: TopicPickerProps) {
+export function TopicPicker({ value, onChange, canCreate = true }: TopicPickerProps) {
   const chosen = useLive(value);
   const topics = useEntities(selectTopics);
   return (

@@ -190,6 +190,27 @@ test.describe('revision', () => {
     await expect(page.getByText(/^3 \/ /)).toBeVisible();
   });
 
+  test('nothing but the question is shown before the answer', async ({ page }) => {
+    await page.goto('/questions');
+    await page.getByLabel('Filter questions').fill('fan out invoices');
+    await page.getByRole('button', { name: 'Practice these' }).click();
+    const main = page.getByRole('main');
+    const question = main.getByRole('heading', { level: 2 });
+    const facts = [
+      main.getByRole('link', { name: 'RabbitMQ' }),
+      main.getByRole('button', { name: 'Priority' }),
+      main.getByRole('button', { name: 'Status' }),
+      main.getByRole('img', { name: /Weak|Partial|Good|Fluent|Blank|Not rated/ }).first(),
+    ];
+    await expect(question).toBeVisible();
+    for (const fact of facts) await expect(fact).toHaveCount(0);
+    const before = await question.boundingBox();
+    await page.keyboard.press('Space');
+    for (const fact of facts) await expect(fact).toBeVisible();
+    // It stays where it is.
+    expect(await question.boundingBox()).toEqual(before);
+  });
+
   test('the attempt stays visible next to the answer', async ({ page }) => {
     await page.goto('/questions');
     await page.getByLabel('Filter questions').fill('fan out invoices');

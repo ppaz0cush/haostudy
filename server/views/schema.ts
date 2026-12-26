@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import { PRIORITIES, STATUSES } from '@/domain';
+import { LINK_MATCHES, PRIORITIES, STATUSES } from '@/domain';
 import { dates, named, pageOf, versionField } from '../http/schemas';
 import type { Complete, Found } from '../shared/selection';
 
@@ -10,7 +10,9 @@ const filterSchema = z
       description: 'Words in the title or description. GET /search finds what has them',
     }),
     topicIds: ids,
+    topicMatch: z.enum(LINK_MATCHES),
     conceptIds: ids.optional().meta({ description: 'Only for questions' }),
+    conceptMatch: z.enum(LINK_MATCHES).optional().meta({ description: 'Only for questions' }),
     statuses: z.array(z.enum(STATUSES)),
     priorities: z.array(z.enum(PRIORITIES)),
     confidences: z.array(z.int()).optional().meta({
@@ -55,7 +57,9 @@ export const viewSchema = named(
     filter: {
       text: '',
       topicIds: ['top_caching'],
+      topicMatch: 'any',
       conceptIds: [],
+      conceptMatch: 'any',
       statuses: [],
       priorities: ['high'],
       confidences: [0, 1, 2, 3],

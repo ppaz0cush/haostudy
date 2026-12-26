@@ -79,7 +79,8 @@ const outline = ({ collections, documents, attachments }: WorkspaceSnapshot) => 
       name,
       layout.sorting.map(({ id }) => id).join(),
       layout.groupBy,
-      { ...filter, topicIds: filter.topicIds.map((id) => topics.get(id)) },
+      // How the topics are compared differs in version 9, where it was new, and has a test of its own.
+      { ...filter, topicIds: filter.topicIds.map((id) => topics.get(id)), topicMatch: 'any' },
     ]),
     // Without those that every version gets when templates came, and without attempts.
     texts: textsOfItems(documents, collections).map(({ plainText }) =>
@@ -179,6 +180,19 @@ describe('data from earlier versions', () => {
     const restored = await tab.readBackup(backupIn(file));
     expect(outline(restored)).toEqual(EXPECTED);
     expect(restored.missingFiles).toEqual([]);
+  });
+
+  it.each(FILES)('%s: a view still shows what it showed', async (file) => {
+    const { collections } = await (await openTab()).readBackup(backupIn(file));
+    const matches = collections.savedViews.map(({ name, filter }) => [
+      name,
+      filter.topicMatch,
+      'conceptMatch' in filter ? filter.conceptMatch : null,
+    ]);
+    expect(matches).toEqual([
+      ['To write', versionOf(file) < 9 ? 'any' : 'none', null],
+      ['Weak ones', 'any', 'any'],
+    ]);
   });
 
   it.each(FILES)('%s: the data in a browser is imported completely', async (file) => {

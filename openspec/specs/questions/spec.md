@@ -8,7 +8,22 @@ A database of interview questions with rich answers, their relation to knowledge
 
 ### Requirement: Question table
 
-The app SHALL list questions with the same table features as concepts, filtered by text (in the wording and the note), topic, status, confidence, priority, time since the last review, related knowledge, missing answer and archived state.
+The app SHALL list questions with the same table features as concepts, filtered by text (in the wording and the note), topic, status, confidence, priority, time since the last review, related knowledge, missing answer and archived state. Topic and related knowledge SHALL each have a condition: contains any of the chosen ones, does not contain any of them, is empty, or is not empty.
+
+#### Scenario: A topic without a part of it
+
+- **WHEN** the user filters by the topic Java and by knowledge that does not contain Hibernate
+- **THEN** the table shows the questions about Java that are not linked to Hibernate, and "Practice these" takes exactly those
+
+#### Scenario: Not filed yet
+
+- **WHEN** the user chooses "Is empty" for the topic
+- **THEN** the table shows the questions without any topic, whatever was chosen before, and the choice is back with "Contains"
+
+#### Scenario: Views from before there were conditions
+
+- **WHEN** the app opens or restores such a view
+- **THEN** it means "Contains", and shows the same questions as before
 
 #### Scenario: A thousand questions
 
@@ -135,3 +150,17 @@ The app SHALL create a question from its wording alone, from any page, and from 
 
 - **WHEN** the user adds a question to a concept
 - **THEN** the question belongs to the concept's topics and lists it as related knowledge
+
+### Requirement: Topics of related knowledge
+
+The app SHALL add the topics of a concept to a question when the concept is linked to it, for one or many questions, and take both back in one step.
+
+#### Scenario: The knowledge without its topic
+
+- **WHEN** the user links Hibernate, which belongs to Java, and then removes the topic Java from the question
+- **THEN** Hibernate stays linked, and Java does not come back when other knowledge without this topic is linked or removed
+
+#### Scenario: Knowledge is unlinked
+
+- **WHEN** the user removes a concept from a question
+- **THEN** the topics of the question stay as they are

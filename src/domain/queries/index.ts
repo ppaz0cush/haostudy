@@ -4,6 +4,7 @@ export * from './graph';
 export * from './hits';
 export * from './indexes';
 export * from './integrity';
+export * from './link-match';
 export * from './placement';
 export * from './practice';
 export * from './question-filter';

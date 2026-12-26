@@ -18,6 +18,7 @@ import {
   createTopic,
   deleteBoard,
   deleteConcepts,
+  linkConcepts,
   deleteQuestions,
   deleteRelationshipType,
   deleteSavedView,
@@ -69,6 +70,29 @@ const createSample = () =>
     updateTopic(tx, topic.id, { fundamentalConceptIds: [redis.id] });
     return { topic, redis, kafka, relationship, boards, nodes, question };
   });
+
+describe('linking a question to a concept', () => {
+  const topicsOf = (id: Id) => state().questions.get(id)?.topicIds;
+
+  it('adds the topics of the concept, which can be removed again', () => {
+    const { topic, redis, kafka } = createSample();
+    const other = run((tx) => createTopic(tx, { name: 'Interviews' }));
+    const lua = run((tx) => createConcept(tx, { title: 'Lua' }));
+    const { id } = run((tx) => createQuestion(tx, { title: 'How?', topicIds: [other.id] }));
+    run((tx) => linkConcepts(tx, id, [redis.id]));
+    expect(topicsOf(id)).toEqual([other.id, topic.id]);
+
+    // Neither what is linked already nor what is unlinked brings the topic back or takes it away.
+    run((tx) => updateQuestions(tx, [id], { topicIds: [] }));
+    run((tx) => linkConcepts(tx, id, [redis.id, lua.id]));
+    expect(topicsOf(id)).toEqual([]);
+    run((tx) => linkConcepts(tx, id, [redis.id, lua.id, kafka.id]));
+    expect(topicsOf(id)).toEqual([topic.id]);
+    run((tx) => linkConcepts(tx, id, []));
+    expect(topicsOf(id)).toEqual([topic.id]);
+    expect(state().questions.get(id)?.conceptIds).toEqual([]);
+  });
+});
 
 describe('shared concepts', () => {
   it('appear on several boards with independent positions', () => {

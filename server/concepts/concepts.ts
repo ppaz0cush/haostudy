@@ -22,6 +22,7 @@ import {
   all,
   belongsTo,
   type Condition,
+  matchesLinks,
   none,
   refersTo,
   select,
@@ -48,7 +49,7 @@ const IS_ISOLATED: Condition = {
 /** The conditions are those of the filters in the app, see `filterConcepts`. */
 export const listConcepts = (
   db: D1Database,
-  { topicIds, status, priority, document, isolated, archived, sort, limit, offset }: ConceptFilter,
+  { status, priority, document, isolated, archived, sort, limit, offset, ...topics }: ConceptFilter,
 ): Promise<Page<ConceptAnswer>> =>
   listPage(db, {
     limit,
@@ -56,7 +57,7 @@ export const listConcepts = (
     table: 'concepts',
     conditions: [
       ...hasState(archived),
-      ...(topicIds ? [refersTo('concepts', 'topicIds', topicIds)] : []),
+      ...matchesLinks('concepts', 'topicIds', topics.topicIds, topics.topicMatch),
       ...hasOneOf('t.status', status),
       ...hasOneOf('t.priority', priority),
       ...(document === 'any'

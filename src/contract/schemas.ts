@@ -3,6 +3,7 @@ import {
   COLORS,
   CONFIDENCE_LEVELS,
   DIFFICULTIES,
+  LINK_MATCHES,
   LINE_STYLES,
   NODE_SHAPES,
   PRIORITIES,
@@ -145,6 +146,7 @@ export const COLLECTION_SCHEMAS = {
       filter: z.object({
         text: z.string(),
         topicIds: z.array(id),
+        topicMatch: z.enum(LINK_MATCHES),
         statuses: z.array(z.enum(STATUSES)),
         priorities: z.array(z.enum(PRIORITIES)),
         document: z.enum(['any', 'with', 'without']),
@@ -158,7 +160,9 @@ export const COLLECTION_SCHEMAS = {
       filter: z.object({
         text: z.string(),
         topicIds: z.array(id),
+        topicMatch: z.enum(LINK_MATCHES),
         conceptIds: z.array(id),
+        conceptMatch: z.enum(LINK_MATCHES),
         statuses: z.array(z.enum(STATUSES)),
         priorities: z.array(z.enum(PRIORITIES)),
         confidences: z.array(z.literal([0, ...CONFIDENCE_LEVELS])),

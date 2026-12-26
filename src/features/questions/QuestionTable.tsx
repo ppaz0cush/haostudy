@@ -10,7 +10,7 @@ import {
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useEntities } from '@/data';
-import { filterQuestions, type Id } from '@/domain';
+import { filterQuestions, linksToInherit, type Id } from '@/domain';
 import { openNewQuestion } from '@/features/knowledge';
 import { TableWorkspace, useTableView } from '@/features/table-views';
 import { routes, usePeek } from '@/navigation';
@@ -40,12 +40,16 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
 
   const rows = useMemo(
     () =>
-      filterQuestions(questions.values(), topicId ? { ...filter, topicIds: [topicId] } : filter),
+      filterQuestions(
+        questions.values(),
+        topicId ? { ...filter, topicIds: [topicId], topicMatch: 'any' } : filter,
+      ),
     [questions, filter, topicId],
   );
+  const topicIds = topicId ? [topicId] : linksToInherit(filter.topicIds, filter.topicMatch);
   const openQuestion = (id: Id) => open({ type: 'question', id });
   const practice = (questionIds: readonly Id[]) => {
-    const [first, ...others] = topicId ? [topicId] : filter.topicIds;
+    const [first, ...others] = topicIds;
     const topic = others.length === 0 ? topics.get(first ?? '')?.name : undefined;
     startPractice(topic ?? 'Selected questions', questionIds);
     void navigate(routes.practice);
@@ -63,8 +67,8 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
       filters={<QuestionFilters view={view} embedded={topicId !== undefined} />}
       onCreate={() =>
         openNewQuestion({
-          topicIds: topicId ? [topicId] : filter.topicIds,
-          conceptIds: filter.conceptIds,
+          topicIds,
+          conceptIds: linksToInherit(filter.conceptIds, filter.conceptMatch),
           open: openQuestion,
         })
       }

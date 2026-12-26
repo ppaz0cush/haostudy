@@ -32,7 +32,9 @@ export function ConceptFilters({ view, embedded }: ConceptFiltersProps) {
       {!embedded && (
         <TopicFilter
           value={liveFilter('topicIds')}
+          match={liveFilter('topicMatch')}
           onChange={(topicIds) => setFilter({ topicIds })}
+          onMatchChange={(topicMatch) => setFilter({ topicMatch })}
         />
       )}
       <ChoiceFilter

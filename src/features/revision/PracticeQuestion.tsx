@@ -115,11 +115,14 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
         <div className="mx-auto w-full max-w-(--doc-width) px-6 pt-10 pb-10">
           {question ? (
             <>
-              <QuestionFacts question={question} />
-              <h2 className="mt-2.5 text-2xl leading-snug font-semibold">{question.title}</h2>
+              <h2 className="text-2xl leading-snug font-semibold">{question.title}</h2>
               <ReferenceLinks references={question.references} />
               {revealed ? (
-                <Answer question={question} attempt={attempt.trim()} />
+                <>
+                  {/* Below, so that the question stays where it is. Before, they would help with the answer. */}
+                  <QuestionFacts question={question} />
+                  <Answer question={question} attempt={attempt.trim()} />
+                </>
               ) : (
                 <>
                   <Textarea
@@ -203,7 +206,7 @@ const keysLeftToThePage = (hasTyped: boolean): string =>
 
 function QuestionFacts({ question }: { question: Question }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="flex gap-1">
         <TopicTags ids={question.topicIds} linked />
       </span>

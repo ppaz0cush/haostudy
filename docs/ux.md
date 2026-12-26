@@ -28,6 +28,7 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 | Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages        |
 | Actions on several           | Select with checkbox, X, Shift or Ctrl; the filter row turns into a toolbar       |
 | Filter                       | `ChoiceFilter` or `FilterButton`, always visible: a filter is one click away      |
+| Filter by several links      | `LinkFilter`: contains, does not contain, is empty, is not empty                  |
 | Confirmation with a way back | `toast` with an Undo action. It mentions the trash when knowledge was deleted     |
 | Work that blocks the app     | `showProgress`: a dialog that cannot be closed, only while all data is replaced   |
 | Bad news that must be read   | `tell`. A `toast` disappears after a few seconds                                  |

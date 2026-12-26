@@ -102,6 +102,9 @@ together with the answer, except in the table.
 **Practice selection** (`src/domain/queries/practice.ts`): weakest first means confidence, then priority, then the longest time
 since the last review, and random order among equals so that topics mix.
 
+**Topics follow knowledge once.** Linking a concept to a question adds the topics of the concept (`linkConcepts`). After that both are independent: a topic
+that is removed stays away, and unlinking the concept or changing its topics changes nothing.
+
 **Fundamentals** are an ordered list of concepts per topic (`fundamentalConceptIds`). A concept can be fundamental
 to several topics.
 

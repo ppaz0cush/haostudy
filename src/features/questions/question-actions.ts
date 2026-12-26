@@ -16,6 +16,7 @@ import { transact, undoHandle, useEntities } from '@/data';
 import {
   correctReview,
   deleteQuestions,
+  linkConcepts,
   recordReview,
   removeReview,
   setQuestionsArchived,
@@ -24,6 +25,7 @@ import {
   type Id,
   type Question,
   type QuestionPatch,
+  type Tx,
 } from '@/domain';
 import { openHistory } from '@/features/history';
 import { openConceptPicker, PRIORITY_CHOICES, STATUS_CHOICES } from '@/features/knowledge';
@@ -137,10 +139,14 @@ function chooseLinks(key: keyof typeof LINKS, anchor: PopupAnchor, ids: readonly
     const { topicIds } = useEntities.getState().questions.get(id ?? '') ?? {};
     openConceptPicker(anchor, value, onChange, { topicIds });
   };
+  const set = (tx: Tx, questionId: Id, next: readonly Id[]) => {
+    if (key === 'conceptIds') linkConcepts(tx, questionId, next);
+    else updateQuestions(tx, [questionId], { topicIds: next });
+  };
   if (ids.length === 1 && id) {
     open(
       live(useEntities, (state) => state.questions.get(id)?.[key] ?? NONE),
-      (next) => questionActions.update([id], { [key]: next }, one),
+      (next) => transact({ label: one }, (tx) => set(tx, id, next)),
     );
     return;
   }
@@ -148,7 +154,7 @@ function chooseLinks(key: keyof typeof LINKS, anchor: PopupAnchor, ids: readonly
     transact({ label: many }, (tx) => {
       for (const questionId of ids) {
         const current = tx.get('questions', questionId)?.[key] ?? NONE;
-        updateQuestions(tx, [questionId], { [key]: [...new Set([...current, ...added])] });
+        set(tx, questionId, [...new Set([...current, ...added])]);
       }
     });
     toast({

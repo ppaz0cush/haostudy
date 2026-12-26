@@ -25,9 +25,9 @@ import { read } from '../shared/read';
 import { notFound, requireReferences } from '../shared/references';
 import {
   belongsTo,
+  matchesLinks,
   type Condition,
   none,
-  refersTo,
   select,
   type Subquery,
   withIds,
@@ -64,15 +64,15 @@ export const listQuestions = (
   db: D1Database,
   { sort, ...filter }: QuestionFilter,
 ): Promise<Page<QuestionAnswer>> => {
-  const { topicIds, conceptIds, confidence, needsPractice, notReviewedForDays, answer } = filter;
+  const { confidence, needsPractice, notReviewedForDays, answer } = filter;
   return listPage(db, {
     limit: filter.limit,
     offset: filter.offset,
     table: 'questions',
     conditions: [
       ...hasState(filter.archived),
-      ...(topicIds ? [refersTo('questions', 'topicIds', topicIds)] : []),
-      ...(conceptIds ? [refersTo('questions', 'conceptIds', conceptIds)] : []),
+      ...matchesLinks('questions', 'topicIds', filter.topicIds, filter.topicMatch),
+      ...matchesLinks('questions', 'conceptIds', filter.conceptIds, filter.conceptMatch),
       ...hasOneOf('t.status', filter.status),
       ...hasOneOf('t.priority', filter.priority),
       ...hasOneOf('coalesce(t.confidence, 0)', confidence?.map(Number)),

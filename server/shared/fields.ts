@@ -2,6 +2,7 @@ import { z } from '@hono/zod-openapi';
 import {
   createId,
   findDatesProblem,
+  LINK_MATCHES,
   PRIORITIES,
   setConceptsArchived,
   setDates,
@@ -56,6 +57,13 @@ export const archivedFilter = z.enum(['no', 'yes', 'any']).default('no').meta({
   description: 'no: only what is in use. yes: only what is archived. any: both',
 });
 export const topicFilter = listOf(z.string(), 'Ids of topics');
+export const linkMatch = (list: string) =>
+  z
+    .enum(LINK_MATCHES)
+    .default('any')
+    .meta({
+      description: `any: has at least one of ${list}. none: has none of them. empty: has none at all. filled: has at least one, whichever`,
+    });
 export const statusFilter = listOf(z.enum(STATUSES), 'How far the user is with it');
 export const priorityFilter = listOf(z.enum(PRIORITIES), 'How important it is');
 

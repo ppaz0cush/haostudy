@@ -42,6 +42,12 @@ The app SHALL build a session from topics, a focus (needs practice, not seen lat
 
 The app SHALL show one question at a time, with a field for sketching an attempt, a hidden answer, a rating, and the question's note and the related knowledge after revealing.
 
+#### Scenario: Nothing helps with the answer
+
+- **WHEN** a question appears
+- **THEN** only its wording and its links are shown, without topics, priority, status, confidence and last review
+- **AND** they appear below it together with the answer, and the wording stays where it is
+
 #### Scenario: Keyboard flow
 
 - **WHEN** the user presses Space and then a number from 1 to 5

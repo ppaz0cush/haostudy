@@ -165,6 +165,7 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     filter: {
       text: NASTY,
       topicIds: [],
+      topicMatch: 'empty',
       statuses: ['new'],
       priorities: [],
       document: 'any',

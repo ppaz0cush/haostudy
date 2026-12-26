@@ -1,10 +1,12 @@
 import type { Concept } from '../entities/concept';
 import type { Id, Priority, Status } from '../entities/common';
+import { matchLinks, type LinkMatch } from './link-match';
 import { containsWords, queryWords } from './text';
 
 export interface ConceptFilter {
   text: string;
   topicIds: Id[];
+  topicMatch: LinkMatch;
   statuses: Status[];
   priorities: Priority[];
   document: 'any' | 'with' | 'without';
@@ -15,6 +17,7 @@ export interface ConceptFilter {
 export const EMPTY_CONCEPT_FILTER: ConceptFilter = {
   text: '',
   topicIds: [],
+  topicMatch: 'any',
   statuses: [],
   priorities: [],
   document: 'any',
@@ -29,11 +32,11 @@ export function filterConcepts(
   isConnected: (id: Id) => boolean,
 ): Concept[] {
   const words = queryWords(filter.text);
-  const topics = new Set(filter.topicIds);
+  const hasTopics = matchLinks(filter.topicIds, filter.topicMatch);
   const result: Concept[] = [];
   for (const concept of concepts) {
     if ((concept.archivedAt !== null) !== filter.archived) continue;
-    if (topics.size > 0 && !concept.topicIds.some((id) => topics.has(id))) continue;
+    if (!hasTopics(concept.topicIds)) continue;
     if (filter.statuses.length > 0 && !filter.statuses.includes(concept.status)) continue;
     if (filter.priorities.length > 0 && !filter.priorities.includes(concept.priority)) continue;
     if (filter.document !== 'any' && (concept.documentId !== null) !== (filter.document === 'with'))
