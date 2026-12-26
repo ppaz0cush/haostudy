@@ -13,7 +13,8 @@ const TOOL = ['--disable-warning=ExperimentalWarning', 'tools/cli.ts'];
 const run = (...words: string[]) => promisify(execFile)(process.execPath, [...TOOL, ...words]);
 const running = new Set<() => Promise<void>>();
 
-test.setTimeout(240_000);
+// One after the other: Vite notes in `.wrangler/deploy` what it has built last, and two starts at once would mix that up.
+test.describe.configure({ mode: 'default', timeout: 240_000 });
 test.afterAll(async () => {
   for (const stop of running) await stop();
   rmSync(folder, { recursive: true, force: true });
