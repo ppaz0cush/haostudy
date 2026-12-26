@@ -34,7 +34,7 @@ function useEditor() {
 }
 
 interface EditableDocumentProps {
-  /** The concept or question that the document belongs to. */
+  /** The concept, question or template that the document belongs to. */
   ownerId: Id;
   /** Null when nothing has been written yet. The document is created with the first edit. */
   documentId: Id | null;
