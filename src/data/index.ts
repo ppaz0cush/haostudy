@@ -75,6 +75,7 @@ export { adoptOwnerless, readOwnerless } from './ownerless';
 export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readAttachment, readContent } from './read-content';
 export { rescueData } from './rescue';
+export { searchTexts, type FoundItem, type FoundPage } from './search';
 export { browserCopy } from './server/copy';
 export { createServerGateway } from './server/gateway';
 export { startSettings } from './settings';

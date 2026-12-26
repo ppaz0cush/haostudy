@@ -1,7 +1,7 @@
 import { Ellipsis } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
 import { useQuestion } from '@/data';
-import { BackButton, routes } from '@/navigation';
+import { BackButton, routes, usePagePassage } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { IconButton } from '@/shared/ui/Button';
 import { DetailPage } from '@/shared/ui/DetailPage';
@@ -15,6 +15,7 @@ export function QuestionPage() {
   const { questionId = '' } = useParams();
   const question = useQuestion(questionId);
   const navigate = useNavigate();
+  const passage = usePagePassage();
   useDocumentTitle(question?.title);
 
   if (!question) return <MissingQuestion />;
@@ -46,7 +47,7 @@ export function QuestionPage() {
     >
       <QuestionHeading key={question.id} question={question} large />
       <div className="mt-6">
-        <AnswerSection key={question.id} question={question} />
+        <AnswerSection key={question.id} question={question} passage={passage} />
       </div>
     </DetailPage>
   );

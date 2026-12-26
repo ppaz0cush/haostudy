@@ -21,7 +21,7 @@ import { fetchFiles } from './files.ts';
 import type { Manifest } from './manifest.ts';
 import { README } from './readme.ts';
 
-/** They belong to one installation. Whoever finds a backup must not be able to sign in with it. */
+/** Most belong to one installation. Whoever finds a backup must not be able to sign in with it. */
 const NOT_INCLUDED = {
   credentials: 'The password. An installation that is restored keeps its own or asks for a new one',
   sessions: 'Browsers that are signed in, and keys for programs',
@@ -29,6 +29,8 @@ const NOT_INCLUDED = {
   failed_sign_ins: 'Attempts to sign in',
   uploads: 'Files that were on their way at that moment',
   remembered_answers: 'What programs were told about their changes, which is kept for a day',
+  search_texts: 'What the search has prepared, which it makes again',
+  search_progress: 'How far it has come with that',
 };
 
 /**

@@ -1,11 +1,14 @@
 import type { Direction, Id } from '@/domain';
 
+const at = (blockId: Id | undefined) => (blockId ? `#${encodeURIComponent(blockId)}` : '');
+
 /** Every internal URL is built here. Paths are stable: they contain ids, never titles. */
 export const routes = {
   knowledge: '/knowledge',
-  concept: (id: Id) => `/concepts/${id}`,
+  /** With a block, the address of a passage in the text. */
+  concept: (id: Id, blockId?: Id) => `/concepts/${id}${at(blockId)}`,
   questions: '/questions',
-  question: (id: Id) => `/questions/${id}`,
+  question: (id: Id, blockId?: Id) => `/questions/${id}${at(blockId)}`,
   boards: '/boards',
   board: (id: Id, focusConceptId?: Id) =>
     `/boards/${id}${focusConceptId ? `?focus=${focusConceptId}` : ''}`,

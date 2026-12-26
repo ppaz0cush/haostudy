@@ -17,7 +17,7 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `settings/`                                                                                          | What the user has chosen, and how much space is used                                                       |
 | `maintenance/`                                                                                       | Health, and everything that is stored, for a backup over the internet (`tools/stored/remote.ts`)           |
 | `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them              |
-| `overview/`, `search/`, `graph/`                                                                     | Finding one's way                                                                                          |
+| `overview/`, `search/`, `graph/`                                                                     | Finding one's way. The app uses `search/` as well, for what is inside of texts                             |
 | `shared/`                                                                                            | What these areas have in common: selecting, reading and changing records                                   |
 | `http/`                                                                                              | Errors, routes, headers and the OpenAPI document, the same everywhere. Refuses addresses that are not safe |
 | `testing/`                                                                                           | Helpers for tests, which run inside of the Workers runtime                                                 |
@@ -48,21 +48,21 @@ How something is stored comes first: skill `change-data-model`. Then, for progra
 create and to change follows from `content`. Nothing reports these:
 
 - a filter: the query in `schema.ts`, the condition in `list…`, and a line in `shared/filters.test.ts`
-- words that the search should find: `SOURCES` in `search/search.ts`
+- words that the search should find: `SOURCES` in `search/texts.ts`, and `FORM` there has to be raised
 
 **A new kind of record.** A folder like `topics/`, added in `app.ts`. The compiler asks for its names (`shared/references.ts`), for its place
 in the overview (`overview/overview.test.ts`) and for the tools of assistants. Saving, history and the trash work by themselves. Nothing
 reports:
 
-- the search: `FOUND_TYPES` in `search/schema.ts`
+- the search: `FOUND_TYPES` in `src/contract/search.ts`, and `SOURCES` in `search/texts.ts`
 - what the word means: `MEANING` in `overview/overview.ts`, "How things belong together" in `http/openapi.ts`, and `docs/api.md`
 - a text of its own. `src/domain/references.ts` protects it, and the compiler asks for it there. Whose text it is, is also written in
   `documents/`, `drawings/drawings.ts`, `tools/stored/owners.ts`, `tools/backup/pages/build-pages.ts`, and in `ownerless.ts` and `history.ts`
   of `src/data`: without that, it is shown as a text that belongs to nothing
 
 **A new question about everything**, such as "which texts link to this concept". Texts are only on the server, so a question about them is
-a route with one query. The app asks it through `src/data`, after `persistence.flush()`, because the server does not know what is not
-saved yet; an assistant through `askServer`. A question about anything but texts is a function in `src/domain/queries` for the app. If
+a route with one query. The app asks it through `src/data`, after `handOverInput()` and `persistence.flush()`, because the server does not
+know what is not saved yet (`src/data/search.ts`); an assistant through `askServer`. A question about anything but texts is a function in `src/domain/queries` for the app. If
 programs need it as well, it is a route in addition, and a test compares both.
 
 ## When something fails
@@ -70,6 +70,19 @@ programs need it as well, it is a route in addition, and a test compares both.
 Every error has the same form (`ErrorBody` in `src/contract/api.ts`), with a message that says what to do differently. Throw an `ApiError`
 for it. Whatever else is thrown becomes `internal`: the caller only gets the `requestId`, and the log has the reason with the stack under the
 same id (`handleError` in `app.ts`). On the user's computer the log is `errors.log` in the folder of the data (`docs/maintenance.md`).
+
+## The search
+
+There is one, for programs and for the app. It looks through texts that are prepared for it (`search_texts`): without capital letters and
+accents, by the same `normalizeText` that the app uses for titles. SQLite cannot fold accents, and doing it for every search took seconds.
+
+- **They are derived.** `search/texts.ts` brings them up to date at the beginning of each search, with the log of changes, as a browser
+  does. So nobody who writes records has to think of the search, saving does not get slower, and backups leave them out.
+- **Raise `FORM`** in `texts.ts` when they are prepared in another way. All of them are made again with the next search. A test notices when
+  `normalizeText` has changed.
+- The first search after that, after an import, or after somebody was away for more than 90 days prepares everything: about a second for 2,000 long
+  texts, and more than the 10 ms that Cloudflare's free plan allows.
+- Which passage a result shows is decided by `findPassage` in the domain, only for what is on the page.
 
 ## Rules
 
@@ -94,8 +107,8 @@ The app can be published (`docs/deployment.md`). The free plan has limits that t
   not parse what is only passed on, page large lists, and never hash a password here. Passing on 300 kB takes about 1 ms, compressing
   80 kB as well. `npx playwright test --project=perf server.spec` prints what every request costs, also in rows of the database.
 - **Rows are limited per day.** A row counts each time it is read, also when it waits in a `MATERIALIZED` part of the query, or is sorted
-  (`ORDER BY`, `GROUP BY`, `OVER`). So the search takes everything it needs with it in one pass (`search/`), and the overview goes
-  from topic to topic along an index. A row that is written costs a thousand times more, so an index has to be worth it.
+  (`ORDER BY`, `GROUP BY`, `OVER`). So the search only puts together what is on the page that it returns (`search/`), and the overview
+  goes from topic to topic along an index. A row that is written costs a thousand times more, so an index has to be worth it.
 - **Whoever is not signed in must not be expensive,** because anybody can send requests. So look first at what costs nothing, and count in
   one statement, because many requests can arrive at the same moment (`auth/attempts.ts`).
 

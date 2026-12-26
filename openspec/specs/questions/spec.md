@@ -24,6 +24,11 @@ The app SHALL keep an answer hidden until the user asks for it, every time a que
 - **WHEN** the user opens a question and presses Space
 - **THEN** the answer appears together with the question how well it was recalled
 
+#### Scenario: Address of a passage
+
+- **WHEN** a question is opened at a passage of its answer, for example from the search
+- **THEN** the answer is hidden as always, and is shown at this passage once it is revealed
+
 #### Scenario: No answer yet
 
 - **WHEN** a question has no answer

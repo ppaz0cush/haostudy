@@ -1,8 +1,20 @@
 import { beforeAll, expect, it } from 'vitest';
-import type { RecordChange, TableName, WireRecord } from '@/contract';
-import { containsWords, normalizeText, queryWords } from '@/domain';
+import {
+  FOUND_TYPES,
+  type FoundItem,
+  type RecordChange,
+  type TableName,
+  type WireRecord,
+} from '@/contract';
+import {
+  containsWords,
+  documentToPlainText,
+  normalizeText,
+  queryWords,
+  type DocBlock,
+} from '@/domain';
 import { startProgram, type Program } from '../testing/program';
-import { FOUND_TYPES, type SearchResult } from './schema';
+import { foldForSearch } from './texts';
 
 const T = '2026-01-02T03:04:05.678Z';
 const dates = { createdAt: T, updatedAt: T };
@@ -23,7 +35,7 @@ const words = (count: number) => Array.from({ length: count }, () => WORDS[upTo(
 const text = (most: number) => words(upTo(most + 1)).join(' ');
 
 /** What can be found, with the texts in its document and in the drawings of that. */
-interface Item extends Pick<SearchResult, 'type' | 'id' | 'title' | 'description' | 'archivedAt'> {
+interface Item extends Pick<FoundItem, 'type' | 'id' | 'title' | 'description' | 'archivedAt'> {
   texts: string[];
 }
 const items: Item[] = [];
@@ -39,15 +51,24 @@ function addDocument(index: number, texts: string[]): string | null {
     add('drawings', { id, content: '{}', preview: null, conflicts: '[]', plainText, ...dates });
     return { id: `b${number}`, type: 'drawing', props: { drawingId: id }, children: [] };
   });
+  const paragraph = (id: string, content: string, children: DocBlock[] = []): DocBlock => ({
+    id,
+    type: 'paragraph',
+    props: {},
+    content: [{ type: 'text', text: content, styles: {} }],
+    children,
+  });
   // One of them twice, one within another block, and one that is gone.
   const [first] = drawings;
   const gone = { id: 'gone', type: 'drawing', props: { drawingId: 'drw_gone' }, children: [] };
   const blocks = [
-    { id: 'text', type: 'paragraph', content: 'The "drawingId":"drw_1_9"', children: drawings },
+    paragraph('about', 'The "drawingId":"drw_1_9"', drawings),
     ...(first ? [first, gone] : []),
+    paragraph('text', text(20)),
+    paragraph('more', text(20)),
   ];
   const id = `doc_${index}`;
-  const plainText = text(30);
+  const plainText = documentToPlainText(blocks);
   texts.unshift(plainText);
   add('documents', {
     id,
@@ -106,18 +127,20 @@ for (let index = 0; index < 120; index++) {
   }
 }
 
-/** The smaller, the better. */
-function rankOf(title: string, query: string): number {
+/** The smaller, the better: first the kind of place, then how often the words are there. */
+function rankOf({ title, description, texts }: Item, query: string): [number, number] {
   const folded = normalizeText(title);
-  const phrase = queryWords(query).join(' ');
-  if (folded === phrase) return 0;
-  if (folded.startsWith(phrase)) return 1;
-  if (folded.includes(phrase)) return 2;
-  return containsWords(title, queryWords(query)) ? 3 : 4;
+  const wanted = queryWords(query);
+  const phrase = wanted.join(' ');
+  if (folded === phrase) return [0, 0];
+  if (folded.startsWith(phrase)) return [1, 0];
+  if (folded.includes(phrase)) return [2, 0];
+  if (containsWords(title, wanted)) return [3, 0];
+  const everything = [`${title}\n${description}`, ...texts].map(foldForSearch).join('\n');
+  const mentions = everything.split(` ${phrase}`).length - 1;
+  if (mentions > 0) return [4, -mentions];
+  return [wanted.every((word) => everything.includes(` ${word}`)) ? 5 : 6, 0];
 }
-
-const withoutCapitals = (title: string) =>
-  title.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 const compare = <T extends string | number>(a: T, b: T) => (a < b ? -1 : Number(a > b));
 
 let program: Program;
@@ -144,12 +167,15 @@ it('finds what has all words, in the order of its rules', async () => {
       .filter(({ title, description, texts }) =>
         containsWords([title, description, ...texts].join('\n'), wanted),
       )
+      .map((item) => ({ item, rank: rankOf(item, query) }))
       .toSorted(
         (a, b) =>
-          rankOf(a.title, query) - rankOf(b.title, query) ||
-          compare(withoutCapitals(a.title), withoutCapitals(b.title)) ||
-          compare(a.id, b.id),
-      );
+          a.rank[0] - b.rank[0] ||
+          a.rank[1] - b.rank[1] ||
+          compare(normalizeText(a.item.title), normalizeText(b.item.title)) ||
+          compare(a.item.id, b.item.id),
+      )
+      .map(({ item }) => item);
     const parameters = new URLSearchParams({
       query,
       archived,
@@ -157,7 +183,7 @@ it('finds what has all words, in the order of its rules', async () => {
       limit: '10',
     });
     if (types.length > 0) parameters.set('types', types.join(','));
-    const answer = await program.ask<{ items: SearchResult[]; total: number }>(
+    const answer = await program.ask<{ items: FoundItem[]; total: number }>(
       'GET',
       `/search?${parameters.toString()}`,
     );
@@ -165,7 +191,13 @@ it('finds what has all words, in the order of its rules', async () => {
     expect.soft(answer, query).toMatchObject({
       items: page.map(({ texts, ...item }) => {
         const isInText = wanted.some((word) => containsWords(texts.join('\n'), [word]));
-        return { ...item, excerpt: isInText ? expect.any(String) : null };
+        const isInTitle = containsWords(item.title, wanted);
+        return {
+          ...item,
+          foundIn: isInTitle ? 'title' : expect.not.stringMatching('title'),
+          excerpt: isInText ? expect.any(String) : null,
+          blockId: isInText ? expect.any(String) : null,
+        };
       }),
       total: matching.length,
     });

@@ -7,8 +7,8 @@ on this folder; it depends on nothing.
 | ------------- | --------------------------------------------------------------------------------------------- |
 | `entities/`   | Types of everything that is stored, and the fixed vocabularies (statuses, priorities, colors) |
 | `operations/` | Every change to the data. A function `(tx, …)` that keeps related records consistent          |
-| `queries/`    | Filters, text ranking, graph traversal, layouts, practice selection. Pure functions           |
-| `document/`   | Our rich-text format: Markdown in and out, plain text, referenced files                       |
+| `queries/`    | Filters, words and passages, graph traversal, layouts, practice selection. Pure functions     |
+| `document/`   | Our rich-text format: Markdown in and out, plain text, the passage with some words, files     |
 
 `references.ts` names every property with which a record refers to another one, and is the quickest way to see how the data belongs
 together.

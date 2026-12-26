@@ -1,23 +1,36 @@
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { create } from 'zustand';
 import type { Id } from '@/domain';
+import { askAgain, blockIn, useRequests, type PassageTarget } from './passage';
 import { routes } from './routes';
 
 export type PeekType = 'concept' | 'question';
 export interface PeekTarget {
   type: PeekType;
   id: Id;
+  /** The block of its text to go to. */
+  blockId?: Id | undefined;
 }
 
 const PARAM = 'peek';
 
 const parsePeek = (value: string | null): PeekTarget | null => {
-  const [type, id] = value?.split(':') ?? [];
-  return id && (type === 'concept' || type === 'question') ? { type, id } : null;
+  const [type, id, ...block] = value?.split(':') ?? [];
+  return id && (type === 'concept' || type === 'question')
+    ? { type, id, blockId: block.join(':') || undefined }
+    : null;
 };
+const formatPeek = ({ type, id, blockId }: PeekTarget): string =>
+  [type, id, ...(blockId ? [blockId] : [])].join(':');
 
-export const peekHref = ({ type, id }: PeekTarget): string =>
-  type === 'concept' ? routes.concept(id) : routes.question(id);
+export const peekHref = ({ type, id, blockId }: PeekTarget): string =>
+  type === 'concept' ? routes.concept(id, blockId) : routes.question(id, blockId);
+
+/** The concept or question that an address leads to, the opposite of `peekHref`. */
+export function peekTargetOf(href: string): PeekTarget | null {
+  const [, type, id, hash = ''] = /^\/(concept|question)s\/([\w-]+)(#.*)?$/.exec(href) ?? [];
+  return id ? { type: type as PeekType, id, blockId: blockIn(hash) } : null;
+}
 
 /**
  * The side panel. What it shows is part of the URL (?peek=concept:<id>), so it survives a
@@ -26,24 +39,39 @@ export const peekHref = ({ type, id }: PeekTarget): string =>
 export function usePeek() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { state } = useLocation() as { state: unknown };
+  const { state, pathname } = useLocation() as { state: unknown; pathname: string };
+  const request = useRequests(({ panel }) => panel);
   const target = parsePeek(params.get(PARAM));
+  const passage: PassageTarget | null = target?.blockId
+    ? { blockId: target.blockId, request }
+    : null;
 
   const update = (next: PeekTarget | null, replace: boolean) => {
     const query = new URLSearchParams(window.location.search);
-    if (next) query.set(PARAM, `${next.type}:${next.id}`);
+    if (next) query.set(PARAM, formatPeek(next));
     else query.delete(PARAM);
     // Keep the value readable; ":" does not need escaping in a query.
     const search = query.toString().replaceAll('%3A', ':');
-    void navigate({ search }, { replace, state });
+    void navigate({ search, hash: window.location.hash }, { replace, state });
   };
 
   return {
     target,
+    /** Where to go in the text of the target. */
+    passage,
     open: (next: PeekTarget, options: { replace?: boolean } = {}) => {
-      if (next.type !== target?.type || next.id !== target.id) {
-        update(next, options.replace ?? false);
+      const isPage = pathname === peekHref({ type: next.type, id: next.id });
+      if (next.blockId) askAgain(isPage ? 'page' : 'panel');
+      if (next.blockId && isPage) {
+        // The text is in front of the reader already, and a second one beside it would only confuse.
+        const { search, hash } = window.location;
+        const { hash: nextHash } = new URL(peekHref(next), window.location.origin);
+        void navigate({ search, hash: nextHash }, { replace: nextHash === hash, state });
+        return;
       }
+      const isOpen = next.type === target?.type && next.id === target.id;
+      const isElsewhere = next.blockId !== undefined && next.blockId !== target?.blockId;
+      if (!isOpen || isElsewhere) update(next, options.replace ?? false);
     },
     close: () => update(null, false),
   };

@@ -8,12 +8,43 @@ The frame around all capabilities: navigation, search, side panel, keyboard and 
 
 ### Requirement: Search and commands
 
-The app SHALL find concepts, topics, boards and questions by title from any page and run common commands, opened with Ctrl+K.
+The app SHALL find concepts, topics, boards and questions from any page and run common commands, opened with Ctrl+K. It SHALL find them by
+title, and by what is written in their texts, drawings, descriptions and notes, as people type words: upper or lower case, with or without
+accents, only the beginning of a word, several words in any order.
 
 #### Scenario: Open a result
 
 - **WHEN** the user chooses a concept or question
 - **THEN** it opens in the side panel on top of the current page
+
+#### Scenario: Words inside of a text
+
+- **WHEN** the words are only in the text of a concept, or in a drawing there
+- **THEN** the result shows the passage around the words with the words emphasized
+- **AND** choosing it opens the concept at this passage, which is marked for a moment, also in a new tab with Ctrl+Enter
+- **AND** when that concept is the page itself, the page goes to the passage instead of opening the same text beside it
+
+#### Scenario: Words in an answer
+
+- **WHEN** the words are only in the answer or in the note of a question
+- **THEN** the result says so without showing the passage
+- **AND** the question opens with its answer hidden as always, and shows the passage as soon as the user reveals the answer
+
+#### Scenario: Results from texts arrive later
+
+- **WHEN** results from texts arrive while the user already looks at titles
+- **THEN** they come after everything that was there, nothing moves, and the selected result stays selected
+- **AND** something that is found by title does not appear a second time
+
+#### Scenario: What was written just now
+
+- **WHEN** the user searches for something typed a moment ago
+- **THEN** it is found, because the app saves before it searches
+
+#### Scenario: No connection
+
+- **WHEN** the server cannot be reached
+- **THEN** titles are still found, and one line says that texts cannot be searched now
 
 #### Scenario: Typing at once
 
@@ -28,6 +59,27 @@ The app SHALL give every concept, question, board, topic tab and exploration an 
 
 - **WHEN** the page is reloaded with the side panel open
 - **THEN** the panel and the page behind it are restored
+
+### Requirement: Address of a passage
+
+The app SHALL give every block of a text an address: that of its concept or question, followed by `#` and the id of the block. It
+stays the same when the text around it changes. Opening it SHALL scroll to the passage and mark it for a moment, on the page and
+in the side panel.
+
+#### Scenario: Link to a passage
+
+- **WHEN** the user copies the address of a passage from the browser, writes it into another text as a link, and follows it
+- **THEN** the side panel shows the concept or question at this passage, also when it showed another part of it before
+
+#### Scenario: Passage in a toggle
+
+- **WHEN** the passage is inside of a toggle that is closed
+- **THEN** the toggle is opened
+
+#### Scenario: Deleted passage
+
+- **WHEN** the block does not exist any more
+- **THEN** the text is shown from its beginning, without an error
 
 ### Requirement: Keyboard use
 

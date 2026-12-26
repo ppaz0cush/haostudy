@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { createDocument, retryDocument, saveDocument, useDocument, useHistoryEpoch } from '@/data';
 import { isEmptyDocument, type Id } from '@/domain';
+import type { PassageTarget } from '@/navigation';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
 import { DocumentReader } from './DocumentReader';
 import { MissingText } from './MissingText';
 import type SafeEditor from './SafeEditor';
+import { useShownPassage } from './show-passage';
 
 let loadedEditor: typeof SafeEditor | null = null;
 
@@ -45,6 +47,8 @@ interface EditableDocumentProps {
   autoFocus?: boolean;
   /** Nothing comes below it on the page, so the empty space there belongs to the text. */
   isLast?: boolean;
+  /** Where to go in the text. */
+  passage?: PassageTarget | null;
 }
 
 /** Give it a `key` with the owner's id, because the editor keeps its own state. */
@@ -63,14 +67,18 @@ function OpenDocument({
   placeholder = 'Write something, or press “/” for blocks',
   autoFocus,
   isLast,
+  passage,
 }: EditableDocumentProps) {
   const entry = useDocument(documentId);
+  const stored = entry.status === 'ready' ? entry.value.blocks : null;
   // Once there is something to write in, it stays whatever happens. When nothing was written yet, for example, the
   // first words may come from elsewhere while the user is writing. The document appears in the editor then.
   const [isOpen, setOpen] = useState(false);
   if (!isOpen && (!documentId || entry.status === 'ready')) setOpen(true);
   const [startsAgain, setStartsAgain] = useState(false);
   const { Editor, hasFailed, retry } = useEditor();
+  const [text, setText] = useState<HTMLDivElement | null>(null);
+  useShownPassage(text, passage, stored);
 
   if (entry.status === 'loading' && !isOpen) return <Loading label="Loading document…" />;
   if (entry.status === 'missing' && documentId && !isOpen && !startsAgain) {
@@ -94,9 +102,8 @@ function OpenDocument({
   );
   if (failure && !isOpen) return failure;
 
-  const stored = entry.status === 'ready' ? entry.value.blocks : null;
   return (
-    <>
+    <div key={Editor ? 'editor' : 'reader'} ref={setText} className="contents">
       {failure}
       {hasFailed && (
         <EmptyState
@@ -125,6 +132,6 @@ function OpenDocument({
       ) : (
         !hasFailed && <Loading />
       )}
-    </>
+    </div>
   );
 }

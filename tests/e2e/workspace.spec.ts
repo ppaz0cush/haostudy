@@ -1,17 +1,10 @@
 import type { Page } from '@playwright/test';
-import { expect, reload, test, waitUntilSaved } from './fixtures';
+import { expect, reload, sidebar, test, visit, waitUntilSaved } from './fixtures';
 
-const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 const panel = (page: Page, name: 'Concept' | 'Question') =>
   page.getByRole('complementary', { name });
 const input = (page: Page) => page.getByRole('combobox', { name: 'Search' });
 const result = (page: Page, name: string | RegExp) => page.getByRole('option', { name });
-
-/** Keys do nothing before the app has started. */
-async function visit(page: Page, path: string): Promise<void> {
-  await page.goto(path);
-  await expect(sidebar(page)).toBeVisible();
-}
 
 async function search(page: Page, text: string): Promise<void> {
   await page.keyboard.press('Control+k');
@@ -68,10 +61,13 @@ test.describe('search and commands', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 
-  test('are used with the arrow keys, beyond both ends of the list', async ({ page }) => {
+  test('are used with the arrow keys, beyond both ends of the list', async ({ page, server }) => {
+    // The first search prepares all texts, which takes seconds on a busy computer.
+    await server.request('GET', '/search?query=redis');
     await search(page, 'redis');
     const results = page.getByRole('option');
-    await expect(results.filter({ hasText: 'Redis Overview' })).toBeVisible();
+    // The last ones, which arrive a moment later.
+    await expect(page.getByText(/^In texts/)).toBeAttached();
     const selected = (position: 'first' | 'last' | number) =>
       expect(
         typeof position === 'number' ? results.nth(position) : results[position](),
