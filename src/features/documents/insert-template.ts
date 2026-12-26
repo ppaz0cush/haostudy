@@ -2,9 +2,8 @@ import { copyText } from '@/data';
 import { isEmptyDocument, type Template } from '@/domain';
 import { reasonOf } from '@/shared/lib/format';
 import { toast } from '@/shared/ui/toast';
-import { toEditor, type DocumentEditor } from './editor-schema';
-
-type EditorBlock = DocumentEditor['document'][number];
+import { openAroundCursor } from './cursor';
+import { toEditor, type DocumentEditor, type EditorBlock } from './editor-schema';
 
 const isEmptyLine = ({ content, children }: EditorBlock) =>
   Array.isArray(content) && content.length === 0 && children.length === 0;
@@ -44,6 +43,7 @@ export async function insertTemplate(
       startWriting(editor, inserted as EditorBlock[]);
     });
     editor.focus();
+    openAroundCursor(editor);
   } catch (error) {
     toast({ title: `“${name}” could not be inserted`, description: reasonOf(error) });
   }

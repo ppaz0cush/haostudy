@@ -173,3 +173,16 @@ it('an upload that never ended keeps its space until it is clear what became of 
   expect(await reserved()).toBe(0);
   expect((await upload(await checksum(arrived), arrived)).status).toBe(200);
 });
+
+it('an old upload of the same content does not free the space of one that is running', async () => {
+  const [content, next] = [encode('is coming'), encode('has no space')];
+  const begin = async (startedAt: string) =>
+    env.DB.prepare('INSERT INTO uploads (id, sha256, size, started_at) VALUES (?1, ?2, ?3, ?4)')
+      .bind(crypto.randomUUID(), await checksum(content), content.byteLength, startedAt)
+      .run();
+  await leave(20);
+  await begin('2026-01-01T00:00:00.000Z');
+  await begin(new Date().toISOString());
+  expect((await upload(await checksum(next), next)).status).toBe(413);
+  expect(await reserved()).toBe(content.byteLength);
+});

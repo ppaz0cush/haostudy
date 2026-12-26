@@ -44,6 +44,7 @@ type Document = ReturnType<OpenAPIHono<AppEnv>['getOpenAPI31Document']>;
 /** Says everything once: an agent pays for each word that it has to read. */
 function withoutRepetitions({ paths = {}, components = {}, ...document }: Document): Document {
   const shared: NonNullable<typeof components.parameters> = {};
+  const responses: NonNullable<typeof components.responses> = {};
   const operations = Object.values(paths).flatMap((path) => [
     path.get,
     path.post,
@@ -63,8 +64,13 @@ function withoutRepetitions({ paths = {}, components = {}, ...document }: Docume
       shared[parameter.name] ??= parameters[index]!;
       parameters[index] = { $ref: `#/components/parameters/${parameter.name}` };
     });
+    // Every route fails in the same way (`router.ts`).
+    if (operation?.responses?.default) {
+      responses.Error ??= operation.responses.default;
+      operation.responses.default = { $ref: '#/components/responses/Error' };
+    }
   }
-  return { ...document, paths, components: { ...components, parameters: shared } };
+  return { ...document, paths, components: { ...components, parameters: shared, responses } };
 }
 
 /** Offers a description of all routes that `api` will have, for programs and AI agents. */

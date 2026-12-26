@@ -1,0 +1,9 @@
+Deep Dives
+Two people want the same seat at the same time.
+Say what happens when the buyer leaves.
+Then name the time limit.
+A lock is not a sale.
+// # seats
+const seat = await lock(id);
+Approach
+Lock the row in the database.

@@ -9,7 +9,7 @@ const hasBlock = (blocks: readonly DocBlock[], id: Id): boolean =>
   blocks.some((block) => block.id === id || hasBlock(block.children, id));
 
 /** What a block shows itself, without the blocks that are nested below it. A drawing is empty for a moment. */
-function contentOf(text: HTMLElement, id: Id): HTMLElement | null {
+export function contentOf(text: HTMLElement, id: Id): HTMLElement | null {
   const name = CSS.escape(id);
   const block = text.querySelector<HTMLElement>(
     `.bn-block-outer[data-id="${name}"], [data-block="${name}"]`,
@@ -17,14 +17,27 @@ function contentOf(text: HTMLElement, id: Id): HTMLElement | null {
   return block?.querySelector<HTMLElement>('.bn-block-content, [data-block] > *') ?? block;
 }
 
-/** Whether a toggle is open belongs to the editor, and only its button knows how to open it. */
-function openToggles(content: HTMLElement): void {
+/** Opens the folded parts around it. In the editor, only the button of a part knows how to do that. */
+export function openFolded(content: HTMLElement): void {
+  let part = content.closest('[data-block]')?.parentElement?.closest('details');
+  while (part) {
+    part.open = true;
+    part = part.parentElement?.closest('details');
+  }
   const own = content.closest('.bn-block-outer');
   let toggle = own?.parentElement?.closest('.bn-toggle-frame');
   while (toggle) {
     toggle.querySelector<HTMLElement>(':scope > [aria-expanded="false"]')?.click();
     toggle = toggle.parentElement?.closest('.bn-toggle-frame');
   }
+}
+
+/** Goes to the beginning of a block, wherever it is. */
+export function goToBlock(text: HTMLElement, id: Id): void {
+  const content = contentOf(text, id);
+  if (!content) return;
+  openFolded(content);
+  scrollTo(text, content);
 }
 
 /** Not with a class: the editor would take a change of its elements for something that was written. */
@@ -52,7 +65,7 @@ export function useShownPassage(
   useEffect(() => {
     const content = isThere && request !== undefined && text && contentOf(text, blockId);
     if (!content) return;
-    openToggles(content);
+    openFolded(content);
     mark(content);
     const isLong = content.offsetHeight > window.innerHeight / 2;
     return scrollTo(text, content, isLong ? 'start' : 'center');

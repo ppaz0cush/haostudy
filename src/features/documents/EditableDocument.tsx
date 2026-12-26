@@ -4,6 +4,7 @@ import { isEmptyDocument, type Id } from '@/domain';
 import type { PassageTarget } from '@/navigation';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
+import { DocumentOutline } from './DocumentOutline';
 import { DocumentReader } from './DocumentReader';
 import { MissingText } from './MissingText';
 import type SafeEditor from './SafeEditor';
@@ -109,6 +110,7 @@ function OpenDocument({
   return (
     <div key={Editor ? 'editor' : 'reader'} ref={setText} className="contents">
       {failure}
+      {stored && <DocumentOutline text={text} blocks={stored} />}
       {hasFailed && (
         <EmptyState
           title="The editor could not be loaded"

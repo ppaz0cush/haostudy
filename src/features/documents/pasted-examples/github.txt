@@ -1,0 +1,15 @@
+Selling tickets
+Warning
+
+A seat must not be sold twice.
+
+Lock it
+Pay for it
+# one seat, one buyer
+def reserve(seat):
+    return lock(seat)
+Read about locks
+Try it again
+Great
+Store	Speed
+Redis	fast

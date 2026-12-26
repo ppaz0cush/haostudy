@@ -22,7 +22,7 @@ const block = z
       }),
     props: z.record(z.string(), z.unknown()).optional().meta({
       description:
-        'heading: level (1–6). checkListItem: checked. codeBlock: language. numberedListItem: start. image, file, audio, video: url ("attachment:<file id>" for a stored file), name, caption, previewWidth. drawing: drawingId, caption, width. Everything with text: textColor, backgroundColor, textAlignment (left, center, right, justify)',
+        'heading: level (1–6), isToggleable (true: what is nested below can be folded). callout, a box for a hint: kind (note, tip, important, warning, caution), its first paragraph is the content and everything else is nested. checkListItem: checked. codeBlock: language. numberedListItem: start. image, file, audio, video: url ("attachment:<file id>" for a stored file), name, caption, previewWidth. drawing: drawingId, caption, width. Everything with text: textColor, backgroundColor, textAlignment (left, center, right, justify)',
     }),
     content: textOrTable.optional(),
     get children() {
@@ -133,7 +133,7 @@ export type DocumentAnswer = z.output<typeof documentSchema>;
 const text = {
   markdown: z.string().optional().meta({
     description:
-      'Headings (# to ###), lists (nested by indentation, "- [ ]" for tasks), tables, quotes, code blocks, links, bold, italic, strikethrough and code. Images are ![caption](attachment:<file id>). No HTML',
+      'Headings (# to ######), lists (nested by indentation, "- [ ]" for tasks), tables, quotes, code blocks, links, bold, italic, strikethrough and code. Images are ![caption](attachment:<file id>). Boxes for hints as at GitHub: "> [!NOTE]", also TIP, IMPORTANT, WARNING and CAUTION, with the text in the following lines that begin with ">". Folded parts: "<details>", "<summary>Title</summary>" and "</details>" on lines of their own, with an empty line before and after the content; "<summary><h2>Title</h2></summary>" for a heading. No other HTML',
   }),
   blocks: z.array(blockSchema).optional().meta({
     description: 'For everything that Markdown cannot express. Send either this or `markdown`',

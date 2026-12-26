@@ -31,11 +31,24 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   find everything. A round that fails belongs to its `FORMER_FAILURES`.
 - `editor-schema.ts` lists the kinds of blocks. The reader must show all of them: a new kind needs a case in `DocumentReader`,
   otherwise `DocumentReader.test.tsx` fails. `TableView`, `FileView`, `CodeView` and `InlineContent` are its parts.
-- `DrawingBlock.tsx`, `BlockMenu.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, its
-  entry in the “/” menu, and pasting, which creates independent copies.
+- `block-types.ts` lists what a line can become, with the names under which it is found: `BlockMenu.tsx` offers that and the templates after “/”,
+  `BlockTypeSelect.tsx` in the toolbar. `turn-into.ts` changes what is written already: a heading that folds takes its section along,
+  several lines become one callout. Lines of the app's menus look the same everywhere (`shared/ui/menu-look.ts`).
+- `CalloutBlock.tsx` is the box for hints. What it contains is nested in it, which is why every tool that visits the children of a block
+  finds it without knowing callouts. `callout-look.ts` has the icon, color and meaning of each kind, also for the reader.
+- `DocumentOutline.tsx` lists the headings of a long text. A page that wants them has an `OutlineProvider` around it and an `OutlinePlace` beside
+  the text; `EditableDocument` puts them there. Which headings, and from which length on, says `documentOutline` in the domain.
+- `FoldedPart.tsx` folds in the reader. `left-open.ts` keeps what is open where BlockNote does (`toggle-<id of the block>` in the browser), because the
+  reader is what the user sees until the editor is there. That belongs to this browser and not to the document.
 - `StartLine.tsx` offers the templates while the text is one empty line, and `insert-template.ts` puts a copy of one at the cursor, as one step
   for Ctrl+Z. The line lies over the space that `editor-theme.css` reserves for it, so nothing moves when it goes. Which templates there
   are and how they are changed is in `features/templates`.
+- `DrawingBlock.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, and inserting and pasting,
+  which creates independent copies.
+- `pasted-content.ts` decides how text from elsewhere is read. BlockNote does most of it, but takes the plain text for Markdown as soon as
+  anything in it looks like that, and knows no boxes and no folded parts of websites. `pasted-html.ts` rewrites the elements of websites
+  into what the editor understands, `notion-blocks.ts` reads Notion's own format, and the domain reads Markdown. What the
+  clipboard of each program looks like is in [pasted-examples](pasted-examples/README.md).
 - `pasted-images.ts` makes sure that images from websites are stored. BlockNote prefers formatted text to files, so an image
   copied in a browser would only be linked. Images within pasted text are downloaded afterwards, if the website allows it.
   What was undone at that moment is a link again when redo brings it back, and is downloaded then.

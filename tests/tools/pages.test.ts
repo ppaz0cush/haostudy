@@ -145,6 +145,20 @@ describe('pages for reading without the app', () => {
     }
   });
 
+  it('shows everything that is folded in the app or stands in a box', () => {
+    const html = everything().get('concepts/Everything.html')!;
+    expect(html).toContain('<aside class="callout is-warning"><p class="kind">warning</p>');
+    expect(html).not.toMatch(/<details(?! open)/);
+    const markdown = everything().get('concepts/Everything.md')!;
+    expect(markdown).toContain('<summary><h2>Closed section</h2></summary>\n\nInside of a section');
+    expect(markdown).toContain('> [!WARNING]\n> A &lt;hint>\n>\n> More in the box');
+    for (const page of [html, markdown]) {
+      for (const words of ['Hidden', 'A point in the box', 'A box in the box']) {
+        expect(page).toContain(words);
+      }
+    }
+  });
+
   it('shows the text of blocks that nobody knows yet', () => {
     const [, html] = [...everything()].find(
       ([path]) => path.includes('Titel') && path.endsWith('html'),

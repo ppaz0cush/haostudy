@@ -5,6 +5,7 @@ import {
   type SuggestionMenuProps,
 } from '@blocknote/react';
 import { closeHistory } from '@tiptap/pm/history';
+import type { Transaction } from '@tiptap/pm/state';
 import { Plus } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { transact, useEntities } from '@/data';
@@ -30,11 +31,20 @@ export const isMentioning = (editor: DocumentEditor): boolean => {
 const startUndoStep = (editor: Pick<DocumentEditor, 'transact'>): void =>
   editor.transact((tr) => void closeHistory(tr));
 
-/** Before the editor gets Enter. The open list would take it even if nothing in it is chosen. */
+/** Before the editor gets Enter. The open list, also the one for blocks, would take it even if nothing in it is chosen. */
 export function prepareEnter(editor: DocumentEditor): void {
-  if (!isMentioning(editor)) return;
-  if (document.querySelector(`#${LIST_ID} [aria-selected=true]`)) startUndoStep(editor);
-  else flushSync(() => editor.getExtension(SuggestionMenu)?.closeMenu());
+  const menu = editor.getExtension(SuggestionMenu);
+  if (!menu?.store.state?.show) return;
+  if (!document.querySelector(`#${LIST_ID} [aria-selected=true]`))
+    flushSync(() => menu.closeMenu());
+  else if (isMentioning(editor)) startUndoStep(editor);
+}
+
+/** Whether a list may open where the cursor is: not within “and/or” or an e-mail address, and not in code. */
+export function startsWord({ selection }: Pick<Transaction, 'selection'>): boolean {
+  const before = selection.$from.nodeBefore;
+  const isCode = before?.marks.some(({ type }) => type.name === 'code');
+  return !isCode && !continuesWord(before?.text ?? '');
 }
 
 /** The list behind “@”, which links the text to a concept or question. */
@@ -42,11 +52,7 @@ export function MentionMenu({ editor, ownerId }: { editor: DocumentEditor; owner
   return (
     <SuggestionMenuController<(query: string) => Promise<MentionOption[]>>
       triggerCharacter={TRIGGER}
-      shouldOpen={({ selection }) => {
-        const before = selection.$from.nodeBefore;
-        const isCode = before?.marks.some(({ type }) => type.name === 'code');
-        return !isCode && !continuesWord(before?.text ?? '');
-      }}
+      shouldOpen={startsWord}
       getItems={async (query) => {
         const options = mentionOptions(query, useEntities.getState(), ownerId);
         // An empty list that is still open would take the next Enter.

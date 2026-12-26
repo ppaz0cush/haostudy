@@ -5,19 +5,21 @@ import {
   getFormattingToolbarItems,
   useBlockNoteEditor,
 } from '@blocknote/react';
+import { BlockTypeSelect } from './BlockTypeSelect';
 import { fromEditor } from './editor-schema';
 import { isStoredFile, saveStoredFile } from './stored-files';
 
-/** BlockNote's toolbar for the selection, with another way to download. */
+/** BlockNote's toolbar for the selection, with names for blocks as in the "/" menu and another way to download. */
 export function EditorToolbar() {
   return <FormattingToolbarController formattingToolbar={Toolbar} />;
 }
 
 const Toolbar = () => (
   <FormattingToolbar>
-    {getFormattingToolbarItems().map((item) =>
-      item.key === 'fileDownloadButton' ? <DownloadButton key={item.key} /> : item,
-    )}
+    {getFormattingToolbarItems().map((item) => {
+      if (item.key === 'blockTypeSelect') return <BlockTypeSelect key={item.key} />;
+      return item.key === 'fileDownloadButton' ? <DownloadButton key={item.key} /> : item;
+    })}
   </FormattingToolbar>
 );
 

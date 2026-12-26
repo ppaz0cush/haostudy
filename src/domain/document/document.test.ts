@@ -357,7 +357,7 @@ describe('what Markdown can express', () => {
     ],
     ['an alignment', paragraph({}, { textAlignment: 'center' })],
     ['a line break', { ...paragraph({}), content: [{ type: 'text', text: 'a\nb', styles: {} }] }],
-    ['a small heading', { ...paragraph({}, { level: 4 }), type: 'heading' }],
+    ['a colored heading', { ...paragraph({}, { textColor: 'red' }), type: 'heading' }],
     [
       'the width of an image',
       { ...paragraph({}, { url: '/a.png', previewWidth: 9 }), type: 'image' },
