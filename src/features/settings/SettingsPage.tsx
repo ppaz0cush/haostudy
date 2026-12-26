@@ -2,6 +2,7 @@ import {
   Bot,
   Database,
   Keyboard,
+  LayoutTemplate,
   Palette,
   Spline,
   Tags,
@@ -12,6 +13,7 @@ import {
 import type { ComponentType } from 'react';
 import { NavLink, useParams } from 'react-router';
 import { AccountSettings } from '@/features/account';
+import { TemplateSettings } from '@/features/templates';
 import { routes, type SettingsSection } from '@/navigation';
 import { BUILD } from '@/shared/config/build-info';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
@@ -34,6 +36,7 @@ interface Section {
 const SECTIONS: Record<SettingsSection, Section> = {
   appearance: { label: 'Appearance', icon: Palette, Content: AppearanceSettings },
   topics: { label: 'Topics', icon: Tags, Content: TopicSettings },
+  templates: { label: 'Templates', icon: LayoutTemplate, Content: TemplateSettings },
   relationships: { label: 'Connections', icon: Spline, Content: ConnectionSettings },
   data: { label: 'Data and backup', icon: Database, Content: DataSettings },
   account: { label: 'Account', icon: UserRound, Content: AccountSettings },

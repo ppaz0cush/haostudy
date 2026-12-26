@@ -7,6 +7,7 @@ import {
   type Id,
   type Question,
   type QuestionReview,
+  type Template,
   type Topic,
 } from '@/domain';
 import { memoizeLatest } from '@/shared/lib/memoize';
@@ -66,6 +67,12 @@ const sortedTopics = memoizeLatest((topics: EntityState['topics']) =>
   [...topics.values()].toSorted((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
 );
 export const selectTopics = (state: EntityState): readonly Topic[] => sortedTopics(state.topics);
+
+const sortedTemplates = memoizeLatest((templates: EntityState['templates']) =>
+  [...templates.values()].toSorted((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
+);
+export const selectTemplates = (state: EntityState): readonly Template[] =>
+  sortedTemplates(state.templates);
 
 const sortedTypes = memoizeLatest((types: EntityState['relationshipTypes']) =>
   [...types.values()].toSorted((a, b) => a.order - b.order),

@@ -20,6 +20,7 @@ export {
   type RestoredBackup,
 } from './backup';
 export { summarize, summarizeCurrent, type ContentSummary } from './content-summary';
+export { copyText } from './copy-text';
 export {
   createDocument,
   getCachedDocument,

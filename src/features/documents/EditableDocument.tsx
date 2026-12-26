@@ -47,6 +47,8 @@ interface EditableDocumentProps {
   autoFocus?: boolean;
   /** Nothing comes below it on the page, so the empty space there belongs to the text. */
   isLast?: boolean;
+  /** Whether an empty text says what it can start with. */
+  offersTemplates?: boolean;
   /** Where to go in the text. */
   passage?: PassageTarget | null;
 }
@@ -67,6 +69,7 @@ function OpenDocument({
   placeholder = 'Write something, or press “/” for blocks',
   autoFocus,
   isLast,
+  offersTemplates,
   passage,
 }: EditableDocumentProps) {
   const entry = useDocument(documentId);
@@ -118,6 +121,7 @@ function OpenDocument({
           placeholder={placeholder}
           autoFocus={autoFocus || startsAgain}
           isLast={isLast}
+          offersTemplates={offersTemplates}
           onChange={(blocks, basedOn) => {
             if (documentId) {
               saveDocument(documentId, blocks, basedOn);

@@ -4,12 +4,14 @@ import {
   SuggestionMenuController,
   type DefaultReactSuggestionItem,
 } from '@blocknote/react';
-import { PenTool } from 'lucide-react';
+import { LayoutTemplate, PenTool } from 'lucide-react';
+import { selectTemplates, useEntities } from '@/data';
 import { DRAWING_BLOCK } from '@/domain';
 import { createEmptyDrawing, openDrawing } from '@/features/drawings';
 import type { DocumentEditor } from './editor-schema';
+import { insertTemplate } from './insert-template';
 
-/** BlockNote's block menu with an entry for drawings. */
+/** BlockNote's block menu with entries for drawings and for the templates of the user. */
 export function BlockMenu({ editor }: { editor: DocumentEditor }) {
   const drawing: DefaultReactSuggestionItem = {
     title: 'Drawing',
@@ -23,6 +25,13 @@ export function BlockMenu({ editor }: { editor: DocumentEditor }) {
       openDrawing(drawingId);
     },
   };
+  const templates = useEntities(selectTemplates).map((template) => ({
+    title: template.name,
+    aliases: ['template'],
+    group: 'Templates',
+    icon: <LayoutTemplate size={18} />,
+    onItemClick: () => void insertTemplate(editor, template),
+  }));
   return (
     <SuggestionMenuController
       triggerCharacter="/"
@@ -30,7 +39,10 @@ export function BlockMenu({ editor }: { editor: DocumentEditor }) {
         const items = getDefaultReactSlashMenuItems(editor);
         // Entries of one group must stay together.
         const position = items.findIndex(({ group }) => group === drawing.group);
-        return filterSuggestionItems(items.toSpliced(position, 0, drawing), query);
+        return filterSuggestionItems(
+          [...items.toSpliced(position, 0, drawing), ...templates],
+          query,
+        );
       }}
     />
   );

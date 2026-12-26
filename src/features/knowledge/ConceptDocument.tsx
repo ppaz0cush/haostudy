@@ -38,9 +38,10 @@ export function ConceptDocument({
         );
       }}
       onOpenHistory={() => openHistory({ collection: 'concepts', id: concept.id })}
-      placeholder="Write what you know, or press “/” for headings, lists, code, tables and images"
+      placeholder="Write what you know, or press “/” for headings, lists, code and more"
       autoFocus={autoFocus}
       isLast
+      offersTemplates
       passage={passage}
     />
   );

@@ -21,6 +21,7 @@ import {
   type Id,
 } from '@/domain';
 import { openHistory } from '@/features/history';
+import { saveAsTemplate } from '@/features/templates';
 import { openTopicPicker } from '@/features/topics';
 import { copyLink, openInNewTab, routes } from '@/navigation';
 import { live } from '@/shared/lib/live';
@@ -172,6 +173,7 @@ export function conceptMenu(
             icon: History,
             onSelect: () => openHistory({ collection: 'concepts', id: first.id }),
           },
+          saveAsTemplate(first.documentId, anchor, navigate),
           { type: 'separator' },
         ] satisfies MenuEntry[])
       : ([{ type: 'label', label: plural(concepts.length, 'concept') }] satisfies MenuEntry[])),
