@@ -208,6 +208,11 @@ Text that is copied in Notion, Google Docs, on a website, on GitHub or in an AI 
 - **WHEN** Markdown is pasted, for example from the copy button of an AI chat
 - **THEN** it becomes formatted text, with `> [!NOTE]` and `<details>` as callouts and folded parts
 
+#### Scenario: Into a box
+
+- **WHEN** several paragraphs are pasted while the cursor is in the first line of a callout
+- **THEN** all of them are in the callout, and typing goes on behind them
+
 #### Scenario: Page of Notion
 
 - **WHEN** blocks are copied in Notion

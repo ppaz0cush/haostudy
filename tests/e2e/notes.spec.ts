@@ -117,6 +117,19 @@ test('a heading folds everything below it, and stays as it was left', async ({ p
   expect(await readMarkdown(server, id)).toContain('A queue in front.');
 });
 
+test('Backspace never moves a line into a part that is closed', async ({ page, server }) => {
+  const id = await writeConcept(
+    server,
+    '<details>\n<summary>Great</summary>\n\nInside.\n\n</details>\n\nAfter\n',
+  );
+  const editor = await open(page, id);
+  await expect(editor.getByText('Inside.')).toBeHidden();
+  await editor.getByText('After').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Backspace');
+  await expect(editor.getByText('Inside.After')).toBeVisible();
+});
+
 test('the headings of a long answer appear with it, and lead to their section', async ({
   page,
   server,
@@ -215,6 +228,23 @@ test.describe('a page from elsewhere looks the same after pasting', () => {
     expect(markdown).toMatch(/> \[!TIP\]\n> Say what happens when the buyer \*\*leaves\*\*\./);
     expect(markdown).toMatch(/\n\nAfter\n$/);
   });
+
+  for (const mine of ['', 'Mine. ']) {
+    test(`into a box ${mine ? 'with a text' : 'that is empty'}`, async ({ page, server }) => {
+      const id = await writeConcept(server);
+      const editor = await open(page, id);
+      await page.keyboard.type('/tip');
+      await page.keyboard.press('Enter');
+      await page.keyboard.type(mine);
+      await paste(editor, { 'text/plain': 'One\n\n- Two\n\nThree' });
+      await page.keyboard.type('!');
+      await expect(boxes(editor)).toHaveCount(1);
+      await waitUntilSaved(page);
+      expect(await readMarkdown(server, id)).toBe(
+        `> [!TIP]\n> ${mine}One\n>\n> - Two\n>\n> Three!\n`,
+      );
+    });
+  }
 
   test('and says when the website has kept something for itself', async ({ page, server }) => {
     const editor = await open(page, await writeConcept(server));

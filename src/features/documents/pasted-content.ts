@@ -1,9 +1,10 @@
-import { markdownToBlocks, type DocBlock } from '@/domain';
+import { CALLOUT_BLOCK, markdownToBlocks, type DocBlock } from '@/domain';
 import { plural } from '@/shared/lib/format';
 import { toast } from '@/shared/ui/toast';
-import { toEditor, type DocumentEditor } from './editor-schema';
+import { toEditor, type DocumentEditor, type EditorBlock } from './editor-schema';
 import { NOTION_TYPE, readNotionBlocks } from './notion-blocks';
 import { translateHtml } from './pasted-html';
+import { siblingsOf } from './turn-into';
 
 type DefaultPasteHandler = (options?: { prioritizeMarkdownOverHTML?: boolean }) => unknown;
 
@@ -12,6 +13,47 @@ type DefaultPasteHandler = (options?: { prioritizeMarkdownOverHTML?: boolean }) 
  * parts, the language of code, and all formatting of a page whose plain text happens to look like Markdown.
  */
 export function pasteContent(
+  event: ClipboardEvent,
+  editor: DocumentEditor,
+  pasteAsUsual: DefaultPasteHandler,
+): void {
+  const box = editor.getTextCursorPosition().block;
+  const outside = new Set(siblingsOf(editor, box).map(({ id }) => id));
+  insertContent(event, editor, pasteAsUsual);
+  if (box.type === CALLOUT_BLOCK) putIntoBox(editor, box.id, outside);
+}
+
+/**
+ * The editor leaves only the beginning in the first line of a box, and puts everything else below the box. Into an empty
+ * one, it puts a second box of the same kind.
+ */
+function putIntoBox(editor: DocumentEditor, boxId: string, outside: ReadonlySet<string>): void {
+  const box = editor.getBlock(boxId);
+  if (!box) return;
+  const added = siblingsOf(editor, box).filter(({ id }) => !outside.has(id));
+  const [first, ...others] = [...added, ...box.children];
+  const isDoubled = !!first && isEmpty(box) && kindOf(first) === kindOf(box);
+  if (!first || (!isDoubled && added.length === 0)) return;
+  const end = editor.getTextCursorPosition().block.id;
+  editor.transact(() => {
+    if (added.length > 0) editor.removeBlocks(added);
+    editor.updateBlock(
+      boxId,
+      isDoubled
+        ? { content: first.content, children: [...first.children, ...others] }
+        : { children: [first, ...others] },
+    );
+    editor.setTextCursorPosition(isDoubled && end === first.id ? boxId : end, 'end');
+  });
+}
+
+const kindOf = ({ type, props }: EditorBlock): unknown =>
+  type === CALLOUT_BLOCK && 'kind' in props && props.kind;
+
+const isEmpty = ({ content }: EditorBlock): boolean =>
+  Array.isArray(content) && content.length === 0;
+
+function insertContent(
   { clipboardData: data }: ClipboardEvent,
   editor: DocumentEditor,
   pasteAsUsual: DefaultPasteHandler,
@@ -57,8 +99,8 @@ const isOwnFormat = (data: DataTransfer): boolean =>
 const FROM_OFFICE =
   /docs-internal-guid-|google-sheets-html-origin|urn:schemas-microsoft-com|mso-list/;
 
-/** What the Markdown of the editor does not know, and ours does. */
-const OWN_MARKS = /^\s*(?:> ?\[!\w+\]|<details[\s>]|<aside[\s>])/im;
+/** What the Markdown of the editor does not know, and ours does. For the editor, the stars in “5 * 3 * 2” are italics. */
+const OWN_MARKS = /^\s*(?:> ?\[!\w+\]|<details[\s>]|<aside[\s>])|\S \* \S.* \* \S/im;
 
 const isInCode = (editor: DocumentEditor): boolean =>
   editor.getTextCursorPosition().block.type === 'codeBlock';

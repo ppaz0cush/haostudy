@@ -231,6 +231,11 @@ it('counts the folded parts that the website has not handed out', () => {
   expect(html).toContain('<summary>Great Solution</summary>');
 });
 
+it('keeps the stars of a calculation', () => {
+  const { markdown } = paste({ 'text/plain': '5 * 3 * 2 costs *much*' });
+  expect(markdown).toBe('5 \\* 3 \\* 2 costs *much*\n');
+});
+
 describe('The editor pastes on its own', () => {
   it.each([
     ['its own blocks', { 'blocknote/html': '<p>a</p>', 'text/html': '<p>a</p>' }],

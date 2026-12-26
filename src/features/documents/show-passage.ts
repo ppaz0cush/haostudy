@@ -18,7 +18,7 @@ export function contentOf(text: HTMLElement, id: Id): HTMLElement | null {
 }
 
 /** Opens the folded parts around it. In the editor, only the button of a part knows how to do that. */
-function openFolded(content: HTMLElement): void {
+export function openFolded(content: HTMLElement): void {
   let part = content.closest('[data-block]')?.parentElement?.closest('details');
   while (part) {
     part.open = true;

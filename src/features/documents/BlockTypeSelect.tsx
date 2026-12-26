@@ -5,10 +5,8 @@ import {
   usePortalElement,
 } from '@blocknote/react';
 import { TEXT_TYPES, type BlockType } from './block-types';
-import type { DocumentEditor } from './editor-schema';
+import type { DocumentEditor, EditorBlock } from './editor-schema';
 import { turnInto } from './turn-into';
-
-type EditorBlock = DocumentEditor['document'][number];
 
 /** What the selected lines are, and what they can become. */
 export function BlockTypeSelect() {

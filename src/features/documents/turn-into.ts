@@ -1,9 +1,7 @@
 import { CALLOUT_BLOCK, isFoldable, type DocBlock } from '@/domain';
 import type { BlockType } from './block-types';
-import { fromEditor, type DocumentEditor } from './editor-schema';
+import { fromEditor, type DocumentEditor, type EditorBlock } from './editor-schema';
 import { leaveOpen } from './left-open';
-
-type EditorBlock = DocumentEditor['document'][number];
 
 const levelOf = ({ type, props }: DocBlock): number =>
   type === 'heading' ? Number(props.level) || 1 : Infinity;
@@ -18,7 +16,7 @@ function blocksBelow(siblings: readonly DocBlock[], headingId: string): DocBlock
   return end < 0 ? rest : rest.slice(0, end);
 }
 
-const siblingsOf = (editor: DocumentEditor, block: EditorBlock): EditorBlock[] =>
+export const siblingsOf = (editor: DocumentEditor, block: EditorBlock): EditorBlock[] =>
   editor.getParentBlock(block)?.children ?? editor.document;
 
 /** A part is closed at first. Closing it with something inside would look as if the text was gone. */

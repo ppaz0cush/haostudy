@@ -12,7 +12,7 @@ import { useResolvedTheme } from '@/shared/preferences';
 import { BlockMenu } from './BlockMenu';
 import { useFollowLink } from './document-links';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
-import { continueBelow, continueLastLine } from './cursor';
+import { continueBelow, continueLastLine, openAroundCursor } from './cursor';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { EditorToolbar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
@@ -155,6 +155,9 @@ export function BlockEditor({
         if (!openSelectedDrawing(editor)) return;
         event.preventDefault();
         event.stopPropagation();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Backspace') openAroundCursor(editor);
       }}
       slashMenu={false}
       formattingToolbar={false}
