@@ -18,7 +18,8 @@ changed, and `test:perf` after changes to tables, boards, the editor or the data
 ## What is tested where
 
 - **Rules and queries:** unit tests next to the code in `src/domain`.
-- **The server:** `server/**/*.test.ts`, inside of Cloudflare's own runtime with a real D1 (`--project server`).
+- **The server:** `server/**/*.test.ts`, inside of Cloudflare's own runtime with a real D1 (`--project server`). When one of them fails, the
+  message is right, but the line number is that of the compiled code.
 - **Saving, recovery, undo, tabs, computers, backups:** `src/data/**/*.test.ts` against the real server in the same process, with
   several tabs in one test and a connection that can be cut.
 - **Components with logic of their own:** `*.test.tsx`, in jsdom. Only where a browser test would be clumsy.
@@ -72,7 +73,7 @@ Not covered: requests that take too long, backups as ZIP files, drawings within 
 - A test fails when the page logs an error to the console or violates the security policy (`public/_headers`). `allowErrors` takes one expression for errors that are expected.
 - `reload(page)` waits until everything is saved. To test what happens in the last moment, use `page.reload()`.
 - Keys go nowhere before the app has started. Use `visit(page, path)` instead of `page.goto` when a test begins with one.
-- Find elements by role and name. A name matches as part of a longer one, so add `exact: true` for short words.
+- Find elements by role and name, never by a placeholder. A name matches as part of a longer one, so add `exact: true` for short words.
 - One file: `npx playwright test --project=e2e boards.spec`. It builds the app first, which takes six seconds. `E2E_BUILD=keep` uses
   the build from before, when only a test has changed. The filter applies to the whole path, so `boards` alone runs everything in a
   folder with that name.
@@ -96,20 +97,22 @@ Measured on 2026-12-25 with the production build and `npm run test:perf`, on a f
 workspace (539 concepts, 2,379 connections, 1,021 questions, a board with 100 nodes), "stress" what many years could lead to (5,000 questions,
 a board with 300 nodes). Median and worst time from the input event to the frame that shows the result:
 
-| Interaction                                      | Target  | Demo          | Stress      |
-| ------------------------------------------------ | ------- | ------------- | ----------- |
-| Create a concept on a board                      | 50 ms   | 12 / 29 ms    | 25 / 64 ms  |
-| Open a context menu                              | 50 ms   | 15 / 54 ms    | 21 / 75 ms  |
-| Open a cached document                           | 100 ms  | 61 / 74 ms    | 72 / 78 ms  |
-| Filter all questions                             | 100 ms  | 8 / 11 ms     | 12 / 20 ms  |
-| Restore a board                                  | 100 ms  | 42 / 59 ms    | 79 / 97 ms  |
-| Frame time while moving canvas or node           | 16.7 ms | 16.7 / 16.8   | 16.7 / 16.8 |
-| Type a letter in a document of 100 pages         | 50 ms   |               | 21 / 60 ms  |
-| Start for the first time in a browser¹           | 4 s     | 2.2 s         |             |
-| Every other start¹                               | 1.5 s   | 0.41 / 0.42 s |             |
-| Open a document that is not in this browser yet¹ | 0.5 s   | 0.24 / 0.39 s |             |
+| Interaction                                      | Target  | Demo          | Stress       |
+| ------------------------------------------------ | ------- | ------------- | ------------ |
+| Create a concept on a board                      | 50 ms   | 12 / 29 ms    | 25 / 64 ms   |
+| Open a context menu                              | 50 ms   | 15 / 54 ms    | 21 / 75 ms   |
+| Open a cached document                           | 100 ms  | 61 / 74 ms    | 72 / 78 ms   |
+| Filter all questions                             | 100 ms  | 8 / 11 ms     | 12 / 20 ms   |
+| Restore a board                                  | 100 ms  | 42 / 59 ms    | 79 / 97 ms   |
+| Find words in all texts²                         | 300 ms  | 85 / 104 ms   | 153 / 163 ms |
+| Frame time while moving canvas or node           | 16.7 ms | 16.7 / 16.8   | 16.7 / 16.8  |
+| Type a letter in a document of 100 pages         | 50 ms   |               | 21 / 60 ms   |
+| Start for the first time in a browser¹           | 4 s     | 2.2 s         |              |
+| Every other start¹                               | 1.5 s   | 0.41 / 0.42 s |              |
+| Open a document that is not in this browser yet¹ | 0.5 s   | 0.24 / 0.39 s |              |
 
 ¹ With 150 ms of delay for every request, as if the server was far away.
+² Measured on 2026-12-26 on a busy computer. The app waits 50 ms before it asks, in case another letter follows.
 
 **The server.** Writing for 15 seconds sends 3 requests, dragging a node five times sends one. A usual request needs 0.3 to 2 ms of CPU
 here, and Cloudflare's computers are about 2.5 times slower, for a limit of 10 ms. The exception is a text of 100 pages (680 kB): saving
