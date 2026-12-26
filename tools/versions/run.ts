@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, type ChildProcess } from 'node:child_process';
 import { delimiter, dirname } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -11,10 +11,14 @@ const environment = (): NodeJS.ProcessEnv => ({
   PATH: [dirname(process.execPath), process.env.PATH].filter(Boolean).join(delimiter),
 });
 
-const MOST_LINES = 8;
+const working = new Set<ChildProcess>();
+// Whoever stops the app while a version is prepared does not want to hear the fan for another minute.
+process.once('exit', () => working.forEach((program) => program.kill()));
+
+const MOST_LINES = 20;
 
 /** What a person can use of all that a failed program has said: from the first line about an error on, without where in the code it was. */
-function reasonIn(said: string): string {
+export function reasonIn(said: string): string {
   const lines = said.split('\n').filter((line) => line.trim() !== '' && !/^\s+at /.test(line));
   const first = lines.findIndex((line) => /error|cannot|fail|ENOSPC/i.test(line));
   return (first < 0 ? lines.slice(-MOST_LINES) : lines.slice(first, first + MOST_LINES)).join('\n');
@@ -23,11 +27,13 @@ function reasonIn(said: string): string {
 /** Runs a program to its end and returns what it said. Fails with the reason that is in there. */
 export async function run(cwd: string, program: string, ...words: string[]): Promise<string> {
   try {
-    const { stdout } = await promisify(execFile)(program, words, {
+    const work = promisify(execFile)(program, words, {
       cwd,
       env: environment(),
       maxBuffer: 1024 ** 3,
     });
+    working.add(work.child);
+    const { stdout } = await work.finally(() => working.delete(work.child));
     return stdout.trim();
   } catch (error) {
     const { stdout = '', stderr = '', message } = error as Error & Record<string, string>;

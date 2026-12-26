@@ -52,6 +52,39 @@ export async function describeWork(project: string): Promise<string | null> {
   return work.length > 0 ? work.join(', ') : null;
 }
 
+/** What the user gets with a newer version, in the words of the commits. Null when it has nothing that the present one lacks. */
+export async function readNews(project: string, from: string, to: string): Promise<News[] | null> {
+  const subjects = await git(project, 'log', '--no-merges', '--format=%s', `${from}..${to}`);
+  if (subjects === '') return null;
+  return subjects.split('\n').flatMap((subject) => {
+    const [, kind, text] = /^(feat|fix)(?:\([^)]*\))?!?: (.+)$/.exec(subject) ?? [];
+    return kind && text ? [{ kind: kind as News['kind'], text }] : [];
+  });
+}
+
+export interface News {
+  kind: 'feat' | 'fix';
+  text: string;
+}
+
+/** Whether two versions store the same, so that either can open what the other has written. */
+export const storeTheSame = (folder: string, one: string, other: string): Promise<boolean> =>
+  succeeds(
+    git(
+      folder,
+      'diff',
+      '--quiet',
+      one,
+      other,
+      '--',
+      'server/migrations',
+      'src/contract/migrations.ts',
+    ),
+  );
+
+export const readDate = (folder: string, commit: string): Promise<string> =>
+  git(folder, 'show', '--no-patch', '--format=%cI', commit);
+
 /** Copies exactly what was committed, whatever the folder of the project looks like. */
 export async function copyCommit(project: string, commit: string, target: string): Promise<void> {
   await git(project, 'clone', '--quiet', '--local', '--no-checkout', '--no-tags', project, target);

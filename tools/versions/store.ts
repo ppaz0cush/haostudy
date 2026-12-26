@@ -13,6 +13,8 @@ export interface Version {
   ready: string;
   /** That copy, while it is tried. */
   trial: string;
+  /** The databases as they were before this version opened them for the first time. Only there until it has come up. */
+  dataBefore: string;
 }
 
 export interface InUse {
@@ -21,6 +23,17 @@ export interface InUse {
   current: string;
   /** The one that was used before. It stays, so that there is a way back. */
   before: string | null;
+  /** What was noted here before the change to `current`. Only there until that has come up with the user's data. */
+  previous?: InUse;
+  /** Why the last change was undone. */
+  failed?: Failure;
+  /** The version that the user has gone back from. It is not announced again. */
+  left?: string;
+}
+
+export interface Failure {
+  commit: string;
+  reason: string;
 }
 
 export const versionsIn = (home: string): string => join(home, 'versions');
@@ -35,6 +48,7 @@ export function versionAt(home: string, commit: string): Version {
     app: below('app'),
     ready: below('ready'),
     trial: below('trial'),
+    dataBefore: below('data-before'),
   };
 }
 
@@ -44,8 +58,12 @@ const noteIn = (home: string): string => join(versionsIn(home), 'in-use.json');
 export function readInUse(home: string): InUse | null {
   if (!existsSync(noteIn(home))) return null;
   const inUse = JSON.parse(readFileSync(noteIn(home), 'utf8')) as InUse;
+  return whatIsThere(home, inUse);
+}
+
+function whatIsThere(home: string, inUse: InUse): InUse | null {
   const isThere = (commit: string) => existsSync(versionAt(home, commit).ready);
-  if (!isThere(inUse.current)) return null;
+  if (!isThere(inUse.current)) return inUse.previous ? whatIsThere(home, inUse.previous) : null;
   return { ...inUse, before: inUse.before && isThere(inUse.before) ? inUse.before : null };
 }
 

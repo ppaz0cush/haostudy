@@ -20,7 +20,7 @@ from `index.ts` only.
 | `server/copy.ts`                                         | What this browser remembers of the metadata, so that a start only asks for news  |
 | `account.ts`                                             | Password, sign-in, keys, and what happens when the session ends                  |
 | `settings.ts`, `last-backup.ts`                          | What the user has chosen, the same on all computers. Its rule is at the top      |
-| `computer.ts`                                            | What the program around the app says on the user's computer (`tools/computer`)   |
+| `computer.ts`                                            | Backups and updates on the user's computer: asks its program (`tools/computer`)  |
 | `backup.ts`, `zip.ts`, `rescue.ts`                       | Backup files, also when the app is broken                                        |
 | `content-summary.ts`, `storage-use.ts`                   | What is in some data, for comparing it, and how much space is used               |
 | `fit-snapshot.ts`                                        | Makes data from elsewhere follow the rules of the database before it is imported |

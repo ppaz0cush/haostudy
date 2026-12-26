@@ -1,9 +1,9 @@
 import { appendFileSync, existsSync, renameSync, statSync } from 'node:fs';
 import { stripVTControlCharacters } from 'node:util';
-import { createBuilder, createLogger, preview, type Logger } from 'vite';
+import { createBuilder, createLogger, preview, type Logger, type Plugin } from 'vite';
 import { tellStoppedApp } from '../backup/last-backup.ts';
 import { Refusal, tell, type Command } from '../command.ts';
-import { createDailyBackup, type DailyBackup } from '../computer/daily-backup.ts';
+import { createDailyBackup } from '../computer/daily-backup.ts';
 import { computerPlugin } from '../computer/plugin.ts';
 import { askWhoIsThere } from '../data/address.ts';
 import { requireAllData } from '../data/check.ts';
@@ -11,6 +11,8 @@ import { REPOSITORY, dataFolderAt, type DataFolder } from '../data/folder.ts';
 import { takeLock } from '../data/lock.ts';
 import { updateDatabase } from '../data/update.ts';
 import { APP_PORT, choosePort, isFree } from '../ports.ts';
+import { IS_RUNNING } from '../versions/run-tool.ts';
+import { createUpdater } from '../versions/update.ts';
 import { openInWindows } from '../windows/open.ts';
 
 export const start: Command = {
@@ -23,6 +25,7 @@ folder: then the project is used exactly as it is now.
   --data <folder>     Data to try something out with. Otherwise that of the user, in HAOSTUDY_DATA or ~/.haostudy
   --port <number>     Otherwise PORT, or ${APP_PORT}
   --open              Shows it in the browser of Windows. For tools/windows/HaoStudy.cmd, in WSL
+  --update            Uses the newest finished version. Otherwise the app offers it in Settings, Updates
 
 What tools/versions uses. Other versions call it as well, so it has to stay as it is:
   --app <folder>      Where the app is built. It is only built when this folder does not exist
@@ -31,6 +34,7 @@ What tools/versions uses. Other versions call it as well, so it has to stay as i
     data: { type: 'string' },
     port: { type: 'string' },
     open: { type: 'boolean' },
+    update: { type: 'boolean' },
     app: { type: 'string' },
     trial: { type: 'boolean' },
   },
@@ -66,7 +70,8 @@ What tools/versions uses. Other versions call it as well, so it has to stay as i
             : `Another program is using ${address}. Stop it first.`,
         );
       }
-      await serve(folder, port, daily, option('app'));
+      const updater = has('trial') ? null : createUpdater(folder.path);
+      await serve(folder, port, computerPlugin(daily, updater), option('app'));
       if (has('trial')) {
         await requireAnswer(address);
         return { isFine: true, text: 'Everything has worked.', data: {} };
@@ -74,7 +79,9 @@ What tools/versions uses. Other versions call it as well, so it has to stay as i
       tell(`\nHaoStudy is running: ${address}\nYour data is in ${folder.path}. Ctrl+C stops it.\n`);
       if (has('open')) void openInWindows(address);
       daily.start();
-      await untilStopped();
+      // Whoever has started a version waits for this before it gives up the one from before.
+      process.send?.(IS_RUNNING);
+      await Promise.race([untilStopped(), ...(updater ? [updater.isChanged] : [])]);
     } finally {
       await daily.stop();
       release();
@@ -85,7 +92,7 @@ What tools/versions uses. Other versions call it as well, so it has to stay as i
 async function serve(
   folder: DataFolder,
   port: number,
-  daily: DailyBackup,
+  plugin: Plugin,
   finished?: string,
 ): Promise<void> {
   // Also read by vite.config.ts, for the runtime of the server.
@@ -110,7 +117,7 @@ async function serve(
     ...options,
     preview: { host: '127.0.0.1', port, strictPort: true },
     customLogger: createLog(folder.errors),
-    plugins: [computerPlugin(daily)],
+    plugins: [plugin],
   });
 }
 
@@ -151,4 +158,6 @@ export const untilStopped = (): Promise<void> =>
     // everything at once when nobody listens any more.
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
       process.on(signal, () => resolve());
+    // Whoever has started it is gone, for example killed. Nobody could stop or update it any more.
+    process.on('disconnect', () => resolve());
   });

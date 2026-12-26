@@ -1,15 +1,22 @@
 import { Check, CloudAlert, LoaderCircle } from 'lucide-react';
-import { persistence, useAccess, useSaveStatus } from '@/data';
+import { persistence, useAccess, useComputer, useSaveStatus } from '@/data';
 import { downloadBackup } from '@/features/settings';
 import { plural } from '@/shared/lib/format';
 import { useHasWaitingInput } from '@/shared/lib/waiting-input';
 import { Button } from '@/shared/ui/Button';
 
+/** For some seconds there is no server then, and everything is saved right after. */
+const useIsChangingVersion = () =>
+  useComputer(({ status }) => Boolean(status?.version?.isChanging));
+
 /** Quiet while everything works. Problems are shown by SaveErrorBar instead. */
 export function SaveIndicator({ iconOnly = false }: { iconOnly?: boolean }) {
   const status = useSaveStatus();
   const isTyping = useHasWaitingInput();
-  const phase = isTyping && status.phase === 'saved' ? 'pending' : status.phase;
+  const isChanging = useIsChangingVersion();
+  const isPending =
+    (isTyping && status.phase === 'saved') || (isChanging && status.phase === 'error');
+  const phase = isPending ? 'pending' : status.phase;
   const saved = phase === 'saved';
   const Icon = phase === 'error' ? CloudAlert : saved ? Check : LoaderCircle;
   const label = {
@@ -38,6 +45,8 @@ export function SaveIndicator({ iconOnly = false }: { iconOnly?: boolean }) {
 export function SaveErrorBar() {
   const { phase, unsaved, error, refused } = useSaveStatus();
   const { problem } = useAccess();
+  const isChanging = useIsChangingVersion();
+  if (isChanging) return null;
   if (phase !== 'error' && !(error && unsaved > 0)) return null;
   const isRefused = refused > 0 && refused === unsaved;
   return (

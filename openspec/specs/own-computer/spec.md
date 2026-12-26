@@ -8,7 +8,7 @@ The app runs on the user's computer for years, through updates, moves and accide
 
 ### Requirement: Starting
 
-`npm start` SHALL be all that is needed to use the app after an installation or an update. It SHALL keep the data outside of the project, and SHALL do no harm when the app is running already.
+`npm start` SHALL be all that is needed to use the app. It SHALL keep the data outside of the project, and SHALL do no harm when the app is running already.
 
 #### Scenario: The next day
 
@@ -34,11 +34,6 @@ The user's data SHALL only be opened by what is committed on the branch `main`, 
 - **WHEN** there are uncommitted changes, another branch or half a merge in the project, and the user starts the app
 - **THEN** it starts with the finished version, applies no migration of anybody's work, and names what is going on in the project
 
-#### Scenario: The newest version does not work
-
-- **WHEN** building it, one of its migrations or its start fails
-- **THEN** the version from before starts, the data is as it was, and the reason is named
-
 #### Scenario: Stopped in the middle, or started twice
 
 - **WHEN** preparing a version is interrupted
@@ -51,19 +46,62 @@ The user's data SHALL only be opened by what is committed on the branch `main`, 
 - **WHEN** somebody restores a backup into the user's data while the project is on another branch
 - **THEN** the version in use does it, so that it can open the result
 
+### Requirement: A new version waits for a click
+
+While the app runs, it SHALL notice that `main` has something new, say so quietly, and show what is new in the words of the commits. It SHALL NOT change the version before the user asks for it, and SHALL NOT fetch anything from the internet for that.
+
+#### Scenario: Something is new
+
+- **WHEN** a commit with `feat` or `fix` has reached `main`
+- **THEN** the sidebar offers the new version, and the settings list what is new
+- **AND** the version in use stays, also after the next start
+
+#### Scenario: Nothing that the user would notice
+
+- **WHEN** only other commits have reached `main`
+- **THEN** the sidebar stays quiet, and the settings offer the new version
+
+#### Scenario: Update
+
+- **WHEN** the user clicks "Update"
+- **THEN** the new version is prepared next to the running one, and then replaces it
+- **AND** what is written on any open page meanwhile is saved afterwards, without an alarm
+- **AND** the page with the settings continues with the new version by itself, while other pages offer to reload
+
 ### Requirement: Safe updates
 
-The app SHALL copy the database before an update changes it, and SHALL keep the copies of the last five updates.
+The app SHALL copy the database before an update changes it, and SHALL keep the copies of the last five updates. When an update does not succeed, the version from before SHALL run with the data as it was.
 
 #### Scenario: An update changes the database
 
 - **WHEN** a new version with a migration is started
 - **THEN** a copy is made first, and `restore` can bring it back
 
-#### Scenario: The new version cannot be built
+#### Scenario: The new version does not work
 
-- **WHEN** building fails
-- **THEN** the data is unchanged
+- **WHEN** building it, one of its migrations or its start fails
+- **THEN** the version from before runs, the data is as it was, and the app names the reason
+- **AND** the user can copy the technical details for whoever corrects it
+
+#### Scenario: Interrupted while the version changes
+
+- **WHEN** the app is killed or the computer goes off before the new version has started
+- **THEN** the next start uses the version from before, with the data as it was
+
+### Requirement: Going back to the version before
+
+The user SHALL be able to use the version before again, without losing what was written since the update.
+
+#### Scenario: Both store the same
+
+- **WHEN** the update has not changed what is stored, and the user clicks "Back to the version before"
+- **THEN** that version runs with the present data
+- **AND** the sidebar does not offer the version that was left again, while the settings do
+
+#### Scenario: The update has changed what is stored
+
+- **WHEN** the version in use stores something that the one before does not know
+- **THEN** going back is not offered, and the settings say why and where the way back is described
 
 ### Requirement: Never an empty app by mistake
 

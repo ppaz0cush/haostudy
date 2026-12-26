@@ -41,12 +41,24 @@ wrong or different, and 2 when the command could not do its work.
 `npm start` serves the app at `http://localhost:5180` until Ctrl+C. Starting it a second time does no harm.
 
 **Only finished versions open the user's data:** what is committed on the branch `main`. Whatever else is in the folder of the project, such as changes
-that are not committed, another branch or half a merge, does not matter, and neither do its libraries. The start says so in one line. When `main`
-has something new, it is prepared next to the data and has to start once with a copy of it, including the migrations. If anything fails, the
-version from before starts as if nothing had happened, and the reason is in the terminal. Commands that open the user's data, such as `backup` and
-`restore`, run with the version in use as well.
+that are not committed, another branch or half a merge, does not matter, and neither do its libraries. The start says so in one line. Commands that
+open the user's data, such as `backup` and `restore`, run with the version in use as well.
 
 `npm start -- --data <another folder>` is for trying something out: it uses the project exactly as it is at this moment.
+
+**A new version waits for a click.** `npm start` starts the version that was used last. While it runs, it looks at `main` every five minutes, and
+whenever its tab is opened again. It offers what is new in the sidebar and in Settings, _Updates_, with the subjects of the commits that begin with
+`feat` or `fix`. After the click:
+
+1. The new version is prepared next to the running one, and has to start once with a copy of the databases, including the migrations.
+2. The app stops, the databases are copied into the folder of the new version, and that one starts. This takes a few seconds. Open pages keep what is
+   written meanwhile, and save it afterwards.
+3. If anything fails before the new version answers, also when the computer goes off, the version from before starts with the databases as they were.
+   The app says why.
+
+The version before stays on the disk. Settings, _Updates_, _Back to the version before_ uses it again, as long as both versions store the same.
+
+`npm start -- --update` uses the newest version right away. It is for the case that the app cannot show the button any more.
 
 **From Windows:** open `\\wsl.localhost\<distribution>\<folder of the project>\tools\windows` in the Explorer;
 `wslpath -w tools/windows` prints this address. Right-click `HaoStudy.cmd`, _Show more options, Send to, Desktop (create shortcut)_. A double-click
@@ -61,8 +73,8 @@ In `~/.haostudy`, outside of the project, so that nothing that happens to the pr
 | `state`      | The database and the files. Belongs to the app, never change anything in it                                                                                      |
 | `backups`    | The backup of every day, and what `backup` writes, unless it is told otherwise. `daily-backup.json` next to it knows the second folder                           |
 | `copies`     | The database from before each of the last five updates, without the files                                                                                        |
-| `replaced`   | What was there before each `restore`. Delete it when you are sure                                                                                                |
-| `versions`   | The finished versions of the app: the one in use and the one before, 1 GB. The next start makes them again when they are deleted                                 |
+| `replaced`   | What was there before each `restore`, and what an update that failed has left. Delete it when you are sure                                                       |
+| `versions`   | The finished versions of the app: the one in use and the one before, 1 GB. The next start makes one again when they are deleted                                  |
 | `app`        | The app as it was built last by a start with `--data`. Can be deleted at any time                                                                                |
 | `errors.log` | Warnings and errors of the server with their time, also from before the last start. Above 1 MB, the next start renames it to `errors.log.1` and begins a new one |
 
@@ -132,8 +144,9 @@ This protects the data: an app that starts with an empty database looks as if ev
 - **"is in use" or "is using http://localhost:5180":** the app or a command is still running. `health` says whether it answers, and
   `ss -ltnp 'sport = :5180'` which program it is.
 - **"bad option" or "Unknown file extension .ts":** this terminal finds a Node.js that is too old. The README says which one is needed.
-- **"The newest version cannot be used":** the app runs with the version from before, and the data is as it was. The message says what failed. Correct it on
-  `main`. To try it without the user's data: `npm start -- --data <empty folder> --port 5190`.
+- **"The newest version cannot be used",** or in the app **"The new version cannot be used":** the app runs with the version from before, and the data is
+  as it was. The message says what failed; in Settings, _Updates_, a button copies it. Correct it on `main`, and the app offers the result by itself. To
+  try it without the user's data: `npm start -- --data <empty folder> --port 5190`.
 - **"is still a version that cannot run on its own":** the branch `main` is from before December 2026. Merge the present state into it.
 
 ### The database is damaged
@@ -157,11 +170,12 @@ Usually a disk or a sudden end of the computer.
 
 ### Going back when an update was bad
 
-Nothing that was written since the update has to be lost. **Take back what the program does, and keep what it stores.** This is possible because
-stored data only grows ([database.md](database.md#what-is-stored-only-grows)).
+**The user does it himself** when the update has not changed what is stored: Settings, _Updates_, _Back to the version before_. It takes a few seconds and
+loses nothing. The app offers the next version as soon as there is one. The button is missing when there is a difference in:
+`git diff --stat <version before> <version in use> -- server/migrations src/contract/migrations.ts`. Settings names both versions.
 
-Look first whether the update changed the data: `git diff --stat <version before> HEAD -- server/migrations src/contract/migrations.ts`. If
-this shows nothing, `git revert` the bad commits, or start the version before, and that is all. Otherwise:
+Then the mistake has to be taken back on `main`, and the user clicks _Update_. Nothing that was written since has to be lost: **take back what the
+program does, and keep what it stores.** This is possible because stored data only grows ([database.md](database.md#what-is-stored-only-grows)).
 
 ```bash
 npm run tool -- backup
@@ -179,13 +193,13 @@ npm run check
 - If the migration itself has written something wrong, correct it with another migration. The history (`changes.before`) and the
   copy from before the update have the old values.
 
-**The last resort** is the database from before the update. Everything that was written since is missing then, except in `replaced` and in the backup:
+**The last resort** is the database from before the update. Everything that was written since is missing then, except in `replaced` and in the backup.
+Take back the whole update on `main`, with its migration. Then, while the app is stopped:
 
 ```bash
 npm run tool -- backup
-git switch --detach <version before> && npm ci
 npm run tool -- restore ~/.haostudy/copies/<date>-before-<migration>.sqlite
-npm start
+npm start -- --update
 ```
 
 ## Rules for agents

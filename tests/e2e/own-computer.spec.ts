@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +11,8 @@ import { expect, test, type Page } from '@playwright/test';
 const folder = mkdtempSync(join(tmpdir(), 'haostudy-e2e-'));
 const TOOL = ['--disable-warning=ExperimentalWarning', 'tools/cli.ts'];
 const run = (...words: string[]) => promisify(execFile)(process.execPath, [...TOOL, ...words]);
+const git = (cwd: string, ...words: string[]) =>
+  promisify(execFile)('git', ['-c', 'core.hooksPath=/dev/null', ...words], { cwd });
 const running = new Set<() => Promise<void>>();
 
 // One after the other: Vite notes in `.wrangler/deploy` what it has built last, and two starts at once would mix that up.
@@ -28,11 +30,17 @@ async function freePort(): Promise<string> {
   return String(port);
 }
 
+/** With a project, as the user does it: only what is committed there opens the data. */
 async function start(
   data: string,
   port: string,
+  project?: string,
 ): Promise<{ url: string; stop: () => Promise<void> }> {
-  const app = spawn(process.execPath, [...TOOL, 'start', '--data', data, '--port', port]);
+  const words = [...TOOL, 'start', '--port', port, ...(project ? [] : ['--data', data])];
+  const app = spawn(process.execPath, words, {
+    cwd: project,
+    env: { ...process.env, HAOSTUDY_DATA: data },
+  });
   const stop = async () => {
     running.delete(stop);
     if (app.exitCode !== null) return;
@@ -172,4 +180,61 @@ test('the app is stopped while the user goes on, and has everything when it is b
   await expect(editor.locator('img')).toHaveJSProperty('naturalWidth', 300);
   await expect(page.getByRole('row', { name: /My second idea/ })).toBeVisible();
   await second.stop();
+});
+
+/** This project as it is now, committed on “main”. */
+async function copyProject(): Promise<string> {
+  const project = join(folder, 'project');
+  const { stdout } = await git('.', 'ls-files', '-z', '--cached', '--others', '--exclude-standard');
+  for (const file of stdout.split('\0').filter((name) => name && existsSync(name)))
+    cpSync(file, join(project, file), { recursive: true, verbatimSymlinks: true });
+  await git(project, 'init', '--quiet', '--initial-branch=main');
+  await git(project, 'config', 'user.name', 'Agent');
+  await git(project, 'config', 'user.email', 'agent@example.com');
+  await git(project, 'add', '--all');
+  await git(project, 'commit', '--quiet', '--message', 'feat: the first version');
+  return project;
+}
+
+test('a new version waits for a click, and the user goes on writing meanwhile', async ({
+  page,
+}) => {
+  const project = await copyProject();
+  const app = await start(join(folder, 'updated'), await freePort(), project);
+  await begin(page, app.url);
+  await expect(page.getByRole('link', { name: 'New version' })).toHaveCount(0);
+  await git(project, 'commit', '--allow-empty', '--message', 'feat(boards): cards can dance');
+
+  const settings = await page.context().newPage();
+  await settings.goto(`${app.url}/knowledge`);
+  await settings.getByRole('link', { name: 'New version' }).click();
+  await expect(settings.getByRole('region', { name: 'New', exact: true })).toHaveText(
+    /Cards can dance/,
+  );
+  const alarms: string[] = [];
+  await page.exposeFunction('noteAlarm', (text: string) => alarms.push(text));
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      const alarm = document.querySelector('[role=alert]')?.textContent;
+      if (alarm) (window as unknown as { noteAlarm: (text: string) => void }).noteAlarm(alarm);
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await settings.getByRole('button', { name: 'Update' }).click();
+  const reload = page.getByRole('button', { name: 'Reload for the new version' });
+  const editor = page.locator('.bn-editor');
+  await editor.click();
+  let written = '';
+  for (let word = 1; !(await reload.isVisible()); word++) {
+    written += `word ${word} `;
+    await page.keyboard.type(`word ${word} `, { delay: 30 });
+  }
+  expect(alarms).toEqual([]);
+  // Where the user has asked for it, the page reloads by itself.
+  await expect(settings.getByText(/^There is nothing newer/)).toBeVisible();
+  await expect(settings.getByRole('button', { name: 'Go back' })).toBeVisible();
+  await page.keyboard.type('and the last letters');
+  await reload.click();
+  await expect(reload).toHaveCount(0);
+  await expect(editor).toHaveText(`${written}and the last letters`);
+  await app.stop();
 });

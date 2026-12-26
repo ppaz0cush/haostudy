@@ -4,22 +4,30 @@ import type { Plugin } from 'vite';
 import {
   BACKUP_PATH,
   COMPUTER_PATH,
+  GO_BACK_PATH,
   SECOND_FOLDER_PATH,
+  UPDATE_PATH,
   type ComputerStatus,
   type SecondFolderRequest,
 } from '@/contract';
 import { reasonOf } from '@/shared/lib/format';
 import { mayCall } from '../../mcp/access.ts';
+import type { Updater } from '../versions/update.ts';
 import type { DailyBackup } from './daily-backup.ts';
 
 /** Lets the app show and change what the program around it does. The server cannot know any of it. */
-export function computerPlugin(daily: DailyBackup): Plugin {
-  const status = async (): Promise<ComputerStatus> => ({ backup: await daily.status() });
+export function computerPlugin(daily: DailyBackup, updater: Updater | null): Plugin {
+  const status = async (): Promise<ComputerStatus> => ({
+    backup: await daily.status(),
+    version: (await updater?.status()) ?? null,
+  });
   const handlers: Record<string, (request: IncomingMessage) => Promise<void>> = {
     [`GET ${COMPUTER_PATH}`]: async () => undefined,
     [`POST ${BACKUP_PATH}`]: () => daily.look(true),
     [`PUT ${SECOND_FOLDER_PATH}`]: async (request) =>
       daily.chooseSecond(((await json(request)) as SecondFolderRequest).folder),
+    [`POST ${UPDATE_PATH}`]: async () => updater?.update(),
+    [`POST ${GO_BACK_PATH}`]: async () => updater?.goBack(),
   };
   const answer = async (request: IncomingMessage, response: ServerResponse, path: string) => {
     const handle = handlers[`${request.method} ${path}`];

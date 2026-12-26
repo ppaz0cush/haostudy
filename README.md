@@ -23,8 +23,8 @@ before December 2026 has stored in this browser. For that last one, use the same
 
 - **From Windows with a double-click:** make a shortcut to `tools/windows/HaoStudy.cmd` ([how](docs/maintenance.md#starting-the-app)).
 - **With the history of your texts:** `npm run tool -- restore <backup>.zip` before `npm start`.
-- **Update:** stop the app, `npm start`. It takes what is committed on `main`, tries it with a copy of your data, and copies the database before it
-  changes anything. Agents can work in the folder meanwhile: what is not finished never opens your data.
+- **Update:** the app says when there is a new version, shows what is new, and uses it when you click _Update_ (Settings, _Updates_). You can go on
+  writing meanwhile, and go back afterwards. Agents can work in the folder at any time: only what is committed on `main` ever opens your data.
 
 ## Your data
 

@@ -1,12 +1,12 @@
-import { spawn } from 'node:child_process';
 import { realpathSync } from 'node:fs';
-import { constants } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Refusal, tell } from '../command.ts';
 import { userFolder } from '../data/home.ts';
 import { takeLock } from '../data/lock.ts';
+import { bringBackDatabases, forgetDatabases, keepDatabases } from './databases.ts';
 import { prepareVersion, toolOf } from './prepare.ts';
-import { describeCommit, describeWork, readNewest } from './project.ts';
+import { describeCommit, describeWork, readNewest, readNews } from './project.ts';
+import { runTool, stopped, type Ended } from './run-tool.ts';
 import {
   readInUse,
   removeOtherVersions,
@@ -16,7 +16,7 @@ import {
   type InUse,
 } from './store.ts';
 
-const PROJECT = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '');
+const HERE = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '');
 
 /**
  * `npm start` for the user's data. Agents work in the project, so nothing in it opens the data: this puts a finished
@@ -28,13 +28,15 @@ export async function startFinished(words: readonly string[]): Promise<number> {
   // Held until the app is stopped.
   const release = takeLock({ path: versionsIn(home) });
   try {
-    const inUse = release ? await chooseVersion(home) : readInUse(home);
+    const mayUpdate = words.includes('--update');
+    const others = words.filter((word) => word !== '--update');
+    if (release) return await keepRunning(home, await chooseVersion(home, mayUpdate), others);
+    const inUse = readInUse(home);
     if (!inUse) {
       throw new Refusal('HaoStudy is just being prepared for the first time, in another window.');
     }
-    const { code, app } = versionAt(home, inUse.current);
-    // When it is running already, this says so.
-    return await runTool(code, ['start', ...words, '--data', home, '--app', app]);
+    // It says that it is running already.
+    return (await startVersion(home, inUse, others)).code;
   } finally {
     release?.();
   }
@@ -46,49 +48,100 @@ export async function runWithVersionInUse(words: readonly string[]): Promise<num
   const inUse = readInUse(home);
   if (!inUse) return null;
   const { code } = versionAt(home, inUse.current);
-  return realpathSync(code) === realpathSync(PROJECT) ? null : runTool(code, words);
+  if (realpathSync(code) === realpathSync(HERE)) return null;
+  return (await runTool([...toolOf(code), ...words])).code;
 }
 
-/** The newest finished version, or the last one when there is something wrong with it. */
-async function chooseVersion(home: string): Promise<InUse> {
+/** The last version. The newest one only for the first start, or when the user wants it. */
+async function chooseVersion(home: string, mayUpdate: boolean): Promise<InUse> {
   const last = readInUse(home);
+  // A finished version can start the app as well, but new ones only come from where people work.
+  const project = last && HERE.startsWith(versionsIn(home)) ? last.project : HERE;
   try {
-    const newest = await readNewest(PROJECT);
-    const work = await describeWork(PROJECT);
+    const newest = await readNewest(project);
+    const work = await describeWork(project);
     if (work) {
       tell(
-        `Somebody is working on HaoStudy in ${PROJECT} (${work}). It starts without that, with the finished version ${await describeCommit(PROJECT, newest)}.`,
+        `Somebody is working on HaoStudy in ${project} (${work}). It starts without that, with the finished version ${await describeCommit(project, last && !mayUpdate ? last.current : newest)}.`,
       );
+    }
+    if (last && !mayUpdate) {
+      if ((await readNews(project, last.current, newest).catch(() => null)) !== null) {
+        tell('There is a new version. The app shows what is in it, and waits for you to use it.');
+      }
+      const inUse = { ...last, project };
+      if (project !== last.project) writeInUse(home, inUse);
+      return inUse;
     }
     if (newest === last?.current) return last;
     tell(
       `Preparing the ${last ? 'new version' : 'app'}. This takes a minute, and your data is not touched before it works …`,
     );
-    await prepareVersion(home, PROJECT, newest);
-    const inUse = { project: PROJECT, current: newest, before: last?.current ?? null };
+    await prepareVersion(home, project, newest);
+    const next: InUse = { project, current: newest, before: last?.current ?? null };
+    const inUse = last ? { ...next, previous: last } : next;
     writeInUse(home, inUse);
-    removeOtherVersions(home, inUse);
     return inUse;
   } catch (error) {
     if (!last) throw error;
-    const { code } = versionAt(home, last.current);
-    tell(
-      `The newest version cannot be used, so HaoStudy starts with the last one, ${await describeCommit(code, last.current)}. The reason:\n${(error as Error).message}\n`,
-    );
+    if (mayUpdate) await tellLast(home, last, (error as Error).message);
     return last;
   }
 }
 
-function runTool(code: string, words: readonly string[]): Promise<number> {
-  const tool = spawn(process.execPath, [...toolOf(code), ...words], { stdio: 'inherit' });
-  // It decides what a signal means, and this process ends after it.
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
-    process.on(signal, () => tool.kill(signal));
+/** Starts one version after the other, as long as the app or a failure says that it is the turn of another one. */
+async function keepRunning(home: string, first: InUse, words: readonly string[]): Promise<number> {
+  let inUse = first;
+  let others = words;
+  for (;;) {
+    const { code, hasComeUp, reason } = await startVersion(home, inUse, others);
+    if (stopped.aborted) return code;
+    if (!hasComeUp && inUse.previous) {
+      inUse = await undoChange(home, inUse, inUse.previous, reason);
+    } else {
+      const noted = readInUse(home);
+      if (!noted || noted.current === inUse.current) return code;
+      tell('\nChanging the version …');
+      inUse = noted;
+    }
+    // The page is open already.
+    others = others.filter((word) => word !== '--open');
   }
-  return new Promise((resolve, reject) => {
-    tool.once('error', reject);
-    tool.once('exit', (code_, signal) =>
-      resolve(code_ ?? 128 + constants.signals[signal ?? 'SIGKILL']),
-    );
+}
+
+async function startVersion(home: string, inUse: InUse, words: readonly string[]): Promise<Ended> {
+  const version = versionAt(home, inUse.current);
+  try {
+    if (inUse.previous) await keepDatabases(home, version);
+  } catch (error) {
+    return { code: 1, hasComeUp: false, reason: (error as Error).message };
+  }
+  const tool = [...toolOf(version.code), 'start', ...words, '--data', home, '--app', version.app];
+  return runTool(tool, () => {
+    // In this order: should the note stay, for example on a full disk, nothing old can come back.
+    forgetDatabases(version);
+    const { previous: _, ...settled } = inUse;
+    if (inUse.previous) writeInUse(home, settled);
+    removeOtherVersions(home, settled);
   });
+}
+
+/** The new version has worked with a copy, but not with the data. As if nothing had happened, except that the app says why. */
+async function undoChange(
+  home: string,
+  { current }: InUse,
+  previous: InUse,
+  reason: string,
+): Promise<InUse> {
+  await bringBackDatabases(home, versionAt(home, current));
+  const inUse = { ...previous, failed: { commit: current, reason } };
+  writeInUse(home, inUse);
+  await tellLast(home, inUse, reason);
+  return inUse;
+}
+
+async function tellLast(home: string, { current }: InUse, reason: string): Promise<void> {
+  tell(
+    `The newest version cannot be used, so HaoStudy starts with the last one, ${await describeCommit(versionAt(home, current).code, current)}. The reason:\n${reason}\n`,
+  );
 }

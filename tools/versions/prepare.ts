@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { copyDatabase } from '../data/copies.ts';
+import { join } from 'node:path';
 import { findFreePort } from '../ports.ts';
+import { copyDatabases } from './databases.ts';
 import { copyCommit } from './project.ts';
 import { runQuietly } from './run.ts';
 import { versionAt, versionsIn, type Version } from './store.ts';
@@ -55,18 +55,16 @@ async function addLibraries(home: string, { code }: Version): Promise<void> {
 async function tryVersion(home: string, { code, app, trial }: Version): Promise<void> {
   remove(trial);
   try {
-    const state = join(home, 'state');
-    const files = existsSync(state)
-      ? readdirSync(state, { recursive: true, encoding: 'utf8' }).map((name) => join(state, name))
-      : [];
-    // The content of images is left out: the start does not read it, and it can be large.
-    for (const file of files.filter((name) => name.endsWith('.sqlite'))) {
-      await copyDatabase(file, join(trial, relative(home, file)));
-    }
     mkdirSync(trial, { recursive: true });
+    // The content of images is left out: the start does not read it, and it can be large.
+    await copyDatabases(home, trial);
     const port = String(await findFreePort());
     const words = ['start', '--data', trial, '--port', port, '--app', app, '--trial'];
     await runQuietly(code, process.execPath, ...toolOf(code), ...words);
+  } catch (error) {
+    // It speaks about the copy, for example where that can be restored from, and the copy is gone after this.
+    const reason = `This happened with a copy of the data in ${trial}:\n${(error as Error).message}`;
+    throw new Error(reason, { cause: error });
   } finally {
     remove(trial);
   }

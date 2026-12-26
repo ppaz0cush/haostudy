@@ -56,7 +56,9 @@ describe('the reminder of a backup', () => {
     const says = (problem: string | null, ofCopy: string | null) =>
       act(() => {
         const second = { folder: 'D:\\HaoStudy', at: null, problem: ofCopy };
-        useComputer.setState({ status: { backup: { last: null, problem, second } } });
+        useComputer.setState({
+          status: { backup: { last: null, problem, second }, version: null },
+        });
       });
     says('No space left', null);
     expect(reminder()).toBe('The backup has failed');
