@@ -12,6 +12,8 @@ Nobody can ask the session before. What is not in the repository is lost.
 1. **What is going on?** "Now" in `docs/STATUS.md`. A larger change has a folder in `openspec/changes` with its plan and a `tasks.md`.
 2. **What is really there?** `git status`, `git log --oneline -15`, `git worktree list`, `git branch -a --no-merged origin/main`. Uncommitted changes belong to
    somebody: read `git diff`, and never discard or overwrite them without knowing what they are.
+   After a crash of the computer, `git fsck` names a commit that was only half written: set its branch back to the one before
+   (`git reflog`). The files are still there.
 3. **Does it work?** `npm ci` when `package-lock.json` has changed, then `npm run check`. If it fails, find out first whether the last commit or an
    uncommitted change is the reason.
 4. **Trust, but look.** For a task that is ticked, there should be a test or a scenario. Run the one that you build on.

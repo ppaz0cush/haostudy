@@ -5,7 +5,7 @@ import {
   type Relationship,
 } from '../entities';
 import { indexBy } from '../queries/indexes';
-import { ID_LISTS } from '../queries/integrity';
+import { idsIn, linkFieldsOf } from '../references';
 import type { CollectionName, Collections, Tx } from '../transaction';
 import { summarizeReviews } from './questions';
 import { deleteRelationships, indexedDuplicateFinder } from './relationships';
@@ -139,10 +139,14 @@ export function repairReferences(tx: Tx, records: readonly RecordRef[]): void {
   for (const { collection, id } of records) dropMissingIds(tx, collection, id);
 }
 
+/** The lists in which records refer to others. */
+const listsOf = (collection: CollectionName) =>
+  linkFieldsOf(collection).filter(([field]) => field.endsWith('Ids'));
+
 /** Also those that are in a list twice, which means nothing and is stored once. */
 function dropMissingIds(tx: Tx, collection: CollectionName, id: Id): void {
-  for (const [key, target] of Object.entries<CollectionName>(ID_LISTS[collection])) {
-    const ids = (tx.get(collection, id) as Record<string, readonly Id[]> | undefined)?.[key] ?? [];
+  for (const [key, target] of listsOf(collection)) {
+    const ids = idsIn(tx.get(collection, id) ?? {}, key);
     const existing = [...new Set(ids)].filter((other) => tx.get(target, other));
     if (existing.length < ids.length) tx.update(collection, id, { [key]: existing });
   }
@@ -158,11 +162,17 @@ export function afterDeletion<K extends CollectionName>(
   isDeleted: (collection: CollectionName, id: Id) => boolean,
 ): Collections[K] {
   const after = { ...record } as Record<string, unknown>;
-  for (const [key, target] of Object.entries<CollectionName>(ID_LISTS[collection])) {
-    after[key] = ((after[key] ?? []) as readonly Id[]).filter((id) => !isDeleted(target, id));
+  for (const [key, target] of listsOf(collection)) {
+    after[key] = idsIn(record, key).filter((id) => !isDeleted(target, id));
   }
   if (collection === 'relationships' && isDeleted('relationshipTypes', after.typeId as Id)) {
     after.typeId = FALLBACK_RELATIONSHIP_TYPE_ID;
   }
   return after as unknown as Collections[K];
 }
+
+/** The topics and concepts that a record is linked with. */
+export const linksOf = <K extends CollectionName>(collection: K, record: Collections[K]): Id[] =>
+  listsOf(collection).flatMap(([key, target]) =>
+    target === 'relationships' ? [] : idsIn(record, key),
+  );

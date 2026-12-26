@@ -11,7 +11,7 @@ import type {
   Topic,
 } from './entities';
 
-/** Every metadata collection. Documents and attachments are loaded on demand instead. */
+/** Every metadata collection. Documents, drawings and attachments are loaded on demand instead. */
 export interface Collections {
   topics: Topic;
   concepts: Concept;

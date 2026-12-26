@@ -56,9 +56,9 @@ reports:
 
 - the search: `FOUND_TYPES` in `search/schema.ts`
 - what the word means: `MEANING` in `overview/overview.ts`, "How things belong together" in `http/openapi.ts`, and `docs/api.md`
-- a text of its own. Its field has to end in `documentId`, or the text counts as left over and is deleted with the trash. Who owns a text
-  is also written in `documents/`, `drawings/drawings.ts`, `tools/stored/owners.ts`, `tools/backup/pages/build-pages.ts`, and in
-  `ownerless.ts`, `history.ts`, `fit-snapshot.ts` and `sync.ts` of `src/data`
+- a text of its own. `src/domain/references.ts` protects it, and the compiler asks for it there. Whose text it is, is also written in
+  `documents/`, `drawings/drawings.ts`, `tools/stored/owners.ts`, `tools/backup/pages/build-pages.ts`, and in `ownerless.ts` and `history.ts`
+  of `src/data`: without that, it is shown as a text that belongs to nothing
 
 **A new question about everything**, such as "which texts link to this concept". Texts are only on the server, so a question about them is
 a route with one query, such as `mentions/`. The app asks it through `src/data`, after `persistence.flush()`, because the server does not know what is not

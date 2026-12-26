@@ -10,6 +10,9 @@ on this folder; it depends on nothing.
 | `queries/`    | Filters, text ranking, graph traversal, layouts, practice selection. Pure functions           |
 | `document/`   | Our rich-text format: Markdown in and out, plain text, referenced files                       |
 
+`references.ts` names every property with which a record refers to another one, and is the quickest way to see how the data belongs
+together.
+
 `Tx` (`transaction.ts`) is the only way operations touch data. The data layer implements it, which gives
 every operation atomicity, undo and saving for free.
 
