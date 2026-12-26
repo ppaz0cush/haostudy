@@ -160,6 +160,15 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     confidence: value('confidence'),
     previousConfidence: value('previous_confidence'),
   }),
+  attempts: define<'attempts'>('attempts', {
+    id,
+    questionId: value('question_id'),
+    documentId: value('document_id'),
+    reviewId: value('review_id'),
+    plannedMinutes: value('planned_minutes'),
+    seconds: value('seconds'),
+    ...timestamps,
+  }),
   savedViews: define<'savedViews'>('saved_views', {
     id,
     scope: value('scope'),

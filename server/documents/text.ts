@@ -51,7 +51,7 @@ export const loadShown = (
 ];
 
 interface Owner {
-  table: 'concepts' | 'questions';
+  table: 'concepts' | 'questions' | 'attempts';
   id: Id;
 }
 

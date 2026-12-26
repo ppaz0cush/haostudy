@@ -14,32 +14,59 @@ interface Target {
   documents: Selection<'documents'>;
   concepts: Selection<'concepts'>;
   questions: Selection<'questions'>;
+  attempts: Selection<'attempts'>;
   /** Selects the ids of the document, for the use in other conditions. */
   documentIds: Subquery;
 }
 
 const is = (column: string, id: Id): Condition => ({ sql: `${column} = ?`, values: [id] });
 
-/** A document can be asked for by its own id, or by that of its concept or question, which is what most callers know. */
+/**
+ * With the question of an attempt, which has no title of its own. One list of ids instead of an OR, for which SQLite
+ * would read all questions.
+ */
+const withAttempted = (questions: Subquery, attempt: Condition): Condition =>
+  isOneOf('t.id', {
+    select: `${questions.select} UNION ALL
+          SELECT question_id FROM attempts WHERE workspace_id = ${CURRENT_WORKSPACE} AND ${attempt.sql}`,
+    values: [...questions.values, ...attempt.values],
+  });
+
+/** A document can be asked for by its own id, or by that of whose text it is, which is what most callers know. */
 export function targetOf(id: Id): Target {
   if (id.startsWith('doc_')) {
     return {
       documents: select('documents', is('t.id', id)),
       concepts: select('concepts', is('t.document_id', id)),
-      questions: select('questions', is('t.answer_document_id', id)),
+      questions: select(
+        'questions',
+        withAttempted(
+          {
+            select: `SELECT id FROM questions WHERE workspace_id = ${CURRENT_WORKSPACE} AND answer_document_id = ?`,
+            values: [id],
+          },
+          is('document_id', id),
+        ),
+      ),
+      attempts: select('attempts', is('t.document_id', id)),
       documentIds: { select: 'SELECT ?', values: [id] },
     };
   }
   const documentIds: Subquery = {
     select: `SELECT ? UNION ALL
           SELECT document_id FROM concepts WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND document_id IS NOT NULL UNION ALL
-          SELECT answer_document_id FROM questions WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND answer_document_id IS NOT NULL`,
-    values: [documentIdFor(id), id, id],
+          SELECT answer_document_id FROM questions WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND answer_document_id IS NOT NULL UNION ALL
+          SELECT document_id FROM attempts WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND document_id IS NOT NULL`,
+    values: [documentIdFor(id), id, id, id],
   };
   return {
     documents: select('documents', isOneOf('t.id', documentIds)),
     concepts: select('concepts', is('t.id', id)),
-    questions: select('questions', is('t.id', id)),
+    questions: select(
+      'questions',
+      withAttempted({ select: 'SELECT ?', values: [id] }, is('id', id)),
+    ),
+    attempts: select('attempts', is('t.id', id)),
     documentIds,
   };
 }

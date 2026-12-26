@@ -1,6 +1,7 @@
 import {
   confidenceLabel,
   connectionPhrase,
+  type Attempt,
   type Concept,
   type ExternalReference,
   type Id,
@@ -19,6 +20,7 @@ export const INDEX_PATH = 'index';
 export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<string, Page> {
   const { collections, documents } = snapshot;
   const { topics, concepts, questions, relationships, relationshipTypes } = collections;
+  const { attempts, questionReviews } = collections;
   const blocksOf = (id: Id | null) =>
     documents.find((document) => document.id === id)?.blocks ?? [];
   const topicNames = (ids: readonly Id[]): Item[] =>
@@ -76,13 +78,45 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
       ],
       text: note,
       blocks: blocksOf(answerDocumentId),
-      lists: [{ title: 'References', text: '', items: question.references.map(itemForReference) }],
+      lists: [
+        { title: 'References', text: '', items: question.references.map(itemForReference) },
+        {
+          title: 'Attempts',
+          text: '',
+          items: attempts.filter(({ questionId }) => questionId === id).map(itemForAttempt),
+        },
+      ],
+    });
+  }
+
+  const nameOfAttempt = createNames();
+  for (const attempt of attempts) {
+    const { questionId, reviewId, documentId, seconds, createdAt } = attempt;
+    const question = questions.find((candidate) => candidate.id === questionId);
+    const review = questionReviews.find((candidate) => candidate.id === reviewId);
+    const title = `${question?.title.trim() || 'Untitled'}, attempt of ${dayOf(createdAt)}`;
+    pages.set(addressOfAttempt(attempt), {
+      path: `attempts/${nameOfAttempt(title)}`,
+      title,
+      facts: [
+        { name: 'Question', items: question ? [itemForQuestion(question)] : [] },
+        { name: 'Began', items: [{ text: dayOf(createdAt) }] },
+        { name: 'Took', items: [{ text: plural(Math.round(seconds / 60), 'minute') }] },
+        {
+          name: 'Confidence',
+          items: [{ text: review ? confidenceLabel(review.confidence) : 'Not finished' }],
+        },
+      ],
+      text: '',
+      blocks: blocksOf(documentId),
+      lists: [],
     });
   }
 
   const owned = new Set([
     ...concepts.map(({ documentId }) => documentId),
     ...questions.map(({ answerDocumentId }) => answerDocumentId),
+    ...attempts.map(({ documentId }) => documentId),
   ]);
   const ownerless = documents.filter(({ id }) => !owned.has(id));
   const nameOfDocument = createNames();
@@ -142,6 +176,7 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
 
 const addressOfConcept = (id: Id) => `/concepts/${id}`;
 const addressOfQuestion = (id: Id) => `/questions/${id}`;
+const addressOfAttempt = ({ id, questionId }: Attempt) => `/questions/${questionId}/attempts/${id}`;
 /** The app has no page for them. */
 const addressOfDocument = (id: Id) => `/documents/${id}`;
 
@@ -150,6 +185,10 @@ const titleOf = ({ title, archivedAt }: Concept | Question): string =>
 const itemForConcept = (concept: Concept): Item => ({
   text: titleOf(concept),
   url: addressOfConcept(concept.id),
+});
+const itemForAttempt = (attempt: Attempt): Item => ({
+  text: dayOf(attempt.createdAt),
+  url: addressOfAttempt(attempt),
 });
 const itemForReference = ({ title, url }: ExternalReference): Item => ({ text: title || url, url });
 const itemForQuestion = (question: Question): Item => ({

@@ -1,9 +1,15 @@
-import { updateConcepts, updateQuestions, type DocBlock, type DrawingContent } from '@/domain';
-import type { TextOwner } from '..';
+import {
+  updateAttempt,
+  updateConcepts,
+  updateQuestions,
+  type DocBlock,
+  type DrawingContent,
+  type Id,
+} from '@/domain';
 import { runIn } from '../testing-computer';
-import { pickConcept, pickQuestion } from './records';
+import { pickAttempt, pickConcept, pickQuestion } from './records';
 import { without, wordsIn } from './typed-words';
-import { listsOf, type OpenTab, type World } from './world';
+import type { OpenTab, World } from './world';
 
 const paragraph = (text: string): DocBlock => ({
   id: `block-${text.slice(1, -1)}`,
@@ -44,17 +50,26 @@ function nest(blocks: DocBlock[], at: number): DocBlock[] {
   return blocks.toSpliced(at - 1, 2, parent);
 }
 
+interface TextOwner {
+  collection: 'concepts' | 'questions' | 'attempts';
+  id: Id;
+}
+
 const textOf = ({ app }: OpenTab, { collection, id }: TextOwner) => {
-  const lists = listsOf(app);
-  return collection === 'concepts'
-    ? lists.concepts.find((concept) => concept.id === id)?.documentId
-    : lists.questions.find((question) => question.id === id)?.answerDocumentId;
+  const { attempts, concepts, questions } = app.useEntities.getState();
+  if (collection === 'questions') return questions.get(id)?.answerDocumentId;
+  return (collection === 'attempts' ? attempts : concepts).get(id)?.documentId;
 };
 
+const PICK = { concepts: pickConcept, questions: pickQuestion, attempts: pickAttempt };
+
 function pickOwner(world: World, tab: OpenTab): TextOwner | null {
-  const isAnswer = world.random.chance(0.3);
-  const record = isAnswer ? pickQuestion(world, tab) : pickConcept(world, tab);
-  return record ? { collection: isAnswer ? 'questions' : 'concepts', id: record.id } : null;
+  const collection = world.random.pick([
+    ...(['concepts', 'concepts', 'concepts', 'concepts'] as const),
+    ...(['questions', 'questions', 'attempts'] as const),
+  ])!;
+  const record = PICK[collection](world, tab);
+  return record ? { collection, id: record.id } : null;
 }
 
 /** The blocks of a text, or null when it cannot be loaded, so that nobody can write in it. */
@@ -75,11 +90,11 @@ function save(tab: OpenTab, owner: TextOwner, blocks: DocBlock[], basedOn: DocBl
     return existing;
   }
   const documentId = app.createDocument(owner.id, blocks, basedOn);
-  app.transact({ label: 'Write', undoable: false }, (tx) =>
-    owner.collection === 'concepts'
-      ? updateConcepts(tx, [owner.id], { documentId })
-      : updateQuestions(tx, [owner.id], { answerDocumentId: documentId }),
-  );
+  app.transact({ label: 'Write', undoable: false }, (tx) => {
+    if (owner.collection === 'concepts') updateConcepts(tx, [owner.id], { documentId });
+    else if (owner.collection === 'attempts') updateAttempt(tx, owner.id, { documentId });
+    else updateQuestions(tx, [owner.id], { answerDocumentId: documentId });
+  });
   return documentId;
 }
 

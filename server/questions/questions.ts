@@ -128,6 +128,13 @@ export const reviewsOf = (questionIds: readonly Id[] | Subquery) =>
     'ORDER BY t.reviewed_at DESC',
   );
 
+export const attemptsOf = (questionIds: readonly Id[] | Subquery) =>
+  select(
+    'attempts',
+    belongsTo(questionIds, 'attempts_by_question'),
+    'ORDER BY t.created_at DESC, t.id',
+  );
+
 export const addQuestion = (
   editor: Editor,
   { answer, references, ...draft }: NewQuestion,
@@ -178,7 +185,7 @@ export const removeQuestion = (editor: Editor, id: Id): Promise<Deletion> =>
   editRecord(editor, {
     table: 'questions',
     id,
-    load: [reviewsOf([id])],
+    load: [reviewsOf([id]), attemptsOf([id])],
     change: (copy) => {
       deleteQuestions(copy, [id]);
       return describeDeletion(copy);

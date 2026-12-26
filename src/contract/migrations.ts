@@ -93,7 +93,7 @@ const MIGRATIONS: readonly Migration[] = [
   },
   {
     version: 7,
-    description: 'Questions have links',
+    description: 'Questions have links and attempts',
     tables: { questions: (record: object) => ({ references: [], ...record }) },
   },
 ];

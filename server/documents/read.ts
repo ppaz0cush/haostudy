@@ -18,11 +18,13 @@ interface Records {
   documents: readonly Found<'documents'>[];
   concepts?: readonly Found<'concepts'>[];
   questions?: readonly Found<'questions'>[];
+  attempts?: readonly Found<'attempts'>[];
 }
 
 interface Owner {
-  table: 'concepts' | 'questions';
+  table: 'concepts' | 'questions' | 'attempts';
   id: Id;
+  /** For an attempt, that of its question. */
   title: string;
 }
 
@@ -34,17 +36,21 @@ interface Text {
 }
 
 /** Brings together a text and whose it is. One of the two can be missing, but not both. */
-export function textOf(id: Id, { documents, concepts = [], questions = [] }: Records): Text {
+export function textOf(
+  id: Id,
+  { documents, concepts = [], questions = [], attempts = [] }: Records,
+): Text {
   const concept = concepts[0]?.value;
   const question = questions[0]?.value;
-  const named = concept?.documentId ?? question?.answerDocumentId;
+  const attempt = attempts[0]?.value;
+  const named =
+    concept?.documentId ?? (attempt ? attempt.documentId : question?.answerDocumentId) ?? undefined;
   const document = documents.find((found) => found.id === named) ?? documents[0];
   if (!document && !concept && !question) throw notFound('documents', id);
-  const owner: Owner | null = concept
-    ? { table: 'concepts', id: concept.id, title: concept.title }
-    : question
-      ? { table: 'questions', id: question.id, title: question.title }
-      : null;
+  let owner: Owner | null = null;
+  if (concept) owner = { table: 'concepts', id: concept.id, title: concept.title };
+  else if (attempt) owner = { table: 'attempts', id: attempt.id, title: question?.title ?? '' };
+  else if (question) owner = { table: 'questions', id: question.id, title: question.title };
   return {
     documentId: document?.id ?? named ?? documentIdFor(id),
     document,
@@ -82,13 +88,15 @@ export async function readDocument(
   id: Id,
   format: Format,
 ): Promise<DocumentAnswer> {
-  const { documents, concepts, questions } = targetOf(id);
-  const text = textOf(id, await read(db, { documents, concepts, questions }));
+  const { documents, concepts, questions, attempts } = targetOf(id);
+  const text = textOf(id, await read(db, { documents, concepts, questions, attempts }));
   const document = toDocument(text, format);
   if (!document) {
     throw new ApiError(
       'not_found',
-      `"${text.owner?.title}" has no text yet. POST /documents/${id}/blocks writes the first`,
+      text.owner?.table === 'attempts'
+        ? 'The user has written nothing in this attempt'
+        : `"${text.owner?.title}" has no text yet. POST /documents/${id}/blocks writes the first`,
     );
   }
   return document;

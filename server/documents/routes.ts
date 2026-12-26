@@ -16,7 +16,7 @@ const tags = ['Documents'];
 const params = z.object({
   id: z.string().meta({
     description:
-      'The id of the concept whose text it is, of the question whose answer it is, or of the document itself (`documentId`, `answerDocumentId`)',
+      'The id of the concept whose text it is, of the question whose answer it is, of an attempt, or of the document itself (`documentId`, `answerDocumentId`)',
     example: 'cpt_cache_aside',
   }),
 });
@@ -35,7 +35,7 @@ export const documentRoutes = createRouter()
       tags,
       summary: 'Read a text',
       description:
-        'The text of a concept or the answer to a question. Without a format you get Markdown, which is best for reading. Before changing something, read format=parts',
+        'The text of a concept, the answer to a question, or an attempt, which can only be read. Without a format you get Markdown, which is best for reading. Before changing something, read format=parts',
       request: { params, query: z.strictObject({ format: formatField }) },
       responses: answers(documentSchema, 'The text'),
     }),

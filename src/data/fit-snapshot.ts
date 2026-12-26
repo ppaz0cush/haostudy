@@ -10,6 +10,7 @@ import {
   idsIn,
   repairReferences,
   textFieldsOf,
+  type Attempt,
   type CollectionName,
   type Collections,
   type Concept,
@@ -54,7 +55,7 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
   for (const { collection, field, record } of listTextFields(snapshot)) {
     const [missing] = idsIn(record, field).filter((id) => !documents.has(id));
     if (!missing) continue;
-    if (!known.has(missing)) lostBefore.push(record.title);
+    if (!known.has(missing)) lostBefore.push(titleOf(snapshot, record));
     tx.update(collection, record.id, { [field]: null });
   }
 
@@ -80,6 +81,7 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
       'left out',
     ),
     describe(removed('questionReviews'), 'review', 'of a question that does not exist', 'left out'),
+    describe(removed('attempts'), 'attempt', 'at a question that does not exist', 'left out'),
     describe(
       changes.filter(({ before, after }) => before && after && lacksIds(before, after)).length,
       'record',
@@ -103,13 +105,19 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
 const listTextFields = ({ collections }: WorkspaceSnapshot) =>
   COLLECTION_NAMES.flatMap((collection) =>
     textFieldsOf(collection).flatMap((field) =>
-      (collections[collection] as readonly (Concept | Question)[]).map((record) => ({
+      (collections[collection] as readonly (Concept | Question | Attempt)[]).map((record) => ({
         collection,
         field,
         record,
       })),
     ),
   );
+
+/** An attempt is called like its question. */
+const titleOf = ({ collections }: WorkspaceSnapshot, record: Concept | Question | Attempt) =>
+  'title' in record
+    ? record.title
+    : (collections.questions.find(({ id }) => id === record.questionId)?.title ?? record.id);
 
 /** One record that is too large must not keep everything else from being imported. */
 function withoutTooLarge(snapshot: WorkspaceSnapshot) {
@@ -123,9 +131,10 @@ function withoutTooLarge(snapshot: WorkspaceSnapshot) {
     const { size } = new Blob([JSON.stringify(toWire(table, record))]);
     if (size <= MAX_RECORD_BYTES) return true;
     const isText = table === 'documents';
-    const owner = ownerOf(isText ? record.id : showing(record.id))?.title ?? record.id;
+    const owner = ownerOf(isText ? record.id : showing(record.id));
+    const title = owner ? titleOf(snapshot, owner) : record.id;
     tooLarge.push(
-      `${isText ? 'The text' : 'A drawing'} of “${owner}” has ${(size / 1e6).toFixed(1)} MB, more than the 1.9 MB that can be stored, and was left out`,
+      `${isText ? 'The text' : 'A drawing'} of “${title}” has ${(size / 1e6).toFixed(1)} MB, more than the 1.9 MB that can be stored, and was left out`,
     );
     return false;
   };

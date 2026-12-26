@@ -161,6 +161,46 @@ export const newReviewSchema = named('NewReview', z.strictObject({ confidence: c
 });
 export type NewReview = z.output<typeof newReviewSchema>;
 
+export const attemptSchema = named(
+  'Attempt',
+  z
+    .object({
+      id: z.string(),
+      version: versionField,
+      questionId: z.string(),
+      documentId: z.string().nullable().meta({
+        description:
+          'What the user has written: GET /documents/{id}. Null when there is nothing. It can only be read',
+      }),
+      reviewId: z.string().nullable().meta({
+        description: 'The review that says how well it went. Null: the user has not finished it',
+      }),
+      plannedMinutes: z.int().nullable().meta({
+        description: 'How long the user wanted to take. Null: without a limit',
+      }),
+      seconds: z.int().meta({ description: 'How long it has taken' }),
+      createdAt: z.iso.datetime(),
+      updatedAt: z.iso.datetime(),
+    })
+    .meta({
+      description:
+        'A question that the user has answered from memory, in writing and against the clock, as in an interview',
+    }),
+  {
+    id: 'atm_01',
+    version: '398-3f9a1c07',
+    questionId: 'qst_stale_reads',
+    documentId: 'doc_atm_01',
+    reviewId: 'rev_01',
+    plannedMinutes: 45,
+    seconds: 2460,
+    createdAt: '2026-12-18T07:31:02.000Z',
+    updatedAt: '2026-12-18T08:12:40.000Z',
+  },
+);
+export type AttemptAnswer = z.output<typeof attemptSchema>;
+export const attemptPageSchema = pageOf(attemptSchema);
+
 export const questionDetailSchema = named(
   'QuestionDetail',
   questionSchema.extend({
@@ -236,3 +276,16 @@ export const toReview = ({ version, value }: Found<'questionReviews'>): ReviewAn
     previousConfidence,
   } satisfies Complete<'questionReviews'>;
 };
+
+export const toAttempt = ({ version, value }: Found<'attempts'>): AttemptAnswer =>
+  ({
+    id: value.id,
+    version,
+    questionId: value.questionId,
+    documentId: value.documentId,
+    reviewId: value.reviewId,
+    plannedMinutes: value.plannedMinutes,
+    seconds: value.seconds,
+    createdAt: value.createdAt,
+    updatedAt: value.updatedAt,
+  }) satisfies Complete<'attempts'>;

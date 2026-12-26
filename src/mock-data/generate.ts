@@ -206,6 +206,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
       ),
       questions,
       questionReviews,
+      attempts: [],
       savedViews: createSavedViews(daysAgo(30)),
     },
     documents,

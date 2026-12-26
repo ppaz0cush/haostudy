@@ -1,5 +1,6 @@
 import type { TableName, TrashEntry, TrashItem, TrashPage } from '@/contract';
 import { ApiError } from '../http/errors';
+import { NAMES } from '../shared/references';
 import type { WorkspaceRow } from '../workspaces/workspaces';
 import { DELETED_RECORD, deletions, NUMBER_OF_TEXTS } from './deleted';
 
@@ -8,7 +9,7 @@ const PAGE_SIZE = 100;
 const ITEMS_SHOWN = 5;
 
 /** What the user deletes on purpose comes first. Places on boards and reviews only ever belong to something. */
-const RANK = `CASE d.table_name WHEN 'relationships' THEN 1 WHEN 'boardNodes' THEN 2 WHEN 'questionReviews' THEN 2 ELSE 0 END`;
+const RANK = `CASE d.table_name WHEN 'relationships' THEN 1 WHEN 'attempts' THEN 1 WHEN 'boardNodes' THEN 2 WHEN 'questionReviews' THEN 2 ELSE 0 END`;
 
 interface EntryRow {
   step: string;
@@ -118,17 +119,20 @@ async function describeEntries(
   });
 }
 
-/** A connection has no name. The concepts at its ends may be in the trash as well. */
-const titleOf = (field: string) => `coalesce(
-  (SELECT t.title FROM concepts t WHERE t.workspace_id = ?1 AND t.id = r.before->>'$.${field}'),
+/** The title of what the deleted record refers to, which may be in the trash as well. */
+const titleOf = (field: string, table: 'concepts' | 'questions' = 'concepts') => `coalesce(
+  (SELECT t.title FROM ${table} t WHERE t.workspace_id = ?1 AND t.id = r.before->>'$.${field}'),
   (SELECT c.before->>'$.title' FROM changes c
-   WHERE c.workspace_id = ?1 AND c.table_name = 'concepts' AND c.record_id = r.before->>'$.${field}'
+   WHERE c.workspace_id = ?1 AND c.table_name = '${table}' AND c.record_id = r.before->>'$.${field}'
      AND c.kind = 'delete' AND c.before IS NOT NULL ORDER BY c.revision DESC LIMIT 1),
-  'a deleted concept')`;
+  'a deleted ${NAMES[table]}')`;
 
-const NAME = `iif(d.table_name = 'relationships',
-  ${titleOf('sourceId')} || iif(r.before->>'$.directed', ' → ', ' – ') || ${titleOf('targetId')},
-  coalesce(r.before->>'$.title', r.before->>'$.name', ''))`;
+/** Connections and attempts have no name of their own. */
+const NAME = `CASE d.table_name
+  WHEN 'relationships' THEN
+    ${titleOf('sourceId')} || iif(r.before->>'$.directed', ' → ', ' – ') || ${titleOf('targetId')}
+  WHEN 'attempts' THEN ${titleOf('questionId', 'questions')}
+  ELSE coalesce(r.before->>'$.title', r.before->>'$.name', '') END`;
 
 /**
  * Everything that is needed to bring back one entry: what is still deleted, and how the records were that have been

@@ -5,6 +5,7 @@ import { transact } from '@/data/transactions';
 import {
   addConceptToBoard,
   afterDeletion,
+  beginAttempt,
   changeRelationshipType,
   correctReview,
   createBoard,
@@ -30,6 +31,7 @@ import {
   reverseRelationship,
   setDates,
   setRelationshipsHidden,
+  updateAttempt,
   updateBoardNodes,
   updateConcepts,
   updateQuestions,
@@ -325,6 +327,25 @@ describe('dates set by hand', () => {
     const updatedAt = '2026-06-10T10:05:00.000Z';
     expect(run((tx) => setDates(tx, 'concepts', redis.id, { updatedAt }))).toBe(true);
     expect(dates(redis.id)).toEqual({ createdAt: NOW, updatedAt: NOW });
+  });
+});
+
+describe('an attempt', () => {
+  it('that was opened by accident is used for the next one, and one with work in it stays', () => {
+    const { question } = createSample();
+    const begin = (plannedMinutes: number | null) =>
+      run((tx) => beginAttempt(tx, { questionId: question.id, plannedMinutes }))!;
+    const first = begin(45);
+    run((tx) => updateAttempt(tx, first, { seconds: 20 }));
+    expect(begin(null)).toBe(first);
+    expect(state().attempts.get(first)).toMatchObject({ plannedMinutes: null, seconds: 0 });
+
+    run((tx) => updateAttempt(tx, first, { documentId: 'doc_1' }));
+    const second = begin(45);
+    expect(second).not.toBe(first);
+    run((tx) => updateAttempt(tx, second, { seconds: 600 }));
+    expect([first, second]).not.toContain(begin(45));
+    expect(state().attempts.size).toBe(3);
   });
 });
 

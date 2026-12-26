@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addConceptToBoard,
+  beginAttempt,
   createBoard,
   createConcept,
   createRelationship,
   createRelationshipType,
   createTopic,
+  deleteAttempts,
   deleteBoard,
   deleteConcepts,
   deleteQuestions,
@@ -14,7 +16,9 @@ import {
   deleteTopic,
   FALLBACK_RELATIONSHIP_TYPE_ID,
   markdownToBlocks,
+  rateAttempt,
   recordReview,
+  updateAttempt,
   updateConcepts,
   updateQuestions,
   updateTopic,
@@ -68,9 +72,16 @@ async function openWithKafka() {
     return { topic, board, node, uses, connection };
   });
   const question = app.addQuestion('Why Kafka?', { conceptIds: [kafka.id, redis.id] });
-  act(app, (tx) => recordReview(tx, question.id, 4));
+  const attemptId = act(app, (tx) =>
+    beginAttempt(tx, { questionId: question.id, plannedMinutes: 45 }),
+  )!;
+  const documentId = app.createDocument(attemptId, markdownToBlocks('It is a log'));
+  act(app, (tx) => {
+    updateAttempt(tx, attemptId, { documentId });
+    rateAttempt(tx, attemptId, 4);
+  });
   await app.persistence.flush();
-  return { app, kafka, redis, question, ...made };
+  return { app, kafka, redis, question, attemptId, ...made };
 }
 
 describe('restoring from the trash', () => {
@@ -114,12 +125,27 @@ describe('restoring from the trash', () => {
       'boardNodes',
       'questions',
       'questionReviews',
+      'attempts',
       'relationshipTypes',
     ] as const) {
       expect(after[table].toSorted((a, b) => a.id.localeCompare(b.id))).toEqual(
         before[table].toSorted((a, b) => a.id.localeCompare(b.id)),
       );
     }
+  });
+
+  it('brings back an attempt that was thrown away, unless its question is gone as well', async () => {
+    const { app, attemptId, question } = await openWithKafka();
+    const { attempts } = await stored(app);
+    act(app, (tx) => deleteAttempts(tx, [attemptId]));
+    const step = await latest(app);
+    expect(await entries(app)).toMatchObject([{ items: [{ name: 'Why Kafka?' }], texts: 1 }]);
+    act(app, (tx) => deleteQuestions(tx, [question.id]));
+    expect(await restore(app, step)).toMatchObject({ restored: {}, incomplete: { attempts: 1 } });
+    await restore(app);
+    expect(await restore(app, step)).toMatchObject({ restored: { attempts: 1 }, incomplete: {} });
+    expect((await stored(app)).attempts).toEqual(attempts);
+    expect(await textOf(app, `doc_${attemptId}`)).toBe('It is a log');
   });
 
   it('gives back links, and nothing else, to what has been edited since', async () => {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addConceptToBoard,
+  beginAttempt,
   changeRelationshipType,
   correctReview,
   createBoard,
@@ -17,9 +18,11 @@ import {
   deleteTopic,
   ensureFallbackRelationshipType,
   FALLBACK_RELATIONSHIP_TYPE_ID,
+  rateAttempt,
   recordReview,
   removeReview,
   setRelationshipsHidden,
+  updateAttempt,
   updateBoardNodes,
   updateConcepts,
   updateQuestions,
@@ -281,5 +284,48 @@ describe('a rating', () => {
     vi.useRealTimers();
     undo();
     expect(question()).toMatchObject({ confidence: 2, reviewCount: 3 });
+  });
+});
+
+describe('an attempt', () => {
+  let questionId: Id;
+  let attemptId: Id;
+  beforeEach(() => {
+    const begin = (tx: Tx) => {
+      questionId = createQuestion(tx, { title: 'Design Ticketmaster' }).id;
+      attemptId = beginAttempt(tx, { questionId, plannedMinutes: 45 })!;
+      updateAttempt(tx, attemptId, { documentId: 'doc_attempt', seconds: 1800 });
+    };
+    transact({ label: 'Begin' }, begin);
+    clearHistory();
+  });
+  const attempt = () => state().attempts.get(attemptId);
+  const rate = () => transact({ label: 'Rate' }, (tx) => rateAttempt(tx, attemptId, 2))!;
+
+  it('is unfinished again when its rating is undone, and finished when that is done again', () => {
+    const reviewId = rate();
+    expect(attempt()?.reviewId).toBe(reviewId);
+    undo();
+    expect(attempt()).toMatchObject({ reviewId: null, documentId: 'doc_attempt', seconds: 1800 });
+    expect(state().questions.get(questionId)).toMatchObject({ confidence: null, reviewCount: 0 });
+    redo();
+    expect(attempt()?.reviewId).toBe(reviewId);
+    expect(state().questionReviews.has(reviewId)).toBe(true);
+  });
+
+  it('stays when its review is removed, and belongs to it again when that comes back', () => {
+    const reviewId = rate();
+    step((tx) => removeReview(tx, reviewId));
+    expect(attempt()).toMatchObject({ reviewId: null, documentId: 'doc_attempt' });
+    undo();
+    expect(attempt()?.reviewId).toBe(reviewId);
+  });
+
+  it('goes and comes back with its question', () => {
+    const before = [rate(), attempt()];
+    step((tx) => deleteQuestions(tx, [questionId]));
+    expect([state().attempts.size, state().questionReviews.size]).toEqual([0, 0]);
+    undo();
+    expect([attempt()?.reviewId, attempt()]).toEqual(before);
   });
 });

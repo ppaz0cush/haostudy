@@ -3,6 +3,7 @@ import { createRecordingTx, replaceEntities, useEntities } from '@/data/entity-s
 import { emptySnapshot } from '@/data/snapshot';
 import {
   COLLECTION_NAMES,
+  deleteAttempts,
   deleteBoard,
   deleteConcepts,
   deleteQuestions,
@@ -42,6 +43,7 @@ const DELETE: Record<CollectionName, (tx: Tx, id: Id) => void> = {
   boardNodes: (tx, id) => removeNodesFromBoard(tx, 'boards', [id]),
   questions: (tx, id) => deleteQuestions(tx, [id]),
   questionReviews: removeReview,
+  attempts: (tx, id) => deleteAttempts(tx, [id]),
   savedViews: deleteSavedView,
 };
 

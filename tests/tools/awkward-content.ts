@@ -294,6 +294,26 @@ export function awkwardContent(): WorkspaceSnapshot {
           previousConfidence: null,
         },
       ],
+      attempts: [
+        {
+          id: 'atm_1',
+          questionId: 'qst_1',
+          documentId: 'doc_attempt',
+          reviewId: 'rev_1',
+          plannedMinutes: 45,
+          seconds: 2460,
+          ...dates,
+        },
+        {
+          id: 'atm_2',
+          questionId: 'qst_1',
+          documentId: null,
+          reviewId: null,
+          plannedMinutes: null,
+          seconds: 0,
+          ...dates,
+        },
+      ],
       savedViews: [
         {
           id: 'viw_1',
@@ -316,6 +336,7 @@ export function awkwardContent(): WorkspaceSnapshot {
       document('doc_everything', everyBlock),
       document('doc_future', fromTheFuture),
       document('doc_answer', [block('paragraph', [text('Because.')])]),
+      document('doc_attempt', [block('paragraph', [text('Maybe because.')])]),
       document('doc_nobody', [block('paragraph', [text('Belongs to nothing')])]),
     ],
     drawings: [

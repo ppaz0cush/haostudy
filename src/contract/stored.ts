@@ -29,6 +29,7 @@ export const PARENTS_FIRST = [
   'boardNodes',
   'questions',
   'questionReviews',
+  'attempts',
   'savedViews',
 ] as const satisfies readonly TableName[];
 

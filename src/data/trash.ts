@@ -1,6 +1,7 @@
 import {
   afterDeletion,
   linksOf,
+  type Attempt,
   type BoardNode,
   type CollectionName,
   type Id,
@@ -96,9 +97,9 @@ function compare(changes: readonly EntityChange[]): RestoreResult {
   return { ...result, lostLinks: lostLinks.size };
 }
 
-/** Whether everything exists that this place on a board or connection needs. */
+/** Whether everything exists that this place on a board, connection or attempt needs. */
 function hasEverything(collection: CollectionName, record: object): boolean {
-  const { boards, concepts } = useEntities.getState();
+  const { boards, concepts, questions } = useEntities.getState();
   if (collection === 'relationships') {
     const { sourceId, targetId } = record as Relationship;
     return concepts.has(sourceId) && concepts.has(targetId);
@@ -107,6 +108,7 @@ function hasEverything(collection: CollectionName, record: object): boolean {
     const { boardId, conceptId } = record as BoardNode;
     return boards.has(boardId) && concepts.has(conceptId);
   }
+  if (collection === 'attempts') return questions.has((record as Attempt).questionId);
   return false;
 }
 

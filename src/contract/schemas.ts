@@ -129,6 +129,15 @@ export const COLLECTION_SCHEMAS = {
     confidence: z.literal(CONFIDENCE_LEVELS),
     previousConfidence: z.literal(CONFIDENCE_LEVELS).nullable(),
   }),
+  attempts: z.object({
+    id,
+    questionId: id,
+    documentId: id.nullable(),
+    reviewId: id.nullable(),
+    plannedMinutes: z.int().min(1).nullable(),
+    seconds: z.int().min(0),
+    ...timestamps,
+  }),
   savedViews: z.discriminatedUnion('scope', [
     z.object({
       ...savedView,

@@ -70,6 +70,7 @@ const INDEXES = {
   board_nodes_once_per_board: { table: 'board_nodes', column: 'board_id' },
   board_nodes_by_concept: { table: 'board_nodes', column: 'concept_id' },
   question_reviews_by_question: { table: 'question_reviews', column: 'question_id' },
+  attempts_by_question: { table: 'attempts', column: 'question_id' },
 } as const;
 
 /**

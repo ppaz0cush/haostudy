@@ -13,6 +13,7 @@ export const TABLES = [
   'questions',
   'question_references',
   'question_reviews',
+  'attempts',
   'documents',
   'drawings',
 ];

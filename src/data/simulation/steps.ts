@@ -34,6 +34,9 @@ const STEPS: readonly Step[] = [
   { weight: 1, run: records.removeNode },
   { weight: 5, run: records.reviewQuestion },
   { weight: 1, run: records.correctAnyReview },
+  { weight: 2, run: records.attemptQuestion },
+  { weight: 1, run: records.finishAttempt },
+  { weight: 0.5, run: records.throwAwayAttempt },
 
   { weight: 15, run: texts.writeText },
   { weight: 2, run: texts.addFile },

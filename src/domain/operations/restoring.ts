@@ -26,6 +26,7 @@ export function fitRestored(tx: Tx, now: Lookup, restored: readonly RecordRef[])
   fitBoardNodes(tx, now, idsOf('boardNodes'));
   fitReviews(tx, now, idsOf('questionReviews'));
   recountReviews(tx, now, idsOf('questions'));
+  for (const id of idsOf('attempts')) fitAttempt(tx, id);
   // Last, because a connection that was refused must not be hidden on a board either.
   for (const { collection, id } of restored) dropMissingIds(tx, collection, id);
 }
@@ -102,6 +103,16 @@ function recountReviews(tx: Tx, now: Lookup, questionIds: readonly Id[]): void {
   }
 }
 
+/** An attempt belongs to its question. Without the review that it was rated with, it is not finished again. */
+function fitAttempt(tx: Tx, id: Id): void {
+  const attempt = tx.get('attempts', id);
+  if (!attempt) return;
+  if (!tx.get('questions', attempt.questionId)) tx.remove('attempts', id);
+  else if (attempt.reviewId && !tx.get('questionReviews', attempt.reviewId)) {
+    tx.update('attempts', id, { reviewId: null });
+  }
+}
+
 /**
  * Makes records fit together that were changed in different places at once, or come from data that did not have to
  * follow all rules. One tab gives a concept to a topic, for example, while another one deletes the topic. Afterwards
@@ -136,6 +147,7 @@ export function repairReferences(tx: Tx, records: readonly RecordRef[]): void {
   for (const { id, questionId } of existing('questionReviews')) {
     if (!tx.get('questions', questionId)) tx.remove('questionReviews', id);
   }
+  for (const { id } of existing('attempts')) fitAttempt(tx, id);
   for (const { collection, id } of records) dropMissingIds(tx, collection, id);
 }
 
@@ -167,6 +179,9 @@ export function afterDeletion<K extends CollectionName>(
   }
   if (collection === 'relationships' && isDeleted('relationshipTypes', after.typeId as Id)) {
     after.typeId = FALLBACK_RELATIONSHIP_TYPE_ID;
+  }
+  if (collection === 'attempts' && isDeleted('questionReviews', after.reviewId as Id)) {
+    after.reviewId = null;
   }
   return after as unknown as Collections[K];
 }

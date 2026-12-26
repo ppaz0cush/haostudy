@@ -148,6 +148,16 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     confidence: 3,
     previousConfidence: null,
   },
+  attempts: {
+    id: 'atm_1',
+    questionId: 'qst_1',
+    documentId: null,
+    reviewId: 'rev_1',
+    plannedMinutes: 45,
+    seconds: 2460,
+    createdAt: T1,
+    updatedAt: T2,
+  },
   savedViews: {
     id: 'viw_1',
     scope: 'concepts',
