@@ -1,9 +1,12 @@
 import '@excalidraw/excalidraw/index.css';
 import './excalidraw.css';
 import { Excalidraw, FONT_FAMILY, hashElementsVersion, MainMenu } from '@excalidraw/excalidraw';
+import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import type { DrawingContent } from '@/domain';
+import { useLoaded } from '@/shared/hooks/use-loaded';
+import { Loading } from '@/shared/ui/feedback';
 import type { DrawingEditorProps, ReadFile } from '../engine';
 import { loadFile, readScene, toDraft } from './scene';
 
@@ -30,6 +33,10 @@ async function loadInitialData(content: DrawingContent, readFile: ReadFile) {
   };
 }
 
+/** A pasted image is on the canvas at once, and gets its content when that was read and made smaller. */
+const isWaitingForImage = (element: ExcalidrawElement): boolean =>
+  element.type === 'image' && !element.isDeleted && element.fileId === null;
+
 /** Whether Esc has nothing left to do inside of the canvas, except for ending a selection. */
 const isIdle = (state: AppState): boolean =>
   state.activeTool.type === 'selection' &&
@@ -45,14 +52,25 @@ const isIdle = (state: AppState): boolean =>
   !state.openSidebar &&
   !state.croppingElementId;
 
-export function ExcalidrawEditor({
-  content,
+type InitialData = Awaited<ReturnType<typeof loadInitialData>>;
+
+/**
+ * Loads everything before the canvas appears. Excalidraw could do that itself, but it lets the user draw meanwhile and then
+ * replaces what he has drawn.
+ */
+export function ExcalidrawEditor({ content, readFile, ...others }: DrawingEditorProps) {
+  const { value, problem } = useLoaded(null, () => loadInitialData(content, readFile));
+  if (problem) throw new Error(problem);
+  return value ? <Canvas initialData={value} {...others} /> : <Loading />;
+}
+
+function Canvas({
+  initialData,
   theme,
-  readFile,
   onChange,
+  onBusy,
   onClose,
-}: DrawingEditorProps) {
-  const [initialData] = useState(() => () => loadInitialData(content, readFile));
+}: Omit<DrawingEditorProps, 'content' | 'readFile'> & { initialData: InitialData }) {
   const api = useRef<ExcalidrawImperativeAPI | null>(null);
   /** Excalidraw also reports scrolling and selecting, which are not worth saving. */
   const known = useRef<string | null>(null);
@@ -102,6 +120,7 @@ export function ExcalidrawEditor({
           if (version === known.current) return;
           known.current = version;
           if (!isInitial) onChange(() => toDraft(elements, state, files));
+          onBusy(elements.some(isWaitingForImage));
         }}
       >
         <MainMenu>

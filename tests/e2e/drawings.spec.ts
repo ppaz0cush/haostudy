@@ -41,6 +41,20 @@ async function drawBox(page: Page, x: number, text: string): Promise<void> {
   await page.keyboard.press('Escape');
 }
 
+async function pasteImage(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const image = document.createElement('canvas');
+    image.width = 300;
+    image.height = 200;
+    image.getContext('2d')!.fillRect(0, 0, 300, 200);
+    const blob = await new Promise<Blob | null>((resolve) => image.toBlob(resolve));
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob! })]);
+  });
+  await page.mouse.move(700, 400);
+  await page.keyboard.press('Control+v');
+  await expect(page.getByTitle('Crop image')).toBeVisible();
+}
+
 async function finish(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(canvas(page)).toHaveCount(0);
@@ -319,6 +333,56 @@ test.describe('drawings', () => {
     await expect.poll(isInverted).toBe(false);
   });
 
+  test('close only when a pasted image is part of them', async ({ page, server }) => {
+    await openEditor(page);
+    await insertDrawing(page);
+    // As with a large screenshot on a slow computer.
+    await page.evaluate(() => {
+      const digest = crypto.subtle.digest.bind(crypto.subtle);
+      crypto.subtle.digest = async (...input) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        return digest(...input);
+      };
+    });
+    await pasteImage(page);
+    await finish(page);
+    await expect.poll(() => widthOf(picture(page))).toBeGreaterThan(300);
+    await waitUntilSaved(page);
+    const { results } = await server.db
+      .prepare("SELECT content -> '$.files' AS files FROM drawings ORDER BY updated_at DESC")
+      .all();
+    expect(Object.keys(JSON.parse(String(results[0]!.files)) as object)).toHaveLength(1);
+  });
+
+  test('take nothing that is drawn before their images have arrived, and lose nothing', async ({
+    page,
+  }) => {
+    await openEditor(page);
+    await insertDrawing(page);
+    await pasteImage(page);
+    await finish(page);
+    await waitUntilSaved(page);
+    await page.reload();
+    await expect(picture(page)).toBeVisible();
+
+    let answer = () => {};
+    const isAnswered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/attachments/*/content', async (route) => {
+      await isAnswered;
+      await route.continue();
+    });
+    await page.getByRole('button', { name: 'Open drawing' }).click();
+    await expect(canvas(page)).toBeVisible();
+    // Long enough for a canvas that does not wait.
+    await page.waitForTimeout(1500);
+    await expect(canvas(page).locator('canvas.interactive')).toHaveCount(0);
+    answer();
+    await waitForCanvas(page);
+    await drawBox(page, 1000, 'Next to it');
+    await finish(page);
+    await expect(open(page, 'Next to it')).toBeVisible();
+  });
+
   test('return to an earlier version', async ({ page, server }) => {
     const editor = await openEditor(page);
     await insertDrawing(page);
@@ -432,17 +496,7 @@ test.describe('drawings', () => {
   test('keep pasted images, also in a backup', async ({ page }) => {
     await openEditor(page);
     await insertDrawing(page);
-    await page.evaluate(async () => {
-      const image = document.createElement('canvas');
-      image.width = 300;
-      image.height = 200;
-      image.getContext('2d')!.fillRect(0, 0, 300, 200);
-      const blob = await new Promise<Blob | null>((resolve) => image.toBlob(resolve));
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob! })]);
-    });
-    await page.mouse.move(700, 400);
-    await page.keyboard.press('Control+v');
-    await expect(page.getByTitle('Crop image')).toBeVisible();
+    await pasteImage(page);
     await finish(page);
     await expect(picture(page)).toBeVisible();
     await waitUntilSaved(page);
