@@ -149,7 +149,7 @@ test.describe('the trash', () => {
     await expect(page.getByText('It is in the concept “Restored text” now.')).toBeVisible();
     await expect(page.getByText('The trash is empty')).toBeVisible();
     await page.keyboard.press('Control+k');
-    await page.getByPlaceholder(/^Search concepts/).fill('Restored text');
+    await page.getByRole('combobox', { name: 'Search' }).fill('Restored text');
     await page.getByRole('option', { name: 'Restored text' }).click();
     await expect(panelEditor(page)).toContainText('A limit is a policy');
     await undo(page, 'Restored the text');
@@ -163,7 +163,7 @@ test.describe('the trash', () => {
     await expect(page.getByText('The trash is empty')).toBeVisible();
     await page.getByRole('link', { name: 'Knowledge' }).click();
     await page.keyboard.press('Control+k');
-    await page.getByPlaceholder(/^Search concepts/).fill('trash');
+    await page.getByRole('combobox', { name: 'Search' }).fill('trash');
     await page.getByRole('option', { name: 'Open trash' }).click();
     await expect(page).toHaveURL('/trash');
     await page.goto('/settings/data');
