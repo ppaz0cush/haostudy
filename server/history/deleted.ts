@@ -33,16 +33,34 @@ export const deletions = (
 export const DELETED_RECORD = `changes r ON r.workspace_id = ?1 AND r.revision = d.revision
   AND r.table_name = d.table_name AND r.record_id = d.record_id AND r.kind = 'delete'`;
 
-/** The text of the deleted concept or question in the row `r`. */
-export const DOCUMENT_OF_DELETED = `coalesce(r.before->>'$.documentId', r.before->>'$.answerDocumentId')`;
+/**
+ * Where records name a text that belongs to them, such as the `documentId` of a concept. Texts without an owner are
+ * deleted for good with the trash, so the owners are found by the names of their fields: nobody can forget one.
+ */
+export const TEXT_FIELDS = COLLECTION_NAMES.flatMap((name) =>
+  Object.entries(DEFINITIONS[name].fields).flatMap(([field, definition]) =>
+    definition.kind === 'value' && /documentId$/i.test(field)
+      ? [{ name, path: `$.${field}`, table: DEFINITIONS[name].table, column: definition.column }]
+      : [],
+  ),
+);
+
+/** How many texts belong to the deleted record in the row `r`. */
+export const NUMBER_OF_TEXTS = [...new Set(TEXT_FIELDS.map(({ path }) => path))]
+  .map((path) => `(r.before->>'${path}' IS NOT NULL)`)
+  .join(' + ');
 
 /** Ids of the texts that belong to something that exists. */
-export const DOCUMENTS_OF_LIVING = `
-  SELECT document_id AS id FROM concepts WHERE workspace_id = ?1 AND document_id IS NOT NULL
-  UNION ALL
-  SELECT answer_document_id FROM questions WHERE workspace_id = ?1 AND answer_document_id IS NOT NULL`;
+export const DOCUMENTS_OF_LIVING = TEXT_FIELDS.map(
+  ({ table, column }) =>
+    `SELECT ${column} AS id FROM ${table} WHERE workspace_id = ?1 AND ${column} IS NOT NULL`,
+).join(' UNION ALL ');
+
+const FIELDS = TEXT_FIELDS.map(({ name, path }) => `('${name}', '${path}')`).join(', ');
 
 /** Ids of the texts that belong to something in the trash. */
 export const documentsOfDeleted = (condition?: string) => `
-  SELECT ${DOCUMENT_OF_DELETED} AS id FROM (${deletions(condition)}) d JOIN ${DELETED_RECORD}
-  WHERE NOT d.is_back AND d.table_name IN ('concepts', 'questions') AND ${DOCUMENT_OF_DELETED} IS NOT NULL`;
+  SELECT r.before->>f.column2 AS id FROM (${deletions(condition)}) d
+  CROSS JOIN (VALUES ${FIELDS}) f ON f.column1 = d.table_name
+  JOIN ${DELETED_RECORD}
+  WHERE NOT d.is_back AND r.before->>f.column2 IS NOT NULL`;

@@ -1,8 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
-import { openMenu } from './overlays';
-import type { MenuItem } from './menu-types';
 
 /** One "label: value" line in a detail panel. */
 export function Property({
@@ -50,29 +48,5 @@ export function ValueButton({
     >
       {children}
     </button>
-  );
-}
-
-export interface Choice<T> {
-  value: T;
-  label: string;
-  tone?: MenuItem['tone'];
-  hint?: string;
-}
-
-/** Opens a menu that picks one of a few fixed values. */
-export function openChoices<T>(
-  anchor: HTMLElement,
-  choices: readonly Choice<T>[],
-  current: T | undefined,
-  onSelect: (value: T) => void,
-): void {
-  openMenu(
-    anchor,
-    choices.map(({ value, ...choice }) => ({
-      ...choice,
-      checked: value === current,
-      onSelect: () => onSelect(value),
-    })),
   );
 }

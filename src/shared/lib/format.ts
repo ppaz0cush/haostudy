@@ -41,6 +41,8 @@ export function formatSize(bytes: number): string {
 
 export const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** Why something failed, to show it to the user. */
-export const reasonOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+/** Why something failed, as a sentence for the user. */
+export function reasonOf(error: unknown): string {
+  const message = (error instanceof Error && error.message) || String(error);
+  return /[.!?…]$/.test(message) ? message : `${message}.`;
+}

@@ -10,6 +10,7 @@ import {
   watchForChanges,
   withSimulation,
 } from '@/data';
+import { reportFailures } from './report-failures';
 
 /** What to show first. */
 export type StartState =
@@ -41,6 +42,7 @@ export async function startApp(): Promise<StartState> {
   }
   watchForChanges();
   startSettings();
+  reportFailures();
   window.addEventListener('vite:preloadError', () => void askToReload().catch(console.warn));
   return { step: 'ready' };
 }
@@ -66,6 +68,9 @@ export function preloadFeatures(): void {
       import('@/features/questions/pages'),
       import('@/features/boards/pages'),
       import('@/features/revision/pages'),
+      import('@/features/exploration/pages'),
+      import('@/features/history/pages'),
+      import('@/features/settings/pages'),
       import('@/features/documents').then(({ loadEditor }) => loadEditor()),
       import('./shell/ShortcutsDialog'),
     ]);

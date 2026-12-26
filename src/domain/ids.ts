@@ -27,4 +27,10 @@ export function createId(prefix: IdPrefix): Id {
   return `${prefix}_${suffix}`;
 }
 
+/**
+ * The text of a concept or question. Its id follows from the owner, so everybody who starts writing at the same time,
+ * in the app or as a program, shares one text.
+ */
+export const documentIdFor = (ownerId: Id): Id => `doc_${ownerId}`;
+
 export const nowIso = (): string => new Date().toISOString();

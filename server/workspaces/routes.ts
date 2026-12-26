@@ -232,6 +232,8 @@ export const workspaceRoutes = createRouter()
       path: '/workspaces/{id}/changes',
       tags,
       summary: 'Stores changes, all or none of them, if nothing else was stored since `since`',
+      // It can also delete files, which neither the trash nor the history has. Programs have routes of their own.
+      middleware: requireBrowser,
       request: { params: z.object({ id }), body: body(saveRequestSchema) },
       responses: answers(
         positionSchema,
@@ -241,8 +243,8 @@ export const workspaceRoutes = createRouter()
     async (c) => {
       const request = c.req.valid('json') as unknown as SaveRequest;
       requireValid(request.changes, sizeOf(c));
-      const isTwice = new Set(request.changes.map((change: RecordChange) => change.id)).size;
-      if (isTwice < request.changes.length) {
+      const ids = new Set(request.changes.map((change: RecordChange) => change.id));
+      if (ids.size < request.changes.length) {
         throw new ApiError('bad_request', 'A batch can only contain one change for each record');
       }
       const { id: workspaceId } = c.req.valid('param');

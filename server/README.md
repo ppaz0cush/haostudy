@@ -25,38 +25,78 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 ## The API for programs
 
 The app only synchronizes (`workspaces/`). Programs get routes that explain themselves, one folder per area. How to use them: `docs/api.md`.
+Copy `topics/`, the simplest one that can do everything: `schema.ts` says what programs see and send, `routes.ts` only checks and
+translates, `topics.ts` does it, and `topics.test.ts` asks it like a program (`startProgram`). Assistants with MCP ask the same routes
+(`src/features/ai-access`).
 
 - **Reading** selects records with `shared/selection.ts` and turns them into what programs see. Records are never answered as they are
-  stored: their names and forms may change, those of the API may not.
+  stored: their names and forms may change, those of the API may not. Every list is a page (`listPage`).
 - **Writing** goes through `edit` in `shared/edit.ts`. It loads the records that a change needs into a `WorkingCopy`, runs the operations of
   `src/domain/operations` on it, as the app does, and saves the differences with `saveChanges`. When somebody else was faster, it starts
   again. A change that looks at a table that was not loaded fails, because its rules would silently not apply.
 - **Texts** are changed block by block (`documents/`). What Markdown cannot express is only replaced when the program says so.
 - `Idempotency-Key`: the answer is saved together with the change (`shared/remembered-answers.ts`), for a day.
-- The services know nothing about HTTP, so that another way in, such as MCP, can use them.
-- **Name the index** for records that belong to others (`belongsTo`). The database has no statistics, believes that there are only a few records,
-  and would read all of them. `shared/rows.test.ts` notices that.
-- **Read a table once per request.** A row counts each time it is read, also when it waits in a `MATERIALIZED` part of the query, or is
-  sorted (`ORDER BY`, `GROUP BY`, `OVER`). So the search takes everything it needs with it in one pass (`search/`), and the overview goes
-  from topic to topic along an index. The same test counts both.
-- A row that is written costs a thousand times more than one that is read, so an index has to be worth it.
+- **Filters, the order of practice, the search and the graph** exist twice: the app looks at what it has in memory (`src/domain/queries`), and
+  the server asks the database, because it cannot load everything for each request. Tests compare both: `shared/filters.test.ts`,
+  `search/rules.test.ts` and `graph/graph.test.ts`. Add whatever else exists twice to them.
+
+## Where a change goes
+
+How something is stored comes first: skill `change-data-model`. Then, for programs and assistants:
+
+**A new field.** `schema.ts` of its area: `to…` for reading and `content` for writing, both reported by the compiler. What can be sent to
+create and to change follows from `content`. Nothing reports these:
+
+- a filter: the query in `schema.ts`, the condition in `list…`, and a line in `shared/filters.test.ts`
+- words that the search should find: `SOURCES` in `search/search.ts`
+
+**A new kind of record.** A folder like `topics/`, added in `app.ts`. The compiler asks for its names (`shared/references.ts`), for its place
+in the overview (`overview/overview.test.ts`) and for the tools of assistants. Saving, history and the trash work by themselves. Nothing
+reports:
+
+- the search: `FOUND_TYPES` in `search/schema.ts`
+- what the word means: `MEANING` in `overview/overview.ts`, "How things belong together" in `http/openapi.ts`, and `docs/api.md`
+- a text of its own. Its field has to end in `documentId`, or the text counts as left over and is deleted with the trash. Who owns a text
+  is also written in `documents/`, `drawings/drawings.ts`, `tools/stored/owners.ts`, `tools/backup/pages/build-pages.ts`, and in
+  `ownerless.ts`, `history.ts`, `fit-snapshot.ts` and `sync.ts` of `src/data`
+
+**A new question about everything**, such as "which texts link to this concept". Texts are only on the server, so a question about them is
+a route with one query. The app asks it through `src/data`, after `persistence.flush()`, because the server does not know what is not
+saved yet; an assistant through `askServer`. A question about anything but texts is a function in `src/domain/queries` for the app. If
+programs need it as well, it is a route in addition, and a test compares both.
+
+## When something fails
+
+Every error has the same form (`ErrorBody` in `src/contract/api.ts`), with a message that says what to do differently. Throw an `ApiError`
+for it. Whatever else is thrown becomes `internal`: the caller only gets the `requestId`, and the log has the reason with the stack under the
+same id (`handleError` in `app.ts`). On the user's computer the log is `errors.log` in the folder of the data (`docs/maintenance.md`).
 
 ## Rules
 
-- **10 ms of CPU per request**, and Cloudflare's computers are about 2.5 times slower than a fast PC. Let SQLite build and split JSON, do
-  not parse what is only passed on, page large lists, and never hash a password here. Passing on 300 kB takes about 1 ms, compressing
-  80 kB as well. `npx playwright test --project=perf server.spec` prints what every request costs, also in rows of the database.
 - **No transactions that look first and decide then.** Everything belongs into one `batch()`, whose first statement is a guard that
   fails when the workspace has moved on (`isRefusedByGuard` in `workspaces/workspaces.ts`).
 - **What cannot be undone needs `requireBrowser`.** An AI agent with a key can be misled by a text that it reads. Whatever it does has to end
   in the trash or in the history.
-- **Whoever is not signed in must not be expensive.** Anybody can send requests, and rows and requests are limited per day. So look first at
-  what costs nothing, and count in one statement, because many requests can arrive at the same moment (`auth/attempts.ts`).
 - **The server never repairs what it gets.** Foreign keys refuse what does not fit. The client knows what the user wanted.
-- Routes only check and translate. Rules are in the domain or in a service.
-- A new route needs `summary`, `description` and `tags`: they are the documentation for AI agents (`/api/v1/openapi.json`), as are the
-  examples in its schemas. A test names what is missing. It is private unless it is added before `requireSession` in `app.ts`; another
+- Rules are in the domain or in a service, never in a route. The services know nothing about HTTP.
+- **Name the index** for records that belong to others (`belongsTo`). The database has no statistics, believes that there are only a few
+  records, and would read all of them. `shared/rows.test.ts` notices that for the requests that it lists.
+- A new route needs `summary` and `tags`, and for programs also `description` and examples: they are the documentation for AI agents
+  (`/api/v1/openapi.json`). A test names what is missing. It is private unless it is added before `requireSession` in `app.ts`; another
   test lists the exceptions.
 - Log what happened, never the content of a request. It is the user's knowledge.
+
+## What only matters at Cloudflare
+
+The app can be published (`docs/deployment.md`). The free plan has limits that the user's own computer does not have:
+
+- **10 ms of CPU per request**, and Cloudflare's computers are about 2.5 times slower than a fast PC. Let SQLite build and split JSON, do
+  not parse what is only passed on, page large lists, and never hash a password here. Passing on 300 kB takes about 1 ms, compressing
+  80 kB as well. `npx playwright test --project=perf server.spec` prints what every request costs, also in rows of the database.
+- **Rows are limited per day.** A row counts each time it is read, also when it waits in a `MATERIALIZED` part of the query, or is sorted
+  (`ORDER BY`, `GROUP BY`, `OVER`). So the search takes everything it needs with it in one pass (`search/`), and the overview goes
+  from topic to topic along an index. A row that is written costs a thousand times more, so an index has to be worth it.
+- **Whoever is not signed in must not be expensive,** because anybody can send requests. So look first at what costs nothing, and count in
+  one statement, because many requests can arrive at the same moment (`auth/attempts.ts`).
 
 Tests: `npx vitest run --project server`. How saving works and why: `openspec/changes/add-backend/design.md`.

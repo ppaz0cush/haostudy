@@ -712,6 +712,24 @@ test.describe('boards', () => {
     await expect(page.getByRole('textbox', { name: 'Board name' })).toHaveValue(name);
   });
 
+  test('a copy of a board has the same concepts, in the list and on the board itself', async ({
+    page,
+  }) => {
+    await page.goto('/boards');
+    await page.getByRole('row', { name: /Java Core/ }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Duplicate board' }).click();
+    const copy = page.getByRole('row', { name: /Java Core \(copy\)/ });
+    await expect(copy).toContainText('29');
+
+    await copy.getByRole('link').first().click();
+    const name = page.getByRole('textbox', { name: 'Board name' });
+    await expect(name).toHaveValue('Java Core (copy)');
+    await page.getByRole('button', { name: 'Board actions' }).click();
+    await page.getByRole('menuitem', { name: 'Duplicate board' }).click();
+    await expect(name).toHaveValue('Java Core (copy) (copy)');
+    await expect(page.getByText('29 concepts')).toBeVisible();
+  });
+
   test('deleting a board keeps its concepts and can be undone', async ({ page }) => {
     await openBoard(page, 'java-core');
     await page.getByRole('button', { name: 'Board actions' }).click();

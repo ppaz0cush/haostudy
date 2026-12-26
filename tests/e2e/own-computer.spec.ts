@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -85,7 +85,13 @@ test('what was written is there after a restart, and a backup brings it to a new
   const port = await freePort();
   const first = await start(data, port);
   await begin(page, first.url);
+  await page.request.post(`${first.url}/api/v1/account/sign-in`, { data: { wrong: true } });
   await first.stop();
+  expect(readFileSync(join(data, 'errors.log'), 'utf8')).toMatch(
+    /^20\S+Z {"requestId":.*bad_request/,
+  );
+  // The runtime can also record every request, which would fill the disk over the years.
+  expect(readdirSync(join(data, 'state', 'v3'))).not.toContain('observability');
 
   const second = await start(data, port);
   const again = await run('start', '--data', data, '--port', port);

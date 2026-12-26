@@ -14,16 +14,15 @@ import { Link } from 'react-router';
 import { readOwnerless, readTrash, useEntities, type TrashEntry } from '@/data';
 import { routes } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
+import { useLoaded } from '@/shared/hooks/use-loaded';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
-import { EmptyState, Loading } from '@/shared/ui/feedback';
+import { EmptyState, Loading, LoadProblem } from '@/shared/ui/feedback';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { describeEntry, entryTitle } from './describe-entry';
 import { trashActions } from './trash-actions';
 import { TrashRow } from './TrashRow';
-import { useLoaded } from './use-loaded';
 import { usePages } from './use-pages';
-import { LoadProblem } from './VersionBrowser';
 
 const ICONS: Partial<Record<TrashEntry['items'][number]['table'], LucideIcon>> = {
   concepts: Lightbulb,

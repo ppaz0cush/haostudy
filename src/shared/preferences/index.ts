@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { NODE_SHAPES } from '@/domain';
-import { createPersistedStore } from '../lib/persisted-store';
+import { createPersistedStore, z, type Remembered } from '../lib/persisted-store';
 
 /** What can be chosen. The first value of each applies until the user chooses another one. */
 const CHOICES = {
@@ -22,9 +22,9 @@ export type Preferences = {
   -readonly [K in keyof typeof CHOICES]: (typeof CHOICES)[K][number];
 };
 
-const DEFAULT_PREFERENCES = Object.fromEntries(
-  Object.entries(CHOICES).map(([name, [first]]) => [name, first]),
-) as Preferences;
+const REMEMBERED = Object.fromEntries(
+  Object.entries(CHOICES).map(([name, values]) => [name, z.literal([...values]).catch(values[0])]),
+) as unknown as Remembered<Preferences>;
 
 /** Whether this version of the app knows a preference that comes from somewhere else, and its value. */
 export const isPreference = (name: string, value: unknown): boolean =>
@@ -35,7 +35,7 @@ export const isPreference = (name: string, value: unknown): boolean =>
  * The same on all computers: `src/data` exchanges them with the server. This copy in the browser is what the first
  * screen is shown with.
  */
-export const usePreferences = createPersistedStore('preferences', DEFAULT_PREFERENCES);
+export const usePreferences = createPersistedStore('preferences', REMEMBERED);
 
 export const setPreferences = (patch: Partial<Preferences>): void => usePreferences.setState(patch);
 

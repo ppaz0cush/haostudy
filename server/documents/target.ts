@@ -1,3 +1,4 @@
+import { documentIdFor, type Id } from '@/domain';
 import {
   allOf,
   CURRENT_WORKSPACE,
@@ -7,7 +8,6 @@ import {
   type Selection,
   type Subquery,
 } from '../shared/selection';
-import type { Id } from '@/domain';
 
 /** Selects one document and whose it is. */
 interface Target {
@@ -19,9 +19,6 @@ interface Target {
 }
 
 const is = (column: string, id: Id): Condition => ({ sql: `${column} = ?`, values: [id] });
-
-/** The document that the app creates for a concept or question when somebody starts to write. */
-export const documentIdFor = (ownerId: Id): Id => `doc_${ownerId}`;
 
 /** A document can be asked for by its own id, or by that of its concept or question, which is what most callers know. */
 export function targetOf(id: Id): Target {

@@ -209,7 +209,9 @@ test.describe('replacing everything', () => {
 
     limit = Number.POSITIVE_INFINITY;
     await restore();
-    await expect(page.getByRole('button', { name: 'Bring back…' })).toBeVisible();
+    // Storing everything, reading it back and starting again takes a while on a busy computer.
+    const bringBack = page.getByRole('button', { name: 'Bring back…' });
+    await expect(bringBack).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/^539 concepts, 2/)).toBeVisible();
     expect(sent.length).toBeGreaterThan(30);
     expect(new Set(sent).size).toBe(sent.length);

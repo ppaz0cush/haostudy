@@ -2,8 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { reasonOf } from '@/shared/lib/format';
 
 /**
- * Reads something from the server, and again whenever `trigger` changes. Meanwhile, and when that fails, it keeps what
- * it had.
+ * Reads something from the server, once or again whenever `trigger` changes. Meanwhile, and when that fails, it keeps
+ * what it had. Knowledge is in memory and needs none of this.
  */
 export function useLoaded<T, K>(trigger: K, load: (trigger: K) => Promise<T>) {
   const [state, setState] = useState<{ value?: T; problem?: string }>({});

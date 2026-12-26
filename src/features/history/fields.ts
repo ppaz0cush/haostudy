@@ -5,6 +5,17 @@ import { capitalize, formatDateTime } from '@/shared/lib/format';
 /** What a concept or a question says about itself, apart from its text. */
 export type Details = Partial<Concept & Question>;
 
+/** What the user has not written, or finds elsewhere: a text has versions of its own. */
+type NotListed =
+  | 'id'
+  | 'documentId'
+  | 'answerDocumentId'
+  | 'difficulty'
+  | 'lastReviewedAt'
+  | 'reviewCount'
+  | 'updatedAt'
+  | 'datesSetAt';
+
 /** The fields that a user can lose something in, in the order in which they are listed. */
 const LABELS = {
   title: 'Title',
@@ -18,7 +29,7 @@ const LABELS = {
   references: 'References',
   archivedAt: 'Archived',
   createdAt: 'Created',
-} as const satisfies Partial<Record<keyof Details, string>>;
+} as const satisfies Record<Exclude<keyof Details, NotListed>, string>;
 
 export type FieldName = keyof typeof LABELS;
 

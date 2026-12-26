@@ -1,3 +1,4 @@
+import { CalendarClock, CopyPlus, Tags, Trash2 } from 'lucide-react';
 import { boardScope, selectNodesByBoard, transact, undoHandle, useEntities } from '@/data';
 import {
   addConceptToBoard,
@@ -19,10 +20,13 @@ import {
   type NodePlacement,
   type Tx,
 } from '@/domain';
+import { openDatesEditor } from '@/features/knowledge';
+import { openTopicPicker } from '@/features/topics';
 import { plural } from '@/shared/lib/format';
+import { live } from '@/shared/lib/live';
 import { usePreferences } from '@/shared/preferences';
 import { Input } from '@/shared/ui/Input';
-import type { PopupAnchor } from '@/shared/ui/menu-types';
+import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 
@@ -65,6 +69,47 @@ export const boardActions = {
     });
   },
 };
+
+const NONE: readonly Id[] = [];
+
+export const chooseBoardTopics = (anchor: PopupAnchor, boardId: Id) =>
+  openTopicPicker(
+    anchor,
+    live(useEntities, (state) => state.boards.get(boardId)?.topicIds ?? NONE),
+    (topicIds) => boardActions.update(boardId, { topicIds }, 'Set board topics'),
+  );
+
+/** What can be done to a board as a whole, in the list of boards and on the board itself. */
+export const boardMenu = (
+  board: Board,
+  anchor: PopupAnchor,
+  whenDone: { onDuplicated?: (copy: Board) => void; onDeleted?: () => void } = {},
+): MenuEntry[] => [
+  { label: 'Topics…', icon: Tags, onSelect: () => chooseBoardTopics(anchor, board.id) },
+  {
+    label: 'Change dates…',
+    icon: CalendarClock,
+    onSelect: () => openDatesEditor(anchor, 'boards', board.id),
+  },
+  {
+    label: 'Duplicate board',
+    icon: CopyPlus,
+    onSelect: () => {
+      const copy = boardActions.duplicate(board);
+      whenDone.onDuplicated?.(copy);
+    },
+  },
+  { type: 'separator' },
+  {
+    label: 'Delete board',
+    icon: Trash2,
+    danger: true,
+    onSelect: () => {
+      boardActions.remove(board);
+      whenDone.onDeleted?.();
+    },
+  },
+];
 
 export function openNewBoard(
   anchor: PopupAnchor,

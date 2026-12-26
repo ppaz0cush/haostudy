@@ -7,13 +7,14 @@ import {
 } from '@/data';
 import { EMPTY_CONCEPT_FILTER, type Concept, type ConceptView } from '@/domain';
 import { createTableViewStore } from '@/features/table-views';
-import { TopicTags } from '@/features/topics';
+import { TopicTags, useTopicGrouping } from '@/features/topics';
 import { PeekLink } from '@/navigation';
+import { choiceGroup, compareChoices } from '@/shared/ui/choices';
 import type { DataTableColumn, TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { PriorityBadge, StatusBadge } from './badges';
 import { conceptActions } from './concept-actions';
-import { choiceOf, choiceRank, PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
+import { PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
 import { dateColumns } from './record-dates';
 
 export const conceptTableView = createTableViewStore<ConceptView>(
@@ -102,8 +103,7 @@ export function useConceptColumns({
       id: 'status',
       header: 'Status',
       width: 118,
-      compare: (a, b) =>
-        choiceRank(STATUS_CHOICES, a.status) - choiceRank(STATUS_CHOICES, b.status),
+      compare: (a, b) => compareChoices(STATUS_CHOICES, a.status, b.status),
       render: (concept) => <StatusBadge status={concept.status} />,
       edit: (concept, anchor) => conceptActions.chooseStatus(anchor, [concept.id], concept.status),
     },
@@ -111,8 +111,7 @@ export function useConceptColumns({
       id: 'priority',
       header: 'Priority',
       width: 98,
-      compare: (a, b) =>
-        choiceRank(PRIORITY_CHOICES, a.priority) - choiceRank(PRIORITY_CHOICES, b.priority),
+      compare: (a, b) => compareChoices(PRIORITY_CHOICES, a.priority, b.priority),
       render: (concept) => <PriorityBadge priority={concept.priority} />,
       edit: (concept, anchor) =>
         conceptActions.choosePriority(anchor, [concept.id], concept.priority),
@@ -155,38 +154,18 @@ export function useConceptColumns({
 }
 
 export function useConceptGroupings(): TableGrouping<Concept>[] {
-  const topics = useEntities((state) => state.topics);
+  const byTopic = useTopicGrouping<Concept>();
   return [
-    {
-      id: 'topic',
-      label: 'Topic',
-      getGroups: (concept) => {
-        const known = concept.topicIds.flatMap((id) => topics.get(id) ?? []);
-        return known.length > 0
-          ? known.map((topic) => ({
-              key: topic.id,
-              label: topic.name,
-              tone: topic.color,
-              order: topic.order,
-            }))
-          : [{ key: 'none', label: 'No topic', order: Number.MAX_SAFE_INTEGER }];
-      },
-    },
+    byTopic,
     {
       id: 'status',
       label: 'Status',
-      getGroups: ({ status }) => {
-        const { label, tone } = choiceOf(STATUS_CHOICES, status);
-        return [{ key: status, label, tone, order: choiceRank(STATUS_CHOICES, status) }];
-      },
+      getGroups: ({ status }) => [choiceGroup(STATUS_CHOICES, status)],
     },
     {
       id: 'priority',
       label: 'Priority',
-      getGroups: ({ priority }) => {
-        const { label, tone } = choiceOf(PRIORITY_CHOICES, priority);
-        return [{ key: priority, label, tone, order: choiceRank(PRIORITY_CHOICES, priority) }];
-      },
+      getGroups: ({ priority }) => [choiceGroup(PRIORITY_CHOICES, priority)],
     },
   ];
 }

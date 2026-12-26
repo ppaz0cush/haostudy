@@ -167,7 +167,7 @@ it('finds what has all words, in the order of its rules', async () => {
         const isInText = wanted.some((word) => containsWords(texts.join('\n'), [word]));
         return { ...item, excerpt: isInText ? expect.any(String) : null };
       }),
-      total: page.length > 0 ? matching.length : 0,
+      total: matching.length,
     });
     found += page.length;
   }

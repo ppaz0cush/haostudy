@@ -1,7 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import { PRIORITIES, STATUSES } from '@/domain';
 import { dates, named, pageOf, versionField } from '../http/schemas';
-import type { Found } from '../shared/selection';
+import type { Complete, Found } from '../shared/selection';
 
 const ids = z.array(z.string());
 const filterSchema = z
@@ -72,5 +72,8 @@ export const viewPageSchema = pageOf(viewSchema);
 
 export const toView = ({ version, value }: Found<'savedViews'>): ViewAnswer => {
   const { id, name, scope, filter, createdAt, updatedAt } = value;
-  return { id, version, name, of: scope, filter, createdAt, updatedAt };
+  return { id, version, name, of: scope, filter, createdAt, updatedAt } satisfies Complete<
+    'savedViews',
+    'scope' | 'layout' | 'order'
+  >;
 };
