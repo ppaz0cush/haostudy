@@ -40,6 +40,10 @@ export function withSimulation(gateway: DataGateway): DataGateway {
       await simulate('read');
       return gateway.getFile(id);
     },
+    findMentions: async (id) => {
+      await simulate('read');
+      return gateway.findMentions(id);
+    },
     searchTexts: async (query, limit) => {
       await simulate('read');
       return gateway.searchTexts(query, limit);

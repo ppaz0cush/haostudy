@@ -6,6 +6,7 @@ import { addConcept, changeConcept, getConcept } from '../concepts/concepts';
 import { addConnection } from '../connections/connections';
 import { addText } from '../documents/documents';
 import { getGraph } from '../graph/graph';
+import { findMentions } from '../mentions/mentions';
 import { getOverview } from '../overview/overview';
 import { getQuestion, removeQuestion } from '../questions/questions';
 import { addReview } from '../questions/reviews';
@@ -209,6 +210,13 @@ it.each([
   expect(total).toBe(hits);
   expect(rowsRead()).toBeGreaterThan(SEARCHED);
   expect(rowsRead()).toBeLessThan(SEARCHED + 4 * hits + MANY / 2);
+});
+
+it('to find what mentions a concept, each text and its owner are read once', async () => {
+  const { db, rowsRead } = counted();
+  const { total } = await findMentions(db, { of: 'cpt_7', limit: 50, offset: 0 });
+  expect(total).toBe(0);
+  expect(rowsRead()).toBeLessThan(3 * MANY + MANY / 2);
 });
 
 it('to prepare a change for the search, only what has changed is read', async () => {

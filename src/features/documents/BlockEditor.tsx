@@ -4,7 +4,7 @@ import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { addAttachment, isSame, resolveAttachmentUrl } from '@/data';
-import { isEmptyDocument, mergeBlocks, type DocBlock } from '@/domain';
+import { isEmptyDocument, mergeBlocks, type DocBlock, type Id } from '@/domain';
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { cn } from '@/shared/lib/cn';
@@ -17,6 +17,7 @@ import { continueBelow, continueLastLine } from './cursor';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { EditorToolbar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
+import { MentionMenu, prepareEnter } from './MentionMenu';
 import { findWaitingLine, showOutsideChange } from './outside-changes';
 import { keepOutsideText } from './outside-text';
 import { insertImageFile, storeInsertedImages } from './pasted-images';
@@ -25,6 +26,8 @@ import { StartLine } from './StartLine';
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
 
 export interface BlockEditorProps {
+  /** The concept or question that the text belongs to. */
+  ownerId: Id;
   /** The stored content, or null while nothing is stored. What others write into it is shown. */
   stored: readonly DocBlock[] | null;
   /** `basedOn` is the stored content that the change was made to. */
@@ -39,6 +42,7 @@ export interface BlockEditorProps {
 
 /** The rich-text editor. It fails with content that its schema does not know, see SafeEditor. */
 export function BlockEditor({
+  ownerId,
   stored,
   onChange,
   autoFocus,
@@ -154,7 +158,13 @@ export function BlockEditor({
         if (event.target !== editor.domElement) return;
         if (startLine.current && keyOf(event.nativeEvent) === SHORTCUTS.startWith.keys) {
           startLine.current.querySelector('button')?.focus();
-        } else if (event.key !== 'Enter' || !openSelectedDrawing(editor)) return;
+        } else {
+          if (event.key !== 'Enter') return;
+          // While Chinese is typed, for example, Enter chooses the characters.
+          if (event.nativeEvent.isComposing) return;
+          prepareEnter(editor);
+          if (!openSelectedDrawing(editor)) return;
+        }
         event.preventDefault();
         event.stopPropagation();
       }}
@@ -164,6 +174,7 @@ export function BlockEditor({
       data-testid="document-editor"
     >
       <BlockMenu editor={editor} />
+      <MentionMenu editor={editor} ownerId={ownerId} />
       <EditorToolbar />
       {offersTemplates && <StartLine editor={editor} ref={startLine} />}
     </BlockNoteView>

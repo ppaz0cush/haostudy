@@ -117,6 +117,7 @@ function OpenDocument({
       )}
       {Editor ? (
         <Editor
+          ownerId={ownerId}
           stored={stored}
           placeholder={placeholder}
           autoFocus={autoFocus || startsAgain}

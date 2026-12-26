@@ -10,6 +10,7 @@ import { DRAWING_BLOCK } from '@/domain';
 import { createEmptyDrawing, openDrawing } from '@/features/drawings';
 import type { DocumentEditor } from './editor-schema';
 import { insertTemplate } from './insert-template';
+import { isMentioning } from './MentionMenu';
 
 /** BlockNote's block menu with entries for drawings and for the templates of the user. */
 export function BlockMenu({ editor }: { editor: DocumentEditor }) {
@@ -35,6 +36,7 @@ export function BlockMenu({ editor }: { editor: DocumentEditor }) {
   return (
     <SuggestionMenuController
       triggerCharacter="/"
+      shouldOpen={() => !isMentioning(editor)}
       getItems={async (query) => {
         const items = getDefaultReactSlashMenuItems(editor);
         // Entries of one group must stay together.

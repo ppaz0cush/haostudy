@@ -287,7 +287,8 @@ test.describe('drawings', () => {
       `UPDATE drawings SET content = json_set(content, '$.format', 'hologram', '$.scene', json('{"beams":[1,2]}')),
          preview = json_set(preview, '$.contentKey', 'made by a later version')`,
     );
-    const stored = () => server.db.prepare('SELECT * FROM drawings ORDER BY id').all();
+    const stored = async () =>
+      (await server.db.prepare('SELECT * FROM drawings ORDER BY id').all()).results;
     const before = await stored();
     await loadAgain(server);
     await page.reload();
