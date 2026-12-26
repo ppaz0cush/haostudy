@@ -118,6 +118,20 @@ The app SHALL highlight, hide and expand connections without changing the stored
 - **WHEN** the user leaves the temporary view
 - **THEN** the board looks exactly as before
 
+### Requirement: Describing a board
+
+The app SHALL let the user write, change and empty the description of a board from its menu, on the board and in the list of boards. The list SHALL show it.
+
+#### Scenario: Leaving the description
+
+- **WHEN** the user changes the description and presses Enter or clicks elsewhere
+- **THEN** it is saved, and can be undone
+
+#### Scenario: Escape in the description
+
+- **WHEN** the user presses Escape while editing the description
+- **THEN** it stays as it was before
+
 ### Requirement: Undo per board
 
 The app SHALL undo and redo everything done on a board, including renaming and connecting, and everything done outside of boards, such as deleting a concept or editing it in the panel. It SHALL take the newest step first and SHALL leave steps of other boards alone. The buttons in the header SHALL name and do the same as the keys.

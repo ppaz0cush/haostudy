@@ -1,4 +1,4 @@
-import { CalendarClock, CopyPlus, Tags, Trash2 } from 'lucide-react';
+import { CalendarClock, CopyPlus, Tags, Text, Trash2 } from 'lucide-react';
 import { boardScope, selectNodesByBoard, transact, undoHandle, useEntities } from '@/data';
 import {
   addConceptToBoard,
@@ -25,6 +25,7 @@ import { openTopicPicker } from '@/features/topics';
 import { plural } from '@/shared/lib/format';
 import { live } from '@/shared/lib/live';
 import { usePreferences } from '@/shared/preferences';
+import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { Input } from '@/shared/ui/Input';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
@@ -32,8 +33,8 @@ import { toast } from '@/shared/ui/toast';
 
 /** Changes to boards as a whole. */
 export const boardActions = {
-  update(id: Id, patch: BoardPatch, label: string): void {
-    transact({ label, scope: boardScope(id) }, (tx) => updateBoard(tx, id, patch));
+  update(id: Id, patch: BoardPatch, label: string, scope = boardScope(id)): void {
+    transact({ label, scope }, (tx) => updateBoard(tx, id, patch));
   },
 
   duplicate(board: Board): Board {
@@ -79,12 +80,54 @@ export const chooseBoardTopics = (anchor: PopupAnchor, boardId: Id) =>
     (topicIds) => boardActions.update(boardId, { topicIds }, 'Set board topics'),
   );
 
+interface DescriptionEditorProps {
+  boardId: Id;
+  scope?: string;
+  onDone: () => void;
+}
+
+function DescriptionEditor({ boardId, scope, onDone }: DescriptionEditorProps) {
+  const board = useEntities((state) => state.boards.get(boardId));
+  if (!board) return null;
+  return (
+    <div className="w-88 px-3 py-2">
+      <InlineEdit
+        label="Board description"
+        placeholder="Description"
+        value={board.description}
+        multiline
+        autoFocus
+        onCommit={(description) =>
+          boardActions.update(boardId, { description }, 'Edit board description', scope)
+        }
+        onDone={onDone}
+        className="max-h-80 min-h-12 py-0.5"
+      />
+    </div>
+  );
+}
+
+const openDescriptionEditor = (anchor: PopupAnchor, boardId: Id, scope?: string) =>
+  openPopover(anchor, (close) => (
+    <DescriptionEditor boardId={boardId} scope={scope} onDone={close} />
+  ));
+
 /** What can be done to a board as a whole, in the list of boards and on the board itself. */
 export const boardMenu = (
   board: Board,
   anchor: PopupAnchor,
-  whenDone: { onDuplicated?: (copy: Board) => void; onDeleted?: () => void } = {},
+  options: {
+    /** The undo history that gets an edited description. Without it, that of the board. */
+    scope?: string;
+    onDuplicated?: (copy: Board) => void;
+    onDeleted?: () => void;
+  } = {},
 ): MenuEntry[] => [
+  {
+    label: 'Edit description…',
+    icon: Text,
+    onSelect: () => openDescriptionEditor(anchor, board.id, options.scope),
+  },
   { label: 'Topics…', icon: Tags, onSelect: () => chooseBoardTopics(anchor, board.id) },
   {
     label: 'Change dates…',
@@ -96,7 +139,7 @@ export const boardMenu = (
     icon: CopyPlus,
     onSelect: () => {
       const copy = boardActions.duplicate(board);
-      whenDone.onDuplicated?.(copy);
+      options.onDuplicated?.(copy);
     },
   },
   { type: 'separator' },
@@ -106,7 +149,7 @@ export const boardMenu = (
     danger: true,
     onSelect: () => {
       boardActions.remove(board);
-      whenDone.onDeleted?.();
+      options.onDeleted?.();
     },
   },
 ];

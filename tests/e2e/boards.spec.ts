@@ -712,6 +712,42 @@ test.describe('boards', () => {
     await expect(page.getByRole('textbox', { name: 'Board name' })).toHaveValue(name);
   });
 
+  test('the description is edited from the menu, on the board and in the list', async ({
+    page,
+  }) => {
+    const field = page.getByRole('textbox', { name: 'Board description' });
+    const edit = page.getByRole('menuitem', { name: 'Edit description…' });
+    await openBoard(page, 'java-core');
+    const openOnBoard = async () => {
+      await page.getByRole('button', { name: 'Board actions' }).click();
+      await edit.click();
+      await expect(field).toBeFocused();
+    };
+    await openOnBoard();
+    await page.keyboard.type('Ngắn gọn 🚀');
+    await page.keyboard.press('Enter');
+    await expect(field).toHaveCount(0);
+
+    await openOnBoard();
+    await page.keyboard.type('Not this');
+    await page.keyboard.press('Escape');
+    await expect(field).toHaveCount(0);
+    await reload(page);
+    await openOnBoard();
+    await expect(field).toHaveValue('Ngắn gọn 🚀');
+
+    await page.goto('/boards');
+    const row = page.getByRole('row', { name: /Java Core/ });
+    await row.click({ button: 'right' });
+    await edit.click();
+    await expect(field).toBeFocused();
+    await page.keyboard.type('From the list');
+    await page.getByRole('heading', { name: 'Boards' }).click();
+    await expect(row).toContainText('From the list');
+    await page.keyboard.press('Control+z');
+    await expect(row).toContainText('Ngắn gọn 🚀');
+  });
+
   test('a copy of a board has the same concepts, in the list and on the board itself', async ({
     page,
   }) => {

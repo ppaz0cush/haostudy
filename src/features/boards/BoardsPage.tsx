@@ -2,7 +2,7 @@ import { Pencil, Plus, Workflow } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { tableLayoutSchema } from '@/contract';
-import { selectNodesByBoard, useEntities } from '@/data';
+import { APP_SCOPE, selectNodesByBoard, useEntities } from '@/data';
 import { containsWords, queryWords, type Board, type Id, type TableLayout } from '@/domain';
 import { dateColumns } from '@/features/knowledge';
 import { TopicTags } from '@/features/topics';
@@ -159,7 +159,8 @@ export function BoardsPage() {
             shortcut: SHORTCUTS.tableRename.keys,
             onSelect: () => setRenamingId(board.id),
           },
-          ...boardMenu(board, anchor),
+          // Ctrl+Z only knows the general history here.
+          ...boardMenu(board, anchor, { scope: APP_SCOPE }),
         ]}
         onRowKey={(event, board) => {
           if (keyOf(event.nativeEvent) !== SHORTCUTS.tableRename.keys) return;
