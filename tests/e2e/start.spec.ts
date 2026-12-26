@@ -132,7 +132,7 @@ test.describe('while the user is working', () => {
     await expect(editor).toContainText('Written without a session.');
   });
 
-  test('the app is updated, and the page asks to be loaded again', async ({ page }) => {
+  test('the app is updated, and no letter gets lost', async ({ page }) => {
     await page.goto('/knowledge?peek=concept:cpt_redis-functions');
     await page.route('**/changes', (route) =>
       route.fulfill({
@@ -142,12 +142,15 @@ test.describe('while the user is working', () => {
     );
     const editor = page.getByRole('complementary', { name: 'Concept' }).locator('.bn-editor');
     await editor.click();
-    await page.keyboard.type('Written with the old version.');
-    const dialog = page.getByRole('dialog', { name: 'HaoStudy was updated' });
-    await expect(dialog).toBeVisible();
+    await page.keyboard.type('Written with the old version,');
+    const bar = page.getByRole('alert');
+    await expect(bar).toContainText('HaoStudy was updated');
+    // Nothing takes the keyboard away from whoever is writing.
+    await page.keyboard.type(' and written on.');
+    await expect(page.getByRole('dialog', { name: 'HaoStudy was updated' })).toHaveCount(0);
     await page.unroute('**/changes');
-    await dialog.getByRole('button', { name: 'Reload' }).click();
-    await expect(editor).toContainText('Written with the old version.');
+    await bar.getByRole('button', { name: 'Reload' }).click();
+    await expect(editor).toContainText('Written with the old version, and written on.');
     await waitUntilSaved(page);
   });
 

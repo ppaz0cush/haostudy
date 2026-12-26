@@ -1,5 +1,5 @@
 import { Check, CloudAlert, LoaderCircle } from 'lucide-react';
-import { persistence, useAccess, useComputer, useSaveStatus } from '@/data';
+import { persistence, reloadPage, useAccess, useComputer, useSaveStatus } from '@/data';
 import { downloadBackup } from '@/features/settings';
 import { plural } from '@/shared/lib/format';
 import { useHasWaitingInput } from '@/shared/lib/waiting-input';
@@ -61,9 +61,13 @@ export function SaveErrorBar() {
           ? 'Nothing is lost: everything else was saved, and this stays in this browser and is retried every few minutes.'
           : 'Nothing is lost: saving is retried automatically, even after a restart.'}
       </span>
-      {problem ? (
+      {problem === 'signed-out' ? (
         <Button size="sm" onClick={() => useAccess.setState({ isAsking: true })}>
-          {problem === 'signed-out' ? 'Sign in' : 'Reload'}
+          Sign in
+        </Button>
+      ) : problem === 'outdated' ? (
+        <Button size="sm" onClick={() => void reloadPage()}>
+          Reload
         </Button>
       ) : (
         <Button size="sm" onClick={() => void persistence.flush()}>

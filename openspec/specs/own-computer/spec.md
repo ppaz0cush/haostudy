@@ -68,6 +68,12 @@ While the app runs, it SHALL notice that `main` has something new, say so quietl
 - **AND** what is written on any open page meanwhile is saved afterwards, without an alarm
 - **AND** the page with the settings continues with the new version by itself, while other pages offer to reload
 
+#### Scenario: Writing while the update changes what is stored
+
+- **WHEN** the user writes on a page from before such an update, which cannot save any more
+- **THEN** nothing takes the keyboard away, and a bar says that the page has to be loaded again
+- **AND** everything that was written comes along when the user does that
+
 ### Requirement: Safe updates
 
 The app SHALL copy the database before an update changes it, and SHALL keep the copies of the last five updates. When an update does not succeed, the version from before SHALL run with the data as it was.
