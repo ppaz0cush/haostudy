@@ -44,11 +44,16 @@ description: Check a change to HaoStudy in a real browser. Use after changing an
    another one: stop the server and delete `.wrangler/state` and `.wrangler/copies`, which hold data for development only. With copies from
    before a migration, the app refuses to start empty.
 
-3. **Open the screenshots and look at them.** Check alignment, clipped text, contrast, empty states, and the layout with the side panel
-   open (append `?peek=concept:cpt_redis`).
-4. Reload the page and check that the change is still there.
-5. Run the scenarios of the area. [docs/testing.md](../../../docs/testing.md#what-to-run-after-a-change-and-where-a-test-belongs) says which.
-6. Turn what you just did by hand into a scenario in `tests/e2e`, unless one exists.
+   "504 Outdated Optimize Dep" and an empty page mean that a library is imported for the first time. Start the server again.
+
+3. **Open the screenshots and look at them.** Check alignment, clipped text, contrast, empty states, a window of 1,000 pixels, and the layout with
+   the side panel open (append `?peek=concept:cpt_redis`), also at its smallest width.
+4. **Use it the wrong way**, too. Type without a click into the field first, press Enter too early and Escape in the middle, write ordinary
+   sentences with the characters that your feature reacts to, do it twice, and go back. A scenario of your own only does what you have thought
+   of: "@" once created concepts that nobody wanted, and whoever began to type his answer skipped the question. All tests had passed.
+5. Reload the page and check that the change is still there.
+6. Run the scenarios of the area. [docs/testing.md](../../../docs/testing.md#what-to-run-after-a-change-and-where-a-test-belongs) says which.
+7. Turn what you just did by hand into a scenario in `tests/e2e`, unless one exists.
 
 Useful addresses: `/knowledge?peek=concept:cpt_redis-cluster` (long document with image, table and code), `/explore/cpt_rate-limiting`,
 `/topics/top_redis`, `/boards/brd_interview-big-picture` (100 nodes), `/settings/developer` (simulated failures).
