@@ -22,6 +22,8 @@ At the first opening, the app asks for a new password and where your data comes 
 before December 2026 has stored in this browser. For that last one, use the same browser and address as before.
 
 - **From Windows with a double-click:** make a shortcut to `tools/windows/HaoStudy.cmd` ([how](docs/maintenance.md#starting-the-app)).
+- **A window of its own:** in Edge or Chrome, open the app and choose _Install HaoStudy_, the icon at the right end of the address bar. It is then in the
+  start menu of Windows, with its own icon in the taskbar. The app has to be running, as before.
 - **With the history of your texts:** `npm run tool -- restore <backup>.zip` before `npm start`.
 - **Update:** the app says when there is a new version, shows what is new, and uses it when you click _Update_ (Settings, _Updates_). You can go on
   writing meanwhile, and go back afterwards. Agents can work in the folder at any time: only what is committed on `main` ever opens your data.

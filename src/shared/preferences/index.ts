@@ -57,6 +57,10 @@ export function useApplyPreferences(): void {
     const root = document.documentElement;
     const apply = () => {
       root.dataset.theme = resolveTheme(preferences.theme);
+      // The browser draws the frame around the app when it has a window of its own.
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', getComputedStyle(root).getPropertyValue('--panel'));
     };
     apply();
     root.style.setProperty('--ui-font-size', FONT_SIZES[preferences.interfaceScale]);

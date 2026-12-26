@@ -25,6 +25,16 @@ The app runs on the user's computer for years, through updates, moves and accide
 - **WHEN** the app is installed in WSL and the user opens the shortcut in Windows
 - **THEN** the app starts and opens in the browser, and closing the window stops it
 
+### Requirement: A window of its own
+
+The browser SHALL be able to install the app, with a name and an icon, so that it opens in a window without tabs and an address bar. The app SHALL NOT work differently there, and does not start on its own.
+
+#### Scenario: Installed
+
+- **WHEN** the user installs the app from the address bar of Edge or Chrome, and opens it from the start menu
+- **THEN** it has a window of its own whose frame has the color of the theme
+- **AND** the same data as in the browser, without signing in again
+
 ### Requirement: Only finished versions open the user's data
 
 The user's data SHALL only be opened by what is committed on the branch `main`, with the libraries that this version names. What else is in the folder of the project SHALL NOT matter, and the start SHALL say so in one line. A new version SHALL count only after it has started once with a copy of the data. With another data folder, the project SHALL be used as it is.

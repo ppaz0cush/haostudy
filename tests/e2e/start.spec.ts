@@ -105,6 +105,16 @@ test.describe('the first start', () => {
   });
 });
 
+test('the browser offers a window of its own for the app', async ({ page }) => {
+  await page.goto('/knowledge');
+  const browser = await page.context().newCDPSession(page);
+  const { data, errors } = await browser.send('Page.getAppManifest');
+  expect(errors).toEqual([]);
+  expect(JSON.parse(data ?? '')).toMatchObject({ name: 'HaoStudy', display: 'standalone' });
+  const { installabilityErrors } = await browser.send('Page.getInstallabilityErrors');
+  expect(installabilityErrors).toEqual([]);
+});
+
 test.describe('while the user is working', () => {
   test.use({ allowErrors: /status of 401|The clipboard is locked/ });
 
