@@ -11,7 +11,7 @@ import { loadSettings, readDatabaseId } from './settings.ts';
  * docs/deployment.md.
  */
 /** As in the app (src/data/account.ts). */
-const MIN_LENGTH = 12;
+const MIN_LENGTH = 9;
 
 const silent = new Writable({ write: (_chunk, _encoding, done) => done() });
 const terminal = createInterface({ input: process.stdin, output: silent, terminal: true });

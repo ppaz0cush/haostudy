@@ -18,8 +18,10 @@ test.describe('the first start', () => {
   test('asks for a password, which protects everything from then on', async ({ page, browser }) => {
     await page.goto('/boards');
     await expect(page.getByText('Choose a password')).toBeVisible();
-    await password(page).fill('too short');
+    await password(page).fill('8 is few');
     await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    await password(page).fill('9 is fine');
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
     await choosePassword(page);
     await page.getByRole('button', { name: /Start empty/ }).click();
     // The address stays what it was.

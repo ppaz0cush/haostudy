@@ -66,9 +66,9 @@ it('sets a new password when the old one was forgotten, also after too many atte
   );
   expect(await signIn(folder, 'the first password')).toBe(429);
 
-  expect(await run(folder, ['password'], 'too short\n')).toMatchObject({
+  expect(await run(folder, ['password'], '8 is few\n')).toMatchObject({
     code: 2,
-    problem: expect.stringContaining('at least 12') as string,
+    problem: expect.stringContaining('at least 9 ') as string,
   });
   const { code, output } = await run(folder, ['password'], 'Mật khẩu mới 🙂\n');
   expect(code).toBe(0);

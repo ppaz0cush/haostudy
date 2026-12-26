@@ -51,7 +51,7 @@ test.describe('account', () => {
     await page.keyboard.press('Enter');
     // Everything works with the keyboard, and a wrong password can be typed again at once.
     await page.keyboard.type('something else');
-    await page.getByLabel('New password').fill('a new sentence');
+    await page.getByLabel('New password').fill('nine char');
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Change the password' });
     await expect(dialog.getByRole('alert')).toContainText('The password is not correct');
@@ -64,7 +64,7 @@ test.describe('account', () => {
     await elsewhere.reload();
     await signIn(elsewhere);
     await expect(elsewhere.getByRole('alert')).toContainText('The password is not correct');
-    await signIn(elsewhere, 'a new sentence');
+    await signIn(elsewhere, 'nine char');
     await expect(browsers(elsewhere)).toHaveCount(2);
     await elsewhere.context().close();
   });

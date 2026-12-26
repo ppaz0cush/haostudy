@@ -13,7 +13,7 @@ The app SHALL ask for a password before it shows anything, SHALL never send the 
 #### Scenario: First start on the own computer
 
 - **WHEN** a local server has no password yet
-- **THEN** the app asks for one of at least twelve characters, and signs in with it
+- **THEN** the app asks for one of at least nine characters, and signs in with it
 
 #### Scenario: First start in production
 

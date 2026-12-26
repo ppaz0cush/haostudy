@@ -12,8 +12,8 @@ import { createConnection } from './server/connection';
 import { browserCopy } from './server/copy';
 import { checkNow } from './sync';
 
-/** Whoever finds a password with the stored data needs years for one of this length. */
-export const MIN_PASSWORD_LENGTH = 12;
+/** The owner's choice. Slow guessing (contract/password.ts) protects one this short only if it is not a common word. */
+export const MIN_PASSWORD_LENGTH = 9;
 
 interface Access {
   /** Nothing can be loaded or saved until the user signs in, or reloads the page. */
