@@ -35,6 +35,11 @@ The app SHALL keep changes that could not be saved, retry automatically, and res
 - **WHEN** the server cannot be reached or cannot save
 - **THEN** a message states how many changes are affected and offers a retry and a backup, and work continues normally
 
+#### Scenario: No space left while saving fails
+
+- **WHEN** the browser cannot keep a change either, and the user closes the tab, also right after typing
+- **THEN** the browser asks before it closes the tab, and everything is saved as soon as the server answers
+
 #### Scenario: An answer gets lost
 
 - **WHEN** the server has saved something, but the answer does not arrive
