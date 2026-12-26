@@ -2,9 +2,13 @@ import { setTimeout as wait } from 'node:timers/promises';
 
 /** Cloudflare refuses programs that do not say who they are. */
 const HEADERS = { 'User-Agent': 'HaoStudy smoke test' };
-/** The new version reaches all of Cloudflare's computers within some seconds. */
-const ATTEMPTS = 20;
-const PAUSE = 3_000;
+/**
+ * The new version reaches all of Cloudflare's computers within some seconds. Until then, old and new ones answer in turns:
+ * for 16 seconds when it was measured.
+ */
+const ATTEMPTS = 60;
+const PAUSE = 1_000;
+const IN_A_ROW = 10;
 
 interface Health {
   commit: string;
@@ -103,25 +107,37 @@ async function waitForVersion(
   commit: string | undefined,
   pause: number,
 ): Promise<Health> {
-  let last = 'no answer';
+  let problem = '';
+  let inARow = 0;
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     if (attempt > 1) await wait(pause);
-    try {
-      const answer = await get('/api/v1/health');
-      if (answer.ok) {
-        const health = (await answer.json()) as Health;
-        if (!commit || commit.startsWith(health.commit)) return health;
-        last = `version ${health.commit} instead of ${commit}`;
-      } else {
-        last = `status ${answer.status}`;
-      }
-    } catch (error) {
-      const { cause, message } = error as Error & { cause?: { code?: string } };
-      last = cause?.code ?? message;
+    const health = await readHealth(get);
+    if (typeof health === 'string') {
+      problem = health;
+    } else if (commit && !commit.startsWith(health.commit)) {
+      problem = `version ${health.commit} instead of ${commit}`;
+    } else {
+      inARow++;
+      if (!commit || inARow === IN_A_ROW) return health;
+      continue;
     }
+    inARow = 0;
   }
-  if (last === 'ENOTFOUND') throw new AddressError();
-  throw new Error(`The server does not run the expected version. Its last answer: ${last}`);
+  if (problem === 'ENOTFOUND') throw new AddressError();
+  throw new Error(
+    `The server does not run the expected version. The last answer that was wrong: ${problem}`,
+  );
+}
+
+/** What the server says about itself, or what came instead of that. */
+async function readHealth(get: (path: string) => Promise<Response>): Promise<Health | string> {
+  try {
+    const answer = await get('/api/v1/health');
+    return answer.ok ? ((await answer.json()) as Health) : `status ${answer.status}`;
+  } catch (error) {
+    const { cause, message } = error as Error & { cause?: { code?: string } };
+    return cause?.code ?? message;
+  }
 }
 
 /** The complete policy is tested before a release (tests/e2e/security.spec.ts). This finds out whether it is sent at all. */

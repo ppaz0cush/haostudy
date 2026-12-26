@@ -97,6 +97,11 @@ The app SHALL notice that the server has a newer version than the open page.
 - **THEN** the app asks to reload
 - **AND** it does not ask when only the connection is missing, because a reload would then take away the page
 
+#### Scenario: Opened in the middle of an update
+
+- **WHEN** the user opens the app while a new version is being published, and its files are not there yet
+- **THEN** the page says that the app could not be loaded, and tries again on its own until it works
+
 ### Requirement: Private by default
 
 The server SHALL refuse every request for data or files without a session or a key.

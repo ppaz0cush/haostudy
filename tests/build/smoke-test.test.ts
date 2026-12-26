@@ -32,12 +32,13 @@ let server: Server | undefined;
 afterEach(() => server?.close());
 
 /** Answers with the longest path that fits, except for what is different in the test. */
-async function start(different: Record<string, Answer> = {}): Promise<URL> {
+async function start(different: Record<string, Answer | (() => Answer)> = {}): Promise<URL> {
   const answers = Object.entries({ ...healthy, ...different }).toSorted(
     ([one], [other]) => other.length - one.length,
   );
   server = createServer((request, response) => {
-    const [, [status, body, headers]] = answers.find(([path]) => request.url!.startsWith(path))!;
+    const [, answer] = answers.find(([path]) => request.url!.startsWith(path))!;
+    const [status, body, headers] = typeof answer === 'function' ? answer() : answer;
     response.writeHead(status, headers).end(body);
   });
   await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done));
@@ -49,6 +50,17 @@ const check = async (different?: Record<string, Answer>) =>
 
 it('is satisfied with a healthy server', async () => {
   expect(await check()).toEqual(['Version: 0123456']);
+});
+
+it('waits until Cloudflare does not answer with the earlier version any more', async () => {
+  const inTurns = ['fedcba9', '0123456', 'fedcba9', '0123456', '0123456', 'fedcba9'];
+  let asked = 0;
+  const health = (): Answer => {
+    const commit = inTurns[asked++] ?? '0123456';
+    return [200, JSON.stringify({ commit, environment: 'production' })];
+  };
+  await checkServer(await start({ '/api/v1/health': health }), { commit: COMMIT, pause: 0 });
+  expect(asked).toBe(inTurns.length + 10);
 });
 
 it('mentions that there is no password yet', async () => {

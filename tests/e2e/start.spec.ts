@@ -220,6 +220,16 @@ test.describe('while the user is working', () => {
       }
     });
 
+    test('because it was opened in the middle of an update, it tries again on its own', async ({
+      page,
+    }) => {
+      const missing = { status: 404 };
+      await page.route('**/assets/index-*.js', (route) => route.fulfill(missing), { times: 1 });
+      await page.goto('/knowledge');
+      await expect(page.getByText('HaoStudy could not be loaded')).toBeVisible();
+      await expect(page.getByRole('row').nth(3)).toBeVisible();
+    });
+
     test('because of an update, it asks to be loaded again', async ({ page }) => {
       await page.route('**/assets/excalidraw-*.js', (route) => route.fulfill({ status: 404 }));
       await insertDrawing(page);

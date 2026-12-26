@@ -23,6 +23,19 @@
       } catch {
         /* Unreadable preferences: keep the default theme. */
       }
+
+      // Nothing else can speak when the app itself is missing. Cloudflare needs some seconds to publish a new version
+      // everywhere, and in between, a page and its files can come from different ones.
+      addEventListener(
+        'error',
+        ({ target }) => {
+          if (!(target instanceof HTMLScriptElement)) return;
+          document.getElementById('root').innerHTML =
+            '<p style="padding: 20vh 24px; font: 16px system-ui; text-align: center; color: gray">HaoStudy could not be loaded. This can happen while it is updated. Trying again…</p>';
+          setTimeout(() => location.reload(), 3000);
+        },
+        true,
+      );
     </script>
   </head>
   <body>

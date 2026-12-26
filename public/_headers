@@ -2,7 +2,7 @@
 # Rules that match the same file are joined, so a line with "!" removes what an earlier rule has set.
 
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-5w1XC4UO0CAJRMrJpYL69d0goMth0FwfLSsJBnLcrrY='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https: http:; media-src blob: https: http:; font-src 'self' data:; connect-src 'self' blob: data: https: http:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-VBbvKiz1Km1wL6jWTFvCSsczS+nlhHJroNh1wg0rP70='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https: http:; media-src blob: https: http:; font-src 'self' data:; connect-src 'self' blob: data: https: http:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=(), usb=()
