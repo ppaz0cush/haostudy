@@ -248,7 +248,7 @@ test.describe('backup', () => {
     const content = await contentOf(backup);
     expect(content.collections.concepts.length).toBeGreaterThan(500);
     expect(JSON.stringify(content.documents)).toContain('Part of the backup.');
-    await expect(page.getByText(/^Last downloaded/)).toBeVisible();
+    await expect(page.getByText(/^The last backup is from/)).toBeVisible();
 
     await startEmpty(page);
     await page.goto('/knowledge');
@@ -332,7 +332,7 @@ test.describe('backup', () => {
     });
     await page.getByRole('button', { name: 'Download', exact: true }).click();
     await expect(page.getByText('The backup could not be created')).toBeVisible();
-    await expect(page.getByText('No backup was downloaded yet.')).toBeVisible();
+    await expect(page.getByText('There is no backup yet.')).toBeVisible();
 
     // As after going back to an older version, which does not know a new status of questions.
     await changeRows(server, "UPDATE questions SET status = 'forgotten'");
@@ -342,7 +342,7 @@ test.describe('backup', () => {
     await expect(page.getByText('This backup could not be restored')).toBeVisible();
     await expect(page.getByText(/questions #\d+/)).toBeVisible();
     await contentOf(await download(page, 'Download anyway'));
-    await expect(page.getByText('No backup was downloaded yet.')).toBeVisible();
+    await expect(page.getByText('There is no backup yet.')).toBeVisible();
   });
 
   test('work that is in no backup for a week is mentioned until there is one', async ({ page }) => {

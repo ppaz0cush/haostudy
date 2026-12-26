@@ -18,3 +18,4 @@ context, decision, consequences.
 | [0010](0010-server.md)                          | A server on Cloudflare, one revision for all data          |
 | [0011](0011-tools-and-data-on-this-computer.md) | Data in a folder of its own, tools that run the app's code |
 | [0012](0012-one-api-for-assistants.md)          | One implementation for programs and AI assistants          |
+| [0013](0013-finished-versions.md)               | Only what is on `main` opens the user's data               |

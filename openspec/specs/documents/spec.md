@@ -350,6 +350,11 @@ The app SHALL let the user draw boxes, arrows, lines and text, and place images,
 - **THEN** the canvas opens with everything as it was left
 - **AND** after closing it, the keyboard continues where it was, or at the picture when the text was loaded meanwhile
 
+#### Scenario: Images take a moment
+
+- **WHEN** a drawing with images is opened, or an image was just pasted and the user presses "Done"
+- **THEN** the canvas appears when its images are there, and closes when the new one is part of the drawing
+
 #### Scenario: Wide drawing
 
 - **WHEN** a drawing, or the width that was chosen for it, is wider than the text around it

@@ -1,11 +1,12 @@
 import { Download, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { fitSnapshot, readBackup, useLastBackup } from '@/data';
+import { fitSnapshot, readBackup, useComputer, useLastBackup } from '@/data';
 import { formatDateTime, reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { toast } from '@/shared/ui/toast';
 import { SettingGroup, SettingRow } from '@/shared/ui/SettingRow';
 import { describeMissing, downloadBackup } from './backup-actions';
+import { DailyBackup } from './DailyBackup';
 import { ImportDialog, type ImportPlan } from './ImportDialog';
 
 async function planRestore(file: File): Promise<ImportPlan> {
@@ -16,8 +17,14 @@ async function planRestore(file: File): Promise<ImportPlan> {
   return { snapshot, source, settings, notes: [...missing, ...repairs] };
 }
 
+function describeDownload(isMadeDaily: boolean, lastAt: string | null): string {
+  if (isMadeDaily) return 'To keep one yourself, or to move to another computer.';
+  return lastAt ? `The last backup is from ${formatDateTime(lastAt)}` : 'There is no backup yet.';
+}
+
 export function BackupSettings() {
   const { at } = useLastBackup();
+  const isMadeDaily = useComputer(({ status }) => status !== null);
   const input = useRef<HTMLInputElement>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [isReading, setIsReading] = useState(false);
@@ -45,10 +52,8 @@ export function BackupSettings() {
       title="Backup"
       description="One file with everything: concepts, documents, drawings, images, questions, reviews, boards and settings. It is a ZIP archive that you can also open without this app."
     >
-      <SettingRow
-        label="Download a backup"
-        description={at ? `Last downloaded ${formatDateTime(at)}` : 'No backup was downloaded yet.'}
-      >
+      <DailyBackup />
+      <SettingRow label="Download a backup" description={describeDownload(isMadeDaily, at)}>
         <Button
           icon={Download}
           variant="primary"

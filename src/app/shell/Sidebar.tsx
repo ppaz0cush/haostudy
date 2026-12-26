@@ -11,7 +11,7 @@ import {
 import type { ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router';
 import { selectConceptsByTopic, selectTopics, useEntities } from '@/data';
-import { BackupReminder } from '@/features/settings';
+import { BackupReminder, UpdateNotice } from '@/features/settings';
 import { topicMenu } from '@/features/topics';
 import { routes } from '@/navigation';
 import { UI } from '@/shared/config/ui-config';
@@ -67,6 +67,7 @@ export function Sidebar() {
           <IconLink key={page.path} page={page} side="right" />
         ))}
         <div className="mt-auto flex flex-col items-center gap-1">
+          <UpdateNotice iconOnly />
           <BackupReminder iconOnly />
           <span className="flex h-7 items-center">
             <SaveIndicator iconOnly />
@@ -132,6 +133,7 @@ export function Sidebar() {
           <BoardLinks />
         </Section>
       </div>
+      <UpdateNotice />
       <BackupReminder />
       <div className="flex h-10 shrink-0 items-center border-t border-line pr-1.5 pl-3.5">
         <span className="flex-1 whitespace-nowrap">

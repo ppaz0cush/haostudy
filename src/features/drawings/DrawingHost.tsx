@@ -129,10 +129,11 @@ function rememberCursor(id: Id): () => void {
 function OpenDrawing({ id, onRetry }: { id: Id; onRetry: () => void }) {
   const entry = useDrawing(id);
   const session = useSession(id, entry.status === 'ready' ? entry.value.content.format : null);
+  const isClosing = useOpenDrawing((state) => state.isClosing);
   const done = (
     // The canvas takes the focus itself. Everywhere else, Enter and Esc close.
-    <Button variant="primary" autoFocus onClick={closeDrawing}>
-      Done
+    <Button variant="primary" autoFocus disabled={isClosing} onClick={closeDrawing}>
+      {isClosing ? 'Adding the image…' : 'Done'}
     </Button>
   );
   const problem = (title: string, description?: string) => (

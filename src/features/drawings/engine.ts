@@ -22,6 +22,8 @@ export interface DrawingEditorProps {
   readFile: ReadFile;
   /** Called for every change; `read` is only called when it is time to save. */
   onChange: (read: () => DrawingDraft) => void;
+  /** Whether something is not part of the drawing yet. Called after `onChange` when it has arrived. */
+  onBusy: (isBusy: boolean) => void;
   onClose: () => void;
 }
 

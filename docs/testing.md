@@ -121,7 +121,7 @@ and up to eight while somebody types without a pause. Without a server it can be
 **Ports.** 5180 is the user's own app and data; never test there. 5181 is `npm run dev`; a second worktree needs its own `PORT`. The
 tests take any free port.
 
-**Folders.** `npm start` builds the user's app into the folder with the user's data (`~/.haostudy/app`), the tests build into `dist-test`, and
+**Folders.** `npm start` builds the user's app next to the user's data (`~/.haostudy/versions`), the tests build into `dist-test`, and
 `npm run build` into `dist`. A running server delivers whatever is in its folder, so never build into one that belongs to somebody else.
 `npm run dev` keeps its data in `.wrangler`; delete that folder to begin again. To try the real `npm start`, give it both a folder and a port:
 `npm start -- --data <empty folder> --port 5190`.

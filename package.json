@@ -19,6 +19,7 @@
     "dev": "npm run --silent tool -- dev",
     "tool": "node --disable-warning=ExperimentalWarning tools/cli.ts",
     "build": "tsc -b && vite build",
+    "release": "npm run build && node tools/release/deploy.ts",
     "typecheck": "tsc -b",
     "lint": "oxlint --deny-warnings",
     "format": "prettier --write . --log-level warn",

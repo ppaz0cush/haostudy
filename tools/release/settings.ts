@@ -1,11 +1,27 @@
-/** What a release needs to know. In GitHub, all four are secrets of the environment "production". */
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+/**
+ * What a release needs to know. In GitHub, all of it are secrets of the environment "production". On the computer of the
+ * user it is in `FILE`, outside of the project: the repository is public, and the address is nobody's business.
+ */
 export interface Settings {
   databaseId: string;
   address: URL;
 }
 
-const DATABASE = {
+const FILE = join(homedir(), '.config/haostudy/website.env');
+
+/** Call it before the settings are read. What is set already stays. */
+export function loadSettings(): void {
+  if (!process.env.GITHUB_ACTIONS && existsSync(FILE)) process.loadEnvFile(FILE);
+}
+
+const TOKEN = {
   CLOUDFLARE_API_TOKEN: 'the key with which Cloudflare lets this script in',
+};
+const DATABASE = {
   CLOUDFLARE_ACCOUNT_ID: 'the number of your Cloudflare account',
   HAOSTUDY_DATABASE_ID: 'the number of the production database',
 };
@@ -42,7 +58,9 @@ export function readDatabaseId(variables: Variables): string {
 
 /** Fails with everything that is wrong at once, so that nobody has to try again for each of them. */
 function requireAll(variables: Variables, purposes: Readonly<Record<string, string>>): void {
-  const problems = Object.entries(purposes).flatMap(([name, purpose]) => {
+  // On a computer, Wrangler uses the account that somebody has signed in to with "wrangler login".
+  const needed = variables.GITHUB_ACTIONS ? { ...TOKEN, ...purposes } : purposes;
+  const problems = Object.entries(needed).flatMap(([name, purpose]) => {
     const value = valueOf(variables, name);
     if (!value) return [`${name} is missing: ${purpose}`];
     if (name === 'HAOSTUDY_DATABASE_ID' && !isDatabaseId(value.toLowerCase())) {

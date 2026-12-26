@@ -25,12 +25,14 @@ const hasData = (file: string): boolean =>
   existsSync(file) && readDatabase(file, (db) => countIn(db, 'workspaces')) > 0;
 
 /** Every complete database with data in it, wherever it is in the folder. */
-const findDatabases = ({ path, app, restoring }: DataFolder): string[] =>
+const findDatabases = ({ path, app, versions, restoring }: DataFolder): string[] =>
   existsSync(path)
     ? readdirSync(path, { recursive: true, encoding: 'utf8' })
         .map((name) => join(path, name))
         .filter(
-          (file) => file.endsWith('.sqlite') && !isBelow(app, file) && !isBelow(restoring, file),
+          (file) =>
+            file.endsWith('.sqlite') &&
+            [app, versions, restoring].every((folder) => !isBelow(folder, file)),
         )
         .filter(hasData)
     : [];

@@ -22,9 +22,15 @@ const variables = {
 
 describe('the settings of a release', () => {
   it('are refused with everything that is missing', () => {
-    expect(() => readSettings({ CLOUDFLARE_API_TOKEN: ' ' })).toThrow(
+    expect(() => readSettings({ GITHUB_ACTIONS: 'true', CLOUDFLARE_API_TOKEN: ' ' })).toThrow(
       /CLOUDFLARE_API_TOKEN is missing[^]*CLOUDFLARE_ACCOUNT_ID is missing[^]*HAOSTUDY_DATABASE_ID is missing[^]*HAOSTUDY_URL is missing/,
     );
+  });
+
+  it('need no token where somebody has signed in', () => {
+    const { CLOUDFLARE_API_TOKEN: _, ...others } = variables;
+    expect(readSettings(others).databaseId).toBe(DATABASE_ID);
+    expect(() => readSettings({ GITHUB_ACTIONS: 'true', ...others })).toThrow('TOKEN is missing');
   });
 
   it('are refused with the placeholder from wrangler.jsonc', () => {

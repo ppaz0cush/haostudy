@@ -13,7 +13,7 @@ import { useResolvedTheme } from '@/shared/preferences';
 import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
 import { DrawingHeader } from './DrawingHeader';
-import { closeDrawing } from './drawing-session';
+import { closeDrawing, noteBusy } from './drawing-session';
 import type { DrawingDraft, DrawingEngine } from './engine';
 import { collectFiles } from './collect-files';
 
@@ -93,6 +93,7 @@ export function DrawingCanvas({
           theme={theme}
           readFile={readAttachment}
           onChange={save.call}
+          onBusy={noteBusy}
           onClose={closeDrawing}
         />
       </div>

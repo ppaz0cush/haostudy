@@ -1,5 +1,26 @@
 import { fileURLToPath } from 'node:url';
+import { Refusal } from './command.ts';
 import { areLibrariesInstalled } from './libraries.ts';
+import { runWithVersionInUse, startFinished } from './versions/start.ts';
+
+/** Those that open the user's data when no other is named. Not “migrations”, which tries those of the project on a copy. */
+const USE_DATA = new Set(
+  'health integrity stats backup restore clean-files password create-key'.split(' '),
+);
+const NAMES_DATA = /^(--data|--from|--help)(=|$)|^-h$/;
+
+const words = process.argv.slice(2);
+const [name = '', ...rest] = words;
+const meansUser = !rest.some((word) => NAMES_DATA.test(word));
+
+try {
+  if (meansUser && name === 'start') process.exit(await startFinished(rest));
+  const code = meansUser && USE_DATA.has(name) ? await runWithVersionInUse(words) : null;
+  if (code !== null) process.exit(code);
+} catch (error) {
+  console.error(error instanceof Refusal ? error.message : error);
+  process.exit(2);
+}
 
 if (!areLibrariesInstalled(fileURLToPath(new URL('..', import.meta.url)))) {
   console.error(
@@ -13,7 +34,7 @@ const { loadTypeScript } = await import('./typescript.ts');
 const { runTool } = await loadTypeScript<{ runTool: (words: string[]) => Promise<number> }>(
   'tools/program.ts',
 );
-const code = await runTool(process.argv.slice(2));
+const code = await runTool(words);
 // A program that reads slowly would otherwise get only the beginning of a long answer. One like "head" stops reading.
 await new Promise((resolve) => process.stdout.once('error', resolve).write('', resolve));
 // Whatever is still open, such as an idle connection, must not keep a finished command alive.
