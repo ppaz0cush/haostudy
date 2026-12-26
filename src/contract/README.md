@@ -9,6 +9,7 @@ What the app, the server and backup files have to agree on. Both sides import it
 | `migrations.ts`        | Upgrades records of every earlier data version. Append-only                                 |
 | `wire.ts`              | Records as they travel: the content of documents and drawings is JSON within a string       |
 | `api.ts`, `account.ts` | Requests, answers and error codes of the API                                                |
+| `computer.ts`          | What the program around the app says on the user's computer: backups and versions           |
 | `search.ts`            | What a search finds, and how much it can look for at once                                   |
 | `password.ts`          | Derives the proof of a password. The browser, the tools and the tests use the same function |
 

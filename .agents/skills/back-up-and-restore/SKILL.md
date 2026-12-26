@@ -1,6 +1,6 @@
 ---
 name: back-up-and-restore
-description: Make, check or restore a backup of the user's HaoStudy data, switch on automatic copies, move to another computer, or bring back data that is lost. Use whenever the user's data has to be saved or brought back.
+description: Make, check or restore a backup of the user's HaoStudy data, copy it somewhere else every day, move to another computer, or bring back data that is lost. Use whenever the user's data has to be saved or brought back.
 ---
 
 # Back up and restore
@@ -29,7 +29,7 @@ For an update, do so before the new code is there: with a migration that waits, 
 
 **Only one text out of a backup:** open its page in the archive (`concepts`, `documents`), and add it with the skill `work-with-knowledge`.
 
-**Automatic copies:** only when the user has agreed to the folder. Follow
-[Automatic copies](../../../docs/backup.md#automatic-copies), start the task once, `verify` what it wrote, and write into `docs/STATUS.md` that it is on and where.
+**Every day:** the app does it by itself while it runs. The copy in a [second folder](../../../docs/backup.md#a-second-folder) is chosen by the user in the
+app, because it needs his permission. `verify` what arrived there, and write into `docs/STATUS.md` that it is on.
 
 **Published app:** backup with a key as in the document. Restoring there with history is in the skill `release`.

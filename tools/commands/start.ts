@@ -3,6 +3,8 @@ import { stripVTControlCharacters } from 'node:util';
 import { createBuilder, createLogger, preview, type Logger } from 'vite';
 import { tellStoppedApp } from '../backup/last-backup.ts';
 import { Refusal, tell, type Command } from '../command.ts';
+import { createDailyBackup, type DailyBackup } from '../computer/daily-backup.ts';
+import { computerPlugin } from '../computer/plugin.ts';
 import { askWhoIsThere } from '../data/address.ts';
 import { requireAllData } from '../data/check.ts';
 import { REPOSITORY, dataFolderAt, type DataFolder } from '../data/folder.ts';
@@ -55,6 +57,7 @@ What tools/versions uses. Other versions call it as well, so it has to stay as i
         data: { address, isNew: false },
       };
     }
+    const daily = createDailyBackup(folder);
     try {
       if (!(await isFree(port))) {
         throw new Refusal(
@@ -63,21 +66,28 @@ What tools/versions uses. Other versions call it as well, so it has to stay as i
             : `Another program is using ${address}. Stop it first.`,
         );
       }
-      await serve(folder, port, option('app'));
+      await serve(folder, port, daily, option('app'));
       if (has('trial')) {
         await requireAnswer(address);
         return { isFine: true, text: 'Everything has worked.', data: {} };
       }
       tell(`\nHaoStudy is running: ${address}\nYour data is in ${folder.path}. Ctrl+C stops it.\n`);
       if (has('open')) void openInWindows(address);
+      daily.start();
       await untilStopped();
     } finally {
+      await daily.stop();
       release();
     }
   },
 };
 
-async function serve(folder: DataFolder, port: number, finished?: string): Promise<void> {
+async function serve(
+  folder: DataFolder,
+  port: number,
+  daily: DailyBackup,
+  finished?: string,
+): Promise<void> {
   // Also read by vite.config.ts, for the runtime of the server.
   process.env.HAOSTUDY_STATE = folder.state;
   const options = {
@@ -100,6 +110,7 @@ async function serve(folder: DataFolder, port: number, finished?: string): Promi
     ...options,
     preview: { host: '127.0.0.1', port, strictPort: true },
     customLogger: createLog(folder.errors),
+    plugins: [computerPlugin(daily)],
   });
 }
 

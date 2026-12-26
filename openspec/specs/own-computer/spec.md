@@ -123,10 +123,31 @@ The tools SHALL write everything into one archive: for this app, as SQL, and as 
 - **WHEN** an archive cannot be restored completely
 - **THEN** its name and the exit code say so, and the file is kept
 
-#### Scenario: Automatic copies
+#### Scenario: Older ones
 
 - **WHEN** a folder is tidied up after a backup
 - **THEN** the last one of each of 7 days, 5 weeks and 12 months stays, and nothing else than backups is deleted
+
+### Requirement: A backup every day
+
+While the app runs, it SHALL make a complete backup on every day on which something has changed, without slowing down the app. The settings SHALL show when and where the last one was made. Nothing SHALL be written into a folder that the user has not chosen.
+
+#### Scenario: Nothing has changed
+
+- **WHEN** a new day begins and nothing has changed since the last backup, which is still there
+- **THEN** no backup is made
+
+#### Scenario: A second folder
+
+- **WHEN** the user chooses a second folder, with a path as the Explorer of Windows shows it
+- **THEN** it is tried at once with the last backup, and every further one is copied there
+- **AND** when that is not possible, the reason is named and the choice from before stays
+
+#### Scenario: A backup fails
+
+- **WHEN** a backup or its copy cannot be made
+- **THEN** the sidebar says so, the settings name the reason, and the app tries again within an hour
+- **AND** a drive that is missing is not replaced by a folder of its name
 
 ### Requirement: Restoring loses nothing
 

@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useLastBackup, useSaveStatus, watchForChanges } from '@/data';
+import { useComputer, useLastBackup, useSaveStatus, watchForChanges } from '@/data';
 import { BackupReminder } from './BackupReminder';
 
 const on = (day: number) => vi.setSystemTime(new Date(2027, 0, day, 12));
@@ -14,6 +14,7 @@ beforeEach(() => {
   on(1);
   useLastBackup.setState({ at: null, changedSince: null });
   useSaveStatus.setState({ lastSavedAt: null });
+  useComputer.setState({ status: null });
   stopWatching = watchForChanges();
   render(<BackupReminder />, { wrapper: MemoryRouter });
 });
@@ -49,5 +50,19 @@ describe('the reminder of a backup', () => {
     on(38);
     saveSomething();
     expect(reminder()).toContain('Last backup');
+  });
+
+  it('comes at once when the backup of the day or its copy has failed, and goes when one has worked', () => {
+    const says = (problem: string | null, ofCopy: string | null) =>
+      act(() => {
+        const second = { folder: 'D:\\HaoStudy', at: null, problem: ofCopy };
+        useComputer.setState({ status: { backup: { last: null, problem, second } } });
+      });
+    says('No space left', null);
+    expect(reminder()).toBe('The backup has failed');
+    says(null, 'The folder does not exist');
+    expect(reminder()).toBe('The backup has failed');
+    says(null, null);
+    expect(reminder()).toBeNull();
   });
 });

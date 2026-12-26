@@ -7,6 +7,7 @@ import {
   startSettings,
   startWorkspace,
   useAccess,
+  watchComputer,
   watchForChanges,
   withSimulation,
 } from '@/data';
@@ -42,6 +43,7 @@ export async function startApp(): Promise<StartState> {
   }
   watchForChanges();
   startSettings();
+  void watchComputer();
   reportFailures();
   window.addEventListener('vite:preloadError', () => void askToReload().catch(console.warn));
   return { step: 'ready' };

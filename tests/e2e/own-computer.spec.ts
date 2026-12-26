@@ -95,6 +95,18 @@ test('what was written is there after a restart, and a backup brings it to a new
   await page.goto(`${second.url}/knowledge`);
   await expect(idea(page)).toBeVisible();
   expect(errors).toEqual([]);
+  await page.goto(`${second.url}/settings/data`);
+  const backups = page.getByRole('region', { name: 'Backup', exact: true });
+  const folderField = backups.getByRole('textbox', { name: 'Second folder' });
+  await folderField.fill(join(folder, 'missing', 'OneDrive'));
+  await folderField.press('Enter');
+  await expect(backups.getByRole('alert')).toContainText('does not exist');
+  await folderField.fill(join(folder, 'OneDrive'));
+  await folderField.press('Enter');
+  await expect(backups.getByText(/^Last made/)).toBeVisible({ timeout: 60_000 });
+  await expect(backups.getByText(/^Has the backup of/)).toBeVisible();
+  expect(readdirSync(join(folder, 'OneDrive'))).toHaveLength(1);
+
   const backup = await run('backup', '--from', data, '--json');
   const { file } = JSON.parse(backup.stdout) as { file: string };
   await second.stop();

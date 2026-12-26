@@ -59,7 +59,7 @@ In `~/.haostudy`, outside of the project, so that nothing that happens to the pr
 | Path         | What                                                                                                                                                             |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `state`      | The database and the files. Belongs to the app, never change anything in it                                                                                      |
-| `backups`    | What `backup` writes, unless it is told otherwise                                                                                                                |
+| `backups`    | The backup of every day, and what `backup` writes, unless it is told otherwise. `daily-backup.json` next to it knows the second folder                           |
 | `copies`     | The database from before each of the last five updates, without the files                                                                                        |
 | `replaced`   | What was there before each `restore`. Delete it when you are sure                                                                                                |
 | `versions`   | The finished versions of the app: the one in use and the one before, 1 GB. The next start makes them again when they are deleted                                 |
@@ -141,7 +141,7 @@ This protects the data: an app that starts with an empty database looks as if ev
 Usually a disk or a sudden end of the computer.
 
 1. Stop the app, and copy everything: `cp -a ~/.haostudy ~/haostudy-damaged`.
-2. Find the newest good state: the archives in `backups` and in the folder of the automatic copies (`npm run tool -- verify <backup>`), and the
+2. Find the newest good state: the archives in `backups` and in the second folder (Settings, _Data and backup_) (`npm run tool -- verify <backup>`), and the
    databases in `copies` (`npm run tool -- integrity --from <copy>.sqlite`).
 3. Bring it back: `npm run tool -- restore <backup or copy>`. A copy gets its files from the folder, where they still are.
 4. Rescue what was written since then. The program `sqlite3` from [sqlite.org](https://sqlite.org/download.html) reads what is left; that of Ubuntu

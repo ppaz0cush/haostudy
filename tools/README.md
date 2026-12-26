@@ -4,22 +4,23 @@ Commands for running, inspecting and rescuing the app: `npm run tool -- <command
 [docs/maintenance.md](../docs/maintenance.md) and [docs/backup.md](../docs/backup.md); why they are built this way in
 [decision 0011](../docs/decisions/0011-tools-and-data-on-this-computer.md).
 
-| Path                   | Responsibility                                                                                        |
-| ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| `cli.ts`, `program.ts` | The entry, the list of commands, help, `--json`, exit codes                                           |
-| `libraries.ts`         | Whether `node_modules` belongs to this version. `cli.ts` asks before it loads anything else           |
-| `command.ts`           | What a command is. `Refusal` is an answer in plain words instead of an error                          |
-| `commands/`            | One file for each command: options, help and the text of the result                                   |
-| `typescript.ts`        | `loadTypeScript` runs code of the app and the server in Node, so that no rule exists twice            |
-| `ports.ts`             | The ports of the app and of development, and whether one is free                                      |
-| `places.ts`            | Opens whatever `--from` names as a `Source`                                                           |
-| `unfinished.ts`        | Removes copies and half files also when a command is interrupted                                      |
-| `stored/`              | Reading: `source.ts` (what all places have in common), integrity, comparison, statistics, schema      |
-| `versions/`            | What `npm start` does for the user's data: finished versions next to it, see below                    |
-| `data/`                | The data folder: where things are, the lock, copies, migrations, and refusing to start with less data |
-| `backup/`              | The archive: writing, readable pages, SQL, checking, restoring, tidying up                            |
-| `windows/`             | Starting from Windows                                                                                 |
-| `release/`             | Publishing at Cloudflare ([docs/deployment.md](../docs/deployment.md)). Independent of the rest       |
+| Path                   | Responsibility                                                                                                                          |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `cli.ts`, `program.ts` | The entry, the list of commands, help, `--json`, exit codes                                                                             |
+| `libraries.ts`         | Whether `node_modules` belongs to this version. `cli.ts` asks before it loads anything else                                             |
+| `command.ts`           | What a command is. `Refusal` is an answer in plain words instead of an error                                                            |
+| `commands/`            | One file for each command: options, help and the text of the result                                                                     |
+| `typescript.ts`        | `loadTypeScript` runs code of the app and the server in Node, so that no rule exists twice                                              |
+| `ports.ts`             | The ports of the app and of development, and whether one is free                                                                        |
+| `places.ts`            | Opens whatever `--from` names as a `Source`                                                                                             |
+| `unfinished.ts`        | Removes copies and half files also when a command is interrupted                                                                        |
+| `stored/`              | Reading: `source.ts` (what all places have in common), integrity, comparison, statistics, schema                                        |
+| `versions/`            | What `npm start` does for the user's data: finished versions next to it, see below                                                      |
+| `data/`                | The data folder: where things are, the lock, copies, migrations, and refusing to start with less data                                   |
+| `backup/`              | The archive: writing, readable pages, SQL, checking, restoring, tidying up                                                              |
+| `computer/`            | What the program around the running app does: the daily backup. `plugin.ts` answers the app at `/computer`, `src/data/computer.ts` asks |
+| `windows/`             | Starting from Windows                                                                                                                   |
+| `release/`             | Publishing at Cloudflare ([docs/deployment.md](../docs/deployment.md)). Independent of the rest                                         |
 
 ## Rules
 

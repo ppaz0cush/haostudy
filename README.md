@@ -28,8 +28,8 @@ before December 2026 has stored in this browser. For that last one, use the same
 
 ## Your data
 
-It is in the folder `~/.haostudy`, outside of the project. **A copy somewhere else is up to you:** `npm run tool -- backup --to <folder>` writes one
-archive that can be opened without this app. [Backups](docs/backup.md) explains restoring and automatic copies.
+It is in the folder `~/.haostudy`, outside of the project. While the app runs, it makes a backup every day. **A copy on another disk
+is up to you:** Settings, _Data and backup_, _Second folder_. [Backups](docs/backup.md) explains the rest.
 
 Something is wrong, or the password is forgotten: `npm run tool -- health`, and [what to do](docs/maintenance.md#when-something-is-wrong).
 

@@ -19,6 +19,7 @@ export {
   type Backup,
   type RestoredBackup,
 } from './backup';
+export { chooseSecondFolder, tryBackupAgain, useComputer, watchComputer } from './computer';
 export { summarize, summarizeCurrent, type ContentSummary } from './content-summary';
 export {
   createDocument,

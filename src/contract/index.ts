@@ -1,5 +1,6 @@
 export * from './account';
 export * from './api';
+export * from './computer';
 export * from './history';
 export * from './migrations';
 export * from './password';

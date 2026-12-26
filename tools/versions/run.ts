@@ -11,9 +11,16 @@ const environment = (): NodeJS.ProcessEnv => ({
   PATH: [dirname(process.execPath), process.env.PATH].filter(Boolean).join(delimiter),
 });
 
-const LAST_LINES = 15;
+const MOST_LINES = 8;
 
-/** Runs a program to its end and returns what it said. Fails with the last lines of that. */
+/** What a person can use of all that a failed program has said: from the first line about an error on, without where in the code it was. */
+function reasonIn(said: string): string {
+  const lines = said.split('\n').filter((line) => line.trim() !== '' && !/^\s+at /.test(line));
+  const first = lines.findIndex((line) => /error|cannot|fail|ENOSPC/i.test(line));
+  return (first < 0 ? lines.slice(-MOST_LINES) : lines.slice(first, first + MOST_LINES)).join('\n');
+}
+
+/** Runs a program to its end and returns what it said. Fails with the reason that is in there. */
 export async function run(cwd: string, program: string, ...words: string[]): Promise<string> {
   try {
     const { stdout } = await promisify(execFile)(program, words, {
@@ -24,8 +31,7 @@ export async function run(cwd: string, program: string, ...words: string[]): Pro
     return stdout.trim();
   } catch (error) {
     const { stdout = '', stderr = '', message } = error as Error & Record<string, string>;
-    const said = `${stdout}\n${stderr}`.trim().split('\n').slice(-LAST_LINES).join('\n');
-    throw new Error(said || message, { cause: error });
+    throw new Error(reasonIn(`${stderr}\n${stdout}`) || message, { cause: error });
   }
 }
 
