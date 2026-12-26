@@ -79,6 +79,24 @@ describe('something that is deleted before it was saved', () => {
     expect(await isKnown('First version')).toBe(true);
   });
 
+  it('comes back with its latest edits, also when it had lost a link shortly before', async () => {
+    const app = await openApp();
+    const topic = act(app, (tx) => createTopic(tx, { name: 'Java' }));
+    const { id } = app.addConcept('ZGC', { topicIds: [topic.id] });
+    await app.persistence.flush();
+    app.control.isOffline = true;
+    act(app, (tx) => deleteTopic(tx, topic.id));
+    describeConcept(app, id, 'An hour of notes');
+    act(app, (tx) => deleteConcepts(tx, [id]));
+    app.control.isOffline = false;
+    await app.persistence.flush();
+
+    const { entries } = await app.readTrash();
+    const { step } = entries.find(({ items }) => items.some(({ name }) => name === 'ZGC'))!;
+    await app.restoreFromTrash(step, 'Restore');
+    expect(app.useEntities.getState().concepts.get(id)?.description).toBe('An hour of notes');
+  });
+
   it('comes back with what another tab had written into it', async () => {
     const [a, b] = [await openApp(), await openApp()];
     const { id } = a.addConcept('ZGC');
@@ -198,6 +216,24 @@ describe('an edit that is overruled', () => {
     expect(app.useSaveStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0 });
     expect(await isKnown('Overruled')).toBe(true);
   });
+
+  it('is in the history although the tab was closed before it got there', async () => {
+    const app = await openApp();
+    const concept = app.addConcept('Cache');
+    await app.persistence.flush();
+    app.control.isOffline = true;
+    describeConcept(app, concept.id, 'Overruled');
+    await editElsewhere(app, concept, { description: 'Later' });
+    app.control.isOffline = false;
+    await app.checkNow();
+    expect(app.persistence.pending()).toEqual([]);
+    close(app);
+
+    const next = await openApp();
+    await next.persistence.flush();
+    const history = await runSql("SELECT before FROM changes WHERE kind = 'lost'");
+    expect(JSON.stringify(history)).toContain('Overruled');
+  });
 });
 
 describe('no connection for hours after an answer got lost', () => {
@@ -281,6 +317,21 @@ it('a question that is restored has the review that another computer had added',
   const { questions, questionReviews } = a.useEntities.getState();
   expect(questionReviews.size).toBe(1);
   expect(questions.get(id)?.reviewCount).toBe(1);
+});
+
+it('a tab asks before it loses what was typed a moment ago', async () => {
+  const app = await openApp();
+  const { addWaitingInput } = await import('@/shared/lib/waiting-input');
+  const leave = () =>
+    app.place.events.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  const { id } = app.addConcept('Redis');
+  await app.persistence.flush();
+  app.control.isOffline = true;
+  expect(leave()).toBe(true);
+  app.place.computer.storage.limit(10);
+  const field = {};
+  addWaitingInput(field, () => describeConcept(app, id, 'Typed right before'));
+  expect(leave()).toBe(false);
 });
 
 it('a text stays although this browser had no space for the concept that it belongs to', async () => {

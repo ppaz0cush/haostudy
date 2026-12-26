@@ -147,6 +147,20 @@ describe('persistence queue', () => {
     expect(queue.useStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0, error: null });
   });
 
+  it('saves by itself again after the only change that had failed is gone', async () => {
+    const { queue, saved, control } = setup();
+    control.error = new Error('offline');
+    queue.enqueue([change('1', 'taken back')]);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
+    queue.drop('concepts', '1');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(queue.useStatus.getState()).toMatchObject({ phase: 'saved', error: null });
+    control.error = null;
+    queue.enqueue([change('2', 'typed later')]);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
+    expect(saved).toEqual([['typed later']]);
+  });
+
   it('remembers what was stored before a failed batch, and in which batches it was sent', async () => {
     const { queue, control } = setup();
     control.error = new Error('offline');

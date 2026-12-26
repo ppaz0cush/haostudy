@@ -194,6 +194,14 @@ describe('saving', () => {
     expect((await findWorkspace(db, workspaceId))?.revision).toBe(start.revision + 1);
   });
 
+  it('never sends only a part of what a client has missed', async () => {
+    const start = known;
+    // One more than `MAX_CHANGES`. With only a part, the client would believe that it is up to date.
+    await save(Array.from({ length: 3001 }, (_, index) => topic(`top_${index}`)));
+    const answer = await readDelta(db, (await findWorkspace(db, workspaceId))!, start);
+    expect(JSON.parse(answer)).toEqual({ reload: true });
+  });
+
   it('makes a client start over whose history is another one', async () => {
     await save([concept('cpt_1')]);
     const elsewhere = { revision: known.revision, head: 'batch-of-a-lost-future' };

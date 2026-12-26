@@ -7,7 +7,8 @@ description: Review a change to HaoStudy as somebody who has not written it, bef
 
 The user does not read code, so nobody else will find the mistake. Use a fresh context: a separate agent, or at least a new session.
 
-1. **What should be different for the user?** Commit messages, and the changes in `openspec/specs`. Then `git diff --stat main...<branch>`.
+1. **What should be different for the user?** Commit messages, and the changes in `openspec/specs`. Then
+   `git diff --stat <target>...<branch>`, where the target is the branch that the change goes into. [STATUS](../../../docs/STATUS.md) names it.
 2. **Begin where a mistake is expensive:**
    - _Data:_ `src/data`, `src/contract`, `server/records`, `server/workspaces`, `server/history`, `server/migrations`, `tools/backup`
    - _Access and costs:_ `server/auth`, `server/files`, everything that a key or a stranger can call

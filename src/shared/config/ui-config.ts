@@ -14,7 +14,7 @@ export const UI = {
   /** Pause after the last change before a batch is sent, and how long it can wait while changes never pause. */
   persistDelay: 1000,
   longestPersistDelay: 8000,
-  /** Until then, unsaved changes are only in memory. After that, they survive a crash. */
+  /** Until then, unsaved changes are only in memory. After that, they survive a crash of the tab, and seconds later one of the browser. */
   journalDelay: 200,
   saveRetry: { initialDelay: 1000, maxDelay: 30_000, refusedDelay: 5 * 60_000 },
   /** How often a visible tab asks what other computers have changed. */

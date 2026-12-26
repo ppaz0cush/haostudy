@@ -3,9 +3,12 @@ import {
   addConceptToBoard,
   createBoard,
   createRelationship,
+  createTopic,
   deleteConcepts,
   deleteQuestions,
+  deleteRelationships,
   recordReview,
+  removeNodesFromBoard,
   setRelationshipsHidden,
   updateConcepts,
   updateQuestions,
@@ -43,6 +46,10 @@ async function openTwoComputers() {
   const b = await openApp({ on: 2 });
   return { a, b, redis, kafka, asked, other, board, link };
 }
+const nodesOf = (app: App, conceptId: string) =>
+  [...app.useEntities.getState().boardNodes.values()].flatMap((node) =>
+    node.conceptId === conceptId ? [node.id] : [],
+  );
 type Setup = Awaited<ReturnType<typeof openTwoComputers>>;
 
 /** `a` deletes something, `b` edits it a moment later, and then `a` has a connection again. */
@@ -78,7 +85,10 @@ describe('a deletion that was overruled', () => {
 
   it('leaves a concept with its connections, its places and its questions', async () => {
     const setup = await openTwoComputers();
-    const { a, b, redis, asked, board, link } = setup;
+    const { a, b, redis, kafka, asked, board, link } = setup;
+    const topic = run(a, (tx) => createTopic(tx, { name: 'Storage' }));
+    const links = { conceptIds: [kafka.id, redis.id], topicIds: [topic.id] };
+    run(a, (tx) => updateQuestions(tx, [asked.id], links));
     const before = await storedIn(a);
     await meet(
       setup,
@@ -89,12 +99,33 @@ describe('a deletion that was overruled', () => {
     expect(after.concepts.find(({ id }) => id === redis.id)?.description).toBe('In-memory');
     expect(after.relationships).toMatchObject(before.relationships);
     expect(after.boardNodes).toMatchObject(before.boardNodes);
-    expect(after.questions.find(({ id }) => id === asked.id)?.conceptIds).toEqual([redis.id]);
+    const question = after.questions.find(({ id }) => id === asked.id)!;
+    expect(new Set(question.conceptIds)).toEqual(new Set([redis.id, kafka.id]));
+    expect(question.topicIds).toEqual([topic.id]);
     // It was hidden there on purpose.
     expect(after.boards.find(({ id }) => id === board.id)?.hiddenRelationshipIds).toEqual([
       link.id,
     ]);
     await eventually(() => expect(a.useEntities.getState().boardNodes.size).toBe(2));
+  });
+
+  it('does not bring back what was deleted on its own before', async () => {
+    const setup = await openTwoComputers();
+    const { a, b, redis, board, link } = setup;
+    await meet(
+      setup,
+      () => {
+        run(a, (tx) => deleteRelationships(tx, [link.id]));
+        run(a, (tx) => removeNodesFromBoard(tx, board.id, nodesOf(a, redis.id)));
+        run(a, (tx) => deleteConcepts(tx, [redis.id]));
+      },
+      () => run(b, (tx) => updateConcepts(tx, [redis.id], { description: 'In-memory' })),
+    );
+    const { concepts, relationships, boardNodes, questions } = await storedIn(b);
+    expect(concepts).toHaveLength(2);
+    expect(relationships).toEqual([]);
+    expect(boardNodes.some(({ conceptId }) => conceptId === redis.id)).toBe(false);
+    expect(questions.filter(({ conceptIds }) => conceptIds.includes(redis.id))).toHaveLength(1);
   });
 
   it('still deletes everything else that was chosen with it', async () => {

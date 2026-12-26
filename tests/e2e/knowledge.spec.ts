@@ -223,6 +223,38 @@ test.describe('knowledge', () => {
     await expect(panel(page).getByRole('link', { name: 'Alert Fatigue' })).toBeVisible();
   });
 
+  test('the table is as it was left when somebody comes back to it', async ({ page, context }) => {
+    const table = grid(page);
+    const all = await table.getAttribute('aria-rowcount');
+    await page.getByLabel('Filter concepts').fill('re');
+    await expect(table).not.toHaveAttribute('aria-rowcount', all!);
+    const header = page.getByRole('columnheader', { name: 'Concept' });
+    await header.click();
+    await expect(header).toHaveAttribute('aria-sort', 'descending');
+    const row = table.getByRole('row').nth(3);
+    const [rows, order] = [await table.getAttribute('aria-rowcount'), await row.innerText()];
+    const link = row.getByRole('link').first();
+    const title = await link.innerText();
+    const opened = context.waitForEvent('page');
+    await link.click({ modifiers: ['Control'] });
+    const tab = await opened;
+    await expect(tab.getByRole('main').getByLabel('Title')).toHaveValue(title);
+    await tab.close();
+
+    const scrollTop = () => table.evaluate((element) => element.scrollTop);
+    await table.evaluate((element) => element.scrollTo(0, 600));
+    await expect(row).not.toHaveText(order, { useInnerText: true });
+    await page.getByRole('link', { name: 'Questions' }).first().click();
+    await expect(page.getByRole('grid', { name: 'Questions' })).toBeVisible();
+    await page.goBack();
+    await expect.poll(scrollTop).toBe(600);
+
+    await reload(page);
+    await expect(page.getByLabel('Filter concepts')).toHaveValue('re');
+    await expect(table).toHaveAttribute('aria-rowcount', rows!);
+    await expect(row).toHaveText(order, { useInnerText: true });
+  });
+
   test('a changed view can be saved and restored', async ({ page }) => {
     await page.getByRole('button', { name: 'Filter by status' }).click();
     await page.getByRole('checkbox', { name: 'Editing' }).click();
