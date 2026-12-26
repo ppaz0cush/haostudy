@@ -1,20 +1,21 @@
-import { ArrowLeft, Pencil, SkipForward, X } from 'lucide-react';
+import { ArrowLeft, SkipForward, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { loadDocument, useEntities, useQuestion } from '@/data';
 import { confidenceLabel, type Confidence, type Id, type Question } from '@/domain';
-import { StoredReader } from '@/features/documents';
 import { PriorityBadge, ReferenceLinks, StatusBadge } from '@/features/knowledge';
 import {
-  AnswerEditor,
+  AnswerReader,
+  BeginAttempt,
   finishQuestion,
   previousQuestion,
   questionActions,
   QuestionNote,
   RecallRating,
-  RelatedKnowledge,
   sketchAttempt,
+  UnfinishedAttempts,
   useSessionReviews,
+  type AttemptOrigin,
   type PracticeSession,
 } from '@/features/questions';
 import { TopicTags } from '@/features/topics';
@@ -27,6 +28,8 @@ import { Kbd } from '@/shared/ui/Kbd';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
 import { ValueButton } from '@/shared/ui/Property';
 import { RelativeTime } from '@/shared/ui/RelativeTime';
+
+const ORIGIN: AttemptOrigin = { isPractice: true };
 
 interface PracticeQuestionProps {
   session: PracticeSession;
@@ -118,31 +121,42 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
               {revealed ? (
                 <Answer question={question} attempt={attempt.trim()} />
               ) : (
-                <Textarea
-                  aria-label="Your attempt"
-                  rows={5}
-                  // Whoever starts to type writes, instead of skipping questions with the letters of his answer.
-                  autoFocus
-                  data-yields={attempt === '' ? keysLeftToThePage(hasTyped) : undefined}
-                  value={attempt}
-                  onChange={(event) => {
-                    setTyped(true);
-                    sketchAttempt(event.target.value);
-                  }}
-                  onFocus={() => setWriting(true)}
-                  onBlur={() => setWriting(false)}
-                  onKeyDown={(event) => {
-                    if (event.nativeEvent.isComposing) return;
-                    if (event.key === 'Escape') {
-                      event.preventDefault();
-                      event.currentTarget.blur();
-                    }
-                    // A key that is still held down was meant for the question before.
-                    if (event.repeat && attempt === '') event.preventDefault();
-                  }}
-                  placeholder="Say it out loud, or sketch your answer here. It disappears once you have rated yourself."
-                  className="mt-6 px-3 py-2.5 leading-normal"
-                />
+                <>
+                  <Textarea
+                    aria-label="Your attempt"
+                    rows={5}
+                    // Whoever starts to type writes, instead of skipping questions with the letters of his answer.
+                    autoFocus
+                    data-yields={attempt === '' ? keysLeftToThePage(hasTyped) : undefined}
+                    value={attempt}
+                    onChange={(event) => {
+                      setTyped(true);
+                      sketchAttempt(event.target.value);
+                    }}
+                    onFocus={() => setWriting(true)}
+                    onBlur={() => setWriting(false)}
+                    onKeyDown={(event) => {
+                      if (event.nativeEvent.isComposing) return;
+                      if (event.key === 'Escape') {
+                        event.preventDefault();
+                        event.currentTarget.blur();
+                      }
+                      // A key that is still held down was meant for the question before.
+                      if (event.repeat && attempt === '') event.preventDefault();
+                    }}
+                    placeholder="Say it out loud, or sketch your answer here. It disappears once you have rated yourself."
+                    className="mt-6 px-3 py-2.5 leading-normal"
+                  />
+                  <div className="mt-2">
+                    <BeginAttempt
+                      questionId={questionId}
+                      origin={ORIGIN}
+                      sketch={attempt}
+                      onBegin={() => sketchAttempt('')}
+                    />
+                    <UnfinishedAttempts questionId={questionId} origin={ORIGIN} />
+                  </div>
+                </>
               )}
             </>
           ) : (
@@ -221,7 +235,6 @@ function QuestionFacts({ question }: { question: Question }) {
 }
 
 function Answer({ question, attempt }: { question: Question; attempt: string }) {
-  const [editing, setEditing] = useState(question.answerDocumentId === null);
   return (
     <>
       {attempt && (
@@ -233,25 +246,7 @@ function Answer({ question, attempt }: { question: Question; attempt: string }) 
       <div className="mt-6">
         <QuestionNote question={question} />
       </div>
-      <section aria-label="Answer">
-        <div className="mb-1 flex h-6 items-center justify-between">
-          <h3 className="font-semibold">Answer</h3>
-          {!editing && (
-            <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setEditing(true)}>
-              Edit
-            </Button>
-          )}
-        </div>
-        {editing || !question.answerDocumentId ? (
-          <AnswerEditor question={question} />
-        ) : (
-          <StoredReader documentId={question.answerDocumentId} />
-        )}
-      </section>
-      <section aria-label="Related knowledge" className="mt-6 border-t border-line pt-3">
-        <h3 className="mb-1.5 font-semibold">Related knowledge</h3>
-        <RelatedKnowledge question={question} />
-      </section>
+      <AnswerReader question={question} />
     </>
   );
 }

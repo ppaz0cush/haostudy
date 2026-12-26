@@ -1,4 +1,5 @@
-export { AnswerEditor } from './AnswerSection';
+export { AnswerReader } from './AnswerReader';
+export { BeginAttempt, UnfinishedAttempts, type AttemptOrigin } from './AttemptOffer';
 export { RATING_CHOICES } from './labels';
 export {
   finishQuestion,
@@ -14,4 +15,3 @@ export { QuestionNote } from './QuestionNote';
 export { QuestionPanel } from './QuestionPanel';
 export { QuestionTable } from './QuestionTable';
 export { RecallRating } from './RecallRating';
-export { RelatedKnowledge } from './RelatedKnowledge';

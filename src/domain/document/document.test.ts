@@ -5,6 +5,7 @@ import {
   documentToPlainText,
   fitsMarkdown,
   isEmptyDocument,
+  linesToBlocks,
   markdownToBlocks,
   referencedDrawingIds,
   replaceWithMarkdown,
@@ -423,4 +424,11 @@ describe('plain text', () => {
     const [line, text] = markdownToBlocks('x\n\ny');
     expect(isEmptyDocument([{ ...line!, content: [], children: [text!] }])).toBe(false);
   });
+});
+
+it('takes over a plain text exactly as it was typed', () => {
+  const typed = 'Users can\n# book\n\n- 2 * 3 * 4';
+  const blocks = linesToBlocks(typed);
+  expect(blocks.map(({ type }) => type)).toEqual(Array(4).fill('paragraph'));
+  expect(blocks.map((block) => documentToPlainText([block])).join('\n')).toBe(typed);
 });

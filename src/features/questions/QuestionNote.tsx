@@ -22,7 +22,7 @@ interface NoteFieldProps {
  * The note, with line breaks. Unlike a title it is saved while typing, and Escape keeps the text:
  * a note can be long, and there is no version to go back to that is worth losing it.
  */
-function NoteField({ question, autoFocus, onClose, className }: NoteFieldProps) {
+export function NoteField({ question, autoFocus, onClose, className }: NoteFieldProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const saving = useDebouncedCallback((text: string) => {
     const note = text.trim();

@@ -58,7 +58,7 @@ export const SHORTCUTS = {
   },
   revealWhileWriting: {
     keys: 'mod+enter',
-    label: 'Reveal while writing your attempt',
+    label: 'Reveal or compare while writing your attempt',
     group: 'Practice',
   },
   rate: { keys: '1 … 5', label: 'Rate recall and continue', group: 'Practice' },

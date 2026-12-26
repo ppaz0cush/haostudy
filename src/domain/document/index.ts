@@ -1,4 +1,5 @@
 export * from './drawings';
+export * from './lines';
 export * from './links';
 export * from './markdown-fidelity';
 export * from './markdown-parser';

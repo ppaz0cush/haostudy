@@ -14,6 +14,10 @@ const isUntouched = ({
 }: Pick<Attempt, 'documentId' | 'seconds' | 'reviewId'>): boolean =>
   documentId === null && reviewId === null && seconds < WORTH_CONTINUING_SECONDS;
 
+/** Whether it waits to be continued, compared or thrown away. */
+export const isUnfinished = (attempt: Attempt): boolean =>
+  attempt.reviewId === null && !isUntouched(attempt);
+
 /** Returns null when the question does not exist any more. */
 export function beginAttempt(
   tx: Tx,
