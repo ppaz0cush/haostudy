@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COLLECTION_NAMES,
   COLORS,
   DIFFICULTIES,
+  idsIn,
   markdownToBlocks,
   NODE_SHAPES,
   normalizeText,
   PRIORITIES,
   STATUSES,
+  textFieldsOf,
 } from '@/domain';
 import { parseRelations } from './content-types';
+import { generateMockWorkspace } from './generate';
 import {
   boardContents,
   catalog,
@@ -16,6 +20,7 @@ import {
   relationContents,
   topicContents,
 } from './load-content';
+import { generateStressWorkspace } from './testing-stress';
 
 const conceptOwner = new Map<string, string>();
 for (const [topic, concepts] of Object.entries(catalog.concepts)) {
@@ -231,5 +236,18 @@ describe('demo content', () => {
       }
     }
     expect(problems).toEqual([]);
+  });
+
+  it.each([
+    ['the demo content', generateMockWorkspace],
+    ['the large data for measuring', generateStressWorkspace],
+  ])('every text in %s belongs to one record', (_, generate) => {
+    const { collections, documents } = generate();
+    const used = COLLECTION_NAMES.flatMap((name) =>
+      textFieldsOf(name).flatMap((field) =>
+        collections[name].flatMap((record) => idsIn(record, field)),
+      ),
+    );
+    expect(used.toSorted()).toEqual(documents.map(({ id }) => id).toSorted());
   });
 });

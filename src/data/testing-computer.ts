@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { vi } from 'vitest';
+import { MemoryStorage } from '@/shared/testing/memory-storage';
 
 /**
  * Computers with a browser each, for tests that need several of them in one process. Tabs find the storage, the locks and
@@ -35,8 +36,7 @@ export interface Tab {
   onReload: () => void;
 }
 
-/** The same as in all unit tests (`setup-unit.ts`), but it can be full. */
-const MemoryStorage = localStorage.constructor as new () => Storage;
+/** Can be full. */
 class ComputerStorage extends MemoryStorage {
   #space = Infinity;
 

@@ -1,7 +1,7 @@
 import type { Concept, RichDocument } from '@/domain';
 import { generateMockWorkspace, type MockWorkspace } from './generate';
 
-/** Ids of what is copied. Topics, kinds of connection, saved views and files are shared by all copies. */
+/** Ids of what is copied. Topics, kinds of connection, saved views, templates and files are shared by all copies. */
 const COPIED_IDS = /\b(?:cpt|qst|doc|rel|brd|nod|rev|ref)_[\w-]+/g;
 const COPIES = 5;
 /** So many copies of the largest board, next to each other. */
@@ -16,7 +16,12 @@ const LONG_DOCUMENT_BLOCKS = 1500;
  */
 export function generateStressWorkspace(): MockWorkspace {
   const original = generateMockWorkspace();
-  const text = JSON.stringify({ ...original, attachments: [] });
+  const ofTemplates = original.collections.templates.map(({ documentId }) => documentId);
+  const text = JSON.stringify({
+    ...original,
+    documents: original.documents.filter(({ id }) => !ofTemplates.includes(id)),
+    attachments: [],
+  });
   const copies = Array.from({ length: COPIES }, (_, copy) => {
     if (copy === 0) return original;
     const { collections, ...rest } = JSON.parse(
