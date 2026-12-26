@@ -21,6 +21,13 @@ const isEditable = (target: EventTarget | null): boolean =>
   (target.isContentEditable || target.matches('input, textarea, select'));
 
 /**
+ * The keys that a field leaves to the page, in `data-yields`: those that mean nothing in it at the moment. An empty field,
+ * for example, needs neither Space nor the arrow keys.
+ */
+const isYielded = (key: string, target: EventTarget | null): boolean =>
+  target instanceof HTMLElement && (target.dataset.yields?.split(' ').includes(key) ?? false);
+
+/**
  * Whoever moves to a control with the keyboard expects these keys to press it or to move on. A link does
  * nothing with Space, so it still reveals the answer after a question was opened through its title.
  * The edge of the sidebar and messages can have the focus, too, and Tab has to lead out of them.
@@ -88,7 +95,7 @@ function onKeyDown(event: KeyboardEvent): void {
   const key = keyOf(event);
   const sequence = sequenceOf(event);
   pendingKey = '';
-  const editing = isEditable(event.target);
+  const editing = isEditable(event.target) && !isYielded(key, event.target);
   // Menus, pickers and dialogs handle their own keys.
   const inOverlay = isInside('[data-overlay]', event.target);
   const inPanel = isInPanel(event.target);

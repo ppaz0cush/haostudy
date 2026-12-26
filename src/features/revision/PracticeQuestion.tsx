@@ -42,6 +42,9 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
   // Also when the rating was undone: whoever goes back then wants to rate again.
   const [revealed, setRevealed] = useState(earlier !== undefined && earlier !== 'skipped');
   const { index, questionIds, attempt = '' } = session;
+  /** Whether the keys belong to the attempt. */
+  const [isWriting, setWriting] = useState(false);
+  const [hasTyped, setTyped] = useState(false);
   usePrefetchedAnswers(questionIds.slice(index, index + 2));
 
   const reveal = () => setRevealed(true);
@@ -82,7 +85,13 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
           </Button>
           <Button size="sm" variant="ghost" icon={SkipForward} onClick={skip}>
             Skip
-            <Kbd>{formatShortcut(SHORTCUTS.skip.keys)}</Kbd>
+            <Kbd>
+              {formatShortcut(
+                isWriting && !revealed
+                  ? `${SHORTCUTS.leaveAttempt.keys} ${SHORTCUTS.skip.keys}`
+                  : SHORTCUTS.skip.keys,
+              )}
+            </Kbd>
           </Button>
         </div>
       </header>
@@ -112,8 +121,25 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
                 <Textarea
                   aria-label="Your attempt"
                   rows={5}
+                  // Whoever starts to type writes, instead of skipping questions with the letters of his answer.
+                  autoFocus
+                  data-yields={attempt === '' ? keysLeftToThePage(hasTyped) : undefined}
                   value={attempt}
-                  onChange={(event) => sketchAttempt(event.target.value)}
+                  onChange={(event) => {
+                    setTyped(true);
+                    sketchAttempt(event.target.value);
+                  }}
+                  onFocus={() => setWriting(true)}
+                  onBlur={() => setWriting(false)}
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) return;
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      event.currentTarget.blur();
+                    }
+                    // A key that is still held down was meant for the question before.
+                    if (event.repeat && attempt === '') event.preventDefault();
+                  }}
                   placeholder="Say it out loud, or sketch your answer here. It disappears once you have rated yourself."
                   className="mt-6 px-3 py-2.5 leading-normal"
                 />
@@ -138,7 +164,11 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
             >
               Reveal answer
               <kbd className="text-xs font-normal opacity-70">
-                {formatShortcut(SHORTCUTS.reveal.keys)}
+                {formatShortcut(
+                  isWriting && attempt !== ''
+                    ? SHORTCUTS.revealWhileWriting.keys
+                    : SHORTCUTS.reveal.keys,
+                )}
               </kbd>
             </Button>
           )}
@@ -147,6 +177,15 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
     </div>
   );
 }
+
+/**
+ * The quick way through many questions works from the empty field, too: Space, a number, and the arrow or undo to
+ * correct it. Undo belongs to the field as soon as something was typed in it, even if that is gone again.
+ */
+const keysLeftToThePage = (hasTyped: boolean): string =>
+  [SHORTCUTS.reveal, SHORTCUTS.back, ...(hasTyped ? [] : [SHORTCUTS.undo, SHORTCUTS.redo])]
+    .map(({ keys }) => keys)
+    .join(' ');
 
 function QuestionFacts({ question }: { question: Question }) {
   return (

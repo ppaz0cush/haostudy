@@ -47,6 +47,22 @@ The app SHALL show one question at a time, with a field for sketching an attempt
 - **WHEN** the user presses Space and then a number from 1 to 5
 - **THEN** the answer is revealed, the recall is recorded, and the next question appears
 
+#### Scenario: Typing at once
+
+- **WHEN** a question appears and the user starts to type
+- **THEN** the words are written into the attempt, and none of the letters is a shortcut
+- **AND** Escape leaves the field, after which S skips the question
+
+#### Scenario: Keys in the empty field
+
+- **WHEN** nothing is written yet and the user presses Space, the left arrow or undo
+- **THEN** the answer is revealed, the question before is shown, or the last rating is undone, as if the field was not there
+
+#### Scenario: Revealing what was attempted
+
+- **WHEN** something is written
+- **THEN** Space writes a space, Ctrl+Enter reveals the answer, and the buttons name the keys that work at the moment
+
 #### Scenario: Interrupted session
 
 - **WHEN** the app is closed during a session

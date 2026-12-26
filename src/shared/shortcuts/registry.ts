@@ -51,13 +51,18 @@ export const SHORTCUTS = {
   boardSelect: { keys: 'v', label: 'Drag selects', group: 'Boards' },
   boardExplore: { keys: 'e', label: 'Explore selected concept', group: 'Boards' },
 
-  reveal: { keys: 'space', label: 'Reveal answer', group: 'Practice' },
+  reveal: {
+    keys: 'space',
+    label: 'Reveal answer, as long as nothing is written',
+    group: 'Practice',
+  },
   revealWhileWriting: {
     keys: 'mod+enter',
     label: 'Reveal while writing your attempt',
     group: 'Practice',
   },
   rate: { keys: '1 … 5', label: 'Rate recall and continue', group: 'Practice' },
+  leaveAttempt: { keys: 'escape', label: 'Leave the field for your attempt', group: 'Practice' },
   skip: { keys: 's', label: 'Skip question', group: 'Practice' },
   back: { keys: 'arrowleft', label: 'Previous question', group: 'Practice' },
 } as const satisfies Record<string, Shortcut>;
