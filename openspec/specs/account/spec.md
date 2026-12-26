@@ -101,6 +101,7 @@ The app SHALL notice that the server has a newer version than the open page.
 
 - **WHEN** the user opens the app while a new version is being published, and its files are not there yet
 - **THEN** the page says that the app could not be loaded, and tries again on its own until it works
+- **AND** it does not do that when only a script fails that is not from the app, such as one that Cloudflare has added
 
 ### Requirement: Private by default
 

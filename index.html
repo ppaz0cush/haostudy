@@ -30,6 +30,8 @@
         'error',
         ({ target }) => {
           if (!(target instanceof HTMLScriptElement)) return;
+          // Cloudflare and browser extensions add scripts of their own, and the app works without them.
+          if (new URL(target.src).origin !== location.origin) return;
           document.getElementById('root').innerHTML =
             '<p style="padding: 20vh 24px; font: 16px system-ui; text-align: center; color: gray">HaoStudy could not be loaded. This can happen while it is updated. Trying again…</p>';
           setTimeout(() => location.reload(), 3000);

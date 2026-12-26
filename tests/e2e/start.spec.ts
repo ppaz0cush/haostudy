@@ -281,3 +281,30 @@ test.describe('while the user is working', () => {
     });
   });
 });
+
+test.describe('a script that somebody else has added to the page', () => {
+  test.use({ allowErrors: /statistics\.example.*Content Security Policy/ });
+
+  // Cloudflare does that for its statistics on a domain of the user, and the policy of the app blocks the script.
+  test('does not make the page load again and again', async ({ page }) => {
+    let loads = 0;
+    await page.route('/knowledge', async (route) => {
+      loads += 1;
+      const response = await route.fetch();
+      const script = '<script defer src="https://statistics.example/beacon.js"></script>';
+      await route.fulfill({
+        response,
+        body: (await response.text()).replace('</body>', `${script}</body>`),
+      });
+    });
+    const blocked = page.waitForEvent('console', (message) =>
+      message.text().includes('statistics.example'),
+    );
+    await page.goto('/knowledge');
+    await blocked;
+    await expect(page.getByRole('row').nth(3)).toBeVisible();
+    // Longer than the page waits before it tries again.
+    await page.waitForTimeout(4000);
+    expect(loads).toBe(1);
+  });
+});
