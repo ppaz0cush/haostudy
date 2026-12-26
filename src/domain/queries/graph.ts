@@ -30,10 +30,32 @@ export function buildAdjacency(relationships: Iterable<Relationship>): Adjacency
   return adjacency;
 }
 
+export interface OwnLabel {
+  /** The same for labels that only differ in capitals. */
+  key: string;
+  text: string;
+}
+
+const labelKey = (label: string): string => label.trim().toLowerCase();
+
+/** What the user has written on connections instead of the name of their kind, in the order of the alphabet. */
+export function ownLabels(relationships: Iterable<Pick<Relationship, 'label'>>): OwnLabel[] {
+  const texts = new Map<string, string>();
+  for (const { label } of relationships) {
+    const key = labelKey(label);
+    if (key && !texts.has(key)) texts.set(key, label.trim());
+  }
+  return [...texts]
+    .map(([key, text]) => ({ key, text }))
+    .toSorted((a, b) => a.key.localeCompare(b.key));
+}
+
 export interface TraversalOptions {
   direction?: Direction;
-  /** Empty or undefined means every type. */
+  /** With `labels`, a connection needs one of either. When both are empty or undefined, every connection counts. */
   typeIds?: readonly Id[];
+  /** Keys from `ownLabels`. */
+  labels?: readonly string[];
   /** Concepts that may be visited; used to leave out archived ones. */
   isVisible?: (id: Id) => boolean;
 }
@@ -41,14 +63,30 @@ export interface TraversalOptions {
 export function connectionsOf(
   adjacency: Adjacency,
   id: Id,
-  { direction = 'any', typeIds, isVisible }: TraversalOptions = {},
+  { direction = 'any', typeIds = [], labels = [], isVisible }: TraversalOptions = {},
 ): readonly Connection[] {
   const all = adjacency.get(id) ?? NO_CONNECTIONS;
+  const isEveryKind = typeIds.length === 0 && labels.length === 0;
   return all.filter(
     (connection) =>
       (direction === 'any' || connection[direction]) &&
-      (!typeIds?.length || typeIds.includes(connection.relationship.typeId)) &&
+      (isEveryKind ||
+        typeIds.includes(connection.relationship.typeId) ||
+        (labels.length > 0 && labels.includes(labelKey(connection.relationship.label)))) &&
       (!isVisible || isVisible(connection.otherId)),
+  );
+}
+
+/** The connections among these concepts, each of them once. */
+export function connectionsAmong(
+  adjacency: Adjacency,
+  ids: Pick<ReadonlyMap<Id, unknown>, 'has' | 'keys'>,
+  options: TraversalOptions = {},
+): Relationship[] {
+  return [...ids.keys()].flatMap((id) =>
+    connectionsOf(adjacency, id, options)
+      .filter(({ relationship, otherId }) => relationship.sourceId === id && ids.has(otherId))
+      .map(({ relationship }) => relationship),
   );
 }
 

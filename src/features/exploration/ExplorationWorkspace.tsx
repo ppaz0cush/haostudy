@@ -61,11 +61,12 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
   const [initialViewport] = useState(() => explorationMemory.viewport(centerId));
 
   const selectedIds = useMemo(() => new Set(selectedKey.split(' ').filter(Boolean)), [selectedKey]);
-  const { nodes, edges, total, state, setState } = useExploration({
+  const { nodes, edges, total, state, setState, findLabels } = useExploration({
     center,
     depth: url.depth,
     direction: url.direction,
     typeIds: url.typeIds,
+    labels: url.labels,
     topicId,
     selectedIds,
   });
@@ -164,6 +165,7 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
         shown={nodes.length}
         total={total}
         url={url}
+        findLabels={findLabels}
         onSave={(anchor) =>
           openSaveMenu(anchor, center, placement, (boardId) => void navigate(routes.board(boardId)))
         }

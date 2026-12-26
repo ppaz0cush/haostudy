@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Concept, Question, Relationship } from '../entities';
 import { EMPTY_CONCEPT_FILTER, filterConcepts } from './concept-filter';
-import { buildAdjacency, exploreFrom, hiddenNeighbors, neighborhood } from './graph';
+import {
+  buildAdjacency,
+  connectionsOf,
+  exploreFrom,
+  hiddenNeighbors,
+  neighborhood,
+  ownLabels,
+} from './graph';
 import { indexBy } from './indexes';
 import { questionsForPractice, readinessOf } from './practice';
 import { EMPTY_QUESTION_FILTER, filterQuestions } from './question-filter';
@@ -12,6 +19,7 @@ const relationship = (sourceId: string, targetId: string, extra: Partial<Relatio
     id: `${sourceId}-${targetId}`,
     sourceId,
     targetId,
+    label: '',
     typeId: 'uses',
     directed: true,
     ...extra,
@@ -217,6 +225,32 @@ describe('exploreFrom', () => {
     expect(total).toBe(6);
     expect(ids).toHaveLength(4);
     expect(ids.slice(0, 2)).toEqual(['center', 'a']);
+  });
+});
+
+describe('labels that the user has written on connections', () => {
+  const relationships = [
+    relationship('a', 'b', { typeId: 'uses', label: 'Gọi tới 🙂' }),
+    relationship('a', 'c', { typeId: 'uses', label: ' gọi tới 🙂' }),
+    relationship('a', 'd', { typeId: 'causes', label: 'breaks' }),
+    relationship('a', 'e', { typeId: 'causes' }),
+    relationship('a', 'f', { typeId: 'uses', label: ' ' }),
+  ];
+  const found = (options = {}) =>
+    connectionsOf(buildAdjacency(relationships), 'a', options).map(({ otherId }) => otherId);
+
+  it('are listed once each, whatever their capitals, and only when they say something', () => {
+    expect(ownLabels(relationships)).toEqual([
+      { key: 'breaks', text: 'breaks' },
+      { key: 'gọi tới 🙂', text: 'Gọi tới 🙂' },
+    ]);
+  });
+
+  it('narrow the connections, and add to the chosen kinds', () => {
+    expect(found({ labels: ['gọi tới 🙂'] })).toEqual(['b', 'c']);
+    expect(found({ typeIds: ['causes'], labels: ['gọi tới 🙂'] })).toEqual(['b', 'c', 'd', 'e']);
+    expect(found({ labels: ['gone'] })).toEqual([]);
+    expect(found({ typeIds: [], labels: [] })).toHaveLength(5);
   });
 });
 

@@ -1,16 +1,15 @@
-import { ArrowLeft, ChevronRight, CopyPlus, Spline } from 'lucide-react';
+import { ArrowLeft, ChevronRight, CopyPlus } from 'lucide-react';
 import { Link } from 'react-router';
-import { selectRelationshipTypes, useEntities } from '@/data';
-import type { Direction, Id } from '@/domain';
+import { useEntities } from '@/data';
+import type { Direction, OwnLabel } from '@/domain';
 import { routes } from '@/navigation';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { Segmented, Stepper } from '@/shared/ui/controls';
-import { ChoiceList, FilterButton } from '@/shared/ui/FilterButton';
-import { openPopover } from '@/shared/ui/overlays';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import type { ExplorationCenter } from './exploration-center';
-import { MAX_DEPTH, useExplorationUrl } from './use-exploration-url';
+import { KindFilter } from './KindFilter';
+import { MAX_DEPTH, type useExplorationUrl } from './use-exploration-url';
 
 const DIRECTIONS: readonly { value: Direction; label: string; title: string }[] = [
   { value: 'any', label: 'All', title: 'Connections in both directions' },
@@ -26,15 +25,21 @@ interface ExplorationHeaderProps {
   shown: number;
   total: number;
   url: ReturnType<typeof useExplorationUrl>;
+  findLabels: () => OwnLabel[];
   onSave: (anchor: HTMLElement) => void;
 }
 
-export function ExplorationHeader({ center, shown, total, url, onSave }: ExplorationHeaderProps) {
+export function ExplorationHeader({
+  center,
+  shown,
+  total,
+  url,
+  findLabels,
+  onSave,
+}: ExplorationHeaderProps) {
   const concepts = useEntities((state) => state.concepts);
   const questions = useEntities((state) => state.questions);
-  const types = useEntities(selectRelationshipTypes);
   const board = useEntities((state) => state.boards.get(url.fromBoardId ?? ''));
-  const { typeIds, setTypeIds } = url;
   /** A question is on the canvas, but is not one of the concepts. */
   const others = center.type === 'question' ? 1 : 0;
 
@@ -93,15 +98,7 @@ export function ExplorationHeader({ center, shown, total, url, onSave }: Explora
             options={DIRECTIONS}
             onValueChange={url.setDirection}
           />
-          <FilterButton
-            icon={Spline}
-            label="Kind"
-            summary={typeIds
-              .flatMap((id) => types.find((type) => type.id === id)?.name ?? [])
-              .join(', ')}
-            onOpen={(anchor) => openPopover(anchor, () => <KindFilter centerId={center.id} />)}
-            onClear={() => setTypeIds([])}
-          />
+          <KindFilter centerId={center.id} findLabels={findLabels} />
           <Button
             size="sm"
             icon={CopyPlus}
@@ -112,18 +109,6 @@ export function ExplorationHeader({ center, shown, total, url, onSave }: Explora
           </Button>
         </>
       }
-    />
-  );
-}
-
-function KindFilter({ centerId }: { centerId: Id }) {
-  const { typeIds, setTypeIds } = useExplorationUrl(centerId);
-  const types = useEntities(selectRelationshipTypes);
-  return (
-    <ChoiceList
-      options={types.map((type) => ({ value: type.id, label: type.name, tone: type.color }))}
-      value={typeIds}
-      onChange={setTypeIds}
     />
   );
 }

@@ -20,14 +20,14 @@ export function useExplorationUrl(centerId: Id) {
   const direction = parseDirection(params.get('direction'));
   const types = params.get('types') ?? '';
   const typeIds = useMemo(() => types.split('.').filter(Boolean), [types]);
+  const labels = useMemo(() => params.getAll('label'), [params]);
   const fromBoardId = params.get('from') ?? undefined;
   const trail = parseTrail(location.state);
 
-  const set = (key: string, value: string) =>
+  const change = (edit: (query: URLSearchParams) => void) =>
     setParams(
       (current) => {
-        if (value) current.set(key, value);
-        else current.delete(key);
+        edit(current);
         return current;
       },
       { replace: true, state: location.state as unknown },
@@ -37,19 +37,36 @@ export function useExplorationUrl(centerId: Id) {
     depth,
     direction,
     typeIds,
+    labels,
     fromBoardId,
     trail,
-    setDepth: (next: number) => set('depth', String(next)),
-    setDirection: (next: Direction) => set('direction', next === 'any' ? '' : next),
-    setTypeIds: (next: readonly Id[]) => set('types', next.join('.')),
+    setDepth: (next: number) => change((query) => put(query, 'depth', String(next))),
+    setDirection: (next: Direction) =>
+      change((query) => put(query, 'direction', next === 'any' ? '' : next)),
+    setTypeIds: (next: readonly Id[]) => change((query) => put(query, 'types', next.join('.'))),
+    setLabels: (next: readonly string[]) =>
+      change((query) => {
+        query.delete('label');
+        for (const label of next) query.append('label', label);
+      }),
+    showAllKinds: () =>
+      change((query) => {
+        query.delete('types');
+        query.delete('label');
+      }),
     /** Makes another concept the center and remembers how it was reached. */
     exploreFrom: (conceptId: Id) => {
       const visitedAt = trail.indexOf(conceptId);
-      void navigate(routes.explore(conceptId, { depth, direction, typeIds, fromBoardId }), {
+      void navigate(routes.explore(conceptId, { depth, direction, typeIds, labels, fromBoardId }), {
         state: { trail: visitedAt >= 0 ? trail.slice(0, visitedAt) : [...trail, centerId] },
       });
     },
   };
+}
+
+function put(query: URLSearchParams, key: string, value: string): void {
+  if (value) query.set(key, value);
+  else query.delete(key);
 }
 
 const parseDirection = (value: string | null): Direction =>

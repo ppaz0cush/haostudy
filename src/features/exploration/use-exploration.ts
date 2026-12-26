@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { selectAdjacency, useEntities } from '@/data';
 import {
-  connectionsOf,
+  connectionsAmong,
   exploreFrom,
   hiddenNeighbors,
+  ownLabels,
   type Direction,
   type Id,
+  type OwnLabel,
   type Relationship,
   type TraversalOptions,
 } from '@/domain';
@@ -33,6 +35,7 @@ interface ExplorationQuery {
   depth: number;
   direction: Direction;
   typeIds: readonly Id[];
+  labels: readonly string[];
   /** Concepts outside of this topic are dimmed. */
   topicId: Id | null;
   selectedIds: ReadonlySet<Id>;
@@ -44,6 +47,7 @@ export function useExploration({
   depth,
   direction,
   typeIds,
+  labels: chosenLabels,
   topicId,
   selectedIds,
 }: ExplorationQuery) {
@@ -58,12 +62,17 @@ export function useExploration({
   useEffect(() => explorationMemory.keepState(centerId, state), [centerId, state]);
 
   const traversal = useMemo<TraversalOptions>(
-    () => ({ direction, typeIds, isVisible: (id) => concepts.get(id)?.archivedAt === null }),
-    [direction, typeIds, concepts],
+    () => ({
+      direction,
+      typeIds,
+      labels: chosenLabels,
+      isVisible: (id) => concepts.get(id)?.archivedAt === null,
+    }),
+    [direction, typeIds, chosenLabels, concepts],
   );
 
-  const found = useMemo(() => {
-    const { distances, total } = exploreFrom(adjacency, {
+  const request = useMemo(
+    () => ({
       centerId,
       attachedIds,
       depth,
@@ -71,17 +80,22 @@ export function useExploration({
       hiddenIds: new Set(hiddenIds),
       limit: MAX_CONCEPTS,
       ...traversal,
-    });
-    const relationships: Relationship[] = [];
-    for (const id of distances.keys()) {
-      for (const { relationship, otherId } of connectionsOf(adjacency, id, { typeIds })) {
-        if (relationship.sourceId === id && distances.has(otherId))
-          relationships.push(relationship);
-      }
-    }
+    }),
+    [attachedIds, centerId, depth, expandedIds, hiddenIds, traversal],
+  );
+  const found = useMemo(() => {
+    const { distances, total } = exploreFrom(adjacency, request);
+    const { typeIds: kinds, labels: own } = request;
+    const relationships = connectionsAmong(adjacency, distances, { typeIds: kinds, labels: own });
     const attached = (attachedIds ?? []).filter((id) => distances.has(id));
     return { distances, total, relationships, attached };
-  }, [adjacency, attachedIds, centerId, depth, expandedIds, hiddenIds, traversal, typeIds]);
+  }, [adjacency, attachedIds, request]);
+
+  /** The labels in this picture as it is without a filter for kinds. There can be hundreds elsewhere. */
+  const findLabels = (): OwnLabel[] => {
+    const all = exploreFrom(adjacency, { ...request, typeIds: [], labels: [] });
+    return ownLabels(connectionsAmong(adjacency, all.distances));
+  };
 
   const placement = useMemo(
     () =>
@@ -175,5 +189,5 @@ export function useExploration({
     return [...lines, ...connections];
   }, [centerId, concepts, found, labels, placement, selectedIds, topicId, types]);
 
-  return { nodes, edges, total: found.total, state, setState };
+  return { nodes, edges, total: found.total, state, setState, findLabels };
 }

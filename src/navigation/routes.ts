@@ -19,6 +19,7 @@ export const routes = {
     if (options.depth) query.set('depth', String(options.depth));
     if (options.direction && options.direction !== 'any') query.set('direction', options.direction);
     if (options.typeIds?.length) query.set('types', options.typeIds.join('.'));
+    for (const label of options.labels ?? []) query.append('label', label);
     if (options.fromBoardId) query.set('from', options.fromBoardId);
     return `/explore/${centerId}${query.size > 0 ? `?${query}` : ''}`;
   },
@@ -48,6 +49,8 @@ export interface ExploreOptions {
   direction?: Direction;
   /** Follow only these kinds of connection. */
   typeIds?: readonly Id[];
+  /** And those with these labels, which the user has written himself. */
+  labels?: readonly string[];
   /** The board to offer as the way back. */
   fromBoardId?: Id;
 }

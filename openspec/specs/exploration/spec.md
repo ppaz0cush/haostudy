@@ -22,12 +22,19 @@ The app SHALL show the concepts connected to a chosen concept regardless of boar
 
 ### Requirement: Narrowing
 
-The app SHALL filter an exploration by direction and by kind of connection.
+The app SHALL filter an exploration by direction, by kind of connection, and by the labels that the user has written on connections.
 
 #### Scenario: Incoming only
 
 - **WHEN** the user chooses "Incoming"
 - **THEN** only concepts whose connection points towards the explored one are followed
+
+#### Scenario: Labels of the user
+
+- **WHEN** the user has written labels of his own on connections and opens the filter for kinds
+- **THEN** each label in the present picture is listed once below the kinds, whether it is written with capitals or not
+- **AND** choosing it shows only connections with this label, together with those of the chosen kinds
+- **AND** a connection with a label is still found by its kind
 
 ### Requirement: Progressive steps
 

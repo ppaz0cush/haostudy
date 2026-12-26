@@ -115,7 +115,9 @@ export function ChoiceList<T extends string | number>({
             }
           />
           {option.tone && <Dot tone={option.tone} />}
-          {option.label}
+          <span title={option.label} className="truncate">
+            {option.label}
+          </span>
         </label>
       ))}
     </div>

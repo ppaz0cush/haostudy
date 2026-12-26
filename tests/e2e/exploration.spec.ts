@@ -127,6 +127,48 @@ test.describe('exploration', () => {
     await expect(nodes).toHaveCount(narrowed);
   });
 
+  test('a label of the user narrows the view like a kind', async ({ page }) => {
+    const nodes = page.locator('.react-flow__node');
+    const filter = page.getByRole('button', { name: 'Filter by kind' });
+    await page.goto('/explore/cpt_rate-limiting');
+    await expect(node(page, 'token-bucket')).toBeVisible();
+    const all = await nodes.count();
+    await filter.click();
+    await expect(page.getByRole('checkbox', { name: 'implements' })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Giới hạn' })).toHaveCount(0);
+
+    await page.goto('/concepts/cpt_rate-limiting');
+    const row = page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('link', { name: 'Token Bucket', exact: true }) })
+      .filter({ has: page.getByRole('button', { name: 'Edit connection' }) });
+    await row.hover();
+    await row.getByRole('button', { name: 'Edit connection' }).click();
+    await page.getByRole('menuitem', { name: 'Edit label…' }).click();
+    await page.getByLabel('Connection label').fill('Giới hạn, v1.2 & more 🙂');
+    await page.keyboard.press('Enter');
+    await expect(row).toContainText('Giới hạn');
+
+    await page.getByRole('link', { name: 'Explore' }).click();
+    await filter.click();
+    await page.getByRole('checkbox', { name: 'Giới hạn, v1.2 & more 🙂' }).click();
+    await expect(nodes).toHaveCount(2);
+    await expect(node(page, 'token-bucket')).toBeVisible();
+    await reload(page);
+    await expect(nodes).toHaveCount(2);
+
+    // The list still has what else can be chosen, and nothing from other places.
+    await page.getByRole('button', { name: 'Kind: Giới hạn, v1.2 & more 🙂', exact: true }).click();
+    await expect(page.getByRole('checkbox', { name: '429 with Retry-After' })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'anti-corruption layer' })).toHaveCount(0);
+    // Together with a kind there is more to see, and one click shows everything again.
+    await page.getByRole('checkbox', { name: 'solves' }).click();
+    await expect.poll(() => nodes.count()).toBeGreaterThan(2);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Clear kind filter' }).click();
+    await expect(nodes).toHaveCount(all);
+  });
+
   test('a question is shown with its concepts, which can be expanded and kept', async ({
     page,
   }) => {
