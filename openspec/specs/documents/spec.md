@@ -8,12 +8,17 @@ Rich text for explanations and answers. Each concept and each question owns at m
 
 ### Requirement: Rich-text editing
 
-The app SHALL offer headings, bold, italic, underline, strikethrough, inline code, nested bullet, numbered and check lists, quotes, dividers, tables, code blocks with highlighting, links and images.
+The app SHALL offer headings, bold, italic, underline, strikethrough, inline code, nested bullet, numbered and check lists, parts that can be folded, callouts, quotes, dividers, tables, code blocks with highlighting, links and images.
 
 #### Scenario: Keyboard only
 
 - **WHEN** the user types Markdown shortcuts such as "## " or "- ", or "/" for the block menu
 - **THEN** the corresponding block is created without touching the mouse
+
+#### Scenario: Finding a block
+
+- **WHEN** the user types "/" and a word that people use for a block, such as "todo", "hint" or "divider"
+- **THEN** the menu offers that block first, whatever its own name is
 
 #### Scenario: Empty space below the text
 
@@ -25,6 +30,56 @@ The app SHALL offer headings, bold, italic, underline, strikethrough, inline cod
 
 - **WHEN** the page is reloaded after editing
 - **THEN** the document has the same structure and formatting
+
+### Requirement: Callouts
+
+The app SHALL offer boxes that stand out from the text, in five kinds with an icon, a color and a meaning: note, tip, important, warning and caution. A callout SHALL hold several paragraphs, lists and every other kind of block.
+
+#### Scenario: Write a callout
+
+- **WHEN** the user chooses "Callout" in the "/" menu, writes a line and presses Enter
+- **THEN** the next line is in the same box
+- **AND** Enter in an empty line leads out of it
+
+#### Scenario: Change the kind
+
+- **WHEN** the user presses the icon of a callout
+- **THEN** the five kinds are offered with their meaning, and the text stays as it is
+
+#### Scenario: Lines that are written already
+
+- **WHEN** the user selects several lines and turns them into a callout
+- **THEN** they are in one box together, and turning it into text again puts them back
+
+#### Scenario: Read, export and give to programs
+
+- **WHEN** a text with a callout is shown read-only, exported as Markdown, put into a backup or read by a program
+- **THEN** the kind and everything in the box is there, in Markdown as GitHub writes it ("> [!NOTE]")
+
+### Requirement: Folded parts
+
+The app SHALL offer lines and headings that hide and show what is nested below them, and SHALL never let something be overlooked because it is folded.
+
+#### Scenario: As it was left
+
+- **WHEN** the user opens or closes a part, in the editor or where the text is only read
+- **THEN** it is like that wherever this text is shown on this computer
+- **AND** the text itself does not change
+
+#### Scenario: A heading with its section
+
+- **WHEN** the user turns a heading into one that folds
+- **THEN** everything up to the next heading of the same or a higher level is folded with it, and turning it back puts that below it again
+
+#### Scenario: Finding something in it
+
+- **WHEN** the user follows a search result, a link or a heading at the side to something in a closed part
+- **THEN** the parts around it are opened
+
+#### Scenario: Looking through
+
+- **WHEN** a text is exported, put into a backup, read by a program or shown in the version history
+- **THEN** everything that is folded is there, and in the version history it is open
 
 ### Requirement: One document in several places
 
@@ -133,7 +188,7 @@ The app SHALL show documents in reading contexts, such as fundamentals and pract
 #### Scenario: Nested content
 
 - **WHEN** something is nested below any kind of block, such as a table, an image, a drawing or a quote
-- **THEN** it is shown below that block and indented, and the content of a toggle is always visible
+- **THEN** it is shown below that block and indented, except in a callout, where it belongs to the box
 
 #### Scenario: Colors and alignment
 

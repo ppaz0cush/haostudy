@@ -5,6 +5,7 @@ import {
   DRAWING_BLOCK,
   inlineContent,
   inlineToText,
+  isFoldable,
   isTable,
   type DocBlock,
 } from '@/domain';
@@ -14,6 +15,7 @@ import { alignment, colors } from './block-look';
 import { CALLOUT_LOOK } from './callout-look';
 import { CodeView } from './CodeView';
 import { FileView } from './FileView';
+import { FoldedPart, ShowsEverything } from './FoldedPart';
 import { InlineContent } from './InlineContent';
 import { TableView } from './TableView';
 
@@ -24,20 +26,24 @@ import { TableView } from './TableView';
 export function DocumentReader({
   blocks,
   className,
+  showsEverything = false,
 }: {
   blocks: readonly DocBlock[];
   className?: string;
+  /** Opens what is folded, for places where a text is looked through. */
+  showsEverything?: boolean;
 }) {
   return (
-    <div className={cn('doc', className)}>
-      <Blocks blocks={blocks} />
-    </div>
+    <ShowsEverything value={showsEverything}>
+      <div className={cn('doc', className)}>
+        <Blocks blocks={blocks} />
+      </div>
+    </ShowsEverything>
   );
 }
 
 const LISTS: Record<string, 'ul' | 'ol'> = {
   bulletListItem: 'ul',
-  toggleListItem: 'ul',
   checkListItem: 'ul',
   numberedListItem: 'ol',
 };
@@ -94,9 +100,22 @@ function ListItem({ item }: { item: DocBlock }) {
 /** The colors of a block apply to what is nested below it, its alignment does not. */
 function Block({ block }: { block: DocBlock }) {
   const look = colors(block.props);
+  const markedClass = look.backgroundColor && 'doc-marked';
   if (block.type === CALLOUT_BLOCK) return <Callout block={block} />;
+  if (isFoldable(block)) {
+    return (
+      <FoldedPart
+        id={block.id}
+        className={markedClass}
+        style={look}
+        title={<BlockContent block={block} />}
+      >
+        <Blocks blocks={block.children} />
+      </FoldedPart>
+    );
+  }
   return (
-    <div data-block={block.id} className={look.backgroundColor && 'doc-marked'} style={look}>
+    <div data-block={block.id} className={markedClass} style={look}>
       <BlockContent block={block} />
       {block.children.length > 0 && (
         <div className="pl-6">
@@ -139,6 +158,7 @@ function BlockContent({ block }: { block: DocBlock }) {
   );
   switch (type) {
     case 'paragraph':
+    case 'toggleListItem':
       return <p style={alignment(props)}>{text}</p>;
     case 'heading': {
       const Heading = `h${Math.min(6, Number(props.level ?? 1) + 1)}` as 'h2';

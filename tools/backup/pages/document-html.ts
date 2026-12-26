@@ -4,6 +4,7 @@ import {
   cellContent,
   DRAWING_BLOCK,
   inlineToText,
+  isFoldable,
   isTable,
   type DocBlock,
   type DocInline,
@@ -190,9 +191,6 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
     return `<div class="table"><table><colgroup>${columns.join('')}</colgroup><tbody>${lines.join('\n')}</tbody></table></div>`;
   }
 }
-
-const isFoldable = ({ type, props }: DocBlock): boolean =>
-  type === 'toggleListItem' || (type === 'heading' && props.isToggleable === true);
 
 const LISTS: Record<string, 'ul' | 'ol'> = {
   bulletListItem: 'ul',

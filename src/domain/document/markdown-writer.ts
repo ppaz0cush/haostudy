@@ -2,6 +2,7 @@ import type { DocBlock, DocInline, DocTable, DocText } from '../entities/documen
 import { CALLOUT_BLOCK, calloutKind } from './callouts';
 import { DRAWING_BLOCK, drawingUrl } from './drawings';
 import { cellContent, inlineContent, inlineToText, isTable } from './plain-text';
+import { isFoldable } from './vocabulary';
 
 /**
  * Portable export. Formatting that Markdown cannot express (colors, sizes) is dropped. It knows nesting only within
@@ -51,9 +52,6 @@ function writeCallout(block: DocBlock, children: string[]): string[] {
   const marker = `[!${calloutKind(block.props).toUpperCase()}]`;
   return [marker, ...lines].map((line) => (line ? `> ${line}` : '>'));
 }
-
-const isFoldable = ({ type, props }: DocBlock): boolean =>
-  type === 'toggleListItem' || (type === 'heading' && props.isToggleable === true);
 
 /** As on GitHub, where Markdown has no signs of its own for this. */
 function writeFoldable(block: DocBlock, children: string[]): string[] {

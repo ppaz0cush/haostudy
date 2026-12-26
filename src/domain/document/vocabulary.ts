@@ -1,3 +1,4 @@
+import type { DocBlock } from '../entities/document';
 import { CALLOUT_KINDS } from './callouts';
 
 /** The type that a property needs, or the only values that it can have. */
@@ -37,6 +38,10 @@ export const BLOCK_KINDS: Readonly<Record<string, BlockKind>> = {
   file: { content: 'none', props: file },
   drawing: { content: 'none', props: { drawingId: 'text', caption: 'text', width: 'number' } },
 };
+
+/** Whether the user can close it, so that only its first line is left. */
+export const isFoldable = ({ type, props }: Pick<DocBlock, 'type' | 'props'>): boolean =>
+  type === 'toggleListItem' || (type === 'heading' && props.isToggleable === true);
 
 export const INLINE_KINDS = ['text', 'link'] as const;
 

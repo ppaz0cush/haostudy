@@ -70,9 +70,6 @@
   .doc ul ul {
     list-style: circle;
   }
-  .doc ul[data-kind='toggleListItem'] {
-    list-style: disclosure-open;
-  }
   .doc ol {
     list-style: decimal;
   }
@@ -242,6 +239,38 @@
   .doc th {
     background: var(--hover);
     font-weight: 600;
+  }
+
+  /* As the editor draws it: the button is as wide as what is inside is indented. */
+  .doc-folded > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    list-style: none;
+    cursor: pointer;
+  }
+  .doc-folded > summary > svg {
+    margin: 3px;
+    border-radius: var(--radius-sm);
+    color: var(--fg-muted);
+  }
+  .doc-folded > summary:hover > svg {
+    color: var(--fg);
+  }
+  .doc-folded[open] > summary > svg {
+    transform: rotate(90deg);
+  }
+  .doc .doc-folded > summary > p {
+    margin-block: 0.2em;
+  }
+  .doc-folded > summary > [data-level] {
+    margin-block: 0.75em 0.2em;
+  }
+  .doc-folded > summary:has(> [data-level]) > svg {
+    margin-top: calc(3px + 0.55em);
+  }
+  .doc-folded > div {
+    padding-left: 24px;
   }
 
   /* The editor draws its callouts with the same rules. */

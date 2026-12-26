@@ -1,4 +1,4 @@
-import { CALLOUT_BLOCK, type DocBlock } from '@/domain';
+import { CALLOUT_BLOCK, isFoldable, type DocBlock } from '@/domain';
 import type { BlockType } from './block-types';
 import { fromEditor, type DocumentEditor } from './editor-schema';
 
@@ -62,8 +62,7 @@ export function turnInto(
     for (const { id } of blocks) {
       const block = editor.getBlock(id);
       if (!block) continue;
-      const hasContentInside =
-        block.type === CALLOUT_BLOCK || (block.type === 'heading' && block.props.isToggleable);
+      const hasContentInside = block.type === CALLOUT_BLOCK || isFoldable(block);
       if (type === 'heading' && props.isToggleable) {
         foldSection(editor, id, props.level as 1 | 2 | 3);
         continue;

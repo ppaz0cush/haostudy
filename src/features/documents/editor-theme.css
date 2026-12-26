@@ -158,6 +158,38 @@
     color: inherit;
   }
 
+  /* The arrow of the app's menus, instead of a black triangle. The button is as wide as what is inside is indented. */
+  .bn-toggle-button {
+    color: var(--fg-muted);
+
+    &:hover {
+      color: var(--fg);
+    }
+    > svg {
+      width: 18px;
+      height: 18px;
+    }
+    path {
+      d: path('M360-240 600-480 360-720');
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 80;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+  .bn-toggle-frame:has(> .bn-toggle-slot > [data-content-type='heading']) {
+    padding-top: 0;
+
+    > .bn-toggle-button {
+      margin-top: 0.55em;
+    }
+  }
+  .bn-toggle-add-block-button {
+    font-size: inherit;
+    color: var(--fg-faint);
+  }
+
   /* What is nested in a callout is a part of it, and not one level below its first line. */
   .doc-callout .bn-block-content[data-content-type='callout'],
   .doc-callout .node-callout {

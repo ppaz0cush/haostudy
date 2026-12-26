@@ -17,8 +17,13 @@ function contentOf(text: HTMLElement, id: Id): HTMLElement | null {
   return block?.querySelector<HTMLElement>('.bn-block-content, [data-block] > *') ?? block;
 }
 
-/** Whether a toggle is open belongs to the editor, and only its button knows how to open it. */
-function openToggles(content: HTMLElement): void {
+/** Opens the folded parts around it. In the editor, only the button of a part knows how to do that. */
+function openFolded(content: HTMLElement): void {
+  let part = content.closest('[data-block]')?.parentElement?.closest('details');
+  while (part) {
+    part.open = true;
+    part = part.parentElement?.closest('details');
+  }
   const own = content.closest('.bn-block-outer');
   let toggle = own?.parentElement?.closest('.bn-toggle-frame');
   while (toggle) {
@@ -52,7 +57,7 @@ export function useShownPassage(
   useEffect(() => {
     const content = isThere && request !== undefined && text && contentOf(text, blockId);
     if (!content) return;
-    openToggles(content);
+    openFolded(content);
     mark(content);
     const isLong = content.offsetHeight > window.innerHeight / 2;
     return scrollTo(text, content, isLong ? 'start' : 'center');
