@@ -169,6 +169,30 @@ The app SHALL connect two concepts with a kind of connection that reads correctl
 - **WHEN** the same two concepts are connected again with the same kind and direction
 - **THEN** no second connection is created
 
+### Requirement: Mentioned in
+
+The app SHALL show on the page and in the side panel of a concept which concepts and questions link to it in their text, by kind and title, questions first. It SHALL leave out archived and deleted ones, and SHALL show nothing when there are none.
+
+#### Scenario: Right after writing
+
+- **WHEN** a text links to a concept, and the user opens that concept
+- **THEN** the text's concept or question is listed, without reloading the page
+
+#### Scenario: The link is removed
+
+- **WHEN** the last link to a concept is removed while the concept is shown
+- **THEN** "Mentioned in" disappears
+
+#### Scenario: Mentioned in an answer
+
+- **WHEN** the answer to a question links to a concept
+- **THEN** the concept names the question, but shows nothing of its answer
+
+#### Scenario: The server cannot be reached
+
+- **WHEN** it cannot be found out where a concept is mentioned
+- **THEN** the app says so and offers another attempt, instead of looking as if there were no mentions
+
 ### Requirement: Archiving and deleting
 
 The app SHALL leave archived concepts out of tables, search, suggestions and exploration, while boards keep showing them, and SHALL delete a concept together with its board positions and connections but without its questions.

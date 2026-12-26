@@ -20,6 +20,10 @@ kinds, but not twice with the same kind and direction.
 **Kinds of connection** (`RelationshipType`) read from both sides ("uses", "used by"). "related to" always
 exists; when another kind is deleted, its relationships become "related to".
 
+**Links in texts** are normal links to `/concepts/<id>` and `/questions/<id>` (`src/domain/document/links.ts`). They are words, not
+relationships: a board does not show them, and nothing changes them when their target is renamed, archived or deleted. Where something is
+mentioned is not stored anywhere. The server looks it up in the texts whenever somebody asks, so it cannot be out of date.
+
 **Removing, archiving, deleting**
 
 | Action              | Effect                                                                             |

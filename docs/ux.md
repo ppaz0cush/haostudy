@@ -21,6 +21,7 @@ what the existing screens do.
 | Choose one of a few values   | `openChoices`, or `choiceEntries` in a menu, with a list of `Choice`              |
 | Choose where all are visible | `Segmented`, or `RadioGroup` for a look of its own: Tab, then the arrow keys      |
 | Choose from many             | `OptionPicker` in a popover: type, Enter, stays open for more                     |
+| Refer to something in a text | “@” in every document (`MentionMenu`): type, Enter, the text goes on              |
 | Change what is in that list  | `renderEditor` with an `OptionEditor`: pencil or F2, then back to the list        |
 | Edit text                    | `InlineEdit`: looks like text, Enter or leaving saves, Escape restores            |
 | Write a longer note          | `QuestionNote`: line breaks, saved while typing, Escape leaves and keeps the text |
@@ -32,6 +33,7 @@ what the existing screens do.
 | Bad news that must be read   | `tell`. A `toast` disappears after a few seconds                                  |
 | How long ago something was   | `RelativeTime`: goes on while a page stays open, the exact time is in its tooltip |
 | Nothing to show              | `EmptyState` with the next sensible action                                        |
+| Nobody would miss it         | Nothing at all, without a heading: `MentionedIn`                                  |
 | Not in memory, being loaded  | `useLoaded` with `Loading`, which appears only after a moment                     |
 | It could not be loaded       | `LoadProblem`: says why, and offers another attempt                               |
 

@@ -1,6 +1,7 @@
 import type {
   ContentTable,
   KeptWorkspace,
+  Mention,
   Position,
   RefusedRecord,
   Settings,
@@ -175,6 +176,8 @@ export interface DataGateway {
   bringBack(keptId: string): Promise<void>;
   deleteKept(keptId: string): Promise<void>;
   history: HistoryGateway;
+  /** Everything whose stored text links to a concept or question. Nothing when that is not stored itself. */
+  findMentions(id: Id): Promise<Mention[]>;
   /** What the user has chosen. It does not belong to a workspace. */
   loadSettings(): Promise<Settings>;
   /** Changes the given settings, and returns all of them. */

@@ -1,6 +1,7 @@
 import { Ellipsis } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
 import { useConcept } from '@/data';
+import { MentionedIn } from '@/features/documents';
 import { BackButton, routes } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { IconButton } from '@/shared/ui/Button';
@@ -51,6 +52,7 @@ export function ConceptPage() {
               <Content concept={concept} />
             </DetailSection>
           ))}
+          <MentionedIn id={concept.id} />
         </>
       }
     >

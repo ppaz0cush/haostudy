@@ -40,5 +40,9 @@ export function withSimulation(gateway: DataGateway): DataGateway {
       await simulate('read');
       return gateway.getFile(id);
     },
+    findMentions: async (id) => {
+      await simulate('read');
+      return gateway.findMentions(id);
+    },
   };
 }

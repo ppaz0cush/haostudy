@@ -40,6 +40,11 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   stored file in a tab: a script in it, for example in an SVG, would run with access to the app's data.
 - `highlight.ts` is the shared syntax highlighter. Add a language to both maps there.
 - Links to `/concepts/…` and `/questions/…` open the side panel (`document-links.ts`).
+- `MentionMenu.tsx` is the list behind “@”, and `mention-options.ts` decides what it offers and when it stays away. It uses BlockNote's
+  suggestion menu, which takes Enter as long as it is open, even if it is empty: an empty list has to be closed. Choosing something
+  removes what was typed after “@”, so the undo step has to begin before that (`startUndoStep`).
+- `MentionedIn` lists where a concept or question is mentioned. `useMentions` asks the server, and again when a text was stored
+  (`src/data/mentions.ts`).
 
 `document.css` (reader) and `editor-theme.css` (editor) must look the same. BlockNote's own CSS is not in a
 layer, therefore selectors there are doubled (`.bn-root.bn-root`) to win. The colors that the user can choose are

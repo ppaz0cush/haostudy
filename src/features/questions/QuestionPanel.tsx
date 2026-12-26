@@ -1,6 +1,7 @@
 import { FileQuestion } from 'lucide-react';
 import { useQuestion } from '@/data';
 import type { Id, Question } from '@/domain';
+import { MentionedIn } from '@/features/documents';
 import { TrashLink } from '@/features/history';
 import { cn } from '@/shared/lib/cn';
 import { ArchivedBanner } from '@/shared/ui/ArchivedBanner';
@@ -39,6 +40,7 @@ export function QuestionSections({ question }: { question: Question }) {
       <DetailSection title="Reviews">
         <ReviewHistory questionId={question.id} />
       </DetailSection>
+      <MentionedIn id={question.id} />
     </>
   );
 }

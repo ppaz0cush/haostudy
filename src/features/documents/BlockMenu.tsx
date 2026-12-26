@@ -8,6 +8,7 @@ import { PenTool } from 'lucide-react';
 import { DRAWING_BLOCK } from '@/domain';
 import { createEmptyDrawing, openDrawing } from '@/features/drawings';
 import type { DocumentEditor } from './editor-schema';
+import { isMentioning } from './MentionMenu';
 
 /** BlockNote's block menu with an entry for drawings. */
 export function BlockMenu({ editor }: { editor: DocumentEditor }) {
@@ -26,6 +27,7 @@ export function BlockMenu({ editor }: { editor: DocumentEditor }) {
   return (
     <SuggestionMenuController
       triggerCharacter="/"
+      shouldOpen={() => !isMentioning(editor)}
       getItems={async (query) => {
         const items = getDefaultReactSlashMenuItems(editor);
         // Entries of one group must stay together.

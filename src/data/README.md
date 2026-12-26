@@ -3,30 +3,31 @@
 Holds the workspace in memory, saves it on the server in the background, and never loses a change. Features import
 from `index.ts` only.
 
-| File                                                     | Responsibility                                                                   |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `entity-store.ts`, `indexes.ts`                          | All metadata in memory, and derived lookups such as "questions by concept"       |
-| `transactions.ts`, `revert.ts`                           | `transact`, undo and redo per scope, and what undoing leaves alone               |
-| `documents.ts`, `drawings.ts`, `attachments.ts`          | Content that is loaded on demand                                                 |
-| `content-cache.ts`, `read-content.ts`                    | Showing content that others may change, and reading it for other purposes        |
-| `persistence/queue.ts`                                   | What waits to be saved: batches, retries, and what the server refuses            |
-| `persistence/journal.ts`, `persistence/unsaved-files.ts` | A copy of that in the browser, for crashes                                       |
-| `sync.ts`                                                | What this tab knows of the server. Saving, catching up, other tabs, repairs      |
-| `merge.ts`                                               | The rules for combining two versions of a record                                 |
-| `belongings.ts`                                          | What stays with a record whose deletion was overruled                            |
-| `recovery.ts`, `workspace.ts`                            | Unsaved changes of closed tabs, start, replacing all data                        |
-| `gateway/types.ts`, `gateway/simulated.ts`               | `DataGateway`, the only contract with the storage, and a wrapper that breaks it  |
-| `server/`                                                | The gateway for our server: requests, reading, importing                         |
-| `server/copy.ts`                                         | What this browser remembers of the metadata, so that a start only asks for news  |
-| `account.ts`                                             | Password, sign-in, keys, and what happens when the session ends                  |
-| `settings.ts`, `last-backup.ts`                          | What the user has chosen, the same on all computers. Its rule is at the top      |
-| `backup.ts`, `zip.ts`, `rescue.ts`                       | Backup files, also when the app is broken                                        |
-| `content-summary.ts`, `storage-use.ts`                   | What is in some data, for comparing it, and how much space is used               |
-| `fit-snapshot.ts`                                        | Makes data from elsewhere follow the rules of the database before it is imported |
-| `legacy/`                                                | Reads what versions until December 2026 kept in the browser. It never changes it |
-| `history.ts`                                             | Earlier versions of a text or drawing, earlier values, and putting them back     |
-| `trash.ts`, `ownerless.ts`                               | What was deleted, texts without an owner, restoring, and deleting for good       |
-| `publish.ts`                                             | Shows changes and queues them, as one step when something is deleted             |
+| File                                                     | Responsibility                                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `entity-store.ts`, `indexes.ts`                          | All metadata in memory, and derived lookups such as "questions by concept"            |
+| `transactions.ts`, `revert.ts`                           | `transact`, undo and redo per scope, and what undoing leaves alone                    |
+| `documents.ts`, `drawings.ts`, `attachments.ts`          | Content that is loaded on demand                                                      |
+| `content-cache.ts`, `read-content.ts`                    | Showing content that others may change, and reading it for other purposes             |
+| `persistence/queue.ts`                                   | What waits to be saved: batches, retries, and what the server refuses                 |
+| `persistence/journal.ts`, `persistence/unsaved-files.ts` | A copy of that in the browser, for crashes                                            |
+| `sync.ts`                                                | What this tab knows of the server. Saving, catching up, other tabs, repairs           |
+| `merge.ts`                                               | The rules for combining two versions of a record                                      |
+| `belongings.ts`                                          | What stays with a record whose deletion was overruled                                 |
+| `recovery.ts`, `workspace.ts`                            | Unsaved changes of closed tabs, start, replacing all data                             |
+| `gateway/types.ts`, `gateway/simulated.ts`               | `DataGateway`, the only contract with the storage, and a wrapper that breaks it       |
+| `server/`                                                | The gateway for our server: requests, reading, importing                              |
+| `server/copy.ts`                                         | What this browser remembers of the metadata, so that a start only asks for news       |
+| `account.ts`                                             | Password, sign-in, keys, and what happens when the session ends                       |
+| `settings.ts`, `last-backup.ts`                          | What the user has chosen, the same on all computers. Its rule is at the top           |
+| `backup.ts`, `zip.ts`, `rescue.ts`                       | Backup files, also when the app is broken                                             |
+| `content-summary.ts`, `storage-use.ts`                   | What is in some data, for comparing it, and how much space is used                    |
+| `fit-snapshot.ts`                                        | Makes data from elsewhere follow the rules of the database before it is imported      |
+| `legacy/`                                                | Reads what versions until December 2026 kept in the browser. It never changes it      |
+| `mentions.ts`                                            | What links to a concept or question. Saves before it asks, and says when to ask again |
+| `history.ts`                                             | Earlier versions of a text or drawing, earlier values, and putting them back          |
+| `trash.ts`, `ownerless.ts`                               | What was deleted, texts without an owner, restoring, and deleting for good            |
+| `publish.ts`                                             | Shows changes and queues them, as one step when something is deleted                  |
 
 ## How a change is saved
 
