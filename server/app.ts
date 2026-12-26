@@ -23,6 +23,7 @@ import { requireSafeAddress, sendHeaders } from './http/protection';
 import { createRouter, type AppEnv } from './http/router';
 import { backupRoutes } from './maintenance/backup';
 import { healthRoutes } from './maintenance/health';
+import { mentionRoutes } from './mentions/routes';
 import { overviewRoutes } from './overview/routes';
 import { questionRoutes } from './questions/routes';
 import { searchRoutes } from './search/routes';
@@ -107,6 +108,7 @@ export function createApp() {
   api.route('/', conceptRoutes);
   api.route('/', connectionRoutes);
   api.route('/', graphRoutes);
+  api.route('/', mentionRoutes);
   api.route('/', boardRoutes);
   api.route('/', questionRoutes);
   api.route('/', documentRoutes);

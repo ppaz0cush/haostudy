@@ -71,6 +71,7 @@ export {
   type Settings,
   type TrashEntry,
 } from '@/contract';
+export { findMentions, useMentionsVersion, type Mention } from './mentions';
 export { adoptOwnerless, readOwnerless } from './ownerless';
 export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readAttachment, readContent } from './read-content';
@@ -102,6 +103,7 @@ export {
   createWorkspace,
   deleteKeptWorkspace,
   findEarlierImport,
+  hasWorkspace,
   replaceWorkspace,
   startWorkspace,
   useKeptWorkspaces,

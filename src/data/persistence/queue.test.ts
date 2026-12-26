@@ -63,6 +63,17 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('persistence queue', () => {
+  it('saves what somebody is typing at this moment, too, when everything is to be saved', async () => {
+    const { queue, saved } = setup();
+    const field = {};
+    addWaitingInput(field, () => {
+      removeWaitingInput(field);
+      queue.enqueue([change('1', 'typed a moment ago')]);
+    });
+    expect(await queue.flush()).toBe(true);
+    expect(saved).toEqual([['typed a moment ago']]);
+  });
+
   it('waits for a pause and writes only the newest version of a record', async () => {
     const { queue, saved } = setup();
     for (const title of ['a', 'b', 'c']) {
@@ -134,6 +145,20 @@ describe('persistence queue', () => {
     expect(saved).toEqual([['other', 'new']]);
     expect(journaled()).toEqual([]);
     expect(queue.useStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0, error: null });
+  });
+
+  it('saves by itself again after the only change that had failed is gone', async () => {
+    const { queue, saved, control } = setup();
+    control.error = new Error('offline');
+    queue.enqueue([change('1', 'taken back')]);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
+    queue.drop('concepts', '1');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(queue.useStatus.getState()).toMatchObject({ phase: 'saved', error: null });
+    control.error = null;
+    queue.enqueue([change('2', 'typed later')]);
+    await vi.advanceTimersByTimeAsync(UI.persistDelay);
+    expect(saved).toEqual([['typed later']]);
   });
 
   it('remembers what was stored before a failed batch, and in which batches it was sent', async () => {

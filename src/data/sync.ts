@@ -28,6 +28,7 @@ import {
   type StorageChange,
   type UnsavedChange,
 } from './gateway/types';
+import { noteReceived, noteSaved } from './mentions';
 import { isSame, recognizeOwn, reconcile } from './merge';
 import { connectHandlers, getGateway, persistence } from './persistence';
 import { publish } from './publish';
@@ -141,6 +142,7 @@ async function save(
     position,
     changes: saved,
   } satisfies Message);
+  noteSaved(changes);
   return result;
 }
 
@@ -183,6 +185,7 @@ async function catchUp(delta: RemoteDelta | null): Promise<void> {
   keepBelongings(merged.flatMap(({ overruled }) => overruled));
   if (!isAlone) fitTogether([...persistence.pending(), ...found]);
   ({ position } = delta);
+  noteReceived(delta.changes);
 }
 
 /** Documents and drawings that this tab shows or has changed. The others are loaded when they are opened. */

@@ -9,6 +9,7 @@ import { cn } from '@/shared/lib/cn';
 import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
 import { BLOCK_GROUPS, EMOJI, findBlockTypes, type BlockType } from './block-types';
 import type { DocumentEditor } from './editor-schema';
+import { isMentioning } from './MentionMenu';
 
 interface Entry extends BlockType {
   /** Shown above the first one of its group. */
@@ -20,6 +21,7 @@ export function BlockMenu({ editor }: { editor: DocumentEditor }) {
   return (
     <SuggestionMenuController<(query: string) => Promise<Entry[]>>
       triggerCharacter="/"
+      shouldOpen={() => !isMentioning(editor)}
       getItems={async (query) =>
         query
           ? findBlockTypes(query)

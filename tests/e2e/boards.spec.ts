@@ -114,6 +114,15 @@ test.describe('boards', () => {
     await expect(page.getByRole('option', { name: /Create another/ })).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(node(page, 'rate-limiting')).toBeVisible();
+
+    // The second time, it is there already.
+    const nodes = page.locator('.react-flow__node');
+    const count = await nodes.count();
+    await page.mouse.dblclick(spot.x - 200, spot.y);
+    await page.keyboard.type('rate limiting');
+    await page.keyboard.press('Enter');
+    await expect(nodes.and(page.locator('.selected'))).toContainText('Rate Limiting');
+    await expect(nodes).toHaveCount(count);
   });
 
   test('a board opens in its place and does not move under the pointer', async ({ page }) => {

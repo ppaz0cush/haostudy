@@ -71,6 +71,8 @@ it('gives the content of a file, never as a page', async () => {
   expect(await response.text()).toBe('<script>');
   expect(response.headers.get('Content-Disposition')).toBe('attachment');
   expect((await client.send('GET', `/backup/files/${'b'.repeat(64)}`)).status).toBe(404);
+  // The storage would fail with a name as long as this one.
+  expect((await client.send('GET', `/backup/files/${'x'.repeat(2000)}`)).status).toBe(400);
 });
 
 it('gives nothing to anybody else', async () => {

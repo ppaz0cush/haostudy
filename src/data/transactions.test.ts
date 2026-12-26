@@ -109,6 +109,18 @@ describe('undo and redo', () => {
     const renamed = concept(redis.id);
     expect(undo(boardScope('one'))).toEqual({ label: 'Rename', done: false });
     expect(concept(redis.id)).toBe(renamed);
+    // What was not taken back cannot be done again.
+    expect(redo(boardScope('one'))).toBeNull();
+  });
+
+  it('goes on with the step before after "Undo" in a message has taken back the latest one', () => {
+    const redis = addConcept('Redis');
+    rename(redis.id, 'Redis 7');
+    rename(redis.id, 'Redis 8');
+    expect(undoHandle()()).toEqual({ label: 'Rename', done: true });
+    expect(concept(redis.id)?.title).toBe('Redis 7');
+    expect(undo()).toEqual({ label: 'Rename', done: true });
+    expect(concept(redis.id)?.title).toBe('Redis');
   });
 
   it('keeps list items that were added after the undone change', () => {
@@ -211,6 +223,24 @@ describe('undo and redo', () => {
     }
     undo(scope);
     expect(state().boardNodes.get(node.id)?.x).toBe(0);
+  });
+
+  it('ends an interaction with a pause, however long it lasts', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const redis = addConcept('Redis');
+    const type = (title: string, afterSeconds: number) => {
+      vi.advanceTimersByTime(afterSeconds * 1000);
+      transact({ label: 'Rename', mergeKey: 'title' }, (tx) =>
+        updateConcepts(tx, [redis.id], { title }),
+      );
+    };
+    for (const title of ['Redis C', 'Redis Cl', 'Redis Clu', 'Redis Cluster']) type(title, 0.8);
+    type('Redis Cluster 8', 60);
+    undo();
+    expect(concept(redis.id)?.title).toBe('Redis Cluster');
+    undo();
+    expect(concept(redis.id)?.title).toBe('Redis');
+    vi.useRealTimers();
   });
 
   it('does not merge over a change in between that is no step', () => {

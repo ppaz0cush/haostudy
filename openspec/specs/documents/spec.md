@@ -103,6 +103,46 @@ left out where the page has no room beside the text, and in the side panel.
 - **WHEN** the user opens a question whose answer is long
 - **THEN** no headings appear until the answer is revealed
 
+### Requirement: Links between texts
+
+The app SHALL offer concepts and questions by title after "@" in every text, and SHALL insert the chosen one as a normal link to its address. The app SHALL NOT change the words of a link on its own.
+
+#### Scenario: Link while writing
+
+- **WHEN** the user types "@flash" into an answer, presses Enter on "Flash sale", and goes on typing
+- **THEN** the text contains a link with the title, and what follows is normal text
+
+#### Scenario: Something that does not exist yet
+
+- **WHEN** no concept has the title that was typed after "@"
+- **THEN** the last entry of the list creates it, with the topics of the text it is mentioned in
+- **AND** when nothing else fits, the entry is not chosen in advance, because Enter without a choice only starts a new line
+
+#### Scenario: Another reason for "@"
+
+- **WHEN** the user writes an e-mail address, code, a name such as "@levelsio" or a sentence that contains "@", or presses Escape in the list
+- **THEN** the text stays as it was typed, Enter starts a new line, and nothing is created
+
+#### Scenario: Undo
+
+- **WHEN** the user presses Ctrl+Z after inserting a link
+- **THEN** what was typed after "@" is there again, and the text before it is untouched
+
+#### Scenario: Open a link
+
+- **WHEN** the user clicks such a link, in the editor or where a text is only read
+- **THEN** the concept or question opens in the side panel
+
+#### Scenario: Renamed
+
+- **WHEN** a concept is renamed that a text links to
+- **THEN** the link still opens it, and its words stay as the user wrote them
+
+#### Scenario: Deleted
+
+- **WHEN** a concept is deleted that a text links to
+- **THEN** the text and the link stay, a click says that the concept no longer exists and leads to the trash, and the link works again once it is restored
+
 ### Requirement: One document in several places
 
 The app SHALL keep everything that is written into a document that is open in more than one place, be it the page and the side panel or two tabs, and SHALL show it in all of them.

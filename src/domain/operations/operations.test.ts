@@ -34,6 +34,8 @@ import {
   updateConcepts,
   updateQuestions,
   updateRelationship,
+  updateRelationshipType,
+  updateSavedView,
   updateTopic,
   type CollectionName,
   type Id,
@@ -177,6 +179,28 @@ describe('relationships', () => {
     expect(state().relationships.has(back.id)).toBe(false);
   });
 
+  it('stay when they are changed into what they are already', () => {
+    const { relationship } = createSample();
+    const { sourceId, targetId, typeId, directed } = relationship;
+    run((tx) => updateRelationship(tx, relationship.id, { sourceId, targetId, typeId, directed }));
+    run((tx) => changeRelationshipType(tx, relationship.id, typeId));
+    expect(state().relationships.get(relationship.id)).toMatchObject({
+      sourceId,
+      targetId,
+      typeId,
+    });
+  });
+
+  it('get the direction that is usual for their new kind', () => {
+    const { relationship } = createSample();
+    const uses = run((tx) => createRelationshipType(tx, { name: 'uses' }));
+    run((tx) => changeRelationshipType(tx, relationship.id, uses.id));
+    expect(state().relationships.get(relationship.id)).toMatchObject({
+      typeId: uses.id,
+      directed: true,
+    });
+  });
+
   it('compare only the result of several changes with the other connections', () => {
     const { redis, kafka, relationship } = createSample();
     const uses = run((tx) => createRelationshipType(tx, { name: 'uses' }));
@@ -214,6 +238,55 @@ describe('relationships', () => {
     expect(state().relationships.get(relationship.id)?.typeId).toBe(FALLBACK_RELATIONSHIP_TYPE_ID);
     expect(state().relationshipTypes.size).toBe(1);
   });
+
+  it('leave the generic type as the user has changed it, whenever a workspace is loaded', () => {
+    run((tx) => updateRelationshipType(tx, FALLBACK_RELATIONSHIP_TYPE_ID, { name: 'belongs to' }));
+    run(ensureFallbackRelationshipType);
+    expect(state().relationshipTypes.get(FALLBACK_RELATIONSHIP_TYPE_ID)?.name).toBe('belongs to');
+  });
+});
+
+it('changing a part of a record leaves the rest as it is, and says when it was', () => {
+  vi.useFakeTimers();
+  const { topic, relationship, question, redis } = createSample();
+  const layout = {
+    sorting: [],
+    hiddenColumns: [],
+    columnOrder: [],
+    columnWidths: {},
+    groupBy: null,
+  };
+  const view = run((tx) =>
+    createSavedView(tx, { scope: 'questions', name: 'A', filter: EMPTY_QUESTION_FILTER, layout }),
+  );
+  const uses = run((tx) => createRelationshipType(tx, { name: 'uses', inverseName: 'used by' }));
+  const before = state();
+  vi.advanceTimersByTime(1000);
+  const change = { updatedAt: new Date().toISOString() };
+  run((tx) => {
+    updateTopic(tx, topic.id, { name: 'Queues' });
+    updateSavedView(tx, view.id, { name: 'B' });
+    updateRelationshipType(tx, uses.id, { name: 'needs' });
+    updateRelationship(tx, relationship.id, { label: 'often' });
+    updateConcepts(tx, [redis.id], { description: 'Fast' });
+    updateQuestions(tx, [question.id], { note: 'Hard' });
+  });
+  const was = <K extends CollectionName>(collection: K, id: Id) => before[collection].get(id);
+  expect(state().topics.get(topic.id)).toEqual({
+    ...was('topics', topic.id),
+    ...change,
+    name: 'Queues',
+  });
+  expect(state().savedViews.get(view.id)).toEqual({ ...view, ...change, name: 'B' });
+  expect(state().relationshipTypes.get(uses.id)).toEqual({ ...uses, ...change, name: 'needs' });
+  expect(state().relationships.get(relationship.id)).toEqual({
+    ...relationship,
+    ...change,
+    label: 'often',
+  });
+  expect(state().concepts.get(redis.id)).toEqual({ ...redis, ...change, description: 'Fast' });
+  expect(state().questions.get(question.id)).toEqual({ ...question, ...change, note: 'Hard' });
+  vi.useRealTimers();
 });
 
 describe('dates set by hand', () => {
@@ -326,6 +399,31 @@ describe('questions and topics', () => {
     vi.useRealTimers();
   });
 
+  it('goes by the time of reviews, not by the order in which they came into the store', () => {
+    vi.useFakeTimers();
+    const { question } = createSample();
+    const first = run((tx) => recordReview(tx, question.id, 2))!;
+    vi.advanceTimersByTime(1000);
+    const last = run((tx) => recordReview(tx, question.id, 5))!;
+    const { reviewedAt } = state().questionReviews.get(last)!;
+    expect(reviewedAt).toBe(new Date().toISOString());
+    // Undo puts what was taken away behind everything else.
+    const returned = state().questionReviews.get(first)!;
+    run((tx) => tx.remove('questionReviews', first));
+    run((tx) => tx.put('questionReviews', returned));
+    run((tx) => correctReview(tx, first, 1));
+    expect(state().questions.get(question.id)).toMatchObject({
+      confidence: 5,
+      lastReviewedAt: reviewedAt,
+    });
+    run((tx) => removeReview(tx, last));
+    expect(state().questions.get(question.id)).toMatchObject({
+      confidence: 1,
+      lastReviewedAt: returned.reviewedAt,
+    });
+    vi.useRealTimers();
+  });
+
   it('corrects a review only right after rating, unless someone went back to it', () => {
     vi.useFakeTimers();
     const { question } = createSample();
@@ -338,6 +436,14 @@ describe('questions and topics', () => {
     expect(run((tx) => correctReview(tx, id, 5, { atAnyTime: true }))).toBe(true);
     expect(state().questions.get(question.id)).toMatchObject({ confidence: 5, reviewCount: 1 });
     vi.useRealTimers();
+  });
+
+  it('a new topic is what somebody has entered', () => {
+    const draft = { description: 'Caches', color: 'red', fundamentalConceptIds: ['a'] } as const;
+    expect(run((tx) => createTopic(tx, { ...draft, name: ' Redis ' }))).toMatchObject({
+      ...draft,
+      name: 'Redis',
+    });
   });
 
   it('new views and topics go last, even when others were moved or deleted before', () => {

@@ -14,15 +14,17 @@ each other. His data comes before everything.
 
 Everything in `openspec/specs` works on a local server: knowledge, documents, drawings, boards, questions, practice, exploration,
 settings, sign-in, several tabs and computers, and taking over the data from the browser. Texts, drawings and details have a version
-history, and what is deleted goes to the trash. Ctrl+K finds what is written inside of texts and drawings. Programs and AI agents can use everything with a key ([api.md](api.md)). `npm start` keeps the
+history, and what is deleted goes to the trash. Ctrl+K finds what is written inside of texts and drawings, "@" links a text to a concept or question,
+and "Mentioned in" shows where that was done. Programs and AI agents can use everything with a key ([api.md](api.md)). `npm start` keeps the
 data in `~/.haostudy`, and tools look into it, back it up and bring it back ([maintenance.md](maintenance.md)). GitHub runs all checks and browser
 scenarios after every push.
 
 ## Now
 
-**In progress on 2026-12-26:** a review of the whole project in five areas, on the branches `ppaz0cush/review-app`, `-server`, `-tools`, `-versions` and
-`-tests`, each in a worktree of its own (`git worktree list`). They are merged into `feat/backend` one by one. New features for the user's preparation
-follow. If this was interrupted: merge what is complete, and give up the rest.
+**In progress on 2026-12-26:** the whole project was reviewed in five areas, and everything is merged. New features for the user are on
+`ppaz0cush/build-…`, each in a worktree of its own (`git worktree list`): templates, long notes and pasting from Notion (`notes`), a safe start with
+updates by a button (`everyday`), and practising a complete problem with a clock (`interview`). They are merged into `feat/backend` when they are
+finished. If this was interrupted: merge what is complete, and give up the rest.
 
 **Next: the user tries it.** An instance with demo content is at http://localhost:5200, with its data in `~/haostudy-acceptance`. If it does not
 run any more, start it in the folder of `feat/backend`: `npm start -- --data ~/haostudy-acceptance --port 5200`. Fix what the user finds first.
@@ -37,7 +39,8 @@ When the user has accepted:
 
 What was built: [tasks](../openspec/changes/add-backend/tasks.md). Why it is built this way: [decision 0010](decisions/0010-server.md) and the
 README of `src/data`. Four independent audits and two security reviews have looked at it. Their findings are fixed or in the
-[backlog](BACKLOG.md), except for those in the first point below. What goes wrong on the server is in `errors.log` in the folder with the data.
+[backlog](BACKLOG.md), except for those in the first point below. The move from the version before was rehearsed with the real old app and demo
+content: 73,334 values were equal, and nothing was lost. What goes wrong on the server is in `errors.log` in the folder with the data.
 
 ## Known limitations
 
