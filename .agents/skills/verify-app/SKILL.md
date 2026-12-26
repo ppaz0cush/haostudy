@@ -39,7 +39,8 @@ description: Check a change to HaoStudy in a real browser. Use after changing an
    ```
 
    Before signing in, the console reports 401 and 404. That is right. When the password is refused, the data for development has
-   another one: stop the server and delete `.wrangler/state`.
+   another one: stop the server and delete `.wrangler/state` and `.wrangler/copies`, which hold data for development only. With copies from
+   before a migration, the app refuses to start empty.
 
 3. **Open the screenshots and look at them.** Check alignment, clipped text, contrast, empty states, and the layout with the side panel
    open (append `?peek=concept:cpt_redis`).

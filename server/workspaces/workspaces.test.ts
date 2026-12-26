@@ -20,6 +20,7 @@ import {
   deleteWorkspace,
   describeCurrentWorkspace,
   findWorkspace,
+  WORKSPACE_TABLES,
 } from './workspaces';
 
 const db = env.DB;
@@ -350,6 +351,16 @@ describe('workspaces', () => {
     await expect(
       importRecords(db, imported, 'concepts', 'records', concepts, 'import'),
     ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('are deleted from every table that has something of them', async () => {
+    const { results } = await db
+      .prepare(
+        `SELECT t.name FROM sqlite_schema t JOIN pragma_table_info(t.name) c
+         WHERE t.type = 'table' AND c.name = 'workspace_id' ORDER BY t.name`,
+      )
+      .all<{ name: string }>();
+    expect(results.map(({ name }) => name)).toEqual([...WORKSPACE_TABLES].toSorted());
   });
 
   it('can be brought back, and be deleted unless they are in use', async () => {

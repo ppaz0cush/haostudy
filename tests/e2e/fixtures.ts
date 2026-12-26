@@ -77,6 +77,14 @@ export const node = (page: Page, conceptKey: string): Locator =>
 export const nodeNamed = (page: Page, title: string): Locator =>
   page.locator('.react-flow__node', { hasText: title }).first();
 
+export const sidebar = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
+
+/** For what begins with a key. Keys do nothing before the app has started. */
+export async function visit(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(sidebar(page)).toBeVisible();
+}
+
 /** The app saves in the background, and at once with this shortcut. Waits until the server has everything. */
 export async function waitUntilSaved(page: Page): Promise<void> {
   await page.keyboard.press('Control+s');

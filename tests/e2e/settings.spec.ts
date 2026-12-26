@@ -1,6 +1,9 @@
 import { fillBrowser, oldConcept, storedConcepts } from './earlier-version';
 import { expect, node, openBoard, reload, test } from './fixtures';
 
+/** Everything is stored, read back and loaded again, which takes a while on a busy machine. */
+const REPLACING = { timeout: 30_000 };
+
 test.describe('settings', () => {
   test('the theme applies at once and is remembered', async ({ page }) => {
     await page.goto('/settings');
@@ -203,15 +206,14 @@ test.describe('replacing everything', () => {
     const failure = page.getByRole('dialog', { name: 'The backup could not be restored' });
     await expect(failure).toContainText(
       /midnight UTC\. [1-9]\d% of it is stored already\. Do the same again then, and it goes on from there\. The current data is unchanged\./,
+      REPLACING,
     );
     await failure.getByRole('button', { name: 'OK' }).click();
     await expect(page.getByText(/^539 concepts, 2/)).toBeVisible();
 
     limit = Number.POSITIVE_INFINITY;
     await restore();
-    // Storing everything, reading it back and starting again takes a while on a busy computer.
-    const bringBack = page.getByRole('button', { name: 'Bring back…' });
-    await expect(bringBack).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Bring back…' })).toBeVisible(REPLACING);
     await expect(page.getByText(/^539 concepts, 2/)).toBeVisible();
     expect(sent.length).toBeGreaterThan(30);
     expect(new Set(sent).size).toBe(sent.length);

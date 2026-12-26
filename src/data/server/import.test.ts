@@ -43,9 +43,10 @@ describe('an import that was interrupted', () => {
     blob: new Blob([String(index)], { type: 'image/png' }),
     createdAt: '2026-11-01T12:00:00.000Z',
   });
-  /** Made anew every time, as if the user had chosen the file again. */
+  const complete = generateMockWorkspace(NOW);
+  /** A copy every time, as if the user had chosen the file again. Arranging the boards anew would take most of the time. */
   const backup = (): WorkspaceSnapshot => ({
-    ...generateMockWorkspace(NOW),
+    ...structuredClone(complete),
     attachments: Array.from({ length: 6 }, (_, index) => image(index)),
   });
 

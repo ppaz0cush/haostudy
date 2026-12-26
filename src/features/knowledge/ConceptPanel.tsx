@@ -1,9 +1,11 @@
 import { FileQuestion } from 'lucide-react';
+import { useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useConcept, useEntities } from '@/data';
 import type { Id } from '@/domain';
 import { MentionList, useMentions } from '@/features/documents';
 import { TrashLink } from '@/features/history';
+import type { PassageTarget } from '@/navigation';
 import { EmptyState } from '@/shared/ui/feedback';
 import { Tabs } from '@/shared/ui/Tabs';
 import { CONCEPT_SECTIONS } from './concept-sections';
@@ -13,7 +15,14 @@ import { ConceptHeading } from './ConceptHeading';
 import { ConceptProperties } from './ConceptProperties';
 
 /** A concept in the side panel. */
-export function ConceptPanel({ conceptId }: { conceptId: Id }) {
+export function ConceptPanel({
+  conceptId,
+  passage,
+}: {
+  conceptId: Id;
+  /** Where to go in its document. */
+  passage: PassageTarget | null;
+}) {
   const concept = useConcept(conceptId);
   const { tab: wanted } = useConceptTab();
   const found = useMentions(conceptId);
@@ -30,6 +39,11 @@ export function ConceptPanel({ conceptId }: { conceptId: Id }) {
       ),
     ),
   );
+
+  const { blockId, request } = passage ?? {};
+  useEffect(() => {
+    if (blockId !== undefined && request !== undefined) showConceptTab('document');
+  }, [blockId, request]);
 
   if (!concept) return <MissingConcept />;
   return (
@@ -60,7 +74,7 @@ export function ConceptPanel({ conceptId }: { conceptId: Id }) {
       ) : tab === 'mentions' ? (
         <MentionList {...found} />
       ) : (
-        <ConceptDocument key={concept.id} concept={concept} />
+        <ConceptDocument key={concept.id} concept={concept} passage={passage} />
       )}
     </div>
   );

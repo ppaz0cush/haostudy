@@ -15,5 +15,5 @@ describe('isPage', () => {
 
 it('builds addresses that are found in texts', () => {
   expect(linkedItem(routes.concept('cpt_1'))).toEqual({ type: 'concept', id: 'cpt_1' });
-  expect(linkedItem(routes.question('qst_1'))).toEqual({ type: 'question', id: 'qst_1' });
+  expect(linkedItem(routes.question('qst_1', 'blk_1'))).toEqual({ type: 'question', id: 'qst_1' });
 });

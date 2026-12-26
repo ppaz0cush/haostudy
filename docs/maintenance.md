@@ -61,6 +61,23 @@ In `~/.haostudy`, outside of the project, so that nothing that happens to the pr
 To move to another computer, make a backup and restore it there. Data of a version from before December 2026 is not in this folder but in the
 browser; the app offers to take it over when it is opened there.
 
+## Variables
+
+Nothing has to be set. An option such as `--port` or `--data` counts more than its variable.
+
+| Variable                             | What it does                                                                                          |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `PORT`                               | Another port for `start` (5180) or `dev` (5181)                                                       |
+| `HAOSTUDY_DATA`                      | Another data folder for `start` and all commands                                                      |
+| `HAOSTUDY_KEY`                       | The key for reading a published app with `--from https://…`                                           |
+| `VITEST_MAX_WORKERS`, `E2E_WORKERS`  | How many tests run at once, when others need the computer as well. Scenarios: 6 unless told           |
+| `E2E_BUILD`                          | `keep` runs the scenarios with the build from before ([testing](testing.md#end-to-end-tests))         |
+| `HISTORIES`, `SEED`, `WORD`, `DEBUG` | Tests of the data layer ([testing](testing.md#random-histories-of-the-data-layer))                    |
+| `HAOSTUDY_STATE`                     | Set by `start` and `dev` to tell Vite where the data is. Never set it yourself                        |
+| `X_LOCAL_OBSERVABILITY`              | `true` lets Cloudflare's runtime record every request again. Off, because nothing deletes the records |
+
+Those of a release exist only at GitHub ([deployment](deployment.md#2-github)).
+
 ## Files that nothing uses
 
 An image that is taken out of a text, or whose text is deleted for good, stays in the data: the app never deletes a file. `integrity` lists
@@ -104,8 +121,10 @@ This protects the data: an app that starts with an empty database looks as if ev
 - **"written by a newer version":** the project here lacks a migration that this data already has, usually because somebody went back with Git.
   `git log --all --oneline -- server/migrations/<file from the message>` finds the version that has it. Use that one, and take back what was
   bad as [below](#going-back-when-an-update-was-bad).
-- **"is in use" or "is using http://localhost:5180":** the app or a command is still running. `health` says whether it answers.
-- **Building fails:** the message says why. `npm ci` first, if the project was updated.
+- **"is in use" or "is using http://localhost:5180":** the app or a command is still running. `health` says whether it answers, and
+  `ss -ltnp 'sport = :5180'` which program it is.
+- **"bad option" or "Unknown file extension .ts":** this terminal finds a Node.js that is too old. The README says which one is needed.
+- **Building fails:** the message says why.
 
 ### The database is damaged
 

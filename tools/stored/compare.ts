@@ -2,7 +2,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual } from 'node:util';
 import { sha256Of } from '../checksum.ts';
 import type { Source } from './source.ts';
-import { MIGRATIONS_TABLE, PRIVATE_TABLES, quoteName, readTables, type Table } from './tables.ts';
+import {
+  MIGRATIONS_TABLE,
+  NOT_COPIED_TABLES,
+  quoteName,
+  readTables,
+  type Table,
+} from './tables.ts';
 
 export interface TableComparison {
   table: string;
@@ -49,9 +55,11 @@ export async function compare(before: Source, after: Source, scope: Scope): Prom
     db.prepare('ATTACH ? AS before').run(before.file);
     db.prepare('ATTACH ? AS after').run(after.file);
     const isCompared = ({ name }: Table) =>
-      ![MIGRATIONS_TABLE, ...PRIVATE_TABLES, ...(scope === 'content' ? BOOKKEEPING : [])].includes(
-        name,
-      );
+      ![
+        MIGRATIONS_TABLE,
+        ...NOT_COPIED_TABLES,
+        ...(scope === 'content' ? BOOKKEEPING : []),
+      ].includes(name);
     const old = readTables(before.db).filter(isCompared);
     const present = readTables(after.db).filter(isCompared);
     const newColumns: string[] = [];

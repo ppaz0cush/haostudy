@@ -178,6 +178,12 @@ The app SHALL show on the page and in the side panel of a concept which concepts
 - **WHEN** a text links to a concept, and the user opens that concept
 - **THEN** the text's concept or question is listed, without reloading the page
 
+#### Scenario: Open what mentions it
+
+- **WHEN** the user clicks a concept or question in the list
+- **THEN** its text opens at the first place with the link, in the side panel, or on the page if that shows the same text
+- **AND** an answer stays hidden, and opens at that place once it is revealed
+
 #### Scenario: The link is removed
 
 - **WHEN** the last link to a concept is removed while the concept is shown

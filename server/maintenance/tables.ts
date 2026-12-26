@@ -1,14 +1,25 @@
 import { ApiError } from '../http/errors';
 
 /** Who may use the app, and what is going on at the moment. It belongs to one installation, so it never leaves it. */
-export const PRIVATE_TABLES: readonly string[] = [
+const PRIVATE = [
   'sessions',
   'credentials',
   'known_browsers',
   'failed_sign_ins',
   'remembered_answers',
   'uploads',
-];
+] as const;
+export const PRIVATE_TABLES: readonly string[] = PRIVATE;
+
+/** What the search has prepared from the records (`search/texts.ts`). It makes that again wherever it is missing. */
+const DERIVED = ['search_texts', 'search_progress'] as const;
+export const DERIVED_TABLES: readonly string[] = DERIVED;
+
+/** The user reads about each of them in every backup, so the compiler asks for the words (`tools/backup/write.ts`). */
+export type NotCopiedTable = (typeof PRIVATE | typeof DERIVED)[number];
+
+/** What a copy of the data does without. */
+export const NOT_COPIED_TABLES: readonly string[] = [...PRIVATE_TABLES, ...DERIVED_TABLES];
 
 /** Bytes arrive as a list of numbers. */
 export type Value = string | number | null | number[];
@@ -44,7 +55,7 @@ export async function readTablePage(
     .prepare('SELECT name, pk FROM pragma_table_info(?1)')
     .bind(table)
     .all<{ name: string; pk: number }>();
-  if (columns.length === 0 || PRIVATE_TABLES.includes(table)) {
+  if (columns.length === 0 || NOT_COPIED_TABLES.includes(table)) {
     throw new ApiError('not_found', `There is no table “${table}” that can be read`);
   }
   const key = columns.filter(({ pk }) => pk > 0).toSorted((a, b) => a.pk - b.pk);

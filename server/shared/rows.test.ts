@@ -195,14 +195,18 @@ async function deleteInApp(db: D1Database, ...records: [TableName, string][]): P
 /** What the search looks through: the texts that belong to concepts and questions, and what is in their drawings. */
 const SEARCHED = 3 * MANY + TOPICS + MANY + DRAWINGS;
 
+const searchFor = (db: D1Database, query: string) =>
+  search(db, { query, archived: 'any', titles: 'yes', limit: 20, offset: 0 });
+
 // Every search reads everything. A program that searches all day would use up what may be read in a day otherwise.
 it.each([
   ['nothing', 'nowhere', 0],
   ['a few records', 'drawing 1', 13],
   ['many records', 'question', MANY],
 ])('to find %s, each text is read once', async (_, query, hits) => {
+  await searchFor(env.DB, query);
   const { db, rowsRead } = counted();
-  const { total } = await search(db, { query, archived: 'any', limit: 20, offset: 0 });
+  const { total } = await searchFor(db, query);
   expect(total).toBe(hits);
   expect(rowsRead()).toBeGreaterThan(SEARCHED);
   expect(rowsRead()).toBeLessThan(SEARCHED + 4 * hits + MANY / 2);
@@ -213,6 +217,14 @@ it('to find what mentions a concept, each text and its owner are read once', asy
   const { total } = await findMentions(db, { of: 'cpt_7', limit: 50, offset: 0 });
   expect(total).toBe(0);
   expect(rowsRead()).toBeLessThan(3 * MANY + MANY / 2);
+});
+
+it('to prepare a change for the search, only what has changed is read', async () => {
+  await searchFor(env.DB, 'nowhere');
+  await changeConcept(editor(env.DB), 'cpt_3', { title: 'Overselling' });
+  const { db, rowsRead } = counted();
+  expect(await searchFor(db, 'overselling')).toMatchObject({ total: 1 });
+  expect(rowsRead()).toBeLessThan(SEARCHED + MANY / 2);
 });
 
 it('for the overview, each record is read once, and once more for each of its topics', async () => {

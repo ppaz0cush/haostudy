@@ -66,6 +66,14 @@ A new page in the settings needs only a name in `SettingsSection` (`navigation/r
 - What the user chooses is a preference: `shared/preferences/index.ts`, and a row in `settings/AppearanceSettings.tsx`.
 - How a page was left is view state: `createPersistedStore` in the feature. The rules are in `docs/architecture.md`, "View state".
 
+## Something that only the server knows
+
+1. A route in `server`, if none fits ("Where a change goes" in `server/README.md`).
+2. What app and server exchange, as a type in `src/contract`.
+3. Method in `DataGateway` (`src/data/gateway/types.ts`), written in `src/data/server/gateway.ts` and passed on by `simulated.ts`,
+   so that failures can be tried in the developer settings. A function for features in `src/data`, exported in `index.ts`.
+4. The screen says what does not work without a connection, and everything else goes on.
+
 ## A new feature module
 
 1. Create it only for a separate capability with its own screens or its own data. Otherwise extend an existing one.

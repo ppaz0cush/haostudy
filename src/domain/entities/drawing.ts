@@ -23,7 +23,7 @@ export interface DrawingContent {
   scene: JsonValue;
   /** The attachment behind each of the engine's file ids. */
   files: Record<string, Id>;
-  /** The text in the drawing. Used for descriptions and the search. */
+  /** The text in the drawing. Used for descriptions and by the search. */
   plainText: string;
 }
 

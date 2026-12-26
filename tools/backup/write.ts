@@ -14,6 +14,7 @@ import { nameFiles } from '../stored/owners.ts';
 import { readRecords, readWorkspaces } from '../stored/records.ts';
 import { temporaryFolder, type Source } from '../stored/source.ts';
 import { countAll } from '../stored/tables.ts';
+import type { NotCopiedTable } from '../../server/maintenance/tables.ts';
 import { DUMP_PATH, MANIFEST_PATH } from './contents.ts';
 import { writeCurrentContent } from './current-content.ts';
 import { writeDump } from './dump.ts';
@@ -21,14 +22,16 @@ import { fetchFiles } from './files.ts';
 import type { Manifest } from './manifest.ts';
 import { README } from './readme.ts';
 
-/** They belong to one installation. Whoever finds a backup must not be able to sign in with it. */
-const NOT_INCLUDED = {
+/** Most belong to one installation. Whoever finds a backup must not be able to sign in with it. */
+const NOT_INCLUDED: Record<NotCopiedTable, string> = {
   credentials: 'The password. An installation that is restored keeps its own or asks for a new one',
   sessions: 'Browsers that are signed in, and keys for programs',
   known_browsers: 'Browsers in which somebody has signed in before',
   failed_sign_ins: 'Attempts to sign in',
   uploads: 'Files that were on their way at that moment',
   remembered_answers: 'What programs were told about their changes, which is kept for a day',
+  search_texts: 'What the search has prepared, which it makes again',
+  search_progress: 'How far it has come with that',
 };
 
 /**

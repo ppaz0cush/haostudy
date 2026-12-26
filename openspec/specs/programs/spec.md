@@ -18,7 +18,8 @@ The server SHALL let a program with a key read, search, create, change, connect,
 #### Scenario: Searching
 
 - **WHEN** a program searches for words that only occur in a text or a drawing, with or without accents
-- **THEN** the concept or question it belongs to is found, with the passage
+- **THEN** the concept or question it belongs to is found, with the passage, and with the address of its block
+- **AND** what is saved a moment earlier is found as well
 
 #### Scenario: What mentions a concept
 

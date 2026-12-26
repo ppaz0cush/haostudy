@@ -1,0 +1,56 @@
+# Libraries
+
+What each one is for, and what to do when it is abandoned or changes completely. Read this before adding or updating one. How to update is in the
+skill `maintain-repo`. `.dependency-cruiser.cjs` enforces who may import the ones that have an owner.
+
+## Those that would hurt
+
+| Library                                                 | For                               | Known only to                                                               | The way out                                                                                                                                                                                       |
+| ------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **BlockNote** (`@blocknote/*`, `@tiptap/pm`), below 1.0 | Writing texts                     | `features/documents`                                                        | Reading, Markdown, search and merging are our own code and need no editor. Another one means rewriting `BlockEditor`, the drawing blocks and the undo of outside changes: the largest work of all |
+| **Excalidraw**, below 1.0                               | The canvas for drawings           | `features/drawings/excalidraw`, `vite.config.ts`                            | Every drawing also has an SVG, so all stay visible. [How to replace it](../src/features/drawings/README.md#replacing-excalidraw). Its scenes are stored as it writes them                         |
+| **React Flow** (`@xyflow/react`)                        | Boards and the exploration        | `features/graph-canvas`, `boards`, `exploration`                            | Positions and connections are plain records. The canvas is rewritten, no data changes                                                                                                             |
+| **Base UI**                                             | Menus, dialogs, pickers, focus    | `shared/ui`                                                                 | Replace it one component at a time behind the same props. BlockNote brings it as well                                                                                                             |
+| **Cloudflare** (`wrangler`, `@cloudflare/*`)            | The server, also on this computer | `server`, `tools/data`, `tools/release`, `wrangler.jsonc`, `vite.config.ts` | The database is an SQLite file, and Node reads it without Cloudflare: `backup` still works. The server is Hono, which also runs in Node; D1 and R2 need a small replacement                       |
+| **React**, React Router                                 | Everything visible                | everywhere                                                                  | None that is worth planning                                                                                                                                                                       |
+
+## The others in the app
+
+| Library                                  | For                                     | Used in                               | The way out                                       |
+| ---------------------------------------- | --------------------------------------- | ------------------------------------- | ------------------------------------------------- |
+| `zustand`                                | The store                               | `data`, small stores elsewhere        | A few hundred lines, or another store             |
+| `zod`                                    | Checking what comes from outside        | `contract`, `data`, `server`, `tools` | Would touch every schema in `contract`            |
+| `hono`, `@hono/zod-openapi`              | Routes of the server, their description | `server`                              | Each route is a function; the description is lost |
+| `@tanstack/react-virtual`                | Long tables                             | `shared/ui/data-table`                | One file                                          |
+| `@shikijs/*`                             | Colors in code                          | `features/documents/highlight.ts`     | Code without colors                               |
+| `@dagrejs/dagre`                         | Arranging a graph                       | `features/graph-canvas`               | One file                                          |
+| `tailwindcss`, `clsx`, `tailwind-merge`  | Styles, and joining them (`cn`)         | everywhere, `shared/lib`              | `clsx` is finished rather than abandoned          |
+| `lucide-react`, `@fontsource-variable/*` | Icons, fonts                            | everywhere, `shared/styles`           | Any others                                        |
+
+## For development
+
+They never reach the user, so replacing one costs time and no data.
+
+| Library                                                                       | For                                                                             |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `vite`, `@vitejs/plugin-react`, `typescript`                                  | Building and types                                                              |
+| `babel-plugin-react-compiler`, `@babel/core`, `@rolldown/plugin-babel`        | The React Compiler. Without it, the app works and is slower                     |
+| `vitest`, `@testing-library/*`, `jsdom`, `fake-indexeddb`, `@playwright/test` | Tests                                                                           |
+| `oxlint`, `oxlint-tsgolint`, `prettier`, `knip`, `dependency-cruiser`         | The rest of `npm run check` ([decision 0002](decisions/0002-frontend-stack.md)) |
+| `@modelcontextprotocol/*`, `ws`                                               | AI access (`mcp`). Node has no server for WebSockets of its own                 |
+| `yaml`                                                                        | Demo content                                                                    |
+
+## Held back on purpose
+
+`npm outdated` keeps showing these. Everything else can be updated.
+
+| Library                   | Stays at | Until                                                                                                                                                                                                                                       |
+| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@babel/core`             | 7        | `tests/build/react-compiler.test.ts` passes with 8 ([decision 0002](decisions/0002-frontend-stack.md))                                                                                                                                      |
+| `@cloudflare/vite-plugin` | 1        | Somebody moves `wrangler.jsonc` to the new cloudflare.config.ts, which version 2 requires. **The name of the user's database file comes from `preview_database_id`:** try it with a copy of a data folder. Version 1 still gets corrections |
+| `@types/node`             | `.nvmrc` | The project needs a newer Node. A test compares them                                                                                                                                                                                        |
+
+**Excalidraw** is changed while the app is built (`vite.config.ts`), so an update can break that. `drawings.spec` fails when the names of its files or the address of its
+fonts no longer fit. Nothing fails when only the longer time for its font worker (`.ttl||1e3`) is gone: then the pictures of drawings are larger on a slow
+start, so look for that text yourself. `package.json` also replaces three packages below it that had known vulnerabilities (`overrides`); see whether
+`npm audit` still needs that.

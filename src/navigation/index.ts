@@ -1,4 +1,5 @@
-export { peekHref, setPeekList, usePeek, usePeekList, type PeekTarget } from './peek';
+export { peekHref, peekTargetOf, setPeekList, usePeek, usePeekList, type PeekTarget } from './peek';
+export { usePagePassage, type PassageTarget } from './passage';
 export { BackButton } from './BackButton';
 export { copyLink, openInNewTab } from './link-entries';
 export { PeekLink } from './PeekLink';

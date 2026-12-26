@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import type { Mention, TableName } from '@/contract';
 import { linksIn, type Concept, type Id, type Question, type RichDocument } from '@/domain';
-import { handOverInput } from '@/shared/lib/waiting-input';
 import type { UnsavedChange } from './gateway/types';
 import { isSame } from './merge';
 import { getGateway, persistence, useSaveStatus } from './persistence';
@@ -10,7 +9,6 @@ export type { Mention } from '@/contract';
 
 /** What links to a concept or question. Only the server has all texts, so whatever was written has to be there first. */
 export async function findMentions(id: Id): Promise<Mention[]> {
-  handOverInput();
   // While saving fails, trying again would only take time.
   if (useSaveStatus.getState().phase !== 'error') await persistence.flush();
   return getGateway().findMentions(id);

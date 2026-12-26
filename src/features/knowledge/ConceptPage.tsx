@@ -2,7 +2,7 @@ import { Ellipsis } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
 import { useConcept } from '@/data';
 import { MentionedIn } from '@/features/documents';
-import { BackButton, routes } from '@/navigation';
+import { BackButton, routes, usePagePassage } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { IconButton } from '@/shared/ui/Button';
 import { DetailPage, DetailSection } from '@/shared/ui/DetailPage';
@@ -20,6 +20,7 @@ export function ConceptPage() {
   const { conceptId = '' } = useParams();
   const concept = useConcept(conceptId);
   const navigate = useNavigate();
+  const passage = usePagePassage();
   useDocumentTitle(concept?.title);
 
   if (!concept) return <MissingConcept />;
@@ -58,7 +59,7 @@ export function ConceptPage() {
     >
       <ConceptHeading key={concept.id} concept={concept} large />
       <div className="mt-4">
-        <ConceptDocument key={concept.id} concept={concept} />
+        <ConceptDocument key={concept.id} concept={concept} passage={passage} />
       </div>
     </DetailPage>
   );

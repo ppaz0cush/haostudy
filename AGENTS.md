@@ -39,7 +39,8 @@ user has written instead of the app.
 ## Rules
 
 1. **Never lose the user's knowledge**, and never change it on your own: no corrections, no summaries, no cleaning up. Stored data changes
-   only through migrations. Deleting offers Undo. When in doubt about data, stop and add a test first.
+   only through migrations, and only grows: never rename, reuse or remove a property ([why](docs/database.md#what-is-stored-only-grows)).
+   Deleting offers Undo. When in doubt about data, stop and add a test first.
 2. **Rules live in the domain.** Every change goes through `transact` with a domain operation; no component changes entities on its own.
    What is offered in more than one place is an action (`…-actions.ts`).
 3. **Respect the boundaries** in `.dependency-cruiser.cjs`. Import other features through `index.ts`. A library is imported only in the
@@ -50,7 +51,7 @@ user has written instead of the app.
 6. **Keep files focused.** Around 300 lines is a reason to look for a second responsibility.
 7. **Comments explain why**, never what.
 8. **Ids and URLs are stable.** People bookmark them, and tests use them.
-9. **A new dependency needs a reason** that is worth a line in `docs/decisions`. Pin its version.
+9. **A new dependency needs a reason** that is worth a line in [docs/libraries.md](docs/libraries.md). Pin its version.
 
 ## Commands
 

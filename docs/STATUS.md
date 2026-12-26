@@ -14,15 +14,16 @@ each other. His data comes before everything.
 
 Everything in `openspec/specs` works on a local server: knowledge, documents, drawings, boards, questions, practice, exploration,
 settings, sign-in, several tabs and computers, and taking over the data from the browser. Texts, drawings and details have a version
-history, and what is deleted goes to the trash. Programs and AI agents can use everything with a key ([api.md](api.md)). `npm start` keeps the
+history, and what is deleted goes to the trash. Ctrl+K finds what is written inside of texts and drawings. Programs and AI agents can use everything with a key ([api.md](api.md)). `npm start` keeps the
 data in `~/.haostudy`, and tools look into it, back it up and bring it back ([maintenance.md](maintenance.md)). GitHub runs all checks and browser
 scenarios after every push.
 
 ## Now
 
-**In progress on 2026-12-26:** a review of the whole project in five areas, on the branches `ppaz0cush/review-app`, `-server`, `-tools`, `-versions` and
-`-tests`, each in a worktree of its own (`git worktree list`). They are merged into `feat/backend` one by one. New features for the user's preparation
-follow. If this was interrupted: merge what is complete, and give up the rest.
+**In progress on 2026-12-26:** the whole project was reviewed in five areas. App, server, tools and stored data are merged; the tests follow
+(`ppaz0cush/review-tests`). New features for the user are on `ppaz0cush/build-…`, each in a worktree of its own (`git worktree list`): links between
+texts with "@", templates, long notes and pasting from Notion, and a safe start with updates by a button (`everyday`). They are merged into
+`feat/backend` when they are finished. If this was interrupted: merge what is complete, and give up the rest.
 
 **Next: the user tries it.** An instance with demo content is at http://localhost:5200, with its data in `~/haostudy-acceptance`. If it does not
 run any more, start it in the folder of `feat/backend`: `npm start -- --data ~/haostudy-acceptance --port 5200`. Fix what the user finds first.
@@ -43,7 +44,6 @@ README of `src/data`. Four independent audits and two security reviews have look
 
 - Four findings of the security review are open: [SECURITY-REVIEW.md](../SECURITY-REVIEW.md). The user has decided that security has no priority. Check
   or restore only backups that you have made yourself.
-- Search in the app covers titles and descriptions, not the text of documents and drawings. The API for programs has a full-text search.
 - The layout is made for a desktop window. It adapts down to about 1,000 pixels; phones are not supported.
 - AI assistants that use MCP only reach the app while it is open in a tab, and cannot change data. With a key, the API can do both.
 - Texts above about 20 pages can take programs too long on Cloudflare's free plan ([api.md](api.md)), and saving one of 100 pages in the app may as

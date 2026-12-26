@@ -1,5 +1,6 @@
 import type {
   ContentTable,
+  FoundPage,
   KeptWorkspace,
   Mention,
   Position,
@@ -178,6 +179,8 @@ export interface DataGateway {
   history: HistoryGateway;
   /** Everything whose stored text links to a concept or question. Nothing when that is not stored itself. */
   findMentions(id: Id): Promise<Mention[]>;
+  /** What is in use and has all of the words, but not all of them in its title. `query` as `LONGEST_QUERY` allows. */
+  searchTexts(query: string, limit: number): Promise<FoundPage>;
   /** What the user has chosen. It does not belong to a workspace. */
   loadSettings(): Promise<Settings>;
   /** Changes the given settings, and returns all of them. */

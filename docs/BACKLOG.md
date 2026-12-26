@@ -10,7 +10,6 @@ _Empty until the user has given feedback._
 
 - **AI assistants that write through MCP.** With a key, they can do that through the API already ([api.md](api.md)). MCP would make it easier for
   assistants without a terminal. To decide: which changes need a confirmation, and how the user sees what was changed.
-- **Full-text search** in documents and drawings for the user. `GET /search` does it for programs and assistants already.
 - **Diagrams from text** (Mermaid) as another kind of block, when drawing them is too slow.
 - **Spaced repetition.** Suggest due questions from the review history (`QuestionReview`), which is recorded already.
 - **Interview simulation.** Timed sessions with follow-up questions, based on the practice session.
@@ -54,6 +53,11 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 ## Technical debt
 
+- `@cloudflare/vite-plugin` 2 needs another configuration, and that decides the name of the user's database file. Try it with a copy of a data folder
+  ([libraries](libraries.md)).
+- A backup reads every file into memory, about five times the size of the archive (`tools/backup`). Worth changing when an archive passes 1 GB.
+- The demo content has no drawing, so drawings can only be tried by hand.
+- Failures in the tests of the server name a wrong line, because their project has no source maps (`vite.config.ts`).
 - `Question.difficulty` is stored, but not shown since schema version 5. The user was told that the values are kept, so ask before
   a migration removes it.
 - Many tests depend on details of the demo content (`src/mock-data/generate.ts`).

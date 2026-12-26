@@ -73,11 +73,6 @@ test.describe('“@” in a text', () => {
     await expect(panel(page).getByRole('listitem')).toHaveText([/^Design a rate limiter/]);
     // A question is named and not quoted, because what it says is the answer.
     await expect(panel(page)).not.toContainText('Shards come from');
-    await panel(page)
-      .getByRole('link', { name: /Design a rate limiter/ })
-      .click();
-    await expect(panel(page, 'Question').getByText('Reveal answer')).toBeVisible();
-    await expect(panel(page, 'Question')).not.toContainText('Shards come from');
   });
 
   test('offers what was changed last at first, and never the text itself', async ({ page }) => {
@@ -237,6 +232,24 @@ test.describe('a link between texts', () => {
     await answer.getByRole('link', { name: 'Redis Cluster' }).click();
     await expect(title(page)).toHaveValue('Redis Cluster');
     await expect(answer).toBeVisible();
+  });
+
+  test('leads from a concept to the place that mentions it, and does not reveal an answer', async ({
+    page,
+  }) => {
+    await openAnswer(page);
+    await page.keyboard.type('Shards come from @redis clus');
+    await expect(chosen(page)).toContainText('Redis Cluster');
+    await page.keyboard.press('Enter');
+    await waitUntilSaved(page);
+
+    await page.goto('/concepts/cpt_redis-cluster');
+    await mentions(page).getByRole('link').click();
+    const question = panel(page, 'Question');
+    await expect(question.getByText('Answer it yourself first')).toBeVisible();
+    await expect(question).not.toContainText('Shards come from');
+    await question.getByRole('button', { name: 'Reveal answer' }).click();
+    await expect(question.getByText('Shards come from')).toBeInViewport({ ratio: 1 });
   });
 
   test('keeps its words when the concept is renamed, and leads to the trash while it is deleted', async ({

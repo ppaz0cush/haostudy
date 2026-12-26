@@ -9,6 +9,7 @@ import {
 } from '@/contract';
 import { nowIso } from '@/domain';
 import { ApiError } from '../http/errors';
+import { DERIVED_TABLES } from '../maintenance/tables';
 import { DEFINITIONS } from '../records/definitions';
 
 export interface WorkspaceRow {
@@ -167,19 +168,27 @@ async function countRecords(
   ) as Record<TableName, number>;
 }
 
+const RECORD_TABLES = PARENTS_FIRST.toReversed().map((name) => DEFINITIONS[name]);
+
+/** Every table with something of a workspace in it. What refers to others comes before them. */
+export const WORKSPACE_TABLES: readonly string[] = [
+  ...RECORD_TABLES.flatMap(({ fields }) =>
+    Object.values(fields).flatMap((field) => ('table' in field ? [field.table] : [])),
+  ),
+  ...RECORD_TABLES.map(({ table }) => table),
+  ...DERIVED_TABLES,
+  'changes',
+  'content_versions',
+];
+
 /** Deletes everything in a workspace for good, except for its files, which others may use as well. */
 export async function deleteWorkspace(db: D1Database, id: string): Promise<void> {
-  const tables = PARENTS_FIRST.toReversed().map((name) => DEFINITIONS[name]);
-  const lists = tables.flatMap(({ fields }) =>
-    Object.values(fields).flatMap((field) => ('table' in field ? [field.table] : [])),
-  );
-  const everything = [...lists, ...tables.map(({ table }) => table), 'changes', 'content_versions'];
   try {
     await db.batch([
       db
         .prepare("UPDATE workspaces SET head = iif(status <> 'current', head, NULL) WHERE id = ?1")
         .bind(id),
-      ...everything.map((table) =>
+      ...WORKSPACE_TABLES.map((table) =>
         db.prepare(`DELETE FROM ${table} WHERE workspace_id = ?1`).bind(id),
       ),
       db.prepare('DELETE FROM workspaces WHERE id = ?1').bind(id),

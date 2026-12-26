@@ -50,7 +50,8 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
 ```
 
 - **All metadata is in memory** (concepts, relationships, boards, questions). A personal workspace is a few
-  thousand small records, so search, filters and graph traversal run locally and synchronously.
+  thousand small records, so searching titles, filters and graph traversal run locally and synchronously. Only the
+  words inside of texts are searched by the server, which has all of them.
 - **Documents, drawings and attachments load on demand** and are cached (`data/content-cache.ts`).
 - **Writes are optimistic.** `transact` applies a domain operation atomically, notes which records changed, and
   returns immediately. Saving happens afterwards, coalesced per record, in one atomic batch.
@@ -97,12 +98,14 @@ the user loses nothing by it; then a comment says why.
 
 ## Replacing a part
 
-| Part                  | Known only to                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------ |
-| Cloudflare, D1, R2    | `server/`, `wrangler.jsonc`, `vite.config.ts`                                              |
-| The server as a whole | `data/server`, which implements `DataGateway` (`data/gateway/types.ts`)                    |
-| BlockNote, Excalidraw | `features/documents` and `features/drawings`. What is stored is our own format             |
-| React Flow            | `features/graph-canvas`, `boards` and `exploration`. Nodes and positions are plain records |
+| Part                  | Known only to                                                                                                                |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare, D1, R2    | `server/`, `wrangler.jsonc`, `vite.config.ts`                                                                                |
+| The server as a whole | `data/server`, which implements `DataGateway` (`data/gateway/types.ts`)                                                      |
+| BlockNote, Excalidraw | `features/documents` and `features/drawings`. A drawing is stored as Excalidraw writes it, with an SVG that needs no library |
+| React Flow            | `features/graph-canvas`, `boards` and `exploration`. Nodes and positions are plain records                                   |
+
+All libraries, what they are for and the way out: [libraries.md](libraries.md).
 
 ## Performance
 

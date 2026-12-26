@@ -10,6 +10,7 @@ What the app, the server and backup files have to agree on. Both sides import it
 | `wire.ts`              | Records as they travel: the content of documents and drawings is JSON within a string       |
 | `api.ts`, `account.ts` | Requests, answers and error codes of the API                                                |
 | `mentions.ts`          | What links to a concept or question                                                         |
+| `search.ts`            | What a search finds, and how much it can look for at once                                   |
 | `password.ts`          | Derives the proof of a password. The browser, the tools and the tests use the same function |
 
 - **`currentSchemaVersion()`** is the version of the data format. The app sends it with every request, and the server refuses an

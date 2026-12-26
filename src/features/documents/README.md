@@ -7,6 +7,8 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   document can be read. Give it a `key` with the owner's id. An editor that is open is never unmounted, whatever happens to the
   document: the user may be typing, and without the editor the letters would be shortcuts.
 - `StoredReader` and `DocumentReader` show a document without the editor. Many of them fit on one page.
+- `show-passage.ts` scrolls to the `passage` that `EditableDocument` is given and marks it. It finds blocks by their id in the
+  editor and in the reader. It must not change the editor's elements, because the editor would take that for something written.
 - `MissingText` is what both show when a concept or question refers to a text that is not stored. That must not look empty.
 - `SafeEditor` starts the editor, or shows the document with the reader and a notice if it contains something that the editor
   does not know (`unknownContent` in the domain). BlockNote fails with such content, and saving would lose it.
@@ -39,13 +41,14 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
 - `stored-files.ts` saves stored files, and `EditorToolbar.tsx` makes “Download” in BlockNote's toolbar use it. Never open a
   stored file in a tab: a script in it, for example in an SVG, would run with access to the app's data.
 - `highlight.ts` is the shared syntax highlighter. Add a language to both maps there.
-- Links to `/concepts/…` and `/questions/…` open the side panel (`document-links.ts`).
+- Links to `/concepts/…` and `/questions/…` open the side panel (`document-links.ts`), at a passage if they end with
+  the id of a block.
 - `MentionMenu.tsx` is the list behind “@”, and `mention-options.ts` decides what it offers and when it stays away. It uses BlockNote's
   suggestion menu, which takes Enter as long as it is open, even if it is empty: an empty list has to be closed. Choosing something
   removes what was typed after “@”, so the undo step has to begin before that (`startUndoStep`). Its
   list always has a selected entry and takes Enter. When only “Create …” is left, a hidden entry (`none`) is the selected one, and
   `prepareEnter` closes the list, so that Enter after “as @levelsio says” is a new line and not a new concept.
-- `MentionedIn` lists where a concept or question is mentioned. `useMentions` asks the server, and again when a text was stored
+- `MentionedIn` lists where a concept or question is mentioned, and leads to the first of these places. `useMentions` asks the server, and again when a text was stored
   (`src/data/mentions.ts`).
 
 `document.css` (reader) and `editor-theme.css` (editor) must look the same. BlockNote's own CSS is not in a

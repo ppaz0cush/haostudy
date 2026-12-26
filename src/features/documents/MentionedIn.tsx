@@ -21,14 +21,14 @@ export function MentionList({ mentions, problem, reload }: Mentions) {
   if (!mentions) return problem ? <LoadProblem reason={problem} onRetry={reload} /> : null;
   return (
     <ul>
-      {mentions.map(({ type, id, title }) => (
+      {mentions.map(({ type, id, title, blockId }) => (
         <li
           key={id}
           className="-mx-1.5 flex min-h-7 items-start gap-2 rounded-md px-1.5 py-1 hover:bg-hover"
         >
           <ItemIcon type={type} className="mt-1" />
           <PeekLink
-            item={{ type, id }}
+            item={{ type, id, blockId }}
             onClick={() =>
               setPeekList(
                 type,

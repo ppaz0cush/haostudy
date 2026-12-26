@@ -24,6 +24,7 @@ from `index.ts` only.
 | `content-summary.ts`, `storage-use.ts`                   | What is in some data, for comparing it, and how much space is used                    |
 | `fit-snapshot.ts`                                        | Makes data from elsewhere follow the rules of the database before it is imported      |
 | `legacy/`                                                | Reads what versions until December 2026 kept in the browser. It never changes it      |
+| `search.ts`                                              | Searching in texts, which only the server has completely. Saves before it asks        |
 | `mentions.ts`                                            | What links to a concept or question. Saves before it asks, and says when to ask again |
 | `history.ts`                                             | Earlier versions of a text or drawing, earlier values, and putting them back          |
 | `trash.ts`, `ownerless.ts`                               | What was deleted, texts without an owner, restoring, and deleting for good            |

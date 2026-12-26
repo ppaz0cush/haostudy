@@ -74,9 +74,7 @@ export async function runTool([name, ...rest]: readonly string[]): Promise<numbe
     if (report) show(report, wantsJson);
     return !report || report.isFine ? FINE : NOT_FINE;
   } catch (reason) {
-    const error = isDamage(reason)
-      ? new DamagedDatabase('with this data', (reason as Error).message)
-      : reason;
+    const error = explain(reason);
     const isUsage = String((error as { code?: string }).code).startsWith('ERR_PARSE_ARGS');
     const isExpected = isUsage || error instanceof Refusal;
     const { message, stack } = error as Error;
@@ -85,6 +83,19 @@ export async function runTool([name, ...rest]: readonly string[]): Promise<numbe
     if (isUsage) console.error(`\n${describe(command)}`);
     return NOT_DONE;
   }
+}
+
+/** Says in plain words what happens to every computer some day, whichever command notices it. */
+export function explain(error: unknown): unknown {
+  const { message } = error as Error;
+  if (isDamage(error)) return new DamagedDatabase('with this data', message);
+  // Node, SQLite and the bundler have no code in common.
+  if (/ENOSPC|no space left on device|disk is full/i.test(message)) {
+    return new Refusal(
+      'The disk is full. What was there before is unchanged. Make room, and run the command again. “df -h . /tmp /mnt/c” shows how much is free, in WSL also on the disk of Windows.',
+    );
+  }
+  return error;
 }
 
 const show = ({ isFine, text, data }: Report, wantsJson: boolean): void =>

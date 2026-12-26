@@ -5,6 +5,8 @@ import { useLoaded } from '@/shared/hooks/use-loaded';
 /** A concept or question whose text links to the one that is shown. */
 export interface MentioningItem extends LinkedItem {
   title: string;
+  /** The first place in its text with the link. */
+  blockId: Id | undefined;
 }
 
 export interface Mentions {
@@ -26,9 +28,11 @@ export function useMentions(id: Id): Mentions {
 
   const found = loaded.value?.id === id ? loaded.value.found : undefined;
   const mentions = found
-    ?.flatMap(({ type, id: from }): MentioningItem[] => {
+    ?.flatMap(({ type, id: from, blockIds }): MentioningItem[] => {
       const item = (type === 'concept' ? concepts : questions).get(from);
-      return item && item.archivedAt === null ? [{ type, id: from, title: item.title }] : [];
+      return item && item.archivedAt === null
+        ? [{ type, id: from, title: item.title, blockId: blockIds[0] }]
+        : [];
     })
     .toSorted((a, b) => b.type.localeCompare(a.type) || a.title.localeCompare(b.title));
   return { mentions, problem: loaded.problem, reload: loaded.reload };

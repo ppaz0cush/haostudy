@@ -1,5 +1,4 @@
 /dist
-/dist-app
 /dist-test
 coverage
 playwright-report

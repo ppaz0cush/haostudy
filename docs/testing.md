@@ -10,7 +10,8 @@
 | `npx vitest run --project tools` | the tools, with databases and backups in temporary folders. Not part of `check`, but GitHub runs them | 90 s  |
 
 `check` runs by itself before every commit and merge, and refuses it when something fails (`.githooks`, switched on by
-`npm install`). It looks at the files as they are, not only at what is part of the commit. Git does not ask it for commits that
+`npm install`). It looks at the files as they are, not only at what is part of the commit. When nothing but Markdown has changed, only what
+reads documents is checked (`check:docs`): a new test of that kind has to be named there. Git does not ask it for commits that
 `rebase`, `cherry-pick` and `revert` make, so run it yourself after those. Run `test:e2e` when behavior
 changed, and `test:perf` after changes to tables, boards, the editor or the data layer.
 
@@ -70,6 +71,7 @@ Not covered: requests that take too long, backups as ZIP files, drawings within 
 - `tests/e2e/stored.ts` looks at what the server has stored, and changes it as another computer would.
 - A test fails when the page logs an error to the console or violates the security policy (`public/_headers`). `allowErrors` takes one expression for errors that are expected.
 - `reload(page)` waits until everything is saved. To test what happens in the last moment, use `page.reload()`.
+- Keys go nowhere before the app has started. Use `visit(page, path)` instead of `page.goto` when a test begins with one.
 - Find elements by role and name. A name matches as part of a longer one, so add `exact: true` for short words.
 - One file: `npx playwright test --project=e2e boards.spec`. It builds the app first, which takes six seconds. `E2E_BUILD=keep` uses
   the build from before, when only a test has changed. The filter applies to the whole path, so `boards` alone runs everything in a
@@ -111,5 +113,6 @@ a board with 300 nodes). Median and worst time from the input event to the frame
 
 **The server.** Writing for 15 seconds sends 3 requests, dragging a node five times sends one. A usual request needs 0.3 to 2 ms of CPU
 here, and Cloudflare's computers are about 2.5 times slower, for a limit of 10 ms. The exception is a text of 100 pages (680 kB): saving
-it takes 5 ms here, so it may be too much for the free plan when it happens often. Importing the demo content writes 27,000 of the 100,000
+it takes 5 ms here, so it may be too much for the free plan when it happens often. So does the first search after an import, which prepares all
+texts at once; later ones prepare only what was changed. Importing the demo content writes 27,000 of the 100,000
 rows that are free per day. Memory of the page: 11 MB after the start, 20 MB after 15 documents and 3 boards.

@@ -2,6 +2,7 @@ import {
   TABLE_NAMES,
   type ContentTable,
   type Delta,
+  type FoundPage,
   type Mention,
   type MentionPage,
   type Position,
@@ -49,6 +50,9 @@ const ATTEMPTS = 3;
 interface SettingsAnswer {
   settings: Settings;
 }
+
+/** Somebody is waiting for it at every letter, so it has to become clear soon that there is no connection. */
+const SEARCH_TIMEOUT = 10_000;
 
 const DAY = 24 * 60 * 60_000;
 
@@ -199,6 +203,14 @@ export function createServerGateway(
         }
       }
       return mentions;
+    },
+
+    searchTexts(query, limit) {
+      const parameters = { query, limit: String(limit), archived: 'no', titles: 'no' };
+      return connection.get<FoundPage>(
+        `/search?${new URLSearchParams(parameters)}`,
+        SEARCH_TIMEOUT,
+      );
     },
 
     loadSettings: async () => (await connection.get<SettingsAnswer>('/settings')).settings,

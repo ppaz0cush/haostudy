@@ -3,12 +3,20 @@ import { transact } from '@/data';
 import { updateConcepts, type Concept } from '@/domain';
 import { EditableDocument } from '@/features/documents';
 import { openHistory } from '@/features/history';
+import type { PassageTarget } from '@/navigation';
 import { forgetJustCreated, isJustCreated } from './new-concept';
 
 const TOUCH_INTERVAL = 60_000;
 
 /** The concept's document. It comes into existence with the first thing the user writes. */
-export function ConceptDocument({ concept }: { concept: Concept }) {
+export function ConceptDocument({
+  concept,
+  passage,
+}: {
+  concept: Concept;
+  /** Where to go in the document. */
+  passage: PassageTarget | null;
+}) {
   const [autoFocus] = useState(() => isJustCreated(concept.id));
   useEffect(forgetJustCreated, []);
 
@@ -33,6 +41,7 @@ export function ConceptDocument({ concept }: { concept: Concept }) {
       placeholder="Write what you know, or press “/” for headings, lists, code, tables and images"
       autoFocus={autoFocus}
       isLast
+      passage={passage}
     />
   );
 }
