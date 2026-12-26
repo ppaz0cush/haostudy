@@ -81,6 +81,28 @@ The app SHALL offer lines and headings that hide and show what is nested below t
 - **WHEN** a text is exported, put into a backup, read by a program or shown in the version history
 - **THEN** everything that is folded is there, and in the version history it is open
 
+### Requirement: Headings at the side
+
+The page of a concept or a question SHALL list the headings of a long text next to it: from about one and a half screens and
+three headings on, with the three highest levels that the text uses. The list stays in view while the user scrolls, and marks
+the section that is being read. It appears together with the text, and therefore never with an answer that is hidden. It is
+left out where the page has no room beside the text, and in the side panel.
+
+#### Scenario: Going to a section
+
+- **WHEN** the user clicks a heading at the side
+- **THEN** the page scrolls to it, closed parts around it open, and Back still leads to where the user came from
+
+#### Scenario: Reading on
+
+- **WHEN** the user scrolls into another section
+- **THEN** that section is marked at the side
+
+#### Scenario: Hidden answer
+
+- **WHEN** the user opens a question whose answer is long
+- **THEN** no headings appear until the answer is revealed
+
 ### Requirement: One document in several places
 
 The app SHALL keep everything that is written into a document that is open in more than one place, be it the page and the side panel or two tabs, and SHALL show it in all of them.

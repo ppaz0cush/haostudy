@@ -1,6 +1,7 @@
 import { Ellipsis } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
 import { useConcept } from '@/data';
+import { OutlinePlace, OutlineProvider } from '@/features/documents';
 import { BackButton, routes, usePagePassage } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { IconButton } from '@/shared/ui/Button';
@@ -24,41 +25,44 @@ export function ConceptPage() {
 
   if (!concept) return <MissingConcept />;
   return (
-    <DetailPage
-      title={concept.title}
-      back={<BackButton fallback={routes.knowledge} />}
-      actions={
-        <IconButton
-          icon={Ellipsis}
-          label="Concept actions"
-          onClick={(event) => {
-            const anchor = event.currentTarget;
-            openMenu(
-              anchor,
-              conceptMenu([concept], {
+    <OutlineProvider>
+      <DetailPage
+        title={concept.title}
+        back={<BackButton fallback={routes.knowledge} />}
+        actions={
+          <IconButton
+            icon={Ellipsis}
+            label="Concept actions"
+            onClick={(event) => {
+              const anchor = event.currentTarget;
+              openMenu(
                 anchor,
-                navigate: (path) => void navigate(path),
-                addToBoard: (ids) => openBoardPicker(anchor, ids),
-              }),
-            );
-          }}
-        />
-      }
-      aside={
-        <>
-          <ConceptProperties concept={concept} />
-          {CONCEPT_SECTIONS.map(({ tab, title, Content }) => (
-            <DetailSection key={tab} title={title}>
-              <Content concept={concept} />
-            </DetailSection>
-          ))}
-        </>
-      }
-    >
-      <ConceptHeading key={concept.id} concept={concept} large />
-      <div className="mt-4">
-        <ConceptDocument key={concept.id} concept={concept} passage={passage} />
-      </div>
-    </DetailPage>
+                conceptMenu([concept], {
+                  anchor,
+                  navigate: (path) => void navigate(path),
+                  addToBoard: (ids) => openBoardPicker(anchor, ids),
+                }),
+              );
+            }}
+          />
+        }
+        aside={
+          <>
+            <ConceptProperties concept={concept} />
+            <OutlinePlace />
+            {CONCEPT_SECTIONS.map(({ tab, title, Content }) => (
+              <DetailSection key={tab} title={title}>
+                <Content concept={concept} />
+              </DetailSection>
+            ))}
+          </>
+        }
+      >
+        <ConceptHeading key={concept.id} concept={concept} large />
+        <div className="mt-4">
+          <ConceptDocument key={concept.id} concept={concept} passage={passage} />
+        </div>
+      </DetailPage>
+    </OutlineProvider>
   );
 }

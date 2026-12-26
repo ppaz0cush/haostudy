@@ -36,6 +36,8 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   several lines become one callout. Lines of the app's menus look the same everywhere (`shared/ui/menu-look.ts`).
 - `CalloutBlock.tsx` is the box for hints. What it contains is nested in it, which is why every tool that visits the children of a block
   finds it without knowing callouts. `callout-look.ts` has the icon, color and meaning of each kind, also for the reader.
+- `DocumentOutline.tsx` lists the headings of a long text. A page that wants them has an `OutlineProvider` around it and an `OutlinePlace` beside
+  the text; `EditableDocument` puts them there. Which headings, and from which length on, says `documentOutline` in the domain.
 - `FoldedPart.tsx` folds in the reader. It keeps what is open where BlockNote does (`toggle-<id of the block>` in the browser), because the
   reader is what the user sees until the editor is there. That belongs to this browser and not to the document.
 - `DrawingBlock.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, and inserting and pasting,

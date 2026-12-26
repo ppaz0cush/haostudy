@@ -9,7 +9,7 @@ const hasBlock = (blocks: readonly DocBlock[], id: Id): boolean =>
   blocks.some((block) => block.id === id || hasBlock(block.children, id));
 
 /** What a block shows itself, without the blocks that are nested below it. A drawing is empty for a moment. */
-function contentOf(text: HTMLElement, id: Id): HTMLElement | null {
+export function contentOf(text: HTMLElement, id: Id): HTMLElement | null {
   const name = CSS.escape(id);
   const block = text.querySelector<HTMLElement>(
     `.bn-block-outer[data-id="${name}"], [data-block="${name}"]`,
@@ -30,6 +30,14 @@ function openFolded(content: HTMLElement): void {
     toggle.querySelector<HTMLElement>(':scope > [aria-expanded="false"]')?.click();
     toggle = toggle.parentElement?.closest('.bn-toggle-frame');
   }
+}
+
+/** Goes to the beginning of a block, wherever it is. */
+export function goToBlock(text: HTMLElement, id: Id): void {
+  const content = contentOf(text, id);
+  if (!content) return;
+  openFolded(content);
+  scrollTo(text, content);
 }
 
 /** Not with a class: the editor would take a change of its elements for something that was written. */
