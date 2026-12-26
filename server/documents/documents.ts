@@ -32,6 +32,7 @@ function editDocument(
     target.documents,
     target.concepts,
     target.questions,
+    target.attempts,
     target.templates,
     ...loadShown(referencesIn(sent), target),
   ];
@@ -49,8 +50,15 @@ function editDocument(
         documents: everything('documents'),
         concepts: everything('concepts'),
         questions: everything('questions'),
+        attempts: everything('attempts'),
         templates: everything('templates'),
       });
+      if (owner?.table === 'attempts') {
+        throw new ApiError(
+          'forbidden',
+          'This is an attempt of the user, which shows what they knew that day. It can only be read. What they should know is the answer to the question',
+        );
+      }
       if (isWholeText && !editor.expected && !isEmptyDocument(before)) {
         throw new ApiError(
           'version_required',

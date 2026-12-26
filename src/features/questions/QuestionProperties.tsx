@@ -1,6 +1,6 @@
-import { CalendarClock, CircleDashed, Flag, SignalHigh, Tags } from 'lucide-react';
+import { CalendarClock, CircleDashed, Flag, Link2, SignalHigh, Tags } from 'lucide-react';
 import { confidenceLabel, type Question } from '@/domain';
-import { DateProperties, PriorityBadge, StatusBadge } from '@/features/knowledge';
+import { DateProperties, PriorityBadge, ReferenceList, StatusBadge } from '@/features/knowledge';
 import { TopicTags } from '@/features/topics';
 import { plural } from '@/shared/lib/format';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
@@ -57,6 +57,12 @@ export function QuestionProperties({ question }: { question: Question }) {
         ) : (
           <span className="text-fg-faint">Never</span>
         )}
+      </Property>
+      <Property icon={Link2} label="References">
+        <ReferenceList
+          references={question.references}
+          onChange={(references) => questionActions.update(ids, { references }, 'Edit references')}
+        />
       </Property>
       <DateProperties collection="questions" record={question} />
     </div>

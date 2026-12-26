@@ -10,8 +10,14 @@ import {
   type Selection,
   type Subquery,
 } from '../shared/selection';
-import { reviewsOf } from './questions';
-import { toReview, type NewReview, type ReviewAnswer } from './schema';
+import { attemptsOf, reviewsOf } from './questions';
+import {
+  toAttempt,
+  toReview,
+  type AttemptAnswer,
+  type NewReview,
+  type ReviewAnswer,
+} from './schema';
 
 export async function listReviews(
   db: D1Database,
@@ -25,6 +31,21 @@ export async function listReviews(
     conditions: [reviewsOf([questionId]).condition],
     order: 't.reviewed_at DESC, t.id',
     convert: toReview,
+  });
+}
+
+export async function listAttempts(
+  db: D1Database,
+  questionId: Id,
+  page: PageRequest,
+): Promise<Page<AttemptAnswer>> {
+  await readRecord(db, 'questions', questionId);
+  return listPage(db, {
+    ...page,
+    table: 'attempts',
+    conditions: [attemptsOf([questionId]).condition],
+    order: 't.created_at DESC, t.id',
+    convert: toAttempt,
   });
 }
 
@@ -45,13 +66,17 @@ export const addReview = (
     },
   });
 
-/** The question with all its reviews, because the next one starts from what this one has set. */
+/** The question with all its reviews, because the next one starts from what this one has set, and its attempts. */
 const siblingsOf = (id: Id): Selection[] => {
   const question: Subquery = {
     select: `SELECT question_id FROM question_reviews WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ?`,
     values: [id],
   };
-  return [reviewsOf(question), select('questions', isOneOf('t.id', question))];
+  return [
+    reviewsOf(question),
+    attemptsOf(question),
+    select('questions', isOneOf('t.id', question)),
+  ];
 };
 
 export const changeReview = (

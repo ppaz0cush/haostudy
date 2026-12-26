@@ -23,6 +23,7 @@ export const REFERENCES = {
   boardNodes: { boardId: 'boards', conceptId: 'concepts' },
   questions: { answerDocumentId: 'documents', topicIds: 'topics', conceptIds: 'concepts' },
   questionReviews: { questionId: 'questions' },
+  attempts: { questionId: 'questions', documentId: 'documents', reviewId: 'questionReviews' },
   savedViews: {},
   templates: { documentId: 'documents' },
 } as const satisfies {

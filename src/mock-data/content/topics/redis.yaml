@@ -1633,6 +1633,9 @@ questions:
     concepts: [redis-rate-limiter, token-bucket, sliding-window]
     difficulty: medium
     priority: high
+    links:
+      - title: Distributed rate limiter, Hello Interview
+        url: https://www.hellointerview.com/learn/system-design/problem-breakdowns/distributed-rate-limiter
     answer: |
       The counter has to be shared, so it lives in Redis under a key such as `limit:{user-id}`.
 

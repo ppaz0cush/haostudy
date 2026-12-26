@@ -45,7 +45,8 @@ interface EditableDocumentProps {
   /** Offered when the text is not stored any more. */
   onOpenHistory: () => void;
   placeholder?: string;
-  autoFocus?: boolean;
+  /** Starts at the first letter, or behind the last one to go on with the text. */
+  autoFocus?: boolean | 'end';
   /** Nothing comes below it on the page, so the empty space there belongs to the text. */
   isLast?: boolean;
   /** Whether an empty text says what it can start with. */

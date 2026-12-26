@@ -9,7 +9,7 @@ changes them as he finds out what works for him.
 
 ### Requirement: Starting an empty text
 
-An empty text of a concept or question SHALL offer the templates that have a text in one quiet line below the cursor, in the order of the user. It SHALL disappear with the first letter without moving anything, and nobody SHALL have to dismiss it.
+An empty text of a concept, question or attempt SHALL offer the templates that have a text in one quiet line below the cursor, in the order of the user. It SHALL disappear with the first letter without moving anything, and nobody SHALL have to dismiss it.
 
 #### Scenario: Start with a click
 

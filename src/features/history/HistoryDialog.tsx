@@ -12,11 +12,16 @@ import { TrashLink } from './TrashLink';
 
 type HistoryTab = 'text' | 'drawings' | 'details';
 
-const NOUNS = { concepts: 'concept', questions: 'question', templates: 'template' };
+const NOUNS = {
+  attempts: 'attempt',
+  concepts: 'concept',
+  questions: 'question',
+  templates: 'template',
+};
 
-/** Everything that a concept, question or template has been, with a way back to it. */
+/** Everything that a concept, question, attempt or template has been, with a way back to it. */
 export function HistoryDialog({ owner }: { owner: TextOwner }) {
-  const record = useEntities((state) => state[owner.collection].get(owner.id));
+  const title = useTitle(owner);
   const details = useDetails(owner);
   const document = useDocument(textIdOf(owner));
   const [tab, setTab] = useState<HistoryTab>('text');
@@ -33,7 +38,7 @@ export function HistoryDialog({ owner }: { owner: TextOwner }) {
   const tabs: TabItem<HistoryTab>[] = [
     { value: 'text', label: owner.collection === 'questions' ? 'Answer' : 'Text' },
     ...(drawing ? [{ value: 'drawings', label: 'Drawings' } as const] : []),
-    // A template has nothing but its name and its text.
+    // Attempts and templates have nothing but their text, and a name.
     ...(details ? [{ value: 'details', label: 'Details' } as const] : []),
   ];
 
@@ -42,10 +47,10 @@ export function HistoryDialog({ owner }: { owner: TextOwner }) {
       open
       onOpenChange={closeHistory}
       title="Version history"
-      description={record && ('title' in record ? record.title : record.name)}
+      description={title}
       className="top-[6vh] h-[88vh] max-h-none w-[min(64rem,calc(100vw-2rem))]"
     >
-      {record ? (
+      {title !== undefined ? (
         <>
           <Tabs
             label="What to look back at"
@@ -79,10 +84,19 @@ export function HistoryDialog({ owner }: { owner: TextOwner }) {
   );
 }
 
+/** Undefined when it does not exist any more. An attempt is called like its question. */
+function useTitle({ collection, id }: TextOwner): string | undefined {
+  return useEntities((state) => {
+    if (collection === 'templates') return state.templates.get(id)?.name;
+    if (collection !== 'attempts') return state[collection].get(id)?.title;
+    return state.questions.get(state.attempts.get(id)?.questionId ?? '')?.title;
+  });
+}
+
 function useDetails({ collection, id }: TextOwner): DetailHistoryProps | null {
   const record = useEntities((state) =>
-    collection === 'templates' ? undefined : state[collection].get(id),
+    collection === 'attempts' || collection === 'templates' ? undefined : state[collection].get(id),
   );
-  if (!record || collection === 'templates') return null;
+  if (!record || collection === 'attempts' || collection === 'templates') return null;
   return { owner: { collection, id }, record };
 }

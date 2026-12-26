@@ -33,7 +33,8 @@ export interface BlockEditorProps {
   stored: readonly DocBlock[] | null;
   /** `basedOn` is the stored content that the change was made to. */
   onChange: (blocks: DocBlock[], basedOn: readonly DocBlock[]) => void;
-  autoFocus?: boolean;
+  /** Starts at the first letter, or behind the last one to go on with the text. */
+  autoFocus?: boolean | 'end';
   /** Nothing comes below it on the page, so the empty space there belongs to the text. */
   isLast?: boolean;
   /** Whether an empty text says what it can start with. */
@@ -85,7 +86,9 @@ export function BlockEditor({
   });
 
   useEffect(() => {
-    if (autoFocus) editor.focus();
+    // Behind a drawing there is no line to go on in, and opening a text must not change it.
+    if (autoFocus === 'end') continueLastLine(editor);
+    else if (autoFocus) editor.focus();
   }, [editor, autoFocus]);
 
   /**

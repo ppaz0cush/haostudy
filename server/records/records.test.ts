@@ -132,6 +132,10 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     confidence: 3,
     lastReviewedAt: T2,
     reviewCount: 2,
+    references: [
+      { id: 'ref_b', title: NASTY, url: 'https://example.com/b' },
+      { id: 'ref_a', title: 'First', url: '' },
+    ],
     archivedAt: null,
     createdAt: T1,
     updatedAt: T2,
@@ -143,6 +147,16 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     reviewedAt: T2,
     confidence: 3,
     previousConfidence: null,
+  },
+  attempts: {
+    id: 'atm_1',
+    questionId: 'qst_1',
+    documentId: null,
+    reviewId: 'rev_1',
+    plannedMinutes: 45,
+    seconds: 2460,
+    createdAt: T1,
+    updatedAt: T2,
   },
   savedViews: {
     id: 'viw_1',

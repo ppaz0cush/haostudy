@@ -18,6 +18,7 @@ export function createQuestion(tx: Tx, draft: QuestionDraft): Question {
     confidence: null,
     lastReviewedAt: null,
     reviewCount: 0,
+    references: [],
     archivedAt: null,
     ...draft,
     title: draft.title.trim(),
@@ -41,6 +42,9 @@ export function setQuestionsArchived(tx: Tx, ids: readonly Id[], archived: boole
 
 export function deleteQuestions(tx: Tx, ids: readonly Id[]): void {
   const doomed = new Set(ids);
+  for (const attempt of tx.list('attempts')) {
+    if (doomed.has(attempt.questionId)) tx.remove('attempts', attempt.id);
+  }
   for (const review of tx.list('questionReviews')) {
     if (doomed.has(review.questionId)) tx.remove('questionReviews', review.id);
   }
@@ -140,7 +144,10 @@ export function takeBackCorrection(
 export const isLatestReview = (tx: Tx, { id, questionId }: QuestionReview): boolean =>
   reviewsOf(tx, questionId).at(-1)?.id === id;
 
-/** Takes a review back, as if it had never been made. A confidence set by hand since then stays. */
+/**
+ * Takes a review back, as if it had never been made. A confidence set by hand since then stays, and so does an attempt
+ * that was rated with it: it is not finished again.
+ */
 export function removeReview(tx: Tx, reviewId: Id): void {
   const review = tx.get('questionReviews', reviewId);
   if (!review) return;
@@ -148,6 +155,9 @@ export function removeReview(tx: Tx, reviewId: Id): void {
   const wasLatest = !passOn(tx, review, previousConfidence);
   if (wasLatest && tx.get('questions', questionId)?.confidence === confidence) {
     tx.update('questions', questionId, { confidence: previousConfidence });
+  }
+  for (const attempt of tx.list('attempts')) {
+    if (attempt.reviewId === reviewId) tx.update('attempts', attempt.id, { reviewId: null });
   }
   tx.remove('questionReviews', reviewId);
   summarizeReviews(tx, questionId);

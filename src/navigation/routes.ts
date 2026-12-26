@@ -9,6 +9,7 @@ export const routes = {
   concept: (id: Id, blockId?: Id) => `/concepts/${id}${at(blockId)}`,
   questions: '/questions',
   question: (id: Id, blockId?: Id) => `/questions/${id}${at(blockId)}`,
+  attempt: (questionId: Id, id: Id) => `/questions/${questionId}/attempts/${id}`,
   boards: '/boards',
   board: (id: Id, focusConceptId?: Id) =>
     `/boards/${id}${focusConceptId ? `?focus=${focusConceptId}` : ''}`,
@@ -31,7 +32,11 @@ export const routes = {
 
 const FIRST_PARTS = new Set(
   Object.values(routes).map(
-    (route) => (typeof route === 'string' ? route : route('appearance')).split('/')[1],
+    (route) =>
+      (typeof route === 'string'
+        ? route
+        : (route as (id: SettingsSection) => string)('appearance')
+      ).split('/')[1],
   ),
 );
 

@@ -111,6 +111,11 @@ const MIGRATIONS: readonly Migration[] = [
       documents: STARTING_TEMPLATE_TEXTS,
     },
   },
+  {
+    version: 8,
+    description: 'Questions have links and attempts',
+    tables: { questions: (record: object) => ({ references: [], ...record }) },
+  },
 ];
 
 const INITIAL_SCHEMA_VERSION = 1;

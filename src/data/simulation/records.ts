@@ -1,16 +1,19 @@
 import {
   addConceptToBoard,
+  beginAttempt,
   correctReview,
   createBoard,
   createConcept,
   createQuestion,
   createRelationship,
   createTopic,
+  deleteAttempts,
   deleteBoard,
   deleteConcepts,
   deleteQuestions,
   deleteRelationships,
   deleteTopic,
+  rateAttempt,
   recordReview,
   removeNodesFromBoard,
   updateBoardNodes,
@@ -30,6 +33,13 @@ export const pickConcept = ({ random }: World, { app }: OpenTab) =>
   random.pick(listsOf(app).concepts.slice(0, FEW));
 export const pickQuestion = ({ random }: World, { app }: OpenTab) =>
   random.pick(listsOf(app).questions.slice(0, FEW));
+/** Only those that are not finished, because the user can only write in these. */
+export const pickAttempt = ({ random }: World, { app }: OpenTab) =>
+  random.pick(
+    listsOf(app)
+      .attempts.filter(({ reviewId }) => !reviewId)
+      .slice(0, 3),
+  );
 const pickBoard = ({ random }: World, { app }: OpenTab) =>
   random.pick(listsOf(app).boards.slice(0, 3));
 const pickTopic = ({ random }: World, { app }: OpenTab) =>
@@ -87,17 +97,22 @@ export function editConcept(world: World, tab: OpenTab): void {
   const topicIds = listsOf(tab.app)
     .topics.slice(0, 2)
     .map(({ id }) => id);
-  const reference = { id: `ref_${words.size}`, title: words.invent('source'), url: 'http://x' };
   const patch = random.pick([
     { title: words.invent('title') },
     { description: words.invent('description') },
     { status: 'solid' as const },
     { topicIds },
-    { references: [...concept.references, reference] },
+    { references: [...concept.references, inventReference(world)] },
   ])!;
   const label = `changes ${Object.keys(patch).join()} of ${concept.id}`;
   change(world, tab, label, 'replaces', (tx) => updateConcepts(tx, [concept.id], patch));
 }
+
+const inventReference = ({ words }: World) => ({
+  id: `ref_${words.size}`,
+  title: words.invent('source'),
+  url: 'http://x',
+});
 
 export function editQuestion(world: World, tab: OpenTab): void {
   const question = pickQuestion(world, tab);
@@ -109,6 +124,7 @@ export function editQuestion(world: World, tab: OpenTab): void {
     { note: words.invent('note') },
     { priority: 'high' as const },
     { conceptIds: concept ? [concept.id] : [] },
+    { references: [...question.references, inventReference(world)] },
   ])!;
   const label = `changes ${Object.keys(patch).join()} of ${question.id}`;
   change(world, tab, label, 'replaces', (tx) => updateQuestions(tx, [question.id], patch));
@@ -212,5 +228,33 @@ export function correctAnyReview(world: World, tab: OpenTab): void {
   const confidence = pickConfidence(world.random);
   change(world, tab, `corrects ${review.id}`, 'replaces', (tx) =>
     correctReview(tx, review.id, confidence, { atAnyTime: true }),
+  );
+}
+
+/** Begins to answer a question as in the interview. */
+export function attemptQuestion(world: World, tab: OpenTab): void {
+  const question = pickQuestion(world, tab);
+  if (!question) return;
+  world.act(tab, `attempts ${question.id}`, 'replaces', () =>
+    tab.app.transact({ label: 'Begin', undoable: false }, (tx) =>
+      beginAttempt(tx, { questionId: question.id, plannedMinutes: 45 }),
+    ),
+  );
+}
+
+export function finishAttempt(world: World, tab: OpenTab): void {
+  const attempt = pickAttempt(world, tab);
+  if (!attempt) return;
+  const confidence = pickConfidence(world.random);
+  change(world, tab, `rates ${attempt.id}`, 'replaces', (tx) =>
+    rateAttempt(tx, attempt.id, confidence),
+  );
+}
+
+export function throwAwayAttempt(world: World, tab: OpenTab): void {
+  const attempt = pickAttempt(world, tab);
+  if (!attempt) return;
+  change(world, tab, `throws ${attempt.id} away`, 'deletes', (tx) =>
+    deleteAttempts(tx, [attempt.id]),
   );
 }

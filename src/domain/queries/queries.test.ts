@@ -260,6 +260,7 @@ describe('practice', () => {
     id,
     title: id,
     note: '',
+    references: [],
     answerDocumentId: null,
     topicIds: ['redis'],
     conceptIds: [],

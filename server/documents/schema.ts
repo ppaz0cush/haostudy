@@ -98,14 +98,14 @@ export const documentSchema = named(
       version: versionField,
       owner: z
         .object({
-          type: z.enum(['concept', 'question', 'template']),
+          type: z.enum(['concept', 'question', 'attempt', 'template']),
           id: z.string(),
-          title: z.string(),
+          title: z.string().meta({ description: 'For an attempt, that of its question' }),
         })
         .nullable()
         .meta({
           description:
-            'Whose text this is. Null when the concept, question or template was deleted; the text is kept until the user removes it',
+            'Whose text this is. Null when that was deleted; the text is kept until the user removes it',
         }),
       markdown: z.string().optional().meta({ description: 'For format=markdown' }),
       isComplete: isComplete.optional(),
@@ -116,7 +116,7 @@ export const documentSchema = named(
     })
     .meta({
       description:
-        'The text of a concept, or the answer to a question. It is stored as blocks; Markdown is made from them for reading',
+        'The text of a concept, the answer to a question, or an attempt of the user at one. It is stored as blocks; Markdown is made from them for reading',
     }),
   {
     id: 'doc_cpt_cache_aside',

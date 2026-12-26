@@ -13,6 +13,7 @@ const TOLD: Record<TableName, keyof Overview | keyof Overview['counts'] | 'not h
   boardNodes: 'not here',
   questions: 'questions',
   questionReviews: 'not here',
+  attempts: 'not here',
   savedViews: 'not here',
   templates: 'not here',
   documents: 'not here',

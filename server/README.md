@@ -57,6 +57,10 @@ reports:
 
 - the search: `FOUND_TYPES` in `src/contract/search.ts`, and `SOURCES` in `search/texts.ts`
 - what the word means: `MEANING` in `overview/overview.ts`, "How things belong together" in `http/openapi.ts`, and `docs/api.md`
+- the order of saving: `LEAVES` in `records/write.ts` are deleted first, because nothing refers to them. Whatever something refers to from now on
+  has to leave that list, and what refers to others has to enter it
+- how it is called in the trash, and whether it is named on its own or with what it belongs to: `RANK` and `NAME` in `history/trash.ts`, `BELONGINGS`
+  in `src/features/history/describe-entry.ts`, `ICONS` in its `TrashPage.tsx`
 - a text of its own. `src/domain/references.ts` protects it, and the compiler asks for it there. Whose text it is, is also written in
   `documents/`, `drawings/drawings.ts`, `tools/stored/owners.ts`, `tools/backup/pages/build-pages.ts`, and in `ownerless.ts` and `history.ts`
   of `src/data`: without that, it is shown as a text that belongs to nothing

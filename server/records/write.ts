@@ -88,7 +88,7 @@ export const putLists = (
 /** Nothing refers to these except lists, which are taken care of first. */
 const LEAVES: readonly TableName[] = [
   'savedViews',
-  'questionReviews',
+  'attempts',
   'boardNodes',
   'relationships',
   'templates',

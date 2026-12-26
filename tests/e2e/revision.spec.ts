@@ -57,6 +57,8 @@ test.describe('revision', () => {
     await expect(page.getByRole('button', { name: 'Good', pressed: true })).toBeVisible();
     await expect(page.getByText('10m ago')).toBeVisible();
     await page.keyboard.press('s');
+    await expect(page.getByText('2 / 10')).toBeVisible();
+    await page.keyboard.press('Escape');
     await page.keyboard.press('s');
     await expect(page.getByText('3 / 10')).toBeVisible();
 
@@ -125,6 +127,7 @@ test.describe('revision', () => {
     await page.getByRole('button', { name: 'Practice these' }).click();
     for (const title of titles) {
       await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible();
+      await page.keyboard.press('Escape');
       await page.keyboard.press('s');
     }
   });
@@ -145,6 +148,46 @@ test.describe('revision', () => {
     await page.keyboard.press('Control+Shift+z');
     await expect(page.getByText('1 question rated')).toBeVisible();
     await expect(page.getByRole('button', { name: /again/ })).toHaveCount(0);
+  });
+
+  test('whoever starts to type writes his attempt, and an empty field leaves the keys to the page', async ({
+    page,
+  }) => {
+    await page.goto('/questions');
+    await page.getByLabel('Filter questions').fill('kafka');
+    await page.getByRole('button', { name: 'Practice these' }).click();
+    const attempt = page.getByRole('textbox', { name: 'Your attempt' });
+    const reveal = page.getByRole('button', { name: 'Reveal answer' });
+    const skip = page.getByRole('button', { name: 'Skip' });
+    await expect(attempt).toBeFocused();
+    await expect(skip).toHaveText('SkipEsc S');
+
+    const words = 'Users: seats are unique, so check, quick. g k g q c 1 5';
+    await page.keyboard.type(words);
+    await expect(attempt).toHaveValue(words);
+    await expect(page.getByText(/^1 \/ /)).toBeVisible();
+    await expect(reveal).toHaveText('Reveal answerCtrl Enter');
+    await page.keyboard.press('Escape');
+    await expect(skip).toHaveText('SkipS');
+    await expect(reveal).toHaveText('Reveal answerSpace');
+    await attempt.focus();
+    await page.keyboard.press('Control+Enter');
+    await expect(page.getByRole('region', { name: 'Your attempt' })).toContainText(words);
+
+    // The number does not end up in the field of the next question, where a mistake can be corrected at once.
+    await page.keyboard.press('2');
+    await expect(page.getByText(/^2 \/ /)).toBeVisible();
+    await expect(attempt).toBeFocused();
+    await expect(attempt).toHaveValue('');
+    await page.keyboard.press('Control+z');
+    await expect(page.getByText('Undone: rate recall')).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByText(/^1 \/ /)).toBeVisible();
+    await page.keyboard.press('4');
+    await page.keyboard.press('Space');
+    await expect(page.getByRole('region', { name: 'Answer' })).toBeVisible();
+    await page.keyboard.press('4');
+    await expect(page.getByText(/^3 \/ /)).toBeVisible();
   });
 
   test('the attempt stays visible next to the answer', async ({ page }) => {

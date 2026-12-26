@@ -2,6 +2,7 @@ import {
   buildAdjacency,
   indexBy,
   type Adjacency,
+  type Attempt,
   type BoardNode,
   type Concept,
   type Id,
@@ -62,6 +63,12 @@ const reviewsByQuestion = memoizeLatest((reviews: EntityState['questionReviews']
 );
 export const selectReviewsByQuestion = (state: EntityState): Index<QuestionReview> =>
   reviewsByQuestion(state.questionReviews);
+
+const attemptsByQuestion = memoizeLatest((attempts: EntityState['attempts']) =>
+  indexBy(attempts.values(), (attempt) => [attempt.questionId]),
+);
+export const selectAttemptsByQuestion = (state: EntityState): Index<Attempt> =>
+  attemptsByQuestion(state.attempts);
 
 const sortedTopics = memoizeLatest((topics: EntityState['topics']) =>
   [...topics.values()].toSorted((a, b) => a.order - b.order || a.name.localeCompare(b.name)),

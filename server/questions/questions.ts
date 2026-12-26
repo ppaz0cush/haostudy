@@ -12,7 +12,14 @@ import { targetOf } from '../documents/target';
 import { conceptRefAsJson } from '../shared/concept-ref';
 import { describeDeletion, type Deletion } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
-import { changeArchived, changeDates, hasOneOf, hasState, ORDERS } from '../shared/fields';
+import {
+  acceptReferences,
+  changeArchived,
+  changeDates,
+  hasOneOf,
+  hasState,
+  ORDERS,
+} from '../shared/fields';
 import { listPage, type Page } from '../shared/pages';
 import { read } from '../shared/read';
 import { notFound, requireReferences } from '../shared/references';
@@ -121,11 +128,19 @@ export const reviewsOf = (questionIds: readonly Id[] | Subquery) =>
     'ORDER BY t.reviewed_at DESC',
   );
 
+export const attemptsOf = (questionIds: readonly Id[] | Subquery) =>
+  select(
+    'attempts',
+    belongsTo(questionIds, 'attempts_by_question'),
+    'ORDER BY t.created_at DESC, t.id',
+  );
+
 export const addQuestion = (
   editor: Editor,
-  { answer, ...draft }: NewQuestion,
+  { answer, references, ...draft }: NewQuestion,
 ): Promise<QuestionAnswer> => {
   const text = firstText(answer);
+  const accepted = acceptReferences(references);
   return edit(editor, {
     load: [
       none('questions'),
@@ -136,7 +151,7 @@ export const addQuestion = (
     change: (copy) => {
       requireReferences(copy, 'topics', 'body.topicIds', draft.topicIds);
       requireReferences(copy, 'concepts', 'body.conceptIds', draft.conceptIds);
-      const { id } = createQuestion(copy, draft);
+      const { id } = createQuestion(copy, { ...draft, ...(accepted && { references: accepted }) });
       text.write(copy, 'questions', id);
       return toQuestion(copy.found('questions', id));
     },
@@ -146,7 +161,7 @@ export const addQuestion = (
 export const changeQuestion = (
   editor: Editor,
   id: Id,
-  { archived, createdAt, updatedAt, ...content }: QuestionChange,
+  { archived, createdAt, updatedAt, references, ...content }: QuestionChange,
 ): Promise<QuestionAnswer> =>
   editRecord(editor, {
     table: 'questions',
@@ -155,7 +170,10 @@ export const changeQuestion = (
     change: (copy, question) => {
       requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
       requireReferences(copy, 'concepts', 'body.conceptIds', content.conceptIds);
-      const patch = differing(question, content);
+      const patch = differing(question, {
+        ...content,
+        references: acceptReferences(references, question.references),
+      });
       if (patch) updateQuestions(copy, [id], patch);
       changeArchived(copy, 'questions', id, archived);
       changeDates(copy, 'questions', id, { createdAt, updatedAt });
@@ -167,7 +185,7 @@ export const removeQuestion = (editor: Editor, id: Id): Promise<Deletion> =>
   editRecord(editor, {
     table: 'questions',
     id,
-    load: [reviewsOf([id])],
+    load: [reviewsOf([id]), attemptsOf([id])],
     change: (copy) => {
       deleteQuestions(copy, [id]);
       return describeDeletion(copy);

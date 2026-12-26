@@ -19,7 +19,11 @@ interface Operation {
 interface Document {
   tags: { name: string; description: string }[];
   paths: Record<string, Record<string, Operation>>;
-  components: { schemas: Record<string, Schema>; parameters: Record<string, Parameter> };
+  components: {
+    schemas: Record<string, Schema>;
+    parameters: Record<string, Parameter>;
+    responses: Record<string, Operation['responses'][string]>;
+  };
 }
 
 /** These are for the app itself. Everything else is for programs that know nothing but this document. */
@@ -91,10 +95,12 @@ describe('the description for programs', () => {
   });
 
   it('refers to nothing that is missing', () => {
-    const { schemas, parameters } = document.components;
+    const there = Object.entries(document.components).flatMap(([kind, named]) =>
+      Object.keys(named).map((name) => `#/components/${kind}/${name}`),
+    );
     const missing = within(document)
       .flatMap(({ $ref }) => (typeof $ref === 'string' ? [$ref] : []))
-      .filter((reference) => !(nameOf(reference) in { ...schemas, ...parameters }));
+      .filter((reference) => !there.includes(reference));
     expect(missing).toEqual([]);
   });
 

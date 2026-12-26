@@ -16,10 +16,16 @@ const NOUNS: Record<CollectionName, [string, string]> = {
   relationships: ['connection', 'connections'],
   boardNodes: ['place on a board', 'places on boards'],
   questionReviews: ['review', 'reviews'],
+  attempts: ['attempt', 'attempts'],
 };
 const TABLES = Object.keys(NOUNS) as CollectionName[];
-/** What a user never deletes on its own, only together with something else. */
-const BELONGINGS: readonly CollectionName[] = ['relationships', 'boardNodes', 'questionReviews'];
+/** What belongs to something else. Only connections and attempts can also be deleted on their own. */
+const BELONGINGS: readonly CollectionName[] = [
+  'relationships',
+  'boardNodes',
+  'questionReviews',
+  'attempts',
+];
 
 const sayAll = (parts: readonly string[]): string =>
   parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
@@ -41,8 +47,9 @@ export function entryTitle({ items, itemCount }: Pick<TrashEntry, 'items' | 'ite
 export function describeEntry(entry: TrashEntry): string {
   const { items, itemCount, deleted, changed, texts } = entry;
   const kinds = new Set(items.map(({ table }) => table as CollectionName));
+  const [kind] = kinds;
   const isOwn = (table: CollectionName) =>
-    kinds.has('relationships') ? table === 'relationships' : !BELONGINGS.includes(table);
+    kind && BELONGINGS.includes(kind) ? table === kind : !BELONGINGS.includes(table);
 
   const own = partsOf(deleted, TABLES.filter(isOwn));
   const places = deleted.boardNodes ?? 0;
@@ -60,7 +67,6 @@ export function describeEntry(entry: TrashEntry): string {
     return `${what}, still missing: ${sayAll([...own, ...belongings])}`;
   }
 
-  const [kind] = kinds;
   const isLabel = kinds.has('topics') || kinds.has('relationshipTypes');
   // That a connection was hidden on a board is not worth mentioning, unlike the topic of a board.
   const links = partsOf(

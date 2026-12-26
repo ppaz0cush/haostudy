@@ -1,25 +1,26 @@
 import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
-import { createId, type Concept, type ExternalReference } from '@/domain';
+import { createId, type ExternalReference } from '@/domain';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
 import { openPopover } from '@/shared/ui/overlays';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
-import { conceptActions } from './concept-actions';
+
+interface ReferenceListProps {
+  references: readonly ExternalReference[];
+  onChange: (references: readonly ExternalReference[]) => void;
+}
 
 /** Links to external sources such as documentation. */
-export function ReferenceList({ concept }: { concept: Concept }) {
-  const save = (references: readonly ExternalReference[]) =>
-    conceptActions.update([concept.id], { references }, 'Edit references');
-
+export function ReferenceList({ references, onChange }: ReferenceListProps) {
   const edit = (anchor: PopupAnchor, reference?: ExternalReference) =>
     openPopover(anchor, (close) => (
       <ReferenceForm
         reference={reference}
         onSubmit={(next) => {
-          save(
+          onChange(
             reference
-              ? concept.references.map((item) => (item.id === next.id ? next : item))
-              : [...concept.references, next],
+              ? references.map((item) => (item.id === next.id ? next : item))
+              : [...references, next],
           );
           close();
         }}
@@ -28,18 +29,9 @@ export function ReferenceList({ concept }: { concept: Concept }) {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      {concept.references.map((reference) => (
+      {references.map((reference) => (
         <div key={reference.id} className="group flex h-7 items-center gap-1">
-          <a
-            href={reference.url}
-            target="_blank"
-            rel="noreferrer"
-            title={reference.url}
-            className="flex min-w-0 items-center gap-1.5 text-accent hover:underline"
-          >
-            <span className="truncate">{reference.title}</span>
-            <ExternalLink size={12} aria-hidden className="shrink-0" />
-          </a>
+          <ReferenceLink reference={reference} />
           <IconButton
             icon={Pencil}
             size="sm"
@@ -51,7 +43,7 @@ export function ReferenceList({ concept }: { concept: Concept }) {
             icon={Trash2}
             size="sm"
             label="Remove link"
-            onClick={() => save(concept.references.filter((item) => item.id !== reference.id))}
+            onClick={() => onChange(references.filter((item) => item.id !== reference.id))}
             className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
           />
         </div>
@@ -68,6 +60,33 @@ export function ReferenceList({ concept }: { concept: Concept }) {
     </div>
   );
 }
+
+/** The same links where they are only read. Nothing when there are none. */
+export function ReferenceLinks({ references }: Pick<ReferenceListProps, 'references'>) {
+  if (references.length === 0) return null;
+  return (
+    <ul aria-label="References" className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+      {references.map((reference) => (
+        <li key={reference.id} className="flex min-w-0">
+          <ReferenceLink reference={reference} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const ReferenceLink = ({ reference: { title, url } }: { reference: ExternalReference }) => (
+  <a
+    href={url}
+    target="_blank"
+    rel="noreferrer"
+    title={url}
+    className="flex min-w-0 items-center gap-1.5 text-accent hover:underline"
+  >
+    <span className="truncate">{title}</span>
+    <ExternalLink size={12} aria-hidden className="shrink-0" />
+  </a>
+);
 
 /** Adds https:// when it was left out; other schemes are rejected. */
 function normalizeUrl(input: string): string | null {

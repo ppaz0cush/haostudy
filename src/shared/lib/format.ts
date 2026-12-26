@@ -24,6 +24,26 @@ export const formatDateTime = (iso: string): string => dateTime.format(new Date(
 export const plural = (count: number, singular: string, pluralForm = `${singular}s`): string =>
   `${count.toLocaleString('en')} ${count === 1 ? singular : pluralForm}`;
 
+const twoDigits = (value: number): string => String(value).padStart(2, '0');
+
+/** What a clock shows, such as "4:05" or "1:12:30". */
+export function formatClock(seconds: number): string {
+  const [hours, minutes, rest] = [
+    Math.floor(seconds / 3600),
+    Math.floor(seconds / 60) % 60,
+    twoDigits(Math.floor(seconds % 60)),
+  ];
+  return hours > 0 ? `${hours}:${twoDigits(minutes)}:${rest}` : `${minutes}:${rest}`;
+}
+
+/** How long something took, such as "32 min" or "1 h 5 min". */
+export function formatDuration(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 1) return 'under 1 min';
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
+  return [hours > 0 && `${hours} h`, rest > 0 && `${rest} min`].filter(Boolean).join(' ');
+}
+
 const UNITS = [
   ['gigabyte', 1e9],
   ['megabyte', 1e6],

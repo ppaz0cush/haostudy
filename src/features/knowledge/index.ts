@@ -17,4 +17,5 @@ export { useLastConnection } from './last-connection';
 export { PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
 export { openNewConcept } from './new-concept';
 export { openNewQuestion, openNewQuestionFor } from './new-question';
+export { ReferenceLinks, ReferenceList } from './ReferenceList';
 export { DateProperties, dateColumns, openDatesEditor } from './record-dates';

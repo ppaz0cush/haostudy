@@ -26,6 +26,7 @@ export interface QuestionContent {
   topics?: string[];
   difficulty: Difficulty;
   priority?: Priority;
+  links?: { title: string; url: string }[];
   /** Markdown. Left out for the few questions that have no stored answer yet. */
   answer?: string;
 }

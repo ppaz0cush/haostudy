@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { DRAWING_BLOCK, FALLBACK_RELATIONSHIP_TYPE_ID, type Drawing } from '@/domain';
+import { DRAWING_BLOCK, FALLBACK_RELATIONSHIP_TYPE_ID, type Attempt, type Drawing } from '@/domain';
 import { generateMockWorkspace } from '@/mock-data/generate';
 import { fitSnapshot } from './fit-snapshot';
 
@@ -67,6 +67,17 @@ it('says how much of what does not fit together was corrected', () => {
   const complete = generateMockWorkspace(Date.parse('2026-12-01T12:00:00.000Z'));
   const { relationships, boardNodes, questionReviews, questions } = complete.collections;
   const answered = questions.find(({ answerDocumentId }) => answerDocumentId !== null)!;
+  const attempt = (id: string, links: Partial<Attempt>): Attempt => ({
+    id,
+    questionId: '',
+    documentId: null,
+    reviewId: null,
+    plannedMinutes: 45,
+    seconds: 600,
+    createdAt: complete.collections.questions[0]!.createdAt,
+    updatedAt: complete.collections.questions[0]!.createdAt,
+    ...links,
+  });
   const { snapshot, repairs } = fitSnapshot({
     ...complete,
     documents: complete.documents.filter(({ id }) => id !== answered.answerDocumentId),
@@ -81,12 +92,19 @@ it('says how much of what does not fit together was corrected', () => {
       questionReviews: questionReviews.map((review, index) =>
         index < 3 ? { ...review, questionId: 'qst_missing' } : review,
       ),
+      attempts: [
+        attempt('atm_1', { questionId: 'qst_missing' }),
+        attempt('atm_2', { questionId: answered.id, reviewId: 'rev_missing' }),
+        attempt('atm_3', { questionId: answered.id, documentId: 'doc_missing' }),
+      ],
     },
   });
   expect(repairs).toEqual([
     '2 connections to a concept that does not exist were left out',
     '1 place on a board that is taken or belongs to nothing was left out',
     '3 reviews of a question that does not exist were left out',
+    '1 attempt at a question that does not exist was left out',
+    `“${answered.title}” had lost its text already`,
     `“${answered.title}” had lost its text already`,
   ]);
   const { collections } = snapshot;
@@ -94,4 +112,8 @@ it('says how much of what does not fit together was corrected', () => {
   expect(collections.relationships).toHaveLength(relationships.length - 2);
   expect(collections.boardNodes).toHaveLength(boardNodes.length - 1);
   expect(collections.questionReviews).toHaveLength(questionReviews.length - 3);
+  expect(collections.attempts).toMatchObject([
+    { id: 'atm_2', reviewId: null },
+    { id: 'atm_3', documentId: null },
+  ]);
 });

@@ -96,6 +96,9 @@ test.describe('drawings', () => {
     await page.keyboard.press('Escape');
     await expect(canvas(page)).toHaveCount(0);
     await expect(open(page, 'Cân bằng tải, Server')).toBeVisible();
+    // The drawing is selected now, and the toolbar for text has nothing to offer for it.
+    await expect(page.locator('.ProseMirror-selectednode')).toBeVisible();
+    await expect(page.locator('.bn-formatting-toolbar')).toHaveCount(0);
 
     await editor.getByText('Before').click();
     await page.keyboard.press('Control+End');

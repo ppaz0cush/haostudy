@@ -66,6 +66,7 @@ The app SHALL record a review with a rating from 1 (blank) to 5 (fluent) and upd
 
 - **WHEN** the user hides the answer, reveals it and rates again, or rates again more than five minutes later
 - **THEN** a second review is recorded and the first one stays as it is
+- **AND** what was written from memory can be kept with its review (see `attempts`)
 
 #### Scenario: Undo
 
@@ -107,6 +108,15 @@ The app SHALL keep one note per question for what to remember next time, such as
 
 - **WHEN** the user closes the page or goes to another question right after typing
 - **THEN** the note is complete and belongs to the question it was written for
+
+### Requirement: Links
+
+The app SHALL keep links to where a question comes from, such as the problem at LeetCode or an article, as concepts have them.
+
+#### Scenario: Before the answer
+
+- **WHEN** a question with links is opened or practiced and its answer is still hidden
+- **THEN** its links are shown, because they lead to the task and not to the user's answer
 
 ### Requirement: Mentioned in
 

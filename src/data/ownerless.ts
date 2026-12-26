@@ -2,6 +2,7 @@ import {
   createConcept,
   createId,
   DRAWING_BLOCK,
+  updateAttempt,
   updateConcepts,
   updateQuestions,
   type Id,
@@ -24,7 +25,7 @@ export async function readOwnerless(): Promise<OwnerlessList> {
 
 /**
  * Gives a text or drawing an owner again: the one it was written for if that has no other text by now, and otherwise
- * a new concept. Returns the owner.
+ * a new concept. Returns the owner, or the question of an attempt.
  */
 export async function adoptOwnerless({
   table,
@@ -36,7 +37,7 @@ export async function adoptOwnerless({
   await checkNow();
   const label = table === 'documents' ? 'Restore text' : 'Restore drawing';
   if (table === 'documents') {
-    const { concepts, questions } = useEntities.getState();
+    const { attempts, concepts, questions } = useEntities.getState();
     const ownerId = id.replace(/^doc_/, '');
     if (concepts.get(ownerId)?.documentId === null) {
       transact({ label }, (tx) => updateConcepts(tx, [ownerId], { documentId: id }));
@@ -45,6 +46,11 @@ export async function adoptOwnerless({
     if (questions.get(ownerId)?.answerDocumentId === null) {
       transact({ label }, (tx) => updateQuestions(tx, [ownerId], { answerDocumentId: id }));
       return { collection: 'questions', id: ownerId };
+    }
+    const attempt = attempts.get(ownerId);
+    if (attempt?.documentId === null) {
+      transact({ label }, (tx) => updateAttempt(tx, ownerId, { documentId: id }));
+      return { collection: 'questions', id: attempt.questionId };
     }
   }
   const draft =

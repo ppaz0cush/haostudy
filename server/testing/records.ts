@@ -48,8 +48,26 @@ export const question = (
     confidence: 3,
     lastReviewedAt: null,
     reviewCount: 0,
+    references: [],
     archivedAt: null,
     datesSetAt: null,
+    ...stamps,
+    ...patch,
+  },
+});
+
+export const attempt = (
+  id: string,
+  patch: Partial<WireRecords['attempts']> & { questionId: string },
+): RecordChange => ({
+  table: 'attempts',
+  id,
+  value: {
+    id,
+    documentId: null,
+    reviewId: null,
+    plannedMinutes: 45,
+    seconds: 600,
     ...stamps,
     ...patch,
   },

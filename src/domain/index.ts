@@ -1,3 +1,4 @@
+export * from './attempt-clock';
 export * from './confidence';
 export * from './document';
 export * from './entities';

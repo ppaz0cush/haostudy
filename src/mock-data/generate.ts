@@ -140,6 +140,10 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
         confidence,
         lastReviewedAt: reviews.at(-1)?.reviewedAt ?? null,
         reviewCount: reviews.length,
+        references: (source.links ?? []).map((link, position) => ({
+          id: `ref_${key}-${position}`,
+          ...link,
+        })),
         archivedAt: random.chance(0.015) ? dates.updatedAt : null,
         ...dates,
         datesSetAt: null,
@@ -204,6 +208,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
       ),
       questions,
       questionReviews,
+      attempts: [],
       savedViews: createSavedViews(daysAgo(30)),
       templates: [...STARTING_TEMPLATES],
     },

@@ -1,4 +1,5 @@
 import type {
+  Attempt,
   Board,
   BoardNode,
   Concept,
@@ -22,6 +23,7 @@ export interface Collections {
   boardNodes: BoardNode;
   questions: Question;
   questionReviews: QuestionReview;
+  attempts: Attempt;
   savedViews: SavedView;
   templates: Template;
 }
@@ -37,6 +39,7 @@ export const COLLECTION_NAMES = [
   'boardNodes',
   'questions',
   'questionReviews',
+  'attempts',
   'savedViews',
   'templates',
 ] as const satisfies readonly CollectionName[];

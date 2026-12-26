@@ -18,12 +18,14 @@ interface Records {
   documents: readonly Found<'documents'>[];
   concepts?: readonly Found<'concepts'>[];
   questions?: readonly Found<'questions'>[];
+  attempts?: readonly Found<'attempts'>[];
   templates?: readonly Found<'templates'>[];
 }
 
 interface Owner {
-  table: 'concepts' | 'questions' | 'templates';
+  table: 'concepts' | 'questions' | 'attempts' | 'templates';
   id: Id;
+  /** For an attempt, that of its question. */
   title: string;
 }
 
@@ -37,21 +39,22 @@ interface Text {
 /** Brings together a text and whose it is. One of the two can be missing, but not both. */
 export function textOf(
   id: Id,
-  { documents, concepts = [], questions = [], templates = [] }: Records,
+  { documents, concepts = [], questions = [], attempts = [], templates = [] }: Records,
 ): Text {
   const concept = concepts[0]?.value;
   const question = questions[0]?.value;
+  const attempt = attempts[0]?.value;
   const template = templates[0]?.value;
-  const named = concept?.documentId ?? question?.answerDocumentId ?? template?.documentId;
+  // An attempt comes with its question, whose answer is another text.
+  const owning = concept ?? attempt ?? template;
+  const named = (owning ? owning.documentId : question?.answerDocumentId) ?? undefined;
   const document = documents.find((found) => found.id === named) ?? documents[0];
-  if (!document && !concept && !question && !template) throw notFound('documents', id);
-  const owner: Owner | null = concept
-    ? { table: 'concepts', id: concept.id, title: concept.title }
-    : question
-      ? { table: 'questions', id: question.id, title: question.title }
-      : template
-        ? { table: 'templates', id: template.id, title: template.name }
-        : null;
+  if (!document && !owning && !question) throw notFound('documents', id);
+  let owner: Owner | null = null;
+  if (concept) owner = { table: 'concepts', id: concept.id, title: concept.title };
+  else if (attempt) owner = { table: 'attempts', id: attempt.id, title: question?.title ?? '' };
+  else if (question) owner = { table: 'questions', id: question.id, title: question.title };
+  else if (template) owner = { table: 'templates', id: template.id, title: template.name };
   return {
     documentId: document?.id ?? named ?? documentIdFor(id),
     document,
@@ -89,13 +92,15 @@ export async function readDocument(
   id: Id,
   format: Format,
 ): Promise<DocumentAnswer> {
-  const { documents, concepts, questions, templates } = targetOf(id);
-  const text = textOf(id, await read(db, { documents, concepts, questions, templates }));
+  const { documents, concepts, questions, attempts, templates } = targetOf(id);
+  const text = textOf(id, await read(db, { documents, concepts, questions, attempts, templates }));
   const document = toDocument(text, format);
   if (!document) {
     throw new ApiError(
       'not_found',
-      `"${text.owner?.title}" has no text yet. POST /documents/${id}/blocks writes the first`,
+      text.owner?.table === 'attempts'
+        ? 'The user has written nothing in this attempt'
+        : `"${text.owner?.title}" has no text yet. POST /documents/${id}/blocks writes the first`,
     );
   }
   return document;

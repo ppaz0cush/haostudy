@@ -14,7 +14,7 @@ import { publish } from './publish';
 import { revert } from './revert';
 
 /** These exist only as part of others and are deleted with them. */
-const PARTS: readonly TableName[] = ['relationships', 'boardNodes', 'questionReviews'];
+const PARTS: readonly TableName[] = ['relationships', 'boardNodes', 'questionReviews', 'attempts'];
 
 const isCollection = (table: TableName): boolean =>
   (COLLECTION_NAMES as readonly CollectionName[]).includes(table as CollectionName);
@@ -30,7 +30,7 @@ const withoutLinks = <K extends CollectionName>(table: K, record: object, ids: R
   afterDeletion(table, record as Collections[K], (_, id) => ids.has(id));
 
 /**
- * A deletion also takes away what belongs to a record: the reviews of a question, or the connections of a concept, its
+ * A deletion also takes away what belongs to a record: the reviews of a question and the attempts at it, or the connections of a concept, its
  * places on boards and the links to it. `overruled` are deletions that do not happen after all, because somebody has
  * edited the record since. This takes back what waits to be saved of the same deletion and belongs to these records.
  */

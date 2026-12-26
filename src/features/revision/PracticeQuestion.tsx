@@ -1,20 +1,21 @@
-import { ArrowLeft, Pencil, SkipForward, X } from 'lucide-react';
+import { ArrowLeft, SkipForward, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { loadDocument, useEntities, useQuestion } from '@/data';
 import { confidenceLabel, type Confidence, type Id, type Question } from '@/domain';
-import { StoredReader } from '@/features/documents';
-import { PriorityBadge, StatusBadge } from '@/features/knowledge';
+import { PriorityBadge, ReferenceLinks, StatusBadge } from '@/features/knowledge';
 import {
-  AnswerEditor,
+  AnswerReader,
+  BeginAttempt,
   finishQuestion,
   previousQuestion,
   questionActions,
   QuestionNote,
   RecallRating,
-  RelatedKnowledge,
   sketchAttempt,
+  UnfinishedAttempts,
   useSessionReviews,
+  type AttemptOrigin,
   type PracticeSession,
 } from '@/features/questions';
 import { TopicTags } from '@/features/topics';
@@ -27,6 +28,8 @@ import { Kbd } from '@/shared/ui/Kbd';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
 import { ValueButton } from '@/shared/ui/Property';
 import { RelativeTime } from '@/shared/ui/RelativeTime';
+
+const ORIGIN: AttemptOrigin = { isPractice: true };
 
 interface PracticeQuestionProps {
   session: PracticeSession;
@@ -42,6 +45,9 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
   // Also when the rating was undone: whoever goes back then wants to rate again.
   const [revealed, setRevealed] = useState(earlier !== undefined && earlier !== 'skipped');
   const { index, questionIds, attempt = '' } = session;
+  /** Whether the keys belong to the attempt. */
+  const [isWriting, setWriting] = useState(false);
+  const [hasTyped, setTyped] = useState(false);
   usePrefetchedAnswers(questionIds.slice(index, index + 2));
 
   const reveal = () => setRevealed(true);
@@ -82,7 +88,13 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
           </Button>
           <Button size="sm" variant="ghost" icon={SkipForward} onClick={skip}>
             Skip
-            <Kbd>{formatShortcut(SHORTCUTS.skip.keys)}</Kbd>
+            <Kbd>
+              {formatShortcut(
+                isWriting && !revealed
+                  ? `${SHORTCUTS.leaveAttempt.keys} ${SHORTCUTS.skip.keys}`
+                  : SHORTCUTS.skip.keys,
+              )}
+            </Kbd>
           </Button>
         </div>
       </header>
@@ -105,17 +117,46 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
             <>
               <QuestionFacts question={question} />
               <h2 className="mt-2.5 text-2xl leading-snug font-semibold">{question.title}</h2>
+              <ReferenceLinks references={question.references} />
               {revealed ? (
                 <Answer question={question} attempt={attempt.trim()} />
               ) : (
-                <Textarea
-                  aria-label="Your attempt"
-                  rows={5}
-                  value={attempt}
-                  onChange={(event) => sketchAttempt(event.target.value)}
-                  placeholder="Say it out loud, or sketch your answer here. It disappears once you have rated yourself."
-                  className="mt-6 px-3 py-2.5 leading-normal"
-                />
+                <>
+                  <Textarea
+                    aria-label="Your attempt"
+                    rows={5}
+                    // Whoever starts to type writes, instead of skipping questions with the letters of his answer.
+                    autoFocus
+                    data-yields={attempt === '' ? keysLeftToThePage(hasTyped) : undefined}
+                    value={attempt}
+                    onChange={(event) => {
+                      setTyped(true);
+                      sketchAttempt(event.target.value);
+                    }}
+                    onFocus={() => setWriting(true)}
+                    onBlur={() => setWriting(false)}
+                    onKeyDown={(event) => {
+                      if (event.nativeEvent.isComposing) return;
+                      if (event.key === 'Escape') {
+                        event.preventDefault();
+                        event.currentTarget.blur();
+                      }
+                      // A key that is still held down was meant for the question before.
+                      if (event.repeat && attempt === '') event.preventDefault();
+                    }}
+                    placeholder="Say it out loud, or sketch your answer here. It disappears once you have rated yourself."
+                    className="mt-6 px-3 py-2.5 leading-normal"
+                  />
+                  <div className="mt-2">
+                    <UnfinishedAttempts questionId={questionId} origin={ORIGIN} />
+                    <BeginAttempt
+                      questionId={questionId}
+                      origin={ORIGIN}
+                      sketch={attempt}
+                      onBegin={() => sketchAttempt('')}
+                    />
+                  </div>
+                </>
               )}
             </>
           ) : (
@@ -137,7 +178,11 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
             >
               Reveal answer
               <kbd className="text-xs font-normal opacity-70">
-                {formatShortcut(SHORTCUTS.reveal.keys)}
+                {formatShortcut(
+                  isWriting && attempt !== ''
+                    ? SHORTCUTS.revealWhileWriting.keys
+                    : SHORTCUTS.reveal.keys,
+                )}
               </kbd>
             </Button>
           )}
@@ -146,6 +191,15 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
     </div>
   );
 }
+
+/**
+ * The quick way through many questions works from the empty field, too: Space, a number, and the arrow or undo to
+ * correct it. Undo belongs to the field as soon as something was typed in it, even if that is gone again.
+ */
+const keysLeftToThePage = (hasTyped: boolean): string =>
+  [SHORTCUTS.reveal, SHORTCUTS.back, ...(hasTyped ? [] : [SHORTCUTS.undo, SHORTCUTS.redo])]
+    .map(({ keys }) => keys)
+    .join(' ');
 
 function QuestionFacts({ question }: { question: Question }) {
   return (
@@ -181,7 +235,6 @@ function QuestionFacts({ question }: { question: Question }) {
 }
 
 function Answer({ question, attempt }: { question: Question; attempt: string }) {
-  const [editing, setEditing] = useState(question.answerDocumentId === null);
   return (
     <>
       {attempt && (
@@ -193,25 +246,7 @@ function Answer({ question, attempt }: { question: Question; attempt: string }) 
       <div className="mt-6">
         <QuestionNote question={question} />
       </div>
-      <section aria-label="Answer">
-        <div className="mb-1 flex h-6 items-center justify-between">
-          <h3 className="font-semibold">Answer</h3>
-          {!editing && (
-            <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setEditing(true)}>
-              Edit
-            </Button>
-          )}
-        </div>
-        {editing || !question.answerDocumentId ? (
-          <AnswerEditor question={question} />
-        ) : (
-          <StoredReader documentId={question.answerDocumentId} />
-        )}
-      </section>
-      <section aria-label="Related knowledge" className="mt-6 border-t border-line pt-3">
-        <h3 className="mb-1.5 font-semibold">Related knowledge</h3>
-        <RelatedKnowledge question={question} />
-      </section>
+      <AnswerReader question={question} />
     </>
   );
 }

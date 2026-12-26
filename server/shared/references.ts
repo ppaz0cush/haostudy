@@ -13,6 +13,7 @@ export const NAMES = {
   boardNodes: 'node',
   questions: 'question',
   questionReviews: 'review',
+  attempts: 'attempt',
   savedViews: 'view',
   templates: 'template',
   documents: 'document',
@@ -30,10 +31,11 @@ const LISTS: Record<TableName, string> = {
   boardNodes: 'GET /boards/{id} lists the nodes of a board',
   questions: 'GET /search finds questions by their words',
   questionReviews: 'GET /questions/{id} lists the reviews of a question',
+  attempts: 'GET /questions/{id}/attempts lists the attempts at a question',
   savedViews: 'GET /views lists all',
   templates: 'GET /templates lists all',
   documents:
-    'A document has the id of its concept, question or template, or the one that these name',
+    'A document has the id of its concept, question, attempt or template, or the one that these name',
   drawings: 'GET /drawings lists all',
   attachments: 'GET /files lists all',
 };

@@ -13,6 +13,7 @@ const COLLECTIONS = [
   'boardNodes',
   'questions',
   'questionReviews',
+  'attempts',
   'savedViews',
   'templates',
   'documents',

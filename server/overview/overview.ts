@@ -13,11 +13,13 @@ const MEANING = {
     'Concepts arranged by hand on a surface. A node is the place of one concept on it. A board shows the connections between its concepts by itself',
   question:
     'An interview question with an answer, about any number of concepts. Its note is what the user wants to remember for the next attempt, often a weak point',
-  review: 'One attempt of the user to answer a question, with the confidence of that attempt',
+  review: 'One time that the user has practiced a question, with the confidence of that time',
+  attempt:
+    'What the user wrote from memory to answer a question, against the clock as in an interview. It shows what they knew that day, so it is no knowledge: the search does not find it, and it can only be read',
   confidence:
     'How well the user could answer without looking: 1 blank, 2 weak, 3 partial, 4 good, 5 fluent; null: not rated yet. Below 4, or null, the question needs practice',
   document:
-    'The text of a concept or template, or the answer of a question. It consists of blocks, such as paragraphs, lists, tables, code and drawings',
+    'The text of a concept or template, the answer of a question, or an attempt. It consists of blocks, such as paragraphs, lists, tables, code and drawings',
   template:
     'The headings that the user starts a kind of text with, such as the answer to a design problem. It is no knowledge. GET /templates has all of them: when you write a new text, begin with the one that fits',
   status:

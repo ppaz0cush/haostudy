@@ -1,6 +1,7 @@
 import type { ContentTable, ContentVersions, StoredRecords } from '@/contract';
 import {
   documentIdFor,
+  updateAttempt,
   updateConcepts,
   updateQuestions,
   updateTemplate,
@@ -20,9 +21,12 @@ import { transact } from './transactions';
 const history = () => getGateway().history;
 
 /** What has a text of its own. */
-export type TextOwner = { collection: 'concepts' | 'questions' | 'templates'; id: Id };
+export type TextOwner = {
+  collection: 'attempts' | 'concepts' | 'questions' | 'templates';
+  id: Id;
+};
 
-/** The text of a concept, question or template. The id follows from the owner, even when it does not know its text any more. */
+/** The text of a concept, question, attempt or template. The id follows from the owner, even when it does not know its text any more. */
 export function textIdOf({ collection, id }: TextOwner): Id {
   const state = useEntities.getState();
   const known =
@@ -111,7 +115,7 @@ async function secure(table: ContentTable, id: Id): Promise<void> {
 
 /** A concept that lost its text, for example because its last undo came too late, gets it back this way. */
 function link({ collection, id }: TextOwner, documentId: Id): void {
-  const { concepts, questions, templates } = useEntities.getState();
+  const { attempts, concepts, questions, templates } = useEntities.getState();
   if (collection === 'concepts' && concepts.get(id)?.documentId === null) {
     transact({ label: 'Write document', undoable: false }, (tx) =>
       updateConcepts(tx, [id], { documentId }),
@@ -120,6 +124,11 @@ function link({ collection, id }: TextOwner, documentId: Id): void {
   if (collection === 'questions' && questions.get(id)?.answerDocumentId === null) {
     transact({ label: 'Write answer', undoable: false }, (tx) =>
       updateQuestions(tx, [id], { answerDocumentId: documentId }),
+    );
+  }
+  if (collection === 'attempts' && attempts.get(id)?.documentId === null) {
+    transact({ label: 'Write attempt', undoable: false }, (tx) =>
+      updateAttempt(tx, id, { documentId }),
     );
   }
   if (collection === 'templates' && templates.get(id)?.documentId === null) {

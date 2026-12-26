@@ -10,8 +10,9 @@ import {
   listQuestions,
   removeQuestion,
 } from './questions';
-import { addReview, changeReview, deleteReview, listReviews } from './reviews';
+import { addReview, changeReview, deleteReview, listAttempts, listReviews } from './reviews';
 import {
+  attemptPageSchema,
   newQuestionSchema,
   newReviewSchema,
   questionChangeSchema,
@@ -41,6 +42,20 @@ const reviewRoutes = createRouter()
     }),
     async (c) =>
       c.json(await listReviews(c.env.DB, c.req.valid('param').id, c.req.valid('query')), 200),
+  )
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/questions/{id}/attempts',
+      tags,
+      summary: 'List the attempts at a question',
+      description:
+        'When the user has answered it in writing and against the clock, as in an interview. The newest first. To compare one with the answer, read GET /documents/{id of the attempt} and GET /documents/{id of the question}',
+      request: { params, query: z.strictObject(pageQuery) },
+      responses: answers(attemptPageSchema, 'One page of attempts'),
+    }),
+    async (c) =>
+      c.json(await listAttempts(c.env.DB, c.req.valid('param').id, c.req.valid('query')), 200),
   )
   .openapi(
     createRoute({
@@ -168,7 +183,7 @@ export const questionRoutes = createRouter()
       tags,
       summary: 'Delete a question',
       description:
-        'Its reviews are deleted with it. The text of its answer is kept until the user removes it. If the user only wants it out of the way, set `archived` instead',
+        'Its reviews and attempts are deleted with it. The text of its answer is kept until the user removes it. If the user only wants it out of the way, set `archived` instead',
       request: { params, headers: changeHeaders },
       responses: answers(deletionSchema, 'What was deleted, and what has changed'),
     }),

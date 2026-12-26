@@ -15,6 +15,7 @@ import { formatShortcut, SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import { Kbd } from '@/shared/ui/Kbd';
 import { toast } from '@/shared/ui/toast';
+import { BeginAttempt, UnfinishedAttempts } from './AttemptOffer';
 import { questionActions } from './question-actions';
 import { QuestionNote } from './QuestionNote';
 import { RecallRating } from './RecallRating';
@@ -89,29 +90,38 @@ export function AnswerSection({
 
   if (!revealed) {
     return (
-      <button
-        type="button"
-        onClick={() => setRevealed(true)}
-        className="flex h-28 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong text-fg-muted hover:border-accent hover:bg-hover hover:text-fg"
-      >
-        <span className="flex items-center gap-2 font-medium">
-          <Eye size={15} aria-hidden />
-          Reveal answer
-          <Kbd>{formatShortcut(SHORTCUTS.reveal.keys)}</Kbd>
-        </span>
-        <span className="text-xs text-fg-faint">Answer it yourself first</span>
-      </button>
+      <div>
+        <UnfinishedAttempts questionId={question.id} />
+        <button
+          type="button"
+          onClick={() => setRevealed(true)}
+          className="flex h-28 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong text-fg-muted hover:border-accent hover:bg-hover hover:text-fg"
+        >
+          <span className="flex items-center gap-2 font-medium">
+            <Eye size={15} aria-hidden />
+            Reveal answer
+            <Kbd>{formatShortcut(SHORTCUTS.reveal.keys)}</Kbd>
+          </span>
+          <span className="text-xs text-fg-faint">Answer it yourself first</span>
+        </button>
+        <div className="mt-2">
+          <BeginAttempt questionId={question.id} />
+        </div>
+      </div>
     );
   }
   return (
     <div>
+      <UnfinishedAttempts questionId={question.id} />
       <QuestionNote question={question} />
       <div className="mb-1 flex h-6 items-center justify-between">
         <h3 className="font-semibold">Answer</h3>
-        {question.answerDocumentId && (
+        {question.answerDocumentId ? (
           <Button size="sm" variant="ghost" icon={EyeOff} onClick={hide}>
             Hide
           </Button>
+        ) : (
+          <BeginAttempt questionId={question.id} />
         )}
       </div>
       <AnswerEditor question={question} passage={passage} />

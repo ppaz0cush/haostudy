@@ -45,6 +45,20 @@ describe('useShortcut', () => {
     expect(getByRole('textbox')).toHaveProperty('value', 'cache');
   });
 
+  it('gets the keys that an empty field has no use for', async () => {
+    const user = userEvent.setup();
+    const { getByRole } = render(
+      <>
+        <input data-yields="space arrowleft" />
+        <Binding keys="space" name="reveal" />
+        <Binding keys="s" name="skip" />
+      </>,
+    );
+    await user.type(getByRole('textbox'), ' s');
+    expect(calls).toEqual(['reveal']);
+    expect(getByRole('textbox')).toHaveValue('s');
+  });
+
   it('recognizes keys pressed one after the other', async () => {
     const user = userEvent.setup();
     render([

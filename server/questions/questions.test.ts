@@ -33,6 +33,16 @@ it('is read with its answer, its reviews and its concepts', async () => {
   });
 });
 
+it('has links to where it comes from, which keep their id when they are sent again', async () => {
+  const source = { title: 'LeetCode 146', url: 'https://leetcode.com/problems/lru-cache' };
+  const change = (references: object[]) =>
+    program.ask<QuestionAnswer>('PATCH', `/questions/${id}`, { references });
+  const [first] = (await change([source])).references;
+  expect(first).toMatchObject(source);
+  await change([{ title: 'Article', url: 'https://example.com' }, first!]);
+  expect((await question()).references).toMatchObject([{ title: 'Article' }, first!]);
+});
+
 describe('a review', () => {
   it('sets the confidence, also when it is corrected or taken back', async () => {
     await review(2);
