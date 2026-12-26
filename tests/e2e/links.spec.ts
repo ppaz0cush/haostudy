@@ -238,6 +238,22 @@ test.describe('a link between texts', () => {
     await expect(title(page)).toHaveValue('Cluster mode');
   });
 
+  test('is listed in a side panel of any width', async ({ page }) => {
+    await mentionCluster(page);
+    await page.goto('/knowledge?peek=concept:cpt_redis-cluster');
+    const tab = page.getByRole('tab', { name: 'Mentioned in 1' });
+    await expect(tab).toBeVisible();
+    const edge = (await page.getByRole('separator').last().boundingBox())!;
+    await page.mouse.move(edge.x + 2, 400);
+    await page.mouse.down();
+    await page.mouse.move(edge.x + 600, 400, { steps: 5 });
+    await page.mouse.up();
+    await tab.click();
+    // The panel would scroll sideways to a tab that does not fit, and cut off what stands above it.
+    await expect(title(page)).toBeInViewport({ ratio: 1 });
+    await expect(tab).toBeInViewport({ ratio: 1 });
+  });
+
   test('is not mentioned any more when it is removed, and nothing is shown then', async ({
     page,
   }) => {
