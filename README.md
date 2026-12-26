@@ -21,7 +21,8 @@ npm start          # http://localhost:5180, until Ctrl+C
 At the first opening, the app asks for a new password and where your data comes from: a backup, nothing, demo content, or what a version from
 before December 2026 has stored in this browser. For that last one, use the same browser and address as before.
 
-- **From Windows with a double-click:** make a shortcut to `tools/windows/HaoStudy.cmd` ([how](docs/maintenance.md#starting-the-app)).
+- **Together with Windows:** double-click `tools/windows/Start with Windows.cmd` once ([where it is](docs/maintenance.md#starting-the-app)). From then on the
+  app is always there, without a window. `Do not start with Windows.cmd` takes it back. `HaoStudy.cmd` starts it only for now, in a window.
 - **A window of its own:** in Edge or Chrome, open the app and choose _Install HaoStudy_, the icon at the right end of the address bar. It is then in the
   start menu of Windows, with its own icon in the taskbar. The app has to be running, as before.
 - **With the history of your texts:** `npm run tool -- restore <backup>.zip` before `npm start`.

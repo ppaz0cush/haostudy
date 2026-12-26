@@ -61,8 +61,16 @@ The version before stays on the disk. Settings, _Updates_, _Back to the version 
 `npm start -- --update` uses the newest version right away. It is for the case that the app cannot show the button any more.
 
 **From Windows:** open `\\wsl.localhost\<distribution>\<folder of the project>\tools\windows` in the Explorer;
-`wslpath -w tools/windows` prints this address. Right-click `HaoStudy.cmd`, _Show more options, Send to, Desktop (create shortcut)_. A double-click
-starts the app and opens it in the browser. Closing its window stops the app.
+`wslpath -w tools/windows` prints this address. There are three files to double-click:
+
+- `Start with Windows.cmd`, once: the app starts whenever the user signs in to Windows, without a window, and right away for the first time. All it does is put
+  a shortcut into the _Startup_ folder of Windows, which runs `npm start` in this folder. Run it again when the project has moved.
+- `Do not start with Windows.cmd` removes that shortcut. A running app goes on until the computer is turned off.
+- `HaoStudy.cmd` starts the app only for now and opens it in the browser. Closing its window stops the app. Make a shortcut to it with _Show more options,
+  Send to, Desktop_.
+
+Nobody sees what an app without a window prints. When its page does not open, `HaoStudy.cmd` shows the reason. `fuser -k -TERM 5180/tcp` stops it, and
+nothing is lost.
 
 ## Where the data is
 

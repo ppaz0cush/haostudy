@@ -19,7 +19,7 @@ Commands for running, inspecting and rescuing the app: `npm run tool -- <command
 | `data/`                | The data folder: where things are, the lock, copies, migrations, and refusing to start with less data                                    |
 | `backup/`              | The archive: writing, readable pages, SQL, checking, restoring, tidying up                                                               |
 | `computer/`            | What the program around the running app does: the daily backup, updates. `plugin.ts` answers at `/computer`, `src/data/computer.ts` asks |
-| `windows/`             | Starting from Windows                                                                                                                    |
+| `windows/`             | Starting from Windows, and together with it                                                                                              |
 | `release/`             | Publishing at Cloudflare ([docs/deployment.md](../docs/deployment.md)). Independent of the rest                                          |
 
 ## Rules

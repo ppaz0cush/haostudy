@@ -25,6 +25,12 @@ The app runs on the user's computer for years, through updates, moves and accide
 - **WHEN** the app is installed in WSL and the user opens the shortcut in Windows
 - **THEN** the app starts and opens in the browser, and closing the window stops it
 
+#### Scenario: Together with Windows
+
+- **WHEN** the user has opened "Start with Windows.cmd" once, and signs in to Windows
+- **THEN** the app runs without a window, until the computer is turned off
+- **AND** "Do not start with Windows.cmd" takes that back
+
 ### Requirement: A window of its own
 
 The browser SHALL be able to install the app, with a name and an icon, so that it opens in a window without tabs and an address bar. The app SHALL NOT work differently there, and does not start on its own.

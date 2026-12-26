@@ -30,7 +30,7 @@ export async function whileStopped<T>(folder: DataFolder, change: () => Promise<
   if (!release || isOpenElsewhere(databaseIn(folder.state))) {
     release?.();
     throw new Refusal(
-      `HaoStudy is running with the data in ${folder.path}. Stop it first: press Ctrl+C where it was started.`,
+      `HaoStudy is running with the data in ${folder.path}. Stop it first: press Ctrl+C where it was started, or use “fuser -k -TERM 5180/tcp” when it has no window.`,
     );
   }
   try {
