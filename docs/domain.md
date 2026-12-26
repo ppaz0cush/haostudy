@@ -10,6 +10,24 @@ Topic ─┬─ groups ──► Concept ◄── relates to ── Question �
        └─ groups ──► Board ──► BoardNode ──► Concept       Concept, Question ──► one RichDocument each
 ```
 
+| Record             | Id     | What it is                                                                                             |
+| ------------------ | ------ | ------------------------------------------------------------------------------------------------------ |
+| `Topic`            | `top_` | A label with a color. Files concepts, questions and boards                                             |
+| `Concept`          | `cpt_` | Something to know. Has at most one text                                                                |
+| `RelationshipType` | `rlt_` | A kind of connection                                                                                   |
+| `Relationship`     | `rel_` | A connection from one concept to another                                                               |
+| `Board`            | `brd_` | A canvas                                                                                               |
+| `BoardNode`        | `nod_` | One concept on one board, with its place and size                                                      |
+| `Question`         | `qst_` | An interview question. Has at most one text, its answer                                                |
+| `QuestionReview`   | `rev_` | One attempt to recall an answer                                                                        |
+| `SavedView`        | `viw_` | Filter, columns and order of a table                                                                   |
+| `RichDocument`     | `doc_` | A text as a list of blocks. Loaded when it is shown, as are drawings and files                         |
+| `Drawing`          | `drw_` | A drawing. The block in a text has its id                                                              |
+| `Attachment`       | `att_` | Name and kind of a file. Blocks and drawings have its id. The file itself is stored under its checksum |
+
+Which property refers to what is in one table: `src/domain/references.ts`. Preferences are no record; they are stored as `Settings`
+(`src/contract/api.ts`).
+
 **Concepts are global.** A concept exists once. Boards, questions and topics refer to it. Titles do not have to be
 unique, but the interface suggests existing ones first.
 

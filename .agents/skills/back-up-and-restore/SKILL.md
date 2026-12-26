@@ -12,6 +12,10 @@ put it into the repository or to a place that others can read, and delete copies
 and is complete. Otherwise say what is missing, keep the file, and find out why with `npm run tool -- integrity`.
 
 **Before anything risky** with the user's data, such as an update that you doubt, SQL by hand or moving: make one, `verify` it, and note its path.
+For an update, do so before the new code is there: with a migration that waits, the command refuses until the app was started once.
+
+**After a bad update,** do not restore first: what was written since would be missing.
+[Going back when an update was bad](../../../docs/maintenance.md#going-back-when-an-update-was-bad) keeps it.
 
 **Restore:**
 

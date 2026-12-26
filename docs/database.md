@@ -1,12 +1,32 @@
-# The database
+# What is stored
 
-SQLite, as Cloudflare D1 in production and in a local file otherwise. `server/migrations` is its complete history, as plain SQL. How
-records map to tables is in `server/records/definitions.ts`.
+The user's data is in a database: a file of SQLite on his computer, or Cloudflare D1 when the app is published. `server/migrations` is its
+complete history, as plain SQL with comments. How records map to tables is in `server/records/definitions.ts`, what they mean in
+[domain.md](domain.md). To change something, follow `.agents/skills/change-data-model`.
+
+## Everything, and its version
+
+Two numbers grow independently: the **migrations of the database** (files in `server/migrations`), and the **version of the data format**, which
+says what a record looks like (`MIGRATIONS` in `src/contract/migrations.ts`).
+
+| What                                                    | Where                                       | Its version                                     | An older one                                                                             | A newer one, after going back                   |
+| ------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Records, settings, sessions, data that was put aside    | Database, `state` in the folder of the data | Table `d1_migrations`                           | The start copies the database, and then migrates it                                      | The start refuses                               |
+| History and trash                                       | Tables `changes` and `content_versions`     | `data_version` of each row                      | Stays as it was; the app upgrades what it shows                                          | The start has refused already                   |
+| Images and other files                                  | `state`, under their SHA-256                | None: they never change                         | -                                                                                        | -                                               |
+| Copies from before updates, what `restore` has replaced | `copies`, `replaced`                        | As the database                                 | `restore`; the next start migrates it                                                    | `restore` refuses                               |
+| Backups                                                 | Where the user has put them                 | `schemaVersion` in `data.json`; `manifest.json` | The app upgrades it while it restores. The tool does too, or leaves it to the next start | Both refuse                                     |
+| Requests of an open tab                                 | -                                           | Header `X-HaoStudy-Data-Version`                | The server refuses, and the tab asks to be reloaded                                      | The same                                        |
+| What a tab has not saved yet                            | `localStorage`, `haostudy:journal:…`        | `version` of each journal                       | Upgraded when the app is opened                                                          | Stays untouched until the newer version is back |
+| Files that are not saved yet                            | IndexedDB `haostudy-unsaved`                | None: a changed `Attachment` would need one     | -                                                                                        | -                                               |
+| Copy of all records for a fast start                    | Cache `haostudy-copy`                       | `version`                                       | Ignored, and loaded again                                                                | Ignored, and loaded again                       |
+| Preferences, columns of tables, the running practice    | `localStorage`, `haostudy:<name>`           | `version`; that of the data format for tables   | Every value is checked when it is read. What does not fit gets its default               | The same                                        |
+| Data of the version before the server (December 2026)   | IndexedDB `haostudy`                        | Data format × 10                                | The app offers to take it over, and never changes it (`src/data/legacy`)                 | Refused                                         |
 
 ## Rules for migrations
 
-- A file that was released is never changed. A new one gets the next number and is applied once, in order, by Wrangler, which notes that in the
-  table `d1_migrations`.
+- A file that was applied to real data is never changed. A new one gets the next number and is applied once, in order, by Wrangler, which notes
+  that in the table `d1_migrations`. Each file is applied completely or not at all.
 - Only add: a new table, or a column with a default. Both are instant and cannot lose anything. The next section says why.
 - There is no `ON DELETE CASCADE`. Rebuilding a table would silently delete the rows that refer to it.
 - Write `BEGIN` in a trigger in capitals. Cloudflare splits the file into statements by looking for exactly that word, so `begin` works
@@ -53,7 +73,7 @@ those of `files`: empty `files_total` before the rows are inserted again.
 
 Browsers keep a copy of all metadata and only ask for what the change log says (`src/data/server/copy.ts`), so they do not notice
 what was changed past the server. Whoever does that also gives the workspace a new head, which makes every browser load everything
-again. A migration that changes records needs that, too, unless it also raises the version of the data format:
+again. A migration does not need it, because it raises the version of the data format whenever it changes records:
 
 ```sql
 UPDATE workspaces SET head = 'reason-and-date' WHERE status = 'current';
@@ -61,8 +81,14 @@ UPDATE workspaces SET head = 'reason-and-date' WHERE status = 'current';
 
 ## When a migration fails
 
-The page of the release names the file that failed. When it says that only the answer got lost, change no file and start the release again.
+Nothing of the file that failed was applied, and those before it stay.
 
-Nothing of the file that failed was applied. The app keeps running with the version before, because the new one is only deployed after its migrations.
-Correct it, because it was never released then, and try again with a copy of the data first: `.agents/skills/release` has the commands.
+**On the user's computer,** `npm start` says why, and does not start. When it was the disk or a sudden end, the next start goes on. When it is
+the migration, correct the file, because it was never applied, and try it with a copy first: `npm run tool -- restore <backup> --data <empty folder>`,
+then `npm start -- --data <that folder> --port 5190`. Until then, the version before runs with the copy from `copies`, or with the same data if
+nothing was applied.
+
+**Published,** the page of the release names the file. When it says that only the answer got lost, change no file and start the release again.
+The app keeps running with the version before, because the new one is only deployed after its migrations. `.agents/skills/release` has the commands.
+
 `tests/build/migrations.test.ts` applies every new migration to tables with rows in them, before it comes that far.
