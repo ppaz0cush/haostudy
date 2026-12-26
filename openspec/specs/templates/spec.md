@@ -88,7 +88,7 @@ New data, data from before templates existed and backups from that time SHALL ha
 
 ### Requirement: Templates are not knowledge
 
-Templates SHALL NOT appear in tables, the search, practice, the graph or the numbers of what the user knows. They SHALL be part of every backup, have the same history and trash as other texts, and be the same in every tab.
+Templates SHALL NOT appear in tables, the search, practice, the graph, "Mentioned in" or the numbers of what the user knows. They SHALL be part of every backup, have the same history and trash as other texts, and be the same in every tab.
 
 #### Scenario: Look for a heading
 
