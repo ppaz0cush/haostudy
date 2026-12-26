@@ -24,6 +24,7 @@ what the existing screens do.
 | Change what is in that list  | `renderEditor` with an `OptionEditor`: pencil or F2, then back to the list        |
 | Edit text                    | `InlineEdit`: looks like text, Enter or leaving saves, Escape restores            |
 | Write a longer note          | `QuestionNote`: line breaks, saved while typing, Escape leaves and keeps the text |
+| Offer a beginning            | One quiet line in what is empty (`StartLine`). Nobody has to dismiss it           |
 | Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages        |
 | Actions on several           | Select with checkbox, X, Shift or Ctrl; the filter row turns into a toolbar       |
 | Filter                       | `ChoiceFilter` or `FilterButton`, always visible: a filter is one click away      |
@@ -50,7 +51,7 @@ there would push the content down, so filters that are not in use become icons.
 
 Single letters act on the active row or node, `G` followed by a letter navigates, Ctrl+K finds everything. The arrow keys reach the
 table of a page from everywhere on it (`useTableKeys`). After creating something, the keyboard is where the user goes on: in the
-document of a new concept, below a pasted image.
+document of a new concept, below a pasted image, below the first heading of a template.
 `src/shared/shortcuts/registry.ts` is the complete list. New shortcuts go there first, which adds them to the help.
 
 ## Look
