@@ -10,21 +10,27 @@ using it and does not review code, so **you** are responsible for quality.
 2. Find the module below and read its `README.md`. It names the files that matter. Do not read the whole repository.
 3. If behavior changes, read its spec in `openspec/specs/<capability>/spec.md`.
 
-| Path                      | What                                                                                                                                                                                                                                                                                                                                                            |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/domain`              | Entities, business rules, queries. Pure TypeScript                                                                                                                                                                                                                                                                                                              |
-| `src/contract`            | What app, server and backups agree on: record checks, upgrades of old data, API types                                                                                                                                                                                                                                                                           |
-| `src/data`                | Store, transactions, undo, saving on the server, recovery, backup                                                                                                                                                                                                                                                                                               |
-| `src/shared`              | Design system, tokens, preferences, shortcuts                                                                                                                                                                                                                                                                                                                   |
-| `src/navigation`          | URLs and side panel                                                                                                                                                                                                                                                                                                                                             |
-| `src/features/<name>`     | topics, documents, drawings, table-views, knowledge, questions, graph-canvas, boards, exploration, revision, history, settings, ai-access, account, welcome                                                                                                                                                                                                     |
-| `src/app`                 | Shell, router, startup                                                                                                                                                                                                                                                                                                                                          |
-| `src/mock-data`           | Demo content and its generator                                                                                                                                                                                                                                                                                                                                  |
-| `server`                  | The backend: API, sign-in, database migrations, saving, history, files. Its README says where a change goes                                                                                                                                                                                                                                                     |
-| `mcp`                     | Server side of AI access (MCP), part of the local Vite server                                                                                                                                                                                                                                                                                                   |
-| `tools`                   | Starting the app, looking into its data, backup and rescue (`npm run tool`), publishing                                                                                                                                                                                                                                                                         |
-| `tests/e2e`, `tests/perf` | Scenarios in a real browser, performance targets                                                                                                                                                                                                                                                                                                                |
-| `docs`                    | [architecture](docs/architecture.md), [domain rules](docs/domain.md), [UX](docs/ux.md), [testing](docs/testing.md), [database](docs/database.md), [API for programs](docs/api.md), [running and repairing](docs/maintenance.md), [backups](docs/backup.md), [deployment](docs/deployment.md), [decisions](docs/decisions/README.md), [backlog](docs/BACKLOG.md) |
+The app, `src`:
+
+- `domain`: entities, business rules, queries. Pure TypeScript
+- `contract`: what app, server and backups agree on: record checks, upgrades of old data, API types
+- `data`: store, transactions, undo, saving on the server, recovery, backup
+- `shared`: design system, tokens, preferences, shortcuts
+- `navigation`: URLs and side panel
+- `features/<name>`: topics, documents, drawings, table-views, knowledge, questions, graph-canvas, boards, exploration, revision, history, settings, ai-access,
+  account, welcome
+- `app`: shell, router, startup
+- `mock-data`: demo content and its generator
+
+Next to it:
+
+- `server`: the backend: API, sign-in, database migrations, saving, history, files. Its README says where a change goes
+- `mcp`: server side of AI access (MCP), part of the local Vite server
+- `tools`: starting the app, looking into its data, backup and rescue (`npm run tool`), publishing
+- `tests/e2e`, `tests/perf`: scenarios in a real browser, performance targets
+- `docs`: [architecture](docs/architecture.md), [domain rules](docs/domain.md), [database](docs/database.md), [UX](docs/ux.md), [testing](docs/testing.md),
+  [API for programs](docs/api.md), [running and repairing](docs/maintenance.md), [backups](docs/backup.md), [decisions](docs/decisions/README.md),
+  [backlog](docs/BACKLOG.md), and [deployment](docs/deployment.md), which nobody needs until the app is published
 
 Skills for recurring tasks are in `.agents/skills`: `continue-work` when something is unfinished, `add-feature`, `change-data-model`,
 `investigate-problem`, `verify-app`, `review-changes`, `maintain-repo`, `back-up-and-restore`, `release`, and `work-with-knowledge` for changing what the
@@ -49,6 +55,7 @@ user has written instead of the app.
 ## Commands
 
 ```bash
+npm ci                              # after cloning, and when package-lock.json has changed
 npm run dev                         # http://localhost:5181 (PORT=5191 in a second worktree)
 npm run check                       # runs by itself before every commit and merge, but not in a rebase or cherry-pick
 npx vitest run src/domain           # unit tests of one module
@@ -59,6 +66,9 @@ npm run test:perf                   # after changes to tables, boards, editor or
 npx vitest run --project tools      # after changes to tools, migrations or backups
 npm run tool                        # looking into data, backup, restore: docs/maintenance.md
 ```
+
+The scenarios need a browser, once for each computer: `npx playwright install --with-deps chromium`. It asks for the administrator's password, so
+ask the user to run it.
 
 Port 5180 and the folder `~/.haostudy` are the user's running app with real data. Never use them. To try the real start, give it a folder and a
 port of its own: `npm start -- --data <empty folder> --port 5190`. In a second worktree, choose your own `PORT` ([testing](docs/testing.md)).
@@ -73,6 +83,6 @@ port of its own: `npm start -- --data <empty folder> --port 5190`. In a second w
    nothing about a feature.
 5. **Write it down** in the same commit: behavior in the spec, structure in the module README, progress in `docs/STATUS.md`.
 6. **Commit** with a message that says what changes for the user (`feat(boards): …`). When a check refuses it, fix the cause; never use
-   `--no-verify`. Do not push or publish without being asked.
+   `--no-verify`. The check does not run the scenarios: do that yourself after merging branches. Do not push or publish without being asked.
 
 If you cannot finish, leave the work so that the next agent can go on (`continue-work`).
