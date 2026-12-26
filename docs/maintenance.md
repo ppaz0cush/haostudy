@@ -82,7 +82,7 @@ Begin with `npm run tool -- health`. Change nothing before there is a copy.
 | A text or a concept is gone          | The history and the trash in the app. Then `integrity`, and a backup: `compare` shows what is different |
 | An image is missing                  | `integrity` names it. It may be in an older backup, in the folder `files`                               |
 | The password was forgotten           | Stop the app, `npm run tool -- password`. All browsers have to sign in again; keys stay valid           |
-| An update went wrong                 | [Below](#going-back-to-the-version-before-an-update)                                                    |
+| An update went wrong                 | [Below](#going-back-when-an-update-was-bad)                                                             |
 | The app is slow, or a limit is close | `stats`                                                                                                 |
 | "Something unexpected happened"      | `errors.log` in the folder of the data: the request, the message, and where in the code it happened     |
 | The page is empty or fails           | The console of the browser, then _Download my data_ on the page itself                                  |
@@ -91,17 +91,19 @@ Begin with `npm run tool -- health`. Change nothing before there is a copy.
 
 This protects the data: an app that starts with an empty database looks as if everything was lost. Nothing was changed.
 
-- **"it would be empty although there is data":** the file of the database is named after `preview_database_id` in `wrangler.jsonc`, and that
-  has changed. `git log -p wrangler.jsonc` shows what it was. Put it back. If that is not possible,
-  `npm run tool -- restore <file from the message>` brings the data to where the app looks for it.
+- **"it would be empty although there is data":** if the file in the message is below `replaced`, a restore was stopped at its last step. Run it
+  again, or bring back what was there before with `npm run tool -- restore <file from the message>`. Otherwise `preview_database_id` in
+  `wrangler.jsonc` has changed, after which the file of the database is named. `git log -p wrangler.jsonc` shows what it was. Put it back. If
+  that is not possible, the same command brings the data to where the app looks for it.
 - **"none of its files can be found":** a part of the folder `state` is missing, for example after copying it. Bring back the whole folder, or
   restore a backup.
 - **"These tables are not as this version needs them":** a migration was changed after it had been applied to this database, or somebody has
   changed the database by hand. `npm run tool -- migrations` names everything that is different, and `git log -p server/migrations` shows who
   has changed a file. Put the file back as it was, and make the change in a new one. If no file was changed, bring back the newest copy or
   backup from before.
-- **"written by a newer version":** use the newer version of the project again. Only if that is not possible, go back as
-  [below](#going-back-to-the-version-before-an-update).
+- **"written by a newer version":** the project here lacks a migration that this data already has, usually because somebody went back with Git.
+  `git log --all --oneline -- server/migrations/<file from the message>` finds the version that has it. Use that one, and take back what was
+  bad as [below](#going-back-when-an-update-was-bad).
 - **"is in use" or "is using http://localhost:5180":** the app or a command is still running. `health` says whether it answers.
 - **Building fails:** the message says why. `npm ci` first, if the project was updated.
 
@@ -124,14 +126,35 @@ Usually a disk or a sudden end of the computer.
 
    Add single texts in the app. Without any backup, `npm run tool -- restore rescued.sqlite` takes all of it.
 
-### Going back to the version before an update
+### Going back when an update was bad
 
-What was written since the update is not in the copy from before it. Make a backup first.
+Nothing that was written since the update has to be lost. **Take back what the program does, and keep what it stores.** This is possible because
+stored data only grows ([database.md](database.md#what-is-stored-only-grows)).
+
+Look first whether the update changed the data: `git diff --stat <version before> HEAD -- server/migrations src/contract/migrations.ts`. If
+this shows nothing, `git revert` the bad commits, or start the version before, and that is all. Otherwise:
 
 ```bash
 npm run tool -- backup
-git switch --detach <commit of the version before>
-npm ci
+git revert --no-commit <bad commit>
+git checkout HEAD -- server/migrations server/records src/contract src/domain/entities src/domain/references.ts \
+  src/domain/transaction.ts src/data/earlier-versions tests/build/migrations.test.ts
+npm run typecheck      # names each other file that still needs the new property or kind of record: bring it back the same way
+npm run check
+```
+
+- What the user has written into the new property stays stored, and is there again when the feature returns. Tabs that are still open save as usual.
+- If one of these files also has the mistake itself, correct it by hand. Never remove a migration or lower a version: the app would not start.
+- Of a new kind of block, take only the entry in the menu away (`src/features/documents/BlockMenu.tsx`). Without the block, the texts that have one
+  could only be read.
+- If the migration itself has written something wrong, correct it with another migration. The history (`changes.before`) and the
+  copy from before the update have the old values.
+
+**The last resort** is the database from before the update. Everything that was written since is missing then, except in `replaced` and in the backup:
+
+```bash
+npm run tool -- backup
+git switch --detach <version before> && npm ci
 npm run tool -- restore ~/.haostudy/copies/<date>-before-<migration>.sqlite
 npm start
 ```

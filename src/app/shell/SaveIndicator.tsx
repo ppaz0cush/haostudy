@@ -49,7 +49,7 @@ export function SaveErrorBar() {
       <span className="min-w-0 flex-1 truncate">
         {plural(unsaved, 'change')} could not be saved ({error}).{' '}
         {isRefused
-          ? 'Nothing is lost: everything else was saved, and this stays in this browser until you change it.'
+          ? 'Nothing is lost: everything else was saved, and this stays in this browser and is retried every few minutes.'
           : 'Nothing is lost: saving is retried automatically, even after a restart.'}
       </span>
       {problem ? (

@@ -4,7 +4,7 @@ import { DATA_PATH, DUMP_PATH, openContents } from './backup/contents.ts';
 import { findDamage, readManifest } from './backup/manifest.ts';
 import { openComplete, openPresent, openSql, packAgain } from './backup/open-backup.ts';
 import { Refusal, tell } from './command.ts';
-import { dataFolderAt, userData, type DataFolder } from './data/folder.ts';
+import { dataFolderAt, persistedIn, userData, type DataFolder } from './data/folder.ts';
 import { hasTable } from './data/migrations.ts';
 import { filesOf, openDatabase, openLocal } from './stored/local.ts';
 import { isAddress, openRemote } from './stored/remote.ts';
@@ -41,11 +41,19 @@ async function openPlace(place: string | undefined, choice: Choice): Promise<Sou
   if (!path) return openRemote(place);
   if (isFolder) return openLocal(dataFolderAt(path));
   if (start.startsWith('SQLite format 3')) {
-    return requireTables(await openDatabase(path, path, filesOf(installation)));
+    return requireTables(
+      await openDatabase(path, path, filesOf(folderAround(path) ?? installation)),
+    );
   }
   if (start.trimStart().startsWith('{')) return openDownload(path, await openAsBlob(path));
   if (path.endsWith('.sql')) return requireTables(openExport(path, installation));
   throw new Refusal(`${path} is no data of HaoStudy.\n\n${PLACES}`);
+}
+
+/** The data folder in which the runtime keeps this database, for example one that a restore has moved to “replaced”. */
+function folderAround(file: string): DataFolder | null {
+  const folder = dataFolderAt(join(file, '../../../../..'));
+  return file.startsWith(join(persistedIn(folder.state), 'd1')) ? folder : null;
 }
 
 async function requireTables(source: Source): Promise<Source> {

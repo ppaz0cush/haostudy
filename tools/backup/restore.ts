@@ -32,6 +32,8 @@ export async function build(
         await runtime.files.put(keyOfFile(sha256), content, { sha256 });
       } else missingFiles.push(sha256);
     }
+    // The start refuses an installation without any file, because a part of its folder is probably missing. Here it is known.
+    if (missingFiles.length > 0) await runtime.files.put('missing-files', missingFiles.join('\n'));
   } finally {
     await runtime.close();
   }
@@ -62,7 +64,7 @@ export async function restore(
   folder: DataFolder,
   acceptsMissingFiles = false,
 ): Promise<Restored> {
-  const next = dataFolderAt(join(folder.path, 'restoring'));
+  const next = dataFolderAt(folder.restoring);
   // Left by a process that was stopped halfway.
   rmSync(next.path, { recursive: true, force: true });
   try {

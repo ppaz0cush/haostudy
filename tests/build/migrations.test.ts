@@ -2,8 +2,15 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { migrateRecord, type Migration, type TableName } from '@/contract';
-import { DEFINITIONS, type RecordDefinition } from '../../server/records/definitions';
+import {
+  currentSchemaVersion,
+  migrateSnapshot,
+  PARENTS_FIRST,
+  type Migration,
+  type WorkspaceSnapshot,
+} from '@/contract';
+import { openZip } from '@/data/zip';
+import { readRecords, readStored, readWorkspaces } from '../../tools/stored/records';
 
 const files = readdirSync('server/migrations').toSorted();
 const released = files.map((file) => readFileSync(`server/migrations/${file}`, 'utf8'));
@@ -16,8 +23,6 @@ const released = files.map((file) => readFileSync(`server/migrations/${file}`, '
 const CHECKSUMS = {
   '0001_initial.sql': '2570ba99e3318d74ad03700d4bacf61f1f854a18f6032ae8d1e9dc8f1c09fac9',
 };
-/** The data format that belongs to the first one. */
-const VERSION_OF_FIRST = 6;
 
 interface Column {
   table: string;
@@ -109,34 +114,77 @@ const hasTriggersForCloudflare = (sql: string) =>
     .slice(1)
     .every((trigger) => /\bBEGIN\b/i.exec(trigger)?.[0] === 'BEGIN');
 
+/** Small backups of earlier versions that have the same data twice: `data.json` for the app, and the whole database. */
+const EXAMPLES = 'src/data/earlier-versions';
+const examples = await Promise.all(
+  readdirSync(EXAMPLES)
+    .filter((file) => file.endsWith('.zip'))
+    .map(async (file) => {
+      const entries = await openZip(new Blob([readFileSync(`${EXAMPLES}/${file}`)]));
+      const read = async (path: string) => (await entries.get(path)?.())?.text();
+      return { file, data: await read('data.json'), sql: await read('database.sql') };
+    }),
+);
+
+type Records = WorkspaceSnapshot & { schemaVersion: number };
+
 /**
- * A new field gets its value in two places: in the database by a migration here, and in backups and unsaved changes by the one in
- * `src/contract/migrations.ts`. This names the fields for which the two do not agree.
+ * What the user has stored is upgraded in two places: in the database by a migration here, and in backups, unsaved
+ * changes and the history by the one in `src/contract/migrations.ts`. Both have to come to the same result.
  */
-function findDifferentValues(
-  migrations: readonly string[],
-  definitions: Readonly<Record<string, RecordDefinition>> = DEFINITIONS,
-  ofFormat?: readonly Migration[],
-): string[] {
+function compareBothUpgrades(
+  example: { data: string; sql: string },
+  migrations: readonly { file: string; sql: string }[],
+  next: readonly Migration[] = [],
+): void {
   const database = new DatabaseSync(':memory:');
-  apply(database, migrations.slice(0, 1));
-  database.exec('PRAGMA foreign_keys = OFF');
-  fill(database);
-  const before = new Set(listColumns(database).map(({ table, name }) => `${table}.${name}`));
-  apply(database, migrations.slice(1));
-  return Object.entries(definitions).flatMap(([name, { table, fields }]) => {
-    const upgraded = migrateRecord(name as TableName, {}, VERSION_OF_FIRST, ofFormat);
-    return Object.entries(fields).flatMap(([field, stored]) => {
-      if (!('column' in stored) || before.has(`${table}.${stored.column}`)) return [];
-      const row = database.prepare(`SELECT "${stored.column}" AS value FROM "${table}"`).get();
-      const inDatabase = stored.kind === 'boolean' ? row?.value === 1 : row?.value;
-      const inFormat = (upgraded as Record<string, unknown>)[field];
-      const text = stored.kind === 'json' ? JSON.stringify(inFormat) : inFormat;
-      return inDatabase === text
-        ? []
-        : [`${name}.${field}: ${JSON.stringify(inDatabase)} and ${JSON.stringify(inFormat)}`];
-    });
-  });
+  database.exec(example.sql);
+  const applied = database.prepare('SELECT name FROM d1_migrations').all();
+  const waiting = migrations.filter(({ file }) => !applied.some(({ name }) => name === file));
+  apply(
+    database,
+    waiting.map(({ sql }) => sql),
+  );
+  const inDatabase = readRecords(database, readWorkspaces(database)[0]!.id);
+
+  const { schemaVersion, ...data } = JSON.parse(example.data) as Records;
+  const upgraded = migrateSnapshot(
+    migrateSnapshot(data, schemaVersion),
+    currentSchemaVersion(),
+    next,
+  );
+  const inBackup = { ...upgraded, ...upgraded.collections };
+
+  for (const table of PARENTS_FIRST) {
+    // Where the file is in the archive is no property of a record.
+    const inOrder = (records: readonly { id: string }[]) =>
+      records
+        .map((record) => ({ ...record, path: undefined }))
+        .toSorted((a, b) => (a.id < b.id ? -1 : 1));
+    expect(
+      inOrder(readStored(inDatabase, table)),
+      `${table}: what the database makes of old data (received), and what a backup makes of it (expected)`,
+    ).toStrictEqual(inOrder(inBackup[table]));
+  }
+}
+
+/**
+ * The version before has to understand what the new one stores: that is what makes it possible to take back a change without
+ * losing what was written since (docs/maintenance.md). So a changed meaning is a new property, and the old one stays.
+ */
+function expectOnlyAdditions(example: { data: string }, next: readonly Migration[] = []): void {
+  const { schemaVersion, ...data } = JSON.parse(example.data) as Records;
+  const upgraded = migrateSnapshot(
+    migrateSnapshot(data, schemaVersion),
+    currentSchemaVersion(),
+    next,
+  );
+  const [before, after] = [data, upgraded].map((all) => ({ ...all, ...all.collections }));
+  for (const table of PARENTS_FIRST) {
+    expect(after![table], `${table}: what is stored may only grow`).toMatchObject(
+      before![table] ?? [],
+    );
+  }
 }
 
 describe('migrations', () => {
@@ -148,28 +196,68 @@ describe('migrations', () => {
     expect(Object.fromEntries(present)).toEqual(CHECKSUMS);
   });
 
-  it('give new fields the same value as the data format does', () => {
-    expect(findDifferentValues(released)).toEqual([]);
+  describe('and those of the data format', () => {
+    const complete = examples.flatMap(({ file, data, sql }) =>
+      data && sql ? [{ file, data, sql }] : [],
+    );
+    const all = files.map((file, index) => ({ file, sql: released[index]! }));
 
-    const { concepts } = DEFINITIONS;
-    const source = { kind: 'value', column: 'source' } as const;
-    const extended = { concepts: { ...concepts, fields: { ...concepts.fields, source } } };
-    const add = (value: string) => [
-      ...released,
-      `ALTER TABLE concepts ADD COLUMN source TEXT NOT NULL DEFAULT '${value}';`,
-    ];
-    const ofFormat: Migration[] = [
-      {
-        version: VERSION_OF_FIRST + 1,
-        description: 'Concepts have a source',
-        tables: { concepts: (concept: object) => ({ source: '', ...concept }) },
-      },
-    ];
-    expect(findDifferentValues(add(''), extended, ofFormat)).toEqual([]);
-    expect(findDifferentValues(add('unknown'), extended, ofFormat)).toEqual([
-      'concepts.source: "unknown" and ""',
-    ]);
-    expect(findDifferentValues(add(''), extended)).toEqual(['concepts.source: "" and undefined']);
+    it.each(complete)('come to the same result with $file', (example) => {
+      compareBothUpgrades(example, all);
+    });
+
+    it('are tried with a database of every version since there is one', () => {
+      const versions = Array.from({ length: currentSchemaVersion() - 5 }, (_, index) => index + 6);
+      const found = complete.map(({ data }) => (JSON.parse(data) as Records).schemaVersion);
+      expect(new Set(found)).toEqual(new Set(versions));
+    });
+
+    it.each(complete)('only add something to $file', (example) => {
+      expectOnlyAdditions(example);
+    });
+
+    it('may add a property, and not change or rename one', () => {
+      const change = (questions: (record: object) => object): Migration[] => [
+        { version: currentSchemaVersion() + 1, description: 'A change', tables: { questions } },
+      ];
+      const [example] = complete;
+      const refused = /questions: what is stored may only grow/;
+      expectOnlyAdditions(
+        example!,
+        change((question) => ({ askedBy: '', ...question })),
+      );
+      expect(() =>
+        expectOnlyAdditions(
+          example!,
+          change((question) => ({ ...question, status: 'open' })),
+        ),
+      ).toThrow(refused);
+      expect(() =>
+        expectOnlyAdditions(
+          example!,
+          change(({ note, ...question }: { note?: string }) => ({ ...question, remark: note })),
+        ),
+      ).toThrow(refused);
+    });
+
+    it('cannot change something in one place only', () => {
+      const sql = "UPDATE questions SET status = 'open' WHERE status = 'new';";
+      const withDatabase = [...all, { file: 'next.sql', sql }];
+      const inFormat: Migration[] = [
+        {
+          version: currentSchemaVersion() + 1,
+          description: 'New questions are called open',
+          tables: {
+            questions: (question: { status?: string }) =>
+              question.status === 'new' ? { ...question, status: 'open' } : question,
+          },
+        },
+      ];
+      const [example] = complete;
+      expect(() => compareBothUpgrades(example!, withDatabase, inFormat)).not.toThrow();
+      expect(() => compareBothUpgrades(example!, withDatabase)).toThrow(/^questions: /);
+      expect(() => compareBothUpgrades(example!, all, inFormat)).toThrow(/^questions: /);
+    });
   });
 
   it('have triggers that Cloudflare understands', () => {

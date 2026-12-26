@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { isZip, openZip } from '../zip';
 
 /** For tests with the data that earlier versions have left in the browser. */
-export const versionOf = (file: string): number => Number(/^version-(\d+)\./.exec(file)?.[1]);
+export const versionOf = (file: string): number => Number(/^version-(\d+)\b/.exec(file)?.[1]);
 
 /** The records in a backup exactly as they were written, with their files. */
 async function recordsIn(backup: Blob): Promise<Record<string, object[]>> {

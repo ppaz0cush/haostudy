@@ -1,7 +1,9 @@
 import {
   COLLECTION_NAMES,
+  idsIn,
   repairReferences,
   summarizeReviews,
+  textFieldsOf,
   type CollectionName,
   type Id,
   type QuestionReview,
@@ -292,14 +294,17 @@ function startOver(): void {
 
 /** Undo can bring back a concept whose document was deleted for good in the meantime. */
 async function repair({ table, id, value }: UnsavedChange): Promise<StorageChange['value'] | null> {
-  if ((table !== 'concepts' && table !== 'questions') || !value) return null;
-  const field = table === 'concepts' ? 'documentId' : 'answerDocumentId';
-  const documentId = (value as unknown as Record<string, Id | null>)[field];
-  if (!documentId || persistence.get('documents', documentId)?.value) return null;
-  if (await getGateway().getContent('documents', documentId)) return null;
+  if (!isCollection(table) || !value) return null;
+  const lost: string[] = [];
+  for (const field of textFieldsOf(table)) {
+    const [documentId] = idsIn(value, field);
+    if (!documentId || persistence.get('documents', documentId)?.value) continue;
+    if (!(await getGateway().getContent('documents', documentId))) lost.push(field);
+  }
   // The user may have changed it while this was looked up.
-  if (useEntities.getState()[table].get(id) !== value) return null;
-  const repaired = { ...value, [field]: null } as StorageChange['value'];
+  if (lost.length === 0 || useEntities.getState()[table].get(id) !== value) return null;
+  const without = Object.fromEntries(lost.map((field) => [field, null]));
+  const repaired = { ...value, ...without } as StorageChange['value'];
   show([{ table, id, value: repaired } as StorageChange]);
   return repaired;
 }
