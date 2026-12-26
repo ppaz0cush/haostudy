@@ -13,13 +13,14 @@ import { keyOf, SHORTCUTS } from '@/shared/shortcuts';
 import { BlockMenu } from './BlockMenu';
 import { useFollowLink } from './document-links';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
-import { continueBelow, continueLastLine } from './cursor';
+import { continueBelow, continueLastLine, openAroundCursor } from './cursor';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { EditorToolbar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
 import { MentionMenu, prepareEnter } from './MentionMenu';
 import { findWaitingLine, showOutsideChange } from './outside-changes';
 import { keepOutsideText } from './outside-text';
+import { pasteContent } from './pasted-content';
 import { insertImageFile, storeInsertedImages } from './pasted-images';
 import { StartLine } from './StartLine';
 
@@ -75,7 +76,8 @@ export function BlockEditor({
     },
     pasteHandler: ({ event, editor: target, defaultPasteHandler }) => {
       if (!insertImageFile(event, target) && !pasteDrawings(event, target)) {
-        void storeInsertedImages(target, defaultPasteHandler, () => latest.current.save());
+        const paste = () => pasteContent(event, target, defaultPasteHandler);
+        void storeInsertedImages(target, paste, () => latest.current.save());
       }
       return true;
     },
@@ -167,6 +169,9 @@ export function BlockEditor({
         }
         event.preventDefault();
         event.stopPropagation();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Backspace') openAroundCursor(editor);
       }}
       slashMenu={false}
       formattingToolbar={false}

@@ -1,6 +1,7 @@
 import type { Id } from '../entities/common';
 import type { DocBlock } from '../entities/document';
 import { DRAWING_BLOCK } from './drawings';
+import { isFoldable } from './vocabulary';
 
 /** The same content as blocks of their own, showing the copies of the drawings that `drawings` knows. */
 export const copyBlocks = (
@@ -17,18 +18,27 @@ export const copyBlocks = (
     };
   });
 
-/** What remains of a text without what was written below its headings: an empty line in each of those places. */
-export function headingsOf(blocks: readonly DocBlock[]): DocBlock[] {
-  const inOrder = (list: readonly DocBlock[]): DocBlock[] =>
-    list.flatMap((block) => [block, ...inOrder(block.children)]);
-  const all = inOrder(blocks);
-  return all.flatMap((block, index) => {
-    if (block.type !== 'heading') return [];
-    const heading = { ...block, children: [] };
-    if (all[index + 1]?.type === 'heading') return [heading];
-    return [
-      heading,
-      { id: crypto.randomUUID(), type: 'paragraph', props: {}, content: [], children: [] },
+/**
+ * What remains of a text without what was written below its headings: an empty line in each of those places. It is
+ * inside of a heading that folds, like the text was.
+ */
+export const headingsOf = (blocks: readonly DocBlock[]): DocBlock[] =>
+  blocks.flatMap((block, index) => {
+    if (block.type !== 'heading') return headingsOf(block.children);
+    const next = block.children[0] ?? blocks[index + 1];
+    const below = [
+      ...(next?.type === 'heading' ? [] : [emptyLine()]),
+      ...headingsOf(block.children),
     ];
+    return isFoldable(block)
+      ? [{ ...block, children: below }]
+      : [{ ...block, children: [] }, ...below];
   });
-}
+
+const emptyLine = (): DocBlock => ({
+  id: crypto.randomUUID(),
+  type: 'paragraph',
+  props: {},
+  content: [],
+  children: [],
+});

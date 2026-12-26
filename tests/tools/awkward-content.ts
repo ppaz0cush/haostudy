@@ -88,6 +88,13 @@ const everyBlock: DocBlock[] = [
   block('checkListItem', [text('Open')], { checked: false }),
   block('toggleListItem', [text('Toggle')], {}, [block('paragraph', [text('Hidden')])]),
   block('quote', [text('Two\nlines')], { backgroundColor: 'blue' }),
+  block('callout', [text('A <hint>')], { kind: 'warning' }, [
+    block('paragraph', [text('More in the box')]),
+    block('bulletListItem', [text('A point in the box')]),
+    block('toggleListItem', [text('Folded in the box')], {}, [
+      block('callout', [text('A box in the box')], { kind: 'tip' }),
+    ]),
+  ]),
   block('divider'),
   block('codeBlock', [text(CODE)], { language: 'typescript' }),
   block('codeBlock', [text('')], { language: 'text' }),

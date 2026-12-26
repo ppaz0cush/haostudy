@@ -3,7 +3,8 @@ import { Popover } from '@base-ui/react/popover';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { ErrorBoundary } from './ErrorBoundary';
-import { MENU_POPUP, MenuEntries } from './MenuEntries';
+import { MENU_POPUP } from './menu-look';
+import { MenuEntries } from './MenuEntries';
 import { closeOverlay, useOverlays } from './overlays';
 import { ProgressDialog } from './ProgressDialog';
 

@@ -63,8 +63,10 @@ fixed ids and dates; `tests/build/migrations.test.ts` compares them. Do not add 
 
 A **new kind of block** in texts needs no new version and no migration. It needs its component and `src/features/documents/editor-schema.ts`,
 `src/domain/document/vocabulary.ts`, `DocumentReader.tsx`, and `document-html.ts` and `markdown.ts` in `tools/backup/pages`; tests report each
-of them. Not reported: its entry in `BlockMenu.tsx`. A version that does not know a block shows the text read-only and keeps it, so when
-a block is given up, take away only that entry.
+of them. Not reported, so do not forget: its entry in `block-types.ts` (the “/” menu and “turn into”), how Markdown writes and reads it, what
+programs are told about it in `server/documents/schema.ts`, an example in `tests/tools/awkward-content.ts`, and
+`NEUTRAL` in `src/domain/document/same-content.ts` when the default of a new property is not empty. A version that does not know a block shows the text read-only and keeps it, so when
+a block is given up, take away only its entry in the menu.
 
 **Content that is loaded on demand** (like documents and drawings) goes into `CONTENT_TABLES` in `src/contract/stored.ts` instead. Follow
 `drawings` through `src/data` and `server`: wire format, versions, snapshot, backup, merge, sync.

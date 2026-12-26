@@ -15,8 +15,8 @@ type Knowledge = Pick<EntityState, 'concepts' | 'questions' | 'topics'>;
 const MAX_OPTIONS = 8;
 
 /**
- * The text before “@” ends like the name in an e-mail address, or with a backtick, which begins code. In a language without
- * spaces, a word may come first.
+ * The text before “@” or “/” ends like the name in an e-mail address or like “and” in “and/or”, or with a backtick, which
+ * begins code. In a language without spaces, a word may come first.
  */
 export const continuesWord = (textBefore: string): boolean =>
   /[\p{Script=Latin}\d._%+`-]$/u.test(textBefore);

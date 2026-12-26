@@ -1,23 +1,29 @@
+import { CALLOUT_BLOCK, CALLOUT_KINDS, calloutOfSign, DEFAULT_CALLOUT } from './callouts';
 import { DRAWING_BLOCK, drawingIdFromUrl } from './drawings';
 import type { DocBlock, DocInline, DocTable, DocText } from '../entities/document';
 
 /**
  * Parses the Markdown subset the app supports: headings, paragraphs, nested bullet / numbered /
- * check lists, quotes, fenced code, tables, images, dividers and inline formatting.
+ * check lists, quotes, callouts, folded parts, fenced code, tables, images, dividers and inline
+ * formatting.
  */
 export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
-  const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
   let nextId = 0;
+  return parseBlocks(markdown.replace(/\r\n?/g, '\n').split('\n'), () => `${idPrefix}${nextId++}`);
+}
+
+function parseBlocks(lines: readonly string[], createId: () => string): DocBlock[] {
   const block = (
     type: string,
     content?: DocBlock['content'],
     props: DocBlock['props'] = {},
+    children: DocBlock[] = [],
   ): DocBlock => ({
-    id: `${idPrefix}${nextId++}`,
+    id: createId(),
     type,
     props,
     ...(content === undefined ? {} : { content }),
-    children: [],
+    children,
   });
 
   const root: DocBlock[] = [];
@@ -31,6 +37,13 @@ export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
   const siblingsAt = (indent: number): DocBlock[] => {
     while (openItems.length > 0 && openItems.at(-1)!.indent >= indent) openItems.pop();
     return openItems.at(-1)?.block.children ?? root;
+  };
+  /** The first paragraph is the text of the callout itself. */
+  const callout = (kind: string, inner: readonly string[]): DocBlock => {
+    const blocks = parseBlocks(inner, createId);
+    const first = blocks[0]?.type === 'paragraph' ? blocks.shift()! : null;
+    const children = [...(first?.children ?? []), ...blocks];
+    return block(CALLOUT_BLOCK, first?.content ?? [], { kind }, children);
   };
   const flushParagraph = () => {
     if (!paragraph) return;
@@ -59,10 +72,8 @@ export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
     const fence = FENCE.exec(trimmed);
     if (fence) {
       const [, marker = '', language = ''] = fence;
-      const isEnd = (raw: string) =>
-        raw.startsWith(marker) && raw.replaceAll(marker[0]!, '') === '';
       const code: string[] = [];
-      while (++index < lines.length && !isEnd((lines[index] ?? '').trim())) {
+      while (++index < lines.length && !endsFence(lines[index] ?? '', marker)) {
         const raw = lines[index] ?? '';
         code.push(raw.startsWith(space) ? raw.slice(space.length) : raw.trimStart());
       }
@@ -78,8 +89,30 @@ export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
 
     const heading = /^(#{1,6})(?:\s+(.*?))?(?:\s+#+)?$/.exec(trimmed);
     if (heading && (indent === 0 || openItems.some((item) => item.indent < indent))) {
-      const level = Math.min(heading[1]!.length, 3);
+      const level = heading[1]!.length;
       add(block('heading', parseInline(heading[2] ?? ''), { level }), indent);
+      continue;
+    }
+
+    const asideEnd = ASIDE_START.test(trimmed) ? findEnd(lines, index, ASIDE_START, ASIDE_END) : -1;
+    if (asideEnd >= 0) {
+      const { kind, inner } = readAside(lines.slice(index, asideEnd + 1), space);
+      index = asideEnd;
+      add(callout(kind, inner), indent);
+      continue;
+    }
+
+    const foldEnd = FOLD_START.test(trimmed) ? findEnd(lines, index, FOLD_START, FOLD_END) : -1;
+    if (foldEnd >= 0) {
+      const { title, level, inner } = readFold(lines.slice(index, foldEnd + 1), space);
+      index = foldEnd;
+      const children = parseBlocks(inner, createId);
+      add(
+        level
+          ? block('heading', parseInline(title), { level, isToggleable: true }, children)
+          : block('toggleListItem', parseInline(title), {}, children),
+        indent,
+      );
       continue;
     }
 
@@ -113,6 +146,11 @@ export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
       const quote = [trimmed.replace(/^>\s?/, '')];
       while ((lines[index + 1] ?? '').trim().startsWith('>')) {
         quote.push(lines[++index]!.trim().replace(/^>\s?/, ''));
+      }
+      const [, kind, rest = ''] = CALLOUT.exec(quote[0]!) ?? [];
+      if (kind) {
+        add(callout(kind.toLowerCase(), [rest, ...quote.slice(1)]), indent);
+        continue;
       }
       add(block('quote', parseInline(quote.join(' ').trim())), indent);
       continue;
@@ -151,6 +189,73 @@ export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
 
 /** Backticks after the first ones mean code within a line. */
 const FENCE = /^(`{3,}(?!.*`)|~{3,})\s*([\w+#.-]*)/;
+const endsFence = (line: string, marker: string): boolean =>
+  line.trim().startsWith(marker) && line.trim().replaceAll(marker[0]!, '') === '';
+
+const CALLOUT = new RegExp(`^\\[!(${CALLOUT_KINDS.join('|')})\\]\\s*(.*)$`, 'i');
+
+const FOLD_START = /^<details(?:\s[^>]*)?>/i;
+const FOLD_END = /<\/details>$/i;
+
+/** How Notion writes a callout, with its sign in front of the text. */
+const ASIDE_START = /^<aside(?:\s[^>]*)?>/i;
+const ASIDE_END = /<\/aside>$/i;
+
+/** The line where the part ends that begins here, or -1. */
+function findEnd(
+  lines: readonly string[],
+  start: number,
+  startTag: RegExp,
+  endTag: RegExp,
+): number {
+  let depth = 0;
+  let fence = '';
+  for (let index = start; index < lines.length; index++) {
+    const line = lines[index]!.trim();
+    if (fence) {
+      if (endsFence(line, fence)) fence = '';
+      continue;
+    }
+    fence = FENCE.exec(line)?.[1] ?? '';
+    if (startTag.test(line)) depth++;
+    if (endTag.test(line) && --depth === 0) return index;
+  }
+  return -1;
+}
+
+const TAG_MARKS: Record<string, string> = { b: '**', strong: '**', i: '*', em: '*', code: '`' };
+
+/** What is between the tags, as if it began at the left. */
+const withoutTags = (lines: readonly string[], indent: string, start: RegExp, end: RegExp) =>
+  lines
+    .map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line.trimStart()))
+    .join('\n')
+    .replace(start, '')
+    .replace(end, '');
+
+const SIGN = /^\s*(?:(\p{Extended_Pictographic}\S*)|<img\s[^>]*?src="([^"]*)"[^>]*>)\s*/u;
+
+function readAside(lines: readonly string[], indent: string) {
+  const source = withoutTags(lines, indent, ASIDE_START, ASIDE_END);
+  const [written = '', emoji, picture] = SIGN.exec(source) ?? [];
+  const known = calloutOfSign(emoji ?? picture ?? '');
+  // An emoji without a meaning here is something that the user has chosen, and stays in the text.
+  const rest = known || picture ? source.slice(written.length) : source;
+  return { kind: known ?? DEFAULT_CALLOUT, inner: rest.trim().split('\n') };
+}
+
+function readFold(lines: readonly string[], indent: string) {
+  const source = withoutTags(lines, indent, FOLD_START, FOLD_END);
+  const [summary = '', written = 'Details'] =
+    /^\s*<summary(?:\s[^>]*)?>([\s\S]*?)<\/summary>/i.exec(source) ?? [];
+  const [, level, heading] = /^\s*<h([1-6])[^>]*>([\s\S]*)<\/h\1>\s*$/i.exec(written) ?? [];
+  const title = (heading ?? written)
+    .replace(/<\/?(b|strong|i|em|code)>/gi, (_, tag: string) => TAG_MARKS[tag.toLowerCase()]!)
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { title, level: Number(level ?? 0), inner: source.slice(summary.length).split('\n') };
+}
+
 const LIST_ITEM = /^([-*+]|\d+[.)])(?:\s+(?:(\[[ xX]\])(?:\s+|$))?(.*))?$/;
 
 const isMarkerOnly = ([, , checkbox, body]: RegExpExecArray): boolean => !checkbox && !body;
@@ -189,7 +294,7 @@ function parseTable(rows: string[]): DocTable {
 /** A character with its backslash is one, so that "\*" never ends what a "*" has begun. */
 const INLINE = new RegExp(
   [
-    /\\([\\`*_{}[\]()#+\-.!|>~])/,
+    /\\([\\`*_{}[\]()#+\-.!|<>~])/,
     /(?<!`)(`+)(?!`)(.+?)(?<!`)\2(?!`)/,
     /\[((?:\\.|[^\]\\])+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/,
     /\*\*\*((?:\\.|[^\\])+?)\*\*\*/,

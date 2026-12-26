@@ -62,6 +62,7 @@ The menu of a concept or question SHALL make a template of its text, either of a
 
 - **WHEN** the user chooses "Save as template…" for a question, types a name, ticks "Only the headings" and saves
 - **THEN** there is a template with the headings of the answer, each with an empty line below, and a message offers to open it
+- **AND** a heading that folds has its empty line inside, and the part opens when writing begins there
 
 #### Scenario: Nothing to save
 

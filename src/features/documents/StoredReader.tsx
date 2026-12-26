@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { retryDocument, useDocument } from '@/data';
 import type { Id } from '@/domain';
 import { Button } from '@/shared/ui/Button';
@@ -6,7 +7,13 @@ import { DocumentReader } from './DocumentReader';
 import { MissingText } from './MissingText';
 
 /** Loads a stored document and shows it read-only. */
-export function StoredReader({ documentId, className }: { documentId: Id; className?: string }) {
+export function StoredReader({
+  documentId,
+  ...look
+}: { documentId: Id } & Pick<
+  ComponentProps<typeof DocumentReader>,
+  'className' | 'showsEverything'
+>) {
   const entry = useDocument(documentId);
   switch (entry.status) {
     case 'loading':
@@ -22,6 +29,6 @@ export function StoredReader({ documentId, className }: { documentId: Id; classN
         />
       );
     default:
-      return <DocumentReader blocks={entry.value.blocks} className={className} />;
+      return <DocumentReader blocks={entry.value.blocks} {...look} />;
   }
 }
