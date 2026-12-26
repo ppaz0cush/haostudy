@@ -26,7 +26,7 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 ## The API for programs
 
 The app only synchronizes (`workspaces/`). Programs get routes that explain themselves, one folder per area. How to use them: `docs/api.md`.
-Copy `topics/`, the simplest one that can do everything: `schema.ts` says what programs see and send, `routes.ts` only checks and
+`topics/` is the simplest one that can do everything: `schema.ts` says what programs see and send, `routes.ts` only checks and
 translates, `topics.ts` does it, and `topics.test.ts` asks it like a program (`startProgram`). Assistants with MCP ask the same routes
 (`src/features/ai-access`).
 

@@ -45,7 +45,11 @@ They never reach the user, so replacing one costs time and no data.
 Rehearsed on 2026-12-26 with 17 outdated libraries: 15 needed nothing but the new number. Small steps every few months stay that easy.
 
 - `.npmrc` leaves out versions that are less than three days old.
-- These belong together: the three of `@blocknote`, the four of `@shikijs`, and `wrangler` with `@cloudflare/*`.
+- These belong together: the three of `@blocknote` with `@tiptap/pm`, which has to be the version of `@tiptap/core` that they bring; the four of `@shikijs`; `wrangler` with
+  `@cloudflare/*`.
+- Dependabot proposes new versions every month (`.github/dependabot.yml`), and nothing is merged by itself. Not in its proposals: `compatibility_date` in
+  `wrangler.jsonc`, and the version of OpenSpec in `package.json`.
+- A new Playwright needs its browser once more: `npx playwright install chromium`.
 - `npx vitest run --project tools` creates and finds databases, so it fails when a new Wrangler keeps them in another place. Never adapt the path in
   `tools/data/folder.ts` to make it pass: the user's data is at the old one.
 - Going back works as long as the user has not written with the new version. After that, an older BlockNote or Excalidraw may not know what the newer one has

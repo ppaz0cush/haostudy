@@ -42,7 +42,7 @@ export function explainFailure(args: readonly string[], said: string): string {
   const options = args.findIndex((text) => text.startsWith('-'));
   const command = options === -1 ? args : args.slice(0, options);
   const reason = WRONG_TOKEN.test(said)
-    ? 'The token is wrong, has expired, or lacks a permission. Which ones it needs: docs/deployment.md, "Setting it up once".'
+    ? 'The token is wrong, has expired, or lacks a permission. Which ones it needs: docs/deployment-setup.md.'
     : withoutPrivateParts(said);
   return `"wrangler ${command.join(' ')}" failed:\n${reason}`;
 }

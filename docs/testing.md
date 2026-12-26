@@ -2,7 +2,7 @@
 
 | Command                          | Runs                                                                                                  | Takes |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------- | ----- |
-| `npm run check`                  | types, lint, format, module boundaries, unused code, all unit tests                                   | 40 s  |
+| `npm run check`                  | types, lint, format, module boundaries, unused code, all unit tests except those of the tools         | 40 s  |
 | `npm run test:e2e`               | every critical scenario in a real browser, with a real server                                         | 2 min |
 | `npm run test:perf`              | the performance targets below, and what requests cost                                                 | 1 min |
 | `npm run specs`                  | the format of the functional specs                                                                    | 5 s   |
@@ -14,25 +14,24 @@ The times are those of a computer with nothing else to do. With two workers on a
 `check` runs by itself before every commit and merge, and refuses it when something fails (`.githooks`, switched on by
 `npm install`). It looks at the files as they are, not only at what is part of the commit. When nothing but Markdown has changed, only what
 reads documents is checked (`check:docs`): a new test of that kind has to be named there. Git does not ask it for commits that
-`rebase`, `cherry-pick` and `revert` make, so run it yourself after those. Run `test:e2e` when behavior
-changed: `check` contains no scenario, so nothing else says that one is broken. Run `test:perf` after changes to tables, boards, the
-editor or the data layer.
+`rebase`, `cherry-pick` and `revert` make. It contains no scenario and no test of the tools. GitHub runs those after every push, and nobody runs
+`test:perf`.
 
-## What to run after a change, and where a test belongs
+## Which tests belong to what
 
-While working, run what is in the second column. It takes seconds to a minute.
+Those in the second column notice most mistakes in a part, within seconds to a minute.
 
-| Changed                                                         | Run                                                                                                                                | A new test belongs                                                                              |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `src/domain`                                                    | `npx vitest run src/domain`                                                                                                        | next to the file                                                                                |
-| Entities, `src/contract`, `server/migrations`, `server/records` | `npx vitest run src/contract server/records tests/build/migrations`, then `--project tools`                                        | [database.md](database.md#what-has-to-be-true-after-a-change)                                   |
-| `src/data`                                                      | `npx vitest run src/data`, many random histories (below), `persistence.spec`, `accidents.spec`, `documents-in-several-places.spec` | next to the file, with `openApp` from `testing-tabs.ts`, which opens several tabs and computers |
-| `src/data/legacy`, `src/features/welcome`                       | `npx vitest run src/data/legacy`, `start.spec`                                                                                     | `tests/e2e/start.spec.ts`; `earlier-version.ts` fills the browser like the old app              |
-| `server`                                                        | `npx vitest run --project server`; for the API also `programs.spec`                                                                | next to the file, with the helpers in `server/testing`                                          |
-| `mcp`, `src/features/ai-access`                                 | `npx vitest run mcp src/features/ai-access`, `ai-access.spec`                                                                      | next to the file                                                                                |
-| `src/features/<name>`                                           | `npx vitest run src/features/<name>`, `<name>.spec`, or the one below                                                              | `tests/e2e/<name>.spec.ts`                                                                      |
-| `src/shared`, `src/app`, `src/navigation`                       | their unit tests, then all scenarios                                                                                               | `tests/e2e/workspace.spec.ts`, or next to the file                                              |
-| `tools`                                                         | `npx vitest run --project tools`, `own-computer.spec`                                                                              | `tests/tools`                                                                                   |
+| Changed                                                         | Run                                                                                                                                                            | A new test belongs                                                                              |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `src/domain`                                                    | `npx vitest run src/domain`                                                                                                                                    | next to the file                                                                                |
+| Entities, `src/contract`, `server/migrations`, `server/records` | `npx vitest run src/contract server/records tests/build/migrations`, then `--project tools`                                                                    | [database.md](database.md#what-has-to-be-true-after-a-change)                                   |
+| `src/data`                                                      | `npx vitest run src/data`, many [random histories](../src/data/simulation/README.md), `persistence.spec`, `accidents.spec`, `documents-in-several-places.spec` | next to the file, with `openApp` from `testing-tabs.ts`, which opens several tabs and computers |
+| `src/data/legacy`, `src/features/welcome`                       | `npx vitest run src/data/legacy`, `start.spec`                                                                                                                 | `tests/e2e/start.spec.ts`; `earlier-version.ts` fills the browser like the old app              |
+| `server`                                                        | `npx vitest run --project server`; for the API also `programs.spec`                                                                                            | next to the file, with the helpers in `server/testing`                                          |
+| `mcp`, `src/features/ai-access`                                 | `npx vitest run mcp src/features/ai-access`, `ai-access.spec`                                                                                                  | next to the file                                                                                |
+| `src/features/<name>`                                           | `npx vitest run src/features/<name>`, `<name>.spec`, or the one below                                                                                          | `tests/e2e/<name>.spec.ts`                                                                      |
+| `src/shared`, `src/app`, `src/navigation`                       | their unit tests, then all scenarios                                                                                                                           | `tests/e2e/workspace.spec.ts`, or next to the file                                              |
+| `tools`                                                         | `npx vitest run --project tools`, `own-computer.spec`                                                                                                          | `tests/tools`                                                                                   |
 
 `<name>.spec` stands for `npx playwright test --project=e2e <name>.spec`, which takes several names. Features without a file of that name:
 topics are in `knowledge.spec` and `questions.spec`, `table-views` too, `graph-canvas` is in `boards.spec` and `exploration.spec`, and `welcome` in
@@ -41,7 +40,6 @@ topics are in `knowledge.spec` and `questions.spec`, `table-views` too, `graph-c
 
 ## When something fails
 
-- **The hook refuses a commit.** Its output is long. Keep it: `git commit … > /tmp/commit.txt 2>&1`, then look for `FAIL` and `error`.
 - **A scenario fails.** `test-results/<scenario>/error-context.md` has the message and what was on the page, and there is a screenshot beside it.
 - **Everything is slow, and different tests fail each time** with "Timeout starting cloudflare-pool runner", "Test timed out" or a page that
   still says "Opening your workspace…": the computer has too much to do. Tests take a worker for every processor, which is too much when
@@ -72,36 +70,6 @@ topics are in `knowledge.spec` and `questions.spec`, `table-views` too, `graph-c
 Unit tests get a clock that only goes forward (`src/shared/testing/steady-clock.ts`), because the one of WSL may jump back. Tests
 of the server run where that does not help: their clock can jump by ten seconds in both directions, so leave a margin. Messages between
 tabs and other things that take time are waited for by their effect, never for a fixed time.
-
-Test behavior, not implementation. A new rule gets a unit test, a new user-visible behavior an end-to-end scenario,
-and a bug a test that failed before the fix. Do not repeat the same case on several levels.
-
-## Random histories of the data layer
-
-`src/data/simulation` finds ways to lose data that nobody has thought of. Tabs on two computers and a program write, delete, undo, restore,
-go offline, lose answers, crash and replace all data at random, against the real server. At the end, everything that was typed must still
-be in the data, the history, the trash, an earlier version or a journal, and nothing twice. All tabs must show what is stored, and reviews,
-files, boards and connections must be right, partly also in data that was put aside.
-
-`npm run check` repeats the same few histories. After every change to `src/data/persistence`, `sync.ts`, `merge.ts`, `recovery.ts`, `belongings.ts`
-or `server/workspaces`, run many new ones, about two in a second. Each command takes others, so several can run at the same time:
-
-```bash
-HISTORIES=500 npx vitest run src/data/simulation
-SEED=123 npx vitest run src/data/simulation               # one of them again
-SEED=123 WORD=title4 npx vitest run src/data/simulation   # and where this word is after each step
-```
-
-When one fails, the output has its seed and all that has happened. The same seed leads to the same history, because time is simulated and
-chance comes from the seed. That is only true for the same code: after a change to the app, the seed can lead to another history.
-Keep what you find as a short test next to the file that was wrong. A new kind of step belongs into `steps.ts`, with its weight.
-
-Not covered: requests that take too long, backups as ZIP files, drawings within texts, and everything that only a real browser does. For
-that, there is `tests/e2e/accidents.spec.ts`.
-
-**What can still get lost.** Chrome writes its storage to the disk only every five seconds. What is not saved on the server yet survives a tab
-that is closed or crashes, but not always a browser that is killed or a power failure. While the server answers, that is about the last second,
-and up to eight while somebody types without a pause. Without a server it can be the last minute.
 
 ## End-to-end tests
 

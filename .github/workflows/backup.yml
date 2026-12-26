@@ -1,7 +1,7 @@
 name: Backup
 
 # Copies the production database into the private storage at Cloudflare. Never into GitHub, where everybody could download
-# it from a public repository. Every night, but only after the user has switched it on: docs/deployment.md
+# it from a public repository. Every night, but only after the user has switched it on: docs/deployment-setup.md
 on:
   schedule:
     - cron: '17 19 * * *'

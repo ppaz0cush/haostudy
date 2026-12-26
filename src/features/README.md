@@ -32,7 +32,7 @@ of another, export that component from its `index.ts` and add the dependency the
   call `transact` itself, as `settings/ConnectionSettings.tsx` does, but always with an operation of the domain.
 - `use-*.ts` holds view logic, `*.tsx` with a capital letter a component, `labels.ts` wording and colors.
 
-## What to copy from
+## Examples
 
 | To build …                             | Look at                                                           |
 | -------------------------------------- | ----------------------------------------------------------------- |

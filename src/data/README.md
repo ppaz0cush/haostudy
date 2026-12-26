@@ -1,7 +1,7 @@
 # data
 
 Holds the workspace in memory, saves it on the server in the background, and never loses a change. Features import
-from `index.ts` only.
+from `index.ts` only. Whoever changes data from a feature needs `transact` and nothing else of this page: it is about how saving works inside.
 
 | File                                                     | Responsibility                                                                        |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------- |

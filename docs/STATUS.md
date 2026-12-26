@@ -1,7 +1,6 @@
 # Status
 
-_Last updated: 2026-12-26. Update this file at the end of every working session. Keep it short: replace what is no longer news, because
-Git has the history. A test limits its length._
+_Last updated: 2026-12-26. It only has what is true now, because Git has the history. A test limits its length._
 
 **Phase:** published for the user on 2026-12-26, on his own Cloudflare account, from the branch `feat/backend`. He is about to bring his notes
 there. Until he has, his notes are in the version before, which keeps everything in the browser (branch `main`, port 5180).
@@ -30,7 +29,7 @@ repository is public. `/api/v1/health` there says which commit runs. `npm run re
 2. When he says that everything is there: ask whether `feat/backend` may become `main`. It has to before anybody else works on this project, because
    `main` is what an agent sees first. The folder of the user is on `main`, and `npm start` there would then start the new version with data of its
    own, which he does not need any more.
-3. Ask about a backup every night: at GitHub it needs a token that only he can create, on his computer a key of the app ([deployment.md](deployment.md)).
+3. Ask about a backup every night: at GitHub it needs a token that only he can create, on his computer a key of the app ([deployment-setup.md](deployment-setup.md#backup-every-night)).
 
 What was built: [tasks](../openspec/changes/add-backend/tasks.md). Why it is built this way: [decision 0010](decisions/0010-server.md) and the
 README of `src/data`. Four independent audits, two security reviews and a review of the whole project have looked at it. Their findings are fixed or
@@ -50,7 +49,7 @@ nothing was lost. What goes wrong on the server is under Observability at Cloudf
 - Undo history ends when the app is closed. Ctrl+Z does not undo restoring an earlier text; the message and the history do.
 - Files that nothing uses any more are only deleted by a command (`npm run tool -- clean-files`), and not in the published app.
 - The website makes no backup on its own, except for a copy before each release. Cloudflare can go back to every minute of the last 7 days, and the app reminds of
-  downloading one after a week. One every night needs the user ([deployment.md](deployment.md#backup-every-night)).
+  downloading one after a week. One every night needs the user ([deployment.md](deployment-setup.md#backup-every-night)).
 - The demo content for topics other than Redis was written by a smaller model and only spot-checked. Do not
   learn from it without verifying.
 

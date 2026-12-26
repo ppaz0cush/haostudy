@@ -52,7 +52,7 @@ description: Check a change to HaoStudy in a real browser. Use after changing an
    sentences with the characters that your feature reacts to, do it twice, and go back. A scenario of your own only does what you have thought
    of: "@" once created concepts that nobody wanted, and whoever began to type his answer skipped the question. All tests had passed.
 5. Reload the page and check that the change is still there.
-6. Run the scenarios of the area. [docs/testing.md](../../../docs/testing.md#what-to-run-after-a-change-and-where-a-test-belongs) says which.
+6. Run the scenarios of the area. [docs/testing.md](../../../docs/testing.md#which-tests-belong-to-what) says which.
 7. Turn what you just did by hand into a scenario in `tests/e2e`, unless one exists.
 
 Useful addresses: `/knowledge?peek=concept:cpt_redis-cluster` (long document with image, table and code), `/explore/cpt_rate-limiting`,

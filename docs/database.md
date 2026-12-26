@@ -44,16 +44,15 @@ says what a record looks like (`MIGRATIONS` in `src/contract/migrations.ts`).
 - **Whoever reads a backup without the app** finds what is new: `tests/tools/pages.test.ts` asks for it.
 - **An open tab from before the update** cannot save in the old form. It is asked to reload, and what it had not saved is upgraded.
 
-## Rules for migrations
+## Migrations of the database
 
-- A file that was applied to real data is never changed. A new one gets the next number and is applied once, in order, by Wrangler, which notes
-  that in the table `d1_migrations`. Each file is applied completely or not at all.
-- Only add: a new table, or a column with a default. Both are instant and cannot lose anything. The next section says why.
+- Wrangler applies each file once, in the order of their numbers, completely or not at all, and notes it in the table `d1_migrations`.
+- They only add a new table, or a column with a default. Both are instant and cannot lose anything, and `tests/build/migrations.test.ts` refuses everything else. The
+  next section says why.
 - There is no `ON DELETE CASCADE`. Rebuilding a table would silently delete the rows that refer to it.
-- Write `BEGIN` in a trigger in capitals. Cloudflare splits the file into statements by looking for exactly that word, so `begin` works
-  everywhere else and fails only in production (cloudflare/workers-sdk#15314). `tests/build/migrations.test.ts` checks it.
-- There is no CHECK for lists of allowed values such as statuses. The application checks them, because SQLite can only change a CHECK
-  by rebuilding the table.
+- There is no CHECK for lists of allowed values such as statuses. The application checks them, because SQLite can only change a CHECK by rebuilding the table.
+- `BEGIN` in a trigger has to be in capitals. Cloudflare splits the file into statements by looking for exactly that word, so `begin` works everywhere else and
+  fails only in production (cloudflare/workers-sdk#15314). The same test checks it.
 
 ## What is stored only grows
 
@@ -67,12 +66,12 @@ stored. History and trash also keep old records with the names that their proper
 | Another meaning or values | A new property, which the migration fills from the old one. The old one stays as it is, and is not used |
 | Not needed any more       | Do not show it any more. The property and its column stay, as `questions.difficulty` did                |
 
-`tests/build/migrations.test.ts` refuses a migration that changes or removes something. An unused column costs nothing; a lost one cannot be
-brought back. How to go back is in [maintenance.md](maintenance.md#going-back-when-an-update-was-bad).
+An unused column costs nothing; a lost one cannot be brought back. How to go back: [on the website](deployment.md#going-back),
+[on the own computer](maintenance.md#going-back-when-an-update-was-bad).
 
 ## Rebuilding a table
 
-Changing a type, a constraint or a key needs a new table. The way that most tools generate does not work here: D1 ignores
+This breaks the rule above, so it is only for a constraint or a key that is wrong, and the test has to be told. The way that most tools generate does not work here: D1 ignores
 `PRAGMA foreign_keys = off`, and renaming a table that others refer to fails, also with `defer_foreign_keys`. This works, and was tried
 with rows in all tables that refer to it:
 
@@ -117,7 +116,7 @@ the migration, correct the file, because it was never applied, and try it with a
 then `npm start -- --data <that folder> --port 5190`. The user is not affected: a new version is tried with a copy of the data first, and the version
 before keeps running with the data as it was.
 
-**Published,** the page of the release names the file. When it says that only the answer got lost, change no file and start the release again.
+**On the website,** the release names the file. When it says that only the answer got lost, change no file and start the release again.
 The app keeps running with the version before, because the new one is only deployed after its migrations. [Publishing](deployment.md#when-a-migration-fails)
 says how to look at it.
 

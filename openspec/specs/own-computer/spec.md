@@ -117,7 +117,7 @@ The user SHALL be able to use the version before again, without losing what was 
 
 #### Scenario: Both store the same
 
-- **WHEN** the update has not changed what is stored, and the user clicks "Back to the version before"
+- **WHEN** the update has not changed what is stored, and the user clicks "Go back"
 - **THEN** that version runs with the present data
 - **AND** the sidebar does not offer the version that was left again, while the settings do
 

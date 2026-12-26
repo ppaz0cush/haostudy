@@ -17,7 +17,7 @@ export interface Request {
 /** Asks GitHub about the repository. Null when there is no such thing. */
 export type AskGitHub = (path: string) => Promise<unknown>;
 
-const SETUP = 'See docs/deployment.md, "Setting it up once".';
+const SETUP = 'See docs/deployment-setup.md.';
 
 /** Fails with a reason in words for the user. */
 export async function findCommit(request: Request, ask: AskGitHub): Promise<string> {

@@ -74,6 +74,6 @@ function requireAll(variables: Variables, purposes: Readonly<Record<string, stri
   if (problems.length === 0) return;
   const list = problems.map((problem) => `  - ${problem}`).join('\n');
   throw new Error(
-    `This is not set up completely:\n${list}\nWhere to find and enter them: docs/deployment.md, "Setting it up once"`,
+    `This is not set up completely:\n${list}\nWhere to find and enter them: docs/deployment-setup.md`,
   );
 }

@@ -56,7 +56,7 @@ whenever its tab is opened again. It offers what is new in the sidebar and in Se
 3. If anything fails before the new version answers, the version from before starts with the databases as they were, and the app says why. When the
    computer goes off in between, the next start goes on with the update, and knows the way back as well.
 
-The version before stays on the disk. Settings, _Updates_, _Back to the version before_ uses it again, as long as both versions store the same.
+The version before stays on the disk. Settings, _Updates_, _Go back_ uses it again, as long as both versions store the same.
 
 `npm start -- --update` uses the newest version right away. It is for the case that the app cannot show the button any more.
 
@@ -100,11 +100,11 @@ Nothing has to be set. An option such as `--port` or `--data` counts more than i
 | `HAOSTUDY_KEY`                       | The key for reading a published app with `--from https://…`                                           |
 | `VITEST_MAX_WORKERS`, `E2E_WORKERS`  | How many tests run at once, when others need the computer as well. Scenarios: 6 unless told           |
 | `E2E_BUILD`                          | `keep` runs the scenarios with the build from before ([testing](testing.md#end-to-end-tests))         |
-| `HISTORIES`, `SEED`, `WORD`, `DEBUG` | Tests of the data layer ([testing](testing.md#random-histories-of-the-data-layer))                    |
+| `HISTORIES`, `SEED`, `WORD`, `DEBUG` | Tests of the data layer ([random histories](../src/data/simulation/README.md))                        |
 | `HAOSTUDY_STATE`                     | Set by `start` and `dev` to tell Vite where the data is. Never set it yourself                        |
 | `X_LOCAL_OBSERVABILITY`              | `true` lets Cloudflare's runtime record every request again. Off, because nothing deletes the records |
 
-Those of a release exist only at GitHub ([deployment](deployment.md#github)).
+Those of a release exist only at GitHub ([deployment](deployment-setup.md#github)).
 
 ## Files that nothing uses
 
@@ -178,7 +178,7 @@ Usually a disk or a sudden end of the computer.
 
 ### Going back when an update was bad
 
-**The user does it himself** when the update has not changed what is stored: Settings, _Updates_, _Back to the version before_. It takes a few seconds and
+**The user does it himself** when the update has not changed what is stored: Settings, _Updates_, _Go back_. It takes a few seconds and
 loses nothing. The app offers the next version as soon as there is one. The button is missing when there is a difference in:
 `git diff --stat <version before> <version in use> -- server/migrations src/contract/migrations.ts`. Settings names both versions.
 
