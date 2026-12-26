@@ -1,40 +1,93 @@
 # Publishing the app
 
-The app is not published, and the user does not plan to. Read this only when that changes.
+How HaoStudy gets to the internet, on Cloudflare's free plan, and how to go back. Cloudflare runs the app and its server, keeps the database (D1)
+and the files (R2). GitHub checks every version. An agent publishes one from the computer of the user when the user says so, and follows
+`.agents/skills/release`, which also has the commands.
 
-How HaoStudy gets to the internet, on Cloudflare's free plan, and how to go back. Nothing here is switched on until the accounts exist.
-Cloudflare runs the app and its server, keeps the database (D1) and the files (R2). GitHub checks every version and publishes one when
-you say so. Agents follow `.agents/skills/release`, which also has the commands.
+**Where it is.** The address and the numbers of the account and the database are in `~/.config/haostudy/website.env` on the computer of the user, and
+not here, because this repository is public. Wrangler, Cloudflare's tool, is signed in there for all projects of the user.
 
 ## Setting it up once
 
-The code has to be on GitHub already; an agent pushes it when you ask. Everything else happens in the browser, except for the
-password. The names have to be exactly as written.
+Done on 2026-12-26, except for the budget alert. For another account or computer:
 
 ### 1. Cloudflare
 
 1. Create an account at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up) and switch on two-factor authentication in your
    profile. Whoever gets into this account has all your data.
-2. **Workers & Pages:** next to _Your subdomain_, choose the name that your address will have: `https://haostudy.<name>.workers.dev`. Copy
-   the _Account ID_ on the same page.
-3. **D1 SQL database:** create a database `haostudy`. Its page shows its id.
-4. **R2 object storage:** go through the checkout. The storage is free up to a limit, but Cloudflare may ask for a card and would charge
-   for more (see [Costs and limits](#costs-and-limits)). Create two buckets: `haostudy-files` for your images and `haostudy-backups`.
-   Leave public access off for both.
-5. **Manage account, Billing, Billable usage:** choose _Create budget alert_, with 1 USD and your e-mail address. R2 has no limit for what it
+2. **Workers & Pages:** next to _Your subdomain_, choose the name that your address will have: `https://haostudy.<name>.workers.dev`.
+3. **R2 object storage:** go through the checkout. The storage is free up to a limit, but Cloudflare asks for a card and would charge
+   for more (see [Costs and limits](#costs-and-limits)).
+4. **Manage account, Billing, Billable usage:** choose _Create budget alert_, with 1 USD and your e-mail address. R2 has no limit for what it
    may cost, so this is the only thing that tells you. It is a message and stops nothing
    ([how it works](https://developers.cloudflare.com/billing/manage/budget-alerts/)).
-6. **Manage account, Settings, Access management, Account API tokens:** create a token named `HaoStudy release`, from scratch, with the scope
-   _Entire Account_ and these permissions. It is shown only once. Let it end after a year, and then replace it in the same way.
+5. The rest is for an agent: sign in with `npx wrangler login`, which opens the browser. Then, outside of the project, `wrangler d1 create haostudy
+--location apac`, and `wrangler r2 bucket create` for `haostudy-files` and `haostudy-backups`. Never switch on public access. And the file
+   `~/.config/haostudy/website.env`, only readable for the user:
 
-   | Permission         | Access | For                             |
-   | ------------------ | ------ | ------------------------------- |
-   | Workers Scripts    | Edit   | Publishing the app              |
-   | D1                 | Edit   | Migrations, and copies as well  |
-   | Workers R2 Storage | Edit   | Storing the backup of a release |
-   | Account Settings   | Read   | Finding the account             |
+   ```bash
+   CLOUDFLARE_ACCOUNT_ID=<from "wrangler whoami">
+   HAOSTUDY_DATABASE_ID=<from "wrangler d1 list">
+   HAOSTUDY_URL=https://haostudy.<name>.workers.dev
+   ```
 
-### 2. GitHub
+### 2. The first release
+
+`npm run release`, see [How a release works](#how-a-release-works). It creates the tables and publishes the app.
+
+### 3. The first password
+
+The published app never lets a password be chosen in the browser: whoever finds the address first could do that. In the folder of the project,
+run `node tools/release/password.ts`. It asks for the password without showing it, and sets it. The same sets a new one when you have forgotten
+it: all browsers have to sign in again, keys of programs stay valid, and no data changes. In the app, _Settings, Account_ changes it as well.
+
+Where nobody is signed in to Cloudflare, the command prints three lines instead. Open _D1 SQL database, haostudy, Console_ there, paste and execute
+them; if the console takes only one at a time, one after the other. Once a stored backup was restored, the app uses another database, for
+example `haostudy-restored`. In the old one, the lines work as well, but change nothing for you. _Workers & Pages, haostudy, Bindings_ names the
+one that the app uses.
+
+### 4. Your data
+
+In the app that you use now, open _Settings, Data_ and download a backup. In the published app, restore it: on the first page, or later in
+the same place. What was in the published app before stays there under _Earlier data_. Compare the numbers of concepts and questions before you
+write anything new. The app on your computer keeps its data, but the two do not know of each other: from now on, use only one.
+
+### 5. Your own domain, if you want one
+
+The domain has to be at Cloudflare. Open _Workers & Pages, haostudy, Settings, Domains & Routes_, add a custom domain, and switch on
+_Always Use HTTPS_ for the domain. Then change `HAOSTUDY_URL` in the file above and publish again: the address at `workers.dev` stops
+working, so that there is only one.
+
+## How a release works
+
+`npm run release` publishes the present commit. It refuses when something is not committed, or when GitHub has not checked this commit with success.
+Then it builds the app, copies the database into `haostudy-backups`, applies the migrations, publishes the app, and opens it like a visitor: is it
+the expected version, is it protected, does it refuse strangers? It says what it does and prints nothing private.
+
+Every step starts only when the one before has worked. When one fails, the message says what is true now and how to go back. Nothing goes
+back by itself, because only you know whether something was written since.
+
+Close the app in all browsers during a release. A copy of the database that is different from the database stops the release, and while
+Cloudflare copies it, the app has to wait.
+
+## Releases from GitHub
+
+Not set up. It is another way to the same steps, for when nobody is signed in on a computer, and needed for a backup every night. It costs some
+minutes at Cloudflare and GitHub, once.
+
+### A token
+
+**Manage account, Settings, Access management, Account API tokens:** create a token named `HaoStudy release`, from scratch, with the scope _Entire
+Account_ and these permissions. It is shown only once. Let it end after a year, and then replace it in the same way.
+
+| Permission         | Access | For                             |
+| ------------------ | ------ | ------------------------------- |
+| Workers Scripts    | Edit   | Publishing the app              |
+| D1                 | Edit   | Migrations, and copies as well  |
+| Workers R2 Storage | Edit   | Storing the backup of a release |
+| Account Settings   | Read   | Finding the account             |
+
+### GitHub
 
 In the repository, open **Settings, Environments** and create `production`:
 
@@ -55,36 +108,7 @@ In the repository, open **Settings, Environments** and create `production`:
 while it was public. Enter the same four under _Settings, Secrets and variables, Actions_ as repository secrets, and tick _Publish
 without asking again_ when you start a release. The release still only starts by hand.
 
-### 3. The first release
-
-Start it as described in [How a release works](#how-a-release-works). It creates the tables and publishes the app.
-
-### 4. The first password
-
-The published app never lets a password be chosen in the browser: whoever finds the address first could do that. In the project
-folder on your computer, run `node tools/release/password.ts`. It asks for the password without showing it, and prints two lines.
-At Cloudflare, open _D1 SQL database, haostudy, Console_, paste all three and execute them. If the console takes only one at a time, do
-it one after the other. Now sign in to the app.
-
-Once a stored backup was restored, the app uses another database, for example `haostudy-restored`. Then open that one instead: in the old one, the
-lines work as well, but change nothing for you. _Workers & Pages, haostudy, Bindings_ names the one that the app uses.
-
-The same sets a new password when you have forgotten it. All browsers have to sign in again, keys of programs stay valid, and no data
-changes.
-
-### 5. Your data
-
-In the app that you use now, open _Settings, Data_ and download a backup. In the published app, restore it in the same place.
-What was in the published app before stays there under _Earlier data_. Compare the numbers of concepts and questions before you
-write anything new. The app on your computer keeps its data, but the two do not know of each other: from now on, use only one.
-
-### 6. Your own domain, if you want one
-
-The domain has to be at Cloudflare. Open _Workers & Pages, haostudy, Settings, Domains & Routes_, add a custom domain, and switch on
-_Always Use HTTPS_ for the domain. Then change the secret `HAOSTUDY_URL` and publish again: the address at `workers.dev` stops working,
-so that there is only one.
-
-## How a release works
+### Publishing there
 
 1. A push to GitHub starts **Check**: all tests, all scenarios in the browser, the production build, all migrations, known
    vulnerabilities. It publishes nothing.
@@ -92,14 +116,7 @@ so that there is only one.
    `main` or its checks have not passed.
 3. GitHub asks you for the approval: _Review deployments_, `production`, _Approve and deploy_. If you do not want this release any more, choose
    _Reject_ there or cancel the run. As long as it waits, it holds up the next one.
-4. It looks whether everything is set up, copies the database, applies the migrations, publishes the app, and then opens it like a visitor: is
-   it the expected version, is it protected, does it refuse strangers? The page of the run says what was done.
-
-Every step starts only when the one before has worked. When one fails, the page of the run says what is true now and how to go back.
-Nothing goes back by itself, because only you know whether something was written since.
-
-Close the app in all browsers during a release. A copy of the database that is different from the database stops the release, and while
-Cloudflare copies it, the app has to wait.
+4. It does the same as `npm run release`. The page of the run says what was done.
 
 ## Going back
 

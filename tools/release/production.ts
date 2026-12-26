@@ -66,6 +66,11 @@ export function createProduction(wrangler: Wrangler) {
       return rows!.map(({ name }) => name);
     },
 
+    /** `sql` comes from `createPasswordSql`. */
+    async setPassword(sql: string): Promise<void> {
+      await ask(...sql.split('\n').map((statement) => statement.replace(/;$/, '')));
+    },
+
     /** Names the state of the database at this moment. Cloudflare can go back to it for seven days. */
     async bookmark(): Promise<string> {
       const said = await wrangler('d1', 'time-travel', 'info', DATABASE, '--json');
