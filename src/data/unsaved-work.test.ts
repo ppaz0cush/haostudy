@@ -43,6 +43,19 @@ const close = (...apps: App[]) => {
   }
 };
 
+it('is not called saved after the next start, before it is', async () => {
+  const app = await openApp();
+  await app.persistence.flush();
+  app.control.isOffline = true;
+  app.addConcept('Written without a connection');
+  close(app);
+
+  const next = await openApp();
+  expect(next.useSaveStatus.getState()).toMatchObject({ phase: 'pending', unsaved: 1 });
+  await next.persistence.flush();
+  expect(next.useSaveStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0 });
+});
+
 describe('something that is deleted before it was saved', () => {
   it('is in the trash', async () => {
     const app = await openApp();

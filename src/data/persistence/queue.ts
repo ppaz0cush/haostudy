@@ -177,6 +177,12 @@ export function createPersistenceQueue({
     else publish({ ...patch, phase: isIdle() ? 'saved' : 'pending', error: null });
   };
 
+  /** Something waits from now on, whoever has brought it. A save that is running or has failed is shown already. */
+  const publishWaiting = () => {
+    if (failures > 0 || running) publish({});
+    else publish({ phase: refused.size > 0 ? 'error' : 'pending' });
+  };
+
   const secure = (): boolean => {
     clearTimeout(journalTimer);
     journalTimer = undefined;
@@ -368,13 +374,9 @@ export function createPersistenceQueue({
         waiting.set(key, earlier ? supersede(earlier, latest) : latest);
       }
       secureSoon();
-      if (failures > 0) {
-        // The retry timer keeps running.
-        publish({});
-        return;
-      }
-      if (!running) publish({ phase: refused.size > 0 ? 'error' : 'pending' });
-      else publish({});
+      publishWaiting();
+      // The timer for the next attempt keeps running.
+      if (failures > 0) return;
       // Continuous changes are still written every now and then.
       schedule(hasWaitedLong() ? 0 : persistDelay);
     },
@@ -394,7 +396,7 @@ export function createPersistenceQueue({
       refused.delete(key);
       waiting.set(key, change);
       if (failures === 0 && !running) schedule(persistDelay);
-      publish({});
+      publishWaiting();
     },
     drop(table, id) {
       const key = keyOf({ table, id });
@@ -411,7 +413,7 @@ export function createPersistenceQueue({
       lost = [...lost, change];
       secureSoon();
       if (failures === 0 && !running) schedule(persistDelay);
-      publish({});
+      publishWaiting();
     },
     exclusive,
     async pause() {
