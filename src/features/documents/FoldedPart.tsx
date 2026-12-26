@@ -2,12 +2,10 @@ import { ChevronRight } from 'lucide-react';
 import { createContext, use, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Id } from '@/domain';
 import { cn } from '@/shared/lib/cn';
+import { isLeftOpen, leaveOpen } from './left-open';
 
 /** Whether folded parts are open, whatever the user has left open. */
 export const ShowsEverything = createContext(false);
-
-/** Where the editor remembers what is open. A text looks the same wherever the user meets it again. */
-const placeOf = (id: Id) => `toggle-${id}`;
 
 /**
  * A part of a text that can be closed, so that only its first line is left. The browser's own element, because the
@@ -27,9 +25,7 @@ export function FoldedPart({
   children: ReactNode;
 }) {
   const showsEverything = use(ShowsEverything);
-  const [isOpen, setOpen] = useState(
-    () => showsEverything || localStorage.getItem(placeOf(id)) === 'true',
-  );
+  const [isOpen, setOpen] = useState(() => showsEverything || isLeftOpen(id));
   return (
     <details
       data-block={id}
@@ -40,7 +36,7 @@ export function FoldedPart({
         const { open } = event.currentTarget;
         if (open === isOpen) return;
         setOpen(open);
-        if (!showsEverything) localStorage.setItem(placeOf(id), String(open));
+        if (!showsEverything) leaveOpen(id, open);
       }}
     >
       <summary>

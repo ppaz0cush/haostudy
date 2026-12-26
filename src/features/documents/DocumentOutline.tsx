@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { DetailSection } from '@/shared/ui/DetailPage';
 import { contentOf, goToBlock } from './show-passage';
 
-/** How far below the top of the window somebody reads. A heading above that has begun. */
+/** How far below the top of the window somebody reads. */
 const READING_LINE = 150;
 
 const Place = createContext<{
@@ -64,28 +64,30 @@ function Entries({ text, entries }: { text: HTMLElement; entries: readonly Outli
   }, [entries, present]);
 
   return (
-    <DetailSection title="On this page">
-      <ul ref={list} className="relative max-h-[50vh] overflow-y-auto">
-        {entries.map(({ blockId, text: label, depth }) => (
-          <li key={blockId}>
-            <button
-              type="button"
-              aria-current={blockId === present ? 'location' : undefined}
-              onClick={() => jump(blockId)}
-              className={cn(
-                'block w-full border-l-2 py-0.5 pr-1 text-left leading-5 wrap-anywhere',
-                ['pl-3', 'pl-6', 'pl-9'][depth],
-                blockId === present
-                  ? 'border-accent text-fg'
-                  : 'border-line text-fg-muted hover:border-line-strong hover:text-fg',
-              )}
-            >
-              {label}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </DetailSection>
+    <nav aria-label="On this page">
+      <DetailSection title="On this page">
+        <ul ref={list} className="relative max-h-[50vh] overflow-y-auto">
+          {entries.map(({ blockId, text: label, depth }) => (
+            <li key={blockId}>
+              <button
+                type="button"
+                aria-current={blockId === present ? 'location' : undefined}
+                onClick={() => jump(blockId)}
+                className={cn(
+                  'block w-full border-l-2 py-0.5 pr-1 text-left leading-5 wrap-anywhere',
+                  ['pl-3', 'pl-6', 'pl-9'][depth],
+                  blockId === present
+                    ? 'border-accent text-fg'
+                    : 'border-line text-fg-muted hover:border-line-strong hover:text-fg',
+                )}
+              >
+                {label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </DetailSection>
+    </nav>
   );
 }
 
@@ -126,13 +128,28 @@ function usePresentEntry(text: HTMLElement, entries: readonly OutlineEntry[]) {
   return { present, jump };
 }
 
+/**
+ * A heading above this line has begun. The line sinks while the last screen comes into sight, because the last
+ * headings could not reach it otherwise.
+ */
+function readingLine(text: HTMLElement): number {
+  let page = text.parentElement;
+  while (page && getComputedStyle(page).overflowY !== 'auto') page = page.parentElement;
+  if (!page) return READING_LINE;
+  const wayDown = page.getBoundingClientRect().bottom - READING_LINE;
+  const wayLeft = page.scrollHeight - page.clientHeight - page.scrollTop;
+  const lastPart = Math.min(wayDown, page.scrollHeight - page.clientHeight);
+  return wayLeft < lastPart ? READING_LINE + wayDown * (1 - wayLeft / lastPart) : READING_LINE;
+}
+
 function findPresent(text: HTMLElement, entries: readonly OutlineEntry[]): Id | null {
   let present: Id | null = null;
+  const line = readingLine(text);
   for (const { blockId } of entries) {
     const heading = contentOf(text, blockId);
     // Within a part that is closed.
     if (!heading?.checkVisibility()) continue;
-    if (heading.getBoundingClientRect().top > READING_LINE) break;
+    if (heading.getBoundingClientRect().top > line) break;
     present = blockId;
   }
   return present;

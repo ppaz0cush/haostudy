@@ -1,6 +1,7 @@
 import { CALLOUT_BLOCK, isFoldable, type DocBlock } from '@/domain';
 import type { BlockType } from './block-types';
 import { fromEditor, type DocumentEditor } from './editor-schema';
+import { leaveOpen } from './left-open';
 
 type EditorBlock = DocumentEditor['document'][number];
 
@@ -20,6 +21,11 @@ function blocksBelow(siblings: readonly DocBlock[], headingId: string): DocBlock
 const siblingsOf = (editor: DocumentEditor, block: EditorBlock): EditorBlock[] =>
   editor.getParentBlock(block)?.children ?? editor.document;
 
+/** A part is closed at first. Closing it with something inside would look as if the text was gone. */
+function keepInSight(id: string, inside: readonly EditorBlock[]): void {
+  if (inside.length > 0) leaveOpen(id, true);
+}
+
 /** A heading that folds has its section inside of it. */
 function foldSection(editor: DocumentEditor, id: string, level: 1 | 2 | 3): void {
   editor.transact(() => {
@@ -29,6 +35,7 @@ function foldSection(editor: DocumentEditor, id: string, level: 1 | 2 | 3): void
     const below = isHeading ? blocksBelow(fromEditor(siblingsOf(editor, block)), id) : [];
     const moved = below.map((other) => editor.getBlock(other.id)!);
     if (moved.length > 0) editor.removeBlocks(moved);
+    keepInSight(id, [...block.children, ...moved]);
     editor.updateBlock(block, {
       type: 'heading',
       props: { level, isToggleable: true },
@@ -67,6 +74,7 @@ export function turnInto(
         foldSection(editor, id, props.level as 1 | 2 | 3);
         continue;
       }
+      if (type === 'toggleListItem' && !hasContentInside) keepInSight(id, block.children);
       editor.updateBlock(id, { type, props } as never);
       if (hasContentInside && type !== 'toggleListItem') unfoldSection(editor, id);
     }

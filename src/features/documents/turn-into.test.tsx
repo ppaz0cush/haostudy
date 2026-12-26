@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { blocksToMarkdown, markdownToBlocks } from '@/domain';
 import { TEXT_TYPES } from './block-types';
+import { isLeftOpen } from './left-open';
 import { openEditor, shown } from './testing';
 import { turnInto } from './turn-into';
 
@@ -27,6 +28,19 @@ describe('making something else of a line', () => {
     expect(markdownOf(editor)).toBe(NOTE);
     expect(editor.document.map(({ id }) => id)).toEqual(ids);
   });
+
+  it.each([
+    [NOTE, 'Toggle heading 2', true],
+    ['- One\n  - Inside\n', 'Toggle', true],
+    ['One\n', 'Toggle', false],
+  ])(
+    'leaves open what has something inside, because its text would seem to be gone: %j',
+    (text, label, isOpen) => {
+      localStorage.clear();
+      const { ids } = turnFirst(text, label);
+      expect(isLeftOpen(ids[0]!)).toBe(isOpen);
+    },
+  );
 
   it('is one step to undo', () => {
     const { editor } = turnFirst(NOTE, 'Toggle heading 2');

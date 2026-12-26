@@ -20,6 +20,11 @@ The app SHALL offer headings, bold, italic, underline, strikethrough, inline cod
 - **WHEN** the user types "/" and a word that people use for a block, such as "todo", "hint" or "divider"
 - **THEN** the menu offers that block first, whatever its own name is
 
+#### Scenario: A "/" that belongs to the text
+
+- **WHEN** the user types "and/or", or "/" with a word that no block has, and presses Enter
+- **THEN** the line stays as it was typed, and the next one begins
+
 #### Scenario: Empty space below the text
 
 - **WHEN** the user clicks below the last line of a concept's document
@@ -69,7 +74,8 @@ The app SHALL offer lines and headings that hide and show what is nested below t
 #### Scenario: A heading with its section
 
 - **WHEN** the user turns a heading into one that folds
-- **THEN** everything up to the next heading of the same or a higher level is folded with it, and turning it back puts that below it again
+- **THEN** everything up to the next heading of the same or a higher level belongs to it and stays open, so that nothing seems to be gone
+- **AND** turning it back puts that below it again
 
 #### Scenario: Finding something in it
 
