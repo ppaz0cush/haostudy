@@ -19,20 +19,22 @@ export function tidyUp(
   const now = Date.now();
   if (tidied_at && now - Date.parse(tidied_at) < DAY) return [];
   const limit = new Date(now - LOG_KEPT_FOR).toISOString();
-  const latest = (column: string, otherwise: string) =>
-    `coalesce((SELECT ${column} FROM changes WHERE workspace_id = ?1 AND at < ?2 ORDER BY revision DESC LIMIT 1), ${otherwise})`;
+  const latestOld = (column: string, condition = 'true') =>
+    `(SELECT ${column} FROM changes WHERE workspace_id = ?1 AND at < ?2 AND ${condition} ORDER BY revision DESC LIMIT 1)`;
+  // The start only moves forward: it may be later than that on purpose (LOAD_AGAIN in `workspaces/delta.ts`).
+  const start = (column: string, otherwise: string) =>
+    `coalesce(${latestOld(column, 'revision > log_revision')}, ${otherwise})`;
   return [
     forgetOldAnswers(db),
     db
       .prepare(
-        `UPDATE workspaces SET log_revision = ${latest('revision', 'log_revision')}, log_head = ${latest('batch_id', 'log_head')}, tidied_at = ?3
+        `UPDATE workspaces SET log_revision = ${start('revision', 'log_revision')}, log_head = ${start('batch_id', 'log_head')}, tidied_at = ?3
          WHERE id = ?1`,
       )
       .bind(id, limit, new Date(now).toISOString()),
     db
       .prepare(
-        `DELETE FROM changes AS c WHERE c.workspace_id = ?1
-         AND c.revision <= (SELECT log_revision FROM workspaces WHERE id = ?1)
+        `DELETE FROM changes AS c WHERE c.workspace_id = ?1 AND c.revision <= ${latestOld('revision')}
          AND (c.before IS NULL
            OR c.table_name NOT IN (${names(COLLECTION_NAMES)})
            OR (c.kind = 'update' AND c.step_id IS NULL AND c.actor NOT LIKE 'key: %' AND (
@@ -42,6 +44,6 @@ export function tidyUp(
                AND later.revision > c.revision AND later.kind = 'update' AND later.before IS NOT NULL
                AND substr(later.at, 1, 7) = substr(c.at, 1, 7)))))`,
       )
-      .bind(id),
+      .bind(id, limit),
   ];
 }
