@@ -1,4 +1,5 @@
 import type { DocTableCell } from '../entities/document';
+import { DEFAULT_CALLOUT } from './callouts';
 
 /** Values that an editor writes out although nobody has chosen them. */
 const NEUTRAL: readonly unknown[] = [undefined, null, '', false, 'default', 'left'];
@@ -11,6 +12,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isNeutral = (value: unknown, key?: string): boolean =>
   NEUTRAL.includes(value) ||
   (value === 1 && ONE_BY_DEFAULT.includes(key)) ||
+  (value === DEFAULT_CALLOUT && key === 'kind') ||
   (isObject(value) && Object.entries(value).every(([name, item]) => isNeutral(item, name)));
 
 const isCell = (value: unknown): value is DocTableCell =>

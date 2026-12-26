@@ -1,4 +1,6 @@
 import {
+  CALLOUT_BLOCK,
+  calloutKind,
   cellContent,
   DRAWING_BLOCK,
   inlineToText,
@@ -56,9 +58,23 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
   }
 
   function writeBlock(block: DocBlock): string {
+    if (block.type === CALLOUT_BLOCK) return writeCallout(block);
     const own = writeOwn(block);
+    if (isFoldable(block)) return writeFoldable(block, own);
     if (block.children.length === 0) return own;
     return `<div>${own}<div class="nested">${writeBlocks(block.children)}</div></div>`;
+  }
+
+  /** Says its kind in a word, because nothing here has an icon and paper may have no color. */
+  function writeCallout({ props, content, children }: DocBlock): string {
+    const kind = calloutKind(props);
+    const own = `<p>${writeContent(content)}</p>`;
+    return `<aside class="callout is-${kind}"><p class="kind">${kind}</p>${own}${writeBlocks(children)}</aside>`;
+  }
+
+  /** Open, so that nobody misses what is in it, on paper or when searching in the page. */
+  function writeFoldable({ children }: DocBlock, title: string): string {
+    return `<details open><summary>${title}</summary><div class="nested">${writeBlocks(children)}</div></details>`;
   }
 
   function writeOwn({ type, props, content }: DocBlock): string {
@@ -69,6 +85,8 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
         const tag = `h${Math.min(6, Math.max(1, Number(props.level) || 1) + 1)}`;
         return `<${tag}${look(props)}>${writeContent(content)}</${tag}>`;
       }
+      case 'toggleListItem':
+        return `<span${look(props)}>${writeContent(content)}</span>`;
       case 'quote':
         return `<blockquote${look(props)}>${writeContent(content)}</blockquote>`;
       case 'table':
@@ -173,9 +191,11 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
   }
 }
 
+const isFoldable = ({ type, props }: DocBlock): boolean =>
+  type === 'toggleListItem' || (type === 'heading' && props.isToggleable === true);
+
 const LISTS: Record<string, 'ul' | 'ol'> = {
   bulletListItem: 'ul',
-  toggleListItem: 'ul',
   checkListItem: 'ul',
   numberedListItem: 'ol',
 };

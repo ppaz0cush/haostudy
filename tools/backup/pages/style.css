@@ -65,6 +65,7 @@ main {
 }
 /* Only where the user has written, because a page also has line breaks between its elements. */
 li > div,
+summary > *,
 .unknown > div,
 p,
 blockquote,
@@ -88,6 +89,41 @@ p:empty {
 blockquote {
   padding-left: 0.9em;
   border-left: 3px solid var(--line);
+}
+.callout {
+  margin: 0.8em 0;
+  padding: 0.1em 0.9em;
+  border-left: 3px solid var(--kind);
+  border-radius: 6px;
+  background: var(--code);
+}
+.kind {
+  margin-bottom: -0.4em;
+  color: var(--kind);
+  font-size: 0.88em;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.is-note {
+  --kind: var(--text-blue);
+}
+.is-tip {
+  --kind: var(--text-green);
+}
+.is-important {
+  --kind: var(--text-purple);
+}
+.is-warning {
+  --kind: var(--text-orange);
+}
+.is-caution {
+  --kind: var(--text-red);
+}
+summary {
+  margin: 0.6em 0;
+}
+summary > * {
+  display: inline;
 }
 hr {
   border: 0;

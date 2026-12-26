@@ -2,14 +2,14 @@ import { Menu } from '@base-ui/react/menu';
 import { Check, ChevronRight, type LucideIcon } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { formatShortcut } from '../shortcuts';
+import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from './menu-look';
 import type { MenuEntry } from './menu-types';
 import { Dot } from './Tag';
 
-export const MENU_POPUP =
-  'bg-raised shadow-popup max-h-[min(var(--available-height),32rem)] min-w-48 max-w-88 overflow-y-auto rounded-lg p-1 outline-none';
-
-const ITEM =
-  'flex h-7 items-center gap-2 rounded-md px-2 outline-none select-none data-highlighted:bg-active data-popup-open:bg-active data-disabled:opacity-40';
+const ITEM = cn(
+  MENU_ITEM,
+  'data-disabled:opacity-40 data-highlighted:bg-active data-popup-open:bg-active',
+);
 
 function Leading({ icon: Icon, danger }: { icon?: LucideIcon; danger?: boolean }) {
   if (!Icon) return null;
@@ -24,7 +24,7 @@ export function MenuEntries({ entries }: { entries: readonly MenuEntry[] }) {
     }
     if (entry.type === 'label') {
       return (
-        <div key={key} className="px-2 pt-1.5 pb-1 text-xs font-medium text-fg-faint">
+        <div key={key} className={MENU_LABEL}>
           {entry.label}
         </div>
       );

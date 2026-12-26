@@ -1,5 +1,6 @@
 import { BlockNoteSchema, createCodeBlockSpec, type PartialBlock } from '@blocknote/core';
 import type { DocBlock } from '@/domain';
+import { createCalloutBlock } from './CalloutBlock';
 import { createDrawingBlock } from './DrawingBlock';
 import { CODE_LANGUAGES, resolveLanguage } from './highlight';
 
@@ -28,6 +29,7 @@ export const schema = BlockNoteSchema.create().extend({
         },
       },
     },
+    callout: createCalloutBlock(),
     drawing: createDrawingBlock(),
   },
 });

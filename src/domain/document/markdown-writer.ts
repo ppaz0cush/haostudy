@@ -1,20 +1,16 @@
 import type { DocBlock, DocInline, DocTable, DocText } from '../entities/document';
+import { CALLOUT_BLOCK, calloutKind } from './callouts';
 import { DRAWING_BLOCK, drawingUrl } from './drawings';
 import { cellContent, inlineContent, inlineToText, isTable } from './plain-text';
 
 /**
  * Portable export. Formatting that Markdown cannot express (colors, sizes) is dropped. It knows nesting only within
- * lists: what is nested below any other block follows it.
+ * lists, callouts and what can be folded: what is nested below any other block follows it.
  */
 export const blocksToMarkdown = (blocks: readonly DocBlock[]): string =>
   `${writeBlocks(blocks).join('\n').trim()}\n`;
 
-const LIST_TYPES = new Set([
-  'bulletListItem',
-  'numberedListItem',
-  'checkListItem',
-  'toggleListItem',
-]);
+const LIST_TYPES = new Set(['bulletListItem', 'numberedListItem', 'checkListItem']);
 const isListItem = (block: DocBlock | undefined) => LIST_TYPES.has(block?.type ?? '');
 
 function writeBlocks(blocks: readonly DocBlock[]): string[] {
@@ -34,8 +30,10 @@ function writeBlocks(blocks: readonly DocBlock[]): string[] {
 }
 
 function writeWithChildren(block: DocBlock, number: number): string[] {
-  const lines = writeBlock(block);
   const children = writeBlocks(block.children);
+  if (block.type === CALLOUT_BLOCK) return writeCallout(block, children);
+  if (isFoldable(block)) return writeFoldable(block, children);
+  const lines = writeBlock(block);
   // Without an empty line, a paragraph would continue the text above it.
   const isInnerList = isListItem(block) && isListItem(block.children[0]);
   if (lines.length > 0 && children.length > 0 && !isInnerList) lines.push('');
@@ -44,6 +42,26 @@ function writeWithChildren(block: DocBlock, number: number): string[] {
   const marker = number > 0 ? `${number}. ` : '- ';
   const indent = ' '.repeat(marker.length);
   return lines.map((line, index) => (index === 0 ? marker : line && indent) + line);
+}
+
+function writeCallout(block: DocBlock, children: string[]): string[] {
+  const own = writeBlock({ ...block, type: 'paragraph' });
+  const lines =
+    own.length > 0 && children.length > 0 ? [...own, '', ...children] : [...own, ...children];
+  const marker = `[!${calloutKind(block.props).toUpperCase()}]`;
+  return [marker, ...lines].map((line) => (line ? `> ${line}` : '>'));
+}
+
+const isFoldable = ({ type, props }: DocBlock): boolean =>
+  type === 'toggleListItem' || (type === 'heading' && props.isToggleable === true);
+
+/** As on GitHub, where Markdown has no signs of its own for this. */
+function writeFoldable(block: DocBlock, children: string[]): string[] {
+  const text = writeInline(inlineContent(block)).replace(/\n/g, ' ');
+  const heading = `h${Number(block.props.level ?? 1)}`;
+  const title = block.type === 'heading' ? `<${heading}>${text}</${heading}>` : text;
+  const inner = children.length > 0 ? ['', ...children, ''] : [];
+  return ['<details>', `<summary>${title}</summary>`, ...inner, '</details>'];
 }
 
 /** Without the marker of a list. Nothing for a paragraph without text, which is only an empty line in the editor. */
@@ -57,7 +75,6 @@ function writeBlock(block: DocBlock): string[] {
       return [`${'#'.repeat(Number(props.level ?? 1))} ${escapeEnd(inline.replace(/\n/g, ' '))}`];
     case 'bulletListItem':
     case 'numberedListItem':
-    case 'toggleListItem':
       return lines;
     case 'checkListItem':
       return [`[${props.checked ? 'x' : ' '}] ${lines[0]}`, ...lines.slice(1)];
@@ -118,6 +135,9 @@ const writeInline = (content: readonly DocInline[]): string =>
     )
     .join('');
 
+/** What somebody writes about these tags must not fold anything. */
+const FOLD_TAG = /<(?=\/?(?:details|summary|h[1-6])\b)/gi;
+
 function writeText({ text, styles }: DocText): string {
   if (!text) return '';
   if (styles.code) return writeInlineCode(text);
@@ -129,7 +149,7 @@ function writeText({ text, styles }: DocText): string {
   const after = text.slice(start + core.length);
   // One "~" often stands for "about", and is only a mark together with another one.
   const marks = styles.strike ? /[\\`*_[\]~]/g : /[\\`*_[\]]|~(?=~)/g;
-  let result = core.replace(marks, '\\$&');
+  let result = core.replace(marks, '\\$&').replace(FOLD_TAG, '\\$&');
   if (styles.strike) result = `~~${result}~~`;
   if (styles.italic) result = `*${result}*`;
   if (styles.bold) result = `**${result}**`;

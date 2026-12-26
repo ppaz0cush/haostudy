@@ -28,6 +28,8 @@
 .bn-root.bn-root {
   /* In shadcn, "accent" is the background of a hovered menu item. */
   --accent: var(--active);
+  /* BlockNote names a font of its own here, which its menus would show. */
+  font-family: var(--font-sans);
   --bn-font-family: var(--font-sans);
   --bn-background-color-editor: transparent;
   --bn-text-color-editor: var(--fg);
@@ -154,6 +156,17 @@
   }
   [data-content-type='quote'][data-text-color] blockquote {
     color: inherit;
+  }
+
+  /* What is nested in a callout is a part of it, and not one level below its first line. */
+  .doc-callout .bn-block-content[data-content-type='callout'],
+  .doc-callout .node-callout {
+    & ~ .bn-block-group {
+      margin-inline-start: 0;
+    }
+  }
+  .doc-callout {
+    --bn-editor-indent-guide-color: transparent;
   }
 
   .bn-file-caption {

@@ -1,23 +1,29 @@
+import { CALLOUT_BLOCK, CALLOUT_KINDS } from './callouts';
 import { DRAWING_BLOCK, drawingIdFromUrl } from './drawings';
 import type { DocBlock, DocInline, DocTable, DocText } from '../entities/document';
 
 /**
  * Parses the Markdown subset the app supports: headings, paragraphs, nested bullet / numbered /
- * check lists, quotes, fenced code, tables, images, dividers and inline formatting.
+ * check lists, quotes, callouts, folded parts, fenced code, tables, images, dividers and inline
+ * formatting.
  */
 export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
-  const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
   let nextId = 0;
+  return parseBlocks(markdown.replace(/\r\n?/g, '\n').split('\n'), () => `${idPrefix}${nextId++}`);
+}
+
+function parseBlocks(lines: readonly string[], createId: () => string): DocBlock[] {
   const block = (
     type: string,
     content?: DocBlock['content'],
     props: DocBlock['props'] = {},
+    children: DocBlock[] = [],
   ): DocBlock => ({
-    id: `${idPrefix}${nextId++}`,
+    id: createId(),
     type,
     props,
     ...(content === undefined ? {} : { content }),
-    children: [],
+    children,
   });
 
   const root: DocBlock[] = [];
@@ -59,10 +65,8 @@ export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
     const fence = FENCE.exec(trimmed);
     if (fence) {
       const [, marker = '', language = ''] = fence;
-      const isEnd = (raw: string) =>
-        raw.startsWith(marker) && raw.replaceAll(marker[0]!, '') === '';
       const code: string[] = [];
-      while (++index < lines.length && !isEnd((lines[index] ?? '').trim())) {
+      while (++index < lines.length && !endsFence(lines[index] ?? '', marker)) {
         const raw = lines[index] ?? '';
         code.push(raw.startsWith(space) ? raw.slice(space.length) : raw.trimStart());
       }
@@ -78,8 +82,22 @@ export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
 
     const heading = /^(#{1,6})(?:\s+(.*?))?(?:\s+#+)?$/.exec(trimmed);
     if (heading && (indent === 0 || openItems.some((item) => item.indent < indent))) {
-      const level = Math.min(heading[1]!.length, 3);
+      const level = heading[1]!.length;
       add(block('heading', parseInline(heading[2] ?? ''), { level }), indent);
+      continue;
+    }
+
+    const foldEnd = FOLD_START.test(trimmed) ? findFoldEnd(lines, index) : -1;
+    if (foldEnd >= 0) {
+      const { title, level, inner } = readFold(lines.slice(index, foldEnd + 1), space);
+      index = foldEnd;
+      const children = parseBlocks(inner, createId);
+      add(
+        level
+          ? block('heading', parseInline(title), { level, isToggleable: true }, children)
+          : block('toggleListItem', parseInline(title), {}, children),
+        indent,
+      );
       continue;
     }
 
@@ -113,6 +131,20 @@ export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
       const quote = [trimmed.replace(/^>\s?/, '')];
       while ((lines[index + 1] ?? '').trim().startsWith('>')) {
         quote.push(lines[++index]!.trim().replace(/^>\s?/, ''));
+      }
+      const [, kind, rest = ''] = CALLOUT.exec(quote[0]!) ?? [];
+      if (kind) {
+        const inner = parseBlocks([rest, ...quote.slice(1)], createId);
+        // The first paragraph is the text of the callout itself.
+        const first = inner[0]?.type === 'paragraph' ? inner.shift()! : null;
+        add(
+          block(CALLOUT_BLOCK, first?.content ?? [], { kind: kind.toLowerCase() }, [
+            ...(first?.children ?? []),
+            ...inner,
+          ]),
+          indent,
+        );
+        continue;
       }
       add(block('quote', parseInline(quote.join(' ').trim())), indent);
       continue;
@@ -151,6 +183,49 @@ export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
 
 /** Backticks after the first ones mean code within a line. */
 const FENCE = /^(`{3,}(?!.*`)|~{3,})\s*([\w+#.-]*)/;
+const endsFence = (line: string, marker: string): boolean =>
+  line.trim().startsWith(marker) && line.trim().replaceAll(marker[0]!, '') === '';
+
+const CALLOUT = new RegExp(`^\\[!(${CALLOUT_KINDS.join('|')})\\]\\s*(.*)$`, 'i');
+
+const FOLD_START = /^<details(?:\s[^>]*)?>/i;
+const FOLD_END = /<\/details>$/i;
+
+/** The line where the folded part ends that begins here, or -1. */
+function findFoldEnd(lines: readonly string[], start: number): number {
+  let depth = 0;
+  let fence = '';
+  for (let index = start; index < lines.length; index++) {
+    const line = lines[index]!.trim();
+    if (fence) {
+      if (endsFence(line, fence)) fence = '';
+      continue;
+    }
+    fence = FENCE.exec(line)?.[1] ?? '';
+    if (FOLD_START.test(line)) depth++;
+    if (FOLD_END.test(line) && --depth === 0) return index;
+  }
+  return -1;
+}
+
+const TAG_MARKS: Record<string, string> = { b: '**', strong: '**', i: '*', em: '*', code: '`' };
+
+function readFold(lines: readonly string[], indent: string) {
+  const source = lines
+    .map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line.trimStart()))
+    .join('\n')
+    .replace(FOLD_START, '')
+    .replace(FOLD_END, '');
+  const [summary = '', written = 'Details'] =
+    /^\s*<summary(?:\s[^>]*)?>([\s\S]*?)<\/summary>/i.exec(source) ?? [];
+  const [, level, heading] = /^\s*<h([1-6])[^>]*>([\s\S]*)<\/h\1>\s*$/i.exec(written) ?? [];
+  const title = (heading ?? written)
+    .replace(/<\/?(b|strong|i|em|code)>/gi, (_, tag: string) => TAG_MARKS[tag.toLowerCase()]!)
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { title, level: Number(level ?? 0), inner: source.slice(summary.length).split('\n') };
+}
+
 const LIST_ITEM = /^([-*+]|\d+[.)])(?:\s+(?:(\[[ xX]\])(?:\s+|$))?(.*))?$/;
 
 const isMarkerOnly = ([, , checkbox, body]: RegExpExecArray): boolean => !checkbox && !body;
@@ -189,7 +264,7 @@ function parseTable(rows: string[]): DocTable {
 /** A character with its backslash is one, so that "\*" never ends what a "*" has begun. */
 const INLINE = new RegExp(
   [
-    /\\([\\`*_{}[\]()#+\-.!|>~])/,
+    /\\([\\`*_{}[\]()#+\-.!|<>~])/,
     /(?<!`)(`+)(?!`)(.+?)(?<!`)\2(?!`)/,
     /\[((?:\\.|[^\]\\])+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/,
     /\*\*\*((?:\\.|[^\\])+?)\*\*\*/,

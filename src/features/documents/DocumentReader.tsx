@@ -1,8 +1,17 @@
 import type { ReactNode } from 'react';
-import { DRAWING_BLOCK, inlineToText, isTable, type DocBlock } from '@/domain';
+import {
+  CALLOUT_BLOCK,
+  calloutKind,
+  DRAWING_BLOCK,
+  inlineContent,
+  inlineToText,
+  isTable,
+  type DocBlock,
+} from '@/domain';
 import { DrawingView } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { alignment, colors } from './block-look';
+import { CALLOUT_LOOK } from './callout-look';
 import { CodeView } from './CodeView';
 import { FileView } from './FileView';
 import { InlineContent } from './InlineContent';
@@ -85,6 +94,7 @@ function ListItem({ item }: { item: DocBlock }) {
 /** The colors of a block apply to what is nested below it, its alignment does not. */
 function Block({ block }: { block: DocBlock }) {
   const look = colors(block.props);
+  if (block.type === CALLOUT_BLOCK) return <Callout block={block} />;
   return (
     <div data-block={block.id} className={look.backgroundColor && 'doc-marked'} style={look}>
       <BlockContent block={block} />
@@ -93,6 +103,29 @@ function Block({ block }: { block: DocBlock }) {
           <Blocks blocks={block.children} />
         </div>
       )}
+    </div>
+  );
+}
+
+function Callout({ block }: { block: DocBlock }) {
+  const { icon: Icon, label, tone } = CALLOUT_LOOK[calloutKind(block.props)];
+  const text = inlineContent(block);
+  return (
+    <div data-block={block.id}>
+      <div role="note" aria-label={label} className="doc-callout" data-tone={tone}>
+        <span className="doc-callout-icon" title={label}>
+          <Icon size={16} aria-hidden />
+        </span>
+        <div className="min-w-0">
+          {/* One that begins with a list has no text of its own. */}
+          {(text.length > 0 || block.children.length === 0) && (
+            <p>
+              <InlineContent content={text} />
+            </p>
+          )}
+          <Blocks blocks={block.children} />
+        </div>
+      </div>
     </div>
   );
 }
