@@ -8,13 +8,13 @@ import {
   EyeOff,
   RotateCcw,
 } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, type PointerEvent } from 'react';
 import type { TableLayout } from '@/domain';
 import { cn } from '../../lib/cn';
 import { Checkbox } from '../controls';
 import type { MenuEntry } from '../menu-types';
 import { openMenu } from '../overlays';
-import { cellStyle, columnVariable } from './cell-style';
+import { cellStyle, widthVariables } from './cell-style';
 import { moveColumn, toggleSort, type DataTableColumn } from './table-model';
 
 interface DataTableHeaderProps<T> {
@@ -26,6 +26,15 @@ interface DataTableHeaderProps<T> {
   onToggleAll: () => void;
 }
 
+interface Resize {
+  id: string;
+  startX: number;
+  startWidth: number;
+  min: number;
+  /** The widths of all other columns from now on. */
+  others: TableLayout['columnWidths'];
+}
+
 export function DataTableHeader<T>({
   columns,
   allColumns,
@@ -35,19 +44,50 @@ export function DataTableHeader<T>({
   onToggleAll,
 }: DataTableHeaderProps<T>) {
   const row = useRef<HTMLDivElement>(null);
-  const resize = useRef<{ id: string; startX: number; startWidth: number; min: number } | null>(
-    null,
-  );
+  const resize = useRef<Resize | null>(null);
 
-  /** During the drag only a CSS variable changes, so no row has to render again. */
-  const widthAt = (clientX: number) => {
-    const { startWidth, startX, min } = resize.current!;
-    return Math.round(Math.max(min, startWidth + clientX - startX));
+  /** During the drag only CSS variables change, so no row has to render again. */
+  const showWidths = (widths: TableLayout['columnWidths']) => {
+    const grid = row.current?.closest<HTMLElement>('[role=grid]');
+    for (const [name, value] of Object.entries(widthVariables(columns, widths))) {
+      grid?.style.setProperty(name, value);
+    }
   };
-  const setWidthVariable = (id: string, width: number) =>
-    row.current
-      ?.closest<HTMLElement>('[role=grid]')
-      ?.style.setProperty(columnVariable(id), `${width}px`);
+
+  const startResize = (event: PointerEvent<HTMLElement>, column: DataTableColumn<T>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const widthOf = ({ id }: DataTableColumn<T>) =>
+      row.current!.querySelector<HTMLElement>(`[data-column="${id}"]`)!.offsetWidth;
+    // A column that grows in front of this one would take the change, and the border would stay where it is.
+    const growing = columns
+      .slice(0, columns.indexOf(column))
+      .filter(({ id, grow }) => grow && layout.columnWidths[id] === undefined);
+    resize.current = {
+      id: column.id,
+      startX: event.clientX,
+      startWidth: widthOf(column),
+      min: column.minWidth ?? 48,
+      others: {
+        ...layout.columnWidths,
+        ...Object.fromEntries(growing.map((other) => [other.id, widthOf(other)])),
+      },
+    };
+  };
+
+  /** Null while the width is what it was, so that a click on the border changes nothing. */
+  const widthsAt = (clientX: number): TableLayout['columnWidths'] | null => {
+    const { id, startWidth, startX, min, others } = resize.current!;
+    const width = Math.round(Math.max(min, startWidth + clientX - startX));
+    return width === startWidth ? null : { ...others, [id]: width };
+  };
+
+  const endResize = (columnWidths: TableLayout['columnWidths'] | null) => {
+    resize.current = null;
+    if (columnWidths) onLayoutChange({ columnWidths });
+    else showWidths(layout.columnWidths);
+  };
 
   const openColumnMenu = (column: DataTableColumn<T>, anchor: { x: number; y: number }) => {
     const sorted = layout.sorting.find((entry) => entry.id === column.id);
@@ -132,6 +172,7 @@ export function DataTableHeader<T>({
           <div
             key={column.id}
             role="columnheader"
+            data-column={column.id}
             aria-sort={sorted ? (sorted.desc ? 'descending' : 'ascending') : undefined}
             style={cellStyle(column)}
             className="group/header relative flex min-w-0"
@@ -165,24 +206,15 @@ export function DataTableHeader<T>({
             </button>
             <div
               aria-hidden
-              onPointerDown={(event) => {
-                event.preventDefault();
-                event.currentTarget.setPointerCapture(event.pointerId);
-                resize.current = {
-                  id: column.id,
-                  startX: event.clientX,
-                  startWidth: event.currentTarget.parentElement!.offsetWidth,
-                  min: column.minWidth ?? 48,
-                };
-              }}
+              onPointerDown={(event) => startResize(event, column)}
               onPointerMove={(event) => {
-                if (resize.current) setWidthVariable(column.id, widthAt(event.clientX));
+                if (resize.current) showWidths(widthsAt(event.clientX) ?? layout.columnWidths);
               }}
               onPointerUp={(event) => {
-                if (!resize.current) return;
-                const width = widthAt(event.clientX);
-                resize.current = null;
-                onLayoutChange({ columnWidths: { ...layout.columnWidths, [column.id]: width } });
+                if (resize.current) endResize(widthsAt(event.clientX));
+              }}
+              onPointerCancel={() => {
+                if (resize.current) endResize(null);
               }}
               // Behind the last column it must not stick out, or the table could always be scrolled.
               className="absolute top-0 -right-1 z-10 h-full w-2 cursor-col-resize group-last/header:right-0 after:absolute after:top-1.5 after:bottom-1.5 after:left-1/2 after:w-px after:bg-line hover:after:w-0.5 hover:after:bg-accent"

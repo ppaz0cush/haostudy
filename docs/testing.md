@@ -34,7 +34,7 @@ Those in the second column notice most mistakes in a part, within seconds to a m
 | `tools`                                                         | `npx vitest run --project tools`, `own-computer.spec`                                                                                                          | `tests/tools`                                                                                   |
 
 `<name>.spec` stands for `npx playwright test --project=e2e <name>.spec`, which takes several names. Features without a file of that name:
-topics are in `knowledge.spec` and `questions.spec`, `table-views` too, `graph-canvas` is in `boards.spec` and `exploration.spec`, and `welcome` in
+topics are in `knowledge.spec` and `questions.spec`, `table-views` too and in `column-widths.spec`, `graph-canvas` is in `boards.spec` and `exploration.spec`, and `welcome` in
 `start.spec`. Documents are also in `drawings.spec` and `documents-in-several-places.spec`. The groups of unit tests (`unit`, `dom`, `server`,
 `tools`) are defined in `vite.config.ts`.
 

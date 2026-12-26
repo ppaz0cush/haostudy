@@ -18,7 +18,7 @@ import { usePreferences } from '../../preferences';
 import { keyOf, SHORTCUTS } from '../../shortcuts';
 import type { MenuEntry, PopupAnchor } from '../menu-types';
 import { openMenu } from '../overlays';
-import { columnVariable } from './cell-style';
+import { widthVariables } from './cell-style';
 import { DataTableHeader } from './DataTableHeader';
 import { DataTableGroupRow, DataTableRow } from './DataTableRow';
 import {
@@ -226,12 +226,6 @@ export function DataTable<T extends { id: string }>({
     }
   };
 
-  const widths = Object.fromEntries(
-    columns.map((column) => [
-      columnVariable(column.id),
-      `${layout.columnWidths[column.id] ?? column.width}px`,
-    ]),
-  );
   const selectedVisible = orderedIds.filter((id) => selection.has(id)).length;
   const allSelected = orderedIds.length > 0 && selectedVisible === orderedIds.length;
 
@@ -246,7 +240,7 @@ export function DataTable<T extends { id: string }>({
       aria-activedescendant={activeItem ? `${idPrefix}${activeItem.key}` : undefined}
       onKeyDown={onKeyDown}
       onScroll={(event) => scrollPositions.set(scrollKey, event.currentTarget.scrollTop)}
-      style={widths}
+      style={widthVariables(columns, layout.columnWidths)}
       className="relative min-h-0 flex-1 overflow-auto outline-none focus-visible:shadow-[inset_0_1px_0_var(--accent)]"
     >
       <div className="w-max min-w-full">

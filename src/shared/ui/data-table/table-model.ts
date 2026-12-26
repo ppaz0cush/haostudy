@@ -6,7 +6,7 @@ export interface DataTableColumn<T> {
   header: string;
   width: number;
   minWidth?: number;
-  /** Growing columns share the width that is left over. */
+  /** Growing columns share the width that is left over, until the user chooses a width for them. */
   grow?: boolean;
   align?: 'end';
   /** Set to false for the column that identifies the row. */

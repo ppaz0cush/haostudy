@@ -37,6 +37,13 @@ The app SHALL list all concepts in a table that can be filtered by text, topic, 
 - **THEN** filters, sorting and columns are as they were left
 - **AND** the scroll position is kept while the app stays open
 
+#### Scenario: Width of a column
+
+- **WHEN** the user drags the right border of a column, in any table
+- **THEN** the border stays below the pointer, and the columns in front of it do not move
+- **AND** the column keeps this width until it is reset, while a column without a chosen width can fill what is left over
+- **AND** a click on the border changes nothing
+
 #### Scenario: Opening a row
 
 - **WHEN** the user opens a row in the side panel
