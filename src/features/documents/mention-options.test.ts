@@ -23,7 +23,7 @@ const knowledge = {
   topics: byId<Topic>({ id: 'patterns', name: 'Patterns' } as { id: string }),
 };
 const name = (option: MentionOption) =>
-  option.type === 'new' ? `+ ${option.title}` : option.title;
+  option.type === 'none' ? '(none)' : option.type === 'new' ? `+ ${option.title}` : option.title;
 const offered = (query: string, ownerId = 'Design Ticketmaster') =>
   mentionOptions(query, knowledge, ownerId).map(name);
 
@@ -35,7 +35,7 @@ describe('the list behind “@”', () => {
   it('finds concepts and questions, and creates only what does not exist', () => {
     expect(offered('flash')).toEqual(['Flash sale', 'Design a flash sale', '+ flash']);
     expect(offered('FLASH sale')).toEqual(['Flash sale', 'Design a flash sale']);
-    expect(offered('CAP theorem')).toEqual(['+ CAP theorem']);
+    expect(offered('CAP theorem')).toEqual(['(none)', '+ CAP theorem']);
   });
 
   it('does not create a second concept with the title of the text itself', () => {
@@ -49,7 +49,8 @@ describe('the list behind “@”', () => {
   });
 });
 
-it('leaves e-mail addresses alone, but not languages without spaces', () => {
-  for (const text of ['hao', 'hao.p', 'hao+1', 'Žofia']) expect(continuesWord(text)).toBe(true);
+it('leaves e-mail addresses and code alone, but not languages without spaces', () => {
+  for (const text of ['hao', 'hao.p', 'hao+1', 'Žofia', 'use `'])
+    expect(continuesWord(text)).toBe(true);
   for (const text of ['', 'see ', '(', '见']) expect(continuesWord(text)).toBe(false);
 });

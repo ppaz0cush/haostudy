@@ -94,6 +94,7 @@ test.describe('“@” in a text', () => {
   }) => {
     await openEmptyText(page);
     await page.keyboard.type('Compare with @Flash sale');
+    await page.keyboard.press('ArrowDown');
     await expect(chosen(page)).toHaveText('Create “Flash sale”');
     await page.keyboard.press('Enter');
     await page.keyboard.type(' and others');
@@ -151,11 +152,37 @@ test.describe('“@” in a text', () => {
     await expect(editor.getByRole('link')).toHaveCount(0);
   });
 
+  test('does not create anything when Enter ends a line that has an “@” in it', async ({
+    page,
+  }) => {
+    await openEmptyText(page);
+    const lines = ['as @levelsio says', 'npm i @tiptap/core', '@Override'];
+    for (const line of lines) {
+      await page.keyboard.type(line);
+      await expect(option(page, /^Create/)).toBeVisible();
+      await expect(chosen(page)).toHaveCount(0);
+      await page.keyboard.press('Enter');
+      await expect(list(page)).toBeHidden();
+    }
+    // The first letter after a backtick will be code, but is not yet.
+    await page.keyboard.type('`@redis');
+    await expect(list(page)).toBeHidden();
+    await page.keyboard.type('`');
+    await page.keyboard.press('Enter');
+    await expect(pageEditor(page).locator('.bn-block-content')).toHaveText([
+      ...lines,
+      '@redis',
+      '',
+    ]);
+    await expect(pageEditor(page).getByRole('link')).toHaveCount(0);
+  });
+
   test('finds names with a slash, and keeps the look of the words around it', async ({ page }) => {
     await openEmptyText(page);
     await page.keyboard.press('Control+b');
     await page.keyboard.type('see @TCP/IP');
-    await expect(chosen(page)).toBeVisible();
+    await expect(option(page, /TCP\/IP/)).toBeVisible();
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await page.keyboard.type(' first');
     await expect(pageEditor(page).locator('strong')).toHaveText(['see TCP/IP first']);

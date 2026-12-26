@@ -1,17 +1,25 @@
 import type { EntityState } from '@/data';
 import { normalizeText, rankByText, type Id, type LinkedItem } from '@/domain';
 
-/** What the list behind “@” offers: a concept or question, or a new concept with this title. */
+/**
+ * What the list behind “@” offers: a concept or question, or a new concept with this title. “none” is not shown. It comes
+ * first when nothing fits, so that Enter ends the line of somebody who writes “as @levelsio says”, and creates nothing.
+ */
 export type MentionOption =
-  (LinkedItem & { title: string; hint?: string }) | { type: 'new'; title: string };
+  | (LinkedItem & { title: string; hint?: string })
+  | { type: 'new'; title: string }
+  | { type: 'none' };
 
 type Knowledge = Pick<EntityState, 'concepts' | 'questions' | 'topics'>;
 
 const MAX_OPTIONS = 8;
 
-/** The text before “@” ends like the name in an e-mail address. In a language without spaces, a word may come first. */
+/**
+ * The text before “@” ends like the name in an e-mail address, or with a backtick, which begins code. In a language without
+ * spaces, a word may come first.
+ */
 export const continuesWord = (textBefore: string): boolean =>
-  /[\p{Script=Latin}\d._%+-]$/u.test(textBefore);
+  /[\p{Script=Latin}\d._%+`-]$/u.test(textBefore);
 
 /** Nobody calls a concept like this, so it is a text with an “@” in it. */
 const isSentence = (text: string): boolean =>
@@ -47,6 +55,9 @@ export function mentionOptions(
   const isNew = ![...concepts.values()].some(
     (concept) => concept.archivedAt === null && normalizeText(concept.title) === wanted,
   );
-  if (wanted && isNew && !isSentence(title)) options.push({ type: 'new', title });
-  return options;
+  if (!wanted || !isNew || isSentence(title)) return options;
+  return [
+    ...(options.length === 0 ? [{ type: 'none' as const }] : options),
+    { type: 'new', title },
+  ];
 }

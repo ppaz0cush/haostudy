@@ -39,11 +39,12 @@ The app SHALL offer concepts and questions by title after "@" in every text, and
 
 - **WHEN** no concept has the title that was typed after "@"
 - **THEN** the last entry of the list creates it, with the topics of the text it is mentioned in
+- **AND** when nothing else fits, the entry is not chosen in advance, because Enter without a choice only starts a new line
 
 #### Scenario: Another reason for "@"
 
-- **WHEN** the user writes an e-mail address, code, or a sentence that contains "@", or presses Escape in the list
-- **THEN** the text stays as it was typed, and Enter starts a new line
+- **WHEN** the user writes an e-mail address, code, a name such as "@levelsio" or a sentence that contains "@", or presses Escape in the list
+- **THEN** the text stays as it was typed, Enter starts a new line, and nothing is created
 
 #### Scenario: Undo
 

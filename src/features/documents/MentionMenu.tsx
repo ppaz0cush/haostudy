@@ -6,15 +6,19 @@ import {
 } from '@blocknote/react';
 import { closeHistory } from '@tiptap/pm/history';
 import { Plus } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import { transact, useEntities } from '@/data';
 import { createConcept, type Id } from '@/domain';
 import { peekHref } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
+import { Kbd } from '@/shared/ui/Kbd';
 import type { DocumentEditor } from './editor-schema';
 import { ItemIcon } from './ItemIcon';
 import { continuesWord, mentionOptions, type MentionOption } from './mention-options';
 
 const TRIGGER = '@';
+/** The editor refers to the list, and to its options, with these ids for screen readers. */
+const LIST_ID = 'bn-suggestion-menu';
 
 /** While somebody is looking for “CI/CD”, the “/” does not open the menu for blocks. */
 export const isMentioning = (editor: DocumentEditor): boolean => {
@@ -23,8 +27,15 @@ export const isMentioning = (editor: DocumentEditor): boolean => {
 };
 
 /** Before a link is inserted: undo brings the “@” back then, and leaves alone what was typed just before. */
-export const startUndoStep = (editor: Pick<DocumentEditor, 'transact'>): void =>
+const startUndoStep = (editor: Pick<DocumentEditor, 'transact'>): void =>
   editor.transact((tr) => void closeHistory(tr));
+
+/** Before the editor gets Enter. The open list would take it even if nothing in it is chosen. */
+export function prepareEnter(editor: DocumentEditor): void {
+  if (!isMentioning(editor)) return;
+  if (document.querySelector(`#${LIST_ID} [aria-selected=true]`)) startUndoStep(editor);
+  else flushSync(() => editor.getExtension(SuggestionMenu)?.closeMenu());
+}
 
 /** The list behind “@”, which links the text to a concept or question. */
 export function MentionMenu({ editor, ownerId }: { editor: DocumentEditor; ownerId: Id }) {
@@ -42,13 +53,17 @@ export function MentionMenu({ editor, ownerId }: { editor: DocumentEditor; owner
         if (options.length === 0) editor.getExtension(SuggestionMenu)?.closeMenu();
         return options;
       }}
-      onItemClick={(option) => insertLink(editor, option, ownerId)}
+      onItemClick={(option) => {
+        if (option.type !== 'none') insertLink(editor, option, ownerId);
+      }}
       suggestionMenuComponent={MentionOptions}
     />
   );
 }
 
-function insertLink(editor: DocumentEditor, option: MentionOption, ownerId: Id): void {
+type Linkable = Exclude<MentionOption, { type: 'none' }>;
+
+function insertLink(editor: DocumentEditor, option: Linkable, ownerId: Id): void {
   const target =
     option.type === 'new'
       ? { type: 'concept' as const, id: createInSameTopics(option.title, ownerId) }
@@ -76,54 +91,56 @@ function MentionOptions({ items, selectedIndex, onItemClick }: SuggestionMenuPro
   if (items.length === 0) return null;
   return (
     <div
-      id="bn-suggestion-menu"
+      id={LIST_ID}
       role="listbox"
       aria-label="Link to"
       className="bn-suggestion-menu w-96 max-w-full overflow-y-auto rounded-lg bg-raised p-1 font-sans shadow-popup"
     >
-      {items.map((option, index) => (
-        <div
-          key={option.type === 'new' ? 'new' : option.id}
-          // The editor names the selected option with this id for screen readers.
-          id={`bn-suggestion-menu-item-${index}`}
-          ref={(element) => {
-            if (index === selectedIndex) element?.scrollIntoView({ block: 'nearest' });
-          }}
-          role="option"
-          aria-selected={index === selectedIndex}
-          onMouseDown={(event) => {
-            // The cursor stays in the text.
-            event.preventDefault();
-            startUndoStep(editor);
-          }}
-          onClick={() => onItemClick?.(option)}
-          className={cn(
-            'flex min-h-7 items-center gap-2 rounded-md px-2 py-1 select-none hover:bg-hover',
-            index === selectedIndex && 'bg-active hover:bg-active',
-          )}
-        >
-          {option.type === 'new' ? (
-            <>
-              <Plus size={14} aria-hidden className="shrink-0 text-fg-muted" />
-              <span className="truncate">
-                Create “<strong className="font-medium">{option.title}</strong>”
-              </span>
-            </>
-          ) : (
-            <>
-              <ItemIcon type={option.type} />
-              <span title={option.title} className="flex-1 truncate">
-                {option.title}
-              </span>
-              {option.hint && (
-                <span className="max-w-28 shrink-0 truncate text-xs text-fg-faint">
-                  {option.hint}
+      {items.map((option, index) =>
+        option.type === 'none' ? null : (
+          <div
+            key={option.type === 'new' ? 'new' : option.id}
+            id={`${LIST_ID}-item-${index}`}
+            ref={(element) => {
+              if (index === selectedIndex) element?.scrollIntoView({ block: 'nearest' });
+            }}
+            role="option"
+            aria-selected={index === selectedIndex}
+            onMouseDown={(event) => {
+              // The cursor stays in the text.
+              event.preventDefault();
+              startUndoStep(editor);
+            }}
+            onClick={() => onItemClick?.(option)}
+            className={cn(
+              'flex min-h-7 items-center gap-2 rounded-md px-2 py-1 select-none hover:bg-hover',
+              index === selectedIndex && 'bg-active hover:bg-active',
+            )}
+          >
+            {option.type === 'new' ? (
+              <>
+                <Plus size={14} aria-hidden className="shrink-0 text-fg-muted" />
+                <span className="flex-1 truncate">
+                  Create “<strong className="font-medium">{option.title}</strong>”
                 </span>
-              )}
-            </>
-          )}
-        </div>
-      ))}
+                {selectedIndex === 0 && index === 1 && items[0]?.type === 'none' && <Kbd>↓</Kbd>}
+              </>
+            ) : (
+              <>
+                <ItemIcon type={option.type} />
+                <span title={option.title} className="flex-1 truncate">
+                  {option.title}
+                </span>
+                {option.hint && (
+                  <span className="max-w-28 shrink-0 truncate text-xs text-fg-faint">
+                    {option.hint}
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+        ),
+      )}
     </div>
   );
 }

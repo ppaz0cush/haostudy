@@ -21,7 +21,7 @@ what the existing screens do.
 | Choose one of a few values   | `openChoices`, or `choiceEntries` in a menu, with a list of `Choice`              |
 | Choose where all are visible | `Segmented`, or `RadioGroup` for a look of its own: Tab, then the arrow keys      |
 | Choose from many             | `OptionPicker` in a popover: type, Enter, stays open for more                     |
-| Refer to something in a text | “@” in every document (`MentionMenu`): type, Enter, the text goes on              |
+| Refer to something in a text | “@” in every document (`MentionMenu`): type, Enter. “Create …” needs ↓ before     |
 | Change what is in that list  | `renderEditor` with an `OptionEditor`: pencil or F2, then back to the list        |
 | Edit text                    | `InlineEdit`: looks like text, Enter or leaving saves, Escape restores            |
 | Write a longer note          | `QuestionNote`: line breaks, saved while typing, Escape leaves and keeps the text |

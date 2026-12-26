@@ -16,7 +16,7 @@ import { continueBelow, continueLastLine } from './cursor';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { EditorToolbar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
-import { isMentioning, MentionMenu, startUndoStep } from './MentionMenu';
+import { MentionMenu, prepareEnter } from './MentionMenu';
 import { findWaitingLine, showOutsideChange } from './outside-changes';
 import { keepOutsideText } from './outside-text';
 import { insertImageFile, storeInsertedImages } from './pasted-images';
@@ -147,7 +147,9 @@ export function BlockEditor({
       }}
       onKeyDownCapture={(event) => {
         if (event.key !== 'Enter' || event.target !== editor.domElement) return;
-        if (isMentioning(editor)) startUndoStep(editor);
+        // While Chinese is typed, for example, Enter chooses the characters.
+        if (event.nativeEvent.isComposing) return;
+        prepareEnter(editor);
         if (!openSelectedDrawing(editor)) return;
         event.preventDefault();
         event.stopPropagation();
