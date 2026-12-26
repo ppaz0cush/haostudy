@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { PRIVATE_TABLES } from '../../server/maintenance/tables.ts';
+import { NOT_COPIED_TABLES, PRIVATE_TABLES } from '../../server/maintenance/tables.ts';
 
-export { PRIVATE_TABLES };
+export { NOT_COPIED_TABLES, PRIVATE_TABLES };
 
 /** Which migrations were applied. Wrangler writes it. */
 export const MIGRATIONS_TABLE = 'd1_migrations';
@@ -47,6 +47,6 @@ export const countRows = (db: DatabaseSync, table: string): number =>
 export const countAll = (db: DatabaseSync): Record<string, number> =>
   Object.fromEntries(
     readTables(db)
-      .filter(({ name }) => !PRIVATE_TABLES.includes(name))
+      .filter(({ name }) => !NOT_COPIED_TABLES.includes(name))
       .map(({ name }) => [name, countRows(db, name)]),
   );

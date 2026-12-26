@@ -1,5 +1,5 @@
 import type { TableName } from '@/contract';
-import { COLLECTION_NAMES } from '@/domain';
+import { COLLECTION_NAMES, textFieldsOf } from '@/domain';
 import { DEFINITIONS } from '../records/definitions';
 
 /**
@@ -35,11 +35,11 @@ export const DELETED_RECORD = `changes r ON r.workspace_id = ?1 AND r.revision =
 
 /**
  * Where records name a text that belongs to them, such as the `documentId` of a concept. Texts without an owner are
- * deleted for good with the trash, so the owners are found by the names of their fields: nobody can forget one.
+ * deleted for good with the trash, so nobody may forget one: the compiler asks for them in `REFERENCES` of the domain.
  */
 export const TEXT_FIELDS = COLLECTION_NAMES.flatMap((name) =>
   Object.entries(DEFINITIONS[name].fields).flatMap(([field, definition]) =>
-    definition.kind === 'value' && /documentId$/i.test(field)
+    definition.kind === 'value' && textFieldsOf(name).includes(field)
       ? [{ name, path: `$.${field}`, table: DEFINITIONS[name].table, column: definition.column }]
       : [],
   ),

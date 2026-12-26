@@ -2,6 +2,7 @@ import { FileQuestion } from 'lucide-react';
 import { useQuestion } from '@/data';
 import type { Id, Question } from '@/domain';
 import { TrashLink } from '@/features/history';
+import type { PassageTarget } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { ArchivedBanner } from '@/shared/ui/ArchivedBanner';
 import { DetailSection } from '@/shared/ui/DetailPage';
@@ -14,7 +15,14 @@ import { RelatedKnowledge } from './RelatedKnowledge';
 import { ReviewHistory } from './ReviewHistory';
 
 /** A question in the side panel. */
-export function QuestionPanel({ questionId }: { questionId: Id }) {
+export function QuestionPanel({
+  questionId,
+  passage,
+}: {
+  questionId: Id;
+  /** Where to go in its answer, once that is revealed. */
+  passage: PassageTarget | null;
+}) {
   const question = useQuestion(questionId);
   if (!question) return <MissingQuestion />;
   return (
@@ -23,7 +31,7 @@ export function QuestionPanel({ questionId }: { questionId: Id }) {
       <div className="mt-2.5 mb-4">
         <QuestionProperties question={question} />
       </div>
-      <AnswerSection key={question.id} question={question} />
+      <AnswerSection key={question.id} question={question} passage={passage} />
       <QuestionSections question={question} />
     </div>
   );

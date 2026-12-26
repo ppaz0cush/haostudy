@@ -9,12 +9,12 @@ import { dataFolderAt } from '../data/folder.ts';
 import { takeLock } from '../data/lock.ts';
 import { hasTable, readMigrations } from '../data/migrations.ts';
 import { PLACES, withSource } from '../places.ts';
+import { APP_PORT, choosePort } from '../ports.ts';
 import type { Source } from '../stored/source.ts';
 import { homeOf, isAddress, serverAt } from '../stored/remote.ts';
 import { findSchemaDifferences } from '../stored/schema.ts';
 import { readStatistics } from '../stored/statistics.ts';
 import { countAll } from '../stored/tables.ts';
-import { PORT } from './start.ts';
 
 interface Check {
   name: string;
@@ -34,7 +34,7 @@ export const health: Command = {
 "integrity" looks at every record and every file.
 
   --from <place>      Which data. For an address, only whether the app answers there, which needs no key
-  --port <number>     Where the app should answer. Otherwise PORT, or ${PORT}
+  --port <number>     Where the app should answer. Otherwise PORT, or ${APP_PORT}
 
 ${PLACES}`,
   options: { from: { type: 'string' }, port: { type: 'string' } },
@@ -43,7 +43,7 @@ ${PLACES}`,
     const checks =
       from !== undefined && isAddress(from)
         ? await checkServer(serverAt(from))
-        : await checkData(from, `http://localhost:${option('port') ?? process.env.PORT ?? PORT}`);
+        : await checkData(from, `http://localhost:${choosePort(option('port'), APP_PORT)}`);
     return {
       isFine: checks.every(({ isFine }) => isFine),
       text: checks

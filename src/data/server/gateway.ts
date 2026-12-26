@@ -2,6 +2,7 @@ import {
   TABLE_NAMES,
   type ContentTable,
   type Delta,
+  type FoundPage,
   type Position,
   type RecordChange,
   type RefusedRecord,
@@ -47,6 +48,9 @@ const ATTEMPTS = 3;
 interface SettingsAnswer {
   settings: Settings;
 }
+
+/** Somebody is waiting for it at every letter, so it has to become clear soon that there is no connection. */
+const SEARCH_TIMEOUT = 10_000;
 
 const DAY = 24 * 60 * 60_000;
 
@@ -181,6 +185,14 @@ export function createServerGateway(
       await connection.send('DELETE', pathOf(keptId));
     },
     history: createHistoryGateway(connection, () => currentId),
+
+    searchTexts(query, limit) {
+      const parameters = { query, limit: String(limit), archived: 'no', titles: 'no' };
+      return connection.get<FoundPage>(
+        `/search?${new URLSearchParams(parameters)}`,
+        SEARCH_TIMEOUT,
+      );
+    },
 
     loadSettings: async () => (await connection.get<SettingsAnswer>('/settings')).settings,
     saveSettings: async (settings) =>

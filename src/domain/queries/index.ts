@@ -1,6 +1,7 @@
 export * from './concept-filter';
 export * from './force-layout';
 export * from './graph';
+export * from './hits';
 export * from './indexes';
 export * from './integrity';
 export * from './placement';

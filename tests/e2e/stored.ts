@@ -19,10 +19,12 @@ export async function changeRows({ db }: TestServer, statement: string): Promise
   await db.prepare(`${statement} WHERE workspace_id = ${CURRENT}`).run();
 }
 
-/** Nobody knows about changes made with SQL. A new head makes every browser load everything again. */
+/** Nobody knows about changes made with SQL, so every browser has to load everything again (`LOAD_AGAIN` on the server). */
 export async function loadAgain({ db }: TestServer): Promise<void> {
   await db
-    .prepare("UPDATE workspaces SET head = 'changed with SQL' WHERE status = 'current'")
+    .prepare(
+      "UPDATE workspaces SET head = 'changed with SQL', log_head = 'changed with SQL', log_revision = revision WHERE status = 'current'",
+    )
     .run();
 }
 
@@ -30,6 +32,18 @@ export async function readStored(server: TestServer, table: string, id: string):
   const workspace = await server.request<{ id: string }>('GET', '/workspace');
   const path = `/workspaces/${workspace.id}/records/${table}/${id}`;
   return (await server.request<{ value: Row }>('GET', path)).value;
+}
+
+/** Stores a record that is new, as another computer does. Programs cannot create drawings. */
+export async function createElsewhere(
+  server: TestServer,
+  table: string,
+  value: Row,
+): Promise<void> {
+  const { id, ...since } = await server.request<{ id: string }>('GET', '/workspace');
+  const changes = [{ table, id: value['id'], value }];
+  const body = { since, batch: crypto.randomUUID(), changes };
+  await server.saveFromBrowser(`/workspaces/${id}/changes`, body);
 }
 
 /** Stores a record as another computer does. The page learns about it when it saves or asks the next time. */

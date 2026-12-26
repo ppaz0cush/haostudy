@@ -56,7 +56,7 @@ export interface RichDocument extends Timestamps {
   format: 'blocks';
   formatVersion: 1;
   blocks: DocBlock[];
-  /** Derived from blocks. Used for previews and future full-text search. */
+  /** Derived from blocks. Used for previews and by the search. */
   plainText: string;
 }
 

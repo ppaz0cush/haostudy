@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { currentSchemaVersion } from '@/contract';
 import {
   createQuestion,
   createTopic,
@@ -706,6 +707,23 @@ describe('closing a tab', () => {
     expect(await next.persistence.flush()).toBe(true);
     // Version 6 has added the status.
     expect((await collections(next)).questions).toMatchObject([{ ...old, status: 'new' }]);
+  });
+
+  it('leaves what a newer version could not save to that version', async () => {
+    const app = await openApp();
+    const question = app.addQuestion('Saved by this version');
+    expect(await app.persistence.flush()).toBe(true);
+    app.close();
+    const { id: workspaceId } = (await app.gateway.loadWorkspace())!;
+    const value = { ...question, title: 'Changed by a newer version', unknown: 'Would be lost' };
+    const entries = [{ table: 'questions', id: question.id, value, at: new Date().toISOString() }];
+    const version = currentSchemaVersion() + 1;
+    const newer = JSON.stringify({ version, workspaceId, entries, lost: [] });
+    localStorage.setItem('haostudy:journal:newer', newer);
+    const next = await openApp();
+    expect(await next.persistence.flush()).toBe(true);
+    expect((await collections(next)).questions).toMatchObject([{ title: 'Saved by this version' }]);
+    expect(localStorage.getItem('haostudy:journal:newer')).toBe(newer);
   });
 
   it('keeps a new image that could not be saved', async () => {

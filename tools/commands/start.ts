@@ -8,9 +8,8 @@ import { requireAllData } from '../data/check.ts';
 import { REPOSITORY, userData, type DataFolder } from '../data/folder.ts';
 import { takeLock } from '../data/lock.ts';
 import { updateDatabase } from '../data/update.ts';
+import { APP_PORT, choosePort, isFree } from '../ports.ts';
 import { openInWindows } from '../windows/open.ts';
-
-export const PORT = 5180;
 
 export const start: Command = {
   name: 'start',
@@ -19,12 +18,12 @@ export const start: Command = {
 Ctrl+C. When it is running already, nothing happens.
 
   --data <folder>     Where the data is. Otherwise HAOSTUDY_DATA, or ~/.haostudy
-  --port <number>     Otherwise PORT, or ${PORT}
+  --port <number>     Otherwise PORT, or ${APP_PORT}
   --open              Shows it in the browser of Windows. For tools/windows/HaoStudy.cmd, in WSL`,
   options: { data: { type: 'string' }, port: { type: 'string' }, open: { type: 'boolean' } },
   async run({ option, has }) {
     const folder = userData(option('data'));
-    const port = Number(option('port') ?? process.env.PORT ?? PORT);
+    const port = choosePort(option('port'), APP_PORT);
     const address = `http://localhost:${port}`;
     const answer = await askWhoIsThere(address);
     const isHaoStudy = answer !== null && answer !== 'another program';
@@ -43,9 +42,11 @@ Ctrl+C. When it is running already, nothing happens.
       };
     }
     try {
-      if (answer) {
+      if (!(await isFree(port))) {
         throw new Refusal(
-          `${isHaoStudy ? 'HaoStudy' : 'Another program'} is using ${address}, but not with the data in ${folder.path}. Stop it first.`,
+          isHaoStudy
+            ? `HaoStudy is using ${address}, but not with the data in ${folder.path}. Stop it first.`
+            : `Another program is using ${address}. Stop it first.`,
         );
       }
       await serve(folder, port);
@@ -61,7 +62,6 @@ Ctrl+C. When it is running already, nothing happens.
 async function serve(folder: DataFolder, port: number): Promise<void> {
   // Also read by vite.config.ts, for the runtime of the server.
   process.env.HAOSTUDY_STATE = folder.state;
-  process.env.PORT = String(port);
   const options = {
     root: REPOSITORY,
     // Anything but "production" makes a server that belongs to one computer.
@@ -75,7 +75,12 @@ async function serve(folder: DataFolder, port: number): Promise<void> {
   // Not before: when building fails, the version from yesterday can still use the data.
   await updateDatabase(folder);
   await tellStoppedApp(folder);
-  await preview({ ...options, customLogger: createLog(folder.errors) });
+  // Not "localhost": where that has two addresses, Node may listen at one and look for the app at the other.
+  await preview({
+    ...options,
+    preview: { host: '127.0.0.1', port, strictPort: true },
+    customLogger: createLog(folder.errors),
+  });
 }
 
 const LARGE = 1024 * 1024;

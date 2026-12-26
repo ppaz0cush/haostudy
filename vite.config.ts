@@ -12,9 +12,6 @@ import { readBuild } from './tools/build-information.ts';
 import { ALIAS, yamlPlugin } from './tools/typescript.ts';
 import { defineConfig } from 'vitest/config';
 
-/** `npm start` serves the user's real workspace there. Development and tests never use this port. */
-const APP_PORT = 5180;
-const DEV_PORT = Number(process.env.PORT ?? 5181);
 /** Where the local server keeps its data. The user's app and tests have folders of their own. */
 const STATE = process.env.HAOSTUDY_STATE ?? '.wrangler/state';
 // Otherwise, the runtime writes 10 KB about every request into the folder with the user's data, never deletes them, and takes
@@ -96,8 +93,6 @@ export default defineConfig(async ({ mode }) => ({
     tailwindcss(),
   ],
   resolve: { alias: ALIAS },
-  server: { port: DEV_PORT, strictPort: true },
-  preview: { port: Number(process.env.PORT ?? APP_PORT), strictPort: true },
   build: {
     // Excalidraw's core is loaded together with the canvas only.
     chunkSizeWarningLimit: 2000,
@@ -118,8 +113,9 @@ export default defineConfig(async ({ mode }) => ({
   test: {
     // Also outside of CI: a forgotten `only` would silently switch off all other tests.
     allowOnly: false,
-    // Some tests try hundreds of cases, which takes a while on a slow or busy computer.
-    testTimeout: 30_000,
+    // Some tests try hundreds of cases, which takes a while on a slow computer, or when several agents share one.
+    testTimeout: 90_000,
+    hookTimeout: 90_000,
     projects: [
       {
         extends: true,
@@ -174,6 +170,7 @@ export default defineConfig(async ({ mode }) => ({
           include: ['server/**/*.test.ts'],
           // This runtime measures time with the clock of the computer, which may jump by seconds in WSL.
           testTimeout: 60_000,
+          hookTimeout: 60_000,
           setupFiles: ['./server/testing/setup.ts'],
         },
       },

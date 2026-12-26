@@ -7,7 +7,6 @@ const IGNORED = new Set([
   'node_modules',
   '.git',
   'dist',
-  'dist-app',
   'dist-test',
   'test-results',
   'playwright-report',

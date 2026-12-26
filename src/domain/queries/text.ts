@@ -1,11 +1,29 @@
 /** Case- and accent-insensitive form used for every search ("Đồng bộ" matches "dong bo"). */
-export function normalizeText(text: string): string {
-  return text
+export const normalizeText = (text: string): string => fold(text).trim();
+
+const fold = (text: string): string =>
+  text
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .replace(/[đĐ]/g, 'd')
-    .toLowerCase()
-    .trim();
+    .toLowerCase();
+
+/**
+ * The same form letter by letter, with the position of each of its letters in the text. The last position is the end of
+ * the text. Accents and spaces change the length, so a place in one form says nothing about the other.
+ */
+export function foldLetters(text: string): { folded: string; positions: number[] } {
+  let folded = '';
+  const positions: number[] = [];
+  let at = 0;
+  for (const letter of text) {
+    const plain = fold(letter);
+    folded += plain;
+    for (let index = 0; index < plain.length; index++) positions.push(at);
+    at += letter.length;
+  }
+  positions.push(at);
+  return { folded, positions };
 }
 
 export const queryWords = (query: string): string[] =>

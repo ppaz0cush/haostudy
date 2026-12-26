@@ -18,6 +18,7 @@ import {
   startSaving,
   text,
 } from '../testing/records';
+import { LOAD_AGAIN } from '../workspaces/delta';
 import { requireWorkspace } from '../workspaces/workspaces';
 import { readHistory, readVersion, readVersions } from './records';
 import { tidyUp } from './retention';
@@ -214,6 +215,18 @@ describe('after a long time', () => {
     await tidy();
     const { results } = await db.prepare('SELECT key FROM remembered_answers').all();
     expect(results).toEqual([{ key: 'new' }]);
+  });
+
+  it('does not forget that everybody has to load everything again, and thins out nothing that is newer', async () => {
+    await user.save([concept('cpt_1')]);
+    await age(100);
+    await user.save([concept('cpt_1', { title: 'B' })]);
+    await user.save([concept('cpt_1', { title: 'C' })]);
+    await db.prepare(LOAD_AGAIN).bind('by hand').run();
+    await tidy();
+    const { revision, log_revision, log_head } = await requireWorkspace(db, user.id);
+    expect({ log_revision, log_head }).toEqual({ log_revision: revision, log_head: 'by hand' });
+    expect(await kinds()).toEqual(['cpt_1 update', 'cpt_1 update']);
   });
 
   it('still tells computers that were away for less than that what they have missed', async () => {

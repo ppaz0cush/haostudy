@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Refusal } from '../command.ts';
 import { DamagedDatabase, findDamageIn } from './damage.ts';
@@ -24,13 +24,18 @@ const countIn = (db: DatabaseSync, table: string): number =>
 const hasData = (file: string): boolean =>
   existsSync(file) && readDatabase(file, (db) => countIn(db, 'workspaces')) > 0;
 
-/** Every database with data in it, wherever it is in the folder. */
-const findDatabases = ({ path, app }: DataFolder): string[] =>
+/** Every complete database with data in it, wherever it is in the folder. */
+const findDatabases = ({ path, app, restoring }: DataFolder): string[] =>
   existsSync(path)
     ? readdirSync(path, { recursive: true, encoding: 'utf8' })
         .map((name) => join(path, name))
-        .filter((file) => file.endsWith('.sqlite') && !file.startsWith(app) && hasData(file))
+        .filter(
+          (file) => file.endsWith('.sqlite') && !isBelow(app, file) && !isBelow(restoring, file),
+        )
+        .filter(hasData)
     : [];
+
+const isBelow = (folder: string, file: string): boolean => file.startsWith(folder + sep);
 
 /**
  * Fails when the app would show less than there is. The local runtime finds the data by names that it derives from the
@@ -57,7 +62,7 @@ docs/maintenance.md explains what to do, in “It refuses to start”.`);
   }));
   if (unknown.length > 0) {
     throw new Refusal(
-      `The data in ${folder.path} was written by a newer version of HaoStudy (${unknown.join(', ')}). Nothing was changed. Use that version again.`,
+      `The data in ${folder.path} was written by a newer version of HaoStudy (${unknown.join(', ')}). Nothing was changed. Use that version again. docs/maintenance.md explains how, and how to take back an update without losing anything.`,
     );
   }
   const runtime = await openRuntime(folder.state);

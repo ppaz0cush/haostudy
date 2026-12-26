@@ -20,6 +20,7 @@ import {
   type FileRecord,
 } from '../stored/unused-files.ts';
 import { formatTable } from '../text.ts';
+import { LOAD_AGAIN } from '../../server/workspaces/delta.ts';
 
 export const cleanFiles: Command = {
   name: 'clean-files',
@@ -147,10 +148,9 @@ async function deleteFiles(folder: DataFolder, files: readonly UnusedFile[]): Pr
       db
         .prepare('DELETE FROM files WHERE sha256 IN (SELECT value FROM json_each(?1))')
         .bind(JSON.stringify(files.map(({ sha256 }) => sha256))),
-      // Open tabs have to load everything again, because the change log does not mention this (docs/database.md).
-      db
-        .prepare(`UPDATE workspaces SET head = ?1 WHERE status = 'current'`)
-        .bind(`clean-files-${crypto.randomUUID()}`),
+      // Open tabs still believe that the files are there. Data that was put aside has not changed, and with a new head
+      // it would refuse what a tab has not saved there yet.
+      db.prepare(`${LOAD_AGAIN} AND status = 'current'`).bind(`clean-files-${crypto.randomUUID()}`),
     ]);
     for (const { sha256 } of files) await contents.delete(keyOfFile(sha256));
   } finally {

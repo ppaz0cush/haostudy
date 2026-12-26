@@ -7,6 +7,7 @@ import {
   type WireRecord,
   type WireRecords,
 } from '@/contract';
+import { COLLECTION_NAMES, REFERENCES } from '@/domain';
 import { resetDatabase } from '../testing/database';
 import { DEFINITIONS } from './definitions';
 import { SQL } from './statements';
@@ -238,6 +239,31 @@ describe('records and tables', () => {
         [...items, field.owner, 'workspace_id', 'position'].toSorted(),
       );
     }
+  });
+
+  it.each(COLLECTION_NAMES)('the database checks every reference of %s', async (name) => {
+    const { table, fields } = DEFINITIONS[name];
+    const targetsIn = async (tableName: string) => {
+      const { results } = await db
+        .prepare('SELECT "from" AS "column", "table" AS target FROM pragma_foreign_key_list(?1)')
+        .bind(tableName)
+        .all<{ column: string; target: string }>();
+      return new Map(results.map(({ column, target }) => [column, target]));
+    };
+    const checked: Record<string, string> = {};
+    for (const [property, field] of Object.entries(fields)) {
+      const [inTable, column] =
+        field.kind === 'ids'
+          ? [field.table, field.item]
+          : [table, 'column' in field ? field.column : ''];
+      const target = (await targetsIn(inTable)).get(column);
+      if (target) checked[property] = target;
+    }
+    const known = Object.entries<TableName>(REFERENCES[name]).map(([field, target]) => [
+      field,
+      DEFINITIONS[target].table,
+    ]);
+    expect(checked).toEqual(Object.fromEntries(known));
   });
 
   it('a list is replaced, in its new order', async () => {

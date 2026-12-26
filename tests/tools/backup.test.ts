@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   truncateSync,
   writeFileSync,
@@ -22,6 +23,7 @@ import { checkFiles, readManifest } from '../../tools/backup/manifest.ts';
 import { verify } from '../../tools/backup/verify.ts';
 import type { Report } from '../../tools/command.ts';
 import { restore } from '../../tools/commands/restore.ts';
+import { requireAllData } from '../../tools/data/check.ts';
 import { keepCopy } from '../../tools/data/copies.ts';
 import { dataFolderAt, databaseIn, type DataFolder } from '../../tools/data/folder.ts';
 import { keyOfFile } from '../../tools/data/runtime.ts';
@@ -64,7 +66,7 @@ function valuesOf(folder: DataFolder, sql: string): unknown[] {
   }
 }
 
-/** Data with a password, a key and settings, as every installation has them. */
+/** Data with a password, a key and settings, in which somebody has searched, as every installation has them. */
 async function installation(password: string): Promise<DataFolder> {
   const folder = await filledData();
   changeByHand(folder, `INSERT INTO credentials VALUES (1, 'salt', 1, ?, '2026')`, password);
@@ -74,6 +76,10 @@ async function installation(password: string): Promise<DataFolder> {
     `key of ${password}`,
   );
   changeByHand(folder, `INSERT INTO settings VALUES ('preferences.theme', '"dark"', '2026')`);
+  changeByHand(
+    folder,
+    `INSERT INTO search_texts VALUES ('w', 'topics', 'top_1', 'prepared', 0, NULL, NULL, ' prepared')`,
+  );
   return folder;
 }
 
@@ -106,6 +112,7 @@ describe('a backup', () => {
     expect(verification.findings.filter(({ isProblem }) => isProblem)).toEqual([]);
     expect(manifest.counts).toMatchObject({ workspaces: 2, settings: 1, content_versions: 3 });
     expect(manifest.counts).not.toHaveProperty('sessions');
+    expect(manifest.counts).not.toHaveProperty('search_texts');
 
     const empty = temporaryFolder();
     expect(await runRestore(file, empty)).toMatchObject({ isFine: true, data: { replaced: null } });
@@ -184,7 +191,37 @@ describe('restoring over existing data', () => {
     await runRestore(replaced, present);
     expect(valuesOf(present, titles)).toEqual(['Written since then']);
     expect(readdirSync(present.replaced)).toHaveLength(2);
-    expect(existsSync(join(present.path, 'restoring'))).toBe(false);
+    expect(existsSync(present.restoring)).toBe(false);
+  });
+
+  it('can be repaired when it was stopped after the old data was moved and before the new was in its place', async () => {
+    const data = await installation('hash of the password');
+    const before = temporaryFolder();
+    cpSync(data.path, before.path, { recursive: true });
+    const moved = dataFolderAt(join(data.replaced, '2026-01-01-1200-00'));
+    cpSync(data.state, join(data.restoring, 'state'), { recursive: true });
+    mkdirSync(moved.path, { recursive: true });
+    renameSync(data.state, moved.state);
+
+    const { message } = (await requireAllData(data).catch((error: unknown) => error)) as Error;
+    // Not what was being restored, which may be incomplete and disappears when something is restored.
+    expect(message.match(/^ {2}\/.*\.sqlite$/gm)).toEqual([`  ${databaseIn(moved.state)}`]);
+    await runRestore(databaseIn(moved.state), data);
+    expect((await comparePlaces(before.path, data.path, 'everything')).isSame).toBe(true);
+  });
+});
+
+describe('a database whose files are all lost', () => {
+  it('can still be restored and used when that is accepted', async () => {
+    const data = await filledData();
+    const alone = await keepCopy(temporaryFolder(), databaseIn(data.state), 'rescue');
+    const empty = temporaryFolder();
+    await expect(runRestore(alone, empty)).rejects.toThrow('5 files');
+    const { isFine, text } = await runRestore(alone, empty, 'despite-damage');
+    expect(isFine).toBe(false);
+    expect(text).toContain('Notes – “final”.txt');
+    await requireAllData(empty);
+    expect(valuesOf(empty, 'SELECT id FROM concepts')).toHaveLength(6);
   });
 });
 

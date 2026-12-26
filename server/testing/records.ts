@@ -1,4 +1,5 @@
 import type { Position, RecordChange, WireRecords } from '@/contract';
+import type { DocBlock } from '@/domain';
 import { env } from 'cloudflare:workers';
 import { saveChanges } from '../workspaces/save';
 import { startWorkspace } from './database';
@@ -145,9 +146,20 @@ export const text = (
     format: 'blocks',
     formatVersion: 1,
     blocks: JSON.stringify([
-      { id: 'b', type: 'paragraph', text: content },
-      ...showing.map((drawingId) => ({ type: 'drawing', props: { drawingId } })),
-    ]),
+      {
+        id: 'b',
+        type: 'paragraph',
+        props: {},
+        content: [{ type: 'text', text: content, styles: {} }],
+        children: [],
+      },
+      ...showing.map((drawingId) => ({
+        id: `b_${drawingId}`,
+        type: 'drawing',
+        props: { drawingId },
+        children: [],
+      })),
+    ] satisfies DocBlock[]),
     plainText: content,
     ...stamps,
   },

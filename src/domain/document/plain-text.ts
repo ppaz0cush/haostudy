@@ -13,19 +13,23 @@ export const inlineToText = (content: readonly DocInline[]): string =>
 export const cellContent = (cell: DocTable['rows'][number]['cells'][number]): DocInline[] =>
   Array.isArray(cell) ? cell : cell.content;
 
+/** The text of a block without the blocks inside of it: one line, or one for each row of a table. */
+export function linesOf(block: DocBlock): string[] {
+  if (isTable(block.content)) {
+    return block.content.rows.map((row) =>
+      row.cells.map((cell) => inlineToText(cellContent(cell))).join(' | '),
+    );
+  }
+  if (inlineContent(block).length > 0) return [inlineToText(inlineContent(block))];
+  const { caption } = block.props;
+  return typeof caption === 'string' && caption ? [caption] : [];
+}
+
 /** Readable text without formatting, one line per block. */
 export function documentToPlainText(blocks: readonly DocBlock[]): string {
   const lines: string[] = [];
   const visit = (block: DocBlock) => {
-    if (isTable(block.content)) {
-      for (const row of block.content.rows) {
-        lines.push(row.cells.map((cell) => inlineToText(cellContent(cell))).join(' | '));
-      }
-    } else if (inlineContent(block).length > 0) {
-      lines.push(inlineToText(inlineContent(block)));
-    } else if (typeof block.props.caption === 'string' && block.props.caption) {
-      lines.push(block.props.caption);
-    }
+    lines.push(...linesOf(block));
     block.children.forEach(visit);
   };
   blocks.forEach(visit);

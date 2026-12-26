@@ -34,6 +34,13 @@ describe('the workflows on GitHub', () => {
     }
   });
 
+  it('use the version of Node that the project names', () => {
+    for (const [name, workflow] of Object.entries(workflows)) {
+      const setups = workflow.match(/actions\/setup-node@/g) ?? [];
+      expect(workflow.match(/node-version-file: \.nvmrc\n/g), name).toHaveLength(setups.length);
+    }
+  });
+
   it('use foreign code only in the version that was looked at, and with as few rights as possible', () => {
     for (const [name, workflow] of Object.entries(workflows)) {
       const used = [...workflow.matchAll(/uses: (.+)/g)].map(([, action]) => action);

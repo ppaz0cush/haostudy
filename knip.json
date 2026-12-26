@@ -10,13 +10,12 @@
     "tests/**/*.ts"
   ],
   "project": [
-    "src/**/*.{ts,tsx}",
+    "src/**/*.{ts,tsx,css}",
     "tests/**/*.ts",
     "mcp/**/*.ts",
     "server/**/*.ts",
     "tools/**/*.ts"
   ],
-  "ignoreDependencies": ["@fontsource-variable/inter", "@fontsource-variable/jetbrains-mono"],
   "ignoreExportsUsedInFile": {
     "interface": true,
     "type": true

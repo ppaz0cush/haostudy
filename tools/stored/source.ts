@@ -1,7 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { removeAtTheEnd } from '../unfinished.ts';
 
 export interface StoredFile {
   sha256: string;
@@ -35,7 +36,7 @@ export interface Source {
 /** Contains the user's knowledge, so nobody else on this computer can read it, and it has to be removed. */
 export function temporaryFolder(): { path: string; remove: () => void } {
   const path = mkdtempSync(join(tmpdir(), 'haostudy-'));
-  return { path, remove: () => rmSync(path, { recursive: true, force: true }) };
+  return { path, remove: removeAtTheEnd(path) };
 }
 
 /** Makes a source from a database that was put into a temporary folder. */

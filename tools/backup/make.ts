@@ -1,10 +1,11 @@
-import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { sha256OfFile } from '../checksum.ts';
 import { Refusal, tell } from '../command.ts';
 import { compare } from '../stored/compare.ts';
 import { temporaryFolder, type Source } from '../stored/source.ts';
 import { timeStamp } from '../text.ts';
+import { removeAtTheEnd } from '../unfinished.ts';
 import { openContents } from './contents.ts';
 import type { Manifest } from './manifest.ts';
 import { openComplete } from './open-backup.ts';
@@ -60,6 +61,7 @@ function requireFolder(folder: string): void {
 
 async function store(draft: string, file: string): Promise<void> {
   const unfinished = `${file}.part`;
+  const remove = removeAtTheEnd(unfinished);
   try {
     copyFileSync(draft, unfinished);
     if ((await sha256OfFile(unfinished)) !== (await sha256OfFile(draft))) {
@@ -67,6 +69,6 @@ async function store(draft: string, file: string): Promise<void> {
     }
     renameSync(unfinished, file);
   } finally {
-    rmSync(unfinished, { force: true });
+    remove();
   }
 }

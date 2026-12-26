@@ -70,6 +70,10 @@ with the present data: `npm run tool -- compare <backup>.zip ~/.haostudy`.
 copy is complete. `--tidy` keeps the last one of each of 7 days, 5 weeks and 12 months, so expect up to 24 times
 the size of one.
 
+Making one takes longer than restoring it, because it is restored on trial twice, once in the way of the app. With 5,000 questions, 7,500
+texts and 500 images (530 MB) it took 9 minutes and 2.9 GB of memory on a computer that was busy with other work, and restoring it 1.5 minutes.
+So do not stop it early.
+
 One archive holds up to 4 GB, far more than texts will ever need (`npm run tool -- stats` shows the size of the files). Beyond that, the command
 fails and says so.
 

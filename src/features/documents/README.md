@@ -7,6 +7,8 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   document can be read. Give it a `key` with the owner's id. An editor that is open is never unmounted, whatever happens to the
   document: the user may be typing, and without the editor the letters would be shortcuts.
 - `StoredReader` and `DocumentReader` show a document without the editor. Many of them fit on one page.
+- `show-passage.ts` scrolls to the `passage` that `EditableDocument` is given and marks it. It finds blocks by their id in the
+  editor and in the reader. It must not change the editor's elements, because the editor would take that for something written.
 - `MissingText` is what both show when a concept or question refers to a text that is not stored. That must not look empty.
 - `SafeEditor` starts the editor, or shows the document with the reader and a notice if it contains something that the editor
   does not know (`unknownContent` in the domain). BlockNote fails with such content, and saving would lose it.
@@ -39,7 +41,8 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
 - `stored-files.ts` saves stored files, and `EditorToolbar.tsx` makes “Download” in BlockNote's toolbar use it. Never open a
   stored file in a tab: a script in it, for example in an SVG, would run with access to the app's data.
 - `highlight.ts` is the shared syntax highlighter. Add a language to both maps there.
-- Links to `/concepts/…` and `/questions/…` open the side panel (`document-links.ts`).
+- Links to `/concepts/…` and `/questions/…` open the side panel (`document-links.ts`), at a passage if they end with
+  the id of a block.
 
 `document.css` (reader) and `editor-theme.css` (editor) must look the same. BlockNote's own CSS is not in a
 layer, therefore selectors there are doubled (`.bn-root.bn-root`) to win. The colors that the user can choose are

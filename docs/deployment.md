@@ -1,5 +1,7 @@
 # Publishing the app
 
+The app is not published, and the user does not plan to. Read this only when that changes.
+
 How HaoStudy gets to the internet, on Cloudflare's free plan, and how to go back. Nothing here is switched on until the accounts exist.
 Cloudflare runs the app and its server, keeps the database (D1) and the files (R2). GitHub checks every version and publishes one when
 you say so. Agents follow `.agents/skills/release`, which also has the commands.
@@ -180,15 +182,15 @@ reads and writes is far from what one person needs, and nothing limits it, so th
 At a daily limit the app stops until 00:00 UTC. Restoring a backup that needs more than a day goes on when you restore the same file again the
 next day; your present data stays in use until it is complete. A full database saves nothing new until something is deleted.
 
-| Free at Cloudflare                   | HaoStudy                                                                      |
-| ------------------------------------ | ----------------------------------------------------------------------------- |
-| 100,000 requests to the server a day | A few when it opens, then one for each save or image                          |
-| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000                   |
-| 5 million rows read a day            | Demo content: 17,000 for a new browser, up to 8,000 for a search of a program |
-| 500 MB for the database              | The complete demo content needs 6 MB                                          |
-| 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                                     |
-| 10 ms of computing per request       | Measured with every request (`server/README.md`)                              |
-| 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                                      |
+| Free at Cloudflare                   | HaoStudy                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------ |
+| 100,000 requests to the server a day | A few when it opens, then one for each save, image or pause while searching                |
+| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000                                |
+| 5 million rows read a day            | Demo content: 17,000 for a new browser, up to 8,000 for a search in texts, so 600 searches |
+| 500 MB for the database              | The complete demo content needs 6 MB                                                       |
+| 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                                                  |
+| 10 ms of computing per request       | Measured with every request (`server/README.md`)                                           |
+| 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                                                   |
 
 GitHub is free for public repositories. A private one has 2,000 minutes a month, by our estimate enough for 50 pushes.
 

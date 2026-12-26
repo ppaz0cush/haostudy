@@ -72,6 +72,12 @@ const DATABASE_ERRORS: readonly [part: string, code: ErrorCode, message: string]
   ['code was updated', 'unavailable', 'The database is not reachable at the moment'],
   ['transient issue', 'unavailable', 'The database is not reachable at the moment'],
   ['overloaded', 'unavailable', 'The database is busy'],
+  // All that the database on the user's own computer says when it cannot write.
+  [
+    'internal error; reference',
+    'internal',
+    'The database did not work. The disk of the computer may be full',
+  ],
 ];
 
 /** What to tell the client about an error of the database; null when that is not known. */
