@@ -35,6 +35,7 @@ const useBoardsTable = createPersistedStore('table-boards', {
 
 const NO_SELECTION: ReadonlySet<Id> = new Set();
 
+/** Changes made here use APP_SCOPE, because Ctrl+Z only knows the general history on this page. */
 export function BoardsPage() {
   useDocumentTitle('Boards');
   const navigate = useNavigate();
@@ -63,7 +64,7 @@ export function BoardsPage() {
             value={board.name}
             required
             autoFocus
-            onCommit={(name) => boardActions.update(board.id, { name }, 'Rename board')}
+            onCommit={(name) => boardActions.update(board.id, { name }, 'Rename board', APP_SCOPE)}
             onDone={() => setRenamingId(null)}
           />
         ) : (
@@ -91,7 +92,7 @@ export function BoardsPage() {
       header: 'Topics',
       width: 240,
       render: (board) => <TopicTags ids={board.topicIds} />,
-      edit: (board, anchor) => chooseBoardTopics(anchor, board.id),
+      edit: (board, anchor) => chooseBoardTopics(anchor, board.id, APP_SCOPE),
     },
     {
       id: 'concepts',
@@ -159,7 +160,6 @@ export function BoardsPage() {
             shortcut: SHORTCUTS.tableRename.keys,
             onSelect: () => setRenamingId(board.id),
           },
-          // Ctrl+Z only knows the general history here.
           ...boardMenu(board, anchor, { scope: APP_SCOPE }),
         ]}
         onRowKey={(event, board) => {

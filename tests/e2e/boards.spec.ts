@@ -748,6 +748,45 @@ test.describe('boards', () => {
     await expect(row).toContainText('Ngắn gọn 🚀');
   });
 
+  test('Ctrl+Z in the list takes back a new name and new topics, newest first', async ({
+    page,
+  }) => {
+    await page.goto('/boards');
+    const row = page.getByRole('row', { name: /Language features that come up/ });
+    await row.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    await expect(page.getByRole('textbox', { name: 'Board name' })).toBeFocused();
+    await page.keyboard.type('Renamed');
+    await page.keyboard.press('Enter');
+    await expect(row).toContainText('Renamed');
+
+    const addKafka = async () => {
+      await page.keyboard.type('Kafka');
+      await page.keyboard.press('Enter');
+      await expect(row).toContainText('Kafka');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('combobox')).toHaveCount(0);
+    };
+    await row.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Topics…' }).click();
+    await expect(page.getByRole('combobox')).toBeFocused();
+    await addKafka();
+    await page.keyboard.press('Control+z');
+    await expect(row).not.toContainText('Kafka');
+    await row
+      .getByRole('gridcell')
+      .filter({ hasText: /^Java$/ })
+      .click();
+    await expect(page.getByRole('combobox')).toBeFocused();
+    await addKafka();
+
+    await page.keyboard.press('Control+z');
+    await expect(row).not.toContainText('Kafka');
+    await expect(row).toContainText('Renamed');
+    await page.keyboard.press('Control+z');
+    await expect(row).toContainText('Java Core');
+  });
+
   test('a copy of a board has the same concepts, in the list and on the board itself', async ({
     page,
   }) => {

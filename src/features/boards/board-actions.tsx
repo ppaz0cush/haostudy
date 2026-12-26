@@ -73,11 +73,11 @@ export const boardActions = {
 
 const NONE: readonly Id[] = [];
 
-export const chooseBoardTopics = (anchor: PopupAnchor, boardId: Id) =>
+export const chooseBoardTopics = (anchor: PopupAnchor, boardId: Id, scope?: string) =>
   openTopicPicker(
     anchor,
     live(useEntities, (state) => state.boards.get(boardId)?.topicIds ?? NONE),
-    (topicIds) => boardActions.update(boardId, { topicIds }, 'Set board topics'),
+    (topicIds) => boardActions.update(boardId, { topicIds }, 'Set board topics', scope),
   );
 
 interface DescriptionEditorProps {
@@ -117,7 +117,7 @@ export const boardMenu = (
   board: Board,
   anchor: PopupAnchor,
   options: {
-    /** The undo history that gets an edited description. Without it, that of the board. */
+    /** The undo history for changes to the board. Without it, that of the board. */
     scope?: string;
     onDuplicated?: (copy: Board) => void;
     onDeleted?: () => void;
@@ -128,7 +128,11 @@ export const boardMenu = (
     icon: Text,
     onSelect: () => openDescriptionEditor(anchor, board.id, options.scope),
   },
-  { label: 'Topics…', icon: Tags, onSelect: () => chooseBoardTopics(anchor, board.id) },
+  {
+    label: 'Topics…',
+    icon: Tags,
+    onSelect: () => chooseBoardTopics(anchor, board.id, options.scope),
+  },
   {
     label: 'Change dates…',
     icon: CalendarClock,

@@ -161,6 +161,11 @@ The app SHALL undo and redo everything done on a board, including renaming and c
 - **WHEN** the user creates a board and undoes everything done on it
 - **THEN** the open board stays, and nothing older is undone from there
 
+#### Scenario: Undo in the list of boards
+
+- **WHEN** the user renames a board, chooses its topics or describes it in the list of boards, and presses Ctrl+Z there
+- **THEN** that change is taken back, and nothing older
+
 ### Requirement: Keys on a board
 
 The app SHALL apply the keys of a board wherever the focus is, except in the side panel, whose content they could be meant for, and where the user is typing or choosing something. Enter, Space and Tab stay with a focused button or link, and Tab leads out of the edge of the sidebar and into messages. Undo, redo and finding a concept on the board work from the side panel, too.
