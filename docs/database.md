@@ -39,11 +39,12 @@ those of `files`: empty `files_total` before the rows are inserted again.
 ## Changing data with SQL
 
 Browsers keep a copy of all metadata and only ask for what the change log says (`src/data/server/copy.ts`), so they do not notice
-what was changed past the server. Whoever does that also gives the workspace a new head, which makes every browser load everything
-again. A migration that changes records needs that, too, unless it also raises the version of the data format:
+what was changed past the server. Whoever does that also begins the log anew, which makes every browser load everything again. A new
+head alone is not enough. A migration that changes records needs that, too, unless it also raises the version of the data format:
 
 ```sql
-UPDATE workspaces SET head = 'reason-and-date' WHERE status = 'current';
+UPDATE workspaces SET head = 'reason-and-date', log_head = 'reason-and-date', log_revision = revision
+WHERE status <> 'importing';   -- LOAD_AGAIN in server/workspaces/delta.ts
 ```
 
 What the search has prepared comes from the same log. So empty `search_progress` as well when titles, descriptions, notes or texts were

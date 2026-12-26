@@ -19,10 +19,12 @@ export async function changeRows({ db }: TestServer, statement: string): Promise
   await db.prepare(`${statement} WHERE workspace_id = ${CURRENT}`).run();
 }
 
-/** Nobody knows about changes made with SQL. A new head makes every browser load everything again. */
+/** Nobody knows about changes made with SQL, so every browser has to load everything again (`LOAD_AGAIN` on the server). */
 export async function loadAgain({ db }: TestServer): Promise<void> {
   await db
-    .prepare("UPDATE workspaces SET head = 'changed with SQL' WHERE status = 'current'")
+    .prepare(
+      "UPDATE workspaces SET head = 'changed with SQL', log_head = 'changed with SQL', log_revision = revision WHERE status = 'current'",
+    )
     .run();
 }
 
