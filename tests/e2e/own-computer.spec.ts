@@ -58,6 +58,23 @@ async function choosePassword(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Continue' }).click();
 }
 
+/** Opens the app for the first time and writes the first concept, which is open in the side panel then. */
+async function begin(page: Page, url: string): Promise<void> {
+  await page.goto(`${url}/knowledge`);
+  await choosePassword(page);
+  await page.getByRole('button', { name: /Start empty/ }).click();
+  await addConcept(page, 'My first idea');
+  await page.keyboard.press('Control+s');
+  await expect(phase(page)).toHaveAttribute('data-phase', 'saved');
+}
+
+async function addConcept(page: Page, title: string): Promise<void> {
+  await page.getByRole('button', { name: 'New concept' }).first().click();
+  await page.keyboard.type(title);
+  await page.keyboard.press('Enter');
+}
+
+const phase = (page: Page) => page.locator('[data-phase]');
 const idea = (page: Page) => page.getByRole('row', { name: /My first idea/ });
 
 test('what was written is there after a restart, and a backup brings it to a new computer', async ({
@@ -67,14 +84,7 @@ test('what was written is there after a restart, and a backup brings it to a new
   const data = join(folder, 'mine');
   const port = await freePort();
   const first = await start(data, port);
-  await page.goto(`${first.url}/knowledge`);
-  await choosePassword(page);
-  await page.getByRole('button', { name: /Start empty/ }).click();
-  await page.getByRole('button', { name: 'New concept' }).first().click();
-  await page.keyboard.type('My first idea');
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Control+s');
-  await expect(page.locator('[data-phase]')).toHaveAttribute('data-phase', 'saved');
+  await begin(page, first.url);
   await first.stop();
 
   const second = await start(data, port);
@@ -102,4 +112,45 @@ test('what was written is there after a restart, and a backup brings it to a new
   await choosePassword(other);
   await expect(idea(other)).toBeVisible();
   await other.context().close();
+});
+
+test('the app is stopped while the user goes on, and has everything when it is back', async ({
+  page,
+}) => {
+  const data = join(folder, 'stopped');
+  const port = await freePort();
+  const first = await start(data, port);
+  await begin(page, first.url);
+  await first.stop();
+  let attempts = 0;
+  page.on('requestfailed', () => attempts++);
+
+  const editor = page.locator('.bn-editor');
+  await editor.click();
+  await page.keyboard.type('Written while it was stopped.');
+  await page.evaluate(async () => {
+    const image = document.createElement('canvas');
+    const blob = await new Promise<Blob | null>((resolve) => image.toBlob(resolve));
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File([blob!], 'picture.png', { type: 'image/png' }));
+    const options = { bubbles: true, cancelable: true, clipboardData };
+    document.activeElement!.dispatchEvent(new ClipboardEvent('paste', options));
+  });
+  await expect(editor.locator('img')).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('could not be saved');
+  await addConcept(page, 'My second idea');
+  await idea(page).getByRole('link').click();
+  await expect(editor).toContainText('Written while it was stopped.');
+  const before = attempts;
+  await expect.poll(() => attempts, { timeout: 30_000 }).toBeGreaterThan(before + 2);
+
+  const second = await start(data, port);
+  // Nobody has to do anything.
+  await expect(phase(page)).toHaveAttribute('data-phase', 'saved', { timeout: 40_000 });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.reload();
+  await expect(editor).toContainText('Written while it was stopped.');
+  await expect(editor.locator('img')).toHaveJSProperty('naturalWidth', 300);
+  await expect(page.getByRole('row', { name: /My second idea/ })).toBeVisible();
+  await second.stop();
 });

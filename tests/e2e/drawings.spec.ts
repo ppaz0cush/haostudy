@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { drag, expect, reload, test, waitUntilSaved } from './fixtures';
-import { changeRows, storedTexts } from './stored';
+import { changeRows, loadAgain, storedTexts } from './stored';
 
 // Chrome reports an event listener inside of Excalidraw that it does not allow. It is harmless.
 // The other error is one that a test asks for.
@@ -270,6 +270,52 @@ test.describe('drawings', () => {
     const tab = await context.newPage();
     await tab.goto((await picture(editor).getAttribute('src'))!);
     expect(await tab.evaluate(() => window.origin)).toBe('null');
+  });
+
+  test('of a kind that this version does not know are shown, explained and never changed', async ({
+    page,
+    server,
+  }) => {
+    const editor = await openEditor(page);
+    await insertDrawing(page);
+    await drawBox(page, 500, 'From the future');
+    await finish(page);
+    await expect(picture(editor)).toBeVisible();
+    await waitUntilSaved(page);
+    await changeRows(
+      server,
+      `UPDATE drawings SET content = json_set(content, '$.format', 'hologram', '$.scene', json('{"beams":[1,2]}')),
+         preview = json_set(preview, '$.contentKey', 'made by a later version')`,
+    );
+    const stored = () => server.db.prepare('SELECT * FROM drawings ORDER BY id').all();
+    const before = await stored();
+    await loadAgain(server);
+    await page.reload();
+
+    await expect.poll(() => widthOf(picture(editor))).toBeGreaterThan(150);
+    await open(page, 'From the future').click();
+    await expect(canvas(page)).toContainText('cannot open “hologram” drawings');
+    await finish(page);
+    await expect(picture(editor)).toBeVisible();
+    await editor.locator('.bn-block-outer').first().click();
+    await page.keyboard.type('Writing around it');
+    await waitUntilSaved(page);
+    expect(await stored()).toEqual(before);
+  });
+
+  test('follow the theme, and leave the stored picture as it is', async ({ page }) => {
+    const editor = await openEditor(page);
+    await insertDrawing(page);
+    await drawBox(page, 500, 'Day and night');
+    await finish(page);
+    await expect(picture(editor)).toBeVisible();
+    const isInverted = () =>
+      picture(editor).evaluate(async (image) =>
+        (await (await fetch((image as HTMLImageElement).src)).text()).includes('invert(93%)'),
+      );
+    await expect.poll(isInverted).toBe(true);
+    await page.getByRole('button', { name: 'Use light theme' }).click();
+    await expect.poll(isInverted).toBe(false);
   });
 
   test('return to an earlier version', async ({ page, server }) => {
