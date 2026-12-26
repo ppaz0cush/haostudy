@@ -1,4 +1,4 @@
-import { foldLetters } from './text';
+import { foldLetters, normalizeText } from './text';
 
 /** Where one of the words is in a text, as positions in the text as it was written. */
 interface Hit {
@@ -35,7 +35,8 @@ function findHits(text: string, words: readonly string[]): Hit[] {
 
 /** How well a line fits to words that somebody searches for. 0 means that it has none of them. */
 export function rateLine(line: string, words: readonly string[]): number {
-  const { folded } = foldLetters(line);
+  // Not letter by letter: a search rates every line of the texts that it found, and Cloudflare allows it 10 ms.
+  const folded = normalizeText(line);
   const found = words.filter((word) => folded.includes(word));
   if (found.length === 0) return 0;
   const beginnings = found.filter((word) => beginsWord(folded, word)).length;

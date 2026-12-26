@@ -48,7 +48,11 @@ interface Source {
   drawingIds: string | null;
 }
 
-const withSingleSpaces = (text: string) => normalizeText(text).replace(/[^\S\n]+/g, ' ');
+/** Leaves alone the spaces that are single already: they are nearly all, and replacing them takes most of the time. */
+const withSingleSpaces = (text: string) =>
+  normalizeText(text)
+    .replace(/[^\S\n ]+/g, ' ')
+    .replace(/ {2,}/g, ' ');
 
 /**
  * Every word that begins somewhere has a space in front of it, so that the database can tell the beginning of a word from

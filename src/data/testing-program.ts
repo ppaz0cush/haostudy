@@ -12,10 +12,10 @@ export function programActions(
   ask: Ask,
   { collections: { concepts }, documents }: WorkspaceSnapshot,
 ): [string, (run: number) => Promise<unknown>][] {
+  const byLength = documents.toSorted((a, b) => b.blocks.length - a.blocks.length);
+  const longest = concepts.find(({ documentId }) => documentId === byLength[0]!.id)!;
   // Not the text of 100 pages: converting it takes longer than a request may, and docs/api.md says so.
-  const long = documents
-    .filter(({ id }) => id !== 'doc_stress')
-    .toSorted((a, b) => b.blocks.length - a.blocks.length)[0]!;
+  const long = byLength.find(({ id }) => id !== 'doc_stress')!;
   const [first, second] = concepts as [Concept, Concept];
   const add = (run: number) =>
     ask<{ id: string }>('POST', '/concepts', {
@@ -28,6 +28,10 @@ export function programActions(
     ['Program: a page of concepts', () => ask('GET', '/concepts?limit=50')],
     ['Program: a concept with everything', () => ask('GET', `/concepts/${first.id}`)],
     ['Program: search', () => ask('GET', '/search?query=cache')],
+    [
+      'Program: find a passage in the longest document',
+      () => ask('GET', `/search?query=${encodeURIComponent(longest.title)}`),
+    ],
     ['Program: two steps around a concept', () => ask('GET', `/graph?of=${first.id}&depth=2`)],
     ['Program: the longest document', () => ask('GET', `/documents/${long.id}`)],
     ['Program: create a concept with text', (run) => add(run)],
