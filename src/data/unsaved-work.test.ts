@@ -352,3 +352,20 @@ it('a text stays although this browser had no space for the concept that it belo
   expect(stored?.plainText).toContain('Typed before the crash');
   expect(stored?.plainText).toContain('Typed afterwards');
 });
+
+it('an image that is added while the next tab is opening is recovered together with its text', async () => {
+  const [closing, opening] = [await openApp(), await openApp()];
+  closing.control.isOffline = true;
+  // The first tab still has its journal, so the other one waits a moment for it.
+  const taking = opening.journal.takeAbandoned();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const url = closing.addAttachment(new File(['picture'], 'picture.png', { type: 'image/png' }));
+  closing.saveDocument('doc_1', markdownToBlocks(`![A picture](${url})`));
+  await vi.waitFor(() => expect(closing.persistence.secure()).toBe(true));
+  closing.close();
+
+  const [content] = await taking;
+  expect(content!.changes.map(({ table }) => table)).toEqual(
+    expect.arrayContaining(['documents', 'attachments']),
+  );
+});

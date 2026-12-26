@@ -105,6 +105,13 @@ function parse(key: string, text: string | null): JournalContent | null {
   }
 }
 
+/** Without them, the text can still be recovered. */
+const readFiles = (): Promise<UnsavedFile[]> =>
+  readUnsavedFiles().catch((error: unknown) => {
+    console.warn(error);
+    return [];
+  });
+
 const releases = new Map<string, () => void>();
 
 /**
@@ -157,19 +164,20 @@ export const journal = {
 
   /** What closed tabs have left. It is reserved for this tab until `leave` is called, or until the tab is closed. */
   async takeAbandoned(): Promise<JournalContent[]> {
-    const unsavedFiles = await readUnsavedFiles().catch((error: unknown): UnsavedFile[] => {
-      console.warn(error);
-      return [];
-    });
     const keys = new Set([
       ...this.readRaw().map(({ key }) => key),
-      ...unsavedFiles.map(({ owner }) => owner),
+      ...(await readFiles()).map(({ owner }) => owner),
     ]);
     keys.delete(ownKey);
-    const contents: JournalContent[] = [];
+    const taken = new Map<string, () => void>();
     for (const key of keys) {
       const release = await reservePatiently(key);
-      if (!release) continue;
+      if (release) taken.set(key, release);
+    }
+    // Once more, because a tab that was still open until now may have stored another one.
+    const unsavedFiles = taken.size > 0 ? await readFiles() : [];
+    const contents: JournalContent[] = [];
+    for (const [key, release] of taken) {
       const own = unsavedFiles.filter(({ owner }) => owner === key);
       const text = localStorage.getItem(key);
       const content = parse(key, text);
