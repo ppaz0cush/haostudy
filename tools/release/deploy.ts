@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { prepareConfiguration, type Configuration } from './configuration.ts';
+import { requireOnMain } from './on-main.ts';
 import { createProduction } from './production.ts';
 import { release } from './release.ts';
 import { loadSettings, readSettings } from './settings.ts';
@@ -22,7 +23,7 @@ const run = (program: string, ...args: string[]) =>
   execFileSync(program, args, { encoding: 'utf8' }).trim();
 const git = (...args: string[]) => run('git', ...args);
 
-/** The workflow has looked at that before it comes here. */
+/** The workflow has looked at that, and at the branch, before it comes here. */
 function requireChecks(commit: string): void {
   const which = ['--commit', commit, '--workflow', 'check.yml', '--limit', '1'];
   const [check] = JSON.parse(run('gh', 'run', 'list', ...which, '--json', 'conclusion')) as {
@@ -47,7 +48,10 @@ try {
 
   if (!process.argv.includes('--check')) {
     const commit = git('rev-parse', 'HEAD');
-    if (!process.env.GITHUB_ACTIONS) requireChecks(commit);
+    if (!process.env.GITHUB_ACTIONS) {
+      requireOnMain(commit, git);
+      requireChecks(commit);
+    }
     await release({
       commit,
       migrations: readdirSync('server/migrations')

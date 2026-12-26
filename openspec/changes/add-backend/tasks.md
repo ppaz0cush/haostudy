@@ -1,6 +1,6 @@
 # Tasks
 
-Every task ends with a runnable app and passing checks. Work happens on the branch `feat/backend`. A box is only ticked when
+Every task ends with a runnable app and passing checks. The work happened on the branch `feat/backend`, which became `main` on 2026-12-26. A box is only ticked when
 somebody has seen it work.
 
 ## Foundation
@@ -31,8 +31,9 @@ somebody has seen it work.
 - [x] BE-16 CI and deployment. The checks run at GitHub after every push. Published on 2026-12-26 on the user's account at Cloudflare
 - [x] BE-17 Independent audits of data safety, use, operation and handover, and two security reviews. Everything significant is fixed, except for
       two findings that concern only the tools on the user's computer (`SECURITY-REVIEW.md`)
-- [ ] BE-18 The user has brought his notes to the website, and accepts it
+- [x] BE-19 `main` is what the website runs, and a release refuses everything else
+- [ ] BE-18 The user has written his notes on the website, and accepts it
 
 ## Waiting for the user
 
-- His notes, his acceptance, and then his word for merging `feat/backend` into `main` (`docs/STATUS.md`, "Next").
+- His notes and his acceptance (`docs/STATUS.md`, "Next").

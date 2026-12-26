@@ -2,8 +2,8 @@
 
 _Last updated: 2026-12-26. It only has what is true now, because Git has the history. A test limits its length._
 
-**Phase:** published for the user on 2026-12-26, on his own Cloudflare account, from the branch `feat/backend`. He is about to bring his notes
-there. Until he has, his notes are in the version before, which keeps everything in the browser (branch `main`, port 5180).
+**Phase:** published for the user on 2026-12-26, on his own Cloudflare account, and in use. Since the same day the website and `main` are the same
+version. The one before the server, which kept everything in the browser, is the tag `before-server`.
 
 ## What there is
 
@@ -24,12 +24,10 @@ repository is public. `/api/v1/health` there says which commit runs. `npm run re
 
 **Next:**
 
-1. The user brings his notes: in the version before, Settings, Data and backup, he downloads a backup; on the website, he restores it, and compares the
-   numbers. From then on he uses only the website. Fix what he finds first.
-2. When he says that everything is there: ask whether `feat/backend` may become `main`. It has to before anybody else works on this project, because
-   `main` is what an agent sees first. The folder of the user is on `main`, and `npm start` there would then start the new version with data of its
-   own, which he does not need any more.
-3. Ask about a backup every night: at GitHub it needs a token that only he can create, on his computer a key of the app ([deployment-setup.md](deployment-setup.md#backup-every-night)).
+1. The user starts with his real notes, on the website only. He said on 2026-12-26 that he has none in the version before, and emptied the website himself.
+   Fix what he finds first.
+2. A backup every night, before he has written much: at GitHub it needs a token that only he can create, on his computer a key of the app
+   ([deployment-setup.md](deployment-setup.md#backup-every-night)). The budget alert at Cloudflare is not set up either.
 
 What was built: [tasks](../openspec/changes/add-backend/tasks.md). Why it is built this way: [decision 0010](decisions/0010-server.md) and the
 README of `src/data`. Four independent audits, two security reviews and a review of the whole project have looked at it. Their findings are fixed or
@@ -57,7 +55,7 @@ nothing was lost. What goes wrong on the server is under Observability at Cloudf
 
 - The user's own data is on port 5180 in their browser, in the database of the version before the server. Never clear or use that
   origin for tests. The new version only reads that database, and never changes it.
-- The code is at https://github.com/ppaz0cush/haostudy since 2026-12-25, when the user asked for it: `main` and `feat/backend`. The
+- The code is at https://github.com/ppaz0cush/haostudy since 2026-12-25, when the user asked for it. The
   repository is public, so look for secrets, personal details and the address of the website in every new commit before pushing.
 - Dependencies are pinned, and `.npmrc` refuses versions younger than three days.
 - The clock of WSL may jump back by seconds when it disagrees with Windows. Never let times alone decide what is newer; tests of the

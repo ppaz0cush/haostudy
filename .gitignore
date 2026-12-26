@@ -10,3 +10,5 @@ test-results/
 *.tsbuildinfo
 *.local
 .DS_Store
+# What versions from before December 2026 have built, in folders that had one.
+dist-app/

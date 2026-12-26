@@ -42,6 +42,8 @@ as "can we go back?" is not an order yet.
 
 - **His real data** can be on the website, at port 5180 of his browser and in the folder `~/.haostudy`; [status](docs/STATUS.md) says where it is now. Try nothing out in any
   of them. `npm run dev` has data of its own, at port 5181 or at the one in `PORT`.
+- **`main` is the truth.** The website only ever gets what is on it, and `npm run release` refuses everything else. Start every piece of work from the
+  newest `main`, on a branch of its own, and bring it back when he wants it. The version without a server is only the tag `before-server`.
 - **The website:** its address and account numbers are in `~/.config/haostudy/website.env` on his computer. `npm run release` publishes a commit that
   GitHub has checked, and makes a copy of his data before ([publishing](docs/deployment.md)).
 - **This repository is public.** No secrets, no personal details and not the address of the website, neither in files nor in commits.
