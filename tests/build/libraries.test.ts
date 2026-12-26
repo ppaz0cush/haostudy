@@ -40,12 +40,12 @@ it.each([
 });
 
 it('says what to do before a command needs the first library', () => {
-  mkdirSync(join(project, 'tools'));
-  for (const file of ['package.json', 'package-lock.json', 'tools/cli.ts', 'tools/libraries.ts']) {
-    cpSync(file, join(project, file));
+  for (const file of ['package.json', 'package-lock.json', 'tools']) {
+    cpSync(file, join(project, file), { recursive: true });
   }
   const { status, stderr } = spawnSync(process.execPath, ['tools/cli.ts', 'health'], {
     cwd: project,
+    env: { ...process.env, HAOSTUDY_DATA: join(project, 'data') },
     encoding: 'utf8',
   });
   expect(status).toBe(2);

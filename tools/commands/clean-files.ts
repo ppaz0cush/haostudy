@@ -5,7 +5,7 @@ import { isAnyoneThere, isConfirmed } from '../ask.ts';
 import { Refusal, type Command } from '../command.ts';
 import { readDatabase } from '../data/check.ts';
 import { userData, type DataFolder } from '../data/folder.ts';
-import { whileStopped } from '../data/lock.ts';
+import { whileStopped } from '../data/while-stopped.ts';
 import { keyOfFile, openRuntime } from '../data/runtime.ts';
 import { noteUnused } from '../data/unused-since.ts';
 import { openLocal } from '../stored/local.ts';

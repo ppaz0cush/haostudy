@@ -1,5 +1,26 @@
 import { fileURLToPath } from 'node:url';
+import { Refusal } from './command.ts';
 import { areLibrariesInstalled } from './libraries.ts';
+import { runWithVersionInUse, startFinished } from './versions/start.ts';
+
+/** Those that open the user's data when no other is named. Not “migrations”, which tries those of the project on a copy. */
+const USE_DATA = new Set(
+  'health integrity stats backup restore clean-files password create-key'.split(' '),
+);
+const NAMES_DATA = /^(--data|--from|--help)(=|$)|^-h$/;
+
+const words = process.argv.slice(2);
+const [name = '', ...rest] = words;
+const meansUser = !rest.some((word) => NAMES_DATA.test(word));
+
+try {
+  if (meansUser && name === 'start') process.exit(await startFinished(rest));
+  const code = meansUser && USE_DATA.has(name) ? await runWithVersionInUse(words) : null;
+  if (code !== null) process.exit(code);
+} catch (error) {
+  console.error(error instanceof Refusal ? error.message : error);
+  process.exit(2);
+}
 
 if (!areLibrariesInstalled(fileURLToPath(new URL('..', import.meta.url)))) {
   console.error(
@@ -14,4 +35,4 @@ const { runTool } = await loadTypeScript<{ runTool: (words: string[]) => Promise
   'tools/program.ts',
 );
 // Whatever is still open, such as an idle connection, must not keep a finished command alive.
-process.exit(await runTool(process.argv.slice(2)));
+process.exit(await runTool(words));

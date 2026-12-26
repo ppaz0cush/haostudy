@@ -38,8 +38,15 @@ wrong or different, and 2 when the command could not do its work.
 
 ## Starting the app
 
-`npm start` serves the app at `http://localhost:5180` until Ctrl+C. Starting it a second time does no harm. After the project was
-updated, it copies the database, updates it and builds the new version; when anything fails, the data stays as it was.
+`npm start` serves the app at `http://localhost:5180` until Ctrl+C. Starting it a second time does no harm.
+
+**Only finished versions open the user's data:** what is committed on the branch `main`. Whatever else is in the folder of the project, such as changes
+that are not committed, another branch or half a merge, does not matter, and neither do its libraries. The start says so in one line. When `main`
+has something new, it is prepared next to the data and has to start once with a copy of it, including the migrations. If anything fails, the
+version from before starts as if nothing had happened, and the reason is in the terminal. Commands that open the user's data, such as `backup` and
+`restore`, run with the version in use as well.
+
+`npm start -- --data <another folder>` is for trying something out: it uses the project exactly as it is at this moment.
 
 **From Windows:** open `\\wsl.localhost\<distribution>\<folder of the project>\tools\windows` in the Explorer;
 `wslpath -w tools/windows` prints this address. Right-click `HaoStudy.cmd`, _Show more options, Send to, Desktop (create shortcut)_. A double-click
@@ -55,7 +62,8 @@ In `~/.haostudy`, outside of the project, so that nothing that happens to the pr
 | `backups`    | What `backup` writes, unless it is told otherwise                                                                                                                |
 | `copies`     | The database from before each of the last five updates, without the files                                                                                        |
 | `replaced`   | What was there before each `restore`. Delete it when you are sure                                                                                                |
-| `app`        | The app as it was built last. Can be deleted at any time                                                                                                         |
+| `versions`   | The finished versions of the app: the one in use and the one before, 1 GB. The next start makes them again when they are deleted                                 |
+| `app`        | The app as it was built last by a start with `--data`. Can be deleted at any time                                                                                |
 | `errors.log` | Warnings and errors of the server with their time, also from before the last start. Above 1 MB, the next start renames it to `errors.log.1` and begins a new one |
 
 To move to another computer, make a backup and restore it there. Data of a version from before December 2026 is not in this folder but in the
@@ -124,7 +132,9 @@ This protects the data: an app that starts with an empty database looks as if ev
 - **"is in use" or "is using http://localhost:5180":** the app or a command is still running. `health` says whether it answers, and
   `ss -ltnp 'sport = :5180'` which program it is.
 - **"bad option" or "Unknown file extension .ts":** this terminal finds a Node.js that is too old. The README says which one is needed.
-- **Building fails:** the message says why.
+- **"The newest version cannot be used":** the app runs with the version from before, and the data is as it was. The message says what failed. Correct it on
+  `main`. To try it without the user's data: `npm start -- --data <empty folder> --port 5190`.
+- **"is still a version that cannot run on its own":** the branch `main` is from before December 2026. Merge the present state into it.
 
 ### The database is damaged
 

@@ -25,6 +25,32 @@ The app runs on the user's computer for years, through updates, moves and accide
 - **WHEN** the app is installed in WSL and the user opens the shortcut in Windows
 - **THEN** the app starts and opens in the browser, and closing the window stops it
 
+### Requirement: Only finished versions open the user's data
+
+The user's data SHALL only be opened by what is committed on the branch `main`, with the libraries that this version names. What else is in the folder of the project SHALL NOT matter, and the start SHALL say so in one line. A new version SHALL count only after it has started once with a copy of the data. With another data folder, the project SHALL be used as it is.
+
+#### Scenario: Somebody is working in the project
+
+- **WHEN** there are uncommitted changes, another branch or half a merge in the project, and the user starts the app
+- **THEN** it starts with the finished version, applies no migration of anybody's work, and names what is going on in the project
+
+#### Scenario: The newest version does not work
+
+- **WHEN** building it, one of its migrations or its start fails
+- **THEN** the version from before starts, the data is as it was, and the reason is named
+
+#### Scenario: Stopped in the middle, or started twice
+
+- **WHEN** preparing a version is interrupted
+- **THEN** the next start begins again, and the data is as it was
+- **WHEN** the app is started a second time meanwhile
+- **THEN** the second start says so and ends
+
+#### Scenario: A command for the user's data
+
+- **WHEN** somebody restores a backup into the user's data while the project is on another branch
+- **THEN** the version in use does it, so that it can open the result
+
 ### Requirement: Safe updates
 
 The app SHALL copy the database before an update changes it, and SHALL keep the copies of the last five updates.

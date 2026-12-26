@@ -2,7 +2,7 @@ import { describeCounts } from '../backup/describe.ts';
 import { restore as restoreSource } from '../backup/restore.ts';
 import { Refusal, type Command } from '../command.ts';
 import { userData } from '../data/folder.ts';
-import { whileStopped } from '../data/lock.ts';
+import { whileStopped } from '../data/while-stopped.ts';
 import { readMigrations } from '../data/migrations.ts';
 import { PLACES, withSource } from '../places.ts';
 import { nameFiles } from '../stored/owners.ts';

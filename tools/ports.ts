@@ -1,5 +1,5 @@
 import { once } from 'node:events';
-import { createServer } from 'node:net';
+import { createServer, type AddressInfo } from 'node:net';
 import { Refusal } from './command.ts';
 
 /** `npm start` serves the user's own data there. Development and tests never use it. */
@@ -14,6 +14,15 @@ export function choosePort(option: string | undefined, usual: number): number {
   throw new Refusal(
     `“${chosen}” cannot be used as a port. Choose a number from 1024 to 65535 with --port, or in the variable PORT.`,
   );
+}
+
+/** Any that nobody uses at the moment. */
+export async function findFreePort(): Promise<number> {
+  const server = createServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+  server.close();
+  return port;
 }
 
 /** Whether nobody listens there. Vite would only notice it after everything else was done. */

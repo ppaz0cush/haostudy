@@ -4,7 +4,7 @@ import { readCredentials, replacePassword, setFirstPassword } from '../../server
 import { deleteOtherBrowsers } from '../../server/auth/sessions.ts';
 import { Refusal } from '../command.ts';
 import { databaseIn, type DataFolder } from './folder.ts';
-import { whileStopped } from './lock.ts';
+import { whileStopped } from './while-stopped.ts';
 import { openRuntime, type Runtime } from './runtime.ts';
 
 /** Changes who may use the app on this computer. */
