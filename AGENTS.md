@@ -30,7 +30,7 @@ Next to it:
 - `tests/e2e`, `tests/perf`: scenarios in a real browser, performance targets
 - `docs`: [architecture](docs/architecture.md), [domain rules](docs/domain.md), [database](docs/database.md), [UX](docs/ux.md), [testing](docs/testing.md),
   [API for programs](docs/api.md), [running and repairing](docs/maintenance.md), [backups](docs/backup.md), [decisions](docs/decisions/README.md),
-  [backlog](docs/BACKLOG.md), and [deployment](docs/deployment.md), which nobody needs until the app is published
+  [backlog](docs/BACKLOG.md), [publishing](docs/deployment.md)
 
 Skills for recurring tasks are in `.agents/skills`: `continue-work` when something is unfinished, `add-feature`, `change-data-model`,
 `investigate-problem`, `verify-app`, `review-changes`, `maintain-repo`, `back-up-and-restore`, `release`, and `work-with-knowledge` for changing what the
@@ -84,8 +84,11 @@ port of its own: `npm start -- --data <empty folder> --port 5190`. In a second w
 4. **Look at it.** Open the app in a browser, use the feature, check both themes and the console (`verify-app`). A passing build proves
    nothing about a feature.
 5. **Write it down** in the same commit: behavior in the spec, structure in the module README, progress in `docs/STATUS.md`.
-6. **Commit** with a message that says what changes for the user (`feat(boards): …`). When a check refuses it, fix the cause; never use
-   `--no-verify`. The check does not run the scenarios: do that yourself after merging branches. Do not push or publish without being asked.
+6. **Commit** with a message whose first line says what changes for the user (`feat(boards): …`): he reads those of `feat` and `fix` before he
+   updates. When a check refuses it, fix the cause; never use `--no-verify`. The check does not run the scenarios: do that yourself after merging
+   branches.
+7. **Hand it out** only when the user asks. What is committed on `main` is finished: his app on this computer offers it as an update. The website gets it with
+   `npm run release` (skill `release`).
 
 If you cannot finish, leave the work so that the next agent can go on (`continue-work`).
 
