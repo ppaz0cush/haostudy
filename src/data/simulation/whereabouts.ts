@@ -1,4 +1,5 @@
 import { gunzipSync } from 'node:zlib';
+import type { UnsavedFile } from '../persistence/unsaved-files';
 import type { Computer } from '../testing-computer';
 import { runSql } from '../testing-server';
 import { wordsIn } from './typed-words';
@@ -35,6 +36,27 @@ export const unpack = (record: unknown): string =>
 /** In journals, which the next tab on this computer would read. */
 export const findUnsavedWords = ({ storage }: Computer): Set<string> =>
   wordsIn(findJournals(storage));
+
+const answerOf = <T>(request: IDBRequest<T>): Promise<T> =>
+  new Promise((resolve, reject) => {
+    request.addEventListener('success', () => resolve(request.result));
+    request.addEventListener('error', () => reject(request.error));
+  });
+
+/** Files that are not on the server yet, or were not when their tab was closed. */
+export async function findUnsavedFiles({ databases }: Computer): Promise<UnsavedFile[]> {
+  // Opening it would create it, without what the app expects in it.
+  const exists = (await databases.databases()).some(({ name }) => name === 'haostudy-unsaved');
+  if (!exists) return [];
+  const database = await answerOf(databases.open('haostudy-unsaved'));
+  try {
+    return await answerOf<UnsavedFile[]>(
+      database.transaction('files').objectStore('files').getAll(),
+    );
+  } finally {
+    database.close();
+  }
+}
 
 export const findJournals = (storage: Storage): string[] =>
   Object.entries(storage).flatMap(([key, text]) =>

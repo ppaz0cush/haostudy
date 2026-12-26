@@ -5,6 +5,7 @@ import type { Drawing, Id } from '@/domain';
 import { reasonOf } from '@/shared/lib/format';
 import { useResolvedTheme } from '@/shared/preferences';
 import { Button } from '@/shared/ui/Button';
+import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { openDrawing, useOpenDrawing } from './drawing-session';
 import { pictureUrl, updatePicture } from './picture';
 import { Unavailable } from './Unavailable';
@@ -33,7 +34,15 @@ export function DrawingView({ id, caption, width }: DrawingViewProps) {
         </Unavailable>
       );
     default:
-      return <Picture drawing={entry.value} caption={caption} width={width} />;
+      return (
+        <ErrorBoundary
+          renderInstead={(reason) => (
+            <Unavailable message={`This drawing could not be shown. ${reason}`} />
+          )}
+        >
+          <Picture drawing={entry.value} caption={caption} width={width} />
+        </ErrorBoundary>
+      );
   }
 }
 

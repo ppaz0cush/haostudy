@@ -1,5 +1,5 @@
 import { runSql } from '../testing-server';
-import { findJournals, TABLES, unpack } from './whereabouts';
+import { findJournals, findUnsavedFiles, TABLES, unpack } from './whereabouts';
 import { listsOf, type World } from './world';
 
 /** Adds a line to the history whenever a word or an id is in other places than before. So one can see how it got lost. */
@@ -28,6 +28,9 @@ async function findPlaces(word: string, { tabs, computers }: World): Promise<str
   const versions = await runSql(
     `SELECT 'version ' || revision || ' of ' || record_id AS place, record FROM content_versions`,
   );
+  const files = await Promise.all(
+    computers().map(async (computer) => ({ computer, unsaved: await findUnsavedFiles(computer) })),
+  );
   return [
     ...tables.flat(),
     ...changes.filter(holds).map(({ place }) => place as string),
@@ -35,6 +38,9 @@ async function findPlaces(word: string, { tabs, computers }: World): Promise<str
     ...computers()
       .filter(({ storage }) => holds(findJournals(storage)))
       .map(({ number }) => `journal on computer ${number}`),
+    ...files
+      .filter(({ unsaved }) => unsaved.some(({ id, file }) => holds([id, file.name])))
+      .map(({ computer }) => `unsaved files on computer ${computer.number}`),
     ...tabs.flatMap(({ name, app }) => {
       return [
         ...(holds(listsOf(app)) ? [`${name}: shown`] : []),

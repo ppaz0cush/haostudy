@@ -18,7 +18,7 @@ import {
   startSaving,
   text,
 } from '../testing/records';
-import { LOAD_AGAIN } from '../workspaces/delta';
+import { LOAD_AGAIN, readDelta } from '../workspaces/delta';
 import { requireWorkspace } from '../workspaces/workspaces';
 import { readHistory, readVersion, readVersions } from './records';
 import { tidyUp } from './retention';
@@ -231,11 +231,14 @@ describe('after a long time', () => {
 
   it('still tells computers that were away for less than that what they have missed', async () => {
     await user.save([concept('cpt_1')]);
+    const { revision, head } = await requireWorkspace(db, user.id);
     await age(100);
     await user.save([concept('cpt_1', { title: 'B' })]);
     await user.save([concept('cpt_1', { title: 'C' })]);
     await tidy();
     expect(await kinds()).toEqual(['cpt_1 update', 'cpt_1 update']);
+    const missed = await readDelta(db, await requireWorkspace(db, user.id), { revision, head });
+    expect(JSON.parse(missed)).toMatchObject({ changes: [{ id: 'cpt_1', value: { title: 'C' } }] });
   });
 });
 
