@@ -1,14 +1,13 @@
-import { copyFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { sha256OfFile } from '../checksum.ts';
-import { Refusal, tell } from '../command.ts';
+import { statSync } from 'node:fs';
+import { join } from 'node:path';
+import { tell } from '../command.ts';
 import { compare } from '../stored/compare.ts';
 import { temporaryFolder, type Source } from '../stored/source.ts';
 import { timeStamp } from '../text.ts';
-import { removeAtTheEnd } from '../unfinished.ts';
 import { openContents } from './contents.ts';
 import type { Manifest } from './manifest.ts';
 import { openComplete } from './open-backup.ts';
+import { requireFolder, storeBackup } from './store.ts';
 import { attempt, differences, verify, type Verification } from './verify.ts';
 import { writeArchive } from './write.ts';
 
@@ -43,32 +42,9 @@ export async function makeBackup(source: Source, folder: string): Promise<MadeBa
     // Better than nothing, but nobody may take it for a good one.
     const suffix = verification.problems.length > 0 ? '-with-problems' : '';
     const file = join(folder, `haostudy-${timeStamp()}${suffix}.zip`);
-    await store(draft, file);
+    await storeBackup(draft, file);
     return { file, size: statSync(file).size, manifest, verification };
   } finally {
     temporary.remove();
-  }
-}
-
-/** Creates only the last folder of a path: a drive that is not there must not be replaced by a folder of its name. */
-function requireFolder(folder: string): void {
-  if (existsSync(folder)) return;
-  if (!existsSync(dirname(folder))) {
-    throw new Refusal(`${dirname(folder)} does not exist, so no backup was made.`);
-  }
-  mkdirSync(folder, { mode: 0o700 });
-}
-
-async function store(draft: string, file: string): Promise<void> {
-  const unfinished = `${file}.part`;
-  const remove = removeAtTheEnd(unfinished);
-  try {
-    copyFileSync(draft, unfinished);
-    if ((await sha256OfFile(unfinished)) !== (await sha256OfFile(draft))) {
-      throw new Error(`${dirname(file)} did not keep the backup as it was written.`);
-    }
-    renameSync(unfinished, file);
-  } finally {
-    remove();
   }
 }

@@ -19,6 +19,15 @@ export {
   type Backup,
   type RestoredBackup,
 } from './backup';
+export {
+  chooseSecondFolder,
+  goBackToVersionBefore,
+  isPageOutdated,
+  tryBackupAgain,
+  updateApp,
+  useComputer,
+  watchComputer,
+} from './computer';
 export { summarize, summarizeCurrent, type ContentSummary } from './content-summary';
 export { copyText } from './copy-text';
 export {
@@ -49,7 +58,7 @@ export { isSame } from './merge';
 export { useEntities, type EntityState } from './entity-store';
 export type { EarlierRecord } from './gateway/history';
 export { useSimulation, withSimulation } from './gateway/simulated';
-export type { WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
+export type { ComputerStatus, WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
 export { OutdatedAppError, SignedOutError, type DataGateway, type FileInfo } from './gateway/types';
 export {
   readHistory,
@@ -105,6 +114,7 @@ export {
   deleteKeptWorkspace,
   findEarlierImport,
   hasWorkspace,
+  reloadPage,
   replaceWorkspace,
   startWorkspace,
   useKeptWorkspaces,

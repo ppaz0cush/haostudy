@@ -56,6 +56,7 @@ export type SettingsSection =
   | 'templates'
   | 'relationships'
   | 'data'
+  | 'updates'
   | 'account'
   | 'ai'
   | 'shortcuts'

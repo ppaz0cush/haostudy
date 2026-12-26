@@ -146,3 +146,9 @@ async function leave(): Promise<void> {
   persistence.secure();
   window.location.reload();
 }
+
+/** For another version of the app. What is not saved yet comes along. */
+export async function reloadPage(): Promise<void> {
+  await persistence.flush();
+  await leaveReplacedWorkspace();
+}

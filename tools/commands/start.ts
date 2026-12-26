@@ -1,28 +1,48 @@
-import { appendFileSync, renameSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, renameSync, statSync } from 'node:fs';
 import { stripVTControlCharacters } from 'node:util';
-import { createBuilder, createLogger, preview, type Logger } from 'vite';
+import { createBuilder, createLogger, preview, type Logger, type Plugin } from 'vite';
 import { tellStoppedApp } from '../backup/last-backup.ts';
 import { Refusal, tell, type Command } from '../command.ts';
+import { createDailyBackup } from '../computer/daily-backup.ts';
+import { computerPlugin } from '../computer/plugin.ts';
 import { askWhoIsThere } from '../data/address.ts';
 import { requireAllData } from '../data/check.ts';
-import { REPOSITORY, userData, type DataFolder } from '../data/folder.ts';
+import { REPOSITORY, dataFolderAt, type DataFolder } from '../data/folder.ts';
 import { takeLock } from '../data/lock.ts';
 import { updateDatabase } from '../data/update.ts';
 import { APP_PORT, choosePort, isFree } from '../ports.ts';
+import { IS_RUNNING } from '../versions/run-tool.ts';
+import { createUpdater } from '../versions/update.ts';
 import { openInWindows } from '../windows/open.ts';
 
 export const start: Command = {
   name: 'start',
   summary: 'The app for daily use, also as "npm start"',
-  help: `Copies the database if an update is waiting, builds the app, updates the database and serves the app until
-Ctrl+C. When it is running already, nothing happens.
+  help: `Serves the app until Ctrl+C. When it is running already, nothing happens. The user's data is only opened by what is
+committed on the branch “main”, whatever the project looks like (tools/versions). For trying something out, name another
+folder: then the project is used exactly as it is now.
 
-  --data <folder>     Where the data is. Otherwise HAOSTUDY_DATA, or ~/.haostudy
+  --data <folder>     Data to try something out with. Otherwise that of the user, in HAOSTUDY_DATA or ~/.haostudy
   --port <number>     Otherwise PORT, or ${APP_PORT}
-  --open              Shows it in the browser of Windows. For tools/windows/HaoStudy.cmd, in WSL`,
-  options: { data: { type: 'string' }, port: { type: 'string' }, open: { type: 'boolean' } },
+  --open              Shows it in the browser of Windows. For tools/windows/HaoStudy.cmd, in WSL
+  --update            Uses the newest finished version. Otherwise the app offers it in Settings, Updates
+
+What tools/versions uses. Other versions call it as well, so it has to stay as it is:
+  --app <folder>      Where the app is built. It is only built when this folder does not exist
+  --trial             Stops as soon as everything has worked`,
+  options: {
+    data: { type: 'string' },
+    port: { type: 'string' },
+    open: { type: 'boolean' },
+    update: { type: 'boolean' },
+    app: { type: 'string' },
+    trial: { type: 'boolean' },
+  },
   async run({ option, has }) {
-    const folder = userData(option('data'));
+    const data = option('data');
+    // tools/cli.ts does not even come here without it.
+    if (data === undefined) throw new Refusal('Name the folder with the data: --data <folder>');
+    const folder = dataFolderAt(data);
     const port = choosePort(option('port'), APP_PORT);
     const address = `http://localhost:${port}`;
     const answer = await askWhoIsThere(address);
@@ -41,6 +61,7 @@ Ctrl+C. When it is running already, nothing happens.
         data: { address, isNew: false },
       };
     }
+    const daily = createDailyBackup(folder);
     try {
       if (!(await isFree(port))) {
         throw new Refusal(
@@ -49,29 +70,45 @@ Ctrl+C. When it is running already, nothing happens.
             : `Another program is using ${address}. Stop it first.`,
         );
       }
-      await serve(folder, port);
+      const updater = has('trial') ? null : createUpdater(folder.path);
+      await serve(folder, port, computerPlugin(daily, updater), option('app'));
+      if (has('trial')) {
+        await requireAnswer(address);
+        return { isFine: true, text: 'Everything has worked.', data: {} };
+      }
       tell(`\nHaoStudy is running: ${address}\nYour data is in ${folder.path}. Ctrl+C stops it.\n`);
       if (has('open')) void openInWindows(address);
-      await untilStopped();
+      daily.start();
+      // Whoever has started a version waits for this before it gives up the one from before.
+      process.send?.(IS_RUNNING);
+      await Promise.race([untilStopped(), ...(updater ? [updater.isChanged] : [])]);
     } finally {
+      await daily.stop();
       release();
     }
   },
 };
 
-async function serve(folder: DataFolder, port: number): Promise<void> {
+async function serve(
+  folder: DataFolder,
+  port: number,
+  plugin: Plugin,
+  finished?: string,
+): Promise<void> {
   // Also read by vite.config.ts, for the runtime of the server.
   process.env.HAOSTUDY_STATE = folder.state;
   const options = {
     root: REPOSITORY,
     // Anything but "production" makes a server that belongs to one computer.
     mode: 'desktop',
-    build: { outDir: folder.app, emptyOutDir: true },
+    build: { outDir: finished ?? folder.app, emptyOutDir: true },
   };
   await requireAllData(folder);
-  tell('Building the app …');
-  // Both parts, the app and the server. Vite's simpler build() makes only the first.
-  await (await createBuilder({ ...options, logLevel: 'error' })).buildApp();
+  if (finished === undefined || !existsSync(finished)) {
+    tell('Building the app …');
+    // Both parts, the app and the server. Vite's simpler build() makes only the first.
+    await (await createBuilder({ ...options, logLevel: 'error' })).buildApp();
+  }
   // Not before: when building fails, the version from yesterday can still use the data.
   await updateDatabase(folder);
   await tellStoppedApp(folder);
@@ -80,7 +117,17 @@ async function serve(folder: DataFolder, port: number): Promise<void> {
     ...options,
     preview: { host: '127.0.0.1', port, strictPort: true },
     customLogger: createLog(folder.errors),
+    plugins: [plugin],
   });
+}
+
+/** The server and the page. Whether the data can be read was found out before. */
+async function requireAnswer(address: string): Promise<void> {
+  const answer = await askWhoIsThere(address);
+  const page = await fetch(address);
+  if (answer === null || answer === 'another program' || !page.ok) {
+    throw new Error('The app was started, but does not answer.');
+  }
 }
 
 const LARGE = 1024 * 1024;
@@ -107,6 +154,10 @@ function createLog(file: string): Logger {
 
 export const untilStopped = (): Promise<void> =>
   new Promise((resolve) => {
+    // Not only the first: Ctrl+C comes from the terminal and once more from `tools/versions/start.ts`, and Node would end
+    // everything at once when nobody listens any more.
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
-      process.once(signal, () => resolve());
+      process.on(signal, () => resolve());
+    // Whoever has started it is gone, for example killed. Nobody could stop or update it any more.
+    process.on('disconnect', () => resolve());
   });

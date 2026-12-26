@@ -1,8 +1,8 @@
 import { createHash, createHmac } from 'node:crypto';
-import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { unstable_readConfig } from 'wrangler';
+import { userFolder } from './home.ts';
 
 export const REPOSITORY = fileURLToPath(new URL('../..', import.meta.url));
 export const SERVER_CONFIG = join(REPOSITORY, 'wrangler.jsonc');
@@ -19,8 +19,10 @@ export interface DataFolder {
   /** What a restore is building. It is only there afterwards when the restore was stopped halfway. */
   restoring: string;
   backups: string;
-  /** The app as it was built last. */
+  /** The app as it was built last, when it is started with `--data`. */
   app: string;
+  /** The finished versions that open the user's data (`tools/versions`). */
+  versions: string;
   /** What went wrong while the app ran. */
   errors: string;
 }
@@ -35,13 +37,13 @@ export function dataFolderAt(path: string): DataFolder {
     restoring: below('restoring'),
     backups: below('backups'),
     app: below('app'),
+    versions: below('versions'),
     errors: below('errors.log'),
   };
 }
 
 /** The user's data, outside of the repository, so that nothing that happens there can touch it. */
-export const userData = (chosen?: string): DataFolder =>
-  dataFolderAt(chosen ?? process.env.HAOSTUDY_DATA ?? join(homedir(), '.haostudy'));
+export const userData = (chosen?: string): DataFolder => dataFolderAt(chosen ?? userFolder());
 
 /** Never the user's data, whatever the environment says. */
 export const developmentData = (): DataFolder => dataFolderAt(join(REPOSITORY, '.wrangler'));

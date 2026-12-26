@@ -26,7 +26,8 @@ empty database without a word. And a backup has to be of use when neither Cloudf
 - _Wrangler for everything:_ it applies the migrations here. It cannot read while the app runs, knows nothing about files, and has the fault above.
 - _A library for SQLite or a compiled program:_ Node has SQLite built in since version 22. Nothing to install.
 - _Encrypted archives:_ a forgotten password would destroy the only copy. Whoever copies to a cloud can encrypt there (rclone).
-- _Copying into OneDrive from inside the app:_ it would only happen while the app runs. The scheduler of the system is there anyway.
+- _The scheduler of the system for a copy every day:_ it was the way until December 2026, but nobody had switched it on, because its commands are
+  hard to understand. Now the program around the app does it while it runs; when it does not run, nothing changes.
 
 **Consequences.** `node:sqlite` still counts as experimental, so its warning is switched off and the tests cover what we use. A backup
 is read into memory as one text, which works up to 500 MB of SQL, as much as the free plan can store. The archive has no parts, so it ends at 4 GB.

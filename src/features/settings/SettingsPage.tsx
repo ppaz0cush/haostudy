@@ -1,5 +1,6 @@
 import {
   Bot,
+  CircleArrowUp,
   Database,
   Keyboard,
   LayoutTemplate,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { NavLink, useParams } from 'react-router';
+import { useComputer } from '@/data';
 import { AccountSettings } from '@/features/account';
 import { TemplateSettings } from '@/features/templates';
 import { routes, type SettingsSection } from '@/navigation';
@@ -26,6 +28,7 @@ import { DataSettings } from './DataSettings';
 import { DeveloperSettings } from './DeveloperSettings';
 import { ShortcutList } from './ShortcutList';
 import { TopicSettings } from './TopicSettings';
+import { UpdateSettings } from './UpdateSettings';
 
 interface Section {
   label: string;
@@ -39,6 +42,7 @@ const SECTIONS: Record<SettingsSection, Section> = {
   templates: { label: 'Templates', icon: LayoutTemplate, Content: TemplateSettings },
   relationships: { label: 'Connections', icon: Spline, Content: ConnectionSettings },
   data: { label: 'Data and backup', icon: Database, Content: DataSettings },
+  updates: { label: 'Updates', icon: CircleArrowUp, Content: UpdateSettings },
   account: { label: 'Account', icon: UserRound, Content: AccountSettings },
   ai: { label: 'AI access', icon: Bot, Content: AiAccessSettings },
   shortcuts: { label: 'Shortcuts', icon: Keyboard, Content: ShortcutList },
@@ -48,14 +52,17 @@ const LIST = Object.entries(SECTIONS) as [SettingsSection, Section][];
 
 export function SettingsPage() {
   const { section } = useParams();
-  const [currentId, current] = LIST.find(([id]) => id === section) ?? LIST[0]!;
+  // Only where a program around the app can change its version.
+  const canUpdate = useComputer(({ status }) => Boolean(status?.version));
+  const list = LIST.filter(([id]) => id !== 'updates' || canUpdate || id === section);
+  const [currentId, current] = list.find(([id]) => id === section) ?? list[0]!;
   useDocumentTitle(`Settings: ${current.label}`);
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-240 items-start gap-10 px-6 pt-10 pb-20">
         <nav aria-label="Settings" className="sticky top-10 flex w-44 shrink-0 flex-col gap-px">
           <h1 className="mb-2 px-2 text-lg font-semibold">Settings</h1>
-          {LIST.map(([id, { label, icon: Icon }]) => (
+          {list.map(([id, { label, icon: Icon }]) => (
             <NavLink
               key={id}
               to={routes.settings(id)}

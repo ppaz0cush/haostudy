@@ -7,7 +7,7 @@ const close = () => useAccess.setState({ isAsking: false });
 
 /**
  * Appears while the user is working and nothing can be saved any more. It can be closed, for example to copy
- * something; the bar about unsaved changes offers it again.
+ * something; the bar about unsaved changes goes on offering the same.
  */
 export function AccessDialog() {
   const { problem, isAsking } = useAccess();

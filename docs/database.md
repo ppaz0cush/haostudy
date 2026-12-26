@@ -94,8 +94,8 @@ Nothing of the file that failed was applied, and those before it stay.
 
 **On the user's computer,** `npm start` says why, and does not start. When it was the disk or a sudden end, the next start goes on. When it is
 the migration, correct the file, because it was never applied, and try it with a copy first: `npm run tool -- restore <backup> --data <empty folder>`,
-then `npm start -- --data <that folder> --port 5190`. Until then, the version before runs with the copy from `copies`, or with the same data if
-nothing was applied.
+then `npm start -- --data <that folder> --port 5190`. The user is not affected: a new version is tried with a copy of the data first, and the version
+before keeps running with the data as it was.
 
 **Published,** the page of the release names the file. When it says that only the answer got lost, change no file and start the release again.
 The app keeps running with the version before, because the new one is only deployed after its migrations. `.agents/skills/release` has the commands.

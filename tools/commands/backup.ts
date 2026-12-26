@@ -1,10 +1,10 @@
-import { mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { formatSize, plural } from '@/shared/lib/format';
 import { describeVerification, isGood } from '../backup/describe.ts';
 import { noteBackup } from '../backup/last-backup.ts';
 import { makeBackup } from '../backup/make.ts';
-import { findReplaced } from '../backup/tidy.ts';
+import { tidy } from '../backup/store.ts';
 import { Refusal, type Command } from '../command.ts';
 import { dataFolderAt } from '../data/folder.ts';
 import { PLACES, withSource } from '../places.ts';
@@ -60,10 +60,4 @@ function folderFor({ home }: Source, chosen: string | undefined): string {
   if (home === null) throw new Refusal('Say where the backup should be: --to <folder>');
   mkdirSync(home, { recursive: true, mode: 0o700 });
   return dataFolderAt(home).backups;
-}
-
-function tidy(folder: string): string[] {
-  const replaced = findReplaced(readdirSync(folder));
-  for (const name of replaced) rmSync(join(folder, name));
-  return replaced;
 }

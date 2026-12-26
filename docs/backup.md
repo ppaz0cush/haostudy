@@ -4,14 +4,14 @@ A backup is one archive with everything that you know. It needs neither the app 
 This page is about the data on your computer and about taking a published app home. Copies that Cloudflare keeps are in
 [deployment.md](deployment.md).
 
-| Way                            | What it is for                                     | Contains                                          |
-| ------------------------------ | -------------------------------------------------- | ------------------------------------------------- |
-| Settings, _Data and backup_    | Now and then, and to move to another installation  | All present data and settings                     |
-| `npm run tool -- backup`       | The same with history and with pages you can read  | Everything, except for [this](#what-is-not-in-it) |
-| [Every day](#automatic-copies) | A broken disk, a stolen computer. You switch it on | The same                                          |
+| Way                         | What it is for                                    | Contains                                          |
+| --------------------------- | ------------------------------------------------- | ------------------------------------------------- |
+| Settings, _Data and backup_ | Now and then, and to move to another installation | All present data and settings                     |
+| [Every day](#every-day)     | By itself, while the app on your computer runs    | Everything, except for [this](#what-is-not-in-it) |
+| `npm run tool -- backup`    | The same, whenever you want                       | The same                                          |
 
-A copy on the same disk does not survive the disk. The command puts its archive next to the data (`~/.haostudy/backups`), so copy it
-somewhere else, or name another folder: `npm run tool -- backup --to <folder>`.
+A copy on the same disk does not survive the disk. Both put their archives next to the data (`~/.haostudy/backups`), so
+[choose a second folder](#a-second-folder), or name another one: `npm run tool -- backup --to <folder>`.
 
 ## What is in it
 
@@ -64,68 +64,40 @@ with the present data: `npm run tool -- compare <backup>.zip ~/.haostudy`.
 
 `npm run tool -- health` complains when the last backup is older than a week or no longer where it was, and the app does so in its sidebar.
 
-## Automatic copies
+## Every day
 
-**Nothing is copied until you switch it on,** because writing into your OneDrive needs your permission. Nothing has to be installed for it. Every
-copy is complete. `--tidy` keeps the last one of each of 7 days, 5 weeks and 12 months, so expect up to 24 times
-the size of one.
+While the app runs, it makes a backup on every day on which something has changed: a few minutes after the start, and later when a new day has
+begun. It is the same as that of the command, restored on trial, and made in the background with a low priority. The last one of each of 7 days, 5
+weeks and 12 months stays, so expect up to 24 times the size of one. On days without the app nothing changes, so nothing has to be made.
+
+Settings, _Data and backup_, shows when the last one was made and where it is. When one fails, the sidebar says so at once, and Settings names the
+reason. The next attempt follows within an hour, or with _Try again_.
+
+### A second folder
+
+**Nothing is written anywhere else until you choose a folder,** because writing into your OneDrive needs your permission. Create one in the Explorer,
+for example `OneDrive\HaoStudy`, only for this purpose, and do not share it. Copy its path into Settings, _Data and backup_, _Second folder_. The last
+backup is copied there at once, and every further one afterwards. Older ones are tidied up in the same way; other files are left alone. When a drive
+is missing, the app says so instead of writing somewhere else.
+
+### How long it takes
 
 Making one takes longer than restoring it, because it is restored on trial twice, once in the way of the app. With 5,000 questions, 7,500
 texts and 500 images (530 MB) it took 9 minutes and 2.9 GB of memory on a computer that was busy with other work, and restoring it 1.5 minutes.
-So do not stop it early.
 
-One archive holds up to 4 GB, far more than texts will ever need (`npm run tool -- stats` shows the size of the files). Beyond that, the command
+One archive holds up to 4 GB, far more than texts will ever need (`npm run tool -- stats` shows the size of the files). Beyond that, it
 fails and says so.
-
-### 1. A folder in OneDrive
-
-Create it in the Explorer, for example `OneDrive\HaoStudy`, only for this purpose. Do not share it. Then try it in the folder of the project:
-
-```bash
-npm run tool -- backup --to '/mnt/c/Users/<name>/OneDrive/HaoStudy' --tidy
-```
-
-The folder has to exist: when a drive is missing, the command says so instead of writing somewhere else.
-
-### 2. Every day, with the Windows Task Scheduler
-
-In PowerShell, with your name and, if they are different, the distribution (`wsl -l`) and the folder of the project:
-
-```powershell
-$command = "npm run tool -- backup --to '/mnt/c/Users/<name>/OneDrive/HaoStudy' --tidy"
-$action = New-ScheduledTaskAction -Execute conhost.exe -Argument "--headless wsl.exe -d Ubuntu --cd <folder of the project> --exec bash -lic `"$command`""
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-Register-ScheduledTask -TaskName "HaoStudy backup" -Action $action -Settings $settings -Trigger (New-ScheduledTaskTrigger -Daily -At 20:00)
-Start-ScheduledTask -TaskName "HaoStudy backup"   # the first one, now
-```
-
-It runs while you are signed in to Windows, without a window, and catches up when the computer was off. The app may be running.
-
-### 3. Check it
-
-After a minute there is a new archive in the folder, and `npm run tool -- health` names it as the last backup. Look again after two days. If
-nothing arrives, run the command from step 1 by hand and read what it says; `Get-ScheduledTaskInfo -TaskName "HaoStudy backup"` shows the last exit code.
-To switch it off: `Unregister-ScheduledTask -TaskName "HaoStudy backup"`.
-
-### On Linux, with cron
-
-`crontab -e`, then one line. The folder of Node is in the output of `which node`. In WSL, cron only runs while WSL does.
-
-```
-0 20 * * * cd <folder of the project> && PATH=<folder of node>:$PATH npm run tool -- backup --to <folder> --tidy
-```
 
 ### Another cloud, with rclone
 
 [rclone](https://rclone.org) copies a folder to almost any storage. `rclone config` asks for the access and keeps it outside of the project. A
-remote of the type `crypt` on top of it encrypts everything; without its password, the copies are worth nothing. Use this as `$command`:
+remote of the type `crypt` on top of it encrypts everything; without its password, the copies are worth nothing.
 
 ```bash
-npm run tool -- backup --to ~/haostudy-backups --tidy; rclone sync ~/haostudy-backups <remote>:HaoStudy --max-delete 5
+rclone sync ~/.haostudy/backups <remote>:HaoStudy --max-delete 5
 ```
 
-`;` instead of `&&`, so that a backup with a problem gets there as well. `--max-delete 5` stops after five deleted files, in case the folder is
-empty by accident.
+`--max-delete 5` stops after five deleted files, in case the folder is empty by accident.
 
 ## The published app
 

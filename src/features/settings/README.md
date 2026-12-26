@@ -13,11 +13,13 @@
   in the new data, and says that nothing has changed when it fails.
 - A button that opens a dialog after some work must not be `disabled` meanwhile: it would lose the focus, and the dialog could not give it
   back. Use `aria-busy` and ignore the second click.
-- `BackupReminder` is shown in the sidebar, as an icon while that is collapsed. `src/data/last-backup.ts` notes when the first change
+- `DailyBackup` and `UpdateSettings` show what the program around the app does on the user's computer (`tools/computer`), and are not there in a
+  published app. `UpdateNotice` says in the sidebar that there is a new version. `SidebarNote` is the look of both notices there.
+- `BackupReminder` is shown in the sidebar, as an icon while that is collapsed, also when the backup of today has failed. `src/data/last-backup.ts` notes when the first change
   was made that is in no backup.
 - `AiAccessSettings` switches AI access on and copies the configuration for assistants (`features/ai-access`).
 - `DeveloperSettings` makes the server look slow or out of reach, in this browser only.
 - The page itself shows the running version (`shared/config/build-info.ts`).
 - `ShortcutList` is generated from the shortcut registry and also shown by the help dialog.
 
-Tests: `BackupReminder.test.tsx`, `tests/e2e/settings.spec.ts`, `tests/e2e/persistence.spec.ts`.
+Tests: `BackupReminder.test.tsx`, `UpdateSettings.test.tsx`, `tests/e2e/own-computer.spec.ts`, `tests/e2e/settings.spec.ts`, `tests/e2e/persistence.spec.ts`.

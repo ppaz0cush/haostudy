@@ -40,6 +40,8 @@ function keepHalf(half: string | null): void {
   }
 }
 
+const isWriting = () => document.activeElement?.matches(':read-write') ?? false;
+
 /** The way from this page to its server. */
 export const connection = createConnection({
   readHalf: () => localStorage.getItem(HALF) ?? ownHalf,
@@ -49,7 +51,9 @@ export const connection = createConnection({
     if (problem === 'signed-out' && sentAt < signedInAt) return;
     if (problem === 'signed-out') void forgetCopy();
     // Every attempt to save fails the same way. Once the user has closed the question, it stays closed.
-    if (useAccess.getState().problem !== problem) useAccess.setState({ problem, isAsking: true });
+    if (useAccess.getState().problem === problem) return;
+    // An update must not take the keyboard away in the middle of a word. The bar about unsaved changes says the same.
+    useAccess.setState({ problem, isAsking: problem === 'signed-out' || !isWriting() });
   },
 });
 

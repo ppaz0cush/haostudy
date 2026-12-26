@@ -5,8 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { readDatabase, requireAllData } from '../../tools/data/check.ts';
 import { copyDatabase } from '../../tools/data/copies.ts';
 import { databaseIn } from '../../tools/data/folder.ts';
-import { takeLock, whileStopped } from '../../tools/data/lock.ts';
+import { takeLock } from '../../tools/data/lock.ts';
 import { updateDatabase } from '../../tools/data/update.ts';
+import { whileStopped } from '../../tools/data/while-stopped.ts';
 import {
   addWorkspace,
   changeByHand,
