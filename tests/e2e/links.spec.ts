@@ -273,6 +273,8 @@ test.describe('a link between texts', () => {
       .getByRole('listitem', { name: '“Cluster mode”' })
       .getByRole('button', { name: 'Restore' })
       .click();
+    await expect(page.getByText('The trash is empty')).toBeVisible();
+    await waitUntilSaved(page);
     await page.goto('/concepts/cpt_rate-limiting');
     await link.click();
     await expect(title(page)).toHaveValue('Cluster mode');
