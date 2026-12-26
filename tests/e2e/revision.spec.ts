@@ -67,12 +67,13 @@ test.describe('revision', () => {
     for (let position = 3; position <= 10; position++) {
       await expect(page.getByText(`${position} / 10`)).toBeVisible();
       await page.getByRole('button', { name: 'Reveal answer' }).click();
-      await page.getByRole('button', { name: 'Fluent' }).click();
+      await page.getByRole('button', { name: position === 5 ? 'Weak' : 'Fluent' }).click();
     }
     await expect(page.getByRole('heading', { name: 'Session finished' })).toBeVisible();
     await expect(page.getByText('9 questions rated, 1 skipped')).toBeVisible();
-    await page.getByRole('button', { name: 'Practice 1 again' }).click();
-    await expect(page.getByText('1 / 1')).toBeVisible();
+    // What was skipped, and what is still weak.
+    await page.getByRole('button', { name: 'Practice 2 again' }).click();
+    await expect(page.getByText('1 / 2')).toBeVisible();
   });
 
   test('a session goes on in another tab where it is', async ({ page, context }) => {
@@ -109,6 +110,23 @@ test.describe('revision', () => {
     );
     await expect(second.getByRole('button', { name: 'Reveal answer' })).toBeVisible();
     await second.close();
+  });
+
+  test('a session from a table asks in the order of the table', async ({ page }) => {
+    await page.goto('/questions');
+    await page.getByLabel('Filter questions').fill('kafka');
+    const table = page.getByRole('grid', { name: 'Questions' });
+    await table.getByRole('columnheader', { name: 'Question' }).click();
+    const links = table.getByRole('row').getByRole('link');
+    await expect(links.nth(2)).toBeVisible();
+    const titles = (await links.allInnerTexts()).slice(0, 3);
+    expect(titles).toEqual(titles.toSorted((a, b) => a.localeCompare(b)));
+
+    await page.getByRole('button', { name: 'Practice these' }).click();
+    for (const title of titles) {
+      await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible();
+      await page.keyboard.press('s');
+    }
   });
 
   test('the result follows a rating that is undone', async ({ page }) => {

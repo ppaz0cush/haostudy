@@ -1,7 +1,7 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { PARENTS_FIRST, type TableName } from '@/contract';
 import { UI } from '@/shared/config/ui-config';
-import { hasWaitingInput } from '@/shared/lib/waiting-input';
+import { handOverInput, hasWaitingInput } from '@/shared/lib/waiting-input';
 import {
   ServerFailureError,
   UnsuitableBatchError,
@@ -47,7 +47,7 @@ interface QueueOptions {
 export interface PersistenceQueue {
   useStatus: UseBoundStore<StoreApi<SaveStatus>>;
   enqueue: (changes: readonly QueuedChange[]) => void;
-  /** Saves everything now. Resolves to false when something could not be saved; it stays queued. */
+  /** Saves everything now, also what was typed a moment ago. Resolves to false when something could not be saved; it stays queued. */
   flush: () => Promise<boolean>;
   get: (table: TableName, id: string) => UnsavedChange | undefined;
   /** Whether the server does not accept this change as it is. */
@@ -379,6 +379,7 @@ export function createPersistenceQueue({
       schedule(hasWaitedLong() ? 0 : persistDelay);
     },
     async flush() {
+      handOverInput();
       // Whoever asks for it wants everything to be tried again.
       retryRefused();
       return saveNow();

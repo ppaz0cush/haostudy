@@ -62,3 +62,36 @@ it('the same data becomes the same on another day, so that its import can go on'
   expect(first.repairs).not.toEqual([]);
   expect(fitOn('2026-12-03T00:05:00.000Z')).toEqual(first);
 });
+
+it('says how much of what does not fit together was corrected', () => {
+  const complete = generateMockWorkspace(Date.parse('2026-12-01T12:00:00.000Z'));
+  const { relationships, boardNodes, questionReviews, questions } = complete.collections;
+  const answered = questions.find(({ answerDocumentId }) => answerDocumentId !== null)!;
+  const { snapshot, repairs } = fitSnapshot({
+    ...complete,
+    documents: complete.documents.filter(({ id }) => id !== answered.answerDocumentId),
+    collections: {
+      ...complete.collections,
+      relationships: relationships.map((relationship, index) =>
+        index < 2 ? { ...relationship, targetId: 'cpt_missing' } : relationship,
+      ),
+      boardNodes: boardNodes.map((node, index) =>
+        index === 0 ? { ...node, conceptId: 'cpt_missing' } : node,
+      ),
+      questionReviews: questionReviews.map((review, index) =>
+        index < 3 ? { ...review, questionId: 'qst_missing' } : review,
+      ),
+    },
+  });
+  expect(repairs).toEqual([
+    '2 connections to a concept that does not exist were left out',
+    '1 place on a board that is taken or belongs to nothing was left out',
+    '3 reviews of a question that does not exist were left out',
+    `“${answered.title}” had lost its text already`,
+  ]);
+  const { collections } = snapshot;
+  expect(collections.questions.find(({ id }) => id === answered.id)?.answerDocumentId).toBeNull();
+  expect(collections.relationships).toHaveLength(relationships.length - 2);
+  expect(collections.boardNodes).toHaveLength(boardNodes.length - 1);
+  expect(collections.questionReviews).toHaveLength(questionReviews.length - 3);
+});

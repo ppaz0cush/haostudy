@@ -2,7 +2,11 @@
 # Git tells its hooks which repository they belong to. Tests that create repositories would change this one.
 unset $(git rev-parse --local-env-vars)
 
-if ! output=$(npm run check 2>&1); then
-  printf '%s\n\nNothing was committed, because "npm run check" failed.\n' "$output" >&2
+# When only documents have changed, nothing can fail that does not read them.
+check=check
+[ -n "$(git status --porcelain | grep -v '\.md$')" ] || check=check:docs
+
+if ! output=$(npm run "$check" 2>&1); then
+  printf '%s\n\nNothing was committed, because "npm run %s" failed.\n' "$output" "$check" >&2
   exit 1
 fi

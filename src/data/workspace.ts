@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { KeptWorkspace, Settings, WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
 import { ensureFallbackRelationshipType, type IsoDateTime } from '@/domain';
+import { handOverInput } from '@/shared/lib/waiting-input';
 import { createRecordingTx, replaceEntities } from './entity-store';
 import type { DataGateway, ReplaceOptions, StorageChange, StoredWorkspace } from './gateway/types';
 import { connectGateway, getGateway, journal, persistence } from './persistence';
@@ -50,6 +51,7 @@ function showWorkspace(collections: WorkspaceCollections): void {
 
 function secureChangesWhenLeaving(): void {
   const secure = () => {
+    handOverInput();
     if (persistence.useStatus.getState().unsaved === 0) return;
     persistence.secure();
     void persistence.flush();
@@ -59,6 +61,8 @@ function secureChangesWhenLeaving(): void {
   });
   window.addEventListener('pagehide', secure);
   window.addEventListener('beforeunload', (event) => {
+    // Fields listen as well, but this runs first: Chrome calls the listeners of a window in the order they were added.
+    handOverInput();
     // Ask only when leaving would really lose something, for example when the browser has no space left.
     if (!persistence.secure()) event.preventDefault();
   });
@@ -68,6 +72,10 @@ interface RestoreOptions extends ReplaceOptions {
   /** They are part of a backup, and come back with it. */
   settings?: Settings;
 }
+
+/** Whether the server has data by now, for example because another tab has stored the first. */
+export const hasWorkspace = async (): Promise<boolean> =>
+  (await getGateway().loadWorkspace()) !== null;
 
 /** Stores the first data on a server that has none. `startWorkspace` opens it afterwards. */
 export async function createWorkspace(

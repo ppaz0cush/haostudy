@@ -1,4 +1,4 @@
-import { centerOf, emptySpot, expect, node, openBoard, test } from '../e2e/fixtures';
+import { centerOf, emptySpot, expect, node, openBoard, test, visit } from '../e2e/fixtures';
 import { report, RUNS, timeToFrame } from './measure';
 
 interface Size {
@@ -88,6 +88,24 @@ export function measureInteractions({ board, boardName, nodes, questions }: Size
       await expect(grid).toHaveAttribute('aria-rowcount', all!);
     }
     report(`Filter ${questions} questions`, times, 100);
+  });
+
+  test('searching in all texts', async ({ page }) => {
+    await visit(page, '/boards');
+    const field = page.getByRole('combobox', { name: 'Search' });
+    const times: number[] = [];
+    for (let run = 0; run <= RUNS; run++) {
+      await page.keyboard.press('Control+k');
+      await expect(field).toBeFocused();
+      const time = await timeToFrame(page, 'input', { selector: '[role=option] mark' }, () =>
+        page.keyboard.insertText('proxy involved'),
+      );
+      // The first search after an import prepares all texts.
+      if (run > 0) times.push(time);
+      await page.keyboard.press('Escape');
+      await expect(field).toHaveCount(0);
+    }
+    report('Find words in all texts', times, 300);
   });
 
   test('returning to a board', async ({ page }) => {

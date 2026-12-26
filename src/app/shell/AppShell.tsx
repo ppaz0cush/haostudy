@@ -5,7 +5,6 @@ import { AccessDialog } from '@/features/account';
 import { useAiClients } from '@/features/ai-access';
 import { DrawingHost, useOpenDrawing } from '@/features/drawings';
 import { HistoryHost } from '@/features/history';
-import { handOverInput } from '@/shared/lib/waiting-input';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { OverlayHost } from '@/shared/ui/OverlayHost';
@@ -66,11 +65,7 @@ function useGlobalShortcuts(): void {
     ...fallback,
     inInputs: true,
   });
-  const saveNow = () => {
-    handOverInput();
-    void persistence.flush();
-  };
-  useShortcut(SHORTCUTS.save.keys, saveNow, { ...fallback, inInputs: true });
+  useShortcut(SHORTCUTS.save.keys, () => void persistence.flush(), { ...fallback, inInputs: true });
   useShortcut(SHORTCUTS.undo.keys, () => toastUndo('undone', undo()), fallback);
   useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => toastUndo('redone', redo()), fallback);
 }

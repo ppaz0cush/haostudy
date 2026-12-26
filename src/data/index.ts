@@ -103,6 +103,7 @@ export {
   createWorkspace,
   deleteKeptWorkspace,
   findEarlierImport,
+  hasWorkspace,
   replaceWorkspace,
   startWorkspace,
   useKeptWorkspaces,

@@ -126,8 +126,9 @@ describe('drawings', () => {
       draw(computers[index]!, id, content(text));
       await messagesArrive();
     }
+    const { updatedAt } = computers[2]!.getCachedDrawing(id)!;
     for (const app of computers) expect(await app.persistence.flush()).toBe(true);
-    expect((await stored(a, id))?.content.plainText).toBe('Three');
+    expect(await stored(a, id)).toMatchObject({ content: { plainText: 'Three' }, updatedAt });
     expect(await conflictsOf(a, id)).toEqual(['One', 'Two']);
 
     const next = await openApp();

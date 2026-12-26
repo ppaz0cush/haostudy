@@ -21,6 +21,16 @@ async function run(folder: DataFolder, words: string[], typed = '') {
   return { output, problem, code };
 }
 
+it.each([
+  ['reads slowly', 'sleep 3; wc -c', /^10\d{4}\n$/],
+  ['stops reading', 'head -c 5', /^There$/],
+])('gives a complete answer to a program that %s, and no error', async (_, reader, expected) => {
+  // As an argument it is repeated in the answer, which is then longer than what a pipe can hold.
+  const command = `"${process.execPath}" tools/cli.ts ${'x'.repeat(100_000)} 2>&1 | { ${reader}; }`;
+  const tool = spawn('sh', ['-c', command], { cwd: REPOSITORY });
+  expect(await text(tool.stdout)).toMatch(expected);
+});
+
 /** Uses the server with this data in the same way as a browser or a program. */
 const ask = (folder: DataFolder, path: string, body?: object, key?: string) =>
   withRuntime(folder, async (runtime) => {

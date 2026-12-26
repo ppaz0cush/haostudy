@@ -4,12 +4,15 @@ import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { EmptyState } from './feedback';
 
-interface ErrorBoundaryProps {
-  onClose: () => void;
-  /** For a part that brings its own dialog. What failed there has no place of its own to say so. */
-  inDialog?: boolean;
-  children: ReactNode;
-}
+type ErrorBoundaryProps = { children: ReactNode } & (
+  | {
+      onClose: () => void;
+      /** For a part that brings its own dialog. What failed there has no place of its own to say so. */
+      inDialog?: boolean;
+    }
+  /** For something small within a page: what stands in its place. */
+  | { renderInstead: (reason: string) => ReactNode }
+);
 
 /**
  * Keeps an error inside a part of the screen, such as the side panel. Everything around it goes on. Whatever is mounted
@@ -28,14 +31,16 @@ export class ErrorBoundary extends Component<
   override render() {
     const { failure } = this.state;
     if (!failure) return this.props.children;
+    if ('renderInstead' in this.props) return this.props.renderInstead(failure.reason);
+    const { onClose, inDialog } = this.props;
     const title = 'This could not be shown';
     const description = `${failure.reason} Your data is safe.`;
     const tryAgain = () => this.setState({ failure: null });
     const close = () => {
-      this.props.onClose();
+      onClose();
       tryAgain();
     };
-    if (this.props.inDialog) {
+    if (inDialog) {
       return (
         <Dialog
           open
