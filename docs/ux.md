@@ -33,7 +33,7 @@ what the existing screens do.
 | Bad news that must be read   | `tell`. A `toast` disappears after a few seconds                                  |
 | How long ago something was   | `RelativeTime`: goes on while a page stays open, the exact time is in its tooltip |
 | Nothing to show              | `EmptyState` with the next sensible action                                        |
-| Nobody would miss it         | Nothing at all, without a heading: `MentionedIn`                                  |
+| Nobody would miss it         | Nothing at all, without a heading: `MentionedIn`, `DocumentOutline`               |
 | Not in memory, being loaded  | `useLoaded` with `Loading`, which appears only after a moment                     |
 | It could not be loaded       | `LoadProblem`: says why, and offers another attempt                               |
 
@@ -60,7 +60,7 @@ document of a new concept, below a pasted image.
 - All colors, sizes and fonts are tokens in `src/shared/styles/tokens.css`. Components never contain hex values.
 - Text is easy to read on every surface, at least 4.5 to 1. `tokens.test.ts` measures it. `bg-active` and `bg-accent-soft` make faint text
   on them stronger on their own.
-- Colored things carry meaning: topic, status, priority, kind of connection. Everything else is neutral.
+- Colored things carry meaning: topic, status, priority, kind of connection, kind of callout. Everything else is neutral.
 - One primary button per view. Icons support labels; icon-only buttons need a tooltip with their name.
 - Both themes matter. The user works in the dark one, and the page opts out of the Dark Reader extension.
 
