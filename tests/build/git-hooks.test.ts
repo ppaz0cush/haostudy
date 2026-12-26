@@ -70,6 +70,16 @@ describe('the check before every commit', () => {
     expect(git('merge', 'other').stderr).toContain('Nothing was committed');
   });
 
+  it('refuses the marks of a conflict that were only corrected in the folder', () => {
+    installWithCheck('echo Fine');
+    writeFileSync(join(folder, 'a.ts'), '<<<<<<< HEAD\n');
+    git('add', '--all');
+    writeFileSync(join(folder, 'a.ts'), '');
+    expect(git('commit', '--message', 'Merge').stderr).toMatch(
+      /^a\.ts:1: leftover conflict marker\n\nNothing was committed/,
+    );
+  });
+
   it('leaves the repository alone that a copy without Git happens to be in', () => {
     const outer = folder;
     folder = join(outer, 'copy');
