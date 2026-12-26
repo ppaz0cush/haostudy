@@ -166,4 +166,11 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     order: value('sort_order'),
     ...timestamps,
   }),
+  templates: define<'templates'>('templates', {
+    id,
+    name: value('name'),
+    documentId: value('document_id'),
+    order: value('sort_order'),
+    ...timestamps,
+  }),
 };

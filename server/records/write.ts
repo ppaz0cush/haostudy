@@ -91,6 +91,7 @@ const LEAVES: readonly TableName[] = [
   'questionReviews',
   'boardNodes',
   'relationships',
+  'templates',
 ];
 
 /**

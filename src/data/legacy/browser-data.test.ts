@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkspaceSnapshot } from '@/contract';
-import { markdownToBlocks, type RichDocument } from '@/domain';
+import { markdownToBlocks, STARTING_TEMPLATE_TEXTS, type RichDocument } from '@/domain';
 import { readBackup } from '../backup';
 import { fingerprint } from '../merge';
 import { openZip } from '../zip';
@@ -141,7 +141,7 @@ describe('data that earlier versions stored in this browser', () => {
     ]);
     const { snapshot, notes } = await prepareBrowserData(name);
     expect(titles(snapshot)).toContain('Fine');
-    expect(snapshot.documents).toHaveLength(2);
+    expect(snapshot.documents).toHaveLength(2 + STARTING_TEMPLATE_TEXTS.length);
     expect(notes).toEqual([
       expect.stringContaining('concepts “7”') as string,
       expect.stringContaining('documents “doc_broken”') as string,

@@ -1,11 +1,11 @@
-import { isSame, readHistory, useEntities, type EarlierRecord, type TextOwner } from '@/data';
+import { isSame, readHistory, useEntities, type EarlierRecord } from '@/data';
 import type { Concept, Question } from '@/domain';
 import { formatDateTime } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading, LoadProblem } from '@/shared/ui/feedback';
 import { putBack } from './detail-actions';
 import { findChanges, type FieldChange } from './field-history';
-import { describeValue, fieldLabel, type FieldName } from './fields';
+import { describeValue, fieldLabel, type DetailOwner, type FieldName } from './fields';
 import { usePages } from './use-pages';
 
 /** Writing a text also touches its concept, so many earlier states in a row can have nothing to show. */
@@ -13,8 +13,8 @@ const MAX_PAGES_AT_ONCE = 5;
 
 const VERBS = { update: 'Changed', delete: 'Deleted', lost: 'Overruled' } as const;
 
-interface DetailHistoryProps {
-  owner: TextOwner;
+export interface DetailHistoryProps {
+  owner: DetailOwner;
   record: Concept | Question;
 }
 
@@ -77,7 +77,7 @@ export function DetailHistory({ owner, record }: DetailHistoryProps) {
 }
 
 interface Page {
-  states: EarlierRecord<TextOwner['collection']>[];
+  states: EarlierRecord<DetailOwner['collection']>[];
   next: number | null;
 }
 

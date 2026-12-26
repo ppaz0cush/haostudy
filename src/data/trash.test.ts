@@ -5,12 +5,14 @@ import {
   createConcept,
   createRelationship,
   createRelationshipType,
+  createTemplate,
   createTopic,
   deleteBoard,
   deleteConcepts,
   deleteQuestions,
   deleteRelationships,
   deleteRelationshipType,
+  deleteTemplate,
   FALLBACK_RELATIONSHIP_TYPE_ID,
   markdownToBlocks,
   recordReview,
@@ -335,6 +337,27 @@ describe('deleting for good', () => {
     const { revision } = await app.readTrash();
     await app.gateway.replaceAll(app.emptySnapshot());
     await expect(app.deleteForGood(revision)).rejects.toThrow('replaced');
+  });
+});
+
+describe('a deleted template', () => {
+  it('comes back with its text and its place, and is no left-over text meanwhile', async () => {
+    const app = await openApp();
+    const add = (name: string, documentId: Id | null = null) =>
+      act(app, (tx) => createTemplate(tx, { name, documentId }));
+    app.saveDocument('doc_mine', markdownToBlocks('## The trick'));
+    const mine = add('Mine', 'doc_mine');
+    add('Another');
+    await app.persistence.flush();
+    act(app, (tx) => deleteTemplate(tx, mine.id));
+    await app.persistence.flush();
+    await age();
+    expect((await app.readOwnerless()).items).toEqual([]);
+    await restore(app);
+    expect((await stored(app)).templates).toContainEqual(
+      expect.objectContaining({ id: mine.id, documentId: 'doc_mine', order: mine.order }),
+    );
+    expect(await textOf(app, 'doc_mine')).toBe('The trick');
   });
 });
 

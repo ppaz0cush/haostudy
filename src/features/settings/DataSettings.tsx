@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router';
-import { emptySnapshot, replaceWorkspace, useEntities, type WorkspaceSnapshot } from '@/data';
+import { replaceWorkspace, startingSnapshot, useEntities, type WorkspaceSnapshot } from '@/data';
 import { routes } from '@/navigation';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
@@ -96,7 +96,7 @@ function ReplaceSettings() {
       </SettingRow>
       <SettingRow
         label="Empty workspace"
-        description="For starting with your own knowledge. The kinds of connection are kept."
+        description="For starting with your own knowledge. The kinds of connection are kept, and the templates are those from the beginning."
       >
         <Button
           onClick={() =>
@@ -104,10 +104,7 @@ function ReplaceSettings() {
               title: 'Start with an empty workspace?',
               confirmLabel: 'Start empty',
               progress: 'Preparing',
-              load: () =>
-                emptySnapshot({
-                  relationshipTypes: [...useEntities.getState().relationshipTypes.values()],
-                }),
+              load: () => startingSnapshot([...useEntities.getState().relationshipTypes.values()]),
             })
           }
         >

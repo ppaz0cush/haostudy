@@ -1,4 +1,4 @@
-import { COLLECTION_NAMES } from '@/domain';
+import { COLLECTION_NAMES, STARTING_TEMPLATE_TEXTS, STARTING_TEMPLATES } from '@/domain';
 import type { WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
 import type { CompleteSnapshot, UnsavedChange } from './gateway/types';
 import { applyChanges, recognizeOwn } from './merge';
@@ -34,4 +34,12 @@ export const emptySnapshot = (
   documents: [],
   drawings: [],
   attachments: [],
+});
+
+/** What somebody who starts without content gets. */
+export const startingSnapshot = (
+  relationshipTypes: WorkspaceCollections['relationshipTypes'],
+): WorkspaceSnapshot => ({
+  ...emptySnapshot({ relationshipTypes, templates: [...STARTING_TEMPLATES] }),
+  documents: [...STARTING_TEMPLATE_TEXTS],
 });
