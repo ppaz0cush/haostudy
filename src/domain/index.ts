@@ -5,4 +5,5 @@ export * from './ids';
 export * from './operations';
 export * from './queries';
 export * from './references';
+export * from './starting-templates';
 export * from './transaction';

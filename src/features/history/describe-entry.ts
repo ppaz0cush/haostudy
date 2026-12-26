@@ -12,6 +12,7 @@ const NOUNS: Record<CollectionName, [string, string]> = {
   topics: ['topic', 'topics'],
   relationshipTypes: ['kind of connection', 'kinds of connection'],
   savedViews: ['view', 'views'],
+  templates: ['template', 'templates'],
   relationships: ['connection', 'connections'],
   boardNodes: ['place on a board', 'places on boards'],
   questionReviews: ['review', 'reviews'],

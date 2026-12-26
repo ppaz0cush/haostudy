@@ -19,6 +19,7 @@ export const SHORTCUTS = {
   previousItem: { keys: 'alt+arrowup', label: 'Previous item in panel', group: 'General' },
   nextItem: { keys: 'alt+arrowdown', label: 'Next item in panel', group: 'General' },
   expandPanel: { keys: 'mod+shift+e', label: 'Open panel as full page', group: 'General' },
+  startWith: { keys: 'tab', label: 'Choose a template in an empty text', group: 'General' },
   editOption: { keys: 'f2', label: 'Edit a topic or view in its list', group: 'General' },
 
   goKnowledge: { keys: 'g k', label: 'Knowledge', group: 'Go to' },

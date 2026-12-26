@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { textIdOf, useDocument, useEntities, type TextOwner } from '@/data';
-import { referencedDrawingIds, type Concept, type Id, type Question } from '@/domain';
+import { referencedDrawingIds, type Id } from '@/domain';
 import { Dialog } from '@/shared/ui/Dialog';
 import { EmptyState } from '@/shared/ui/feedback';
 import { Tabs, type TabItem } from '@/shared/ui/Tabs';
-import { DetailHistory } from './DetailHistory';
+import { DetailHistory, type DetailHistoryProps } from './DetailHistory';
 import { DrawingHistory } from './DrawingHistory';
 import { closeHistory } from './history-session';
 import { TextHistory } from './TextHistory';
@@ -12,10 +12,12 @@ import { TrashLink } from './TrashLink';
 
 type HistoryTab = 'text' | 'drawings' | 'details';
 
-/** Everything that a concept or question has been, with a way back to it. */
+const NOUNS = { concepts: 'concept', questions: 'question', templates: 'template' };
+
+/** Everything that a concept, question or template has been, with a way back to it. */
 export function HistoryDialog({ owner }: { owner: TextOwner }) {
-  const { collection, id } = owner;
-  const record: Concept | Question | undefined = useEntities((state) => state[collection].get(id));
+  const record = useEntities((state) => state[owner.collection].get(owner.id));
+  const details = useDetails(owner);
   const document = useDocument(textIdOf(owner));
   const [tab, setTab] = useState<HistoryTab>('text');
   const [chosen, setChosen] = useState<Id | null>(null);
@@ -29,9 +31,10 @@ export function HistoryDialog({ owner }: { owner: TextOwner }) {
   const drawing = chosen ?? first;
 
   const tabs: TabItem<HistoryTab>[] = [
-    { value: 'text', label: collection === 'concepts' ? 'Text' : 'Answer' },
+    { value: 'text', label: owner.collection === 'questions' ? 'Answer' : 'Text' },
     ...(drawing ? [{ value: 'drawings', label: 'Drawings' } as const] : []),
-    { value: 'details', label: 'Details' },
+    // A template has nothing but its name and its text.
+    ...(details ? [{ value: 'details', label: 'Details' } as const] : []),
   ];
 
   return (
@@ -39,7 +42,7 @@ export function HistoryDialog({ owner }: { owner: TextOwner }) {
       open
       onOpenChange={closeHistory}
       title="Version history"
-      description={record?.title}
+      description={record && ('title' in record ? record.title : record.name)}
       className="top-[6vh] h-[88vh] max-h-none w-[min(64rem,calc(100vw-2rem))]"
     >
       {record ? (
@@ -63,15 +66,23 @@ export function HistoryDialog({ owner }: { owner: TextOwner }) {
           {tab === 'drawings' && drawing && (
             <DrawingHistory ids={[...drawings]} chosen={drawing} onChoose={setChosen} />
           )}
-          {tab === 'details' && <DetailHistory owner={owner} record={record} />}
+          {tab === 'details' && details && <DetailHistory {...details} />}
         </>
       ) : (
         <EmptyState
-          title={`This ${collection === 'concepts' ? 'concept' : 'question'} no longer exists`}
+          title={`This ${NOUNS[owner.collection]} no longer exists`}
           description="What was deleted can be restored from the trash, with its text."
           action={<TrashLink />}
         />
       )}
     </Dialog>
   );
+}
+
+function useDetails({ collection, id }: TextOwner): DetailHistoryProps | null {
+  const record = useEntities((state) =>
+    collection === 'templates' ? undefined : state[collection].get(id),
+  );
+  if (!record || collection === 'templates') return null;
+  return { owner: { collection, id }, record };
 }

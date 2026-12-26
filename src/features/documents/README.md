@@ -33,6 +33,9 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   otherwise `DocumentReader.test.tsx` fails. `TableView`, `FileView`, `CodeView` and `InlineContent` are its parts.
 - `DrawingBlock.tsx`, `BlockMenu.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, its
   entry in the “/” menu, and pasting, which creates independent copies.
+- `StartLine.tsx` offers the templates while the text is one empty line, and `insert-template.ts` puts a copy of one at the cursor, as one step
+  for Ctrl+Z. The line lies over the space that `editor-theme.css` reserves for it, so nothing moves when it goes. Which templates there
+  are and how they are changed is in `features/templates`.
 - `pasted-images.ts` makes sure that images from websites are stored. BlockNote prefers formatted text to files, so an image
   copied in a browser would only be linked. Images within pasted text are downloaded afterwards, if the website allows it.
   What was undone at that moment is a link again when redo brings it back, and is downloaded then.

@@ -9,7 +9,11 @@ export const drawingSchema = named(
       version: versionField,
       text: z.string().meta({ description: 'All text in the drawing' }),
       shownIn: z
-        .object({ type: z.enum(['concept', 'question']), id: z.string(), title: z.string() })
+        .object({
+          type: z.enum(['concept', 'question', 'template']),
+          id: z.string(),
+          title: z.string(),
+        })
         .nullable()
         .meta({ description: 'Whose document shows it. Null: none does at the moment' }),
       picture: z

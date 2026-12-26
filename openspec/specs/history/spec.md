@@ -83,7 +83,7 @@ The app SHALL show what the title, description, note, status, priority, confiden
 
 ### Requirement: Trash
 
-The app SHALL list everything that was deleted, latest first, until the user deletes it for good: concepts, questions, boards, topics, connections, kinds of connection and views. What was deleted in one step SHALL be one entry that says what it was, what belonged to it, when it was deleted and by whom. The trash SHALL be reachable from the sidebar, the commands, the settings, and the address of something that was deleted. Every message about a deletion of knowledge SHALL mention it.
+The app SHALL list everything that was deleted, latest first, until the user deletes it for good: concepts, questions, boards, topics, connections, kinds of connection, views and templates. What was deleted in one step SHALL be one entry that says what it was, what belonged to it, when it was deleted and by whom. The trash SHALL be reachable from the sidebar, the commands, the settings, and the address of something that was deleted. Every message about a deletion of knowledge SHALL mention it.
 
 #### Scenario: A concept with its connections
 

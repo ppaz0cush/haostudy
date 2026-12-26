@@ -13,12 +13,14 @@ import {
   createRelationship,
   createRelationshipType,
   createSavedView,
+  createTemplate,
   createTopic,
   deleteBoard,
   deleteConcepts,
   deleteQuestions,
   deleteRelationshipType,
   deleteSavedView,
+  deleteTemplate,
   deleteTopic,
   EMPTY_QUESTION_FILTER,
   ensureFallbackRelationshipType,
@@ -473,6 +475,13 @@ describe('questions and topics', () => {
     run((tx) => deleteTopic(tx, topics[0]!.id));
     run((tx) => createTopic(tx, { name: 'Java' }));
     expect(inOrder(state().topics.values())).toEqual(['Kafka', 'Zookeeper', 'Java']);
+
+    const templates = ['Design problem', 'Pattern', 'Story'].map((name) =>
+      run((tx) => createTemplate(tx, { name })),
+    );
+    run((tx) => deleteTemplate(tx, templates[0]!.id));
+    run((tx) => createTemplate(tx, { name: ' Coding problem ' }));
+    expect(inOrder(state().templates.values())).toEqual(['Pattern', 'Story', 'Coding problem']);
   });
 
   it('deleting a topic keeps what was filed under it', () => {

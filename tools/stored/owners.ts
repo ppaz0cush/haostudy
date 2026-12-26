@@ -2,7 +2,7 @@ import type { Id } from '@/domain';
 import { readStored, type WireTables } from './records.ts';
 import type { Source } from './source.ts';
 
-/** What the user calls each document: its concept, or the question that it answers. */
+/** What the user calls each document: its concept or template, or the question that it answers. */
 export function nameOwners(records: WireTables): Map<Id, string> {
   const owners = new Map<Id, string>();
   for (const { documentId, title } of readStored(records, 'concepts')) {
@@ -10,6 +10,9 @@ export function nameOwners(records: WireTables): Map<Id, string> {
   }
   for (const { answerDocumentId, title } of readStored(records, 'questions')) {
     if (answerDocumentId) owners.set(answerDocumentId, `answer to “${title}”`);
+  }
+  for (const { documentId, name } of readStored(records, 'templates')) {
+    if (documentId) owners.set(documentId, `template “${name}”`);
   }
   return owners;
 }

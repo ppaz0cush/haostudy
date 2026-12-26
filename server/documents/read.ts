@@ -18,10 +18,11 @@ interface Records {
   documents: readonly Found<'documents'>[];
   concepts?: readonly Found<'concepts'>[];
   questions?: readonly Found<'questions'>[];
+  templates?: readonly Found<'templates'>[];
 }
 
 interface Owner {
-  table: 'concepts' | 'questions';
+  table: 'concepts' | 'questions' | 'templates';
   id: Id;
   title: string;
 }
@@ -34,17 +35,23 @@ interface Text {
 }
 
 /** Brings together a text and whose it is. One of the two can be missing, but not both. */
-export function textOf(id: Id, { documents, concepts = [], questions = [] }: Records): Text {
+export function textOf(
+  id: Id,
+  { documents, concepts = [], questions = [], templates = [] }: Records,
+): Text {
   const concept = concepts[0]?.value;
   const question = questions[0]?.value;
-  const named = concept?.documentId ?? question?.answerDocumentId;
+  const template = templates[0]?.value;
+  const named = concept?.documentId ?? question?.answerDocumentId ?? template?.documentId;
   const document = documents.find((found) => found.id === named) ?? documents[0];
-  if (!document && !concept && !question) throw notFound('documents', id);
+  if (!document && !concept && !question && !template) throw notFound('documents', id);
   const owner: Owner | null = concept
     ? { table: 'concepts', id: concept.id, title: concept.title }
     : question
       ? { table: 'questions', id: question.id, title: question.title }
-      : null;
+      : template
+        ? { table: 'templates', id: template.id, title: template.name }
+        : null;
   return {
     documentId: document?.id ?? named ?? documentIdFor(id),
     document,
@@ -82,8 +89,8 @@ export async function readDocument(
   id: Id,
   format: Format,
 ): Promise<DocumentAnswer> {
-  const { documents, concepts, questions } = targetOf(id);
-  const text = textOf(id, await read(db, { documents, concepts, questions }));
+  const { documents, concepts, questions, templates } = targetOf(id);
+  const text = textOf(id, await read(db, { documents, concepts, questions, templates }));
   const document = toDocument(text, format);
   if (!document) {
     throw new ApiError(

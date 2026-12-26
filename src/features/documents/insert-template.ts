@@ -1,0 +1,60 @@
+import { copyText } from '@/data';
+import { isEmptyDocument, type Template } from '@/domain';
+import { reasonOf } from '@/shared/lib/format';
+import { toast } from '@/shared/ui/toast';
+import { toEditor, type DocumentEditor } from './editor-schema';
+
+type EditorBlock = DocumentEditor['document'][number];
+
+const isEmptyLine = ({ content, children }: EditorBlock) =>
+  Array.isArray(content) && content.length === 0 && children.length === 0;
+
+/** Whether nothing was written and nothing chosen, not even a heading. Asked with every key, so it must not read the text. */
+export function isUntouched(editor: DocumentEditor): boolean {
+  const lines = editor.prosemirrorState.doc.firstChild;
+  const [line] = lines?.childCount === 1 ? lines.children : [];
+  return (
+    line?.childCount === 1 &&
+    line.firstChild?.type.name === 'paragraph' &&
+    line.firstChild.content.size === 0
+  );
+}
+
+/**
+ * Inserts a copy of the template at the cursor, as one step for undo, and puts the cursor where there is something to
+ * write first.
+ */
+export async function insertTemplate(
+  editor: DocumentEditor,
+  { name, documentId }: Template,
+): Promise<void> {
+  try {
+    const blocks = documentId ? await copyText(documentId) : [];
+    // The user may have left the page meanwhile.
+    if (!editor.domElement) return;
+    if (isEmptyDocument(blocks)) {
+      toast({ title: `“${name}” is empty`, description: 'Write in it under Settings, Templates.' });
+      return;
+    }
+    editor.transact(() => {
+      const { block } = editor.getTextCursorPosition();
+      const inserted = isEmptyLine(block)
+        ? editor.replaceBlocks([block], toEditor(blocks)).insertedBlocks
+        : editor.insertBlocks(toEditor(blocks), block, 'after');
+      startWriting(editor, inserted as EditorBlock[]);
+    });
+    editor.focus();
+  } catch (error) {
+    toast({ title: `“${name}” could not be inserted`, description: reasonOf(error) });
+  }
+}
+
+function startWriting(editor: DocumentEditor, inserted: EditorBlock[]): void {
+  const inOrder = (blocks: EditorBlock[]): EditorBlock[] =>
+    blocks.flatMap((block) => [block, ...inOrder(block.children)]);
+  const all = inOrder(inserted);
+  const line = all.find(isEmptyLine);
+  // Without an empty line, Enter behind the first heading makes one.
+  const place = line ?? all.find(({ type }) => type === 'heading') ?? all.at(-1);
+  if (place) editor.setTextCursorPosition(place, 'end');
+}
