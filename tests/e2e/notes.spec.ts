@@ -130,6 +130,27 @@ test('Backspace never moves a line into a part that is closed', async ({ page, s
   await expect(editor.getByText('Inside.After')).toBeVisible();
 });
 
+test('a template with a closed part opens where writing begins', async ({ page, server }) => {
+  const source = await writeConcept(server, '## Great\n\nA queue in front.\n');
+  const editor = await open(page, source);
+  await editor.getByText('Great').dblclick();
+  await turnInto(page, 'Toggle heading 2');
+  await waitUntilSaved(page);
+  await page.getByRole('button', { name: 'Concept actions' }).click();
+  await page.getByRole('menuitem', { name: 'Save as template…' }).click();
+  await page.keyboard.type('Solutions');
+  await page.getByText('Only the headings').click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved the template “Solutions”')).toBeVisible();
+
+  await open(page, await writeConcept(server));
+  await page.keyboard.type('/solutions');
+  await page.getByRole('option', { name: 'Solutions' }).click();
+  await expect(editor.getByText('Great')).toBeVisible();
+  await page.keyboard.type('A queue of my own');
+  await expect(editor.getByText('A queue of my own')).toBeVisible();
+});
+
 test('the headings of a long answer appear with it, and lead to their section', async ({
   page,
   server,

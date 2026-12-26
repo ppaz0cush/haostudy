@@ -36,8 +36,9 @@ export function BlockMenu({ editor }: { editor: DocumentEditor }) {
       getItems={async (query) =>
         query
           ? findBlockTypes(query, templates)
-          : [...BLOCK_GROUPS, { name: 'Templates', types: templates }].flatMap(({ name, types }) =>
-              types.map((type, index) => (index === 0 ? { ...type, group: name } : type)),
+          : BLOCK_GROUPS.toSpliced(-1, 0, { name: 'Templates', types: templates }).flatMap(
+              ({ name, types }) =>
+                types.map((type, index) => (index === 0 ? { ...type, group: name } : type)),
             )
       }
       suggestionMenuComponent={Menu}
@@ -75,10 +76,10 @@ function Menu({ items, selectedIndex, onItemClick }: SuggestionMenuProps<Entry>)
       className={cn(MENU_POPUP, 'w-64')}
     >
       {items.map((entry, index) => {
-        const { label, icon: Icon, hint, group } = entry;
+        const { label, icon: Icon, hint, group, template } = entry;
         const isSelected = index === selectedIndex;
         return (
-          <div key={label}>
+          <div key={template?.id ?? label}>
             {group && <div className={MENU_LABEL}>{group}</div>}
             <div
               id={`bn-suggestion-menu-item-${index}`}

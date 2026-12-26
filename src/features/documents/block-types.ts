@@ -88,7 +88,7 @@ const PARTS: readonly BlockType[] = [
   },
   {
     label: 'Callout',
-    icon: CALLOUT_LOOK.tip.icon,
+    icon: CALLOUT_LOOK.note.icon,
     type: CALLOUT_BLOCK,
     hint: 'Box for a hint',
     aliases: ['hint', 'box', 'info', 'admonition', 'alert', 'highlight', 'panel'],
