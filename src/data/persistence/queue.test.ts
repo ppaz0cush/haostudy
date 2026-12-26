@@ -63,6 +63,17 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('persistence queue', () => {
+  it('saves what somebody is typing at this moment, too, when everything is to be saved', async () => {
+    const { queue, saved } = setup();
+    const field = {};
+    addWaitingInput(field, () => {
+      removeWaitingInput(field);
+      queue.enqueue([change('1', 'typed a moment ago')]);
+    });
+    expect(await queue.flush()).toBe(true);
+    expect(saved).toEqual([['typed a moment ago']]);
+  });
+
   it('waits for a pause and writes only the newest version of a record', async () => {
     const { queue, saved } = setup();
     for (const title of ['a', 'b', 'c']) {

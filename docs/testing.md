@@ -10,7 +10,8 @@
 | `npx vitest run --project tools` | the tools, with databases and backups in temporary folders. Not part of `check`, but GitHub runs them | 90 s  |
 
 `check` runs by itself before every commit and merge, and refuses it when something fails (`.githooks`, switched on by
-`npm install`). It looks at the files as they are, not only at what is part of the commit. Git does not ask it for commits that
+`npm install`). It looks at the files as they are, not only at what is part of the commit. When nothing but Markdown has changed, only what
+reads documents is checked (`check:docs`): a new test of that kind has to be named there. Git does not ask it for commits that
 `rebase`, `cherry-pick` and `revert` make, so run it yourself after those. Run `test:e2e` when behavior
 changed, and `test:perf` after changes to tables, boards, the editor or the data layer.
 
