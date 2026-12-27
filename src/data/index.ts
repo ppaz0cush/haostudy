@@ -1,5 +1,6 @@
 export {
   changePassword,
+  connectAi,
   connection,
   createAccessKey,
   listAccess,

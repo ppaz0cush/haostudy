@@ -11,6 +11,7 @@ import {
   type AccountStatus,
 } from '@/contract';
 import { ApiError } from '../http/errors';
+import { requireSmallBody } from '../http/protection';
 import { answers, body, createRouter, described, type AppEnv } from '../http/router';
 import {
   readSession,
@@ -20,9 +21,9 @@ import {
   requireSession,
   sendSession,
 } from './access';
-import { countAttempt, forgetAttempts } from './attempts';
-import { identifyClient, rememberBrowser } from './known-browsers';
-import { isProofOf, readCredentials, replacePassword, setFirstPassword } from './password';
+import { checkPassword } from './check-password';
+import { rememberBrowser } from './known-browsers';
+import { readCredentials, replacePassword, setFirstPassword } from './password';
 import {
   changePermission,
   createSession,
@@ -45,19 +46,6 @@ const signedIn = z.object({
 });
 const status = described<AccountStatus>('Whether somebody is signed in, and how to do that');
 
-/** Fails when the proof is wrong, and after too many of those also when it is right. */
-async function checkPassword(c: Context<AppEnv>, proof: string): Promise<void> {
-  const { DB: db } = c.env;
-  const credentials = await readCredentials(db);
-  if (!credentials) throw new ApiError('setup_required', 'There is no password yet');
-  const client = await identifyClient(c);
-  await countAttempt(db, client);
-  if (!(await isProofOf(proof, credentials))) {
-    throw new ApiError('wrong_password', 'The password is not correct');
-  }
-  await forgetAttempts(db, client);
-}
-
 async function startSession(c: Context<AppEnv>) {
   const name = describeBrowser(c.req.header('User-Agent'));
   const { token } = await createSession(c.env.DB, 'browser', name);
@@ -66,7 +54,9 @@ async function startSession(c: Context<AppEnv>) {
 }
 
 /** Signing in and out. These routes can be used by everybody. */
-export const signInRoutes = createRouter()
+export const signInRoutes = createRouter();
+signInRoutes.use('/account/*', requireSmallBody);
+signInRoutes
   .openapi(
     createRoute({
       method: 'get',

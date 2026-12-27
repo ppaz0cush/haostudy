@@ -1,3 +1,4 @@
+import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import { ApiError } from './errors';
 import type { AppEnv } from './router';
@@ -47,4 +48,12 @@ export const requireSafeAddress = createMiddleware<AppEnv>(async (context, next)
     }
   }
   await next();
+});
+
+/** For what everybody can use without signing in: nothing that belongs there is longer. Measured before anything reads it. */
+export const requireSmallBody = bodyLimit({
+  maxSize: 16 * 1024,
+  onError: () => {
+    throw new ApiError('too_large', 'The request is too long');
+  },
 });

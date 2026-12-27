@@ -2,6 +2,7 @@
 
 Puts the features together. Nothing imports from here.
 
+- `../main.tsx` is the beginning. For the address `/connect` it shows only the page on which the user lets an AI in (`features/connect`).
 - `Root.tsx` shows what comes before the app: signing in, choosing a password, the first data, or an error. `startup.ts` finds out
   which, and connects the server.
 - `router.tsx` maps URLs to pages; each feature's pages are a separate chunk. `startup.ts` fetches all of them ahead of time, and

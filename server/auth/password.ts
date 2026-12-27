@@ -19,7 +19,7 @@ export async function hashSecret(secret: string): Promise<string> {
 }
 
 /** Takes the same time wherever the first difference is. */
-function isEqual(a: string, b: string): boolean {
+export function isEqual(a: string, b: string): boolean {
   let difference = a.length ^ b.length;
   for (let index = 0; index < a.length; index++) {
     difference |= a.charCodeAt(index) ^ b.charCodeAt(index);

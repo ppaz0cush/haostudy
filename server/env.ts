@@ -5,4 +5,6 @@ export interface Env {
   /** The files of the app. */
   ASSETS: Fetcher;
   ENVIRONMENT: 'local' | 'production';
+  /** Only for trying out how an AI renews its access. Counts for nothing in production. */
+  ACCESS_TOKEN_SECONDS?: string;
 }

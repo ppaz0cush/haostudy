@@ -45,7 +45,7 @@ const toSession = ({ kind, permission, ...rest }: Row): Session => ({
 });
 
 /** What an AI sends with each request begins like this. It is valid for a while, and only at the address for AIs. */
-const AI_TOKEN = 'hsa_';
+export const AI_TOKEN = 'hsa_';
 
 /** Only a hash of the token is stored, so nobody can sign in with what is in the database. */
 export async function createSession(
