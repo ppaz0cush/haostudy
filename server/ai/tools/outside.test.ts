@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { DocBlock } from '@/domain';
+import { readToolList } from '../../testing/ai';
 import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
 
@@ -117,4 +118,19 @@ it('an image that was stored first is shown', async () => {
   });
   expect(notes).toBeUndefined();
   expect(await typesOf(concepts[0]!.id)).toEqual(['paragraph', 'image']);
+});
+
+it('no tool that takes a text is forgotten here', async () => {
+  const { tools } = await readToolList();
+  const taking = tools.filter(
+    ({ annotations, inputSchema }) =>
+      !annotations?.readOnlyHint && JSON.stringify(inputSchema).includes('Markdown'),
+  );
+  // A new one needs `textFrom` or `textEdit`, and a line in the tests above.
+  expect(taking.map(({ name }) => name).toSorted()).toEqual([
+    'create_graph',
+    'edit_text',
+    'save_concepts',
+    'save_questions',
+  ]);
 });
