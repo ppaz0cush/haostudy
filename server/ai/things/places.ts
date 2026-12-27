@@ -6,7 +6,7 @@ import { getTopic } from '../../topics/topics';
 import { getView } from '../../views/views';
 import { PATHS } from '../addresses';
 import { LISTS, filterOf, type Filter } from '../lists';
-import { fieldsOf, listed, namesOf, paragraphs, type Reader } from './thing';
+import { listed, namesOf, paragraphs, type Reader } from './thing';
 
 export const readBoard: Reader = async ({ DB: db }, id) => {
   const board = await getBoard(db, id, ['nodes', 'connections']);
@@ -118,7 +118,7 @@ export const readSubpage: Reader = async ({ DB: db }, id) => {
 
 export const readView: Reader = async ({ DB: db }, id) => {
   const view = await getView(db, id);
-  const { name, subpageIds, filter: _, ...fields } = fieldsOf(view);
+  const { name, subpageIds, filter: _, ...fields } = view;
   const filter = filterOf(view);
   const [subpages, found] = await Promise.all([
     namesOf(db, 'subpages', subpageIds),

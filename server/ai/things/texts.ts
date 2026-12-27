@@ -6,11 +6,19 @@ import { readRecord } from '../../shared/read';
 import { getTemplate } from '../../templates/templates';
 import { PATHS } from '../addresses';
 import { describeDrawing } from './drawn';
-import { fieldsOf, paragraphs, type Reader } from './thing';
+import { documentOf, fieldsOf, paragraphs, textVersionOf, type Reader } from './thing';
 
 export const readTemplate: Reader = async ({ DB: db }, id) => {
-  const { name, markdown, ...fields } = await getTemplate(db, id);
-  return { title: name, text: markdown, path: PATHS.template(id), fields };
+  const [{ name, markdown, ...fields }, text] = await Promise.all([
+    getTemplate(db, id),
+    documentOf(db, id, 'markdown'),
+  ]);
+  return {
+    title: name,
+    text: markdown,
+    path: PATHS.template(id),
+    fields: { ...fields, ...textVersionOf(text) },
+  };
 };
 
 /** A text that belongs to nothing any more. What belongs to something is read together with it. */
@@ -33,7 +41,7 @@ async function pathOf(db: D1Database, shownIn: DrawingAnswer['shownIn']): Promis
 
 export const readDrawing: Reader = async ({ DB: db }, id) => {
   const [drawing, content] = await Promise.all([getDrawing(db, id), getDrawingContent(db, id)]);
-  const { text: _, ...fields } = fieldsOf(drawing);
+  const { text: _, ...fields } = drawing;
   const { shownIn, picture } = fields;
   return {
     title: shownIn ? `Drawing in "${shownIn.title}"` : 'Drawing that no text shows',

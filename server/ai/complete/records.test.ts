@@ -97,6 +97,16 @@ beforeAll(async () => {
   ai = await startAi('write');
 });
 
+it('everything that a tool can change says its version, without which the tool refuses', async () => {
+  const without: TableName[] = [];
+  for (const table of TABLES) {
+    const { metadata } = await ai.ask('fetch', { id: ONE_OF_EACH[table].id });
+    if (!('version' in metadata)) without.push(table);
+  }
+  // Files, practice and attempts stay as they are, and places on a board are changed with the board.
+  expect(without.toSorted()).toEqual(['attachments', 'attempts', 'boardNodes', 'questionReviews']);
+});
+
 describe('every property', () => {
   it('of a record can be read by an AI', async () => {
     const forgotten: string[] = [];
