@@ -43,7 +43,7 @@ export const editTextTool = defineChange({
   title: 'Edit a text',
   description: `Changes the text of a concept, or the answer to a question: up to ${MOST_CHANGES} changes in one step with ${MOST_CHARACTERS} characters together, all of them or none. It also writes the first text of something that has none. A text consists of blocks: paragraphs, headings, points of lists, code and so on.
 
-To add something, "add_at_end" needs nothing else. For everything in the middle, first read the text with read_text and format "parts": it has the id of each block and the \`version\`. Whatever replaces or removes something needs this version, so that nothing gets lost that the user has written meanwhile. The answer has the next one: with that, go on without reading again.
+To add something, "add_at_end" needs nothing else. For everything in the middle, first read the text with read_text and format "parts": it has the id of each block and the \`version\`. Whatever replaces or removes something needs this version, once beside \`changes\`, so that nothing gets lost that the user has written meanwhile. The answer has the next one: with that, go on without reading again.
 
 Change as little as possible: replace the one paragraph and not the whole text. These are the user's words, so do not correct or rephrase what he has not asked you to change, and add new knowledge where it belongs, in his language and style. With "replace_everything", everything that is not in your text disappears.
 

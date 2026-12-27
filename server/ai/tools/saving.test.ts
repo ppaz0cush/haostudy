@@ -206,7 +206,9 @@ it('topics, subpages and kinds of connections are created and changed', async ()
 it('practice is recorded as it happens now', async () => {
   const id = await program.create('/questions', { title: 'What is a lock?' });
   const answer = await ai.use('record_practice', { answers: [{ questionId: id, confidence: 2 }] });
-  expect(answer.error).toBeUndefined();
+  expect(answer).toMatchObject({ recorded: [{ questionId: id, confidence: 2 }] });
+  // It would allow the AI to replace a note that it has not read.
+  expect(JSON.stringify(answer)).not.toContain('"version"');
   expect(await program.ask('GET', `/questions/${id}`)).toMatchObject({
     confidence: 2,
     reviewCount: 1,

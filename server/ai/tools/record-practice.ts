@@ -31,6 +31,10 @@ export const recordPracticeTool = defineChange({
         placed(`answers.${index}`, () => ofRecord(newReview(questionId, review))),
       ),
     );
-    return edit(editor, { load, change: (copy) => ({ recorded: change(copy) }) });
+    return edit(editor, {
+      load,
+      // The version would also fit the question, whose note the AI may not have read.
+      change: (copy) => ({ recorded: change(copy).map((it) => ({ ...it, version: undefined })) }),
+    });
   },
 });
