@@ -127,6 +127,19 @@ test.describe('an AI', () => {
     expect(results).toEqual([]);
   });
 
+  test('on this computer is recognized by the address of its description', async ({
+    page,
+    server,
+  }) => {
+    const address = new URL(await createAi(server.url).askUser());
+    address.searchParams.set('client_id', 'https://pages.example/copilot/cli.json');
+    address.searchParams.set('redirect_uri', 'http://127.0.0.1:4567/callback');
+    await page.goto(address.href);
+    await expect(page.getByRole('heading')).toHaveText('Connect pages.example');
+    await expect(page.getByText('pages.example/copilot/cli.json')).toBeVisible();
+    await expect(page.getByText(/cannot check which program on this computer/)).toBeVisible();
+  });
+
   test('is told nothing when its request was forged', async ({ page, server }) => {
     const forged = new URL(await createAi(server.url).askUser());
     forged.searchParams.set('redirect_uri', 'https://other.example/callback');

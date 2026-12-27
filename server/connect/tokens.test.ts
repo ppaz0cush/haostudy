@@ -149,7 +149,7 @@ describe('an AI renews its access', () => {
   it('not for another AI, and not without end', async () => {
     let { refresh_token } = await ai.connect(user);
     expect(await errorOf(ai.renew(refresh_token, { client_id: OTHER }))).toEqual(DEAD);
-    for (let time = 1; time < 30; time++) {
+    for (let time = 1; time < 100; time++) {
       ({ refresh_token } = await (await ai.renew(refresh_token)).json<Tokens>());
     }
     const refused = await ai.renew(refresh_token);
