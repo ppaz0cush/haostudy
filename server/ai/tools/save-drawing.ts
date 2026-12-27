@@ -16,6 +16,10 @@ const { into, caption, elements } = newDrawingSchema.shape;
 
 type SavedDrawing = ElementsAnswer & Partial<DrawingAdded>;
 
+/** Without them, an AI tells the user that he sees an old picture, and leaves a caption that is wrong now. */
+const PICTURE = 'The user sees it as it is now: the app makes a new picture by itself.';
+const CAPTION = 'Its caption is as before. If that is wrong now, change it with edit_text.';
+
 export const saveDrawingTool = defineChange({
   name: 'save_drawing',
   title: 'Save a drawing',
@@ -70,6 +74,7 @@ So that it is easy to read:
           elements: all.length,
           ...(id &&
             (type === 'concept' || type === 'question') && { url: origin + PATHS[type](id) }),
+          note: drawing.id ? `${PICTURE} ${CAPTION}` : PICTURE,
         };
       },
     });

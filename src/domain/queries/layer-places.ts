@@ -6,13 +6,17 @@ const LINE_GAP = 18;
 const LAYER_GAP = 78;
 const MOST_LAYER_GAP = 220;
 const PLACE_ROUNDS = 16;
+/** Of the words on a line. */
+const WORDS_HEIGHT = 20;
 /** Lines cannot give way. */
 const LINE_WEIGHT = 100;
+
+const middleOf = (spots: readonly Spot[]): number =>
+  spots.reduce((sum, { x }) => sum + x, 0) / spots.length;
 
 /** The first rounds bring together what is connected. The others keep nodes away from the straight lines that pass their layer. */
 export function placeLayers(layers: readonly Spot[][]): void {
   for (const layer of layers) settle(layer, () => 0);
-  const middle = (spot: Spot) => spot.ends.reduce((sum, { x }) => sum + x, 0) / spot.ends.length;
   const rounds = roundsFor(layers, PLACE_ROUNDS);
   let fewest = Infinity;
   let best = new Map<Spot, number>();
@@ -24,7 +28,7 @@ export function placeLayers(layers: readonly Spot[][]): void {
       for (const spot of layer) if (spot.id === null) followLine(spot);
       if (round >= rounds / 2) layer.sort((a, b) => a.x - b.x);
       settle(layer, (spot) =>
-        spot.id === null ? spot.x : spot.x + (middle(spot) - spot.x) * pull,
+        spot.id === null ? spot.x : spot.x + (middleOf(spot.ends) - spot.x) * pull,
       );
     }
     if (round < rounds / 2) continue;
@@ -36,15 +40,31 @@ export function placeLayers(layers: readonly Spot[][]): void {
     best = new Map(layers.flat().map((spot) => [spot, spot.x]));
   }
   for (const [spot, x] of best) spot.x = x;
+  straighten(layers, 'below');
+  straighten(layers.toReversed(), 'above');
   placeInHeight(layers);
 }
 
-/** To where the line between its two ends really passes the layer, as wide as it is until it has passed. */
+/** What is alone in each of the first layers stands in the middle of what it leads to. So a chain into the graph is straight. */
+function straighten(layers: readonly Spot[][], inside: 'above' | 'below'): void {
+  const end = layers.findIndex(({ length }) => length > 1);
+  for (const [spot] of layers.slice(0, end).toReversed()) {
+    const next = spot![inside];
+    if (next.every(({ id }) => id !== null)) spot!.x = middleOf(next);
+  }
+}
+
+/** To where the line between its two ends really passes the layer, as wide as it and its words are there. */
 function followLine(spot: Spot): void {
-  const [upper, lower] = spot.ends as [Spot, Spot];
-  const slope = (lower.x - upper.x) / (lower.y - upper.y);
-  spot.x = upper.x + slope * (spot.y - upper.y);
+  const [from, to] = spot.ends as [Spot, Spot];
+  const slope = (to.x - from.x) / (to.y - from.y);
+  spot.x = from.x + slope * (spot.y - from.y);
   spot.width = Math.abs(slope) * spot.height;
+  // The words are in the middle of the line.
+  const below = (from.y + to.y) / 2 - spot.y;
+  if (Math.abs(below) < (spot.height + WORDS_HEIGHT) / 2) {
+    spot.width = Math.max(spot.width, spot.words + 2 * Math.abs(slope * below));
+  }
 }
 
 function countCovered(layers: readonly Spot[][]): number {

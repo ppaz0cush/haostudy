@@ -165,7 +165,7 @@ describe('fetch', () => {
     ];
     const drawing = await program.create('/drawings', { into, elements });
     const { text } = await read(`drawing:${drawing}`);
-    const [, ...lines] = text.split('\n');
+    const lines = text.split('\n').filter((line: string) => line.startsWith('{'));
     expect(lines.map((line: string) => JSON.parse(line))).toMatchObject(elements);
   });
 

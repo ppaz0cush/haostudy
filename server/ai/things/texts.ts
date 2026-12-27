@@ -42,7 +42,9 @@ export const readDrawing: Reader = async ({ DB: db }, id) => {
     title: shownIn ? `Drawing in "${shownIn.title}"` : 'Drawing that no text shows',
     text: paragraphs(
       describeDrawing(content),
-      picture && `get_file with "${picture.fileId}" has the picture itself, as SVG.`,
+      picture
+        ? `get_file with "${picture.fileId}" has the picture itself, as SVG.`
+        : 'The app makes a picture of it as soon as the user sees it.',
     ),
     path: await pathOf(db, shownIn),
     fields,

@@ -42,7 +42,7 @@ export function layeredLayout(
     const words = Math.min(WIDEST_WORDS, label.length * LETTER);
     from.words = Math.max(from.words, words);
     to.words = Math.max(to.words, words);
-    return [[from, to]];
+    return [[from, to, words]];
   });
   const groups = groupsOf([...spots.values()]);
   const blocks = groups

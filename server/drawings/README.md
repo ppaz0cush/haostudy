@@ -24,4 +24,4 @@ Programs and AIs read and change drawings as a flat list of boxes, words and arr
   computer at home.
 
 Excalidraw itself cannot run here. After an update of it, compare what its canvas stores for a shape with words and a connected arrow with `elements.ts` and
-`scene.ts`.
+`scene.ts`, and run `tests/e2e/drawings-by-ai.spec.ts`, where the real one opens and moves what was made here.
