@@ -37,8 +37,11 @@ through tools (`ai/`).
 - **Writing** goes through `edit` in `shared/edit.ts`. It loads the records that a change needs into a `WorkingCopy`, runs the operations of
   `src/domain/operations` on it, as the app does, and saves the differences with `saveChanges`. When somebody else was faster, it starts
   again. A change that looks at a table that was not loaded fails, because its rules would silently not apply.
+- **What a service changes is a step** (`shared/steps.ts`): what has to be loaded, and what is done with it. A route carries out one, and a tool of an AI
+  several of them at once, all or none. So a rule is written once. A step can run again, and keeps nothing from the time before.
 - **Texts** are changed block by block (`documents/`). What Markdown cannot express is only replaced when the program says so.
-- `Idempotency-Key`: the answer is saved together with the change (`shared/remembered-answers.ts`), for a day.
+- `Idempotency-Key`: the answer is saved together with the change (`shared/remembered-answers.ts`), for a day. AIs do not send one, so their
+  calls are recognized by what they say, for ten minutes and only while nobody has touched what the call has made.
 - **Filters, the order of practice, the search and the graph** exist twice: the app looks at what it has in memory (`src/domain/queries`), and
   the server asks the database, because it cannot load everything for each request. Tests compare both: `shared/filters.test.ts`,
   `search/rules.test.ts` and `graph/graph.test.ts`. Add whatever else exists twice to them.

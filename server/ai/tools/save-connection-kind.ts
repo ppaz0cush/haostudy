@@ -1,0 +1,27 @@
+import { z } from '@hono/zod-openapi';
+import { kindChange, newKind } from '../../connections/kinds';
+import { kindChangeSchema, newKindSchema } from '../../connections/schema';
+import { edit } from '../../shared/edit';
+import { placed } from '../../shared/steps';
+import { defineChange } from '../tool';
+import { saveOne, which } from './saving';
+
+export const saveConnectionKindTool = defineChange({
+  name: 'save_connection_kind',
+  title: 'Save a kind of connection',
+  description:
+    'Creates a kind of connection, or changes one that exists: with `id`, only the fields that you send, and all connections of this kind then read differently. A kind is what a connection says, such as "uses" (from the other side: "used by"). Look at the existing ones first (get_overview): the user has to know them all, so only add one that says something new and will be needed often. For a single connection, `label` in save_connections is enough.',
+  effect: 'changes',
+  input: z.strictObject({ ...which, ...kindChangeSchema.shape }),
+  covers: ['POST /connection-kinds', 'PATCH /connection-kinds/{id}'],
+  run({ editor }, kind) {
+    const { load, change } = placed('', () =>
+      saveOne(
+        kind,
+        { fields: newKindSchema, step: newKind },
+        { fields: kindChangeSchema, step: kindChange },
+      ),
+    );
+    return edit(editor, { load, change });
+  },
+});

@@ -1,5 +1,6 @@
 import type { Settings } from '@/contract';
 import { nowIso } from '@/domain';
+import type { Editor } from '../shared/edit';
 
 /** Everything that was chosen. What nobody has changed yet is missing, and the app knows its default. */
 export async function readSettings(db: D1Database): Promise<Settings> {
@@ -10,7 +11,7 @@ export async function readSettings(db: D1Database): Promise<Settings> {
 }
 
 /** Changes the given settings and leaves the others alone, so that two computers do not undo each other's. */
-export async function changeSettings(db: D1Database, settings: Settings): Promise<void> {
+export async function changeSettings({ db }: Editor, settings: Settings): Promise<void> {
   const now = nowIso();
   const statements = Object.entries(settings).map(([name, value]) =>
     db

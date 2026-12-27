@@ -1,7 +1,7 @@
 import {
   DEFAULT_NODE_SIZE,
   findFreeSpots,
-  forceLayout,
+  layeredLayout,
   suggestNodeSize,
   type BoardNode,
   type Id,
@@ -10,50 +10,54 @@ import {
 import type { WorkingCopy } from '../shared/working-copy';
 import type { NewNode } from './schema';
 
-/** The time grows with the square of the number, and a request has only a few milliseconds. */
-const MOST_ARRANGED = 30;
+/** A request has only a few milliseconds, and more than this cannot be read as a graph anyway. */
+const MOST_ARRANGED = 100;
 
 /**
- * Finds a place for every node that comes without one: a new board is arranged by how its concepts are connected,
- * like in the app; on others the new ones follow below everything that is there.
+ * Finds a place for every node that comes without one. They are arranged by how they are connected with each other,
+ * below everything that has a place, so that nothing moves and nothing is covered.
  */
 export function placeNodes(
   copy: WorkingCopy,
   existing: readonly BoardNode[],
   nodes: readonly NewNode[],
 ): Map<Id, NodePlacement> {
-  const homeless = nodes.filter(({ x }) => x === undefined).map(({ conceptId }) => conceptId);
-  const canArrange = existing.length === 0 && homeless.length === nodes.length;
-  const places =
-    canArrange && homeless.length <= MOST_ARRANGED
-      ? arrange(copy, homeless)
-      : placeBelow([...existing, ...nodes], homeless);
-  return new Map(
-    nodes.map(({ conceptId, ...given }) => {
-      const sent = Object.fromEntries(
-        Object.entries(given).filter(([, value]) => value !== undefined),
-      );
-      return [conceptId, { x: 0, y: 0, ...places.get(conceptId), ...sent }];
-    }),
-  );
-}
-
-const arrange = (copy: WorkingCopy, conceptIds: readonly Id[]): ReadonlyMap<Id, NodePlacement> =>
-  forceLayout(
-    conceptIds.map((id) => ({ id, ...suggestNodeSize(copy.get('concepts', id)?.title ?? '') })),
-    copy
-      .list('relationships')
-      .map(({ sourceId, targetId }) => ({ source: sourceId, target: targetId })),
-  );
-
-function placeBelow(
-  others: readonly (NewNode | BoardNode)[],
-  conceptIds: readonly Id[],
-): ReadonlyMap<Id, NodePlacement> {
-  const boxes = others.flatMap(
+  const homeless = nodes.filter(({ x }) => x === undefined);
+  const boxes = [...existing, ...nodes].flatMap(
     ({ x, y, width = DEFAULT_NODE_SIZE.width, height = DEFAULT_NODE_SIZE.height }) =>
       x === undefined || y === undefined ? [] : [{ x, y, width, height }],
   );
-  const spots = findFreeSpots(boxes, conceptIds.length);
-  return new Map(conceptIds.map((id, index) => [id, spots[index] ?? { x: 0, y: 0 }]));
+  const spots = findFreeSpots(boxes, homeless.length);
+  const [start = { x: 0, y: 0 }] = spots;
+  const places = new Map<Id, Partial<NodePlacement> | undefined>(
+    homeless.length > MOST_ARRANGED
+      ? homeless.map(({ conceptId }, index) => [conceptId, spots[index]])
+      : arrange(copy, homeless).map(({ id, x, y, ...size }) => [
+          id,
+          { x: start.x + x, y: start.y + y, ...size },
+        ]),
+  );
+  return new Map(
+    nodes.map(({ conceptId, ...given }) => [
+      conceptId,
+      { x: 0, y: 0, ...places.get(conceptId), ...sentOf(given) },
+    ]),
+  );
+}
+
+const sentOf = (given: Omit<NewNode, 'conceptId'>) =>
+  Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined));
+
+function arrange(copy: WorkingCopy, nodes: readonly NewNode[]) {
+  const boxes = nodes.map(({ conceptId, width, height }) => {
+    const size = suggestNodeSize(copy.get('concepts', conceptId)?.title ?? '');
+    return { id: conceptId, width: width ?? size.width, height: height ?? size.height };
+  });
+  const links = copy.list('relationships').map(({ sourceId, targetId, typeId, label }) => ({
+    source: sourceId,
+    target: targetId,
+    label: label || (copy.get('relationshipTypes', typeId)?.name ?? ''),
+  }));
+  const places = layeredLayout(boxes, links);
+  return boxes.map((box) => ({ ...box, ...places.get(box.id)! }));
 }

@@ -20,7 +20,7 @@ import {
   valueSql,
   type SqlFact,
 } from '../shared/conditions';
-import { describeDeletion, type Deletion } from '../shared/deletion';
+import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import {
   acceptReferences,
@@ -37,6 +37,7 @@ import {
   all,
   belongsTo,
   type Condition,
+  isOneOf,
   matchesLinks,
   none,
   refersTo,
@@ -44,6 +45,7 @@ import {
   type Selection,
   withIds,
 } from '../shared/selection';
+import type { RecordStep, Step } from '../shared/steps';
 import { differing } from '../shared/working-copy';
 import {
   toConcept,
@@ -100,8 +102,8 @@ export async function listConcepts(
   });
 }
 
-const nodesOf = (conceptId: Id): Selection<'boardNodes'> =>
-  select('boardNodes', belongsTo([conceptId], 'board_nodes_by_concept'));
+const nodesOf = (conceptIds: readonly Id[]): Selection<'boardNodes'> =>
+  select('boardNodes', belongsTo(conceptIds, 'board_nodes_by_concept'));
 
 /** One question to the database, because every trip there takes longer than all of the work here. */
 export async function getConcept(
@@ -125,7 +127,7 @@ export async function getConcept(
     },
     kinds: wants('connections') ? all('relationshipTypes') : none('relationshipTypes'),
     nodes: {
-      ...(wants('boards') ? nodesOf(id) : none('boardNodes')),
+      ...(wants('boards') ? nodesOf([id]) : none('boardNodes')),
       also: {
         name: '(SELECT name FROM boards b WHERE b.workspace_id = t.workspace_id AND b.id = t.board_id)',
       },
@@ -165,13 +167,10 @@ export async function getConcept(
   };
 }
 
-export const addConcept = (
-  editor: Editor,
-  { document, references, ...draft }: NewConcept,
-): Promise<ConceptAnswer> => {
+export function newConcept({ document, references, ...draft }: NewConcept): Step<ConceptAnswer> {
   const text = firstText(document);
   const accepted = acceptReferences(references);
-  return edit(editor, {
+  return {
     load: [
       none('concepts'),
       withIds('topics', draft.topicIds),
@@ -185,51 +184,58 @@ export const addConcept = (
       text.write(copy, 'concepts', id);
       return toConcept(copy.found('concepts', id));
     },
-  });
-};
+  };
+}
+
+export const addConcept = (editor: Editor, draft: NewConcept): Promise<ConceptAnswer> =>
+  edit(editor, newConcept(draft));
+
+export const conceptChange = (
+  id: Id,
+  { archived, createdAt, updatedAt, references, ...content }: ConceptChange,
+): RecordStep<'concepts', ConceptAnswer> => ({
+  table: 'concepts',
+  id,
+  load: [withIds('topics', content.topicIds), withIds('subpages', content.subpageIds)],
+  change: (copy, concept) => {
+    requireSubpages(copy, 'concepts', content.subpageIds);
+    requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
+    const patch = differing(concept, {
+      ...content,
+      references: acceptReferences(references, concept.references),
+    });
+    if (patch) updateConcepts(copy, [id], patch);
+    changeArchived(copy, 'concepts', id, archived);
+    changeDates(copy, 'concepts', id, { createdAt, updatedAt });
+    return toConcept(copy.found('concepts', id));
+  },
+});
 
 export const changeConcept = (
   editor: Editor,
   id: Id,
-  { archived, createdAt, updatedAt, references, ...content }: ConceptChange,
-): Promise<ConceptAnswer> =>
-  editRecord(editor, {
-    table: 'concepts',
-    id,
-    load: [withIds('topics', content.topicIds), withIds('subpages', content.subpageIds)],
-    change: (copy, concept) => {
-      requireSubpages(copy, 'concepts', content.subpageIds);
-      requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
-      const patch = differing(concept, {
-        ...content,
-        references: acceptReferences(references, concept.references),
-      });
-      if (patch) updateConcepts(copy, [id], patch);
-      changeArchived(copy, 'concepts', id, archived);
-      changeDates(copy, 'concepts', id, { createdAt, updatedAt });
-      return toConcept(copy.found('concepts', id));
-    },
-  });
+  change: ConceptChange,
+): Promise<ConceptAnswer> => editRecord(editor, conceptChange(id, change));
 
-export const removeConcept = (editor: Editor, id: Id): Promise<Deletion> =>
-  editRecord(editor, {
-    table: 'concepts',
-    id,
+export const removalOfConcepts = (ids: readonly Id[]): Removal => {
+  const ends = [isOneOf('r.source_id', ids), isOneOf('r.target_id', ids)];
+  return {
     load: [
-      select('relationships', touches([id])),
+      select('relationships', touches(ids)),
       // Boards remember which connections they hide, and must not keep one that is gone.
       select('boards', {
         sql: `t.id IN (SELECT h.board_id FROM board_hidden_relationships h
-          JOIN relationships r ON r.workspace_id = h.workspace_id AND r.id = h.relationship_id
-          WHERE h.workspace_id = t.workspace_id AND ? IN (r.source_id, r.target_id))`,
-        values: [id],
+        JOIN relationships r ON r.workspace_id = h.workspace_id AND r.id = h.relationship_id
+        WHERE h.workspace_id = t.workspace_id AND (${ends.map(({ sql }) => sql).join(' OR ')}))`,
+        values: ends.flatMap(({ values }) => values),
       }),
-      nodesOf(id),
-      select('questions', refersTo('questions', 'conceptIds', [id])),
-      select('topics', refersTo('topics', 'fundamentalConceptIds', [id])),
+      nodesOf(ids),
+      select('questions', refersTo('questions', 'conceptIds', ids)),
+      select('topics', refersTo('topics', 'fundamentalConceptIds', ids)),
     ],
-    change: (copy) => {
-      deleteConcepts(copy, [id]);
-      return describeDeletion(copy);
-    },
-  });
+    change: (copy) => deleteConcepts(copy, ids),
+  };
+};
+
+export const removeConcept = (editor: Editor, id: Id): Promise<Deletion> =>
+  removeRecord(editor, 'concepts', id, removalOfConcepts([id]));

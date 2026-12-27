@@ -1,7 +1,9 @@
-import { exports } from 'cloudflare:workers';
+import { env, exports } from 'cloudflare:workers';
+import { Client as McpClient, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { vi } from 'vitest';
 import type { AccessEntry, ErrorBody, Permission } from '@/contract';
 import { hashSecret } from '../auth/password';
+import { createSession } from '../auth/sessions';
 import type { Tokens } from '../connect/tokens';
 import { proofOf, type Client } from './client';
 
@@ -105,3 +107,34 @@ export const listAis = async (user: Client): Promise<AccessEntry[]> =>
   (await user.ask<{ entries: AccessEntry[] }>('GET', '/account/access')).entries.filter(
     ({ kind }) => kind === 'ai',
   );
+
+/** An AI with the official client. It gets an answer as an object, or the words of an error. */
+export async function startAi(permission: Permission = 'write', name = 'Claude') {
+  const { token, session } = await createSession(env.DB, 'key', name, permission);
+  const client = new McpClient({ name: 'test', version: '1' });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL('http://localhost/mcp'), {
+      fetch: (input, init) => exports.default.fetch(new Request(input, init)),
+      requestInit: { headers: { Authorization: `Bearer ${token}` } },
+    }),
+  );
+  const use = async <T extends object>(
+    tool: string,
+    input: object,
+  ): Promise<T & { job: string; error?: string; repeated?: string }> => {
+    const { content, isError } = await client.callTool({
+      name: tool,
+      arguments: { job: 'Test', ...input },
+    });
+    const [first] = content;
+    const text = first?.type === 'text' ? first.text : '';
+    return JSON.parse(isError ? JSON.stringify({ error: text }) : text);
+  };
+  /** In how many steps it has saved something so far. */
+  const steps = () =>
+    env.DB.prepare('SELECT count(DISTINCT revision) AS steps FROM changes WHERE actor = ?1')
+      .bind(`key: ${name}`)
+      .first<number>('steps');
+  return { client, session, use, steps };
+}
+export type Ai = Awaited<ReturnType<typeof startAi>>;
