@@ -1,12 +1,13 @@
 import { readHistory, useEntities, type EarlierRecord } from '@/data';
 import { isSame, type Concept, type Question } from '@/domain';
+import { usePages } from '@/shared/hooks/use-pages';
 import { formatDateTime } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading, LoadProblem } from '@/shared/ui/feedback';
 import { putBack } from './detail-actions';
 import { findChanges, type FieldChange } from './field-history';
-import { describeValue, fieldLabel, type DetailOwner, type FieldName } from './fields';
-import { usePages } from './use-pages';
+import { describeValue, FIELD_LABELS, type DetailOwner, type FieldName } from './fields';
+import { Writer } from './Writer';
 
 /** Writing a text also touches its concept, so many earlier states in a row can have nothing to show. */
 const MAX_PAGES_AT_ONCE = 5;
@@ -96,15 +97,15 @@ function Change({ change: { kind, at, actor, fields, before }, present, onPutBac
           {VERBS[kind]} <time dateTime={at}>{formatDateTime(at)}</time>
         </span>{' '}
         <span className="text-fg-muted">
-          {kind === 'lost'
-            ? `· an edit by ${actor} that a later one has replaced. It contained:`
-            : `by ${actor}. Before, it was:`}
+          {kind === 'lost' ? '· an edit by ' : 'by '}
+          <Writer name={actor} />
+          {kind === 'lost' ? ' that a later one has replaced. It contained:' : '. Before, it was:'}
         </span>
       </p>
       <dl>
         {fields.map((field) => (
           <div key={field} className="mt-2 flex items-start gap-3">
-            <dt className="w-32 shrink-0 py-0.5 text-fg-muted">{fieldLabel(field)}</dt>
+            <dt className="w-32 shrink-0 py-0.5 text-fg-muted">{FIELD_LABELS[field]}</dt>
             <dd className="min-w-0 flex-1 py-0.5 break-words whitespace-pre-wrap">
               {describeValue(field, before, names) || <span className="text-fg-faint">Empty</span>}
             </dd>
@@ -113,7 +114,7 @@ function Change({ change: { kind, at, actor, fields, before }, present, onPutBac
             ) : (
               <Button
                 size="sm"
-                aria-label={`Restore this value of ${fieldLabel(field)}`}
+                aria-label={`Restore this value of ${FIELD_LABELS[field]}`}
                 onClick={() => onPutBack(field)}
               >
                 Restore

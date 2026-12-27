@@ -57,6 +57,15 @@ export const PAGES: Readonly<Record<string, Page>> = {
       'One question after the other, for the user to answer from memory. list_records with `kind` questions, `needsPractice` and `sort` practice has them in the same order',
   },
   trash: { title: 'Trash', shows: 'What was deleted. list_trash has it' },
+  'ai-activity': {
+    title: 'AI activity',
+    shows:
+      'What AIs and programs have changed, with a way to undo each job. list_ai_activity has it. `actor` and `record` in the address are as there',
+  },
+  'ai-activity/:jobId': {
+    title: 'AI activity',
+    shows: 'One job with everything in it. list_ai_activity with `job` has the same',
+  },
   'settings/:section?/:itemId?': { title: 'Settings', shows: 'See SETTINGS' },
 };
 

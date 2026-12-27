@@ -33,6 +33,7 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 | Filter by several links      | `LinkFilter`: contains, does not contain, is empty, is not empty                  |
 | Confirmation with a way back | `toast` with an Undo action. It mentions the trash when knowledge was deleted     |
 | Work that blocks the app     | `showProgress`: a dialog that cannot be closed, only while all data is replaced   |
+| Work that takes a while      | A line where it was started, also after coming back: `JobEntry`. The app goes on  |
 | Bad news that must be read   | `tell`. A `toast` disappears after a few seconds                                  |
 | How long ago something was   | `RelativeTime`: goes on while a page stays open, the exact time is in its tooltip |
 | Nothing to show              | `EmptyState` with the next sensible action                                        |

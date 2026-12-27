@@ -17,6 +17,7 @@ const FEATURE_DEPENDENCIES = {
   history: ['documents', 'drawings'],
   templates: ['documents', 'history'],
   'graph-canvas': [],
+  'ai-activity': ['history', 'documents'],
   account: [],
   connect: ['account'],
   'open-tab': ['drawings'],

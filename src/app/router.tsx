@@ -23,6 +23,7 @@ const boards = () => import('@/features/boards/pages');
 const exploration = () => import('@/features/exploration/pages');
 const revision = () => import('@/features/revision/pages');
 const history = () => import('@/features/history/pages');
+const aiActivity = () => import('@/features/ai-activity/pages');
 const settings = () => import('@/features/settings/pages');
 
 export const router = createBrowserRouter([
@@ -47,6 +48,8 @@ export const router = createBrowserRouter([
       page('revision', revision, 'RevisionPage'),
       page('revision/practice', revision, 'PracticePage'),
       page('trash', history, 'TrashPage'),
+      page('ai-activity', aiActivity, 'AiActivityPage'),
+      page('ai-activity/:jobId', aiActivity, 'AiJobPage'),
       page('settings/:section?/:itemId?', settings, 'SettingsPage'),
       { path: '*', element: <RouteError notFound /> },
     ],

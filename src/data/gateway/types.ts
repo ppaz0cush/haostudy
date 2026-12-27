@@ -12,6 +12,7 @@ import type {
   WorkspaceSnapshot,
 } from '@/contract';
 import type { Attachment, Id, IsoDateTime } from '@/domain';
+import type { ActivityGateway } from './activity';
 import type { HistoryGateway } from './history';
 
 /** One record as it should be, or is, stored; null when it is deleted. */
@@ -177,6 +178,7 @@ export interface DataGateway {
   bringBack(keptId: string): Promise<void>;
   deleteKept(keptId: string): Promise<void>;
   history: HistoryGateway;
+  activity: ActivityGateway;
   /** Everything whose stored text links to a concept or question. Nothing when that is not stored itself. */
   findMentions(id: Id): Promise<Mention[]>;
   /** What is in use and has all of the words, but not all of them in its title. `query` as `LONGEST_QUERY` allows. */

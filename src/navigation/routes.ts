@@ -32,6 +32,14 @@ export const routes = {
   revision: '/revision',
   practice: '/revision/practice',
   trash: '/trash',
+  /** What AIs have done: all of it, or what this one has done, or what has changed this. */
+  aiActivity: ({ actor, record }: { actor?: string; record?: Id } = {}) => {
+    const query = new URLSearchParams();
+    if (actor) query.set('actor', actor);
+    if (record) query.set('record', record);
+    return `/ai-activity${query.size > 0 ? `?${query}` : ''}`;
+  },
+  aiJob: (id: Id) => `/ai-activity/${id}`,
   settings: (section: SettingsSection = 'appearance') => `/settings/${section}`,
   template: (id: Id) => `/settings/templates/${id}`,
 } as const;

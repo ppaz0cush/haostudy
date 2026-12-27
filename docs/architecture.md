@@ -83,7 +83,7 @@ the user loses nothing by it; then a comment says why.
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | An action, in a way that one can expect            | Catch it: `toast({ title: 'X could not be …', description: reasonOf(error) })`, or say it in place                               |
 | An action, in a way that nobody has expected       | Nothing. `app/report-failures.ts` tells the user, and the browser keeps the error in its console. A promise needs `void` at most |
-| Loading something that is not in memory            | `useLoaded` with `Loading` and `LoadProblem`, which offers another attempt. `history/use-pages.ts` does it for long lists        |
+| Loading something that is not in memory            | `useLoaded` with `Loading` and `LoadProblem`, which offers another attempt. `shared/hooks/use-pages.ts` does it for long lists   |
 | Saving                                             | Nothing. `data` tries again, and the state in the sidebar tells                                                                  |
 | Showing a page                                     | Nothing. `app/shell/RouteError.tsx` appears in its place                                                                         |
 | Showing something next to the pages, like a dialog | Put an `ErrorBoundary` around it where it is mounted. Without one, an error in it takes the whole app away                       |

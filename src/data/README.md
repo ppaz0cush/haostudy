@@ -29,6 +29,7 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 | `mentions.ts`                                            | What links to a concept or question. Saves before it asks, and says when to ask again |
 | `history.ts`                                             | Earlier versions of a text or drawing, earlier values, and putting them back          |
 | `trash.ts`, `ownerless.ts`                               | What was deleted, texts without an owner, restoring, and deleting for good            |
+| `ai-activity.ts`                                         | What AIs have done, and taking it back. Saves before it asks, and shows the result    |
 | `publish.ts`                                             | Shows changes and queues them, as one step when something is deleted                  |
 
 ## How a change is saved

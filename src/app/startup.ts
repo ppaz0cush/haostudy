@@ -72,6 +72,7 @@ export function preloadFeatures(): void {
       import('@/features/revision/pages'),
       import('@/features/exploration/pages'),
       import('@/features/history/pages'),
+      import('@/features/ai-activity/pages'),
       import('@/features/settings/pages'),
       import('@/features/documents').then(({ loadEditor }) => loadEditor()),
       import('./shell/ShortcutsDialog'),

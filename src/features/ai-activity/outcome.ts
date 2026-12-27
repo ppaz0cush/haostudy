@@ -1,0 +1,144 @@
+import type { ActivityStay, ActivityThing, ActivityType, AiJob } from '@/contract';
+import type { TakenBack, UndoDirection } from '@/data';
+import { sayAll } from '@/features/history';
+import { labelsOf, titleOf } from './fields';
+import { sayCounts, totalOf } from './kinds';
+
+/** "AI: Claude" is called Claude, and a program like its key. */
+export function writerOf(actor: string): { name: string; isAi: boolean } {
+  const [, prefix, name] = /^(AI|key): (.*)$/s.exec(actor) ?? [];
+  return { name: name ?? actor, isAi: prefix === 'AI' };
+}
+
+/** The words of the AI, or whose job it was. */
+export const nameOfJob = ({ title, actor }: Pick<AiJob, 'title' | 'actor'>): string =>
+  title ? `“${shorten(title)}”` : `what ${writerOf(actor).name} did`;
+
+const LETTERS = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+/** By letters, because half an emoji is none. */
+const shorten = (text: string): string => {
+  if (text.length <= 60) return text;
+  const letters = Array.from(LETTERS.segment(text), ({ segment }) => segment);
+  return letters.length > 60 ? `${letters.slice(0, 59).join('').trimEnd()}…` : text;
+};
+
+/** The same as somebody who has done something. */
+function nameOfDoer(job: Pick<AiJob, 'title' | 'actor'>): string {
+  const { name } = writerOf(job.actor);
+  return job.title ? `${nameOfJob(job)} by ${name}` : name;
+}
+
+/** What has stayed, for a sentence. */
+function nameOfThing(thing: Pick<ActivityThing, 'type' | 'title'>): string {
+  const title = `“${shorten(titleOf(thing))}”`;
+  if (thing.type === 'document') return `the text of ${title}`;
+  if (thing.type === 'drawing') return `a drawing in ${title}`;
+  if (thing.type === 'node') return `the place of ${title}`;
+  return title;
+}
+
+/** Why something stays, as "because …": who or what is in the way, and what it does. */
+export function causeOf(type: ActivityType, stay: ActivityStay): { who: string; does: string } {
+  const { because, fields, excerpts, neededBy, job } = stay;
+  if (because === 'missing')
+    return { who: 'the version from before', does: 'is not kept any more' };
+  if (because === 'needed') {
+    return { who: neededBy ? nameOfThing(neededBy) : 'something else', does: 'needs it' };
+  }
+  if (because === 'deleted') {
+    return job
+      ? { who: nameOfDoer(job), does: 'has deleted it since' }
+      : { who: 'it', does: 'was deleted since' };
+  }
+  const isText = type === 'document' || type === 'drawing';
+  const names = isText ? excerpts.map((excerpt) => `“${excerpt}”`) : labelsOf(type, fields);
+  const what = sayAll(names) || 'it';
+  const wasOrWere = names.length > 1 ? 'were' : 'was';
+  if (!job) {
+    // Another AI can have changed this paragraph before the user wrote somewhere else in the text.
+    return isText
+      ? { who: what, does: `${wasOrWere} changed since` }
+      : { who: 'you', does: `have changed ${what} since` };
+  }
+  const who = nameOfDoer(job);
+  // It has changed something of it, which need not be all.
+  if (isText && names.length > 0) {
+    return { who, does: `has changed the text since, and ${what} ${wasOrWere} changed` };
+  }
+  return names.length > 1
+    ? { who, does: `has changed at least one of these since: ${names.join(', ')}` }
+    : { who, does: `has changed ${what} since` };
+}
+
+/** So many names, and so many reasons, can be read before a message disappears. */
+const NAMES = 3;
+const REASONS = 2;
+
+/** What has stayed and why, in short. Where the reason is the same, it is only said once. */
+function sayStays({ stays, stayCount }: TakenBack, not = 'Not undone'): string {
+  const groups = Map.groupBy(stays, ({ type, stays: stay }) => {
+    const { who, does } = causeOf(type, { ...stay, fields: [], excerpts: [] });
+    return `${who} ${does}`;
+  });
+  const shown = [...groups].slice(0, REASONS).map(([cause, things]) => {
+    const names = things.slice(0, NAMES).map(nameOfThing);
+    const more = things.length - names.length;
+    return `${not}, because ${cause}: ${sayAll(more > 0 ? [...names, `${more} more`] : names)}.`;
+  });
+  const said = [...groups.values()].slice(0, REASONS).reduce((sum, { length }) => sum + length, 0);
+  const rest = stayCount - said;
+  return [...shown, ...(rest > 0 ? [`${not} for other reasons: ${rest} more.`] : [])].join(' ');
+}
+
+/** Says after undoing or bringing back what has happened. */
+export function describeOutcome(
+  before: AiJob,
+  direction: UndoDirection,
+  done: TakenBack,
+): { title: string; description: string } {
+  const name = nameOfJob(before);
+  const isUndo = direction === 'undo';
+  if (done.stayCount > 0) {
+    const isRest = before.state === 'partly_undone';
+    const result = done.changed > 0 ? 'Partly' : isRest ? 'Nothing more' : 'Nothing';
+    return {
+      title: `${result} ${isUndo ? 'undone' : 'brought back'}: ${name}`,
+      description: sayStays(done, isUndo ? 'Not undone' : 'Not brought back'),
+    };
+  }
+  if (done.changed === 0) {
+    return {
+      title: isUndo ? 'There was nothing left to undo' : 'There was nothing left to bring back',
+      description: isUndo
+        ? 'It was undone already, or what it was about is not there any more.'
+        : 'It was brought back already, or what it was about is not there any more.',
+    };
+  }
+  return {
+    title: `${isUndo ? 'Undone' : 'Brought back'}: ${name}`,
+    description: sayDone(before, direction),
+  };
+}
+
+/** What has become of created, changed and deleted things, for one and for more. */
+const RESULTS = {
+  undo: [
+    ['was removed', 'were removed'],
+    ['is as before', 'are as before'],
+    ['is back', 'are back'],
+  ],
+  'bring-back': [
+    ['is back', 'are back'],
+    ['is changed again', 'are changed again'],
+    ['is deleted again', 'are deleted again'],
+  ],
+} as const;
+
+const sayDone = ({ created, changed, deleted }: AiJob, direction: UndoDirection): string =>
+  `${sayAll(
+    [created, changed, deleted].flatMap((counts, index) => {
+      const [one, more] = RESULTS[direction][index]!;
+      const total = totalOf(counts);
+      return total > 0 ? [`${sayCounts(counts)} ${total === 1 ? one : more}`] : [];
+    }),
+  )}.`;
