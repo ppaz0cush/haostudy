@@ -1,5 +1,5 @@
 import { CONFIDENCE_LEVELS, isWeak } from '@/domain';
-import { CURRENT_WORKSPACE } from '../shared/selection';
+import { CURRENT_WORKSPACE, VERSION } from '../shared/selection';
 import type { Overview } from './schema';
 
 const MEANING = {
@@ -69,7 +69,7 @@ const TOPICS = `
     WHERE t.workspace_id = ${CURRENT_WORKSPACE} AND q.archived_at IS NULL
     GROUP BY t.id
   )
-  SELECT t.id, t.name, t.description,
+  SELECT t.id, ${VERSION} AS version, t.name, t.description,
     ifnull(i.concepts, 0) AS concepts,
     ifnull(p.questions, 0) AS questions,
     ifnull(p.needsPractice, 0) AS needsPractice,

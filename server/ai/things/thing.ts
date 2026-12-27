@@ -66,6 +66,10 @@ export async function documentOf(
   }
 }
 
+/** The text of a concept changes on its own, so it has a version of its own. */
+export const textVersionOf = (document: { version: string } | null | undefined) =>
+  document && { textVersion: document.version };
+
 export const markdownOf = async (db: D1Database, id: Id): Promise<string> =>
   (await documentOf(db, id, 'markdown'))?.markdown ?? '';
 

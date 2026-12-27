@@ -37,8 +37,8 @@ export function requireVersion(current: string, seen: string | undefined): void 
   if (seen === undefined || seen === current) return;
   throw new ApiError(
     'changed_meanwhile',
-    `It was changed since you have read it, so nothing was saved. Read it again, check whether your change still makes sense, and send the new version "${current}"`,
-    { version: current },
+    // Without the current one: it could be sent back without looking at what has changed.
+    `"${seen}" is not its current version, so nothing was saved: it was changed since you have read it, or this is the version of something else. Read it again, check whether your change still makes sense, and send the version that you get then`,
   );
 }
 

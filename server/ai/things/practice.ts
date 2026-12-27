@@ -3,7 +3,7 @@ import { listAttempts } from '../../questions/reviews';
 import { toAttempt, toReview } from '../../questions/schema';
 import { readRecord } from '../../shared/read';
 import { PATHS } from '../addresses';
-import { fieldsOf, markdownOf, namesOf, paragraphs, type Reader } from './thing';
+import { fieldsOf, markdownOf, namesOf, paragraphs, textVersionOf, type Reader } from './thing';
 
 export const readQuestion: Reader = async ({ DB: db }, id) => {
   const [question, attempts] = await Promise.all([
@@ -23,7 +23,7 @@ export const readQuestion: Reader = async ({ DB: db }, id) => {
       answer?.markdown,
     ),
     path: PATHS.question(id),
-    fields: { ...fields, topics, subpages },
+    fields: { ...fields, ...textVersionOf(answer), topics, subpages },
     lists: {
       concepts: { items: concepts, rest: 'list_records with `kind` concepts finds them' },
       reviews: {

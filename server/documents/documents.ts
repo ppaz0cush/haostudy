@@ -5,6 +5,8 @@ import { edit, requireExpected, type Editor } from '../shared/edit';
 import type { Selection } from '../shared/selection';
 import { requireVersion, type Step } from '../shared/steps';
 import { acceptBlocks, blocksById } from './blocks';
+import { withLeftOut } from './left-out';
+import { linksToOutside } from './outside';
 import { partsOf, replaceIn, withoutNested } from './parts';
 import type { Addition, DocumentChange, Replacement, SentBlock } from './schema';
 import { textOf, type Text } from './read';
@@ -12,7 +14,7 @@ import { targetOf } from './target';
 import { loadShown, newIdPrefix, referencesIn, toBlocks, writeText } from './text';
 
 interface Result {
-  blocks: DocBlock[];
+  blocks: readonly DocBlock[];
   written: readonly DocBlock[];
   removed: readonly DocBlock[];
 }
@@ -21,8 +23,9 @@ interface Result {
 export interface TextChange {
   /** The blocks that are new, to find the files and drawings that they show. */
   sent?: readonly SentBlock[];
-  isWholeText?: boolean;
-  change: (current: DocBlock[]) => Result;
+  /** Whether it takes the place of something that is there. */
+  overwrites?: 'blocks' | 'everything';
+  change: (current: readonly DocBlock[]) => Result;
 }
 
 interface EditedText {
@@ -31,6 +34,16 @@ interface EditedText {
   owner: Text['owner'];
   written: DocBlock[];
   removed: DocBlock[];
+  before: readonly DocBlock[];
+  after: readonly DocBlock[];
+  /** Addresses of what an AI wanted to show from other websites. */
+  linked: string[];
+}
+
+/** An AI changes on its own what it has read minutes ago, so there are more rules for it. */
+interface FromAi {
+  /** The version that it has read, if it has said one. */
+  version: string | undefined;
 }
 
 /** All changes of a text go through here, so that none of them can forget a rule. */
@@ -38,12 +51,12 @@ export function textEdit(
   editor: Editor,
   id: Id,
   changes: readonly TextChange[],
-  /** The version that the caller has read, when he does not send it as a header. */
-  seen?: string,
+  fromAi?: FromAi,
 ): Step<EditedText> {
   const target = targetOf(id);
   const sent = changes.flatMap((it) => it.sent ?? []);
-  const isWholeText = changes.some((it) => it.isWholeText);
+  const isWholeText = changes.some(({ overwrites }) => overwrites === 'everything');
+  const needsVersion = fromAi ? changes.some(({ overwrites }) => overwrites) : isWholeText;
   const load: Selection[] = [
     target.documents,
     target.concepts,
@@ -75,16 +88,13 @@ export function textEdit(
           'This is an attempt of the user, which shows what they knew that day. It can only be read. What they should know is the answer to the question',
         );
       }
-      if (isWholeText && !editor.expected && !seen && !isEmptyDocument(before)) {
-        throw new ApiError(
-          'version_required',
-          'There is a text already. Read it first and send its version along (the API takes it as If-Match), so that you replace nothing that you have not seen. To change only some paragraphs, send only these: POST /documents/{id}/blocks',
-        );
+      if (needsVersion && !editor.expected && !fromAi?.version && !isEmptyDocument(before)) {
+        throw new ApiError('version_required', fromAi ? NOT_SEEN : WHOLE_TEXT_NOT_SEEN);
       }
-      const version = document?.version ?? 'there is no text yet';
-      requireExpected(editor, version);
-      requireVersion(version, seen);
-      let blocks = before;
+      requireExpected(editor, document?.version ?? 'there is no text yet');
+      // Whoever has read that there is no text can only send the version of something else.
+      if (document) requireVersion(document.version, fromAi?.version);
+      let blocks: readonly DocBlock[] = before;
       const written: DocBlock[] = [];
       const removed: DocBlock[] = [];
       for (const { change } of changes) {
@@ -93,25 +103,36 @@ export function textEdit(
         written.push(...result.written);
         removed.push(...result.removed);
       }
-      writeText(copy, { owner, id: documentId, blocks });
+      const { blocks: after, linked } = fromAi
+        ? linksToOutside(blocks, before)
+        : { blocks, linked: [] };
+      writeText(copy, { owner, id: documentId, blocks: after });
       return {
         id: documentId,
         version: copy.found('documents', documentId).version,
         owner,
         written,
         removed,
+        before,
+        after,
+        linked,
       };
     },
   };
 }
+
+const WHOLE_TEXT_NOT_SEEN =
+  'There is a text already. Read it first and send its version along (the API takes it as If-Match), so that you replace nothing that you have not seen. To change only some paragraphs, send only these: POST /documents/{id}/blocks';
+const NOT_SEEN =
+  'Nothing was changed: to replace or remove what is there, send the `version` of the text along, so that nothing disappears that the user has written since you have read it. GET /documents/{id} says it. Read the text again now, and check whether your change still makes sense';
 
 function editText(editor: Editor, id: Id, textChange: TextChange): Promise<DocumentChange> {
   const { load, change } = textEdit(editor, id, [textChange]);
   return edit(editor, {
     load,
     change: (copy) => {
-      const { owner: _, written, ...answer } = change(copy);
-      return { ...answer, written: partsOf(written) };
+      const { id: documentId, version, written, removed } = change(copy);
+      return { id: documentId, version, written: partsOf(written), removed };
     },
   });
 }
@@ -139,18 +160,19 @@ function differenceOf(
   return { written: without(after, before), removed: without(before, after) };
 }
 
-export function textReplacement({
-  markdown,
-  blocks: sent = [],
-  discardFormatting,
-}: Replacement): TextChange {
+/** `keepsLeftOut`: what is missing in a block that was sent back stays as it is. */
+export function textReplacement(
+  { markdown, blocks: sent = [], discardFormatting }: Replacement,
+  keepsLeftOut = false,
+): TextChange {
   const idPrefix = newIdPrefix();
   return {
     sent: markdown === undefined ? sent : toBlocks({ markdown }),
-    isWholeText: true,
+    overwrites: 'everything',
     change: (before) => {
       if (markdown === undefined) {
-        const blocks = acceptBlocks(sent, blocksById(before));
+        const existing = blocksById(before);
+        const blocks = acceptBlocks(keepsLeftOut ? withLeftOut(sent, existing) : sent, existing);
         return { blocks, ...differenceOf(before, blocks, (block) => JSON.stringify(block)) };
       }
       const { blocks, endangered } = replaceWithMarkdown(before, markdown, idPrefix);
@@ -178,7 +200,7 @@ export function textAddition({ after, ...content }: Addition): TextChange {
   return {
     sent: added,
     change: (before) => {
-      const result = (blocks: DocBlock[]) => ({ blocks, written: added, removed: [] });
+      const result = (blocks: readonly DocBlock[]) => ({ blocks, written: added, removed: [] });
       if (after === undefined) return result(addedAtEnd(before, added));
       if (after === null) return result([...added, ...before]);
       const blocks = replaceIn(before, after, (block) => [block, ...added]);
@@ -202,22 +224,23 @@ function addedAtEnd(before: readonly DocBlock[], added: readonly DocBlock[]): Do
 export function blockReplacement(
   blockId: string,
   { markdown, blocks: sent = [], discardFormatting }: Replacement,
+  keepsLeftOut = false,
 ): TextChange {
   const idPrefix = newIdPrefix();
   return {
     sent: markdown === undefined ? sent : toBlocks({ markdown }),
+    overwrites: 'blocks',
     change: (before) => {
       let written: DocBlock[] = [];
       let removed: DocBlock[] = [];
       const blocks = replaceIn(before, blockId, (block) => {
         const own = withoutNested(block);
-        let keepsNested = sent[0]?.children === undefined;
+        let keepsNested = !keepsLeftOut && sent[0]?.children === undefined;
         if (markdown === undefined) {
           const [first, ...others] = sent;
-          written = acceptBlocks(
-            first ? [{ ...first, id: first.id ?? blockId }, ...others] : [],
-            blocksById([block]),
-          );
+          const named = first ? [{ ...first, id: blockId }, ...others] : [];
+          const existing = blocksById([block]);
+          written = acceptBlocks(keepsLeftOut ? withLeftOut(named, existing) : named, existing);
         } else {
           const { blocks: parsed, endangered } = replaceWithMarkdown([own], markdown, idPrefix);
           if (!discardFormatting) requireNothingLost(endangered);
@@ -252,6 +275,7 @@ export const replaceBlock = (
 ): Promise<DocumentChange> => editText(editor, id, blockReplacement(blockId, replacement));
 
 export const blockRemoval = (blockId: string): TextChange => ({
+  overwrites: 'blocks',
   change: (before) => {
     const removed: DocBlock[] = [];
     const blocks = replaceIn(before, blockId, (block) => {

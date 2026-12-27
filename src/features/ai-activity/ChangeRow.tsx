@@ -8,7 +8,7 @@ import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/Button';
 import { fieldsInWords, titleOf, type FieldInWords } from './fields';
 import { KINDS } from './kinds';
-import { causeOf } from './outcome';
+import { causeOf, nameOfDoer } from './outcome';
 import { TextChange } from './TextChange';
 import { ThingLink } from './ThingLink';
 
@@ -87,7 +87,9 @@ function Fields({ fields }: { fields: readonly FieldInWords[] }) {
         <div key={label} className="wrap-anywhere">
           {label && <dt className="inline text-fg-faint">{label}</dt>}
           <dd className={cn('inline', label && 'ml-1.5')}>
-            {!values ? null : isList ? (
+            {!values ? (
+              'changed'
+            ) : isList ? (
               <>
                 {values.to && <>added {values.to}</>}
                 {values.to && values.from && ', '}
@@ -116,19 +118,16 @@ const Value = ({ children }: { children: string }): ReactNode =>
 function Reason({ type, stays }: { type: ActivityType; stays: ActivityStay }) {
   const { who, does } = causeOf(type, stays);
   const { neededBy, job } = stays;
+  const otherJob = job && (
+    <Link to={routes.aiJob(job.id)} className="text-accent hover:underline">
+      {nameOfDoer(job)}
+    </Link>
+  );
   return (
     <p className="mt-0.5 wrap-anywhere text-fg">
       Not undone, because{' '}
-      {neededBy ? (
-        <ThingLink thing={neededBy} className="text-accent" />
-      ) : job ? (
-        <Link to={routes.aiJob(job.id)} className="text-accent hover:underline">
-          {who}
-        </Link>
-      ) : (
-        who
-      )}{' '}
-      {does}.
+      {neededBy ? <ThingLink thing={neededBy} className="text-accent" /> : (otherJob ?? who)} {does}
+      {neededBy && otherJob && <> since {otherJob}</>}.
     </p>
   );
 }

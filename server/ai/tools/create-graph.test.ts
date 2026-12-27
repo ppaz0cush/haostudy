@@ -10,7 +10,7 @@ interface Created {
     concepts: { id: string; title: string; isArchived: boolean }[];
     connections: number;
   };
-  note?: string;
+  notes?: string[];
 }
 interface Board {
   nodes: { conceptId: string; title: string; x: number; y: number }[];
@@ -63,7 +63,7 @@ it('creates concepts with their texts, connections and a board in one step', asy
     created: { concepts: KAFKA.concepts.map(({ title }) => ({ title })), connections: 2 },
     usedAgain: { concepts: [], connections: 0 },
   });
-  expect(answer.note).toBeUndefined();
+  expect(answer.notes).toBeUndefined();
 
   const { nodes, connections } = await boardOf(answer.board.id);
   expect(connections.map(({ reads }) => reads).toSorted()).toEqual([
@@ -115,7 +115,7 @@ it('uses again what exists, by its id or title, and changes nothing about it', a
     title: 'Nhóm tiêu dùng',
     isArchived: true,
   });
-  expect(answer.note).toContain('edit_text');
+  expect(answer.notes).toEqual([expect.stringContaining('edit_text')]);
   expect(await program.ask('GET', `/concepts/${consumer}?include=document`)).toEqual(before);
   expect((await boardOf(answer.board.id)).nodes).toHaveLength(4);
 });

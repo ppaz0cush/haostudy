@@ -35,6 +35,7 @@ The server SHALL let a program with a key read, search, create, change, connect,
 
 - **WHEN** a program changes something while the app is open
 - **THEN** the app shows it within half a minute, or at once when the user comes back to it, and the history names the key as the author
+- **AND** the user finds it in "AI activity", and can take it back there
 
 ### Requirement: Understandable without anything else
 
