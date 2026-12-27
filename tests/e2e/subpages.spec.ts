@@ -38,6 +38,8 @@ test('the sidebar has four links, and no lists of topics and boards', async ({ p
     'Questions',
     'Boards',
     'Revision',
+    // The icons at the bottom: AI activity, trash, settings.
+    '',
     '',
     '',
   ]);
