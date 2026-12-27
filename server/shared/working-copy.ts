@@ -87,11 +87,13 @@ export class WorkingCopy implements Tx {
     const before = this.#loaded.get(table)?.get(id);
     const isUnchanged = before && isSameRecord(before.value, value);
     const { id: workspaceId, revision } = this.#workspace;
+    const { updatedAt = '' } = value as { updatedAt?: string };
+    const saved = { workspaceId, revision: revision + 1, updatedAt };
     return {
       id,
       value,
       also: {},
-      version: isUnchanged ? before.version : versionAt(table, value, workspaceId, revision + 1),
+      version: isUnchanged ? before.version : versionAt(table, saved),
     };
   }
 

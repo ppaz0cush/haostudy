@@ -30,6 +30,21 @@ const graphOf = (concepts: number, connections: number, characters: number, run:
   };
 };
 
+const drawingOf = (boxes: number, arrows: number, run: number) => ({
+  job: 'Measure',
+  caption: `Drawing ${run}`,
+  elements: [
+    ...numbers(boxes).map((index) => ({ id: `b${index}`, kind: 'box', words: `Step ${index}` })),
+    ...numbers(arrows).map((index) => ({
+      id: `a${index}`,
+      kind: 'arrow',
+      from: `b${index % (boxes - 1)}`,
+      to: `b${(index % (boxes - 1)) + 1}`,
+      words: `${index}. asks`,
+    })),
+  ],
+});
+
 /** What AIs ask for and write, mostly the largest that a tool gives or takes at once. */
 export function aiActions(
   call: Call,
@@ -65,6 +80,7 @@ export function aiActions(
     ['AI: the history of a concept', () => call('get_history', { id })],
     ['AI: the settings', () => call('get_settings', {})],
     ['AI: a new graph', (run) => call('create_graph', graphOf(12, 16, 500, run))],
+    ['AI: a new drawing', (run) => call('save_drawing', { into: id, ...drawingOf(12, 14, run) })],
     ['AI, at most: a new graph', (run) => call('create_graph', graphOf(20, 40, 1_390, run))],
     [
       'AI, at most: 50 new concepts',

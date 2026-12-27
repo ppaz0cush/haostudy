@@ -22,11 +22,11 @@ export const restoreTool = defineChange({
   title: 'Restore',
   description: `Brings back what was deleted, or how something was before. There are four ways:
 - \`entry\`: something from the trash. list_trash has the entries; one is everything that was deleted together, and all of it comes back that is still deleted: a concept with its text, its connections and its places on boards. \`stays\` says what could not, and why. If it needs something else that is deleted, restore that first, and then the same entry again.
-- \`id\` and \`revision\`: an earlier version of the text of a concept, question or template, or of a drawing. The revision is one of \`versions\` in get_history; read that version there before, to be sure that it is the right one. The present text becomes a version itself, so nothing is lost.
-- \`id\`, \`revision\` and \`fields\`: some fields of anything get back what they were \`before\` a change. The revision is one of \`changes\` in get_history, and \`fields\` are names from there. All other fields stay as they are now.
+- \`id\`, \`revision\` and \`version\`: an earlier version of the text of a concept, question or template, or of a drawing. The revision is one of \`versions\` in get_history; read that version there before, to be sure that it is the right one. The present text becomes a version itself, so nothing is lost.
+- \`id\`, \`revision\`, \`version\` and \`fields\`: some fields of anything get back what they were \`before\` a change. The revision is one of \`changes\` in get_history, and \`fields\` are names from there. All other fields stay as they are now.
 - \`id\` alone: a text or drawing that nothing leads to (list_trash with \`withoutOwner\`). It goes back to what it was written for, or gets a new concept.
 
-To take back what you have just done yourself, use undo_ai_job instead. Only the user himself can bring back reviews and attempts of a question that exists, in the app; with a deleted question, they come back together.`,
+To take back what you have just done yourself, use undo_ai_job instead. What the user has undone himself stays undone, unless he asks for it. Only the user himself can bring back reviews and attempts of a question that exists, in the app; with a deleted question, they come back together.`,
   effect: 'changes',
   input: z.strictObject({
     entry: z.string().optional().meta({ description: 'From list_trash' }),
@@ -34,6 +34,10 @@ To take back what you have just done yourself, use undo_ai_job instead. Only the
       description: 'Of what gets its earlier text or fields back, or its address in the app',
     }),
     revision: z.int().min(0).optional().meta({ description: 'From get_history' }),
+    version: z.string().optional().meta({
+      description:
+        'Together with the revision: the present `version` from get_history, of the text or drawing (`versions.current`), or of the thing itself for `fields`. If the user has changed it since, nothing is restored',
+    }),
     fields: z.array(z.string()).min(1).max(50).optional().meta({
       description: 'For example ["title", "topicIds"]. Without it, the revision is one of the text',
     }),
@@ -49,9 +53,9 @@ To take back what you have just done yourself, use undo_ai_job instead. Only the
     'POST /history/{id}/restore',
     'POST /ownerless/{id}/restore',
   ],
-  async run({ editor, origin }, { entry, id: given, revision, fields, overruled }) {
+  async run({ editor, origin }, { entry, id: given, revision, version, fields, overruled }) {
     if (entry !== undefined) {
-      if ([given, revision, fields].some((it) => it !== undefined)) {
+      if ([given, revision, version, fields].some((it) => it !== undefined)) {
         throw new ApiError('bad_request', 'entry: comes back as a whole, so send nothing else');
       }
       return restoreEntry(editor, entry);
@@ -60,16 +64,23 @@ To take back what you have just done yourself, use undo_ai_job instead. Only the
       throw new ApiError('bad_request', 'Say what to restore: `entry` from list_trash, or an `id`');
     }
     const id = readAddress(given, origin)?.id ?? given;
+    if (revision !== undefined && version === undefined) {
+      throw new ApiError(
+        'version_required',
+        'version: is needed, so that nothing disappears that the user has written since you have read it. get_history says it: look there at how it is now, and whether he still wants the earlier one',
+      );
+    }
     if (fields) {
       if (revision === undefined) {
         throw new ApiError('bad_request', 'revision: is needed, get_history has it');
       }
-      return restoreValues(editor, id, { revision, fields: fields.map(fieldOf), overruled });
+      const earlier = { revision, fields: fields.map(fieldOf), overruled };
+      return restoreValues(editor, id, earlier, version);
     }
     const table = await tableOf(editor.db, id);
     if (revision !== undefined) {
       const restore = table === 'drawings' ? restoreDrawing : restoreText;
-      return describeVersion(await restore(editor, id, revision), origin);
+      return describeVersion(await restore(editor, id, revision, version), origin);
     }
     if (table !== 'documents' && table !== 'drawings') {
       throw new ApiError(

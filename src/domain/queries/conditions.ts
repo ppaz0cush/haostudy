@@ -96,7 +96,8 @@ export const isGroup = <F extends string>(rule: Rule<F> | RuleGroup<F>): rule is
 export const rulesIn = <F extends string>(conditions: Conditions<F> | undefined): Rule<F>[] =>
   conditions?.rules.flatMap((rule) => (isGroup(rule) ? rule.rules : [rule])) ?? [];
 
-const MOST_DAYS = 36_500;
+/** A hundred years: with many more, there would be no date to compare with. */
+export const MOST_DAYS = 36_500;
 
 /** Whether a condition says something already. One that is only half chosen must not hide or show anything. */
 function isActive({ field, operator, value, muted }: Rule): boolean {

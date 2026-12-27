@@ -29,7 +29,8 @@ const filters = {
   archived: z.enum(['no', 'yes']).optional().meta({
     description: 'For concepts, questions. yes: only what is archived. Otherwise only what is not',
   }),
-  advanced: inLists.advanced.meta({
+  // The answer repeats it, and has to fit.
+  advanced: z.string().max(10_000).optional().meta({
     description: 'For concepts, questions, boards. The same JSON as in list_records',
   }),
 };

@@ -97,6 +97,7 @@ A program SHALL be able to bring back an entry of the trash, an earlier version 
 
 - **WHEN** a program restores an earlier version of a text or a drawing
 - **THEN** the present one is a version in its history
+- **AND** an AI has to say which present one it has read, so that nothing is replaced that the user has written since
 
 #### Scenario: Practice
 

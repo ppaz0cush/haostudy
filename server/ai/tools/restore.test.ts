@@ -70,10 +70,12 @@ describe('an earlier version', () => {
     });
     const { versions } = await ai.ask('get_history', { id: 'cpt_kafka' });
     const { revision } = versions.earlier[0];
+    const { version } = versions.current;
     const answer = await ai.ask('restore', {
       job,
       id: 'http://localhost/concepts/cpt_kafka',
       revision,
+      version,
     });
     expect(answer).toMatchObject({
       id: 'doc_kafka',
@@ -92,7 +94,9 @@ describe('an earlier version', () => {
     await program.store([drawing('drw_1', now, '2026-05-01T00:00:00.000Z')]);
     const { versions } = await ai.ask('get_history', { id: 'drw_1' });
     const { revision } = versions.earlier[0];
-    const answer = await ai.ask('restore', { job, id: 'drw_1', revision });
+    const { version } = versions.current;
+    expect(version).toBe((await ai.ask('fetch', { id: 'drw_1' })).metadata.version);
+    const answer = await ai.ask('restore', { job, id: 'drw_1', revision, version });
     const read = () => program.ask('GET', '/drawings/drw_1/content');
     expect(await read()).toEqual({ elements: [1] });
     await undo(answer.job);
@@ -107,16 +111,58 @@ describe('earlier values', () => {
       job: 'Đổi',
       connections: [{ id: 'rel_1', kindId: 'rlt_other', label: 'mới' }],
     });
-    const { changes } = await ai.ask('get_history', { id: 'rel_1' });
+    const { changes, version } = await ai.ask('get_history', { id: 'rel_1' });
     const { revision, before } = changes[0];
     expect(before).toMatchObject({ kindId: 'rlt_uses', label: '' });
-    const answer = await ai.ask('restore', { job, id: 'rel_1', revision, fields: ['kindId'] });
+    const earlier = { id: 'rel_1', revision, version, fields: ['kindId'] };
+    const answer = await ai.ask('restore', { job, ...earlier });
     expect(answer).toMatchObject({ type: 'connection', id: 'rel_1', missing: [] });
     const read = () => program.ask('GET', '/connections/rel_1');
     expect(await read()).toMatchObject({ kindId: 'rlt_uses', label: 'mới' });
     await undo(answer.job);
     expect(await read()).toMatchObject({ kindId: 'rlt_other', label: 'mới' });
   });
+});
+
+it('nothing is restored over what the user has written since the AI has looked', async () => {
+  const change = { title: 'Hàng đợi 2', description: 'mới' };
+  await program.ask('PATCH', '/concepts/cpt_kafka', change);
+  await program.store([text('doc_kafka', 'Lần hai'), drawing('drw_1', '{"elements":[1]}')]);
+  await program.store([
+    text('doc_kafka', 'Lần ba', ['drw_1']),
+    drawing('drw_1', '{"elements":[2]}', '2026-05-01T00:00:00.000Z'),
+  ]);
+  const [ofConcept, ofDrawing] = [
+    await ai.ask('get_history', { id: 'cpt_kafka' }),
+    await ai.ask('get_history', { id: 'drw_1' }),
+  ];
+  const { changes, versions } = ofConcept;
+  const wanted = [
+    { id: 'cpt_kafka', revision: versions.earlier[0].revision, version: versions.current.version },
+    {
+      id: 'cpt_kafka',
+      revision: changes[0].revision,
+      version: ofConcept.version,
+      fields: ['description'],
+    },
+    {
+      id: 'drw_1',
+      revision: ofDrawing.versions.earlier[0].revision,
+      version: ofDrawing.versions.current.version,
+    },
+  ];
+  await program.ask('PATCH', '/concepts/cpt_kafka', { description: 'Của tôi, vừa viết 🙂' });
+  await program.store([
+    text('doc_kafka', 'Lần ba, và một đoạn mới', ['drw_1']),
+    drawing('drw_1', '{"elements":[3]}', '2026-05-02T00:00:00.000Z'),
+  ]);
+  const read = () => Promise.all(['cpt_kafka', 'drw_1'].map((id) => ai.ask('fetch', { id })));
+  const before = await read();
+  for (const { version, ...input } of wanted) {
+    await expect(ai.ask('restore', { job, ...input, version })).rejects.toThrow('changed since');
+    await expect(ai.ask('restore', { job, ...input })).rejects.toThrow('version: is needed');
+  }
+  expect(await read()).toEqual(before);
 });
 
 it('a text without an owner comes back, and undoing takes it away again', async () => {
@@ -141,7 +187,7 @@ it('says what is missing when an AI asks for too little or too much', async () =
     [{ id: 'cpt_redis' }, /get_history has it.*`entry`/],
     [{ id: 'cpt_kafka' }, /get_history has it.*`entry`/],
     [{ id: 'cpt_redis', fields: ['title'] }, /get_history has it/],
-    [{ id: 'cpt_redis', revision: 3 }, /none of the earlier versions/],
+    [{ id: 'cpt_redis', revision: 3, version: 'x' }, /none of the earlier versions/],
     [{ entry: 'nonsense' }, /nothing with the id "nonsense"/],
   ];
   for (const [input, message] of wrong)

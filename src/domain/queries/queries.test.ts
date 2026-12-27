@@ -233,6 +233,8 @@ describe('filters', () => {
   it('treats unrated and never reviewed questions as needing review', () => {
     expect(match({ confidences: [0, 2] })).toEqual(['persistence rdb', 'partitions']);
     expect(match({ notReviewedForDays: 7 })).toEqual(['persistence aof', 'partitions']);
+    // As a program says it that means "never". It must not break the page.
+    expect(match({ notReviewedForDays: 999_999_999 })).toEqual(['partitions']);
   });
 
   it('finds the questions about a concept, and those without an answer', () => {

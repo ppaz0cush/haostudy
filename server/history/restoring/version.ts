@@ -6,15 +6,17 @@ import { ApiError } from '../../http/errors';
 import { edit, editRecord, type Editor } from '../../shared/edit';
 import { NAMES } from '../../shared/references';
 import { CURRENT_WORKSPACE, isOneOf, select } from '../../shared/selection';
+import { requireVersion } from '../../shared/steps';
 import { findCurrentWorkspace } from '../../workspaces/workspaces';
 import { readEarlier, readVersions } from '../records';
 import type { RestoredVersion } from './schema';
 
-/** Puts an earlier version of a text in place of the present one, which becomes a version itself. */
+/** Puts an earlier version of a text in place of the present one, which becomes a version itself. `seen` is the present one that the caller has read. */
 export async function restoreText(
   editor: Editor,
   given: Id,
   revision: number,
+  seen?: string,
 ): Promise<RestoredVersion> {
   const { documentId } = await findText(editor.db, given);
   const { blocks: written } = await findVersion(editor.db, 'documents', documentId, revision);
@@ -26,6 +28,7 @@ export async function restoreText(
     keepsVersion: true,
     load,
     change: (copy) => {
+      requireVersion(copy.found('documents', documentId).version, seen);
       const { id, version, owner } = change(copy);
       if (!owner) {
         throw new ApiError(
@@ -44,6 +47,7 @@ export async function restoreDrawing(
   editor: Editor,
   id: Id,
   revision: number,
+  seen?: string,
 ): Promise<RestoredVersion> {
   const { content, plainText } = await findVersion(editor.db, 'drawings', id, revision);
   return editRecord(editor, {
@@ -73,6 +77,7 @@ export async function restoreDrawing(
           'This drawing is part of an attempt of the user, which shows what they knew that day. It can only be read',
         );
       }
+      requireVersion(copy.found('drawings', id).version, seen);
       if (content !== present.content) {
         copy.update('drawings', id, { content, plainText, preview: null, updatedAt: nowIso() });
         if (present.preview) copy.remove('attachments', present.preview.attachmentId);

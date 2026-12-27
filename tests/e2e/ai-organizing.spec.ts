@@ -144,16 +144,18 @@ test('an AI restores something while the trash is open, and "Undo all" puts it b
 
 /** What get_history says about a concept. */
 interface History {
-  versions: { earlier: { revision: number }[] };
+  version: string;
+  versions: { current: { version: string }; earlier: { revision: number }[] };
   changes: { revision: number; before: object }[];
 }
 
 /** The text before the latest change of it, and the title before the latest change of that. */
 async function restoreEarlier(ai: Ai, job: string, id: string): Promise<void> {
-  const { versions, changes } = await ai<History>('get_history', { id });
-  await ai('restore', { job, id, revision: versions.earlier[0]!.revision });
+  const { version, versions, changes } = await ai<History>('get_history', { id });
+  const { current, earlier } = versions;
+  await ai('restore', { job, id, revision: earlier[0]!.revision, version: current.version });
   const { revision } = changes.find(({ before }) => 'title' in before)!;
-  await ai('restore', { job, id, revision, fields: ['title'] });
+  await ai('restore', { job, id, revision, version, fields: ['title'] });
 }
 
 test('an earlier text and title come back into the open concept, and what he has typed is a version', async ({
@@ -214,8 +216,9 @@ test.describe('drawings', () => {
       format: 'parts',
     });
     const [id] = /drw_[\w-]+/.exec(JSON.stringify(parts))!;
-    const { versions } = await ai<History>('get_history', { id });
-    await ai('restore', { job, id, revision: versions.earlier[0]!.revision });
+    const { current, earlier } = (await ai<History>('get_history', { id })).versions;
+    const { version } = current;
+    await ai('restore', { job, id, revision: earlier[0]!.revision, version });
     await comeBack(page);
     await expect(open(page, after)).toHaveCount(0);
     await expect(open(page, before)).toBeVisible();

@@ -123,7 +123,7 @@ it('drawings of an attempt are only read, and huge ones too', async () => {
   const content = await contentOf((await draw()).id);
   await program.create('/questions', { title: 'Design it' });
   const question = (await program.ask<{ items: { id: string }[] }>('GET', '/questions')).items[0]!;
-  const huge = JSON.stringify({ ...JSON.parse(content), plainText: 'x'.repeat(700_000) });
+  const huge = JSON.stringify({ ...JSON.parse(content), plainText: 'x'.repeat(200_000) });
   await program.store([
     drawing('drw_past', content),
     drawing('drw_huge', huge),

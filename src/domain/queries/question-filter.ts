@@ -3,6 +3,7 @@ import type { Confidence, Question } from '../entities/question';
 import {
   linkFact,
   matchConditions,
+  MOST_DAYS,
   NO_CONDITIONS,
   valueFact,
   type Conditions,
@@ -50,7 +51,9 @@ const DAY_MS = 86_400_000;
 
 const wordsOf = ({ title, note }: Question) => `${title} ${note}`;
 
-const daysBefore = (now: number, days: number) => new Date(now - days * DAY_MS).toISOString();
+/** A program could have saved any number in a view. */
+const daysBefore = (now: number, days: number) =>
+  new Date(now - Math.min(days, MOST_DAYS) * DAY_MS).toISOString();
 
 const factsAt = (now: number): Record<QuestionField, Fact<Question>> => ({
   topics: linkFact(({ topicIds }) => topicIds),

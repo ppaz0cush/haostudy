@@ -14,8 +14,8 @@ import type { DrawingAdded, DrawingChange, ElementsAnswer, NewDrawing } from './
 /** Only a browser can make a picture. Until one has done it, there is none, so that nobody sees an old one. */
 const NO_PICTURE = null;
 
-/** For a larger one, a request would take longer than it may. It has about 900 elements. */
-const LARGEST = 600_000;
+/** For a larger one, a request would take longer than it may. It has about 110 shapes with words. */
+const LARGEST = 200_000;
 
 const toRecord = (content: DrawingContent) => ({
   content: JSON.stringify(content),

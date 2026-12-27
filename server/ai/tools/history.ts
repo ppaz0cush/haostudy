@@ -18,7 +18,7 @@ import { readEarlier, readHistory, readVersions } from '../../history/records';
 import { ApiError } from '../../http/errors';
 import { readRecord } from '../../shared/read';
 import { NAMES } from '../../shared/references';
-import { CURRENT_WORKSPACE } from '../../shared/selection';
+import { CURRENT_WORKSPACE, versionAt } from '../../shared/selection';
 import { findCurrentWorkspace } from '../../workspaces/workspaces';
 import { readAddress } from '../pages';
 import { fitting, MAX_ANSWER, partOf, withShortTexts } from '../size';
@@ -97,7 +97,7 @@ export const getHistoryTool = defineTool({
   title: 'History',
   description: `How something was before, when it was changed, and by whom: a browser of the user ("Chrome on Windows"), an AI ("AI: ChatGPT"), or a program with a key ("key: Backup"). It also knows what was deleted.
 
-\`changes\` are the changes of its fields, the latest first, with the values before and after. "overruled" is an edit from one computer that a later one from another computer has replaced. \`versions\` are those of its text, or of the drawing; to read one of them, call this again with its \`revision\`. That is also how to read the text of something deleted: \`current\` is how it was at last. Connections, reviews and places on a board have a history of their own: ask with their ids. To find out what was deleted, begin with list_trash. restore brings back a version or the values of single fields.`,
+\`changes\` are the changes of its fields, the latest first, with the values before and after. "overruled" is an edit from one computer that a later one from another computer has replaced. \`versions\` are those of its text, or of the drawing; to read one of them, call this again with its \`revision\`. That is also how to read the text of something deleted: \`current\` is how it was at last. Connections, reviews and places on a board have a history of their own: ask with their ids. To find out what was deleted, begin with list_trash. restore brings back a version or the values of single fields, and needs the present \`version\` for that: of \`current\`, or the one beside \`changes\`.`,
   effect: 'reads',
   input: z.strictObject({
     id: z.string().trim().min(1).max(2_000).meta({
@@ -132,7 +132,8 @@ export const getHistoryTool = defineTool({
       isContentTable(table) || table === 'attachments'
         ? { states: [], next: null }
         : await readChanges(db, workspace.id, table, id, before);
-    const present = living ? ((await readRecord(db, table, id)).value as unknown as Values) : null;
+    const found = living ? await readRecord(db, table, id) : null;
+    const present = found && (found.value as unknown as Values);
     const latest = present ?? (states[0]?.value as unknown as Values | undefined) ?? {};
     const known = { id, type: NAMES[table], isDeleted: living === null };
     const content = contentOf(table, id, latest);
@@ -155,11 +156,19 @@ export const getHistoryTool = defineTool({
     return {
       ...known,
       name: partOf(String(latest['title'] ?? latest['name'] ?? ''), 500).part,
+      ...(found && { version: found.version }),
       changes: kept,
       next: dropped ? last!.revision : nextPage,
       ...(versions && {
         versions: {
-          current: versions.current,
+          current: versions.current && {
+            ...versions.current,
+            version: versionAt(content.table, {
+              workspaceId: workspace.id,
+              revision: versions.current.revision,
+              updatedAt: versions.current.writtenAt,
+            }),
+          },
           earlier: fitting(versions.earlier, ROOM_FOR_VERSIONS),
         },
       }),

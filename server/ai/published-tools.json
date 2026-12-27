@@ -905,6 +905,9 @@
     "revision": {
       "type": "integer"
     },
+    "version": {
+      "type": "string"
+    },
     "fields": {
       "type": "string[]"
     },

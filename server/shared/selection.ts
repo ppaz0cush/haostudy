@@ -19,16 +19,15 @@ export const VERSION = "t.revision || '-' || substr(t.workspace_id, 5, 8)";
 export const versionIn = (table: TableName): string =>
   table === 'drawings' ? 't.updated_at' : VERSION;
 
-/** The same for a record that this change has not saved yet. */
-export const versionAt = <K extends TableName>(
-  table: K,
-  value: WireRecords[K],
-  workspaceId: string,
-  revision: number,
-): string =>
-  table === 'drawings'
-    ? (value as WireRecords['drawings']).updatedAt
-    : `${revision}-${workspaceId.slice(4, 12)}`;
+/** The same for a record that is saved with this revision. */
+export const versionAt = (
+  table: TableName,
+  {
+    workspaceId,
+    revision,
+    updatedAt,
+  }: Record<'workspaceId' | 'updatedAt', string> & { revision: number },
+): string => (table === 'drawings' ? updatedAt : `${revision}-${workspaceId.slice(4, 12)}`);
 
 /** Says something about the row `t`. Each value belongs to one "?". */
 export interface Condition {

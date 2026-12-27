@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import { PRIORITIES, QUESTION_FIELDS, STATUSES } from '@/domain';
+import { MOST_DAYS, PRIORITIES, QUESTION_FIELDS, STATUSES } from '@/domain';
 import { conceptQuery } from '../../concepts/schema';
 import { pageQuery } from '../../http/schemas';
 import { questionQuery } from '../../questions/schema';
@@ -33,7 +33,10 @@ const FILTERS = {
     'How well the user could answer the last time, one of these: 1 blank, 2 weak, 3 partial, 4 good, 5 fluent, 0 not rated yet',
   ),
   needsPractice: only(inApi.needsPractice),
-  notReviewedForDays: described(z.int().min(0).optional(), inApi.notReviewedForDays.description),
+  notReviewedForDays: described(
+    z.int().min(0).max(MOST_DAYS).optional(),
+    inApi.notReviewedForDays.description,
+  ),
   document: choice(inApi.document),
   answer: choice(inApi.answer),
   isolated: only(inApi.isolated),

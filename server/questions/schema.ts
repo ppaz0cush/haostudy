@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import { CONFIDENCE_LEVELS, QUESTION_FIELDS } from '@/domain';
+import { CONFIDENCE_LEVELS, MOST_DAYS, QUESTION_FIELDS } from '@/domain';
 import { documentSchema, newTextSchema } from '../documents/schema';
 import {
   dates,
@@ -122,7 +122,7 @@ export const questionQuery = z.strictObject({
   needsPractice: z.enum(['true']).optional().meta({
     description: 'true: only questions that are not rated yet or have a confidence below 4',
   }),
-  notReviewedForDays: z.coerce.number().int().min(0).max(36_500).optional().meta({
+  notReviewedForDays: z.coerce.number().int().min(0).max(MOST_DAYS).optional().meta({
     description: 'Only questions that were not practiced within this many days, or never',
   }),
   answer: z.enum(['any', 'with', 'without']).default('any').meta({

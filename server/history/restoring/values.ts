@@ -15,6 +15,7 @@ import { changeDates } from '../../shared/fields';
 import { readStates, selectNeighbours, type State } from '../../shared/neighbours';
 import { NAMES } from '../../shared/references';
 import { all, none, withIds } from '../../shared/selection';
+import { requireVersion } from '../../shared/steps';
 import type { WorkingCopy } from '../../shared/working-copy';
 import { findCurrentWorkspace } from '../../workspaces/workspaces';
 import type { EarlierValues, RestoredValues } from './schema';
@@ -27,11 +28,12 @@ const FIXED_IN: { [K in CollectionName]?: readonly string[] } = {
   boardNodes: ['boardId', 'conceptId'],
 };
 
-/** Gives some fields the values that they had before a change. */
+/** Gives some fields the values that they had before a change. `seen` is the present version that the caller has read. */
 export const restoreValues = (
   editor: Editor,
   id: Id,
   { revision, fields, overruled }: EarlierValues,
+  seen?: string,
 ): Promise<RestoredValues> =>
   edit(editor, async () => {
     const workspace = await findCurrentWorkspace(editor.db);
@@ -56,6 +58,7 @@ export const restoreValues = (
           );
         }
         requireExpected(editor, copy.found(table, id).version);
+        requireVersion(copy.found(table, id).version, seen);
         const missing = putBack(copy, { table, id }, earlier, withPartners(fields));
         return { type: NAMES[table], id, version: copy.found(table, id).version, missing };
       },

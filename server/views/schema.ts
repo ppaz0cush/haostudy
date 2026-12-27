@@ -2,6 +2,7 @@ import { z } from '@hono/zod-openapi';
 import {
   CONCEPT_FIELDS,
   LINK_MATCHES,
+  MOST_DAYS,
   NO_CONDITIONS,
   PRIORITIES,
   QUESTION_FIELDS,
@@ -33,7 +34,7 @@ const filterFields = z.strictObject({
   confidences: z.array(z.int().min(0).max(5)).optional().meta({
     description: 'Only for questions. 0 stands for "not rated"',
   }),
-  notReviewedForDays: z.int().min(1).nullable().optional().meta({
+  notReviewedForDays: z.int().min(1).max(MOST_DAYS).nullable().optional().meta({
     description: 'Only for questions. Those never reviewed are included. Null: no matter when',
   }),
   document: z.enum(['any', 'with', 'without']).optional().meta({

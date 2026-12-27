@@ -74,6 +74,7 @@ it('says in its own words what is wrong', async () => {
     [{ of: 'questions' }, 'name: '],
     [{ name: 'x' }, 'of: '],
     [{ name: 'x', of: 'concepts', notReviewedForDays: 30 }, 'only for questions'],
+    [{ name: 'x', of: 'questions', notReviewedForDays: 999_999_999 }, 'notReviewedForDays'],
     [{ name: 'x', of: 'concepts', columns: ['confidence'] }, 'columns: "confidence" is not'],
     [{ name: 'x', of: 'concepts', topicIds: ['Kafka'] }, 'filter: '],
     [{ name: 'x', of: 'concepts', advanced: 'topics = Kafka' }, 'advanced: has to be JSON'],
