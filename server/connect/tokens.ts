@@ -20,8 +20,11 @@ const REFRESH = 90 * DAY;
  * the server remembers that a code was used.
  */
 const GRACE = DAY;
-/** An AI that repeats itself must not use up what may be written in a day. */
-const MOST_RENEWALS = 30;
+/**
+ * Within an hour. An AI that repeats itself must not use up what may be written in a day. But each new process of a program on this computer renews once
+ * when it starts, and there can be dozens of them.
+ */
+const MOST_RENEWALS = 100;
 
 const PREFIXES = { code: 'hsc_', access: AI_TOKEN, refresh: 'hsr_' } as const;
 type Kind = keyof typeof PREFIXES;

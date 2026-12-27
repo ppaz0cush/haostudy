@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
-import { startAi, type Ai } from '../../testing/ai';
+import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
 import { kind } from '../../testing/records';
 
@@ -18,7 +18,7 @@ interface Board {
 }
 
 let program: Program;
-let ai: Ai;
+let ai: Writer;
 beforeEach(async () => {
   program = await startProgram();
   await program.store([
@@ -28,7 +28,7 @@ beforeEach(async () => {
     },
     { ...kind('rlt_part'), value: { ...kind('rlt_part').value, name: 'is part of' } },
   ] as Parameters<Program['store']>[0]);
-  ai = await startAi();
+  ai = await startWriter();
 });
 
 const create = (graph: object) => ai.use<Created>('create_graph', graph);
@@ -44,6 +44,7 @@ const KAFKA = {
       title: 'Nhóm tiêu dùng',
       description: 'Nhiều consumer cùng đọc một topic.',
       markdown: '## Cách hoạt động\n\n```java\nconsumer.subscribe(List.of("a"));\n```\n\n- [x] 🎉',
+      references: [{ title: 'Tài liệu', url: 'https://example.com/kafka' }],
     },
     { key: 'consumer', title: 'Consumer' },
     { key: 'partition', title: 'Partition' },
@@ -77,6 +78,7 @@ it('creates concepts with their texts, connections and a board in one step', asy
   expect(concept).toMatchObject({
     description: 'Nhiều consumer cùng đọc một topic.',
     topicIds: [topicId],
+    references: KAFKA.concepts[0]!.references,
     document: { markdown: expect.stringContaining('consumer.subscribe(List.of("a"));') },
   });
   expect(await ai.steps()).toBe(1);
@@ -96,12 +98,16 @@ it('uses again what exists, by its id or title, and changes nothing about it', a
   const answer = await create({
     ...KAFKA,
     concepts: [
-      { key: 'group', title: 'nhom  TIEU dung', description: 'Not saved' },
+      { key: 'group', title: 'nhóm  TIÊU dùng', description: 'Not saved' },
       { key: 'consumer', id: consumer, markdown: 'Not saved' },
       { key: 'partition', title: 'Partition' },
+      { key: 'other', title: 'Nhóm tiêu dũng' },
     ],
   });
-  expect(answer.created).toMatchObject({ concepts: [{ title: 'Partition' }], connections: 1 });
+  expect(answer.created).toMatchObject({
+    concepts: [{ title: 'Partition' }, { title: 'Nhóm tiêu dũng' }],
+    connections: 1,
+  });
   expect(answer.usedAgain.connections).toBe(1);
   expect(answer.usedAgain.concepts).toHaveLength(2);
   expect(answer.usedAgain.concepts).toContainEqual({
@@ -111,7 +117,7 @@ it('uses again what exists, by its id or title, and changes nothing about it', a
   });
   expect(answer.note).toContain('edit_text');
   expect(await program.ask('GET', `/concepts/${consumer}?include=document`)).toEqual(before);
-  expect((await boardOf(answer.board.id)).nodes).toHaveLength(3);
+  expect((await boardOf(answer.board.id)).nodes).toHaveLength(4);
 });
 
 it('puts new ones below what is on a board that exists, and moves nothing', async () => {
@@ -144,7 +150,7 @@ it('puts new ones below what is on a board that exists, and moves nothing', asyn
 it('says everything that is wrong at once, and creates nothing', async () => {
   const twins = [
     await program.create('/concepts', { title: 'Index' }),
-    await program.create('/concepts', { title: 'índex' }),
+    await program.create('/concepts', { title: 'INDEX' }),
   ];
   const { error } = await create({
     newBoard: 'Wrong',
@@ -154,7 +160,7 @@ it('says everything that is wrong at once, and creates nothing', async () => {
       { key: 'c', title: 'a' },
       { key: 'd', id: 'cpt_nothing' },
       { key: 'e' },
-      { key: 'f', title: 'INDEX' },
+      { key: 'f', title: 'index' },
     ],
     connections: [
       { source: 'a', target: 'nowhere', kind: 'is used with' },
@@ -164,7 +170,7 @@ it('says everything that is wrong at once, and creates nothing', async () => {
   expect(error!.split('\n')).toEqual([
     expect.stringContaining('concepts.3: "cpt_nothing" is no concept'),
     expect.stringContaining('concepts.4: needs a title'),
-    expect.stringContaining('have the title "INDEX". Send the id of the one you mean'),
+    expect.stringContaining('have the title "index". Send the id of the one you mean'),
     expect.stringContaining('concepts.1.key: "a" is there twice'),
     expect.stringContaining('concepts.2: "a" is there twice'),
     expect.stringMatching(/no kind "is used with", "belongs to", only .*"is part of".*"uses"/),
@@ -178,8 +184,8 @@ it('says everything that is wrong at once, and creates nothing', async () => {
   expect((await create({ ...KAFKA, newBoard: undefined, boardId: 'brd_no' })).error).toContain(
     'no board "brd_no"',
   );
-  const long = KAFKA.concepts.map((concept) => ({ ...concept, markdown: 'á'.repeat(50_000) }));
-  expect((await create({ ...KAFKA, concepts: long })).error).toContain('120000 is the most');
+  const long = KAFKA.concepts.map((concept) => ({ ...concept, markdown: 'á'.repeat(12_000) }));
+  expect((await create({ ...KAFKA, concepts: long })).error).toContain('30000 is the most');
   for (const id of twins) expect(error).toContain(id);
   expect(await count('/concepts')).toBe(2);
   expect(await count('/boards')).toBe(0);
@@ -200,7 +206,7 @@ it('creates nothing twice when the answer was lost, but does it again when it wa
 });
 
 it('is refused for an AI that may only read', async () => {
-  const reader = await startAi('read');
+  const reader = await startWriter('read');
   expect((await reader.use('create_graph', KAFKA)).error).toMatch(/read/i);
   expect(await count('/concepts')).toBe(0);
 });

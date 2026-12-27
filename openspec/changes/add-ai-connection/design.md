@@ -12,6 +12,7 @@ How it is built belongs into the READMEs of `server/ai`, `server/connect` and `s
 | `/.well-known/oauth-protected-resource`, the same with `/mcp`, `…/oauth-authorization-server` | How an AI finds all of this. Everything else below `/.well-known` is 404, not the page |
 
 - Without a valid token, `/mcp` answers 401 with `WWW-Authenticate` to every method, before it looks at anything else. ChatGPT and Claude begin the sign-in only then.
+- That answer names no scopes. With them, Copilot CLI compares what it has with what is named there, and opens the browser every hour for whoever may only read (tried on 2026-12-27).
 - The library of the protocol's authors answers (`@modelcontextprotocol/server`), the version of 2026-07-28 and those before, without sessions. It costs 0.2 to 0.5 ms here.
 - Other origins may ask on the website (`server/http/cross-origin.ts`), because cookies count for nothing at these addresses. On the own computer they may not.
 - The page `/connect` needs `Cross-Origin-Opener-Policy: unsafe-none`. ChatGPT and Claude open it in a small window and wait for that. With the policy of all other pages, the
@@ -29,6 +30,8 @@ another store (KV), where changes take up to a minute to be seen everywhere, and
   no port but 443, no user name, no fragment, a public host name with a dot (no IP address, no `localhost`, `.local`, `.internal`, `.home.arpa`, `.test`…), no redirects, five seconds, 64 KB, JSON. Its `client_id` has to be
   the address itself. It has to accept that nobody proves who the client is (`none` in `token_endpoint_auth_methods_supported`, or `token_endpoint_auth_method` is `none` or missing).
   ChatGPT names both `none` and `private_key_jwt`, and takes `none` because we offer only that.
+  When it cannot be loaded at all (no answer, or a status that is not 200), the AI counts as one that has registered itself: it is let in only when the way back leads to exactly the host of its `client_id`, or to this computer.
+  That is not a rare case: the host of ChatGPT refuses every server that runs on Cloudflare. A document that can be read and does not fit is always refused.
 - _Dynamic registration_ (RFC 7591): `POST /oauth/register` checks what it gets and returns it as the `client_id`, encoded, as RFC 7591 allows (stateless). Nothing is stored or fetched, and
   everything is checked again at `/connect`. A signature would protect nothing, because everybody may register whatever he likes. Always `token_endpoint_auth_method: none`.
 - _Where it leads back to:_ `https`, or `http` to `localhost`, `127.0.0.1` and `[::1]`, without a user name and without a fragment. It has to be one that the client has named, exactly, only that the port does not
@@ -53,7 +56,8 @@ prove who it is. Then a choice, "Read only" (chosen at first) or "Read and write
 | Access  | `hsa_`      | 1 hour, only at `/mcp`                                                                                                                                                                      |
 | Refresh | `hsr_`      | 90 days after it was made, once. The same one again within a day gets new ones as well: the answer was lost, or several processes of one CLI use what they have stored. Later it is refused |
 
-A client that repeats itself cannot use up the writes of a day: there is a limit for renewals of one connection. What has expired is deleted when a connection is renewed.
+Tried with Copilot CLI: five processes with one sign-in, all renewing at the same moment, twice. Each new process renews once, so the limit for renewals of one connection is 100 an hour. It is there so that a client that repeats
+itself cannot use up the writes of a day. What has expired is deleted when a connection is renewed.
 The row expires with its latest refresh token, so an AI that is used stays connected, and one that is not disappears from the list. Every answer to an AI names the scope that it has: `read`, or `read write`.
 AIs and keys stay when the password is changed. The page for that says so, and where to disconnect them.
 

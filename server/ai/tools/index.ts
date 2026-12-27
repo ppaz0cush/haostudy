@@ -1,8 +1,15 @@
 import type { Tool } from '../tool';
+import { changeSettingsTool } from './change-settings';
 import { createGraphTool } from './create-graph';
 import { deleteRecordsTool } from './delete-records';
 import { editTextTool } from './edit-text';
+import { fetchTool } from './fetch';
+import { getFileTool } from './file';
+import { getGraphTool } from './graph';
+import { getHistoryTool } from './history';
+import { listRecordsTool } from './list-records';
 import { getOverviewTool } from './overview';
+import { readTextTool } from './read-text';
 import { recordPracticeTool } from './record-practice';
 import { saveBoardTool } from './save-board';
 import { saveConceptsTool } from './save-concepts';
@@ -13,12 +20,23 @@ import { saveQuestionsTool } from './save-questions';
 import { saveSubpageTool } from './save-subpage';
 import { saveTopicTool } from './save-topic';
 import { searchTool } from './search';
+import { getSettingsTool } from './settings';
+import { listTrashTool } from './trash';
 import { uploadFileTool } from './upload-file';
 
 /** Everything that an AI can do, in the order in which it reads about it. */
 export const TOOLS: readonly Tool[] = [
   getOverviewTool,
   searchTool,
+  fetchTool,
+  listRecordsTool,
+  getGraphTool,
+  readTextTool,
+  getFileTool,
+  getHistoryTool,
+  listTrashTool,
+  getSettingsTool,
+
   createGraphTool,
   saveConceptsTool,
   editTextTool,
@@ -31,5 +49,6 @@ export const TOOLS: readonly Tool[] = [
   saveConnectionKindTool,
   recordPracticeTool,
   uploadFileTool,
+  changeSettingsTool,
   deleteRecordsTool,
 ];

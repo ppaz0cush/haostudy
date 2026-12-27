@@ -17,7 +17,7 @@ it.each<[string, () => Promise<{ error?: { code: string; message: string } }>, s
     'no key',
     () => createClient().ask('GET', '/overview'),
     'signed_out',
-    /Authorization: Bearer hsk_….*Settings, Account/,
+    /Authorization: Bearer hsk_….*Settings, AI access/,
   ],
   [
     'a body whose type was forgotten',

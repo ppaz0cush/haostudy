@@ -1,0 +1,799 @@
+{
+  "get_overview": {},
+  "search": {
+    "query": {
+      "type": "string",
+      "isRequired": true
+    },
+    "types": {
+      "type": "string[]",
+      "values": "concept question topic board"
+    },
+    "archived": {
+      "type": "string",
+      "values": "no yes any"
+    },
+    "offset": {
+      "type": "integer"
+    },
+    "limit": {
+      "type": "integer"
+    }
+  },
+  "fetch": {
+    "id": {
+      "type": "string",
+      "isRequired": true
+    },
+    "from": {
+      "type": "integer"
+    }
+  },
+  "list_records": {
+    "kind": {
+      "type": "string",
+      "isRequired": true,
+      "values": "concepts questions boards topics subpages connections connection_kinds board_nodes reviews attempts mentions views templates drawings files"
+    },
+    "text": {
+      "type": "string"
+    },
+    "topicIds": {
+      "type": "string[]"
+    },
+    "topicMatch": {
+      "type": "string",
+      "values": "any none empty filled"
+    },
+    "conceptIds": {
+      "type": "string[]"
+    },
+    "conceptMatch": {
+      "type": "string",
+      "values": "any none empty filled"
+    },
+    "subpageId": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string[]",
+      "values": "new editing learning solid"
+    },
+    "priority": {
+      "type": "string[]",
+      "values": "high medium low"
+    },
+    "confidence": {
+      "type": "integer[]"
+    },
+    "needsPractice": {
+      "type": "boolean"
+    },
+    "notReviewedForDays": {
+      "type": "integer"
+    },
+    "document": {
+      "type": "string",
+      "values": "any with without"
+    },
+    "answer": {
+      "type": "string",
+      "values": "any with without"
+    },
+    "isolated": {
+      "type": "boolean"
+    },
+    "archived": {
+      "type": "string",
+      "values": "no yes any"
+    },
+    "kindIds": {
+      "type": "string[]"
+    },
+    "questionId": {
+      "type": "string"
+    },
+    "boardId": {
+      "type": "string"
+    },
+    "of": {
+      "type": "string"
+    },
+    "advanced": {
+      "type": "string"
+    },
+    "sort": {
+      "type": "string",
+      "values": "modified created title practice"
+    },
+    "onlyTitles": {
+      "type": "boolean"
+    },
+    "limit": {
+      "type": "integer"
+    },
+    "offset": {
+      "type": "integer"
+    }
+  },
+  "get_graph": {
+    "of": {
+      "type": "string",
+      "isRequired": true
+    },
+    "depth": {
+      "type": "integer"
+    },
+    "direction": {
+      "type": "string",
+      "values": "any outgoing incoming"
+    },
+    "kindIds": {
+      "type": "string[]"
+    },
+    "limit": {
+      "type": "integer"
+    }
+  },
+  "read_text": {
+    "id": {
+      "type": "string",
+      "isRequired": true
+    },
+    "format": {
+      "type": "string",
+      "values": "parts blocks"
+    },
+    "offset": {
+      "type": "integer"
+    }
+  },
+  "get_file": {
+    "id": {
+      "type": "string",
+      "isRequired": true
+    },
+    "from": {
+      "type": "integer"
+    }
+  },
+  "get_history": {
+    "id": {
+      "type": "string",
+      "isRequired": true
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "from": {
+      "type": "integer"
+    },
+    "before": {
+      "type": "integer"
+    }
+  },
+  "list_trash": {
+    "entry": {
+      "type": "string"
+    },
+    "offset": {
+      "type": "integer"
+    },
+    "after": {
+      "type": "string"
+    },
+    "withoutOwner": {
+      "type": "boolean"
+    }
+  },
+  "get_settings": {},
+  "create_graph": {
+    "concepts": {
+      "type": "object[]",
+      "isRequired": true
+    },
+    "concepts[].key": {
+      "type": "string",
+      "isRequired": true
+    },
+    "concepts[].title": {
+      "type": "string"
+    },
+    "concepts[].id": {
+      "type": "string"
+    },
+    "concepts[].description": {
+      "type": "string"
+    },
+    "concepts[].markdown": {
+      "type": "string"
+    },
+    "concepts[].references": {
+      "type": "object[]"
+    },
+    "concepts[].references[].id": {
+      "type": "string"
+    },
+    "concepts[].references[].title": {
+      "type": "string",
+      "isRequired": true
+    },
+    "concepts[].references[].url": {
+      "type": "string",
+      "isRequired": true
+    },
+    "connections": {
+      "type": "object[]",
+      "isRequired": true
+    },
+    "connections[].source": {
+      "type": "string",
+      "isRequired": true
+    },
+    "connections[].target": {
+      "type": "string",
+      "isRequired": true
+    },
+    "connections[].kind": {
+      "type": "string"
+    },
+    "connections[].label": {
+      "type": "string"
+    },
+    "newBoard": {
+      "type": "string"
+    },
+    "boardId": {
+      "type": "string"
+    },
+    "topicIds": {
+      "type": "string[]"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "save_concepts": {
+    "concepts": {
+      "type": "object[]",
+      "isRequired": true
+    },
+    "concepts[].id": {
+      "type": "string"
+    },
+    "concepts[].version": {
+      "type": "string"
+    },
+    "concepts[].title": {
+      "type": "string"
+    },
+    "concepts[].description": {
+      "type": "string"
+    },
+    "concepts[].topicIds": {
+      "type": "string[]"
+    },
+    "concepts[].subpageIds": {
+      "type": "string[]"
+    },
+    "concepts[].status": {
+      "type": "string",
+      "values": "new editing learning solid"
+    },
+    "concepts[].priority": {
+      "type": "string",
+      "values": "high medium low"
+    },
+    "concepts[].references": {
+      "type": "object[]"
+    },
+    "concepts[].references[].id": {
+      "type": "string"
+    },
+    "concepts[].references[].title": {
+      "type": "string",
+      "isRequired": true
+    },
+    "concepts[].references[].url": {
+      "type": "string",
+      "isRequired": true
+    },
+    "concepts[].archived": {
+      "type": "boolean"
+    },
+    "concepts[].createdAt": {
+      "type": "string"
+    },
+    "concepts[].updatedAt": {
+      "type": "string"
+    },
+    "concepts[].markdown": {
+      "type": "string"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "edit_text": {
+    "id": {
+      "type": "string",
+      "isRequired": true
+    },
+    "version": {
+      "type": "string"
+    },
+    "changes": {
+      "type": "object[]",
+      "isRequired": true
+    },
+    "changes[].action": {
+      "type": "string",
+      "isRequired": true,
+      "values": "add_at_end add_at_start add_after replace remove replace_everything"
+    },
+    "changes[].blockId": {
+      "type": "string"
+    },
+    "changes[].markdown": {
+      "type": "string"
+    },
+    "changes[].blocks": {
+      "type": "string"
+    },
+    "changes[].discardFormatting": {
+      "type": "boolean"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "save_questions": {
+    "questions": {
+      "type": "object[]",
+      "isRequired": true
+    },
+    "questions[].id": {
+      "type": "string"
+    },
+    "questions[].version": {
+      "type": "string"
+    },
+    "questions[].title": {
+      "type": "string"
+    },
+    "questions[].note": {
+      "type": "string"
+    },
+    "questions[].topicIds": {
+      "type": "string[]"
+    },
+    "questions[].subpageIds": {
+      "type": "string[]"
+    },
+    "questions[].conceptIds": {
+      "type": "string[]"
+    },
+    "questions[].status": {
+      "type": "string",
+      "values": "new editing learning solid"
+    },
+    "questions[].priority": {
+      "type": "string",
+      "values": "high medium low"
+    },
+    "questions[].references": {
+      "type": "object[]"
+    },
+    "questions[].references[].id": {
+      "type": "string"
+    },
+    "questions[].references[].title": {
+      "type": "string",
+      "isRequired": true
+    },
+    "questions[].references[].url": {
+      "type": "string",
+      "isRequired": true
+    },
+    "questions[].confidence": {
+      "type": "number null",
+      "values": "1 2 3 4 5"
+    },
+    "questions[].archived": {
+      "type": "boolean"
+    },
+    "questions[].createdAt": {
+      "type": "string"
+    },
+    "questions[].updatedAt": {
+      "type": "string"
+    },
+    "questions[].answer": {
+      "type": "string"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "save_connections": {
+    "connections": {
+      "type": "object[]",
+      "isRequired": true
+    },
+    "connections[].id": {
+      "type": "string"
+    },
+    "connections[].version": {
+      "type": "string"
+    },
+    "connections[].sourceId": {
+      "type": "string"
+    },
+    "connections[].targetId": {
+      "type": "string"
+    },
+    "connections[].kindId": {
+      "type": "string"
+    },
+    "connections[].directed": {
+      "type": "boolean"
+    },
+    "connections[].label": {
+      "type": "string"
+    },
+    "connections[].reverse": {
+      "type": "boolean"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "save_board": {
+    "id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "topicIds": {
+      "type": "string[]"
+    },
+    "subpageIds": {
+      "type": "string[]"
+    },
+    "hiddenConnectionIds": {
+      "type": "string[]"
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "nodes": {
+      "type": "object[]"
+    },
+    "nodes[].conceptId": {
+      "type": "string",
+      "isRequired": true
+    },
+    "nodes[].x": {
+      "type": "number"
+    },
+    "nodes[].y": {
+      "type": "number"
+    },
+    "nodes[].width": {
+      "type": "number"
+    },
+    "nodes[].height": {
+      "type": "number"
+    },
+    "nodes[].shape": {
+      "type": "string",
+      "values": "rounded rectangle pill ellipse diamond hexagon"
+    },
+    "nodes[].color": {
+      "type": "string null",
+      "values": "gray red orange amber green teal blue indigo purple pink"
+    },
+    "removeConceptIds": {
+      "type": "string[]"
+    },
+    "arrange": {
+      "type": "boolean"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "save_drawing": {
+    "id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "into": {
+      "type": "string"
+    },
+    "after": {
+      "type": "string"
+    },
+    "caption": {
+      "type": "string"
+    },
+    "elements": {
+      "type": "object[]"
+    },
+    "elements[].id": {
+      "type": "string",
+      "isRequired": true
+    },
+    "elements[].kind": {
+      "type": "string",
+      "values": "box ellipse diamond text arrow line frame"
+    },
+    "elements[].words": {
+      "type": "string"
+    },
+    "elements[].from": {
+      "type": "string"
+    },
+    "elements[].to": {
+      "type": "string"
+    },
+    "elements[].inside": {
+      "type": "string"
+    },
+    "elements[].color": {
+      "type": "string",
+      "values": "black gray red orange yellow green blue purple"
+    },
+    "elements[].x": {
+      "type": "number"
+    },
+    "elements[].y": {
+      "type": "number"
+    },
+    "elements[].width": {
+      "type": "number"
+    },
+    "elements[].height": {
+      "type": "number"
+    },
+    "removeIds": {
+      "type": "string[]"
+    },
+    "arrange": {
+      "type": "boolean"
+    },
+    "direction": {
+      "type": "string",
+      "values": "down right"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "save_topic": {
+    "id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "color": {
+      "type": "string",
+      "values": "gray red orange amber green teal blue indigo purple pink"
+    },
+    "fundamentalConceptIds": {
+      "type": "string[]"
+    },
+    "order": {
+      "type": "number"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "save_subpage": {
+    "id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "parentId": {
+      "type": "string null"
+    },
+    "order": {
+      "type": "number"
+    },
+    "of": {
+      "type": "string",
+      "values": "concepts questions boards"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "save_connection_kind": {
+    "id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "inverseName": {
+      "type": "string"
+    },
+    "directed": {
+      "type": "boolean"
+    },
+    "color": {
+      "type": "string",
+      "values": "gray red orange amber green teal blue indigo purple pink"
+    },
+    "line": {
+      "type": "string",
+      "values": "solid dashed dotted"
+    },
+    "order": {
+      "type": "number"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "record_practice": {
+    "answers": {
+      "type": "object[]",
+      "isRequired": true
+    },
+    "answers[].questionId": {
+      "type": "string",
+      "isRequired": true
+    },
+    "answers[].confidence": {
+      "type": "number",
+      "isRequired": true,
+      "values": "1 2 3 4 5"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "upload_file": {
+    "name": {
+      "type": "string",
+      "isRequired": true
+    },
+    "mimeType": {
+      "type": "string",
+      "isRequired": true
+    },
+    "text": {
+      "type": "string"
+    },
+    "base64": {
+      "type": "string"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "change_settings": {
+    "theme": {
+      "type": "string",
+      "values": "dark light system"
+    },
+    "density": {
+      "type": "string",
+      "values": "compact comfortable"
+    },
+    "interfaceScale": {
+      "type": "string",
+      "values": "default small large"
+    },
+    "documentWidth": {
+      "type": "string",
+      "values": "normal wide"
+    },
+    "documentTextSize": {
+      "type": "string",
+      "values": "default small large"
+    },
+    "boardGrid": {
+      "type": "boolean"
+    },
+    "boardSnap": {
+      "type": "boolean"
+    },
+    "boardMinimap": {
+      "type": "boolean"
+    },
+    "boardLabels": {
+      "type": "string",
+      "values": "auto always"
+    },
+    "boardTool": {
+      "type": "string",
+      "values": "hand select"
+    },
+    "newNodeShape": {
+      "type": "string",
+      "values": "rounded rectangle pill ellipse diamond hexagon"
+    },
+    "explorationDepth": {
+      "type": "number",
+      "values": "1 2 3"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "delete_records": {
+    "records": {
+      "type": "object[]",
+      "isRequired": true
+    },
+    "records[].type": {
+      "type": "string",
+      "isRequired": true,
+      "values": "connection connection kind concept question board topic subpage"
+    },
+    "records[].id": {
+      "type": "string",
+      "isRequired": true
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "get_screen": {},
+  "navigate": {
+    "id": {
+      "type": "string"
+    },
+    "view": {
+      "type": "string",
+      "values": "page side_panel graph"
+    },
+    "path": {
+      "type": "string"
+    }
+  }
+}

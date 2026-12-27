@@ -28,7 +28,7 @@ Those in the second column notice most mistakes in a part, within seconds to a m
 | `src/data`                                                      | `npx vitest run src/data`, many [random histories](../src/data/simulation/README.md), `persistence.spec`, `accidents.spec`, `documents-in-several-places.spec` | next to the file, with `openApp` from `testing-tabs.ts`, which opens several tabs and computers |
 | `src/data/legacy`, `src/features/welcome`                       | `npx vitest run src/data/legacy`, `start.spec`                                                                                                                 | `tests/e2e/start.spec.ts`; `earlier-version.ts` fills the browser like the old app              |
 | `server`                                                        | `npx vitest run --project server`; for the API also `programs.spec`                                                                                            | next to the file, with the helpers in `server/testing`                                          |
-| `server/ai`, `server/connect`                                   | `npx vitest run --project server server/ai server/connect`                                                                                                     | next to the file                                                                                |
+| `server/ai`, `server/connect`                                   | `npx vitest run --project server server/ai server/connect`, `connect.spec`                                                                                     | next to the file                                                                                |
 | `src/features/open-tab`, `server/open-tab`                      | `npx vitest run open-tab`, `open-tab.spec`                                                                                                                     | `tests/e2e/open-tab.spec.ts`: in unit tests, one request cannot wake another one                |
 | `src/features/<name>`                                           | `npx vitest run src/features/<name>`, `<name>.spec`, or the one below                                                                                          | `tests/e2e/<name>.spec.ts`                                                                      |
 | `src/shared`, `src/app`, `src/navigation`                       | their unit tests, then all scenarios                                                                                                                           | `tests/e2e/workspace.spec.ts`, or next to the file                                              |
@@ -36,7 +36,8 @@ Those in the second column notice most mistakes in a part, within seconds to a m
 
 `<name>.spec` stands for `npx playwright test --project=e2e <name>.spec`, which takes several names. Features without a file of that name:
 topics are in `knowledge.spec` and `questions.spec`, `table-views` too and in `column-widths.spec`, `graph-canvas` is in `boards.spec` and `exploration.spec`, and `welcome` in
-`start.spec`. Documents are also in `drawings.spec` and `documents-in-several-places.spec`. The groups of unit tests (`unit`, `dom`, `server`,
+`start.spec`. Documents are also in `drawings.spec` and `documents-in-several-places.spec`, and the account in
+`ai-access.spec`. The groups of unit tests (`unit`, `dom`, `server`,
 `tools`) are defined in `vite.config.ts`.
 
 ## When something fails
@@ -55,6 +56,8 @@ topics are in `knowledge.spec` and `questions.spec`, `table-views` too and in `c
   message is right, but the line number is that of the compiled code.
 - **Saving, recovery, undo, tabs, computers, backups:** `src/data/**/*.test.ts` against the real server in the same process, with
   several tabs in one test and a connection that can be cut.
+- **Whether an AI can do what the user can do:** `server/ai/complete` and `src/app/ai-pages.test.tsx` compare the app with the tools, and say what is
+  missing after a new route, operation, field, setting or page ([how](../server/ai/README.md#how-it-stays-complete)).
 - **Components with logic of their own:** `*.test.tsx`, in jsdom. Only where a browser test would be clumsy.
 - **Demo content:** `src/mock-data/content.test.ts` checks completeness, references and copied wording.
 - **Documentation:** `tests/docs/docs.test.ts` fails when a document names a file that no longer exists, or needs the notes of one
@@ -126,7 +129,12 @@ a board with 300 nodes). Median and worst time from the input event to the frame
 ¹ With 150 ms of delay for every request, as if the server was far away.
 ² The app waits 50 ms before it asks, in case another letter follows.
 
-**The server.** Writing for 15 seconds sends 3 requests, dragging a node five times sends one. A usual request needs 0.3 to 2 ms of CPU here.
+**The server.** Writing for 15 seconds sends 3 requests, dragging a node five times sends one. A usual request needs 0.3 to 2 ms of CPU here,
+an answer for an AI 0.5 to 2.5 ms, and the two largest 3.5 ms (300 concepts of a graph, a board with 300 nodes).
+
+An AI that writes needs more: 3 to 4 ms for a usual graph with 12 concepts, and about 5 ms for the most that it can send at once (20 concepts with
+40 connections, 30,000 characters of text, or a board with 100 concepts to put in order). That is why there is not more in one call: 40 concepts with
+long texts needed 12 ms here. The usual graph is close to the limit of 4 ms in `server.spec`: when other programs are busy it can fail, so repeat it alone.
 
 **At Cloudflare,** the limit of the free plan is 10 ms, and its computers are 3 to 4 times slower. Measured on the website on 2026-12-26 with
 `wrangler tail`, in 110 requests: median 3 ms, nine of ten below 9 ms, the worst 17 ms. None was stopped, because Cloudflare tolerates exceptions.
@@ -137,7 +145,7 @@ a board with 300 nodes). Median and worst time from the input event to the frame
 | Save a text of 100 pages (680 kB)     | 6 to 13 ms                                                         |
 | Search                                | 3 to 4 ms, up to 17 ms when several very long texts have the words |
 | The first request after a pause       | 8 to 17 ms, because the server has to start                        |
-| The first search after an import      | More than that, once: it prepares all texts                        |
+| The first search after an import      | 1 to 2 ms of preparing in each of about 40 requests (4 to 8 there) |
 
 On the website, importing the demo content took 22 s, the first start with everything 2.3 s, later ones 0.4 s, and a search 0.4 to 0.8 s. The import writes
 27,000 of the 100,000 rows that are free per day.

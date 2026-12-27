@@ -12,8 +12,9 @@ import { newTextSchema, replacementSchema, type NewText } from '../../documents/
 import { ApiError } from '../../http/errors';
 import { edit } from '../../shared/edit';
 import { within } from '../../shared/steps';
-import { addressOf } from '../addresses';
+import { PATHS } from '../addresses';
 import { defineChange } from '../tool';
+import { MOST_CHARACTERS, requireShortEnough } from './saving';
 
 const MOST_CHANGES = 50;
 /** Enough to go on with. The rest can be read. */
@@ -39,7 +40,7 @@ type Given = z.output<typeof textChange>;
 export const editTextTool = defineChange({
   name: 'edit_text',
   title: 'Edit a text',
-  description: `Changes the text of a concept, or the answer to a question: up to ${MOST_CHANGES} changes in one step, all of them or none. It also writes the first text of something that has none. A text consists of blocks: paragraphs, headings, points of lists, code and so on.
+  description: `Changes the text of a concept, or the answer to a question: up to ${MOST_CHANGES} changes in one step with ${MOST_CHARACTERS} characters together, all of them or none. It also writes the first text of something that has none. A text consists of blocks: paragraphs, headings, points of lists, code and so on.
 
 To add something, "add_at_end" needs nothing else. For everything in the middle, first read the text with read_text and format "parts": it has the id of each block and the version. Send this \`version\` along, so that nothing is saved if the user has written something meanwhile.
 
@@ -50,7 +51,11 @@ Some texts have formatting that Markdown cannot express, such as colors or drawi
   input: z.strictObject({
     id: z.string().meta({ description: 'Of the concept, the question or the text itself' }),
     version: z.string().optional().meta({ description: 'The version of the text that you read' }),
-    changes: z.array(textChange).min(1).max(MOST_CHANGES),
+    changes: z
+      .array(textChange)
+      .min(1)
+      .max(MOST_CHANGES)
+      .meta({ description: 'What to do, one after the other and in one step' }),
   }),
   covers: [
     'PUT /documents/{id}',
@@ -59,6 +64,7 @@ Some texts have formatting that Markdown cannot express, such as colors or drawi
     'DELETE /documents/{id}/blocks/{blockId}',
   ],
   run({ editor, origin }, { id, version: seen, changes }) {
+    requireShortEnough(changes.flatMap(({ markdown, blocks }) => [markdown, blocks]));
     const { load, change } = textEdit(
       editor,
       id,
@@ -79,7 +85,7 @@ Some texts have formatting that Markdown cannot express, such as colors or drawi
           version,
           title: owner?.title,
           ...((owner?.table === 'concepts' || owner?.table === 'questions') && {
-            url: addressOf(origin, owner.table === 'concepts' ? 'concept' : 'question', owner.id),
+            url: origin + PATHS[owner.table === 'concepts' ? 'concept' : 'question'](owner.id),
           }),
           written: name(written),
           removed: name(removed.filter((block) => !isReplaced(block))),

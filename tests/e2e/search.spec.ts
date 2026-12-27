@@ -65,9 +65,6 @@ async function search(page: Page, query: string): Promise<void> {
 test.beforeEach(({ context }) => context.addInitScript(noteMarks));
 
 test.describe('Ctrl+K', () => {
-  // The first search prepares all texts, which takes seconds on a busy computer.
-  test.beforeEach(({ server }) => server.request('GET', '/search?query=anything'));
-
   test('finds words inside of a text, and opens the passage', async ({ page, server, context }) => {
     const passage = 'Khóa phân tán giữ một vé trong mười phút.';
     const { id, blockIds } = await writeLongText(server, 'Tickets', passage, 'End.');

@@ -61,9 +61,7 @@ test.describe('search and commands', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 
-  test('are used with the arrow keys, beyond both ends of the list', async ({ page, server }) => {
-    // The first search prepares all texts, which takes seconds on a busy computer.
-    await server.request('GET', '/search?query=redis');
+  test('are used with the arrow keys, beyond both ends of the list', async ({ page }) => {
     await search(page, 'redis');
     const results = page.getByRole('option');
     // The last ones, which arrive a moment later.

@@ -1,6 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import { COLORS, connectionPhrase, LINE_STYLES, type RelationshipType } from '@/domain';
-import { dates, named, pageOf, versionField } from '../http/schemas';
+import { dates, listOf, named, pageOf, pageQuery, versionField } from '../http/schemas';
 import { conceptRefSchema, parseConceptRef, selectConceptRef } from '../shared/concept-ref';
 import type { Complete, Found, Selection } from '../shared/selection';
 
@@ -15,7 +15,7 @@ const kindFields = {
     description:
       'False if it says the same from both sides, like "related to". New connections of this kind take it over',
   }),
-  color: z.enum(COLORS),
+  color: z.enum(COLORS).meta({ description: 'The color of the lines on boards' }),
   line: z.enum(LINE_STYLES).meta({ description: 'How it is drawn on boards' }),
   order: z.number().meta({ description: 'The place in the list of kinds, lowest first' }),
 };
@@ -121,6 +121,13 @@ export const connectionSchema = named(
 );
 export type ConnectionAnswer = z.output<typeof connectionSchema>;
 export const connectionPageSchema = pageOf(connectionSchema);
+
+export const connectionQuery = z.strictObject({
+  conceptIds: listOf(z.string(), 'Only connections that begin or end at one of these concepts'),
+  kindIds: listOf(z.string(), 'Ids of kinds of connection'),
+  ...pageQuery,
+});
+export type ConnectionFilter = z.output<typeof connectionQuery>;
 
 export const newConnectionSchema = named(
   'NewConnection',

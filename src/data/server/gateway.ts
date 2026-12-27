@@ -206,7 +206,13 @@ export function createServerGateway(
     },
 
     searchTexts(query, limit) {
-      const parameters = { query, limit: String(limit), archived: 'no', titles: 'no' };
+      const parameters = {
+        query,
+        limit: String(limit),
+        archived: 'no',
+        titles: 'no',
+        partial: 'no',
+      };
       return connection.get<FoundPage>(
         `/search?${new URLSearchParams(parameters)}`,
         SEARCH_TIMEOUT,

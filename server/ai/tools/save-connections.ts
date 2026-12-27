@@ -1,13 +1,12 @@
 import { z } from '@hono/zod-openapi';
-import { connect, connectionChange, loadToConnect } from '../../connections/connections';
+import { connectionChange, loadToConnect, newConnection } from '../../connections/connections';
 import {
   connectionChangeSchema,
   newConnectionSchema,
-  type ConnectionAnswer,
   type NewConnection,
 } from '../../connections/schema';
 import { edit } from '../../shared/edit';
-import { placed, together, type Step } from '../../shared/steps';
+import { placed, together } from '../../shared/steps';
 import { defineChange } from '../tool';
 import { MOST_AT_ONCE, saveOne, which } from './saving';
 
@@ -18,10 +17,7 @@ const connection = z.strictObject({
 });
 
 /** What they look at is loaded once for all of them. */
-const newConnection = (draft: NewConnection): Step<ConnectionAnswer> => ({
-  load: [],
-  change: (copy) => connect(copy, draft),
-});
+const connected = (draft: NewConnection) => ({ ...newConnection(draft), load: [] });
 
 export const saveConnectionsTool = defineChange({
   name: 'save_connections',
@@ -34,7 +30,13 @@ Without \`id\` it is a new connection from sourceId to targetId. Choose the kind
 
 With \`id\`, only the fields that you send change. The two concepts stay: delete the connection and create another one if they are wrong.`,
   effect: 'changes',
-  input: z.strictObject({ connections: z.array(connection).min(1).max(MOST_AT_ONCE) }),
+  input: z.strictObject({
+    connections: z
+      .array(connection)
+      .min(1)
+      .max(MOST_AT_ONCE)
+      .meta({ description: 'What to create or change, in one step' }),
+  }),
   covers: ['POST /connections', 'PATCH /connections/{id}'],
   run({ editor }, { connections }) {
     const added = connections.filter(({ id }) => id === undefined);
@@ -44,7 +46,7 @@ With \`id\`, only the fields that you send change. The two concepts stay: delete
         placed(`connections.${index}`, () =>
           saveOne(
             given,
-            { fields: newConnectionSchema, step: newConnection },
+            { fields: newConnectionSchema, step: connected },
             { fields: connectionChangeSchema, step: connectionChange },
           ),
         ),

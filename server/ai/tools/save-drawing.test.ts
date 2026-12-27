@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { DrawingAnswer, ElementsAnswer } from '../../drawings/schema';
-import { startAi, type Ai } from '../../testing/ai';
+import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
 
 interface Saved {
@@ -11,11 +11,11 @@ interface Saved {
 }
 
 let program: Program;
-let ai: Ai;
+let ai: Writer;
 let concept: string;
 beforeEach(async () => {
   program = await startProgram();
-  ai = await startAi();
+  ai = await startWriter();
   concept = await program.create('/concepts', { title: 'Consumer group' });
 });
 

@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
-import { startAi, type Ai } from '../../testing/ai';
+import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
 
 interface Saved {
@@ -8,10 +8,10 @@ interface Saved {
 }
 
 let program: Program;
-let ai: Ai;
+let ai: Writer;
 beforeEach(async () => {
   program = await startProgram();
-  ai = await startAi();
+  ai = await startWriter();
 });
 
 const save = (concept: object, by = ai) => by.use<Saved>('save_concepts', { concepts: [concept] });
@@ -24,7 +24,7 @@ it('a call that is repeated because its answer was lost creates nothing twice', 
   expect(again.repeated).toBeTruthy();
   expect(await total()).toBe(1);
 
-  const other = await startAi('write', 'ChatGPT');
+  const other = await startWriter('write', 'ChatGPT');
   expect((await save({ title: 'Tủ lạnh 🧊' }, other)).repeated).toBeUndefined();
   expect(await total()).toBe(2);
 });

@@ -7,14 +7,6 @@ const signIn = async (page: Page, password = PASSWORD) => {
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.keyboard.press('Enter');
 };
-/** With nothing but the keyboard. */
-async function createKey(page: Page, password = PASSWORD): Promise<void> {
-  await page.getByRole('button', { name: 'Create a key…' }).click();
-  await page.keyboard.type('Weekly report');
-  await page.keyboard.press('Tab');
-  await page.keyboard.type(password);
-  await page.keyboard.press('Enter');
-}
 const browsers = (page: Page) =>
   page.getByRole('region', { name: 'Signed-in browsers' }).getByRole('button', {
     name: /^Sign out/,
@@ -67,43 +59,6 @@ test.describe('account', () => {
     await signIn(elsewhere, 'nine char');
     await expect(browsers(elsewhere)).toHaveCount(2);
     await elsewhere.context().close();
-  });
-
-  test('a key gives a program access until it is taken back', async ({ page, server }) => {
-    const keys = page.getByRole('region', { name: 'Keys for programs' });
-    await expect(keys).toContainText('There are no keys yet');
-    await createKey(page, 'something else');
-    const dialog = page.getByRole('dialog', { name: 'Create a key' });
-    await expect(dialog.getByRole('alert')).toContainText('The password is not correct');
-    await page.keyboard.type(PASSWORD);
-    await page.keyboard.press('Enter');
-    const key = await page.getByLabel('Key', { exact: true }).inputValue();
-    await expect(page.getByRole('dialog')).toContainText('It is not shown again');
-    await page.getByRole('button', { name: 'Done' }).click();
-    await expect(keys).toContainText('Not used yet');
-
-    const ask = () =>
-      fetch(`${server.url}/api/v1/settings`, { headers: { Authorization: `Bearer ${key}` } });
-    expect((await ask()).status).toBe(200);
-    // Not even the page itself can show it again.
-    await page.reload();
-    await expect(keys).toContainText('Weekly report');
-    await expect(keys).toContainText('Last used just now');
-    expect(await page.content()).not.toContain(key);
-
-    await keys.getByRole('button', { name: 'Take back Weekly report' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Take back' }).click();
-    await expect(keys).not.toContainText('Weekly report');
-    expect((await ask()).status).toBe(401);
-  });
-
-  test('the copy button copies the key', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await createKey(page);
-    await page.getByRole('button', { name: 'Copy key' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Copied' })).toBeVisible();
-    const key = await page.getByLabel('Key', { exact: true }).inputValue();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(key);
   });
 
   test('another browser is signed out from here', async ({ page, browser }) => {

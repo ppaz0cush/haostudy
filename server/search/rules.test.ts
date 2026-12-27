@@ -14,7 +14,8 @@ import {
   type DocBlock,
 } from '@/domain';
 import { startProgram, type Program } from '../testing/program';
-import { foldForSearch } from './texts';
+import { prepareAllTexts } from '../testing/search';
+import { foldForSearch } from './fold';
 
 const T = '2026-01-02T03:04:05.678Z';
 const dates = { createdAt: T, updatedAt: T };
@@ -150,6 +151,7 @@ let program: Program;
 beforeAll(async () => {
   program = await startProgram();
   await program.store(records);
+  await prepareAllTexts();
 });
 
 it('finds what has all words, in the order of its rules', async () => {

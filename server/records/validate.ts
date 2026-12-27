@@ -74,7 +74,17 @@ const hasEnd = (value: unknown): boolean =>
 
 /** The database makes JSON of a whole record when it is read, which has to fit as well. */
 const isTooLarge = ({ value }: Pick<RecordChange, 'value'>): boolean =>
-  value !== null && maxByteLength(JSON.stringify(value)) > MAX_PARAMETER_BYTES;
+  // A character never needs more than six bytes there. Making JSON only to measure it takes time.
+  lengthOf(value) * 6 > MAX_PARAMETER_BYTES &&
+  maxByteLength(JSON.stringify(value)) > MAX_PARAMETER_BYTES;
+
+/** About as long as the JSON of a value, and never less. */
+const lengthOf = (value: unknown): number =>
+  typeof value === 'object' && value !== null
+    ? Object.entries(value).reduce((sum, [name, it]) => sum + name.length + 4 + lengthOf(it), 2)
+    : typeof value === 'string'
+      ? value.length + 2
+      : 25;
 
 /**
  * Fails with a list of the records that are not valid. The client can then store the others. Measuring records takes

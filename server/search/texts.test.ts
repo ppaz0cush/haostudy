@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { normalizeText } from '@/domain';
+import { prepareAllTexts } from '../testing/search';
 import { concept, drawing, question, removal, startSaving, text } from '../testing/records';
 import {
   activateWorkspace,
@@ -11,7 +12,7 @@ import {
 import { LOAD_AGAIN } from '../workspaces/delta';
 import { importRecords } from '../workspaces/import';
 import { search } from './search';
-import { foldForSearch } from './texts';
+import { foldForSearch } from './fold';
 
 let user: Awaited<ReturnType<typeof startSaving>>;
 beforeEach(async () => {
@@ -19,6 +20,7 @@ beforeEach(async () => {
 });
 
 const find = async (query: string) => {
+  await prepareAllTexts();
   const request = { query, archived: 'any', titles: 'yes', limit: 20, offset: 0 } as const;
   return (await search(env.DB, request)).items.map(({ id }) => id);
 };

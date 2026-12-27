@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
-import { startAi, type Ai } from '../../testing/ai';
+import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
 
 interface Deleted {
@@ -10,10 +10,10 @@ interface Deleted {
 }
 
 let program: Program;
-let ai: Ai;
+let ai: Writer;
 beforeEach(async () => {
   program = await startProgram();
-  ai = await startAi();
+  ai = await startWriter();
 });
 
 const remove = (...records: [type: string, id: string][]) =>

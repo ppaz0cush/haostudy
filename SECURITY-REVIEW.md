@@ -66,3 +66,6 @@ _Suggested:_ create it with `0o700`, and correct a folder that exists already.
 ## Not covered
 
 Settings at GitHub and Cloudflare, attacks against a running app, and most screens of the app, which were only searched for dangerous output.
+
+The sign-in of AIs (`server/connect`, `src/features/connect`) and their address (`server/ai`) are newer than this review. What they are meant to withstand, and how, is in
+[server/connect](server/connect/README.md#what-protects-against-what).

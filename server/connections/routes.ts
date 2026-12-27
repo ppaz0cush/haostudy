@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { changeHeaders, creationHeaders, editorOf, withVersion } from '../http/changes';
 import { answers, body, createRouter } from '../http/router';
-import { idParam, listOf, pageQuery } from '../http/schemas';
+import { idParam, pageQuery } from '../http/schemas';
 import { deletionSchema } from '../shared/deletion';
 import {
   addConnection,
@@ -14,6 +14,7 @@ import { addKind, changeKind, getKind, listKinds, removeKind } from './kinds';
 import {
   connectionChangeSchema,
   connectionPageSchema,
+  connectionQuery,
   connectionSchema,
   kindChangeSchema,
   kindPageSchema,
@@ -108,16 +109,7 @@ export const connectionRoutes = createRouter()
       summary: 'List connections',
       description:
         'The newest first. For the surroundings of a concept over several steps, use GET /graph',
-      request: {
-        query: z.strictObject({
-          conceptIds: listOf(
-            z.string(),
-            'Only connections that begin or end at one of these concepts',
-          ),
-          kindIds: listOf(z.string(), 'Ids of kinds of connection'),
-          ...pageQuery,
-        }),
-      },
+      request: { query: connectionQuery },
       responses: answers(connectionPageSchema, 'One page of connections'),
     }),
     async (c) => c.json(await listConnections(c.env.DB, c.req.valid('query')), 200),

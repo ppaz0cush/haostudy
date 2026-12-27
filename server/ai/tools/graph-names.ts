@@ -1,4 +1,4 @@
-import { normalizeText, onOneLine, type Id, type RelationshipType } from '@/domain';
+import { onOneLine, type Id, type RelationshipType } from '@/domain';
 import type { KnownTitle } from '../../concepts/titles';
 import { ApiError } from '../../http/errors';
 
@@ -24,7 +24,8 @@ interface Names {
   connections: readonly { source: End; target: End; kindId: Id | undefined }[];
 }
 
-const nameKey = (text: string) => normalizeText(onOneLine(text));
+/** With accents, unlike when the user chooses from a list himself: "bán" and "bạn" are two concepts. */
+const nameKey = (text: string) => onOneLine(text).normalize().toLowerCase();
 const quoted = (texts: readonly string[]) => [...new Set(texts)].map((it) => `"${it}"`).join(', ');
 
 /** Says everything that is wrong at once, because an AI has to write the whole graph again. */
@@ -35,7 +36,7 @@ export function resolveNames(
   kinds: readonly RelationshipType[],
 ): Names {
   const problems: string[] = [];
-  const known = findTitles(titles, problems);
+  const known = findTitles(wantedTitles(concepts, connections, titles), problems);
 
   const existing = concepts.map(({ id, title }, index) => {
     const place = `concepts.${index}`;
@@ -84,6 +85,21 @@ export function resolveNames(
 
 const noConcept = (place: string, name: string) =>
   `${place}: "${name}" is no concept of this graph, and no id or title of one that exists`;
+
+/** Those that the graph may mean. There can be thousands of others, which only cost time. */
+function wantedTitles(
+  concepts: readonly GivenConcept[],
+  connections: readonly GivenConnection[],
+  titles: readonly KnownTitle[],
+): KnownTitle[] {
+  const given = [
+    ...concepts.flatMap(({ id = '', title = '' }) => [id, title]),
+    ...connections.flatMap(({ source, target }) => [source, target]),
+  ];
+  const ids = new Set(given);
+  const names = new Set(given.map(nameKey));
+  return titles.filter(({ id, title }) => ids.has(id) || names.has(nameKey(title)));
+}
 
 function findTitles(titles: readonly KnownTitle[], problems: string[]) {
   const byId = new Map(titles.map((it) => [it.id, it]));

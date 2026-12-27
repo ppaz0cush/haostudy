@@ -1,0 +1,215 @@
+import { env } from 'cloudflare:workers';
+import type { RecordChange, TableName, WireRecords } from '@/contract';
+import { EMPTY_QUESTION_FILTER, type DocBlock } from '@/domain';
+import { changeContent } from '../drawings/excalidraw/change';
+import { EMPTY_DRAWING } from '../drawings/excalidraw/scene';
+import type { Program } from './program';
+
+const createdAt = '2026-01-02T03:04:05.678Z';
+const updatedAt = '2026-02-03T04:05:06.789Z';
+const stamps = { createdAt, updatedAt };
+const archivedAt = updatedAt;
+const datesSetAt = updatedAt;
+const references = [{ id: 'ref_1', title: 'Bài viết', url: 'https://example.com/' }];
+const topicIds = ['top_1'];
+
+const drawing = changeContent(EMPTY_DRAWING, {
+  elements: [
+    { id: 'server', kind: 'frame', words: 'Máy chủ' },
+    { id: 'cache', kind: 'box', words: 'Cache', color: 'blue', inside: 'server' },
+    { id: 'client', kind: 'ellipse', words: 'Client' },
+    { id: 'get', kind: 'arrow', words: 'GET', from: 'client', to: 'cache' },
+  ],
+});
+
+const paragraph = (words: string, ...children: DocBlock[]): DocBlock => ({
+  id: 'b_1',
+  type: 'paragraph',
+  props: { textColor: 'red' },
+  content: [
+    { type: 'text', text: words, styles: {} },
+    { type: 'link', href: '/concepts/cpt_2', content: [{ type: 'text', text: '', styles: {} }] },
+  ],
+  children,
+});
+
+/** One record of each kind with something in every field. They belong together, and the compiler asks for a new kind or field. */
+export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
+  attachments: {
+    id: 'att_1',
+    name: 'sơ đồ.svg',
+    mimeType: 'image/svg+xml',
+    size: 11,
+    sha256: 'a'.repeat(64),
+    createdAt,
+  },
+  drawings: {
+    id: 'drw_1',
+    content: JSON.stringify(drawing),
+    preview: { attachmentId: 'att_1', width: 100, height: 50, contentKey: 'k' },
+    conflicts: '[]',
+    plainText: drawing.plainText,
+    ...stamps,
+  },
+  documents: {
+    id: 'doc_1',
+    format: 'blocks',
+    formatVersion: 1,
+    blocks: JSON.stringify([
+      paragraph('Đọc trước 🚀', { ...paragraph('Inside'), id: 'b_2' }),
+      { id: 'b_3', type: 'drawing', props: { drawingId: 'drw_1' }, children: [] },
+    ]),
+    plainText: 'Đọc trước 🚀 Inside',
+    ...stamps,
+  },
+  topics: {
+    id: 'top_1',
+    name: 'Caching',
+    description: 'Copies',
+    color: 'red',
+    fundamentalConceptIds: ['cpt_1'],
+    order: 1,
+    ...stamps,
+  },
+  subpages: {
+    id: 'sub_1',
+    scope: 'questions',
+    parentId: 'sub_0',
+    name: 'Basics',
+    order: 1,
+    ...stamps,
+  },
+  concepts: {
+    id: 'cpt_1',
+    title: 'Cache-aside',
+    description: 'Reads the cache first',
+    topicIds,
+    subpageIds: ['sub_2'],
+    status: 'learning',
+    priority: 'high',
+    references,
+    documentId: 'doc_1',
+    archivedAt,
+    datesSetAt,
+    ...stamps,
+  },
+  relationshipTypes: {
+    id: 'rlt_1',
+    name: 'uses',
+    inverseName: 'used by',
+    directed: true,
+    color: 'blue',
+    line: 'dashed',
+    order: 1,
+    ...stamps,
+  },
+  relationships: {
+    id: 'rel_1',
+    sourceId: 'cpt_1',
+    targetId: 'cpt_2',
+    typeId: 'rlt_1',
+    directed: true,
+    label: 'for reading',
+    ...stamps,
+  },
+  boards: {
+    id: 'brd_1',
+    name: 'Reading fast',
+    description: 'Overview',
+    subpageIds: ['sub_3'],
+    topicIds,
+    hiddenRelationshipIds: ['rel_1'],
+    datesSetAt,
+    ...stamps,
+  },
+  boardNodes: {
+    id: 'nod_1',
+    boardId: 'brd_1',
+    conceptId: 'cpt_1',
+    x: 10,
+    y: 20,
+    width: 200,
+    height: 60,
+    shape: 'pill',
+    color: 'red',
+    ...stamps,
+  },
+  questions: {
+    id: 'qst_1',
+    title: 'When to use a cache?',
+    note: 'Think of writes',
+    answerDocumentId: 'doc_2',
+    subpageIds: ['sub_1'],
+    topicIds,
+    conceptIds: ['cpt_1'],
+    status: 'learning',
+    priority: 'high',
+    difficulty: 'hard',
+    confidence: 3,
+    lastReviewedAt: updatedAt,
+    reviewCount: 1,
+    references,
+    archivedAt,
+    datesSetAt,
+    ...stamps,
+  },
+  questionReviews: {
+    id: 'rev_1',
+    questionId: 'qst_1',
+    reviewedAt: updatedAt,
+    confidence: 3,
+    previousConfidence: 2,
+  },
+  attempts: {
+    id: 'atm_1',
+    questionId: 'qst_1',
+    documentId: 'doc_3',
+    reviewId: 'rev_1',
+    plannedMinutes: 45,
+    seconds: 600,
+    ...stamps,
+  },
+  savedViews: {
+    id: 'viw_1',
+    scope: 'questions',
+    name: 'Để ôn',
+    filter: {
+      ...EMPTY_QUESTION_FILTER,
+      topicIds: ['top_1'],
+      advanced: {
+        combinator: 'and',
+        rules: [{ field: 'topics', operator: 'filled', value: [], muted: false }],
+      },
+    },
+    layout: {
+      sorting: [],
+      hiddenColumns: [],
+      columnOrder: [],
+      columnWidths: {},
+      groupBy: null,
+    },
+    subpageIds: ['sub_1'],
+    order: 1,
+    ...stamps,
+  },
+  templates: { id: 'tpl_1', name: 'Design', documentId: 'doc_4', order: 1, ...stamps },
+};
+
+const { attachments, documents, subpages, concepts } = ONE_OF_EACH;
+const change = (table: TableName, value: WireRecords[TableName]) =>
+  ({ table, id: value.id, value }) as unknown as RecordChange;
+
+/** Saves them all, with what they refer to. */
+export async function storeOneOfEach({ store }: Program): Promise<void> {
+  const { sha256, size } = attachments;
+  await env.DB.prepare("INSERT INTO files VALUES (?1, ?2, '')").bind(sha256, size).run();
+  await env.FILES.put(`files/${sha256}`, '<svg></svg>');
+  await store([
+    ...['doc_2', 'doc_3', 'doc_4'].map((id) => change('documents', { ...documents, id })),
+    change('subpages', { ...subpages, id: 'sub_0', parentId: null }),
+    change('subpages', { ...subpages, id: 'sub_2', scope: 'concepts', parentId: null }),
+    change('subpages', { ...subpages, id: 'sub_3', scope: 'boards', parentId: null }),
+    change('concepts', { ...concepts, id: 'cpt_2', documentId: null }),
+    ...Object.entries(ONE_OF_EACH).map(([table, value]) => change(table as TableName, value)),
+  ]);
+}

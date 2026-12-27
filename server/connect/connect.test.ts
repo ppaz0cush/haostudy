@@ -17,7 +17,7 @@ import {
   requestOf,
   sendForm,
   statusAtMcp,
-} from '../testing/ai';
+} from '../testing/sign-in';
 import { signedInClient, type Client as User } from '../testing/client';
 import { startWorkspace } from '../testing/database';
 import type { Tokens } from './tokens';
@@ -185,6 +185,16 @@ describe('an AI is let in, reads, and stays connected', () => {
     });
     expect(await listAis(user)).toEqual([]);
   });
+});
+
+it('an AI hears where to sign in, but no scopes: one that may only read would ask the user every hour', async () => {
+  const metadata = `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/mcp"`;
+  const challengeFor = async (headers: Record<string, string>) =>
+    (await askServer(`${ORIGIN}/mcp`, { method: 'POST', headers })).headers.get('WWW-Authenticate');
+  expect(await challengeFor({})).toBe(metadata);
+  expect(await challengeFor({ Authorization: 'Bearer hsa_old' })).toBe(
+    `${metadata}, error="invalid_token"`,
+  );
 });
 
 /** What a program has to remember for the library of the protocol's authors. */

@@ -1,12 +1,12 @@
 import { z } from '@hono/zod-openapi';
 import type { Id } from '@/domain';
 import { boardChange, newBoard } from '../../boards/boards';
-import { newNodes, nodeChanges, removalOfNodes } from '../../boards/nodes';
+import { arrangement, newNodes, nodeChanges, removalOfNodes } from '../../boards/nodes';
 import { boardChangeSchema, newBoardSchema, type BoardAnswer } from '../../boards/schema';
 import { idList } from '../../http/schemas';
 import { edit } from '../../shared/edit';
 import { placed, type RecordStep } from '../../shared/steps';
-import { addressOf } from '../addresses';
+import { PATHS } from '../addresses';
 import { defineChange } from '../tool';
 import { saveOne, which } from './saving';
 
@@ -17,24 +17,41 @@ const nodes = newBoardSchema.shape.nodes.meta({
 const removeConceptIds = idList.optional().meta({
   description: 'Concepts to take off the board. They still exist, with all of their connections',
 });
-const fieldsOfChange = boardChangeSchema.extend({ nodes, removeConceptIds });
+const arrange = z.boolean().optional().meta({
+  description:
+    'true gives everything on a board that exists a new place, like "Arrange" in the app. Only for a board that you have just made yourself, or when the user asks for it',
+});
+const fieldsOfChange = boardChangeSchema.extend({ nodes, removeConceptIds, arrange });
 
 function wholeChange(
   id: Id,
-  { nodes: sent = [], removeConceptIds: gone = [], ...content }: z.output<typeof fieldsOfChange>,
+  {
+    nodes: sent = [],
+    removeConceptIds: gone = [],
+    arrange: isRearranged = false,
+    ...content
+  }: z.output<typeof fieldsOfChange>,
 ): RecordStep<'boards', BoardAnswer> {
   const removal = removalOfNodes(id, gone);
   const placing = newNodes(id, sent);
   const look = nodeChanges(id, sent);
   const change = boardChange(id, content);
+  const arranging = arrangement(
+    id,
+    sent.map(({ conceptId }) => conceptId),
+  );
   return {
     ...change,
-    load: [removal, placing, look, change].flatMap(({ load = [] }) => load),
+    load: [removal, placing, look, change, ...(isRearranged ? [arranging] : [])].flatMap(
+      ({ load = [] }) => load,
+    ),
     change: (copy, board) => {
       removal.change(copy);
       placing.change(copy, board);
       look.change(copy, board);
-      return change.change(copy, board);
+      const answer = change.change(copy, board);
+      if (isRearranged) arranging.change(copy);
+      return answer;
     },
   };
 }
@@ -46,7 +63,7 @@ export const saveBoardTool = defineChange({
 
 Without \`id\` it is a new board, which needs a name. List the concepts in \`nodes\` without x and y: they are arranged from top to bottom by the direction of their connections, so connect them first (save_connections). To create concepts, connections and the board together, use create_graph.
 
-With \`id\`, only the fields that you send change. \`nodes\` puts more concepts on the board, below what is there, and moves or restyles those that you send with a place or look. Everything else stays where the user has put it: do not rearrange his boards unless he asks for it. \`hiddenConnectionIds\` are connections that this board does not draw; the list is replaced as a whole.`,
+With \`id\`, only the fields that you send change. \`nodes\` puts more concepts on the board, below what is there, and moves or restyles those that you send with a place or look. Everything else stays where the user has put it: do not rearrange his boards unless he asks for it. \`arrange\` puts the whole board in order. \`hiddenConnectionIds\` are connections that this board does not draw; the list is replaced as a whole.`,
   effect: 'changes',
   input: z.strictObject({ ...which, ...fieldsOfChange.shape }),
   covers: [
@@ -54,7 +71,6 @@ With \`id\`, only the fields that you send change. \`nodes\` puts more concepts 
     'PATCH /boards/{id}',
     'POST /boards/{id}/nodes',
     'PATCH /boards/{id}/nodes',
-    'PATCH /boards/{id}/nodes/{conceptId}',
     'DELETE /boards/{id}/nodes/{conceptId}',
   ],
   run({ editor, origin }, board) {
@@ -70,7 +86,7 @@ With \`id\`, only the fields that you send change. \`nodes\` puts more concepts 
       change: (copy) => {
         const { id, version, name } = change(copy);
         const concepts = copy.list('boardNodes').length;
-        return { id, version, name, concepts, url: addressOf(origin, 'board', id) };
+        return { id, version, name, concepts, url: origin + PATHS.board(id) };
       },
     });
   },

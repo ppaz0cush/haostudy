@@ -1,12 +1,22 @@
 import type { Id } from '@/domain';
 
-/** Where the app shows something, see `routes` in src/navigation. A test compares both. */
-const PAGES = {
-  concept: '/concepts/',
-  question: '/questions/',
-  board: '/boards/',
-  topic: '/topics/',
+/** Where the app shows something, see `routes` in src/navigation. A test compares both (src/app/ai-pages.test.tsx). */
+export const PATHS = {
+  concept: (id: Id) => `/concepts/${id}`,
+  question: (id: Id) => `/questions/${id}`,
+  attempt: (questionId: Id, id: Id) => `/questions/${questionId}/attempts/${id}`,
+  board: (id: Id) => `/boards/${id}`,
+  topic: (id: Id) => `/topics/${id}`,
+  template: (id: Id) => `/settings/templates/${id}`,
+  kind: (id: Id) => `/settings/relationships/${id}`,
+  main: (of: Scope) => MAIN[of],
+  subpage: (of: Scope, id: Id) => `${MAIN[of]}/pages/${id}`,
+  /** A tab of the first subpage that has it, or of the main page. */
+  view: ({ of, subpageIds: [subpageId] }: { of: Scope; subpageIds: readonly Id[] }) =>
+    subpageId ? `${MAIN[of]}/pages/${subpageId}` : MAIN[of],
+  /** The file itself. It has no page. */
+  file: (id: Id) => `/api/v1/files/${id}/content`,
 } as const;
 
-export const addressOf = (origin: string, type: keyof typeof PAGES, id: Id): string =>
-  `${origin}${PAGES[type]}${id}`;
+type Scope = keyof typeof MAIN;
+const MAIN = { concepts: '/knowledge', questions: '/questions', boards: '/boards' } as const;

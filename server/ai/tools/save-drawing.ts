@@ -8,7 +8,7 @@ import {
 } from '../../drawings/schema';
 import { edit } from '../../shared/edit';
 import { placed, type Step } from '../../shared/steps';
-import { addressOf } from '../addresses';
+import { PATHS } from '../addresses';
 import { defineChange } from '../tool';
 import { saveOne, which } from './saving';
 
@@ -19,36 +19,37 @@ type SavedDrawing = ElementsAnswer & Partial<DrawingAdded>;
 export const saveDrawingTool = defineChange({
   name: 'save_drawing',
   title: 'Save a drawing',
-  description: `Draws something in a text: boxes, ellipses, diamonds, words and frames, connected by arrows. It also changes a drawing, one of the user too. A drawing helps where a picture explains more than words: how parts work together, what happens in which order, how something is built. For how concepts belong together, a board is better (create_graph, save_board), and for comparing things a table in the text.
+  description: `Draws in a text: shapes and words, connected by arrows. It also changes a drawing, one of the user too. Use it where a picture explains more than words: how parts work together, what happens in which order, how something is built. For how concepts belong together, a board is better (create_graph, save_board), and for comparing things a table in the text.
 
-Without \`id\` it is a new drawing, which needs \`into\` and \`elements\`. With \`id\`, send only the elements that change, by their ids, and new ones; \`removeIds\` takes elements away. Everything else stays exactly as the user has drawn it. Read the drawing first to know its elements.
+Without \`id\` it is a new drawing, which needs \`into\` and \`elements\`. With \`id\`, send only the elements that change, by their ids, and new ones. Everything else stays exactly as the user has drawn it. Read the drawing with fetch first.
 
-Leave out places and sizes. The server knows how large words are and arranges everything by how the arrows lead, and it cannot go wrong. Give x, y, width and height only when the place itself means something, such as a time axis, and then to all of them.
+Leave out places and sizes: the server knows how large words are, and arranges everything. Give them only when a place means something, as on a time axis, and then to all shapes.
 
 So that it is easy to read:
-- One idea in each drawing, with about 4 to 15 shapes. Rather two drawings than a crowded one.
-- One to five words in a shape. Everything longer belongs into the text or the caption.
-- Words on an arrow say what happens, such as "2. commits offset". Number the steps when their order matters.
-- Use a frame for what belongs together, such as one server with its parts. Frames cannot be in each other.
-- One or two colors that mean something, and the rest black.
-- The user's language, and the names that his text uses.
-
-The app makes the picture itself. The user can go on drawing in it, and can take everything back.`,
+- One idea, 4 to 15 shapes. Rather two drawings than a crowded one.
+- One to five words in a shape. The rest belongs into the text or the caption.
+- Words on an arrow say what happens, such as "2. commits offset". Number them when the order matters.
+- Frames around what belongs together, as a server and its parts.
+- One or two colors that mean something, the rest black.
+- The user's language, and the names that his text uses.`,
   effect: 'changes',
   input: z.strictObject({
     ...which,
     into: into.optional().meta({
-      description: 'For a new one: the text that shows it, by the id of the concept or question',
+      description:
+        'For a new one: the text that shows it, by the id of the concept, question or template',
     }),
     after: z.string().optional().meta({
       description:
-        'For a new one: the id of the block after which it stands, from read_text with format "parts". Without it: at the end',
+        'For a new one: the id of the block after which it stands, from read_text. Without it: at the end',
     }),
     caption: caption.meta({
       description: 'For a new one: one sentence below it. To change it later, use edit_text',
     }),
     ...drawingChangeSchema.shape,
-    elements: elements.optional(),
+    elements: elements.optional().meta({
+      description: 'New ones, and existing ones with only what changes',
+    }),
   }),
   covers: ['POST /drawings', 'PATCH /drawings/{id}'],
   run({ editor, origin }, drawing) {
@@ -68,7 +69,7 @@ The app makes the picture itself. The user can go on drawing in it, and can take
           ...answer,
           elements: all.length,
           ...(id &&
-            (type === 'concept' || type === 'question') && { url: addressOf(origin, type, id) }),
+            (type === 'concept' || type === 'question') && { url: origin + PATHS[type](id) }),
         };
       },
     });

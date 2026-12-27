@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ConceptAnswer } from '../../concepts/schema';
-import { startAi, type Ai } from '../../testing/ai';
+import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
 
 interface Saved {
@@ -11,14 +11,14 @@ interface Saved {
   url: string;
 }
 
-const LONG = `# Dài\n\n${'Một đoạn văn rất dài với 🎉. '.repeat(3000)}`;
+const LONG = `# Dài\n\n${'Một đoạn văn rất dài với 🎉. '.repeat(900)}`;
 const CODE = '```sql\nSELECT * FROM "tủ lạnh" WHERE a < 1 && b > 2;\n```';
 
 let program: Program;
-let ai: Ai;
+let ai: Writer;
 beforeEach(async () => {
   program = await startProgram();
-  ai = await startAi();
+  ai = await startWriter();
 });
 
 const total = async (path: string) => (await program.ask<{ total: number }>('GET', path)).total;
@@ -78,6 +78,7 @@ describe('concepts', () => {
     expect((await save(...Array.from({ length: 51 }, () => ({ title: 'x' })))).error).toContain(
       '50',
     );
+    expect((await save({ title: 'x', markdown: LONG }, { title: LONG })).error).toContain('30000');
     expect(await total('/concepts')).toBe(1);
     expect(await ai.steps()).toBe(0);
   });
@@ -160,6 +161,7 @@ it('topics, subpages and kinds of connections are created and changed', async ()
   const java = await ai.use<Saved>('save_subpage', { name: 'Java', of: 'concepts' });
   const inner = await ai.use('save_subpage', { name: 'Luồng', of: 'concepts', parentId: java.id });
   expect(topic.error ?? java.error ?? inner.error).toBeUndefined();
+  expect(java).toMatchObject({ url: `http://localhost/knowledge/pages/${java.id}` });
   const moved = await ai.use('save_subpage', { id: java.id, of: 'boards' });
   expect(moved.error).toContain('of: only for a new one');
   const renamed = await ai.use<Saved>('save_topic', { id: topic.id, name: 'Systems 🖥️' });
@@ -217,7 +219,7 @@ it('a small file can be uploaded, and shown in a text', async () => {
 });
 
 it('an AI that may only read is refused by every tool that changes something', async () => {
-  const reader = await startAi('read');
+  const reader = await startWriter('read');
   const { tools } = await reader.client.listTools();
   const writing = tools.filter(({ annotations }) => !annotations?.readOnlyHint);
   for (const { name } of writing) {

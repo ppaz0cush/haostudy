@@ -3,7 +3,7 @@ import { edit } from '../../shared/edit';
 import { placed } from '../../shared/steps';
 import { newTopicSchema, topicChangeSchema } from '../../topics/schema';
 import { newTopic, topicChange } from '../../topics/topics';
-import { addressOf } from '../addresses';
+import { PATHS } from '../addresses';
 import { defineChange } from '../tool';
 import { saveOne, which } from './saving';
 
@@ -27,7 +27,7 @@ export const saveTopicTool = defineChange({
       load,
       change: (copy) => {
         const { id, version, name } = change(copy);
-        return { id, version, name, url: addressOf(origin, 'topic', id) };
+        return { id, version, name, url: origin + PATHS.topic(id) };
       },
     });
   },

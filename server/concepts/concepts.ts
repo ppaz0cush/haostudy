@@ -79,11 +79,13 @@ export async function listConcepts(
   db: D1Database,
   { sort, limit, offset, document, ...filter }: ConceptFilter,
 ): Promise<Page<ConceptAnswer>> {
-  if (filter.text || asksForWords(filter.advanced)) await prepareTexts(db);
+  const asksWords = filter.text || asksForWords(filter.advanced);
+  const isComplete = !asksWords || (await prepareTexts(db));
   return listPage(db, {
     limit,
     offset,
     table: 'concepts',
+    isComplete,
     conditions: [
       ...hasState(filter.archived),
       ...matchesLinks('concepts', 'topicIds', filter.topicIds, filter.topicMatch),

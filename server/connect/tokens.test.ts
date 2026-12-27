@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toClientId } from '@/contract';
 import { createApp } from '../app';
-import { askServer, createAi, listAis, ORIGIN, sendForm, statusAtMcp } from '../testing/ai';
+import { askServer, createAi, listAis, ORIGIN, sendForm, statusAtMcp } from '../testing/sign-in';
 import { createClient, signedInClient, type Client } from '../testing/client';
 import { resetDatabase } from '../testing/database';
 import type { Tokens } from './tokens';
@@ -149,7 +149,7 @@ describe('an AI renews its access', () => {
   it('not for another AI, and not without end', async () => {
     let { refresh_token } = await ai.connect(user);
     expect(await errorOf(ai.renew(refresh_token, { client_id: OTHER }))).toEqual(DEAD);
-    for (let time = 1; time < 30; time++) {
+    for (let time = 1; time < 100; time++) {
       ({ refresh_token } = await (await ai.renew(refresh_token)).json<Tokens>());
     }
     const refused = await ai.renew(refresh_token);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readAiClient } from '@/contract';
-import { ORIGIN, askServer, register } from '../testing/ai';
+import { ORIGIN, askServer, register } from '../testing/sign-in';
 
 const refuse = async (metadata: unknown) => {
   const response = await register(metadata);

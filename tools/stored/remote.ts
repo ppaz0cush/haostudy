@@ -40,7 +40,7 @@ export async function openRemote(address: string): Promise<Source> {
   const key = process.env.HAOSTUDY_KEY;
   if (!key) {
     throw new Refusal(
-      `A key is needed to read ${server}. Create one there, in Settings, Account, and put it into HAOSTUDY_KEY.`,
+      `A key is needed to read ${server}. Create one there, in Settings, AI access, and put it into HAOSTUDY_KEY.`,
     );
   }
   const connection = createConnection({

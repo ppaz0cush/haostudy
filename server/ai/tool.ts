@@ -43,7 +43,10 @@ interface Definition<S extends z.ZodObject, C extends ToolContext, E extends Eff
   effect: E;
   /** Flat, and without references and choices between objects, because not every AI understands those. */
   input: S;
-  /** Set it when the standard asks for a certain form of the answer. The object is then sent in a machine-readable way as well. */
+  /**
+   * Set it when the standard asks for a certain form of the answer. The object is then sent in a machine-readable way as well. It has to be loose: an AI
+   * that has read this once would refuse an answer with something new in it.
+   */
   output?: z.ZodObject;
   /** What an AI can do with it instead of using the API. A test names the routes that no tool has. */
   covers: readonly Route[];
@@ -64,7 +67,7 @@ interface ChangeContext extends ToolContext {
 
 const job = z.string().trim().min(3).max(200).meta({
   description:
-    'What the user has asked you for, in a few words and in his language, for example "Graph about Kafka". He sees it in a list, and can undo everything that belongs to it at once. For all further changes that belong to the same request, send the `job` that was in the answer',
+    'What the user has asked for, in a few words of his language, such as "Graph about Kafka". He can undo all of it at once. For further changes of the same request, send the `job` from the answer',
 });
 
 /** A tool that changes something. It needs not care about the job: that is an input of all of them, and part of every answer. */

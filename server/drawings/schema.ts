@@ -79,7 +79,7 @@ const MOST_ELEMENTS = 100;
 
 const words = z.string().max(2000).optional().meta({
   description:
-    'In a shape, on an arrow, or the name of a frame. Short: a few words in each. A text consists of them. "" takes them away',
+    'In a shape or on an arrow, only a few. A text consists of them, and of a frame they are the name. "" takes them away',
 });
 const end = z.string().optional();
 const place = z.number().min(-100_000).max(100_000).optional();
@@ -87,29 +87,28 @@ const size = z.number().max(100_000).optional();
 
 const elementInput = z.strictObject({
   id: z.string().min(1).max(100).meta({
-    description:
-      'Choose a short one that says what it is, such as "broker". An existing one changes that element',
+    description: 'Choose a short one, such as "broker". An existing one changes that element',
   }),
   kind: z.enum(kinds).optional().meta({
     description:
-      'Needed for a new element. text: words without a shape. line: like an arrow, without a head. frame: a box with a name around others, for what belongs together',
+      'Needed for a new one. text: words without a shape. line: an arrow without a head. frame: a box with a name around others',
   }),
   words,
   from: end.meta({ description: 'arrow, line: the id of the element where it starts' }),
   to: end.meta({ description: 'arrow, line: the id of the element where it ends' }),
   inside: z.string().optional().meta({
-    description: 'The id of the frame that it belongs to. "" takes it out. Arrows need none',
+    description: 'The id of the frame around it. "" takes it out. Arrows need none',
   }),
   color: z.enum(colors).optional().meta({
-    description: 'Of the line, with a pale filling. Use few, each with one meaning',
+    description: 'Of the line, with a pale filling',
   }),
   x: place.meta({
-    description: 'The left edge. Leave out x and y, and a good place is found',
+    description: 'The left edge. Without x and y, a good place is found',
   }),
   y: place.meta({ description: 'The upper edge. It grows downwards' }),
   width: size.meta({
     description:
-      'Leave out width and height, and it fits its words. For an arrow that connects nothing, x and y are its start, and these are the way to its end',
+      'Without width and height, it fits its words. Of an arrow that connects nothing, they are the way from x and y to its end',
   }),
   height: size,
 });
@@ -156,7 +155,7 @@ export type ElementsAnswer = z.output<typeof elementsSchema>;
 
 const direction = z.enum(['down', 'right']).optional().meta({
   description:
-    'Where the arrows lead when places are found for the elements. Leave it out: down, which fits into a text best, or right when there are frames, because arrows from above would cross their names',
+    'Where the arrows lead when places are found. Without it: down, or right when there are frames, because arrows from above would cross their names',
 });
 const elements = z.array(elementInput).max(MOST_ELEMENTS);
 
@@ -195,11 +194,11 @@ export const drawingChangeSchema = named(
     }),
     removeIds: idList.optional().meta({
       description:
-        'Elements to remove. Name the arrows that connect them too, or connect these with something else. What is in a frame stays',
+        'Elements to remove, and the arrows that connect them, unless they connect something else now. What is in a frame stays',
     }),
     arrange: z.boolean().optional().meta({
       description:
-        'true: find a new place for everything. Only when the user wants that, because it moves what he has placed',
+        'true: find a new place for everything. Only when the user wants it, because it moves what he has placed',
     }),
     direction,
   }),

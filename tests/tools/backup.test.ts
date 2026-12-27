@@ -72,7 +72,8 @@ async function installation(password: string): Promise<DataFolder> {
   changeByHand(folder, `INSERT INTO credentials VALUES (1, 'salt', 1, ?, '2026')`, password);
   changeByHand(
     folder,
-    `INSERT INTO sessions VALUES ('ses_1', ?, 'key', 'Agent', '2026', '2026', NULL)`,
+    `INSERT INTO sessions (id, token_hash, kind, name, created_at, last_used_at, expires_at)
+     VALUES ('ses_1', ?, 'key', 'Agent', '2026', '2026', NULL)`,
     `key of ${password}`,
   );
   changeByHand(folder, `INSERT INTO settings VALUES ('preferences.theme', '"dark"', '2026')`);

@@ -19,11 +19,14 @@ export interface Page<T> {
   items: T[];
   total: number;
   next: number | null;
+  /** Something can be missing, because the search has not prepared all texts yet (`search/texts.ts`). */
+  isIncomplete?: true;
 }
 
-export function toPage<T>(items: T[], total: number, offset: number): Page<T> {
+export function toPage<T>(items: T[], total: number, offset: number, isComplete = true): Page<T> {
   const end = offset + items.length;
-  return { items, total, next: items.length > 0 && end < total ? end : null };
+  const next = items.length > 0 && end < total ? end : null;
+  return { items, total, next, ...(isComplete ? {} : { isIncomplete: true }) };
 }
 
 interface List<K extends TableName, T> extends PageRequest {
@@ -32,13 +35,15 @@ interface List<K extends TableName, T> extends PageRequest {
   /** Has to be unambiguous. Otherwise a record could be on two pages, or on none. */
   order: string;
   also?: Selection['also'];
+  /** Whether all texts are prepared, if a condition asks for words. */
+  isComplete?: boolean;
   convert: (found: Found<K>) => T;
 }
 
 /** One page of the records that meet all conditions. */
 export async function listPage<K extends TableName, T>(
   db: D1Database,
-  { table, conditions = [], order, also, limit, offset, convert }: List<K, T>,
+  { table, conditions = [], order, also, isComplete, limit, offset, convert }: List<K, T>,
 ): Promise<Page<T>> {
   const { sql, values } = allOf(conditions);
   const matching = `FROM ${DEFINITIONS[table].table} t WHERE t.workspace_id = ${CURRENT_WORKSPACE} AND ${sql}`;
@@ -57,5 +62,5 @@ export async function listPage<K extends TableName, T>(
   ]);
   const [{ total } = { total: 0 }] = (counted?.results ?? []) as { total: number }[];
   const items = parseRows<K>(found).map(convert);
-  return toPage(items, total, offset);
+  return toPage(items, total, offset, isComplete);
 }

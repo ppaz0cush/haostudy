@@ -3,11 +3,11 @@ import { BOARD_FIELDS, COLORS, MIN_NODE_SIZE, NODE_SHAPES } from '@/domain';
 import { connectionSchema } from '../connections/schema';
 import {
   dates,
+  foundPageOf,
   idList,
   includeQuery,
   listOf,
   named,
-  pageOf,
   pageQuery,
   versionField,
 } from '../http/schemas';
@@ -24,8 +24,8 @@ import { conceptRefSchema, parseConceptRef, selectConceptRef } from '../shared/c
 import type { Complete, Found, Selection } from '../shared/selection';
 
 const content = {
-  name: z.string().trim().min(1),
-  description: z.string(),
+  name: z.string().trim().min(1).meta({ description: 'What it shows, in a few words' }),
+  description: z.string().meta({ description: 'What it is about, in one or two sentences' }),
   topicIds: topicIdsField,
   subpageIds: subpageIdsField,
   hiddenConnectionIds: idList.meta({
@@ -53,7 +53,7 @@ export const boardSchema = named(
   },
 );
 export type BoardAnswer = z.output<typeof boardSchema>;
-export const boardPageSchema = pageOf(boardSchema);
+export const boardPageSchema = foundPageOf(boardSchema);
 
 export const boardQuery = z.strictObject({
   text: wordsFilter,
@@ -83,7 +83,7 @@ const appearance = {
     .max(MOST_WIDE)
     .meta({ description: 'Usually 104 to 230' }),
   height: z.number().min(MIN_NODE_SIZE.height).max(MOST_WIDE).meta({ description: 'Usually 42' }),
-  shape: z.enum(NODE_SHAPES),
+  shape: z.enum(NODE_SHAPES).meta({ description: 'Usually rounded' }),
   color: z.enum(COLORS).nullable().meta({
     description: 'Null: the color of the first topic of the concept',
   }),

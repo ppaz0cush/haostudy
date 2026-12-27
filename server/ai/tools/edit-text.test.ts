@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { RecordChange } from '@/contract';
 import type { DocBlock } from '@/domain';
-import { startAi, type Ai } from '../../testing/ai';
+import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
 import { attempt, text } from '../../testing/records';
 
@@ -35,11 +35,11 @@ const storedText = (documentId: string, blocks: DocBlock[]): RecordChange => ({
 const CODE = '```java\nvar a = "ổ khoá";\n```';
 
 let program: Program;
-let ai: Ai;
+let ai: Writer;
 let id: string;
 beforeEach(async () => {
   program = await startProgram();
-  ai = await startAi();
+  ai = await startWriter();
   id = await program.create('/concepts', {
     title: 'Rebalancing',
     document: { markdown: '# Ý chính\n\nFirst\n\n- One\n- Two\n\nLast' },

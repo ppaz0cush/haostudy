@@ -133,6 +133,11 @@ function WhoAsks({ request }: { request: ConnectRequest }) {
   const name = client.kind === 'registered' && client.name;
   return (
     <>
+      {client.kind === 'described' && (
+        <p className="mb-1.5 line-clamp-3 text-xs wrap-anywhere">
+          {client.id.slice('https://'.length)}
+        </p>
+      )}
       {name && (
         <p className="wrap-anywhere">
           It calls itself “<bdi>{name}</bdi>”.

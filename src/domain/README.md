@@ -11,7 +11,8 @@ on this folder; it depends on nothing.
 | `document/`   | Our rich-text format: Markdown in and out, plain text, the passage with some words, files     |
 
 `references.ts` names every property with which a record refers to another one, and is the quickest way to see how the data belongs
-together.
+together. `preferences.ts` has every choice in Settings with what applies until the user has chosen: the app, the server and AIs use the
+same list.
 
 `Tx` (`transaction.ts`) is the only way operations touch data. The data layer implements it, which gives
 every operation atomicity, undo and saving for free.

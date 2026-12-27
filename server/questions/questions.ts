@@ -95,12 +95,14 @@ export async function listQuestions(
   db: D1Database,
   { sort, ...filter }: QuestionFilter,
 ): Promise<Page<QuestionAnswer>> {
-  if (filter.text || asksForWords(filter.advanced)) await prepareTexts(db);
+  const asksWords = filter.text || asksForWords(filter.advanced);
+  const isComplete = !asksWords || (await prepareTexts(db));
   const { confidence, needsPractice, notReviewedForDays, answer } = filter;
   return listPage(db, {
     limit: filter.limit,
     offset: filter.offset,
     table: 'questions',
+    isComplete,
     conditions: [
       ...hasState(filter.archived),
       ...(filter.subpageId ? [refersTo('questions', 'subpageIds', [filter.subpageId])] : []),
