@@ -4,8 +4,14 @@ import {
   STARTING_TEMPLATES,
   type CollectionName,
   type RichDocument,
+  type SavedView,
 } from '@/domain';
 import type { TableName, WorkspaceCollections, WorkspaceSnapshot } from './stored';
+
+interface Added {
+  collections: Partial<WorkspaceCollections>;
+  documents: readonly RichDocument[];
+}
 
 export interface Migration {
   /** The schema version that this migration produces. */
@@ -17,9 +23,9 @@ export interface Migration {
   tables: Partial<Record<TableName, (record: any) => unknown>>;
   /**
    * What everybody gets once, with this version. It needs fixed ids and dates, because the database adds the same with a
-   * migration of its own. Whoever deletes it does not get it again.
+   * migration of its own. Whoever deletes it does not get it again. A function when it depends on what is there.
    */
-  adds?: { collections: Partial<WorkspaceCollections>; documents: readonly RichDocument[] };
+  adds?: Added | ((collections: WorkspaceCollections) => Added);
 }
 
 /** Keeps a value that is there: data put aside by an older version can contain newer records. */
@@ -63,6 +69,86 @@ function upgradeView({ filter = {}, layout = {}, ...view }: ViewBeforeVersion5) 
       groupBy: layout.groupBy && isKept(layout.groupBy) ? layout.groupBy : null,
     },
   };
+}
+
+const ANY_TOPIC = { text: '', topicIds: [], topicMatch: 'any' } as const;
+const NO_RULES = { combinator: 'and', rules: [] } as const;
+/** As it was in version 13: how each table looked before the user changed anything. */
+const FIRST_VIEWS = {
+  concepts: {
+    filter: {
+      ...ANY_TOPIC,
+      statuses: [],
+      priorities: [],
+      document: 'any',
+      connections: 'any',
+      archived: false,
+      advanced: NO_RULES,
+    },
+    sorting: [{ id: 'title', desc: false }],
+    hiddenColumns: ['description', 'created'],
+    hiddenOnSubpages: ['description', 'subpages', 'created'],
+  },
+  questions: {
+    filter: {
+      ...ANY_TOPIC,
+      conceptIds: [],
+      conceptMatch: 'any',
+      statuses: [],
+      priorities: [],
+      confidences: [],
+      notReviewedForDays: null,
+      answer: 'any',
+      archived: false,
+      advanced: NO_RULES,
+    },
+    sorting: [{ id: 'created', desc: true }],
+    hiddenColumns: ['concepts', 'reviews', 'updated'],
+    hiddenOnSubpages: ['subpages', 'concepts', 'reviews', 'updated'],
+  },
+  boards: {
+    filter: { ...ANY_TOPIC, conceptIds: [], conceptMatch: 'any', advanced: NO_RULES },
+    sorting: [{ id: 'updated', desc: true }],
+    hiddenColumns: [],
+    hiddenOnSubpages: ['subpages'],
+  },
+} as const;
+
+/** For every page that has saved views, in front of them. The others do not need one yet. */
+function addFirstViews({ savedViews }: WorkspaceCollections): Added {
+  const at = '2026-12-27T00:00:00.000Z';
+  const places = Map.groupBy(
+    savedViews.flatMap(({ scope, subpageIds, order }) =>
+      (subpageIds.length > 0 ? subpageIds : [null]).map((subpageId) => ({
+        scope,
+        subpageId,
+        order,
+      })),
+    ),
+    ({ scope, subpageId }) => `${scope} ${subpageId}`,
+  );
+  const added = [...places.values()].map((views) => {
+    const { scope, subpageId } = views[0]!;
+    const { filter, sorting, hiddenColumns, hiddenOnSubpages } = FIRST_VIEWS[scope];
+    return {
+      id: `viw_all_${subpageId ?? scope}`,
+      scope,
+      name: 'All',
+      filter,
+      layout: {
+        sorting,
+        hiddenColumns: subpageId ? hiddenOnSubpages : hiddenColumns,
+        columnOrder: [],
+        columnWidths: {},
+        groupBy: null,
+      },
+      subpageIds: subpageId ? [subpageId] : [],
+      order: Math.min(...views.map(({ order }) => order)) - 1,
+      createdAt: at,
+      updatedAt: at,
+    };
+  });
+  return { collections: { savedViews: added as unknown as SavedView[] }, documents: [] };
 }
 
 /**
@@ -157,6 +243,12 @@ const MIGRATIONS: readonly Migration[] = [
       savedViews: addSubpageIds,
     },
   },
+  {
+    version: 13,
+    description: 'The first view of a page, with everything on it, is a view like any other',
+    tables: {},
+    adds: addFirstViews,
+  },
 ];
 
 const INITIAL_SCHEMA_VERSION = 1;
@@ -219,8 +311,9 @@ export function migrateSnapshot(
   };
   // Snapshots from before version 2 have none.
   let drawings = (snapshot as Partial<WorkspaceSnapshot>).drawings ?? [];
-  for (const { version, tables, adds } of migrations) {
+  for (const { version, tables, adds: added } of migrations) {
     if (version <= fromVersion) continue;
+    const adds = typeof added === 'function' ? added(collections) : added;
     collections = Object.fromEntries(
       Object.entries(collections).map(([name, records]) => {
         const upgrade = tables[name as TableName];

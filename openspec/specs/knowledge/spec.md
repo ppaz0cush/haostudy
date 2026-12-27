@@ -66,6 +66,22 @@ The app SHALL keep any number of named views per table, each with its filters an
 - **WHEN** the user saves the current filters and layout under a name
 - **THEN** a tab restores them later, and unsaved deviations from the view are marked
 
+#### Scenario: The first view
+
+- **WHEN** a page is new, or nobody has changed its first view
+- **THEN** there is a view "All" that shows everything on it
+- **AND** it can be renamed, changed, moved and deleted like any other, only not when it is the last one
+
+#### Scenario: Seeing everything
+
+- **WHEN** a view hides something, and the user chooses "Clear filters"
+- **THEN** everything is shown, and the view stays as it was saved until the user updates it
+
+#### Scenario: Deleting the current view
+
+- **WHEN** the user deletes the view that is shown
+- **THEN** the one before it is shown, and Undo or the trash bring the deleted one back
+
 #### Scenario: More views than fit
 
 - **WHEN** the tabs do not fit into the line

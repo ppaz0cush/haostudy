@@ -71,6 +71,8 @@ The lists of what is on a page (`concept_subpages`, `question_subpages`, `board_
 made there lacks the pages, what is deleted there and restored later is on none,
 and earlier data that has pages cannot be deleted there.
 
+After going back to data format 12, the first view of a page is there twice: the one that is built in there, and the saved "All".
+
 An unused column costs nothing; a lost one cannot be brought back. Going back to before the advanced filter
 (data format 9) leaves the conditions in the views, but that version does not show them, and "Update view" there saves a view without them. Views of boards (11) are not shown
 before that version, and a backup that it makes with them can only be restored from version 11 on. How to go back: [on the website](deployment.md#going-back),

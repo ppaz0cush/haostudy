@@ -3,6 +3,7 @@ import {
   documentToPlainText,
   EMPTY_CONCEPT_FILTER,
   EMPTY_QUESTION_FILTER,
+  firstViewId,
   markdownToBlocks,
   STARTING_TEMPLATE_TEXTS,
   STARTING_TEMPLATES,
@@ -277,6 +278,34 @@ function createSavedViews(createdAt: string): SavedView[] {
   };
   const dates = { createdAt, updatedAt: createdAt };
   return [
+    {
+      id: firstViewId('concepts', null),
+      scope: 'concepts',
+      name: 'All',
+      filter: EMPTY_CONCEPT_FILTER,
+      layout: {
+        ...layout,
+        sorting: [{ id: 'title', desc: false }],
+        hiddenColumns: ['description', 'created'],
+      },
+      subpageIds: [],
+      order: -1,
+      ...dates,
+    },
+    {
+      id: firstViewId('questions', null),
+      scope: 'questions',
+      name: 'All',
+      filter: EMPTY_QUESTION_FILTER,
+      layout: {
+        ...layout,
+        sorting: [{ id: 'created', desc: true }],
+        hiddenColumns: ['concepts', 'reviews', 'updated'],
+      },
+      subpageIds: [],
+      order: -1,
+      ...dates,
+    },
     {
       id: 'viw_concept-gaps',
       scope: 'concepts',

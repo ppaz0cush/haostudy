@@ -35,8 +35,8 @@ interface ViewTabsProps {
     | 'updateView'
     | 'moveView'
     | 'deleteView'
+    | 'canDelete'
   >;
-  allLabel: string;
   actions?: ReactNode;
 }
 
@@ -70,16 +70,15 @@ const askForName = (anchor: HTMLElement, source: TableViewStore<AnyFilter>, id?:
  * Saved views as tabs in one line. Those that do not fit are in a list behind the last tab, where
  * every view can be found by its name.
  */
-export function ViewTabs({ view, allLabel, actions }: ViewTabsProps) {
+export function ViewTabs({ view, actions }: ViewTabsProps) {
   const { views, activeViewId, isModified } = view;
-  const tabs = [{ id: null, name: allLabel }, ...views];
   const { room, tail, ruler, shown } = useFittingTabs(
-    tabs.map(({ name }) => name),
-    tabs.findIndex(({ id }) => id === activeViewId),
+    views.map(({ name }) => name),
+    views.findIndex(({ id }) => id === activeViewId),
   );
   // Until a removed tab is measured, there can be a place without one.
-  const visible = shown.flatMap((index) => tabs[index] ?? []);
-  const hidden = tabs.length - visible.length;
+  const visible = shown.flatMap((index) => views[index] ?? []);
+  const hidden = views.length - visible.length;
   const row = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLButtonElement>(null);
   const { draggedId, target, dropZone, handleFor } = useTabDrag({
@@ -91,7 +90,7 @@ export function ViewTabs({ view, allLabel, actions }: ViewTabsProps) {
 
   const openList = () =>
     openPopover(more.current ?? row.current!, (close) => (
-      <ViewList source={view.source} allLabel={allLabel} onClose={close} />
+      <ViewList source={view.source} onClose={close} />
     ));
   useShortcut(SHORTCUTS.tableViews.keys, openList);
 
@@ -101,14 +100,17 @@ export function ViewTabs({ view, allLabel, actions }: ViewTabsProps) {
         <div ref={row} role="tablist" aria-label="Views" className="flex min-w-0 items-center">
           {visible.map(({ id, name }, position) => (
             <div
-              key={id ?? 'all'}
+              key={id}
               role="presentation"
               {...handleFor(id, position)}
               className={cn(
                 'relative flex min-w-0 items-center',
-                draggedId && id === draggedId && 'opacity-50',
+                id === draggedId && 'opacity-50',
                 position === target &&
                   'after:absolute after:inset-y-1.5 after:-right-px after:w-0.5 after:rounded-full after:bg-accent',
+                target === -1 &&
+                  position === 0 &&
+                  'before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-accent',
               )}
             >
               <button
@@ -119,7 +121,6 @@ export function ViewTabs({ view, allLabel, actions }: ViewTabsProps) {
                 // The current one would lose changes to its filters; Reset is there for that.
                 onClick={() => id !== activeViewId && view.selectView(id)}
                 onContextMenu={(event) => {
-                  if (!id) return;
                   event.preventDefault();
                   const tab = event.currentTarget;
                   openMenu({ x: event.clientX, y: event.clientY }, [
@@ -139,6 +140,7 @@ export function ViewTabs({ view, allLabel, actions }: ViewTabsProps) {
                       label: 'Delete view',
                       icon: Trash2,
                       danger: true,
+                      disabled: !view.canDelete,
                       onSelect: () => view.deleteView(id),
                     },
                   ]);
@@ -171,17 +173,15 @@ export function ViewTabs({ view, allLabel, actions }: ViewTabsProps) {
           />
           {isModified && (
             <>
-              {activeViewId && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={RefreshCw}
-                  title="Save the changes to this view"
-                  onClick={view.updateView}
-                >
-                  <span className="@max-4xl:sr-only">Update view</span>
-                </Button>
-              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={RefreshCw}
+                title="Save the changes to this view"
+                onClick={view.updateView}
+              >
+                <span className="@max-4xl:sr-only">Update view</span>
+              </Button>
               <Button
                 size="sm"
                 variant="ghost"
@@ -200,12 +200,12 @@ export function ViewTabs({ view, allLabel, actions }: ViewTabsProps) {
       </div>
       <div aria-hidden="true" inert className="absolute inset-x-0 top-0 h-0 overflow-hidden">
         <div ref={ruler} className="flex w-max">
-          {tabs.map(({ id, name }) => (
-            <div key={id ?? 'all'} className={TAB}>
+          {views.map(({ id, name }) => (
+            <div key={id} className={TAB}>
               <span className="truncate">{name}</span>
             </div>
           ))}
-          <MoreButton count={tabs.length} />
+          <MoreButton count={views.length} />
         </div>
       </div>
     </div>

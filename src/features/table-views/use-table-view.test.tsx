@@ -1,6 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, expect, it } from 'vitest';
-import { currentSchemaVersion } from '@/data';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { currentSchemaVersion, undo, useEntities } from '@/data';
+import { replaceEntities } from '@/data/entity-store';
+import { emptySnapshot } from '@/data/snapshot';
 import {
   EMPTY_BOARD_FILTER,
   EMPTY_CONCEPT_FILTER,
@@ -79,4 +81,54 @@ it('does not take what it reads again for a change of the view', () => {
   remember(initial);
   const { result } = renderHook(() => useTableView(createView()));
   expect(result.current).toMatchObject({ isModified: false, isFiltered: false });
+});
+
+describe('the first view', () => {
+  beforeEach(() => replaceEntities(emptySnapshot().collections));
+
+  const stored = () =>
+    [...useEntities.getState().savedViews.values()].map(({ id, name, filter }) => [
+      id,
+      name,
+      filter.text,
+    ]);
+
+  it('is saved when it is changed, and not because somebody looks at it', () => {
+    const source = createView();
+    const { result } = renderHook(() => useTableView(source));
+    expect(result.current.views).toMatchObject([{ id: 'viw_all_concepts', name: 'All' }]);
+    act(() => result.current.setFilter({ text: 'redis' }));
+    expect(stored()).toEqual([]);
+    act(() => result.current.updateView());
+    expect(stored()).toEqual([['viw_all_concepts', 'All', 'redis']]);
+    expect(result.current.isModified).toBe(false);
+    act(() => void undo());
+    expect(stored()).toEqual([]);
+    expect(result.current).toMatchObject({ isModified: true, canDelete: false });
+  });
+
+  it('stays as it was when another one is saved, and only the last one cannot be deleted', () => {
+    const source = createView();
+    const { result } = renderHook(() => useTableView(source));
+    act(() => result.current.setFilter({ text: 'redis' }));
+    act(() => result.current.saveAs('Redis'));
+    const redis = result.current.activeViewId;
+    expect(stored()).toEqual([
+      ['viw_all_concepts', 'All', ''],
+      [redis, 'Redis', 'redis'],
+    ]);
+    act(() => result.current.deleteView(redis));
+    expect(result.current).toMatchObject({
+      activeViewId: 'viw_all_concepts',
+      filter: { text: '' },
+    });
+    act(() => result.current.deleteView('viw_all_concepts'));
+    expect(stored()).toEqual([['viw_all_concepts', 'All', '']]);
+  });
+
+  it('is the one that is shown when the chosen one was deleted elsewhere', () => {
+    remember({ viewId: 'viw_gone' });
+    const { result } = renderHook(() => useTableView(createView()));
+    expect(result.current.activeViewId).toBe('viw_all_concepts');
+  });
 });

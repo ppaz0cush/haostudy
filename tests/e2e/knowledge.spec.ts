@@ -293,7 +293,7 @@ test.describe('knowledge', () => {
     await page.getByLabel('View name').fill('To repeat');
     await page.keyboard.press('Enter');
     const saved = await grid(page).getAttribute('aria-rowcount');
-    await page.getByRole('tab', { name: 'All concepts' }).click();
+    await page.getByRole('tab', { name: 'All', exact: true }).click();
     await expect(grid(page)).not.toHaveAttribute('aria-rowcount', saved!);
     await reload(page);
     await page.getByRole('tab', { name: 'To repeat' }).click();
@@ -332,7 +332,9 @@ test.describe('knowledge', () => {
     await expect(page.getByLabel('Filter concepts')).toHaveValue('cache');
 
     // The order decides which views are in sight.
-    await current.dragTo(tabs.first(), { targetPosition: { x: 80, y: 10 } });
+    // Just behind the middle of the first one.
+    const { width } = (await tabs.first().boundingBox())!;
+    await current.dragTo(tabs.first(), { targetPosition: { x: width - 4, y: 10 } });
     await expect(tabs.nth(1)).toHaveText('Caching');
     await reload(page);
     await expect(tabs.nth(1)).toHaveText('Caching');
@@ -346,7 +348,7 @@ test.describe('knowledge', () => {
 
   test('the last tab of a full row can be renamed', async ({ page }) => {
     const tabs = page.getByRole('tablist', { name: 'Views' }).getByRole('tab');
-    for (let index = 1; index <= 14; index++) {
+    for (let index = 1; index <= 17; index++) {
       await page.getByRole('button', { name: 'Save current filters as a new view' }).click();
       await page.getByLabel('View name').fill(`V${index}`);
       await page.keyboard.press('Enter');
@@ -371,15 +373,51 @@ test.describe('knowledge', () => {
     await page.getByRole('option', { name: 'Everything by topic' }).hover();
     await page.getByTitle('Edit Everything by topic').click();
     await page.getByRole('button', { name: 'Move to the front' }).click();
-    await expect(tabs.nth(1)).toHaveText('Everything by topic');
+    await expect(tabs.first()).toHaveText('Everything by topic');
 
     await page.getByRole('option', { name: 'Priority gaps' }).hover();
     await page.getByTitle('Edit Priority gaps').click();
     await page.getByRole('button', { name: 'Delete view' }).click();
-    await expect(page.getByRole('option')).toHaveText(['All concepts', 'Everything by topic']);
+    await expect(page.getByRole('option')).toHaveText(['Everything by topic', 'All']);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(tabs).toHaveText(['All concepts', 'Everything by topic', 'Priority gaps']);
+    await expect(tabs).toHaveText(['Everything by topic', 'All', 'Priority gaps']);
+  });
+
+  test('the first view is renamed, changed, moved and deleted like any other', async ({ page }) => {
+    const tabs = page.getByRole('tablist', { name: 'Views' }).getByRole('tab');
+    const menu = async (tab: string, entry: string) => {
+      await tabs.filter({ hasText: tab }).click({ button: 'right' });
+      await page.getByRole('menuitem', { name: entry }).click();
+    };
+    await menu('All', 'Rename view');
+    await page.getByLabel('View name').fill('Tất cả');
+    await page.keyboard.press('Enter');
+    await expect(tabs).toHaveText(['Tất cả', 'Priority gaps', 'By topic']);
+    await page.getByLabel('Filter concepts').fill('cache');
+    await page.getByRole('button', { name: 'Update view' }).click();
+    await tabs
+      .filter({ hasText: 'By topic' })
+      .dragTo(tabs.first(), { targetPosition: { x: 3, y: 10 } });
+    await expect(tabs).toHaveText(['By topic', 'Tất cả', 'Priority gaps']);
+
+    await tabs.filter({ hasText: 'Priority gaps' }).click();
+    await reload(page);
+    await tabs.filter({ hasText: 'Tất cả' }).click();
+    await expect(page.getByLabel('Filter concepts')).toHaveValue('cache');
+    // Whatever a view hides, this shows everything.
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(grid(page)).toHaveAttribute('aria-rowcount', /^5\d\d$/);
+
+    await menu('Tất cả', 'Delete view');
+    await expect(tabs.filter({ hasText: 'By topic' })).toHaveAttribute('aria-selected', 'true');
+    await menu('Priority gaps', 'Delete view');
+    await expect(tabs).toHaveText(['By topic']);
+    await tabs.first().click({ button: 'right' });
+    await expect(page.getByRole('menuitem', { name: 'Delete view' })).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await reload(page);
+    await expect(tabs).toHaveText(['By topic']);
   });
 
   test('a topic is renamed and recolored where it is chosen', async ({ page }) => {

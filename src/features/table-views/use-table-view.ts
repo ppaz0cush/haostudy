@@ -4,11 +4,14 @@ import { currentSchemaVersion, migrateRecord, transact, undoHandle, useEntities 
 import {
   createSavedView,
   deleteSavedView,
+  firstViewId,
   reorder,
   updateSavedView,
+  viewsOf,
   type Id,
   type SavedView,
   type TableLayout,
+  type Tx,
 } from '@/domain';
 import { live, type Live } from '@/shared/lib/live';
 import { createPersistedStore, inParts } from '@/shared/lib/persisted-store';
@@ -22,7 +25,7 @@ export interface AnyFilter {
 }
 
 interface WorkingView<F> {
-  /** Null is the built-in view that shows everything. */
+  /** Null until the user has chosen one. Then it is the first one. */
   viewId: Id | null;
   filter: F;
   layout: TableLayout;
@@ -91,17 +94,43 @@ export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
   // Filters saved by an earlier version may lack newer properties.
   const filter: F = { ...initial.filter, ...storedFilter };
   const savedViews = useEntities((state) => state.savedViews);
-  const views = [...savedViews.values()]
-    .filter(
-      (view) =>
-        view.scope === scope &&
-        (subpageId ? view.subpageIds.includes(subpageId) : view.subpageIds.length === 0),
-    )
-    .toSorted((a, b) => a.order - b.order)
-    .map((view) => ({ ...view, filter: view.filter as unknown as F }));
-  const active = views.find((view) => view.id === viewId);
-  const reference = active ?? initial;
+  const saved = viewsOf(savedViews.values(), scope, subpageId).map(
+    ({ id, name: viewName, filter: viewFilter, layout: viewLayout }) => ({
+      id,
+      name: viewName,
+      filter: viewFilter as unknown as F,
+      layout: viewLayout,
+    }),
+  );
+  const firstId = firstViewId(scope, subpageId);
+  const views =
+    saved.length > 0
+      ? saved
+      : [{ id: firstId, name: 'All', filter: initial.filter, layout: initial.layout }];
+  const active =
+    views.find((view) => view.id === viewId) ??
+    views.find((view) => view.id === firstId) ??
+    views[0]!;
   const nameOf = (id: Id) => views.find((view) => view.id === id)?.name ?? '';
+
+  const create = (tx: Tx, draft: { name: string; filter: F; layout: TableLayout }, id?: Id) =>
+    createSavedView(
+      tx,
+      { scope, subpageIds: subpageId ? [subpageId] : [], ...draft } as unknown as Parameters<
+        typeof createSavedView
+      >[1],
+      id,
+    );
+  /** Changes views. The first one is saved before that, if it is only shown so far. */
+  const change = <T>(label: string, operation: (tx: Tx) => T): T =>
+    transact({ label }, (tx) => {
+      if (viewsOf(tx.list('savedViews'), scope, subpageId).length === 0) {
+        create(tx, { name: 'All', filter: initial.filter, layout: initial.layout }, firstId);
+      }
+      return operation(tx);
+    });
+  const show = (view: Pick<(typeof views)[number], 'id' | 'filter' | 'layout'>) =>
+    store.setState({ viewId: view.id, filter: view.filter, layout: view.layout });
 
   return {
     /** For popovers, which use it to call this hook themselves. */
@@ -121,30 +150,21 @@ export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
     clearFilter: () => store.setState({ filter: initial.filter }),
     isFiltered: !isSame(filter, { ...initial.filter, archived: filter.archived }),
     views,
-    activeViewId: active?.id ?? null,
+    activeViewId: active.id,
     isModified:
-      !isSame(filter, { ...initial.filter, ...reference.filter }) ||
-      !isSame(layout, reference.layout),
-    selectView: (id: Id | null) => {
-      const view = views.find((candidate) => candidate.id === id) ?? initial;
-      store.setState({ viewId: id, filter: view.filter, layout: view.layout });
+      !isSame(filter, { ...initial.filter, ...active.filter }) || !isSame(layout, active.layout),
+    selectView: (id: Id) => {
+      const view = views.find((candidate) => candidate.id === id);
+      if (view) show(view);
     },
     saveAs: (viewName: string) => {
-      const subpageIds = subpageId ? [subpageId] : [];
-      const view = transact({ label: `Save view “${viewName}”` }, (tx) =>
-        createSavedView(tx, {
-          scope,
-          name: viewName,
-          filter,
-          layout,
-          subpageIds,
-        } as unknown as Parameters<typeof createSavedView>[1]),
+      const view = change(`Save view “${viewName}”`, (tx) =>
+        create(tx, { name: viewName, filter, layout }),
       );
       store.setState({ viewId: view.id });
     },
     updateView: () => {
-      if (!active) return;
-      transact({ label: 'Update view' }, (tx) =>
+      change('Update view', (tx) =>
         updateSavedView(tx, active.id, { filter, layout } as unknown as Pick<SavedView, 'filter'>),
       );
       toast({
@@ -153,16 +173,22 @@ export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
       });
     },
     renameView: (id: Id, viewName: string) =>
-      transact({ label: 'Rename view' }, (tx) => updateSavedView(tx, id, { name: viewName })),
+      change('Rename view', (tx) => updateSavedView(tx, id, { name: viewName })),
     /** Puts a view right behind another one, or in front of all. */
     moveView: (id: Id, behindId: Id | null) => {
       const ids = views.map((view) => view.id).filter((other) => other !== id);
       ids.splice(behindId ? ids.indexOf(behindId) + 1 : 0, 0, id);
       transact({ label: 'Reorder views' }, (tx) => reorder(tx, 'savedViews', ids));
     },
+    /** A page always has one. */
+    canDelete: views.length > 1,
     deleteView: (id: Id) => {
+      const place = views.findIndex((view) => view.id === id);
+      const next = views[place - 1] ?? views[place + 1];
+      if (!next) return;
       const title = `Deleted view “${nameOf(id)}”`;
       transact({ label: 'Delete view' }, (tx) => deleteSavedView(tx, id));
+      if (id === active.id) show(next);
       toast({
         title,
         description: 'It is in the trash.',

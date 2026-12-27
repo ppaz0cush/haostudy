@@ -4,29 +4,23 @@ import { OptionEditor } from '@/shared/ui/OptionEditor';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
 import { useTableView, type TableViewStore, type AnyFilter } from './use-table-view';
 
-const ALL = 'all';
-
 interface ViewListProps {
   source: TableViewStore<AnyFilter>;
-  allLabel: string;
   onClose: () => void;
 }
 
 /** Every view of a table, to find one by its name and to tidy up. Shown in a popover. */
-export function ViewList({ source, allLabel, onClose }: ViewListProps) {
-  const { views, activeViewId, selectView, renameView, moveView, deleteView } =
+export function ViewList({ source, onClose }: ViewListProps) {
+  const { views, activeViewId, selectView, renameView, moveView, deleteView, canDelete } =
     useTableView(source);
   return (
     <OptionPicker
       label="Views"
       placeholder="Find a view…"
       multiple={false}
-      options={[
-        { value: ALL, label: allLabel, fixed: true },
-        ...views.map(({ id, name }) => ({ value: id, label: name })),
-      ]}
-      value={[activeViewId ?? ALL]}
-      onChange={([id]) => selectView(id && id !== ALL ? id : null)}
+      options={views.map(({ id, name }) => ({ value: id, label: name }))}
+      value={[activeViewId]}
+      onChange={([id]) => id && selectView(id)}
       onDone={onClose}
       renderEditor={(id, onDone) => (
         <OptionEditor
@@ -52,6 +46,7 @@ export function ViewList({ source, allLabel, onClose }: ViewListProps) {
             <Button
               variant="ghost"
               icon={Trash2}
+              disabled={!canDelete}
               onClick={() => {
                 deleteView(id);
                 onDone();

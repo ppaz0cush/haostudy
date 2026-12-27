@@ -778,14 +778,14 @@ test.describe('boards', () => {
     await page.getByRole('button', { name: 'Save current filters as a new view' }).click();
     await page.keyboard.type('Limits');
     await page.keyboard.press('Enter');
-    await page.getByRole('tab', { name: 'All boards' }).click();
+    await page.getByRole('tab', { name: 'All', exact: true }).click();
     await expect.poll(count).toBe(all);
     await reload(page);
     await page.getByRole('tab', { name: 'Limits' }).click();
     await expect.poll(count).toBe(left);
     // Every table has its own.
     await page.goto('/questions');
-    await expect(page.getByRole('tab', { name: 'All questions' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'All', exact: true })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Limits' })).toHaveCount(0);
 
     await page.goto('/boards');

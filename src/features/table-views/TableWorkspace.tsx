@@ -116,9 +116,7 @@ export function TableWorkspace<T extends { id: Id }, F>({
 
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
-      {!embedded && (
-        <ViewTabs view={view} allLabel={`All ${plural(2, noun).slice(2)}`} actions={toolbar} />
-      )}
+      {!embedded && <ViewTabs view={view} actions={toolbar} />}
       {selected.length > 0 ? (
         <SelectionBar label={plural(selected.length, noun)} onClear={() => setSelection(NONE)}>
           {renderBulkActions(selected)}

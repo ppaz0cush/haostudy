@@ -33,9 +33,9 @@ const textsOfItems = (
 
 const noConditions: Conditions = NO_CONDITIONS;
 
-/** Not those of the pages in the main ones, which came later. */
+/** Not those of the pages in the main ones, and not the first ones, which came later. */
 const viewsOfKnowledge = ({ savedViews }: WorkspaceSnapshot['collections']) =>
-  savedViews.filter(({ subpageIds }) => subpageIds.length === 0);
+  savedViews.filter(({ id, subpageIds }) => subpageIds.length === 0 && !id.startsWith('viw_all_'));
 
 /** What the user would miss if it was gone, without what only later versions know. */
 const outline = ({ collections, documents, attachments }: WorkspaceSnapshot) => {
@@ -244,7 +244,15 @@ describe('data from earlier versions', () => {
     expect(onPages(concepts)).toEqual(isNew ? [['Kafka', 'Đa luồng', 'Java']] : []);
     expect(onPages(questions)).toEqual(isNew ? [['Why is Redis fast?', 'Company A']] : []);
     expect(onPages(boards)).toEqual(isNew ? [['Overview', 'Architecture']] : []);
-    expect(onPages(savedViews)).toEqual(isNew ? [['About locks', 'Đa luồng']] : []);
+    expect(onPages(savedViews).toSorted((a, b) => (a.join() < b.join() ? -1 : 1))).toEqual(
+      isNew
+        ? [
+            ['About locks', 'Đa luồng'],
+            ['All', 'Đa luồng'],
+            ...(versionOf(file) >= 13 ? [['Tất cả', 'Company A']] : []),
+          ]
+        : [],
+    );
   });
 
   it.each(FILES)('%s: the data in a browser is imported completely', async (file) => {

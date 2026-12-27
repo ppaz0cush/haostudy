@@ -142,21 +142,21 @@ test('every page has its own views and remembers its own filters', async ({ page
   const tabs = page.getByRole('tablist', { name: 'Views' }).getByRole('tab');
   const before = await tabs.allTextContents();
   await addPage(page, 'Java');
-  await expect(tabs).toHaveText(['All concepts']);
+  await expect(tabs).toHaveText(['All']);
   await page.getByLabel('Filter concepts').fill('heap');
   await page.getByRole('button', { name: 'Save current filters as a new view' }).click();
   await page.getByLabel('View name').fill('About the heap');
   await page.keyboard.press('Enter');
-  await expect(tabs).toHaveText(['All concepts', 'About the heap']);
+  await expect(tabs).toHaveText(['All', 'About the heap']);
   await addPage(page, 'Redis');
-  await expect(tabs).toHaveText(['All concepts']);
+  await expect(tabs).toHaveText(['All']);
   await expect(page.getByLabel('Filter concepts')).toHaveValue('');
   await goToKnowledge(page);
   await expect(tabs).toHaveText(before);
 
   await link(page, 'Java').click();
   await reload(page);
-  await expect(tabs).toHaveText(['All concepts', 'About the heap']);
+  await expect(tabs).toHaveText(['All', 'About the heap']);
   await expect(page.getByLabel('Filter concepts')).toHaveValue('heap');
 });
 
@@ -314,4 +314,24 @@ test('pages with the same name in different places have nothing to do with each 
   await page.getByRole('menuitem', { name: 'Delete page' }).click();
   await expect(inKnowledge).toHaveCount(0);
   await expect(inQuestions.getByRole('link')).toHaveText('Java');
+});
+
+test('the first view of a new page can be changed at once, and stays when others come', async ({
+  page,
+}) => {
+  await addPage(page, 'Java');
+  const tabs = page.getByRole('tablist', { name: 'Views' }).getByRole('tab');
+  await expect(tabs).toHaveText(['All']);
+  await tabs.click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Delete view' })).toBeDisabled();
+  await page.getByRole('menuitem', { name: 'Rename view' }).click();
+  await page.getByLabel('View name').fill('Everything about Java');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Save current filters as a new view' }).click();
+  await page.getByLabel('View name').fill('Weak');
+  await page.keyboard.press('Enter');
+  await reload(page);
+  await expect(tabs).toHaveText(['Everything about Java', 'Weak']);
+  await addPage(page, 'Redis');
+  await expect(tabs).toHaveText(['All']);
 });

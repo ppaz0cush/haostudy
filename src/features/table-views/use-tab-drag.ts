@@ -2,8 +2,8 @@ import { useState, type DragEvent, type RefObject } from 'react';
 import type { Id } from '@/domain';
 
 interface TabDragOptions {
-  /** The tabs in the row; null is the built-in one, which stays first. */
-  ids: readonly (Id | null)[];
+  /** The tabs in the row. */
+  ids: readonly Id[];
   /** How many of them are in their own place. The current tab can be shown last out of turn. */
   places: number;
   row: RefObject<HTMLElement | null>;
@@ -26,7 +26,7 @@ export function useTabDrag({ ids, places, row, onMove }: TabDragOptions) {
       const { left, width } = tab.getBoundingClientRect();
       return event.clientX > left + width / 2;
     });
-    const behind = Math.max(0, Math.min(passed, places - 1));
+    const behind = Math.min(passed, places - 1);
     if (behind !== drag.behind) setDrag({ ...drag, behind });
   };
   const onDrop = (event: DragEvent) => {
@@ -38,19 +38,16 @@ export function useTabDrag({ ids, places, row, onMove }: TabDragOptions) {
 
   return {
     draggedId: drag?.id,
-    /** Position of the tab behind which the dragged one would go. */
+    /** Position of the tab behind which the dragged one would go, -1 for the front. */
     target,
     dropZone: { onDragOver, onDrop },
-    handleFor: (id: Id | null, position: number) =>
-      id === null
-        ? {}
-        : {
-            draggable: true,
-            onDragStart: (event: DragEvent) => {
-              event.dataTransfer.effectAllowed = 'move';
-              setDrag({ id, behind: position });
-            },
-            onDragEnd: () => setDrag(null),
-          },
+    handleFor: (id: Id, position: number) => ({
+      draggable: true,
+      onDragStart: (event: DragEvent) => {
+        event.dataTransfer.effectAllowed = 'move';
+        setDrag({ id, behind: position });
+      },
+      onDragEnd: () => setDrag(null),
+    }),
   };
 }

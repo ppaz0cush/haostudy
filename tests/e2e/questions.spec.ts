@@ -146,7 +146,7 @@ test.describe('questions', () => {
     await page.keyboard.type('Java to repeat');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('tab', { name: 'Java to repeat' })).toBeVisible();
-    await page.getByRole('tab', { name: 'All questions' }).click();
+    await page.getByRole('tab', { name: 'All', exact: true }).click();
     await expect.poll(() => count(page)).toBe(all);
     await reload(page);
     await page.getByRole('tab', { name: 'Java to repeat' }).click();

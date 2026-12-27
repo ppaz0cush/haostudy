@@ -12,6 +12,8 @@ Everything a table page needs apart from its columns. Knowledge, Questions, Boar
   `savedViews` checks it, and migrations upgrade it as well.
 - The menu of a row and the bar for the selection act on the same `selected`, in the visible order. A row can be listed
   in several groups, so what belongs to one place in the table, such as the field for renaming, is found by `key`.
+- The first view of a page has the fixed id `firstViewId`. As long as a page has no saved views, it is only shown (`useTableView`), and every change of the
+  views saves it first. After that it is a view like any other.
 - `useTableView` connects that state with saved views, which are workspace data and part of backups.
 
 What is expected of a new column or filter: [docs/ux.md](../../../docs/ux.md#what-everything-new-has).
