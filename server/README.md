@@ -12,6 +12,7 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `records/`                                                                                           | How records map to tables. `definitions.ts` is the only place that knows both; all SQL is made from it     |
 | `workspaces/`                                                                                        | Saving, catching up, loading, importing, switching to other data                                           |
 | `history/`                                                                                           | Earlier versions of texts, drawings and fields, the trash, and how long they are kept                      |
+| `activity/`                                                                                          | What each AI has changed, undoing all of it, and bringing it back. Has a README of its own                 |
 | `files/`                                                                                             | Images and other files. Space is reserved before a file arrives, because beyond 10 GB they cost money      |
 | `auth/`                                                                                              | Password, sessions, keys for programs, limit of attempts. `access.ts` says who may do what                 |
 | `connect/`                                                                                           | Lets an AI in: signing in by the open standard (OAuth 2.1), and what protects that                         |
@@ -43,6 +44,8 @@ through tools (`ai/`).
 - **Texts** are changed block by block (`documents/`). What Markdown cannot express is only replaced when the program says so.
 - `Idempotency-Key`: the answer is saved together with the change (`shared/remembered-answers.ts`), for a day. AIs do not send one, so their
   calls are recognized by what they say, for ten minutes and only while nobody has touched what the call has made.
+- `edit` also **notes every change for its job**, so that the user can take back everything that an AI has done for one request (`activity/`). The header
+  `X-HaoStudy-Job` says which one.
 - **Filters, the order of practice, the search and the graph** exist twice: the app looks at what it has in memory (`src/domain/queries`), and
   the server asks the database, because it cannot load everything for each request. Tests compare both: `shared/filters.test.ts`,
   `search/rules.test.ts` and `graph/graph.test.ts`. Add whatever else exists twice to them.
@@ -82,6 +85,7 @@ reports:
 - what the word means: `MEANING` in `overview/overview.ts`, "How things belong together" in `http/openapi.ts`, and `docs/api.md`
 - the order of saving: `LEAVES` in `records/write.ts` are deleted first, because nothing refers to them. Whatever something refers to from now on
   has to leave that list, and what refers to others has to enter it
+- how it is called in the AI activity when it has no title, and what it cannot exist without (`activity/README.md`)
 - how it is called in the trash, and whether it is named on its own or with what it belongs to: `RANK` and `NAME` in `history/trash.ts`, `BELONGINGS`
   in `src/features/history/describe-entry.ts`, `ICONS` in its `TrashPage.tsx`
 - a text of its own. `src/domain/references.ts` protects it, and the compiler asks for it there. Whose text it is, is also written in
