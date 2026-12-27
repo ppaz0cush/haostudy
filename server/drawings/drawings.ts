@@ -1,8 +1,9 @@
-import type { Id } from '@/domain';
+import type { DrawingContent, Id } from '@/domain';
 import { toPage, type Page, type PageRequest } from '../shared/pages';
 import { notFound } from '../shared/references';
 import { CURRENT_WORKSPACE, VERSION } from '../shared/selection';
-import type { DrawingAnswer } from './schema';
+import { describeElements } from './excalidraw/describe';
+import type { DrawingAnswer, ElementsAnswer } from './schema';
 
 /** Few documents show a drawing, so finding these first is much faster than searching all for each drawing. */
 const SHOWN = `
@@ -87,4 +88,17 @@ export async function getDrawingContent(db: D1Database, id: Id): Promise<string>
     .first<{ content: string }>();
   if (!row) throw notFound('drawings', id);
   return row.content;
+}
+
+export async function getElements(db: D1Database, id: Id): Promise<ElementsAnswer> {
+  const row = await db
+    .prepare(
+      `SELECT t.content, ${VERSION} AS version FROM drawings t
+       WHERE t.workspace_id = ${CURRENT_WORKSPACE} AND t.id = ?`,
+    )
+    .bind(id)
+    .first<{ content: string; version: string }>();
+  if (!row) throw notFound('drawings', id);
+  const content = JSON.parse(row.content) as DrawingContent;
+  return { id, version: row.version, elements: describeElements(content) };
 }

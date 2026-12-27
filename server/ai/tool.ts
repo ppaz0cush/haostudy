@@ -67,7 +67,7 @@ interface ChangeContext extends ToolContext {
 
 const job = z.string().trim().min(3).max(200).meta({
   description:
-    'What the user has asked you for, in a few words and in his language, for example "Graph about Kafka". He sees it in a list, and can undo everything that belongs to it at once. For all further changes that belong to the same request, send the `job` that was in the answer',
+    'What the user has asked for, in a few words of his language, such as "Graph about Kafka". He can undo all of it at once, so use exactly the same words in every call for one request, or the `job` from an answer',
 });
 
 /** A tool that changes something. It needs not care about the job: that is an input of all of them, and part of every answer. */

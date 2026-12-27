@@ -192,10 +192,11 @@ export const text = (
   },
 });
 
-export const drawing = (id: string, content = '{}'): RecordChange => ({
+/** `updatedAt` is when it was drawn. With the same date it is the same drawing with a new picture, which is no version of its own. */
+export const drawing = (id: string, content = '{}', updatedAt = T): RecordChange => ({
   table: 'drawings',
   id,
-  value: { id, content, preview: null, conflicts: '[]', plainText: id, ...stamps },
+  value: { id, content, preview: null, conflicts: '[]', plainText: id, ...stamps, updatedAt },
 });
 
 export const removal = (table: RecordChange['table'], id: string, step?: string): RecordChange => ({

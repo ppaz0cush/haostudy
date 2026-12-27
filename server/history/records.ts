@@ -34,7 +34,24 @@ export async function readVersions(
       )
       .bind(workspaceId, table, id),
   ]);
-  return { current: current?.results[0] ?? null, earlier: earlier?.results ?? [] };
+  const versions = {
+    current: current?.results[0] ?? null,
+    earlier: earlier?.results ?? [],
+  };
+  return table === 'drawings' ? withoutPictures(versions) : versions;
+}
+
+/**
+ * A drawing is saved once more when a browser has made its picture. That is no version of its own, and does not say who
+ * has drawn it.
+ */
+function withoutPictures({ current, earlier }: ContentVersions): ContentVersions {
+  const states = current ? [current, ...earlier] : earlier;
+  const drawn = [...Map.groupBy(states, ({ writtenAt }) => writtenAt).values()].map((same) => ({
+    ...same[0]!,
+    writtenBy: same.at(-1)!.writtenBy,
+  }));
+  return current ? { current: drawn[0]!, earlier: drawn.slice(1) } : { current, earlier: drawn };
 }
 
 export async function readVersion(

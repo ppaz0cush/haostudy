@@ -17,6 +17,7 @@ import { saveBoardTool } from './save-board';
 import { saveConceptsTool } from './save-concepts';
 import { saveConnectionKindTool } from './save-connection-kind';
 import { saveConnectionsTool } from './save-connections';
+import { saveDrawingTool } from './save-drawing';
 import { saveQuestionsTool } from './save-questions';
 import { saveSubpageTool } from './save-subpage';
 import { saveTemplateTool } from './save-template';
@@ -46,6 +47,7 @@ export const TOOLS: readonly Tool[] = [
   saveQuestionsTool,
   saveConnectionsTool,
   saveBoardTool,
+  saveDrawingTool,
   saveTopicTool,
   saveSubpageTool,
   saveConnectionKindTool,

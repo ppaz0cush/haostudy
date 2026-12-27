@@ -14,6 +14,8 @@ export const EMPTY_DRAWING: DrawingContent = {
   plainText: '',
 };
 
+export const canDraw = (format: string): boolean => format in ENGINES;
+
 export async function loadEngine(format: string): Promise<DrawingEngine> {
   const load = ENGINES[format];
   if (!load) throw new Error(`This version of HaoStudy cannot open “${format}” drawings.`);

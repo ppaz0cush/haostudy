@@ -89,7 +89,7 @@ describe('an earlier version', () => {
   it('of a drawing comes back, and undoing takes that back', async () => {
     const [old, now] = ['{"elements":[1]}', '{"elements":[2]}'];
     await program.store([drawing('drw_1', old), text('doc_kafka', 'words', ['drw_1'])]);
-    await program.store([drawing('drw_1', now)]);
+    await program.store([drawing('drw_1', now, '2026-05-01T00:00:00.000Z')]);
     const { versions } = await ai.ask('get_history', { id: 'drw_1' });
     const { revision } = versions.earlier[0];
     const answer = await ai.ask('restore', { job, id: 'drw_1', revision });

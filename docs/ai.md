@@ -26,7 +26,7 @@ It finds only what is saved on the server. What you have written without a conne
 - "Make HaoStudy light."
 
 It can create, change and delete concepts, questions, connections and their kinds, boards, topics, subpages, templates and saved views, write texts, add files up to about 700 kB, record practice, choose settings, and
-bring back what is in the trash or in the history. It cannot draw yet ([what is planned](BACKLOG.md)). What is open in the app shows the changes by itself.
+bring back what is in the trash or in the history. It also makes drawings in your texts and changes parts of those that you have made; everything else in them stays as it is. What is open in the app shows the changes by itself.
 
 **Nothing of it is final.** What an AI deletes is in the trash. Every text keeps its earlier versions. If you have written something in a text since the AI has read it, it cannot write over it, but has to read it again.
 

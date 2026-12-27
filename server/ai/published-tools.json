@@ -519,6 +519,76 @@
       "isRequired": true
     }
   },
+  "save_drawing": {
+    "id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "into": {
+      "type": "string"
+    },
+    "after": {
+      "type": "string"
+    },
+    "caption": {
+      "type": "string"
+    },
+    "elements": {
+      "type": "object[]"
+    },
+    "elements[].id": {
+      "type": "string",
+      "isRequired": true
+    },
+    "elements[].kind": {
+      "type": "string",
+      "values": "box ellipse diamond text arrow line frame"
+    },
+    "elements[].words": {
+      "type": "string"
+    },
+    "elements[].from": {
+      "type": "string"
+    },
+    "elements[].to": {
+      "type": "string"
+    },
+    "elements[].inside": {
+      "type": "string"
+    },
+    "elements[].color": {
+      "type": "string",
+      "values": "black gray red orange yellow green blue purple"
+    },
+    "elements[].x": {
+      "type": "number"
+    },
+    "elements[].y": {
+      "type": "number"
+    },
+    "elements[].width": {
+      "type": "number"
+    },
+    "elements[].height": {
+      "type": "number"
+    },
+    "removeIds": {
+      "type": "string[]"
+    },
+    "arrange": {
+      "type": "boolean"
+    },
+    "direction": {
+      "type": "string",
+      "values": "down right"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
   "save_topic": {
     "id": {
       "type": "string"

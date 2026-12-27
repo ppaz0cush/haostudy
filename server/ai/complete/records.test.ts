@@ -85,6 +85,7 @@ const EXAMPLES: Readonly<Record<string, readonly object[]>> = {
   edit_text: [
     { job: 'Test', id: 'cpt_1', changes: [{ action: 'add_at_end', markdown: 'Another one' }] },
   ],
+  save_drawing: [{ job: 'Test', into: 'cpt_1', elements: [{ id: 'a', kind: 'box' }] }],
   delete_records: [{ job: 'Test', records: [{ type: 'topic', id: 'top_1' }] }],
 };
 
@@ -157,7 +158,8 @@ If nobody ever changes it, write the reason in NOT_CHANGEABLE (server/ai/complet
     await ai.ask('delete_records', EXAMPLES['delete_records']![0]);
     const [entry] = (await ai.ask('list_trash'))['entries'] as Answer[];
     answers.push(await ai.ask('restore', { job: 'Test', entry: entry!['entry'] }));
-    const said = JSON.stringify(answers);
+    // The text of a drawing is JSON, too.
+    const said = JSON.stringify(answers).replaceAll('\\"', '"');
     expect(said, 'An AI has tools, and no routes').not.toMatch(/\b(GET|POST|PATCH|PUT|DELETE) \//);
     const covered: readonly string[] = TOOLS.flatMap(({ covers }) => covers);
     const missing = api.all

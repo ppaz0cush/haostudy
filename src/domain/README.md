@@ -20,6 +20,6 @@ every operation atomicity, undo and saving for free.
 
 - A rule that must always hold goes into an operation, never into a component. See `docs/domain.md`.
 - `forceLayout`, `layeredLayout` and everything else here is deterministic. Pass `now` and `random` in where they matter.
-- `layeredLayout` arranges the boards that programs and AIs create, in less than the few milliseconds that the server has. "Arrange" in the app
-  still uses dagre (`features/graph-canvas/layered-layout.ts`), which needs ten times as long.
+- `layeredLayout` arranges the boards and drawings that programs and AIs create, in less than the few milliseconds that the server has. "Arrange"
+  in the app still uses dagre (`features/graph-canvas/layered-layout.ts`), which needs ten times as long.
 - Tests sit next to the code and run in milliseconds: `npx vitest run src/domain`.

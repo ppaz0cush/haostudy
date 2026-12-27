@@ -117,6 +117,7 @@ describe('an earlier version of a text', () => {
 
 describe('an earlier version of a drawing', () => {
   const [old, now] = ['{"elements":[{"id":"cũ 🎨"}]}', '{"elements":[]}'];
+  const later = '2026-05-01T00:00:00.000Z';
   const picture = ONE_OF_EACH.attachments;
   const read = () =>
     env.DB.prepare('SELECT content, preview, plain_text AS words FROM drawings WHERE id = ?1')
@@ -133,7 +134,7 @@ describe('an earlier version of a drawing', () => {
       concept('cpt_1', { documentId: 'doc_1' }),
       { table: 'attachments', id: picture.id, value: picture },
     ]);
-    const { value } = drawing('drw_1', now);
+    const { value } = drawing('drw_1', now, later);
     await program.store([
       {
         table: 'drawings',
@@ -163,7 +164,7 @@ describe('an earlier version of a drawing', () => {
       question('qst_1'),
       attempt('atm_1', { questionId: 'qst_1', documentId: 'doc_atm' }),
     ]);
-    await program.store([drawing('drw_1', now)]);
+    await program.store([drawing('drw_1', now, later)]);
     const revision = await first('drawings', 'drw_1');
     expect(await program.ask('POST', '/drawings/drw_1/restore', { revision })).toMatchObject({
       error: { code: 'forbidden' },

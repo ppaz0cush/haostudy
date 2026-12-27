@@ -69,6 +69,33 @@ describe('the versions of a text', () => {
     expect((await readVersions(db, user.id, 'documents', 'doc_1')).earlier).toHaveLength(1);
   });
 
+  it('exist for drawings as well, without the picture that a browser makes of what somebody else has drawn', async () => {
+    const drawn = (content: string, updatedAt: string, contentKey?: string) => {
+      const { value, ...change } = drawing('drw_1', content);
+      const preview = contentKey
+        ? { attachmentId: 'att_1', width: 1, height: 1, contentKey }
+        : null;
+      return { ...change, value: { ...value!, updatedAt, preview } as typeof value };
+    };
+    await user.save([drawn('{"by":"user"}', '2026-12-01T10:00:00.000Z')]);
+    const ai = '{"by":"AI"}';
+    await user.save([drawn(ai, '2026-12-01T11:00:00.000Z')], { actor: 'key: Copilot' });
+    await user.save([drawn(ai, '2026-12-01T11:00:00.000Z', 'made')]);
+    const present = await readVersions(db, user.id, 'drawings', 'drw_1');
+    expect(present).toMatchObject({
+      current: { revision: user.revision, writtenBy: 'key: Copilot' },
+      earlier: [{ writtenBy: 'Chrome on Windows' }],
+    });
+
+    await user.save([drawn('{"by":"user again"}', '2026-12-01T12:00:00.000Z')]);
+    const { current, earlier } = await readVersions(db, user.id, 'drawings', 'drw_1');
+    expect([current!, ...earlier].map(({ writtenBy }) => writtenBy)).toEqual([
+      'Chrome on Windows',
+      'key: Copilot',
+      'Chrome on Windows',
+    ]);
+  });
+
   it('can be read when they are too long to be compressed', async () => {
     const long = 'Many "words". '.repeat(20_000);
     await user.save([text('doc_1', long)]);
@@ -79,13 +106,6 @@ describe('the versions of a text', () => {
       dataVersion: currentSchemaVersion(),
       value: { plainText: long },
     });
-  });
-
-  it('exist for drawings as well', async () => {
-    await user.save([drawing('drw_1', '{"a":1}')]);
-    await user.save([drawing('drw_1', '{"a":2}')], { actor: 'Firefox on Linux' });
-    const { earlier } = await readVersions(db, user.id, 'drawings', 'drw_1');
-    expect(earlier).toHaveLength(1);
   });
 });
 

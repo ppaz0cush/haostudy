@@ -20,6 +20,15 @@ export const renderPicture: DrawingEngine['renderPicture'] = async (content, rea
     files: Object.fromEntries(files.map((file) => [file.id, file])),
     exportPadding: 8,
   });
+  // The space that is left for the words on a line is as large as the line. A level line has no height, and would not
+  // be drawn at all.
+  for (const mask of svg.querySelectorAll('mask:not([id^="mask-image-crop-"])')) {
+    mask.setAttribute('maskUnits', 'userSpaceOnUse');
+  }
+  // The names of frames are so pale that nobody can read them in a small picture.
+  for (const name of svg.querySelectorAll('text[font-family^="Helvetica"][fill="#999999"]')) {
+    name.setAttribute('fill', '#6c757d');
+  }
   return {
     svg: svg.outerHTML,
     width: Math.ceil(Number(svg.getAttribute('width'))),

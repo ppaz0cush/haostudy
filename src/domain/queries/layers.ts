@@ -24,7 +24,7 @@ export interface Spot extends Pick<BoardNode, 'width' | 'height'> {
   words: number;
 }
 
-export type Line = readonly [from: Spot, to: Spot];
+export type Line = readonly [from: Spot, to: Spot, words: number];
 
 export const newSpot = (id: string | null, width = 0, height = 0): Spot => ({
   id,
@@ -118,7 +118,7 @@ export function orderedLayers(spots: readonly Spot[], lines: readonly Line[]): S
     const [upper, lower] = line[0].layer < line[1].layer ? line : [line[1], line[0]];
     let last = upper;
     for (let layer = upper.layer + 1; layer <= lower.layer; layer++) {
-      const next = layer === lower.layer ? lower : pointOn(upper, lower, layer);
+      const next = layer === lower.layer ? lower : pointOn(line, layer);
       last.below.push(next);
       next.above.push(last);
       last = next;
@@ -154,10 +154,11 @@ export function orderedLayers(spots: readonly Spot[], lines: readonly Line[]): S
   return best;
 }
 
-const pointOn = (upper: Spot, lower: Spot, layer: number): Spot => ({
+const pointOn = ([from, to, words]: Line, layer: number): Spot => ({
   ...newSpot(null),
   layer,
-  ends: [upper, lower],
+  ends: [from, to],
+  words,
 });
 
 export const number = (layer: Spot[]) => layer.forEach((spot, index) => (spot.index = index));

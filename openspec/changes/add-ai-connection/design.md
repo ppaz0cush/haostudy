@@ -82,7 +82,7 @@ One list in `server/ai/tools`, for the website and the own computer. A tool call
 - Answers are JSON in one text. `search` and `fetch` also have the form that ChatGPT needs for company knowledge and research (`results` with `id`, `title`, `url`; and `id`, `title`, `text`, `url`, `metadata`). Every answer about
   something that has a page contains its `url`: that replaces opening pages, for which a tab is needed.
 - **Sizes.** An answer has at most 40,000 characters: lists are pages, and a long text comes in parts. Claude moves longer answers out of the conversation. A description has at most 2,000 characters, because some AIs cut it off there,
-  and all of them together less than 60,000, because an AI pays for them in every conversation.
+  and all of them together less than 80,000, because an AI pays for them in every conversation.
 - **What an AI has seen stays.** ChatGPT reads the list of tools once, and again only when the user presses "Refresh" there. So the name of a tool and its inputs stay, and nothing that is new becomes required. A file has what was
   published (`server/ai/published-tools.json`), and a test compares.
 - When the answer to a call that creates something got lost, an AI repeats it. The same call within ten minutes gets the same answer, as long as what it created is still there.

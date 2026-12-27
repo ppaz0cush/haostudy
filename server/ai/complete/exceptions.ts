@@ -97,8 +97,8 @@ export const NO_INPUT: Readonly<Record<string, string>> = {
 };
 
 const AS_TEXT = 'fetch and read_text tell the text itself, and how it goes on';
-const AS_WORDS =
-  'fetch tells the words, boxes and arrows of a drawing, and get_file has its picture';
+const AS_ELEMENTS =
+  'fetch tells the elements of a drawing as save_drawing takes them, and get_file has its picture';
 
 const COUNTED = 'list_ai_activity counts what a job has changed, and names only what there is';
 const STAYED = 'undo_ai_job says it about what has stayed';
@@ -114,11 +114,12 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   isComplete: AS_TEXT,
   says: 'It is called `reads` everywhere else',
   nodes: 'list_records with `kind` board_nodes has them',
-  format: AS_WORDS,
-  formatVersion: AS_WORDS,
-  scene: AS_WORDS,
-  files: AS_WORDS,
-  plainText: AS_WORDS,
+  format: AS_ELEMENTS,
+  formatVersion: AS_ELEMENTS,
+  scene: AS_ELEMENTS,
+  files: AS_ELEMENTS,
+  plainText: AS_ELEMENTS,
+  more: AS_ELEMENTS,
   'connection kind': COUNTED,
   node: COUNTED,
   view: COUNTED,
@@ -137,7 +138,6 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
 export const FINDS = 'It only finds, compares or prepares something, and changes nothing by itself';
 const FOR_ATTEMPTS =
   'Answering from memory is what the user does himself, with a clock. What he has written then can be read';
-const STEP_3 = 'Comes in step 3: drawings';
 
 /** Which route does what the app does with an operation of src/domain/operations, or why an AI does not need it. */
 export const OPERATIONS: Readonly<Record<string, string>> = {
@@ -250,9 +250,9 @@ export const NOT_CHANGEABLE: Fields = {
   },
   savedViews: { subpageIds: 'It stays on the page for which it was saved (`subpageId`)' },
   drawings: {
-    content: STEP_3,
-    preview: STEP_3,
-    conflicts: STEP_3,
+    content: 'It is changed with `elements`',
+    preview: 'The app makes the picture itself',
+    conflicts: 'Only the user decides which of two versions stays',
   },
   attachments: { name: NEW_FILE, mimeType: NEW_FILE, size: NEW_FILE, sha256: NEW_FILE },
 };
