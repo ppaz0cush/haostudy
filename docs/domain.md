@@ -97,8 +97,9 @@ the user or another AI has done since stays, with everything that this needs:
 - **A drawing** only goes back as a whole. **A setting** goes back if it still has the value from the AI. **Practice** goes as if it had never been.
 
 What stays is named with its reason: it was changed since, something needs it, it is gone, or an earlier version is missing. A job is only undone when nothing
-is named: every block of a text that is not as it was before is, too. When it is certain that another job is the only reason, that one is named and can be
-undone first, and then the rest of this one. Bringing back undoes the undoing, by the same rules.
+is named: every block of a text that is not as it was before is, too. Only a few words of the AI, fewer than five in a row, that somebody has moved into
+another paragraph can stay without being named, because they could be his own. When it is certain that another job is the only reason, that one is named and
+can be undone first, and then the rest of this one. Bringing back undoes the undoing, by the same rules.
 
 An AI may undo what another one has done, because the user can ask it to. Two things only he can do himself: undo a job that has recorded **practice**, because
 past practice is his, and bring back what **he** has undone. Who has undone a job or brought it back last is noted with it.
