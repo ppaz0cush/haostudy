@@ -129,13 +129,16 @@ function JobState({ job }: { job: AiJob }) {
       </>
     );
   }
+  // All of it was changed since.
+  if (state === 'partly_undone' && !canBringBack) {
+    return <p className="mt-1 font-medium">Nothing was undone.</p>;
+  }
   const isInterrupted = state === 'partly_undone' && stayCount === 0;
   return (
     <p className={cn('mt-1', state === 'undone' ? 'text-fg-muted' : 'font-medium')}>
       {state === 'undone' ? 'Undone' : isInterrupted ? 'Only a part is undone' : 'Partly undone'}
       <LastStep job={job} />
       {isInterrupted && ', because it was interrupted'}.
-      {!canBringBack && ' It is too long ago to be brought back.'}
     </p>
   );
 }
@@ -168,7 +171,7 @@ function JobButtons({ job }: { job: AiJob }) {
   const isRunning = useRunningJob(job.id) !== undefined;
   const actions: { label: string; direction: UndoDirection }[] = [];
   if (job.canUndo) {
-    const label = job.state === 'partly_undone' ? 'Undo the rest' : 'Undo all';
+    const label = job.state === 'partly_undone' && job.canBringBack ? 'Undo the rest' : 'Undo all';
     actions.push({ label, direction: 'undo' });
   }
   if (job.canBringBack) actions.push({ label: 'Bring back', direction: 'bring-back' });
