@@ -67,5 +67,46 @@ _Suggested:_ create it with `0o700`, and correct a folder that exists already.
 
 Settings at GitHub and Cloudflare, attacks against a running app, and most screens of the app, which were only searched for dangerous output.
 
-The sign-in of AIs (`server/connect`, `src/features/connect`) and their address (`server/ai`) are newer than this review. What they are meant to withstand, and how, is in
-[server/connect](server/connect/README.md#what-protects-against-what).
+## Connecting AIs, 2026-12-27
+
+An independent agent read how AIs and keys get in and what they may do: `server/connect`, `server/auth`, `server/ai`, `server/open-tab`, the page `/connect` and the settings (commit
+`74306c1`, before anything of it was published). What is meant to protect them is in [server/connect](server/connect/README.md#what-protects-against-what).
+
+**Result: 2 findings, both open.** It found no way in without the password, and no way from "Read only" to changing something.
+
+| #   | Severity  | State    | Finding                                                                   | Where                                   | Confidence |
+| --- | --------- | -------- | ------------------------------------------------------------------------- | --------------------------------------- | ---------- |
+| 16  | 🟡 MEDIUM | **open** | A held Enter key or quick clicks can approve an AI that nobody has chosen | `src/features/connect/use-attention.ts` | 8/10       |
+| 17  | ⚪ LOW    | **open** | On the own computer, an AI can read who else has access                   | `src/features/account`                  | 9/10       |
+
+### 16. A held Enter key or quick clicks can approve an AI
+
+"Connect" works only after half a second of using the window. Any key starts that time, also one that repeats because it is held, and further clicks do not start it again. A page that asks
+the user to hold Enter can open `/connect` in a small window, with a way back to itself. When the browser fills in the saved password, the next repeat approves it. Whoever made the
+page can then read everything until the user disconnects it. "Read only" is chosen at first, so he cannot change anything.
+
+The attacker needs the address of the website, a password that the browser fills in by itself, and a user who holds the key or clicks quickly. It was confirmed with the real page in
+Chromium, with the answer of the server replaced and the password filled in by a script, not with a password manager.
+
+_Suggested:_ ignore keys that repeat, and let Enter and every click start the half second again.
+
+### 17. On the own computer, an AI can read who else has access
+
+The server keeps the list of browsers, AIs and keys for the user (`requireBrowser`). An AI that may only read can open `/settings/ai` or `/settings/account` with `navigate` and read the names and the last use
+with `get_screen`. No tokens are shown there. The website does not have these two tools. This was found by reading, not by trying.
+
+_Suggested:_ mark both lists with `data-private`, as the field for the password is.
+
+### Smaller remarks
+
+- A refresh token that was stolen and used within a day lives on beside the real one, without a warning. Disconnecting the AI ends both.
+- After going back to the version before, a key could read the hashes in `ai_tokens` through the routes for a backup, and new keys could correct practice from the past again.
+
+### Checked without a finding
+
+The way back, "Cancel", codes and tokens, two requests at the same moment, metadata documents, other websites, guessing the password, every route that changes something, what is reserved for the user, what
+strangers can store, logs, the connection of an open tab, and going back to the version before.
+
+### Not covered here
+
+The reading tools, which were merged afterwards, and the library that speaks the protocol. No test was run.
