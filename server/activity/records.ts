@@ -1,5 +1,12 @@
 import type { RecordChange } from '@/contract';
-import { takeBackJob, type CollectionName, type JobNote, type RecordRef } from '@/domain';
+import {
+  idsIn,
+  takeBackJob,
+  textFieldsOf,
+  type CollectionName,
+  type JobNote,
+  type RecordRef,
+} from '@/domain';
 import { WorkingCopy } from '../shared/working-copy';
 import type { TakenBack, WorkedOn } from './contents';
 import { loadRecords } from './load';
@@ -46,6 +53,13 @@ export async function takeBackRecords(
         exists(it) && it.documentId && !workedOn.texts.has(it.id) ? it.documentId : [],
       ),
       texts,
+      returning: [...loaded.notes.keys()].flatMap(({ collection, id, before, after }) =>
+        before && !after && !now.get(collection, id)
+          ? textFieldsOf(collection).flatMap((field) =>
+              idsIn(before, field).map((text) => [collection, id, text]),
+            )
+          : [],
+      ),
       loaded: new Set(loaded.found.flatMap(([, found]) => found.map(({ id }) => id))),
     }),
   });

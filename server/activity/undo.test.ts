@@ -270,6 +270,16 @@ describe('undoing on the server', () => {
       revision: number;
     }>())!;
 
+  function mentioning(textId: Id, conceptId: Id): RecordChange {
+    const written = text(textId, 'Xem thêm');
+    const blocks = JSON.parse((written.value as { blocks: string }).blocks) as object[];
+    Object.assign(blocks[0]!, {
+      content: [{ type: 'link', href: `/concepts/${conceptId}`, content: [] }],
+    });
+    Object.assign(written.value!, { blocks: JSON.stringify(blocks) });
+    return written;
+  }
+
   it('keeps exactly what the user needs of a graph, and says why', async () => {
     const { board, one, two, three } = await createGraph();
     const { id: four } = await ai('POST', '/concepts', { title: 'Four' });
@@ -278,13 +288,7 @@ describe('undoing on the server', () => {
       createQuestion(copy, { title: 'Tại sao?', conceptIds: [two] });
       addConceptToBoard(copy, board, 'cpt_b', { x: 0, y: 900 });
     });
-    const mention = text('doc_a', 'Xem thêm');
-    const blocks = JSON.parse((mention.value as { blocks: string }).blocks) as object[];
-    Object.assign(blocks[0]!, {
-      content: [{ type: 'link', href: `/concepts/${three}`, content: [] }],
-    });
-    Object.assign(mention.value!, { blocks: JSON.stringify(blocks) });
-    await program.store([mention]);
+    await program.store([mentioning('doc_a', three)]);
 
     expect(await undo()).toEqual([
       'boards: needed by boardNodes',
@@ -302,6 +306,17 @@ describe('undoing on the server', () => {
     expect(await undo()).toEqual(['boards: needed by boardNodes', 'concepts: needed by questions']);
     expect(await titles()).toEqual(['Redis', 'Two']);
   });
+
+  it.each([undefined, 1])(
+    'keeps what a text mentions that comes back with its concept (%s at once)',
+    async (limit) => {
+      const { id } = await ai('POST', '/concepts', { title: 'New' });
+      await program.store([mentioning('doc_a', id)]);
+      await ai('DELETE', '/concepts/cpt_a');
+      expect(await undo('Work', limit)).toEqual(['concepts: needed by concepts']);
+      expect(await titles()).toEqual(['Kafka', 'New', 'Redis']);
+    },
+  );
 
   it('names the job that has changed or connected something since, and goes on when that is undone', async () => {
     await ai('PATCH', '/concepts/cpt_a', { title: 'B' }, 'First');

@@ -36,7 +36,7 @@ export interface JobChanges {
   deleted: ReadonlySet<Id>;
   /** Created things in whose text or drawing somebody else has worked. */
   rewritten: ReadonlySet<Id>;
-  /** What needs something created: records that are not in `tx`, and the owners of texts that mention it. */
+  /** What needs something created: records that are not in `tx`, and the owners of texts that mention it, also of those that return. */
   uses: readonly Use[];
 }
 
@@ -85,7 +85,13 @@ export function takeBackJob(
 
   leaveOut(tx, changes, stays);
 
-  const needed = neededOf(tx, new Set(existing.keys()), workedOn, uses);
+  const lost = new Set(
+    changes.flatMap(({ collection, id, before, after }) =>
+      before && !after && !tx.get(collection, id) ? id : [],
+    ),
+  );
+  const found = uses.filter(({ by }) => !lost.has(by.id));
+  const needed = neededOf(tx, new Set(existing.keys()), workedOn, found);
   for (const [id, by] of needed) stays.set(existing.get(id)!, { because: 'needed', by });
   const going = created.filter((ref) => !stays.has(ref));
   removeCreated(tx, going);

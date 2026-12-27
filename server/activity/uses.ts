@@ -33,7 +33,7 @@ const idAtStart = (text: string) =>
 
 /**
  * Whose texts mention something created: those written since the job has begun, except the ones in ?4, and in addition the
- * pairs of text and id in ?5. The ids are cut out of a text one after the other, because taking all of them apart needs far
+ * pairs of text and id in ?5. What returns with its text is in ?6. The ids are cut out of a text one after the other, because taking all of them apart needs far
  * more time.
  */
 const MENTIONING = `
@@ -52,7 +52,8 @@ const MENTIONING = `
   SELECT m.of, o.collection, o.id FROM mentions m JOIN (${TEXT_FIELDS.map(
     ({ name, table, column }) =>
       `SELECT '${name}' AS collection, id, ${column} AS text FROM ${table} WHERE workspace_id = ?1 AND ${column} IS NOT NULL`,
-  ).join(' UNION ALL ')}) o ON o.text = m.text
+  ).join(' UNION ALL ')}
+    UNION ALL SELECT value->>0, value->>1, value->>2 FROM json_each(?6)) o ON o.text = m.text
   WHERE m.of IN (SELECT value FROM json_each(?2))`;
 
 const MENTION = /\/(?:concept|question)s\/([\w-]+)/g;
@@ -66,6 +67,8 @@ interface Created {
   untouchedTexts: readonly Id[];
   /** Texts as they are about to be saved. */
   texts: readonly RecordChange[];
+  /** What was deleted and comes back now, with the id of its text. */
+  returning: readonly (readonly [...owner: string[], text: Id])[];
   /** Records whose references are known already. */
   loaded: ReadonlySet<Id>;
 }
@@ -73,7 +76,7 @@ interface Created {
 /** What needs something that was created. */
 export async function findUses(
   db: D1Database,
-  { workspaceId, created, since, untouchedTexts, texts, loaded }: Created,
+  { workspaceId, created, since, untouchedTexts, texts, returning, loaded }: Created,
 ): Promise<Use[]> {
   if (created.length === 0) return [];
   const kinds = Map.groupBy(created, ({ collection }) => collection);
@@ -93,6 +96,7 @@ export async function findUses(
       since,
       JSON.stringify([...untouchedTexts, ...texts.map(({ id }) => id)]),
       JSON.stringify(mentions),
+      JSON.stringify(returning),
     );
   const statements = [...referring, ...(isMentioned ? [mentioning] : [])];
   if (statements.length === 0) return [];
