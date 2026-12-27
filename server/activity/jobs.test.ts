@@ -47,7 +47,8 @@ it('what an AI says is one line without anything invisible, which cannot turn th
   expect(await openJob(env.DB, chatGpt, hidden)).toMatchObject({ title: WORDS });
   const nothing = await open(chatGpt, '\u200b \u2066');
   expect(await open(chatGpt, '')).toBe(nothing);
-  expect((await jobs()).map(({ title }) => title)).toEqual([WORDS, '']);
+  // Both may have begun in the same millisecond.
+  expect((await jobs()).map(({ title }) => title).toSorted()).toEqual(['', WORDS]);
 });
 
 it('requests that arrive together find the same job', async () => {

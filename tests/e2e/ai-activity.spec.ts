@@ -175,6 +175,27 @@ test('what another AI has changed later is undone first, and then the rest', asy
   await expect(page.getByLabel('Title')).toHaveValue('Redis Functions');
 });
 
+test('it does not claim to have undone what he has changed himself since', async ({
+  page,
+  server,
+}) => {
+  const job = 'Shorter names';
+  const ai = await connectAi(server, 'Claude');
+  await ai('save_concepts', { job, concepts: [{ id: 'cpt_redis-functions', title: 'Hàm' }] });
+  await visit(page, '/concepts/cpt_redis-functions');
+  await page.getByLabel('Title').fill('Hàm của tôi');
+  await page.keyboard.press('Enter');
+  await waitUntilSaved(page);
+  await page.goto('/ai-activity');
+  await press(page, 'Undo all', job);
+  await expect(notice(page, `Nothing undone: “${job}”`)).toBeVisible();
+  await expect(entry(page, job)).toContainText('Nothing was undone.');
+  await expect(entry(page, job)).not.toContainText('too long ago');
+  await expect(page.getByRole('button', { name: `Undo all: “${job}”` })).toBeVisible();
+  await page.goto('/concepts/cpt_redis-functions');
+  await expect(page.getByLabel('Title')).toHaveValue('Hàm của tôi');
+});
+
 test('it says when somebody else was first, and the name stays when the AI is gone', async ({
   page,
   context,
