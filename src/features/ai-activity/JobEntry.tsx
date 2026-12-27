@@ -77,9 +77,9 @@ export function JobEntry({ job, isAlone = false }: JobEntryProps) {
   );
 }
 
-/** How much it was. */
+/** How much it was. "Added", because it may also have been brought back from the trash. */
 const sayEverything = ({ created, changed, deleted }: AiJob): string =>
-  Object.entries({ Created: created, Changed: changed, Deleted: deleted })
+  Object.entries({ Added: created, Changed: changed, Deleted: deleted })
     .filter(([, counts]) => totalOf(counts) > 0)
     .map(([verb, counts]) => `${verb} ${sayCounts(counts)}.`)
     .join(' ');
@@ -107,7 +107,7 @@ function Things({ job: { created, changed, deleted, things } }: { job: AiJob }) 
 /** Whether it is still as the AI has left it. Nothing when it is. */
 function JobState({ job }: { job: AiJob }) {
   const running = useRunningJob(job.id);
-  const { state, stayCount, undoneAt, canUndo, canBringBack } = job;
+  const { state, stayCount, broughtBackAt, canUndo, canBringBack } = job;
   if (running) {
     return (
       <p role="status" className="mt-1 animate-appear font-medium">
@@ -117,23 +117,50 @@ function JobState({ job }: { job: AiJob }) {
     );
   }
   if (state === 'done') {
-    return canUndo ? null : <p className="mt-1 text-fg-faint">It is too long ago to be undone.</p>;
+    return (
+      <>
+        {broughtBackAt && (
+          <p className="mt-1 text-fg-muted">
+            Brought back
+            <LastStep job={job} />.
+          </p>
+        )}
+        {!canUndo && <p className="mt-1 text-fg-faint">It is too long ago to be undone.</p>}
+      </>
+    );
   }
+  const isInterrupted = state === 'partly_undone' && stayCount === 0;
   return (
     <p className={cn('mt-1', state === 'undone' ? 'text-fg-muted' : 'font-medium')}>
-      {state === 'undone'
-        ? 'Undone'
-        : stayCount > 0
-          ? 'Partly undone'
-          : 'Only a part is undone, because it was interrupted'}
-      {undoneAt && (
+      {state === 'undone' ? 'Undone' : isInterrupted ? 'Only a part is undone' : 'Partly undone'}
+      <LastStep job={job} />
+      {isInterrupted && ', because it was interrupted'}.
+      {!canBringBack && ' It is too long ago to be brought back.'}
+    </p>
+  );
+}
+
+/** Who has undone it or brought it back last, and when. Only somebody else is named, because an AI can do that as well. */
+function LastStep({ job }: { job: AiJob }) {
+  const { undoneAt, undoneBy, broughtBackAt, broughtBackBy } = job;
+  const [at, by] = broughtBackAt ? [broughtBackAt, broughtBackBy] : [undoneAt, undoneBy];
+  const other = by === null || writerOf(by).isUser ? null : writerOf(by);
+  return (
+    <>
+      {other && (
         <>
-          {stayCount === 0 && state !== 'undone' ? ', ' : ' '}
-          <RelativeTime at={undoneAt} />
+          {' by '}
+          <bdi className="wrap-anywhere">{other.name}</bdi>
+          {!other.isAi && ' (key)'}
         </>
       )}
-      .{!canBringBack && ' It is too long ago to be brought back.'}
-    </p>
+      {at && (
+        <>
+          {' '}
+          <RelativeTime at={at} />
+        </>
+      )}
+    </>
   );
 }
 

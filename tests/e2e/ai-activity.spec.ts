@@ -71,7 +71,7 @@ test('a graph goes and comes back while its board is open', async ({ page, conte
   const other = await context.newPage();
   await other.goto('/ai-activity');
   await expect(entry(other, job)).toContainText('ChatGPT');
-  await expect(entry(other, job)).toContainText('Created 1 concept');
+  await expect(entry(other, job)).toContainText('Added 1 concept');
   await other.getByRole('button', { name: `Show details of “${job}”` }).click();
   const details = other.getByRole('list', { name: 'What was done' });
   await details.getByRole('button', { name: /^Show text/ }).click();
@@ -219,6 +219,31 @@ test('it says when somebody else was first, and the name stays when the AI is go
     await expect(entry(tab, 'A topic for queues')).toContainText('Grok 🚀');
     await expect(entry(tab, 'A topic for queues')).toContainText('Undone');
   }
+});
+
+test('what another AI undoes comes first and says who it was, and what he undoes stays undone', async ({
+  page,
+  server,
+}) => {
+  const [first, second] = ['A topic for queues', 'A topic for caches'];
+  const claude = await connectAi(server, 'Claude');
+  const grok = await connectAi(server, 'Grok 🚀');
+  const { job } = await claude<{ job: string }>('save_topic', { job: first, name: 'Hàng đợi' });
+  await claude('save_topic', { job: second, name: 'Bộ nhớ đệm' });
+  await grok('undo_ai_job', { job });
+  await visit(page, '/ai-activity');
+  const latest = page.getByRole('list', { name: 'AI activity' }).getByRole('listitem').first();
+  await expect(latest).toHaveAccessibleName(first);
+  await expect(latest).toContainText('Undone by Grok 🚀');
+  await grok('undo_ai_job', { job, bringBack: true });
+  await comeBack(page);
+  await expect(latest).toContainText('Brought back by Grok 🚀');
+
+  await press(page, 'Undo all', first);
+  await expect(latest).toContainText('Undone just now');
+  await expect(grok('undo_ai_job', { job, bringBack: true })).rejects.toThrow('Only he can');
+  await press(page, 'Bring back', first);
+  await expect(latest).toContainText('Brought back just now');
 });
 
 test.describe('without a connection', () => {

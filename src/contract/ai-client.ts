@@ -51,13 +51,12 @@ export const isNamed = (address: string, named: readonly string[]): boolean =>
 
 const LONGEST_NAME = 60;
 
+/** Emojis are found first, because some are made of several characters of which one cannot be seen. */
+const EMOJI_OR_HIDDEN = /(\p{RGI_Emoji})|[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gv;
+
 /** What an AI says about itself, on one line and without anything that cannot be seen or that turns the words around it. */
 export const toPlainLine = (text: string): string =>
-  text
-    .normalize('NFC')
-    .replace(/\s+/g, ' ')
-    .replace(/[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu, '')
-    .trim();
+  text.normalize('NFC').replace(/\s+/g, ' ').replace(EMOJI_OR_HIDDEN, '$1').trim();
 
 /** What an AI calls itself. Null when nothing is left of it. */
 export const cleanName = (name: string | null | undefined): string | null =>

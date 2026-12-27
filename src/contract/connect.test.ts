@@ -171,6 +171,8 @@ describe('who asks', () => {
       'Trợ\u0323 lý “AI” 🧠 <b>code</b>',
     );
     expect(cleanName('\u202Emoc.tpgtahc\u202C \u0000\u200B\uD800Chat')).toBe('moc.tpgtahc Chat');
+    const whole = '🖼️ ❤️‍🔥 👨‍👩‍👧 👋🏽 🇻🇳 1️⃣';
+    expect(cleanName(`\u200D${whole}\uFE0F`)).toBe(whole);
     expect(Array.from(cleanName('🧠'.repeat(5000))!)).toHaveLength(60);
     for (const nothing of [null, undefined, '', '  \u200B\u3164 '])
       expect(cleanName(nothing)).toBeNull();

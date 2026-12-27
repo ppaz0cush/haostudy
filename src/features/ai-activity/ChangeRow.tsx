@@ -12,6 +12,9 @@ import { causeOf, nameOfDoer } from './outcome';
 import { TextChange } from './TextChange';
 import { ThingLink } from './ThingLink';
 
+/** What came back from the trash is not new, but it was added as well. */
+const DONE = { created: 'added', changed: 'changed', deleted: 'deleted' } as const;
+
 /** What has happened to one thing. */
 export function ChangeRow({ change }: { change: ActivityChange }) {
   const { type, did, versions, stays, isUndone, of } = change;
@@ -26,7 +29,7 @@ export function ChangeRow({ change }: { change: ActivityChange }) {
         <p className="wrap-anywhere">
           <ThingLink thing={change} className={cn('font-medium', isUndone && 'text-fg-muted')} />{' '}
           <span className="text-fg-faint">
-            · {type === 'node' && of ? `place on the board “${of.title}”` : nouns[0]} · {did}
+            · {type === 'node' && of ? `place on the board “${of.title}”` : nouns[0]} · {DONE[did]}
             {sinceThen(change)}
           </span>
           {isText && (

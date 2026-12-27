@@ -4,10 +4,10 @@ import { sayAll } from '@/features/history';
 import { areTexts, forSentence, titleOf } from './fields';
 import { sayCounts, totalOf } from './kinds';
 
-/** "AI: Claude" is called Claude, and a program like its key. */
-export function writerOf(actor: string): { name: string; isAi: boolean } {
+/** "AI: Claude" is called Claude, and a program like its key. Without such a beginning, it is a browser of the user. */
+export function writerOf(actor: string): { name: string; isAi: boolean; isUser: boolean } {
   const [, prefix, name] = /^(AI|key): (.*)$/s.exec(actor) ?? [];
-  return { name: name ?? actor, isAi: prefix === 'AI' };
+  return { name: name ?? actor, isAi: prefix === 'AI', isUser: prefix === undefined };
 }
 
 /** The words of the AI, or whose job it was. */
