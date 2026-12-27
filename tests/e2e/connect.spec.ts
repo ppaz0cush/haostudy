@@ -60,9 +60,15 @@ function createAi(server: string) {
       await createTransport().finishAuth(new URLSearchParams(answer));
       const client = createClient();
       await client.connect(createTransport());
-      const { structuredContent } = await client.callTool({ name: 'search', arguments: { query } });
+      const ask = async () =>
+        (await client.callTool({ name: 'search', arguments: { query } })).structuredContent as {
+          isIncomplete?: string;
+        };
+      let found = await ask();
+      // The demo content is new, and the server says for how long the AI has to ask again.
+      while (found.isIncomplete) found = await ask();
       await client.close();
-      return JSON.stringify(structuredContent);
+      return JSON.stringify(found);
     },
   };
 }
