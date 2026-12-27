@@ -52,7 +52,7 @@ const CHANGED_AT: Record<TableName, string | null> = {
   documents: '/documents/{id}',
   attempts: null,
   savedViews: null,
-  templates: null,
+  templates: '/templates',
   drawings: null,
   attachments: null,
 };

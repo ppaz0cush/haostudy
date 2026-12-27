@@ -18,6 +18,7 @@ import { saveConnectionKindTool } from './save-connection-kind';
 import { saveConnectionsTool } from './save-connections';
 import { saveQuestionsTool } from './save-questions';
 import { saveSubpageTool } from './save-subpage';
+import { saveTemplateTool } from './save-template';
 import { saveTopicTool } from './save-topic';
 import { searchTool } from './search';
 import { getSettingsTool } from './settings';
@@ -46,6 +47,7 @@ export const TOOLS: readonly Tool[] = [
   saveTopicTool,
   saveSubpageTool,
   saveConnectionKindTool,
+  saveTemplateTool,
   recordPracticeTool,
   uploadFileTool,
   changeSettingsTool,

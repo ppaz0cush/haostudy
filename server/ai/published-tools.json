@@ -604,6 +604,27 @@
       "isRequired": true
     }
   },
+  "save_template": {
+    "id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "order": {
+      "type": "number"
+    },
+    "markdown": {
+      "type": "string"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
   "record_practice": {
     "answers": {
       "type": "object[]",
@@ -702,7 +723,7 @@
     "records[].type": {
       "type": "string",
       "isRequired": true,
-      "values": "connection connection kind concept question board topic subpage"
+      "values": "connection connection kind concept question board topic subpage template"
     },
     "records[].id": {
       "type": "string",

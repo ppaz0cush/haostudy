@@ -75,6 +75,7 @@ In a text, \`attachment:<id>\` is an image or file (see get_file), \`drawing:<id
     'GET /boards/{id}',
     'GET /topics/{id}',
     'GET /subpages/{id}',
+    'GET /templates/{id}',
     'GET /connections/{id}',
     'GET /connection-kinds/{id}',
     'GET /drawings/{id}',

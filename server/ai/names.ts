@@ -34,7 +34,7 @@ const NOT_TOLD: Fields = {
     layout: 'How wide the columns of a table are, and which of them are hidden',
     order: ORDER,
   },
-  templates: { documentId: HAS_TEXT, order: ORDER },
+  templates: { documentId: HAS_TEXT },
   documents: { plainText: WORDS, format: STORED, formatVersion: STORED },
   drawings: { plainText: WORDS },
 };

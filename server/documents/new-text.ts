@@ -6,10 +6,10 @@ import { loadShown, referencesIn, toBlocks, writeText } from './text';
 
 interface FirstText {
   load: readonly Selection[];
-  write: (copy: WorkingCopy, table: 'concepts' | 'questions', id: Id) => void;
+  write: (copy: WorkingCopy, table: 'concepts' | 'questions' | 'templates', id: Id) => void;
 }
 
-/** The text that a concept or question gets while it is created. */
+/** The text that a concept, question or template gets while it is created. */
 export function firstText(content: NewText | undefined): FirstText {
   if (!content) return { load: [], write: () => {} };
   const blocks = toBlocks(content);

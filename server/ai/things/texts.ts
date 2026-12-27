@@ -3,17 +3,14 @@ import { getDrawing, getDrawingContent } from '../../drawings/drawings';
 import type { DrawingAnswer } from '../../drawings/schema';
 import { getFile } from '../../files/attachments';
 import { readRecord } from '../../shared/read';
+import { getTemplate } from '../../templates/templates';
 import { PATHS } from '../addresses';
 import { describeDrawing } from './drawn';
-import { fieldsOf, markdownOf, paragraphs, type Reader } from './thing';
+import { fieldsOf, paragraphs, type Reader } from './thing';
 
 export const readTemplate: Reader = async ({ DB: db }, id) => {
-  const [{ value }, text] = await Promise.all([
-    readRecord(db, 'templates', id),
-    markdownOf(db, id),
-  ]);
-  const { name, createdAt, updatedAt } = value;
-  return { title: name, text, path: PATHS.template(id), fields: { id, createdAt, updatedAt } };
+  const { name, markdown, ...fields } = await getTemplate(db, id);
+  return { title: name, text: markdown, path: PATHS.template(id), fields };
 };
 
 /** A text that belongs to nothing any more. What belongs to something is read together with it. */

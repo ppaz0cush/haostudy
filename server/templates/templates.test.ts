@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { RecordChange } from '@/contract';
+import { startAi } from '../testing/ai';
 import { startProgram, type Program } from '../testing/program';
 import { text } from '../testing/records';
 import type { TemplateAnswer } from './schema';
@@ -45,4 +46,61 @@ it('templates are no knowledge: a search does not find them, and no number count
     expect(await program.ask('GET', `/search?query=${query}`)).toMatchObject({ total: 0 });
   const { counts } = await program.ask<{ counts: Record<string, number> }>('GET', '/overview');
   expect(Object.values(counts).every((count) => count === 0)).toBe(true);
+});
+
+const code = '## Sơ đồ 🧭\n\n```sql\nSELECT 1 < 2;\n```\n';
+
+it('one can be created with its text, renamed, moved and deleted', async () => {
+  const id = await program.create('/templates', { name: ' Sự cố 🔥 ', markdown: code });
+  expect(await program.ask('GET', `/templates/${id}`)).toMatchObject({
+    name: 'Sự cố 🔥',
+    order: 3,
+    markdown: code,
+  });
+  expect(
+    await program.ask('PATCH', `/templates/${id}`, { name: 'Incident', order: 0 }),
+  ).toMatchObject({ name: 'Incident', markdown: code });
+  expect((await list()).map(({ name }) => name)).toEqual(['Incident', 'tpl_design', 'tpl_empty']);
+
+  const { deleted } = await program.ask<{ deleted: object[] }>('DELETE', `/templates/${id}`);
+  expect(deleted).toContainEqual({ type: 'template', id });
+  expect(await program.ask('GET', `/templates/${id}`)).toMatchObject({
+    error: { code: 'not_found' },
+  });
+});
+
+it('one without words has no text, and one without a name is refused', async () => {
+  const id = await program.create('/templates', { name: 'Empty', markdown: ' \n ' });
+  expect(await program.ask('GET', `/templates/${id}`)).toMatchObject({ markdown: '' });
+  expect((await program.ask('GET', `/documents/${id}`)).error).toBeDefined();
+  for (const wrong of [{}, { name: '  ' }, { name: 'x', text: 'y' }])
+    expect(await program.ask('POST', '/templates', wrong)).toMatchObject({
+      error: { code: 'bad_request' },
+    });
+  expect(await program.ask('PATCH', `/templates/${id}`, { markdown: '## Another' })).toMatchObject({
+    error: { code: 'bad_request' },
+  });
+});
+
+it('an AI saves one, writes in it, and deletes it', async () => {
+  const ai = await startAi('write');
+  const job = 'Templates';
+  const saved = await ai.ask('save_template', { job, name: 'Sự cố', markdown: code });
+  expect(saved.url).toBe(`http://localhost/settings/templates/${saved.id}`);
+  await ai.ask('save_template', { job, id: saved.id, version: saved.version, name: 'Incident' });
+  await ai.ask('edit_text', {
+    job,
+    id: saved.id,
+    changes: [{ action: 'add_at_end', markdown: '## Why' }],
+  });
+  expect(await program.ask('GET', `/templates/${saved.id}`)).toMatchObject({
+    name: 'Incident',
+    markdown: `${code}\n## Why\n`,
+  });
+  await expect(ai.ask('save_template', { job, id: saved.id, markdown: 'All new' })).rejects.toThrow(
+    'markdown: only for a new one',
+  );
+  await expect(ai.ask('save_template', { job, markdown: 'No name' })).rejects.toThrow('name');
+  await ai.ask('delete_records', { job, records: [{ type: 'template', id: saved.id }] });
+  expect((await list()).map(({ id }) => id)).toEqual(['tpl_design', 'tpl_empty']);
 });
