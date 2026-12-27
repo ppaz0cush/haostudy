@@ -57,14 +57,26 @@ describe('what is said after undoing', () => {
         thing('document', 'Offset'),
         thing('concept', 'Broker', { because: 'needed', neededBy: thing('board', 'Của tôi') }),
         ...['A', 'B', 'C', 'D'].map((name) => thing('question', name, { fields: ['status'] })),
+        thing('setting', 'preferences.theme'),
       ],
-      { stayCount: 9 },
+      { stayCount: 10 },
     );
     expect(title).toBe('Partly undone: “Tạo bảng về Kafka 🎯”');
     expect(description).toBe(
-      'Not undone, because you have changed it since: “Partition”, “A”, “B” and 2 more. ' +
-        'Not undone, because it was changed since: the text of “Offset”. ' +
-        'Not undone for other reasons: 3 more.',
+      'Not undone, because it was changed since: “Partition”, the text of “Offset”, “A” and 4 more. ' +
+        'Not undone, because “Của tôi” needs it: “Broker”. ' +
+        'Not undone for other reasons: 2 more.',
+    );
+  });
+
+  it('says that somebody has written in a text, in the words of the app', () => {
+    const { description } = outcome([
+      thing('concept', 'Partition', { fields: ['documentId'] }),
+      thing('question', 'Kafka là gì?', { fields: ['answerDocumentId'], job: other }),
+    ]);
+    expect(description).toBe(
+      'Not undone, because something was written in its text since: “Partition”. ' +
+        'Not undone, because Copilot has written in its answer since: “Kafka là gì?”.',
     );
   });
 
@@ -85,25 +97,30 @@ describe('what is said after undoing', () => {
 });
 
 describe('why something stays', () => {
-  it('never says that he has changed a text when it can have been another AI', () => {
-    const excerpts = ['RDB nhanh hơn', 'AOF an toàn hơn'];
+  const excerpts = ['RDB nhanh hơn', 'AOF an toàn hơn'];
+
+  it('never says that it was the user, because nobody knows that', () => {
     expect(cause('document', { excerpts })).toBe(
       '“RDB nhanh hơn” and “AOF an toàn hơn” were changed since',
     );
-    expect(
-      cause('document', { excerpts: ['RDB nhanh hơn'], job: { ...other, title: 'Thêm so sánh' } }),
-    ).toBe('“Thêm so sánh” by Copilot has changed the text since, and “RDB nhanh hơn” was changed');
+    expect(cause('concept', { fields: ['title', 'topicIds'] })).toBe(
+      'its title and its topics were changed since',
+    );
+    expect(cause('connection', { fields: ['sourceId', 'typeId'] })).toBe(
+      'where it begins and its kind were changed since',
+    );
+    expect(cause('setting', {})).toBe('it was changed since');
   });
 
-  it('names the details as the app calls them, and is only sure about a single one', () => {
-    expect(cause('concept', { fields: ['title', 'topicIds'] })).toBe(
-      'you have changed Title and Topics since',
+  it('names another job, with the details as the app calls them', () => {
+    expect(cause('document', { excerpts, job: { ...other, title: 'Thêm so sánh' } })).toBe(
+      '“Thêm so sánh” by Copilot has changed “RDB nhanh hơn” and “AOF an toàn hơn” since',
     );
     expect(cause('node', { fields: ['x', 'y'], job: other })).toBe(
-      'Copilot has changed Position since',
+      'Copilot has changed its position since',
     );
-    expect(cause('concept', { fields: ['title', 'priority'], job: other })).toBe(
-      'Copilot has changed at least one of these since: Title, Priority',
+    expect(cause('concept', { fields: ['title', 'documentId'], job: other })).toBe(
+      'Copilot has changed its title and its text since',
     );
   });
 });

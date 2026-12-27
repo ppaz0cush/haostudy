@@ -370,6 +370,24 @@ describe('the tools for AIs', () => {
     expect((await list()).total).toBe(1);
   });
 
+  it('call the fields as all other tools do', async () => {
+    const kindId = await program.create('/connection-kinds', { name: 'causes' });
+    const connection = { sourceId: 'cpt_a', targetId: 'cpt_b', kindId };
+    const id = await program.create('/connections', connection);
+    await ai('PATCH', `/connections/${id}`, { kindId: 'rlt_related' });
+    const call = await connectAi();
+    const { id: job } = await find();
+    expect(await call('list_ai_activity', { job })).toMatchObject({
+      items: [{ fields: expect.arrayContaining([expect.objectContaining({ name: 'kindId' })]) }],
+    });
+    await program.ask('PATCH', `/connections/${id}`, {
+      kindId: await program.create('/connection-kinds', { name: 'prevents' }),
+    });
+    const stays = { because: 'changed', fields: expect.arrayContaining(['kindId']) };
+    expect(await call('undo_ai_job', { job })).toMatchObject({ stays: [{ stays }] });
+    expect(await call('list_ai_activity', { job })).toMatchObject({ items: [{ stays }] });
+  });
+
   it('say what is wrong', async () => {
     const call = await connectAi();
     expect(await call('undo_ai_job', { job: 'job_no' })).toMatchObject({

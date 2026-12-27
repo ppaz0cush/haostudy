@@ -5,8 +5,10 @@ import {
   type Attempt,
   type Board,
   type BoardNode,
+  type Concept,
   type Confidence,
   type Preferences,
+  type Question,
   type QuestionReview,
   type Relationship,
   type RelationshipType,
@@ -18,15 +20,19 @@ import {
 import { FIELD_LABELS } from '@/features/history';
 import { capitalize, formatDateTime } from '@/shared/lib/format';
 
-/** What an AI cannot change, or what is listed as a text of its own. */
-type NotListed =
-  'id' | 'createdAt' | 'updatedAt' | 'datesSetAt' | 'documentId' | 'previousConfidence';
-type LabelsOf<T> = Record<Exclude<keyof T, NotListed>, string>;
+const DATES = { createdAt: 'Created', updatedAt: 'Modified', datesSetAt: 'Dates' };
+/** What nobody changes, but what follows from something else. */
+type Following = 'id' | 'reviewCount' | 'lastReviewedAt' | 'previousConfidence';
+type LabelsOf<T> = Record<Exclude<keyof T, Following | keyof typeof DATES>, string>;
 
 /** How the app calls what can be different. The compiler asks for the name of every new field. */
 const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = {
-  concept: FIELD_LABELS,
-  question: FIELD_LABELS,
+  concept: { ...FIELD_LABELS, documentId: 'Text' } satisfies LabelsOf<Concept>,
+  question: {
+    ...FIELD_LABELS,
+    difficulty: 'Difficulty',
+    answerDocumentId: 'Answer',
+  } satisfies LabelsOf<Question>,
   topic: {
     name: 'Name',
     description: 'Description',
@@ -79,6 +85,7 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
   } satisfies LabelsOf<QuestionReview>,
   attempt: {
     questionId: 'Question',
+    documentId: 'Text',
     reviewId: 'Rating',
     plannedMinutes: 'Planned minutes',
     seconds: 'Seconds',
@@ -91,7 +98,7 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     subpageIds: 'Pages',
     order: 'Order',
   } satisfies LabelsOf<SavedView>,
-  template: { name: 'Name', order: 'Order' } satisfies LabelsOf<Template>,
+  template: { name: 'Name', documentId: 'Text', order: 'Order' } satisfies LabelsOf<Template>,
 };
 
 /** As in Settings. */
@@ -116,9 +123,30 @@ const preferenceOf = (title: string) => title.replace(PREFERENCE, '') as keyof P
 export const titleOf = ({ type, title }: Pick<ActivityThing, 'type' | 'title'>): string =>
   type === 'setting' ? (SETTINGS[preferenceOf(title)] ?? title) : title;
 
-export const labelsOf = (type: ActivityType, fields: readonly string[]): string[] => [
-  ...new Set(fields.map((name) => LABELS[type]?.[name] ?? capitalize(name))),
+/** A page that was opened before an update can meet a field that is newer. */
+const labelOf = (type: ActivityType, name: string): string =>
+  ({ ...DATES, ...LABELS[type] })[name] ?? 'Other details';
+
+/** What is no name after "its". */
+const IN_SENTENCES: Readonly<Record<string, string>> = {
+  archivedAt: 'whether it is archived',
+  parentId: 'the page that it is in',
+  sourceId: 'where it begins',
+  targetId: 'where it ends',
+  directed: 'its direction',
+  inverseName: 'its name from the other side',
+  reviewedAt: 'when it was practiced',
+};
+/** For example "its title" and "its topics". */
+export const forSentence = (type: ActivityType, fields: readonly string[]): string[] => [
+  ...new Set(
+    fields.map((name) => IN_SENTENCES[name] ?? `its ${labelOf(type, name).toLowerCase()}`),
+  ),
 ];
+
+const TEXTS = ['documentId', 'answerDocumentId'];
+export const areTexts = (fields: readonly string[]): boolean =>
+  fields.length > 0 && fields.every((name) => TEXTS.includes(name));
 
 /** Their values are numbers of the canvas, or too much to be read here. */
 const WITHOUT_VALUE = new Set(['x', 'y', 'width', 'height', 'order', 'layout', 'filter']);
@@ -142,7 +170,7 @@ export function fieldsInWords(
       type === 'setting' ? sayChoice(preferenceOf(title), value) : sayValue(name, value);
     const hasValues = !WITHOUT_VALUE.has(name) && !(isList && !from && !to);
     return {
-      label: type === 'setting' ? '' : labelsOf(type, [name])[0]!,
+      label: type === 'setting' ? '' : labelOf(type, name),
       isList,
       values: hasValues ? { from: say(from), to: say(to) } : null,
     };

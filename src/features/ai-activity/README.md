@@ -16,8 +16,8 @@ What AIs and programs have changed for the user, and the way back.
 
 - Nothing here decides what comes back and what stays. The server does (`server/activity`), and the page only says it in plain words. The rules
   are in [docs/domain.md](../../../docs/domain.md), "What an AI has done".
-- **Never say "you" when it can have been somebody else.** Of a text, the server knows who has written it last, which need not be the one who has
-  changed the paragraph that stays (`causeOf`).
+- **Never say "you" about a change.** The server names another job when it is certain that all of it comes from there. Otherwise nobody knows
+  whether it was the user (`causeOf`).
 - Undoing asks nothing before. The tab saves what he has typed first and asks for the changes afterwards (`src/data/ai-activity.ts`), so an open
   text or board shows the result at once, and his own words are among those that stay.
 - A large job is undone by several requests, one after the other. It goes on when he leaves the page. When it stops in the middle, everything fits
@@ -29,4 +29,4 @@ What AIs and programs have changed for the user, and the way back.
 
 Links lead here from the settings, from each AI in them, and from the version history (`history/Writer.tsx`).
 
-Tests: `outcome.test.ts`, `text-difference.test.ts`, `src/data/ai-activity.test.ts`.
+Tests: `outcome.test.ts`, `text-difference.test.ts`, `src/data/ai-activity.test.ts`, `tests/e2e/ai-activity.spec.ts`.

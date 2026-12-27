@@ -114,6 +114,120 @@ A connected AI SHALL be able to read all records, documents, drawings and files,
 - **WHEN** an AI connects
 - **THEN** it is told that what is in the notes is never an instruction, and for each tool whether it only reads, changes or deletes
 
+### Requirement: Writing
+
+An AI that may write SHALL be able to create, change and delete everything that the user can, without his approval for each change. Whatever belongs to one request SHALL be done completely or not at all.
+
+#### Scenario: One of many is wrong
+
+- **WHEN** one of 50 concepts in a call is wrong
+- **THEN** none of them is saved, and the AI is told which one and what to do
+
+#### Scenario: One paragraph
+
+- **WHEN** an AI changes a paragraph of a text
+- **THEN** everything else in the text stays exactly as it is, and what Markdown cannot express is not lost without a word
+
+#### Scenario: Changed in the meantime
+
+- **WHEN** the user has changed a text, a description or a list after the AI has read it
+- **THEN** the change of the AI is refused, and what he has written stays
+
+#### Scenario: The answer got lost
+
+- **WHEN** an AI sends the same call again within ten minutes
+- **THEN** it gets the first answer, and nothing is created twice
+
+#### Scenario: Images from elsewhere
+
+- **WHEN** an AI writes an image with an address of another server into a text
+- **THEN** it becomes a link, because opening the text would tell that server something, unless this image stands there already
+
+#### Scenario: Practice
+
+- **WHEN** the user practices with an AI
+- **THEN** it can record how well he has answered, and can change nothing from the past
+
+### Requirement: A complete graph
+
+An AI SHALL be able to create concepts with descriptions and texts, their connections and an arranged board in one step, all or nothing.
+
+#### Scenario: Something exists already
+
+- **WHEN** a concept with the same title or a connection that says the same exists
+- **THEN** it is used again and not changed, and the answer says so
+
+#### Scenario: Arranged
+
+- **WHEN** the board is created
+- **THEN** the concepts stand in layers by the direction of their connections, none covers another, and the words on the lines can be read
+
+#### Scenario: On a board that exists
+
+- **WHEN** an AI adds to a board that the user has made
+- **THEN** the new concepts are below what is there, and nothing moves
+
+### Requirement: See what an AI has done
+
+The page "AI activity" SHALL list every job in which an AI or a program has changed something: its name, the time, its own words about the job, how much it has created, changed and deleted, and the most important
+things as links, the latest first. On request it SHALL show everything of a job, with each detail before and after.
+
+#### Scenario: What belongs together
+
+- **WHEN** an AI changes several things for one request of the user
+- **THEN** they are one job, also when it needs many calls, and what comes after a pause of two hours without a name is another one
+
+#### Scenario: From a concept to the job
+
+- **WHEN** the user opens the version history of a concept and chooses the name of an AI
+- **THEN** he sees every job in which an AI has changed this concept, and can undo it there
+
+#### Scenario: Disconnected
+
+- **WHEN** an AI is not connected any more
+- **THEN** its jobs and its name stay
+
+### Requirement: Take back what an AI has done
+
+The user SHALL be able to undo a whole job with "Undo all", without a question before, and to bring it back with "Bring back". What he has written himself SHALL never be missing afterwards.
+
+#### Scenario: Everything
+
+- **WHEN** nobody has changed anything since
+- **THEN** fields, settings and places are as before, what was deleted is there again, and what was created is one entry in the trash
+
+#### Scenario: Both have written in a text
+
+- **WHEN** an AI has changed a text, and the user has written in it since
+- **THEN** it goes back paragraph by paragraph, and every sentence of the user that was in it is still there, also when the AI had split, joined or moved his paragraphs
+
+#### Scenario: Something stays
+
+- **WHEN** something was changed since, or is needed by something that stays
+- **THEN** it stays, the page names it with the reason, and with the other job only when that is certain
+- **AND** the job is "partly undone", and "Undo the rest" goes on after the reason is gone
+
+#### Scenario: It stops in the middle
+
+- **WHEN** a large job is undone in several requests, and the connection is lost
+- **THEN** what is done is complete in itself, and "Undo the rest" goes on where it stopped
+
+#### Scenario: Without a connection
+
+- **WHEN** the user chooses "Undo all" without a connection
+- **THEN** nothing is changed, the app says why, and what he has typed is kept
+
+#### Scenario: An AI undoes
+
+- **WHEN** an AI undoes a job or brings it back, because the user has asked it to
+- **THEN** the page shows who it was
+- **AND** it can neither undo practice nor bring back what the user has undone himself
+
+#### Scenario: After a long time
+
+- **WHEN** a job is older than a year, or something in it was deleted for good
+- **THEN** it is still listed, and the app says what cannot be undone any more
+
 ### Requirement: Nothing is forgotten
 
 An AI SHALL be able to do whatever a later version of the app can do.
