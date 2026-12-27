@@ -60,7 +60,10 @@ export const undoingOf = (jobId: Id): Id => `${jobId}/undo`;
 
 const CONTENT = TABLE_NAMES.filter(isContentTable);
 /** Says something about the record of the note `n`, as it is now. */
-const present = <T extends TableName>(tables: readonly T[], expression: (table: T) => string) =>
+export const present = <T extends TableName>(
+  tables: readonly T[],
+  expression: (table: T) => string,
+) =>
   tables
     .map(
       (table) =>
@@ -204,10 +207,13 @@ export const groupNotes = (notes: readonly Note[]): Note[][] => [
   ...Map.groupBy(notes, ({ table, id }) => `${table} ${id}`).values(),
 ];
 
-/** Roughly the characters that have to be looked at. A text is read three times, compared and written. */
-const COST = { untouched: 100, record: 500, text: 4 };
+/**
+ * Roughly the characters that have to be looked at. A text is read three times, compared and written. Unpacking and keeping
+ * versions of it takes as long for a short one.
+ */
+const COST = { untouched: 250, record: 1000, content: 25_000, text: 4 };
 const costOf = (notes: readonly Note[]): number =>
-  notes.reduce(
-    (sum, { table, size }) => sum + COST.record + size * (table === 'documents' ? COST.text : 1),
-    0,
-  );
+  notes.reduce((sum, { table, size }) => {
+    const each = isContentTable(table as TableName) ? COST.content : COST.record;
+    return sum + each + size * (table === 'documents' ? COST.text : 1);
+  }, 0);

@@ -19,14 +19,15 @@ const TEXT = /^text\/|^image\/svg|[/+](json|xml|yaml|x-yaml|toml|javascript|sql|
 /** Of many files the browser did not know what they are. */
 const TEXT_NAME =
   /\.(txt|md|csv|tsv|log|json|ya?ml|toml|ini|conf|env|xml|html?|svg|css|sql|sh|[cm]?[jt]sx?|py|go|rs|java|kt|rb|php|c|h|cpp|cs|proto|tf|puml|mmd)$/i;
-const MAX_TEXT_BYTES = 2_000_000;
+/** Each part needs all of it again. */
+const MAX_TEXT_BYTES = 500_000;
 
 const isText = ({ mimeType, name }: FileAnswer) => TEXT.test(mimeType) || TEXT_NAME.test(name);
 
 export const getFileTool = defineTool({
   name: 'get_file',
   title: 'File',
-  description: `An image or file from a text, where it stands as \`attachment:<id>\`. You get images (PNG, JPEG, GIF and WebP of up to 750 KB) to look at, and what is written in text files, long ones in parts. Of everything else, such as a PDF or a video, you get the name, the size and the address, which only the user can open.
+  description: `An image or file from a text, where it stands as \`attachment:<id>\`. You get images (PNG, JPEG, GIF and WebP of up to 750 KB) to look at, and what is written in text files of up to 500 KB, long ones in parts. Of everything else, such as a PDF or a video, you get the name, the size and the address, which only the user can open.
 
 With the id of a drawing you get its picture as SVG; what is in a drawing is easier to understand with fetch.`,
   effect: 'reads',

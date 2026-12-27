@@ -1,14 +1,8 @@
 import type { ActivityField, ActivityThing } from '@/contract';
-import {
-  isSame,
-  linkFieldsOf,
-  NO_DATES,
-  textFieldsOf,
-  type CollectionName,
-  type Id,
-} from '@/domain';
+import { isSame, linkFieldsOf, NO_DATES, type CollectionName, type Id } from '@/domain';
 import { inShort } from './in-short';
 import type { Ref } from './names';
+import { FOLLOWING } from './things';
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -21,27 +15,24 @@ export interface Difference {
   target: CollectionName | undefined;
 }
 
-/** These only follow from something else that is shown. */
-const COUNTED = ['datesSetAt', 'reviewCount', 'lastReviewedAt', 'previousConfidence'];
 /** A list names so many. */
 const NAMED = 10;
 
 /**
  * What a job has changed in a record, from the first of its changes to the last. What somebody else has changed between two
- * of them is not part of it. Texts are things of their own.
+ * of them is not part of it.
  */
 export function differencesIn(
   collection: CollectionName | null,
   changes: readonly { before: Fields; after: Fields }[],
 ): Difference[] {
   const targets = new Map(collection ? linkFieldsOf(collection) : []);
-  const left = [...COUNTED, ...(collection ? textFieldsOf(collection) : [])];
   const found = new Map<string, Difference>();
   for (const { before, after } of changes) {
     const setsDates = !isSame(before.datesSetAt, after.datesSetAt);
     for (const name of Object.keys({ ...before, ...after })) {
-      if (isSame(before[name], after[name]) || left.includes(name)) continue;
-      if (name in NO_DATES && !setsDates) continue;
+      if (isSame(before[name], after[name]) || FOLLOWING.includes(name)) continue;
+      if (name in NO_DATES && (!setsDates || name === 'datesSetAt')) continue;
       const { from } = found.get(name) ?? { from: before[name] };
       found.set(name, { name, from, to: after[name], target: targets.get(name) });
     }

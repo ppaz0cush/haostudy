@@ -33,8 +33,8 @@ const idAtStart = (text: string) =>
 
 /**
  * Whose texts mention something created: those written since the job has begun, except the ones in ?4, and in addition the
- * pairs of text and id in ?5. What returns with its text is in ?6. The ids are cut out of a text one after the other, because taking all of them apart needs far
- * more time.
+ * pairs of text and id in ?5. What returns with its text is in ?6. The ids are cut out of a text one after the other, because
+ * taking all of them apart needs far more time.
  */
 const MENTIONING = `
   WITH RECURSIVE addresses(address) AS (VALUES ${ADDRESSES}),

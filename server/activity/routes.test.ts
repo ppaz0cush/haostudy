@@ -3,9 +3,11 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AiJob, AiJobChanges, AiJobPage, UndoProgress } from '@/contract';
 import { createSession } from '../auth/sessions';
+import { edit } from '../shared/edit';
 import { createClient, signedInClient } from '../testing/client';
-import { concept, removal, text } from '../testing/records';
+import { concept, drawing, question, removal, text } from '../testing/records';
 import { startProgram, type Program } from '../testing/program';
+import { openJob } from './jobs';
 
 let program: Program;
 beforeEach(async () => {
@@ -97,6 +99,69 @@ describe('the list of jobs', () => {
   });
 });
 
+describe('the filters of the list', () => {
+  const titles = async (query: string) => {
+    const { items, total } = await list(query);
+    expect(total).toBe(items.length);
+    return items.map(({ title }) => title);
+  };
+
+  it('find what one AI has done', async () => {
+    const { token } = await createSession(env.DB, 'key', 'Trợ lý 🙂 & "bạn"', 'write');
+    const headers = { 'X-HaoStudy-Job': 'Other' };
+    const other = createClient({ key: token });
+    await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 4' });
+    await other.send('PATCH', '/concepts/cpt_a', { title: 'Kafka 5' }, headers);
+    expect(await titles('')).toEqual(['Other', 'Work']);
+    expect(await titles('?actor=key%3A%20Copilot')).toEqual(['Work']);
+    const name = encodeURIComponent('key: Trợ lý 🙂 & "bạn"');
+    expect(await titles(`?actor=${name}`)).toEqual(['Other']);
+    expect(await titles(`?actor=${name}&record=cpt_b`)).toEqual([]);
+    expect(await titles('?actor=Copilot')).toEqual([]);
+  });
+
+  it('find what has changed a concept, its text, or a drawing in its text', async () => {
+    await program.store([
+      ...['drw_a', 'drw_other'].map((id) => drawing(id)),
+      text('doc_a', 'Có hình', ['drw_a']),
+    ]);
+    const { session } = await createSession(env.DB, 'key', 'Claude');
+    const draw = async (id: string) =>
+      edit(
+        {
+          db: env.DB,
+          actor: 'key: Claude',
+          job: await openJob(env.DB, session, `Draw ${id}`),
+          expected: null,
+          repeatable: null,
+        },
+        {
+          load: [],
+          change: (copy) => {
+            copy.put('drawings', drawing(id, '{"elements":[1]}').value as never);
+            return {};
+          },
+        },
+      );
+    await ai('PATCH', '/concepts/cpt_a', { status: 'solid' }, 'Status');
+    await ai('POST', '/documents/doc_a/blocks', { markdown: 'Thêm `code` 👍' }, 'Write');
+    await draw('drw_a');
+    await draw('drw_other');
+    await connect('cpt_a', 'cpt_b', 'Connect');
+    await ai('PATCH', '/concepts/cpt_b', { title: 'Redis 8' }, 'Redis');
+
+    const about = ['Draw drw_a', 'Write', 'Status'];
+    expect(await titles('?record=cpt_a')).toEqual(about);
+    expect(await titles('?record=doc_a')).toEqual(['Write']);
+    expect(await titles('?record=cpt_b')).toEqual(['Redis']);
+    expect(await titles('?record=cpt_none')).toEqual([]);
+    // Undoing is no job of its own. In the trash, a concept still has its text.
+    await undo('Write');
+    await ai('DELETE', '/concepts/cpt_a', undefined, 'Delete');
+    expect(await titles('?record=cpt_a')).toEqual(['Delete', ...about]);
+  });
+});
+
 describe('the details of a job', () => {
   it('says which fields were changed, with names instead of ids', async () => {
     const link = (id: string, title: string) => ({ id, title, url: `https://a.example/${id}` });
@@ -156,6 +221,24 @@ describe('the details of a job', () => {
       ['connection', 'Người đọc – Kafka', at],
     ]);
     expect(items[1]!.versions).toEqual({ from: null, to: expect.any(Number) });
+  });
+
+  it('leaves out what has only got a new date because of its text or its practice', async () => {
+    await program.store([concept('cpt_c'), question('qst_1', { confidence: 3 })]);
+    await ai('POST', '/documents/cpt_c/blocks', { markdown: 'Phần đầu' });
+    await ai('POST', '/documents/doc_a/blocks', { markdown: 'Thêm `code` 👍' });
+    await ai('POST', '/questions/qst_1/reviews', { confidence: 3 });
+    const { items } = await detail();
+    expect(items.map(({ did, type, of }) => [did, type, of?.id])).toEqual([
+      ['created', 'document', 'cpt_c'],
+      ['changed', 'document', 'cpt_a'],
+      ['created', 'review', 'qst_1'],
+    ]);
+    expect(await find()).toMatchObject({
+      created: { document: 1, review: 1 },
+      changed: { document: 1 },
+    });
+    expect(await undo()).toMatchObject({ left: 0, stays: [], job: { state: 'undone' } });
   });
 
   it('comes in pages', async () => {
@@ -278,6 +361,8 @@ describe('the tools for AIs', () => {
     expect(await call('list_ai_activity', { job })).toMatchObject({
       items: [{ fields: [{ name: 'title', from: 'Kafka', to: 'Kafka 4' }] }],
     });
+    expect(await call('list_ai_activity', { record: 'cpt_a' })).toMatchObject({ total: 1 });
+    expect(await call('list_ai_activity', { actor: 'AI: Grok' })).toMatchObject({ total: 0 });
     expect(await call('undo_ai_job', { job })).toMatchObject({ left: 0, changed: 1 });
     expect(await program.ask('GET', '/concepts/cpt_a')).toMatchObject({ title: 'Kafka' });
     expect(await call('undo_ai_job', { job, bringBack: true })).toMatchObject({ changed: 1 });

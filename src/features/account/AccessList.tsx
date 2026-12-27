@@ -1,7 +1,9 @@
 import { Bot, KeyRound } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import type { Permission } from '@/contract';
 import { changePermission, revokeAccess, type AccessEntry } from '@/data';
+import { routes } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { formatDateTime, reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
@@ -27,7 +29,16 @@ export function AccessList({ entries, problem, onChanged }: AccessListProps) {
   return (
     <SettingGroup
       title="Who has access"
-      description="What you change here counts at once. An AI that is not used for 90 days has to be connected again."
+      description={
+        <>
+          What you change here counts at once. An AI that is not used for 90 days has to be
+          connected again. Everything that they do with your data is listed in{' '}
+          <Link to={routes.aiActivity()} className="text-accent hover:underline">
+            AI activity
+          </Link>
+          , where you can undo it.
+        </>
+      }
     >
       {problem ? (
         // What was loaded before may not be true any more.
@@ -115,7 +126,16 @@ function AccessRow({ entry, onChanged }: { entry: AccessEntry; onChanged: () => 
               </>
             )}
           </p>
-          <p className="text-fg-muted">Since {since}</p>
+          <p className="text-fg-muted">
+            Since {since} ·{' '}
+            <Link
+              to={routes.aiActivity({ actor: `${isAi ? 'AI' : 'key'}: ${name}` })}
+              aria-label={`What ${name}, since ${since}, has done`}
+              className="text-accent hover:underline"
+            >
+              What it has done
+            </Link>
+          </p>
         </div>
         <div
           aria-busy={isSaving}

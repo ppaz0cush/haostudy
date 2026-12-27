@@ -1,11 +1,11 @@
 import { transact, undoHandle } from '@/data';
 import { setDates, updateConcepts, updateQuestions, type Id, type Tx } from '@/domain';
 import { toast } from '@/shared/ui/toast';
-import { fieldLabel, type DetailOwner, type Details, type FieldName } from './fields';
+import { FIELD_LABELS, type DetailOwner, type Details, type FieldName } from './fields';
 
 /** Gives a field the value that it had, as an ordinary change with its own undo. */
 export function putBack(owner: DetailOwner, field: FieldName, earlier: Details): void {
-  const name = fieldLabel(field);
+  const name = FIELD_LABELS[field];
   const { isDone, missing } = transact(
     { label: `Restore ${name.toLowerCase()}`, restoresDates: field === 'createdAt' },
     (tx) => change(tx, owner, field, earlier),

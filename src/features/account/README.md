@@ -8,7 +8,8 @@ Who may use the data: one owner with a password, and no user name.
   lost: it stays in the queue and in the journal.
 - `AccountSettings` is the section "Account" of the settings: `ChangePassword`, and `BrowserList` with signing out.
 - `AiSettings` is the section "AI access". `ConnectAi` says how to connect an AI, and creates keys (`NewKeyDialog`). A new key needs the
-  password, because it has access for good. `AccessList` shows all AIs and keys, and what each of them may do.
+  password, because it has access for good. `AccessList` shows all AIs and keys, what each of them may do, and
+  a link to what it has done (`ai-activity`).
 - **The lists only show what the server says.** After every change they are loaded again, also when it has failed, and `AccessList` as well
   when the user comes back to the page. When the server cannot be asked, it shows nothing instead of something that may not be true any more.
 - `CopyField` is for a text to copy. Where the browser does not let a button do that, it selects the text for Ctrl+C.

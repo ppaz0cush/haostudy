@@ -1,6 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import { readJobChanges } from '../../activity/detail';
 import { listJobs } from '../../activity/list';
+import { jobFilter } from '../../activity/schema';
 import { describeProgress } from '../../activity/stays';
 import { takeBack } from '../../activity/undo';
 import { actorOf } from '../../auth/access';
@@ -20,6 +21,7 @@ With \`job\` you see everything in one of them: what was created, changed and de
   effect: 'reads',
   input: z.strictObject({
     job: z.string().optional().meta({ description: 'The id of a job, to see everything in it' }),
+    ...jobFilter,
     limit: pageQuery.limit
       .unwrap()
       .max(AT_ONCE)
@@ -28,8 +30,8 @@ With \`job\` you see everything in one of them: what was created, changed and de
     offset: pageQuery.offset,
   }),
   covers: ['GET /ai-activity', 'GET /ai-activity/{id}'],
-  run: ({ env }, { job, ...page }) =>
-    job ? readJobChanges(env.DB, job, page) : listJobs(env.DB, page),
+  run: ({ env }, { job, actor, record, ...page }) =>
+    job ? readJobChanges(env.DB, job, page) : listJobs(env.DB, page, { actor, record }),
 });
 
 const undoInput = z.strictObject({
@@ -43,7 +45,7 @@ const undoInput = z.strictObject({
 export const undoAiJobTool: Tool = {
   name: 'undo_ai_job',
   title: 'Undo all of a job',
-  description: `Takes back everything that a job has changed, also a job of another AI. Only do it when the user asks for it. What he has changed himself since stays as it is, and \`stays\` says what that is and why; tell him about it. What the job has created goes into the trash.
+  description: `Takes back everything that a job has changed, also a job of another AI. Only do it when the user asks for it. What was changed since, by him or somebody else, stays as it is, and \`stays\` says what that is and why; tell him about it. Only when \`job\` is there, it is certain who has changed it. What the job has created goes into the trash.
 
 A large job takes several calls: call it again with the same input until \`left\` is 0. It is safe to repeat. With \`bringBack\` everything returns.`,
   effect: 'changes',

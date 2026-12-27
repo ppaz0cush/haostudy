@@ -5,7 +5,7 @@ import { capitalize, plural } from '@/shared/lib/format';
 type Counts = Partial<Record<CollectionName, number>>;
 
 /** Singular and plural, in the order in which they are named. */
-const NOUNS: Record<CollectionName, [string, string]> = {
+export const NOUNS: Record<CollectionName, [string, string]> = {
   concepts: ['concept', 'concepts'],
   questions: ['question', 'questions'],
   boards: ['board', 'boards'],
@@ -29,7 +29,8 @@ const BELONGINGS: readonly CollectionName[] = [
   'savedViews',
 ];
 
-const sayAll = (parts: readonly string[]): string =>
+/** For example "a, b and c". */
+export const sayAll = (parts: readonly string[]): string =>
   parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 
 const partsOf = (counts: Counts, tables = TABLES): string[] =>

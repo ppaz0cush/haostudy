@@ -335,6 +335,87 @@ describe('undoing on the server', () => {
     expect(await titles()).toEqual(['Kafka', 'Redis']);
   });
 
+  describe('names another job only when all that stays certainly comes from it', () => {
+    /** Writes over one of the blocks, as in a browser. */
+    const rewrite = (id: string, block: number, words: string, job: string | null = null) =>
+      change(job, (copy) => {
+        const found = copy.get('documents', id)!;
+        const blocks = JSON.parse(found.blocks) as { content: unknown }[];
+        blocks[block]!.content = [{ type: 'text', text: words, styles: {} }];
+        copy.put('documents', { ...found, blocks: JSON.stringify(blocks) });
+      });
+    const textFor = async (id: string) =>
+      (await program.ask<{ documentId: string }>('GET', `/concepts/${id}`)).documentId;
+
+    it('in a text', async () => {
+      await write('doc_a', 'Một\n\nHai');
+      await rewrite('doc_a', 1, 'Một, `sửa` 🙂', 'Other');
+      expect(await undo()).toEqual(['documents: changed "Một, `sửa` 🙂" (Other)']);
+      // The user has written somewhere else in it.
+      await rewrite('doc_a', 0, 'Của tôi');
+      expect(await undo()).toEqual(['documents: changed "Một, `sửa` 🙂"']);
+    });
+
+    it('in a text in which the other job has written last, but elsewhere', async () => {
+      await write('doc_a', 'Một\n\nHai');
+      await rewrite('doc_a', 1, 'Của tôi');
+      await write('doc_a', 'Ba', 'Other');
+      expect(await undo()).toEqual(['documents: changed "Của tôi"']);
+    });
+
+    it('in several fields', async () => {
+      for (const id of ['cpt_a', 'cpt_b']) {
+        await ai('PATCH', `/concepts/${id}`, { title: 'B', status: 'learning' });
+        await ai('PATCH', `/concepts/${id}`, { title: `C ${id}` }, 'Other');
+      }
+      await he((copy) => updateConcepts(copy, ['cpt_b'], { status: 'new' }));
+      await ai('PATCH', '/concepts/cpt_a', { status: 'solid' }, 'Other');
+      await he((copy) => updateConcepts(copy, ['cpt_b'], { status: 'solid' }));
+      expect(await undo()).toEqual([
+        'concepts: changed title status',
+        'concepts: changed title status (Other)',
+      ]);
+    });
+
+    it('in something new with a text', async () => {
+      const create = async (title: string, document?: object) =>
+        (await ai('POST', '/concepts', { title, ...(document && { document }) })).id;
+      const document = { markdown: 'Bắt đầu' };
+      const [begun, continued, both] = [
+        await create('Begun'),
+        await create('Continued', document),
+        await create('Both', document),
+      ] as const;
+      await write(begun, 'Tiếp', 'Other');
+      await write(continued, 'Tiếp', 'Other');
+      await ai('PATCH', `/concepts/${both}`, { title: 'Both 2' }, 'Other');
+      await rewrite(await textFor(both), 0, 'Của tôi');
+      expect(await undo()).toEqual([
+        'concepts: changed documentId (Other)',
+        'concepts: changed documentId (Other)',
+        'concepts: changed title documentId',
+      ]);
+      await rewrite(await textFor(begun), 0, 'Của tôi');
+      expect(await undo()).toEqual([
+        'concepts: changed documentId',
+        'concepts: changed documentId (Other)',
+        'concepts: changed title documentId',
+      ]);
+    });
+
+    it('in what the user has restored and deleted again, or given the value of an earlier job', async () => {
+      await ai('PATCH', '/concepts/cpt_b', { title: 'Earlier' }, 'Earlier');
+      await he((copy) => updateConcepts(copy, ['cpt_b'], { title: 'Redis' }));
+      for (const id of ['cpt_a', 'cpt_b']) await ai('PATCH', `/concepts/${id}`, { title: 'B' });
+      await he((copy) => updateConcepts(copy, ['cpt_b'], { title: 'Earlier' }));
+      const value = await he((copy) => copy.get('concepts', 'cpt_a')!);
+      await ai('DELETE', '/concepts/cpt_a', undefined, 'Other');
+      await program.store([{ table: 'concepts', id: 'cpt_a', value }]);
+      await program.store([removal('concepts', 'cpt_a', 'step')]);
+      expect(await undo()).toEqual(['concepts: changed title', 'concepts: deleted']);
+    });
+  });
+
   it('keeps what the user has changed between two changes of the same job, and goes behind it', async () => {
     await ai('PATCH', '/concepts/cpt_a', { title: 'AI 1', status: 'learning' });
     await he((copy) => updateConcepts(copy, ['cpt_a'], { title: 'Của tôi' }));

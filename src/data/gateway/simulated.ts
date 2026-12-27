@@ -48,5 +48,19 @@ export function withSimulation(gateway: DataGateway): DataGateway {
       await simulate('read');
       return gateway.searchTexts(query, limit);
     },
+    activity: {
+      readJobs: async (filter, offset) => {
+        await simulate('read');
+        return gateway.activity.readJobs(filter, offset);
+      },
+      readJob: async (id, offset) => {
+        await simulate('read');
+        return gateway.activity.readJob(id, offset);
+      },
+      takeBack: async (id, direction) => {
+        await simulate('write');
+        return gateway.activity.takeBack(id, direction);
+      },
+    },
   };
 }

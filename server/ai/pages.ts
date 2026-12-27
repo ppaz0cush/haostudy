@@ -57,6 +57,15 @@ export const PAGES: Readonly<Record<string, Page>> = {
       'One question after the other, for the user to answer from memory. list_records with `kind` questions, `needsPractice` and `sort` practice has them in the same order',
   },
   trash: { title: 'Trash', shows: 'What was deleted. list_trash has it' },
+  'ai-activity': {
+    title: 'AI activity',
+    shows:
+      'What AIs and programs have changed, with a way to undo each job. list_ai_activity has it. `actor` and `record` in the address are as there',
+  },
+  'ai-activity/:jobId': {
+    title: 'AI activity',
+    shows: 'One job with everything in it. list_ai_activity with `job` has the same',
+  },
   'settings/:section?/:itemId?': { title: 'Settings', shows: 'See SETTINGS' },
 };
 
@@ -116,7 +125,7 @@ export function readAddress(given: string, origin: string): Address | null {
   const parts = url.pathname.split('/').filter(Boolean).map(decoded);
   if (parts.length === 0) parts.push('knowledge');
   // What answers have for the content of a file: /api/v1/files/<id>/content
-  if (parts[0] === 'api') return { id: parts[3] ?? null, blockId: null, page: null };
+  if (parts[0] === 'api') return parts[3] ? { id: parts[3], blockId: null, page: null } : null;
   const found = findPage(parts);
   if (!found) return null;
   const page = { ...found.page, path: url.pathname };
@@ -136,7 +145,9 @@ function decoded(part: string): string {
   }
 }
 
-const settings: Readonly<Record<string, Page>> = SETTINGS;
+/** Not what every object has, such as "constructor". */
+const settingsPage = (name = 'appearance'): Page | undefined =>
+  Object.hasOwn(SETTINGS, name) ? SETTINGS[name as keyof typeof SETTINGS] : undefined;
 
 function findPage(parts: readonly string[]): { page: Page; id: Id | null } | null {
   for (const [path, page] of Object.entries(PAGES)) {
@@ -150,7 +161,7 @@ function findPage(parts: readonly string[]): { page: Page; id: Id | null } | nul
     // The last one is what the page is about: the attempt, and not its question.
     const id = names.findLastIndex((name, index) => /Id\??$/.test(name) && parts[index]);
     return {
-      page: (parts[0] === 'settings' && settings[parts[1] ?? 'appearance']) || page,
+      page: (parts[0] === 'settings' && settingsPage(parts[1])) || page,
       id: parts[id] ?? null,
     };
   }

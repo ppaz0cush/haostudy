@@ -1,8 +1,9 @@
-import type { ActivityType, AiJob, AiJobPage } from '@/contract';
+import { TABLE_NAMES, type ActivityType, type AiJob, type AiJobPage } from '@/contract';
 import type { Id } from '@/domain';
+import { TEXTS_OF_LIVING, textsOfDeleted } from '../history/deleted';
 import { NOTES_KEPT_FOR } from '../history/retention';
 import { toPage, type PageRequest } from '../shared/pages';
-import { CURRENT_WORKSPACE } from '../shared/selection';
+import { allOf, CURRENT_WORKSPACE, isOneOf } from '../shared/selection';
 import { nameThings, typeOf, type Ref } from './names';
 import { noSuchJob } from './outline';
 import { RANK, THINGS, type Did } from './things';
@@ -38,20 +39,56 @@ const JOBS = `SELECT j.*, (SELECT count(*) FROM ai_changes n INDEXED BY ai_chang
     WHERE n.workspace_id = j.workspace_id AND n.job_id = j.id || '/undo' AND n.undone <> 1) AS undoings
   FROM ai_jobs j WHERE j.workspace_id = ${CURRENT_WORKSPACE}`;
 
+/** The jobs that have changed the record ?2, one of its texts, or a drawing in them. */
+const JOBS_ABOUT = `
+  WITH texts AS MATERIALIZED (
+    SELECT id FROM (${TEXTS_OF_LIVING}) WHERE owner_id = ?2
+    UNION SELECT id FROM (${textsOfDeleted('c.record_id = ?2')})),
+  things AS MATERIALIZED (
+    SELECT ?2 AS id UNION SELECT id FROM texts
+    UNION SELECT part.value FROM documents d, json_tree(d.blocks) part
+      WHERE d.workspace_id = ?1 AND d.id IN (SELECT id FROM texts) AND part.key = 'drawingId')
+  SELECT DISTINCT n.job_id AS id FROM json_each(?3) t CROSS JOIN things
+  JOIN ai_changes n ON n.workspace_id = ?1 AND n.table_name = t.value AND n.record_id = things.id`;
+
+async function findJobsAbout(db: D1Database, record: Id): Promise<Id[]> {
+  const workspaceId = await db.prepare(`SELECT ${CURRENT_WORKSPACE} AS id`).first<Id>('id');
+  const { results } = await db
+    .prepare(JOBS_ABOUT)
+    .bind(workspaceId, record, JSON.stringify([...TABLE_NAMES, 'settings']))
+    .all<{ id: Id }>();
+  return results.map(({ id }) => id);
+}
+
+export interface JobFilter {
+  actor?: string | undefined;
+  record?: Id | undefined;
+}
+
 /** The latest first. A job in which nothing was changed is none; of an old one, only the notes are gone. */
-export async function listJobs(db: D1Database, { limit, offset }: PageRequest): Promise<AiJobPage> {
-  const isListed = `(j.changed_at < ? OR EXISTS (SELECT 1 FROM ai_changes n INDEXED BY ai_changes_by_job
-    WHERE n.workspace_id = j.workspace_id AND n.job_id = j.id))`;
-  const old = new Date(Date.now() - NOTES_KEPT_FOR).toISOString();
+export async function listJobs(
+  db: D1Database,
+  { limit, offset }: PageRequest,
+  { actor, record }: JobFilter = {},
+): Promise<AiJobPage> {
+  const isMeant = allOf([
+    {
+      sql: `j.changed_at < ? OR EXISTS (SELECT 1 FROM ai_changes n INDEXED BY ai_changes_by_job
+        WHERE n.workspace_id = j.workspace_id AND n.job_id = j.id)`,
+      values: [new Date(Date.now() - NOTES_KEPT_FOR).toISOString()],
+    },
+    ...(actor === undefined ? [] : [{ sql: 'j.actor = ?', values: [actor] }]),
+    ...(record === undefined ? [] : [isOneOf('j.id', await findJobsAbout(db, record))]),
+  ]);
   const [counted, jobs] = (await db.batch([
     db
       .prepare(
-        `SELECT count(*) AS total FROM ai_jobs j WHERE j.workspace_id = ${CURRENT_WORKSPACE} AND ${isListed}`,
+        `SELECT count(*) AS total FROM ai_jobs j WHERE j.workspace_id = ${CURRENT_WORKSPACE} AND ${isMeant.sql}`,
       )
-      .bind(old),
+      .bind(...isMeant.values),
     db
-      .prepare(`${JOBS} AND ${isListed} ORDER BY j.changed_at DESC, j.id LIMIT ? OFFSET ?`)
-      .bind(old, limit, offset),
+      .prepare(`${JOBS} AND ${isMeant.sql} ORDER BY j.changed_at DESC, j.id LIMIT ? OFFSET ?`)
+      .bind(...isMeant.values, limit, offset),
   ])) as unknown as [D1Result<{ total: number }>, D1Result<JobRow>];
   return toPage(await describeJobs(db, jobs.results), counted.results[0]?.total ?? 0, offset);
 }

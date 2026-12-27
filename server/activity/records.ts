@@ -11,7 +11,7 @@ import { WorkingCopy } from '../shared/working-copy';
 import type { TakenBack, WorkedOn } from './contents';
 import { loadRecords } from './load';
 import { exists, type Note, type Outline, type Remainder, type Thing } from './outline';
-import { clueOf, clueOfText, type Clue } from './reasons';
+import { cluesOf, type Clue } from './reasons';
 import { findUses } from './uses';
 
 /** Takes back what the job has done to these records, with everything that this changes in others. */
@@ -77,9 +77,15 @@ export async function takeBackRecords(
     for (const one of stay.because === 'needed' ? history : history.slice(-1)) {
       remainders.set(one, remainder);
     }
-    clues.push(clueOf(ref, remainder, now.get(ref.collection, ref.id)));
-    const text = notes.find(({ id }) => id === thing?.documentId);
-    if (text && workedOn.texts.has(ref.id)) clues.push(clueOfText(text, remainder));
+    // A text can also stay because of a drawing in it, so it is not certain any more who is the reason.
+    if (workedOn.texts.has(ref.id) && workedOn.drawings.size > 0) continue;
+    clues.push(
+      ...cluesOf(ref, remainder, {
+        now: now.get(ref.collection, ref.id),
+        since: history.at(-1)!.first,
+        leftText: (id) => notes.find((it) => it.id === id && !it.wasThere)?.after ?? null,
+      }),
+    );
   }
 
   // Not all of what goes was loaded.

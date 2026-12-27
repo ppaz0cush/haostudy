@@ -22,7 +22,7 @@ type NotListed =
   | 'datesSetAt';
 
 /** The fields that a user can lose something in, in the order in which they are listed. */
-const LABELS = {
+export const FIELD_LABELS = {
   title: 'Title',
   description: 'Description',
   note: 'Note',
@@ -37,11 +37,9 @@ const LABELS = {
   createdAt: 'Created',
 } as const satisfies Record<Exclude<keyof Details, NotListed>, string>;
 
-export type FieldName = keyof typeof LABELS;
+export type FieldName = keyof typeof FIELD_LABELS;
 
-export const FIELD_NAMES = Object.keys(LABELS) as FieldName[];
-
-export const fieldLabel = (field: FieldName): string => LABELS[field];
+export const FIELD_NAMES = Object.keys(FIELD_LABELS) as FieldName[];
 
 type Names = Pick<EntityState, 'topics' | 'subpages' | 'concepts'>;
 

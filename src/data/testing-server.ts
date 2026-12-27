@@ -76,7 +76,14 @@ class Files {
   }
   async get(key: string) {
     const content = this.#files.get(key);
-    return content ? { body: new Response(content).body, size: content.byteLength } : null;
+    if (!content) return null;
+    const response = new Response(content);
+    return {
+      body: response.body,
+      size: content.byteLength,
+      text: () => response.text(),
+      arrayBuffer: () => response.arrayBuffer(),
+    };
   }
 }
 

@@ -84,7 +84,10 @@ export interface ActivityStay {
   blockIds: Id[];
   excerpts: string[];
   neededBy: ActivityThing | null;
-  /** The job that has changed or needs it. When it is undone first, the rest of this one can be undone, too. */
+  /**
+   * The job that has done all of this, if that is certain; it can be undone first. `null` does not mean that it was the user:
+   * then say only that something was changed since.
+   */
   job: Pick<AiJob, 'id' | 'actor' | 'title'> | null;
 }
 

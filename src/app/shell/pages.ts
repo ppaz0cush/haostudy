@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Bot,
   GraduationCap,
   MessageCircleQuestion,
   Settings,
@@ -59,6 +60,7 @@ export const MAIN_PAGES: readonly AppPage[] = [
 
 /** At the bottom of the sidebar, as icons. */
 export const OTHER_PAGES: readonly AppPage[] = [
+  { path: routes.aiActivity(), label: 'AI activity', command: 'Open AI activity', icon: Bot },
   { path: routes.trash, label: 'Trash', command: 'Open trash', icon: Trash2 },
   {
     path: routes.settings(),

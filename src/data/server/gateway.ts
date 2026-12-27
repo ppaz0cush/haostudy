@@ -27,6 +27,7 @@ import {
   type SentChange,
   type StorageChange,
 } from '../gateway/types';
+import { createActivityGateway } from './activity';
 import { RequestError, type Connection } from './connection';
 import { isComplete, type CopyStore, type WorkspaceCopy } from './copy';
 import { checksumOf, downloadFile, PARALLEL_FILES, uploadFile } from './files';
@@ -187,6 +188,7 @@ export function createServerGateway(
       await connection.send('DELETE', pathOf(keptId));
     },
     history: createHistoryGateway(connection, () => currentId),
+    activity: createActivityGateway(connection),
 
     async findMentions(id) {
       const mentions: Mention[] = [];

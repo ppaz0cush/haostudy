@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { formatDateTime, formatSize } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading, LoadProblem } from '@/shared/ui/feedback';
+import { Writer } from './Writer';
 
 interface VersionBrowserProps {
   table: ContentTable;
@@ -76,9 +77,14 @@ export function VersionBrowser({ table, id, trigger, onRestore, children }: Vers
       <section aria-label="Preview" className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-11 shrink-0 items-center gap-3 border-b border-line px-5">
           <p className="min-w-0 flex-1 truncate text-fg-muted">
-            {version
-              ? `Written on ${formatDateTime(version.writtenAt)} by ${version.writtenBy}`
-              : 'This is how it is now'}
+            {version ? (
+              <>
+                Written on {formatDateTime(version.writtenAt)} by{' '}
+                <Writer name={version.writtenBy} />
+              </>
+            ) : (
+              'This is how it is now'
+            )}
           </p>
           {version && (
             <Button

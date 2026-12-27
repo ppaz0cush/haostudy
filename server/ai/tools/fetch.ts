@@ -49,7 +49,7 @@ export const fetchTool = defineTool({
   title: 'Read',
   description: `Reads one thing completely: a concept, question, board, topic, subpage, saved view, connection, template, attempt, drawing or file. \`id\` is an id from another answer, or an address of the app that the user has copied (also one with a passage behind "#", or of a page such as /revision).
 
-\`text\` is what the user has written about it, as Markdown; for a board, topic or drawing it is what is on it, in words. \`metadata\` has its fields and everything that belongs to it, with ids that you can fetch: the connections of a concept as sentences, its boards, topics and questions, and what mentions it.
+\`text\` is what the user has written about it, as Markdown; for a board, topic or drawing it is what is on it, in words. \`metadata\` has its fields and everything that belongs to it, with ids that you can fetch: the connections of a concept as sentences, its boards, topics and questions. Which texts mention it is not among them, because that needs a look through all texts: list_records with \`kind\` mentions and \`of\`.
 
 In a text, \`attachment:<id>\` is an image or file (see get_file), \`drawing:<id>\` a drawing (fetch it to know what is in it). A long text comes in parts: then its last line says how to get the next one. To see a list of things, use list_records; for what is around a concept over several steps, get_graph.`,
   effect: 'reads',

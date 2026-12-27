@@ -34,7 +34,7 @@ function StorageSettings() {
   return (
     <SettingGroup
       title="Storage"
-      description="Everything is stored on the server of this app. Only you can read it, with your password or a key that you have created."
+      description="Everything is stored on the server of this app. Only you can read it, with your password, and whoever you have let in under AI access."
     >
       <SettingRow
         label="Content"

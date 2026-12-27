@@ -13,6 +13,7 @@ export {
   signOut,
   useAccess,
 } from './account';
+export { readAiJob, readAiJobs, takeBackAiJob, type TakenBack } from './ai-activity';
 export { addAttachment, createAttachment, resolveAttachmentUrl } from './attachments';
 export {
   createBackup,
@@ -57,6 +58,7 @@ export { fitSnapshot } from './fit-snapshot';
 export * from './legacy';
 export { isBackupDue, useLastBackup, watchForChanges } from './last-backup';
 export { useEntities, type EntityState } from './entity-store';
+export type { JobFilter, UndoDirection } from './gateway/activity';
 export type { EarlierRecord } from './gateway/history';
 export { useSimulation, withSimulation } from './gateway/simulated';
 export type { ComputerStatus, WorkspaceCollections, WorkspaceSnapshot } from '@/contract';

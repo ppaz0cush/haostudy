@@ -7,10 +7,10 @@ Earlier versions of what still exists, and the trash for what does not.
 | The dialog "Version history", opened from any menu | `HistoryHost.tsx`, `HistoryDialog.tsx`                        |
 | Earlier texts and drawings, with a preview         | `TextHistory.tsx`, `DrawingHistory.tsx`, `VersionBrowser.tsx` |
 | Earlier values of the other fields                 | `DetailHistory.tsx`, `field-history.ts`, `fields.ts`          |
+| Who has written a version                          | `Writer.tsx`, for an AI with a link to what it has done       |
 | Putting something back                             | `version-actions.ts`, `detail-actions.ts`                     |
 | The page "Trash"                                   | `TrashPage.tsx`, `TrashRow.tsx`, `trash-actions.ts`           |
 | How an entry of the trash is described             | `describe-entry.ts`                                           |
-| Loading a long list, again when something changes  | `use-pages.ts`, a relative of `shared/hooks/use-loaded.ts`    |
 
 ## Rules
 

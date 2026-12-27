@@ -21,6 +21,8 @@ const ADDRESSES: Record<keyof typeof routes, string> = {
   revision: routes.revision,
   practice: routes.practice,
   trash: routes.trash,
+  aiActivity: routes.aiActivity({ actor: 'AI: Claude' }),
+  aiJob: routes.aiJob(ID),
   settings: routes.settings(),
   subpage: routes.subpage({ scope: 'boards', id: ID }),
   concept: routes.concept(ID, 'b:1'),

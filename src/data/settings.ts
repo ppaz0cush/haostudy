@@ -98,7 +98,7 @@ let isStarted = false;
 let isRunning = false;
 let isWanted = false;
 /** One at a time, so that an earlier choice never arrives after a later one. */
-async function exchangeNow(): Promise<void> {
+export async function exchangeNow(): Promise<void> {
   isWanted = isStarted;
   if (isRunning) return;
   isRunning = true;
