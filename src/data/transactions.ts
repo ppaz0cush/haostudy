@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import type { EntityChange, Id, Tx } from '@/domain';
+import { hasEffect, type ChangeSet, type EntityChange, type Id, type Tx } from '@/domain';
 import { createRecordingTx } from './entity-store';
 import { publish } from './publish';
-import { hasEffect, revert, type ChangeSet } from './revert';
+import { revert } from './revert';
 
 const HISTORY_LIMIT = 200;
 const MERGE_WINDOW = 1500;

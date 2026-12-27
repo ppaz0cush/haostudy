@@ -5,10 +5,9 @@ import type {
   OwnerlessList,
   PurgeRequest,
   StoredRecords,
-  TrashedRecord,
   TrashPage,
 } from '@/contract';
-import type { CollectionName, Collections, Id } from '@/domain';
+import type { CollectionName, Collections, Id, TrashedEntity } from '@/domain';
 
 /** How a record was before somebody changed it, or an edit that was overruled. In the present data format. */
 export type EarlierRecord<K extends CollectionName = CollectionName> = Omit<
@@ -21,11 +20,6 @@ export interface RecordStates<K extends CollectionName = CollectionName> {
   states: EarlierRecord<K>[];
   next: number | null;
 }
-
-/** What an entry of the trash consists of, in the present data format. */
-export type DeletedRecord = {
-  [K in CollectionName]: Pick<TrashedRecord, 'id' | 'kind'> & { table: K; value: Collections[K] };
-}[CollectionName];
 
 /** What was stored before, and what was deleted. Always about the current workspace. */
 export interface HistoryGateway {
@@ -43,8 +37,8 @@ export interface HistoryGateway {
     before?: number,
   ): Promise<RecordStates<K>>;
   readTrash(after?: string): Promise<TrashPage>;
-  /** Null when everything in it was restored or deleted for good. */
-  readTrashEntry(step: string): Promise<DeletedRecord[] | null>;
+  /** In the present data format. Null when everything in it was restored or deleted for good. */
+  readTrashEntry(step: string): Promise<TrashedEntity[] | null>;
   readOwnerless(): Promise<OwnerlessList>;
   /** Refused when the data was replaced since the user has looked at it. */
   deleteForGood(request: PurgeRequest): Promise<void>;

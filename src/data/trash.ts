@@ -1,20 +1,9 @@
-import {
-  afterDeletion,
-  linksOf,
-  type Attempt,
-  type BoardNode,
-  type CollectionName,
-  type EntityChange,
-  type Id,
-  type Relationship,
-} from '@/domain';
+import { restoreEntry, type CollectionName, type Id, type RecordRef } from '@/domain';
 import type { PurgeRequest, TrashPage } from '@/contract';
-import { createRecordingTx, useEntities } from './entity-store';
-import type { DeletedRecord } from './gateway/history';
+import { createRecordingTx } from './entity-store';
 import { idsIn } from './ids-in';
 import { getGateway, journal, persistence } from './persistence';
 import { rememberOriginal } from './publish';
-import { revert } from './revert';
 import { checkNow, checkOrFail } from './sync';
 import { transact } from './transactions';
 
@@ -49,68 +38,27 @@ export async function restoreFromTrash(step: string, label: string): Promise<Res
   await checkOrFail();
   const records = await trash().readTrashEntry(step);
   if (!records) return null;
-  const changes = toChanges(records);
-  const restored = revert({ changes });
-  transact({ label }, (tx) => {
-    for (const { collection, id, after } of restored) {
-      if (after) tx.put(collection, after);
-      else tx.remove(collection, id);
-    }
-  });
-  return compare(changes);
-}
-
-function toChanges(records: readonly DeletedRecord[]): EntityChange[] {
-  const nameOf = (collection: CollectionName, id: Id) => `${collection} ${id}`;
-  const deleted = new Set(
-    records.filter(({ kind }) => kind === 'delete').map(({ table, id }) => nameOf(table, id)),
+  const { restored, incomplete, replaced, unlinked } = transact({ label }, (tx) =>
+    restoreEntry(tx, createRecordingTx(), records),
   );
-  const isDeleted = (collection: CollectionName, id: Id) => deleted.has(nameOf(collection, id));
-  return records.map(
-    ({ kind, table: collection, id, value: before }) =>
-      ({
-        collection,
-        id,
-        before,
-        after: kind === 'delete' ? undefined : afterDeletion(collection, before, isDeleted),
-      }) as EntityChange,
-  );
-}
-
-/** What has come back of these changes, and what has not. Remembers what is missing. */
-function compare(changes: readonly EntityChange[]): RestoreResult {
-  const result: RestoreResult = { restored: {}, incomplete: {}, replaced: {}, lostLinks: 0 };
-  const lostLinks = new Set<string>();
   const { get } = createRecordingTx();
-  for (const { collection, id, before, after } of changes) {
+  for (const { collection, id, original } of unlinked) {
     const current = get(collection, id);
-    if (!after) {
-      const isReplaced = !current && hasEverything(collection, before!);
-      const counts = current ? result.restored : isReplaced ? result.replaced : result.incomplete;
-      counts[collection] = (counts[collection] ?? 0) + 1;
-      if (!current) continue;
-    } else if (current) continue;
-    const present = new Set(linksOf(collection, current ?? after!));
-    const missing = linksOf(collection, before!).filter((link) => !present.has(link));
-    for (const link of missing) lostLinks.add(`${id} ${link}`);
-    if (current && missing.length > 0) rememberOriginal(id, current, before!);
+    if (current) rememberOriginal(id, current, original);
   }
-  return { ...result, lostLinks: lostLinks.size };
+  return {
+    restored: count(restored),
+    incomplete: count(incomplete),
+    replaced: count(replaced),
+    lostLinks: new Set(unlinked.flatMap(({ id, missing }) => missing.map((it) => `${id} ${it}`)))
+      .size,
+  };
 }
 
-/** Whether everything exists that this place on a board, connection or attempt needs. */
-function hasEverything(collection: CollectionName, record: object): boolean {
-  const { boards, concepts, questions } = useEntities.getState();
-  if (collection === 'relationships') {
-    const { sourceId, targetId } = record as Relationship;
-    return concepts.has(sourceId) && concepts.has(targetId);
-  }
-  if (collection === 'boardNodes') {
-    const { boardId, conceptId } = record as BoardNode;
-    return boards.has(boardId) && concepts.has(conceptId);
-  }
-  if (collection === 'attempts') return questions.has((record as Attempt).questionId);
-  return false;
+function count(records: readonly RecordRef[]): Counts {
+  const counts: Counts = {};
+  for (const { collection } of records) counts[collection] = (counts[collection] ?? 0) + 1;
+  return counts;
 }
 
 /**

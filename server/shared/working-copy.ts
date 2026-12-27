@@ -54,6 +54,16 @@ export class WorkingCopy implements Tx {
     this.#recordsOf(table).delete(id);
   }
 
+  /** How everything was before this change. */
+  get before(): Pick<Tx, 'get'> {
+    return {
+      get: <K extends TableName>(table: K, id: Id) => {
+        this.#requireLoaded(table);
+        return this.#loaded.get(table)!.get(id)?.value as WireRecords[K] | undefined;
+      },
+    };
+  }
+
   /** What is different now. Records that were written without changing are not part of it. */
   changes(): RecordChange[] {
     return TABLE_NAMES.flatMap((table) => {

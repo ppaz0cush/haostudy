@@ -10,8 +10,9 @@ import { fitRestored, listsOf } from '../operations/restoring';
 import { indexBy } from '../queries/indexes';
 import { idsIn, textFieldsOf } from '../references';
 import { isSame } from '../same';
-import type { CollectionName, EntityChange, Tx } from '../transaction';
+import type { EntityChange, Tx } from '../transaction';
 import { neededOf, removeCreated, workedOnSince, type RecordRef, type Use } from './created';
+import { missingOwnersOf } from './owners';
 import { takeBackFields, workedOnFields } from './record';
 
 /** Why something is still as the job has left it. */
@@ -220,26 +221,11 @@ function keepConnections(
   }
 }
 
-const OWNERS: Partial<Record<CollectionName, readonly [field: string, owner: CollectionName][]>> = {
-  relationships: [
-    ['sourceId', 'concepts'],
-    ['targetId', 'concepts'],
-  ],
-  boardNodes: [
-    ['boardId', 'boards'],
-    ['conceptId', 'concepts'],
-  ],
-  questionReviews: [['questionId', 'questions']],
-  attempts: [['questionId', 'questions']],
-};
-
 /** What has been deleted cannot return without what it belongs to. Then it needs nothing, either. */
 function leaveOut(tx: Tx, notes: readonly JobNote[], stays: Stays): void {
   for (const { collection, id, before, after } of notes) {
     if (!before || after) continue;
-    const isGone = ([field, owner]: readonly [string, CollectionName]) =>
-      !tx.get(owner, (before as unknown as Record<string, Id>)[field]!);
-    if (!OWNERS[collection]?.some(isGone)) continue;
+    if (missingOwnersOf(tx, collection, before).length === 0) continue;
     tx.remove(collection, id);
     leave(notes, id, stays, { because: 'deleted' });
   }

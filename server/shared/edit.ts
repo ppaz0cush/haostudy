@@ -28,6 +28,8 @@ interface Edit<T> {
   load: readonly Selection[];
   /** Makes the change and says what to answer. It runs again when somebody else has saved in between. */
   change: (copy: WorkingCopy) => T;
+  /** When it was found out what to load. If somebody has saved since, this has to be found out again. */
+  since?: Pick<WorkspaceRow, 'id' | 'revision'> | undefined;
 }
 
 /** Agents like to send ten requests at once. Each time, at least one of them gets through. */
@@ -37,9 +39,14 @@ const LONGEST_WAIT = 100;
 /**
  * The way in which programs change something: takes the records out of the database, applies operations of the
  * domain, and saves like the app does. So open tabs learn about it, and the history knows what was there before.
+ * When only the database knows what to load, `task` is a function that finds it out. It should not fail when nothing is
+ * left to do, but let `change` do so: then a request that is repeated still gets its answer.
  */
-export const edit = <T extends object>(editor: Editor, task: Edit<T>): Promise<T> =>
-  untilSaved(() => tryEdit(editor, task));
+export const edit = <T extends object>(
+  editor: Editor,
+  task: Edit<T> | (() => Promise<Edit<T>>),
+): Promise<T> =>
+  untilSaved(async () => tryEdit(editor, typeof task === 'function' ? await task() : task));
 
 /** Looks and saves again as long as somebody else has saved in between. */
 export async function untilSaved<T>(save: () => Promise<T>, attempts = ATTEMPTS): Promise<T> {
@@ -62,7 +69,7 @@ export async function untilSaved<T>(save: () => Promise<T>, attempts = ATTEMPTS)
 
 async function tryEdit<T extends object>(
   { db, actor, job, repeatable }: Editor,
-  { load, change }: Edit<T>,
+  { load, change, since: seen }: Edit<T>,
 ): Promise<T> {
   const [current, answered, ...found] = await db.batch([
     db.prepare("SELECT * FROM workspaces WHERE status = 'current'"),
@@ -78,6 +85,9 @@ async function tryEdit<T extends object>(
   }
   const before = readAnswer(answered, repeatable);
   if (before) return before as T;
+  if (seen && (seen.id !== workspace.id || seen.revision !== workspace.revision)) {
+    throw new ApiError('behind', 'Something else was saved in the meantime');
+  }
 
   const copy = new WorkingCopy(
     workspace,
