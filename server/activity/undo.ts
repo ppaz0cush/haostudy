@@ -125,7 +125,12 @@ async function save(
       workspace.id,
       { since, batch: crypto.randomUUID(), changes: [...changes], lost: [], late: false },
       actor,
-      [...(isBringingBack ? [] : noteBatch(db, batch, undoingOf(jobId), tables)), ...progress],
+      {
+        alongside: [
+          ...(isBringingBack ? [] : noteBatch(db, batch, undoingOf(jobId), tables)),
+          ...progress,
+        ],
+      },
     );
     return;
   }

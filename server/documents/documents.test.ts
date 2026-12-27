@@ -373,10 +373,11 @@ describe('content that would not work in the app is refused', () => {
   });
 });
 
-it('keeps every state of a text, even when the same program changes it again at once', async () => {
+it('keeps a text as it was before each job of a program, however fast they follow each other', async () => {
   await change('POST', '/blocks', { markdown: 'One' });
   for (const markdown of ['Two', 'Three']) {
-    await change('PUT', '', { markdown }, await withVersion());
+    const headers = { ...(await withVersion()), 'X-HaoStudy-Job': markdown };
+    await change('PUT', '', { markdown }, headers);
   }
   const { earlier } = await readVersions(env.DB, program.workspaceId, 'documents', `doc_${id}`);
   const plainTexts = earlier.map(async ({ revision }) => {

@@ -35,8 +35,8 @@ interface Existing {
   size: number;
   /** When the latest version that is kept was replaced. */
   keptAt: IsoDateTime | null;
-  /** Whether an AI, or taking back what it has done, has left it like this. */
-  isNoted: 0 | 1;
+  /** The job of an AI, or taking it back, that has left it like this. */
+  notedFor: Id | null;
 }
 
 /**
@@ -85,12 +85,16 @@ export const CONTENT_SIZE: Readonly<Record<ContentTable, string>> = {
 const sizeOf = (value: WireRecords[ContentTable]): number =>
   'blocks' in value ? value.blocks.length : value.content.length + value.conflicts.length;
 
-/** Statements that keep the present content of documents and drawings which are about to be replaced. */
+/**
+ * Statements that keep the present content of documents and drawings which are about to be replaced. Undoing a `job` needs
+ * them as they were before it and after it. What it writes in between is an editing session like any other, otherwise a long
+ * text in which an AI writes line by line would fill the database.
+ */
 export async function keepVersions(
   db: D1Database,
   workspaceId: string,
   changes: readonly RecordChange[],
-  { at, actor }: { at: IsoDateTime; actor: string },
+  { at, actor, job }: { at: IsoDateTime; actor: string; job: Id | null },
 ): Promise<D1PreparedStatement[]> {
   const now = Date.parse(at);
   const statements: D1PreparedStatement[] = [];
@@ -104,8 +108,8 @@ export async function keepVersions(
            t.written_by AS writtenBy, ${CONTENT_SIZE[table]} AS size,
            (SELECT max(v.replaced_at) FROM content_versions v
             WHERE v.workspace_id = ?1 AND v.table_name = ?3 AND v.record_id = t.id) AS keptAt,
-           EXISTS (SELECT 1 FROM ai_changes n WHERE n.workspace_id = ?1 AND n.table_name = ?3
-             AND n.record_id = t.id AND n.after = t.revision) AS isNoted
+           (SELECT n.job_id FROM ai_changes n WHERE n.workspace_id = ?1 AND n.table_name = ?3
+            AND n.record_id = t.id AND n.after = t.revision) AS notedFor
          FROM ${table} t
          WHERE t.workspace_id = ?1 AND t.id IN (SELECT value FROM json_each(?2))`,
       )
@@ -114,9 +118,9 @@ export async function keepVersions(
     const worthKeeping = results.filter((existing) => {
       const { value, keepsVersion } = next.get(existing.id)!;
       const size = value ? sizeOf(value as WireRecords[ContentTable]) : 0;
-      return (
-        keepsVersion || existing.isNoted === 1 || isWorthKeeping(existing, { at: now, actor, size })
-      );
+      const { notedFor } = existing;
+      const isNeeded = notedFor ? notedFor !== job : keepsVersion;
+      return isNeeded || isWorthKeeping(existing, { at: now, actor, size });
     });
     const short = worthKeeping.filter(({ size }) => (left -= size) >= 0);
     const contents =

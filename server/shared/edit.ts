@@ -84,7 +84,7 @@ async function tryEdit<T extends object>(
     load.map(({ table }, index) => [table, parseRows(found[index])] as const),
   );
   const answer = change(copy);
-  // A program changes a text several times within seconds, and the user has seen none of the states in between.
+  // It replaces what the user has seen last, however short it was there.
   const changes = copy
     .changes()
     .map((it) => (isContentTable(it.table) ? { ...it, keepsVersion: true } : it));
@@ -98,10 +98,13 @@ async function tryEdit<T extends object>(
     workspace.id,
     { since, batch: crypto.randomUUID(), changes, lost: [], late: false },
     actor,
-    [
-      ...(job ? noteChanges(db, batch, job, new Set(changes.map(({ table }) => table))) : []),
-      ...(repeatable ? rememberAnswer(db, repeatable, answer) : []),
-    ],
+    {
+      job: job?.id ?? null,
+      alongside: [
+        ...(job ? noteChanges(db, batch, job, new Set(changes.map(({ table }) => table))) : []),
+        ...(repeatable ? rememberAnswer(db, repeatable, answer) : []),
+      ],
+    },
   );
   return answer;
 }

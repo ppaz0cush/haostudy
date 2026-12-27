@@ -6,7 +6,7 @@ import {
   type SaveRequest,
   type TableName,
 } from '@/contract';
-import { COLLECTION_NAMES, nowIso } from '@/domain';
+import { COLLECTION_NAMES, nowIso, type Id } from '@/domain';
 import { ApiError } from '../http/errors';
 import { tidyUp } from '../history/retention';
 import { keepVersions } from '../history/versions';
@@ -17,6 +17,13 @@ import { toJsonLists, writeRecords } from '../records/write';
 import { readDelta } from './delta';
 import { findWorkspace, isRefusedByGuard, positionOf, type WorkspaceRow } from './workspaces';
 
+interface Together {
+  /** What an AI makes them for. */
+  job?: Id | null;
+  /** What has to be stored together with them or not at all. */
+  alongside?: readonly D1PreparedStatement[];
+}
+
 /**
  * Stores changes if the client knows everything that has happened before, all of them or none. Otherwise it
  * fails with `behind` and what the client has missed. The client merges, because it knows what the user was doing.
@@ -26,8 +33,7 @@ export async function saveChanges(
   workspaceId: string,
   { since, batch, changes, lost, late }: SaveRequest,
   actor: string,
-  /** What has to be stored together with the changes or not at all. */
-  alongside: readonly D1PreparedStatement[] = [],
+  { job = null, alongside = [] }: Together = {},
 ): Promise<Position> {
   const workspace = await findWorkspace(db, workspaceId);
   if (!workspace || !(workspace.status === 'current' || (late && workspace.status === 'kept'))) {
@@ -43,7 +49,7 @@ export async function saveChanges(
 
   const at = nowIso();
   const target = { db, workspaceId, revision: since.revision + 1, actor };
-  const versions = await keepVersions(db, workspaceId, changes, { at, actor });
+  const versions = await keepVersions(db, workspaceId, changes, { at, actor, job });
   try {
     await db.batch([
       db
@@ -63,7 +69,7 @@ export async function saveChanges(
     if (!isRefusedByGuard(error)) throw error;
     // Somebody was faster between looking and writing.
     const request = { since, batch, changes, lost, late };
-    return saveChanges(db, workspaceId, request, actor, alongside);
+    return saveChanges(db, workspaceId, request, actor, { job, alongside });
   }
   return { ...positionOf(workspace), revision: target.revision, head: batch };
 }

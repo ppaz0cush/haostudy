@@ -25,11 +25,14 @@ function statesOf(table: TableName): { before: string; after: string } {
   const present = (state: string) =>
     `(SELECT ${state} FROM ${DEFINITIONS[table].table} t WHERE t.workspace_id = c.workspace_id AND t.id = c.record_id)`;
   if (!isContentTable(table)) return { before: 'c.before', after: present(SQL[table].record) };
-  // What was replaced has just been kept, and is the latest of its versions.
-  const replaced = `(SELECT max(v.revision) FROM content_versions v
-    WHERE v.workspace_id = c.workspace_id AND v.table_name = c.table_name AND v.record_id = c.record_id)`;
+  // What was replaced has just been kept, and is the latest of its versions, or a job has written it and goes on.
+  const latest = (column: string, source: string) =>
+    `SELECT max(CAST(${column} AS INTEGER)) FROM ${source} s
+     WHERE s.workspace_id = c.workspace_id AND s.table_name = c.table_name AND s.record_id = c.record_id`;
+  const replaced = `SELECT max(revision) FROM (SELECT (${latest('s.revision', 'content_versions')}) AS revision
+    UNION ALL ${latest('s.after', 'ai_changes')})`;
   return {
-    before: `iif(c.kind = 'create', NULL, CAST(${replaced} AS TEXT))`,
+    before: `iif(c.kind = 'create', NULL, CAST((${replaced}) AS TEXT))`,
     after: present('CAST(t.revision AS TEXT)'),
   };
 }

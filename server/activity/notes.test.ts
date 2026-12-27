@@ -72,7 +72,7 @@ describe('what a job has made of a record', () => {
 describe('a text', () => {
   const versions = async () => {
     const { results } = await env.DB.prepare(
-      'SELECT CAST(revision AS TEXT) AS revision FROM content_versions ORDER BY 1',
+      'SELECT CAST(revision AS TEXT) AS revision FROM content_versions v ORDER BY v.revision',
     ).all<{ revision: string }>();
     return results.map(({ revision }) => revision);
   };
@@ -105,6 +105,16 @@ describe('a text', () => {
     await env.DB.prepare('DELETE FROM ai_changes').run();
     await write('More');
     expect(await versions()).not.toContain(after);
+  });
+
+  it('is not kept once more for each line that the job adds to its own', async () => {
+    const markdown = 'Một dòng dài của AI 🤖. '.repeat(40);
+    for (let line = 1; line <= 8; line += 1) await write(`${line} ${markdown}`);
+    await byUser('Mine, much shorter');
+    await write('Goes on');
+    await write('And on');
+    const [first, second] = (await notes('documents')) as [string[], string[]];
+    expect(await versions()).toEqual([first[1], first[2], second[1]]);
   });
 
   it('that did not exist before has only the version after', async () => {
