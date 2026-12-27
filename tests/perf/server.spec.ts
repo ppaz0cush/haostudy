@@ -10,6 +10,8 @@ const CPU_LIMIT = {
   // It has a text of 100 pages. Cloudflare tolerates more than the limit now and then, but not all the time.
   stress: 6,
 };
+/** An AI rarely sends as much as it may. When such a request is stopped nothing was saved, and it sends less. */
+const RARE = 'AI, at most';
 const RUNS = 15;
 /** Something that happens once may have been slow for any reason. */
 const ENOUGH = 5;
@@ -36,9 +38,10 @@ for (const dataset of ['demo', 'stress'] as const) {
       const largest = (list: Cost[], name: keyof Cost) =>
         Math.max(0, ...list.map((cost) => Number(cost[name])));
       const cpu = costs.map((cost) => cost.cpu);
+      const limit = key.startsWith(RARE) ? CPU_LIMIT.stress : CPU_LIMIT[dataset];
       return {
         key,
-        isSlow: costs.length >= ENOUGH && typical(cpu) > CPU_LIMIT[dataset],
+        isSlow: costs.length >= ENOUGH && typical(cpu) > limit,
         text: [
           `${costs.length}`.padStart(5),
           ...[cpu[0]!, typical(cpu), Math.max(...cpu)].map((time) => time.toFixed(1).padStart(7)),

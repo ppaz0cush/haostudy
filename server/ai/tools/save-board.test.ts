@@ -1,0 +1,106 @@
+import { beforeEach, expect, it } from 'vitest';
+import type { BoardDetail } from '../../boards/schema';
+import { startWriter, type Writer } from '../../testing/ai-writer';
+import { startProgram, type Program } from '../../testing/program';
+
+let program: Program;
+let ai: Writer;
+let a: string;
+let b: string;
+let c: string;
+beforeEach(async () => {
+  program = await startProgram();
+  ai = await startWriter();
+  a = await program.create('/concepts', { title: 'Khoá phân tán' });
+  b = await program.create('/concepts', { title: 'B' });
+  c = await program.create('/concepts', { title: 'C' });
+});
+
+const save = (board: object) =>
+  ai.use<{ id: string; version: string; concepts: number; url: string }>('save_board', board);
+const read = (id: string) =>
+  program.ask<BoardDetail>('GET', `/boards/${id}?include=nodes,connections`);
+const placesOf = async (id: string) =>
+  Object.fromEntries((await read(id)).nodes!.map(({ conceptId, x, y }) => [conceptId, { x, y }]));
+
+it('creates a board that is arranged by the direction of the connections', async () => {
+  await program.create('/connections', { sourceId: b, targetId: a });
+  const board = await save({ name: 'Bảng 🧩', nodes: [{ conceptId: a }, { conceptId: b }] });
+  expect(board).toMatchObject({ concepts: 2, url: `http://localhost/boards/${board.id}` });
+  const places = await placesOf(board.id);
+  expect(places[b]!.y).toBeLessThan(places[a]!.y);
+});
+
+it('places, moves and takes off concepts in one step, and leaves the rest where it is', async () => {
+  const connectionId = await program.create('/connections', { sourceId: a, targetId: c });
+  const { id, version } = await save({
+    name: 'Mine',
+    nodes: [
+      { conceptId: a, x: 10, y: 20, width: 200, height: 60, color: 'red' },
+      { conceptId: b, x: 400, y: 20 },
+    ],
+  });
+  const answer = await save({
+    id,
+    version,
+    name: 'Renamed',
+    nodes: [{ conceptId: a, x: 50, y: 20 }, { conceptId: c }],
+    removeConceptIds: [b],
+    hiddenConnectionIds: [connectionId],
+  });
+  expect(answer).toMatchObject({ id, name: 'Renamed', concepts: 2 });
+  expect(await ai.steps()).toBe(2);
+  const board = await read(id);
+  expect(board.connections).toEqual([]);
+  expect(board.nodes).toHaveLength(2);
+  expect(board.nodes).toContainEqual(
+    expect.objectContaining({ conceptId: a, x: 50, y: 20, width: 200, color: 'red' }),
+  );
+  expect((await placesOf(id))[c]!.y).toBeGreaterThan(80);
+  expect((await program.ask('GET', `/concepts/${b}`)).id).toBe(b);
+});
+
+it('puts a whole board in order when it is asked to, and keeps its corner and the sizes', async () => {
+  await program.create('/connections', { sourceId: b, targetId: a });
+  await program.create('/connections', { sourceId: a, targetId: c });
+  const { id } = await save({
+    name: 'Mine',
+    nodes: [
+      { conceptId: a, x: 500, y: -40, width: 300, height: 90, color: 'red' },
+      { conceptId: b, x: 510, y: 0 },
+    ],
+  });
+  expect((await save({ id, nodes: [{ conceptId: c }], arrange: true })).concepts).toBe(3);
+  const places = await placesOf(id);
+  expect(Math.min(...Object.values(places).map(({ x }) => x))).toBe(500);
+  expect(places[b]!.y).toBe(-40);
+  expect(places[a]!.y).toBeGreaterThan(places[b]!.y + 40);
+  expect(places[c]!.y).toBeGreaterThan(places[a]!.y + 90);
+  expect((await read(id)).nodes).toContainEqual(
+    expect.objectContaining({ conceptId: a, width: 300, height: 90, color: 'red' }),
+  );
+});
+
+it('changes nothing when a part of it is wrong, or when somebody was faster', async () => {
+  const { id, version } = await save({ name: 'Mine', nodes: [{ conceptId: a, x: 10, y: 20 }] });
+  const wrong: [object, string][] = [
+    [{ nodes: [{ conceptId: 'cpt_no' }] }, 'nodes: there is no concept "cpt_no"'],
+    [{ removeConceptIds: [b] }, `"${b}" is not on`],
+    [{ topicIds: ['top_no'] }, 'topicIds: there is no topic'],
+    [{ nodes: [{ conceptId: a }, { conceptId: a }] }, 'nodes'],
+  ];
+  for (const [part, message] of wrong) {
+    expect((await save({ id, name: 'Wrong', ...part })).error).toContain(message);
+  }
+  expect((await save({ id: 'brd_no', name: 'x' })).error).toContain('no board "brd_no"');
+  expect((await save({ nodes: [{ conceptId: a }] })).error).toContain('name');
+
+  await program.ask('PATCH', `/boards/${id}`, { description: 'Written by the user' });
+  const late = await save({ id, version, nodes: [{ conceptId: a, x: 900, y: 0 }] });
+  expect(late.error).toContain('changed');
+  expect(await read(id)).toMatchObject({
+    name: 'Mine',
+    description: 'Written by the user',
+    nodes: [{ conceptId: a, x: 10, y: 20 }],
+  });
+});

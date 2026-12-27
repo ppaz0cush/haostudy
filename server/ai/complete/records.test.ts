@@ -81,6 +81,10 @@ const EXAMPLES: Readonly<Record<string, readonly object[]>> = {
   get_history: [{ id: 'cpt_1' }],
   list_trash: [{}],
   get_settings: [{}],
+  edit_text: [
+    { job: 'Test', id: 'cpt_1', changes: [{ action: 'add_at_end', markdown: 'Another one' }] },
+  ],
+  delete_records: [{ job: 'Test', records: [{ type: 'topic', id: 'top_1' }] }],
 };
 
 let api: Api;
@@ -88,7 +92,7 @@ let ai: Awaited<ReturnType<typeof startAi>>;
 beforeAll(async () => {
   api = await readApi();
   await storeOneOfEach(await startProgram());
-  ai = await startAi();
+  ai = await startAi('write');
 });
 
 describe('every property', () => {
@@ -139,10 +143,12 @@ If nobody ever changes it, write the reason in NOT_CHANGEABLE (server/ai/complet
   });
 
   it('that the API answers is in the answer of a tool as well', async () => {
-    const answers = Object.entries(EXAMPLES).flatMap(([name, inputs]) =>
-      inputs.map((input) => ai.ask(name, input)),
-    );
-    const said = JSON.stringify(await Promise.all(answers));
+    const answers: Answer[] = [];
+    // One after the other, because the last ones change something.
+    for (const [name, inputs] of Object.entries(EXAMPLES)) {
+      for (const input of inputs) answers.push(await ai.ask(name, input));
+    }
+    const said = JSON.stringify(answers);
     expect(said, 'An AI has tools, and no routes').not.toMatch(/\b(GET|POST|PATCH|PUT|DELETE) \//);
     const covered: readonly string[] = TOOLS.flatMap(({ covers }) => covers);
     const missing = api.all

@@ -31,7 +31,7 @@ export interface Thing {
 
 export type Reader = (env: Env, id: Id) => Promise<Thing>;
 
-/** `version` is for programs that change something. */
+/** Without the `version` when no tool changes it: it is there to protect what somebody else has saved meanwhile. */
 export function fieldsOf<T extends { version: string }>(record: T) {
   const { version: _, ...fields } = record;
   return fields;

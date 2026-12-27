@@ -38,13 +38,19 @@ export async function receiveContent(
       'query.sha256: is needed for a file of more than 4 MB. The command sha256sum prints it',
     );
   }
-  const content = await request.arrayBuffer();
+  return storeContent(storage, await request.arrayBuffer());
+}
+
+export async function storeContent(
+  storage: Storage,
+  content: ArrayBuffer | Uint8Array<ArrayBuffer>,
+): Promise<{ sha256: string; size: number }> {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', content));
   const sha256 = [...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   await storeFile(
     storage,
     sha256,
-    new Request(request.url, {
+    new Request('https://content', {
       method: 'PUT',
       headers: { 'Content-Length': String(content.byteLength) },
       body: content,

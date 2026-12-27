@@ -21,7 +21,7 @@ function withinRoom(block: { id?: string; type: string; markdown?: string }): ob
 export const readTextTool = defineTool({
   name: 'read_text',
   title: 'Text in blocks',
-  description: `The text of a concept, question (its answer), attempt or template in blocks: paragraphs, headings, points of a list, tables, code, images and so on. Only for when you need the id of a block, to give the user the address of a passage (\`<url>#<id of the block>\`) or to change it. To read, use fetch, which is shorter.
+  description: `The text of a concept, question (its answer), attempt or template in blocks: paragraphs, headings, points of a list, tables, code, images and so on. Only for when you need the id of a block, to give the user the address of a passage (\`<url>#<id of the block>\`) or to change it with edit_text, which also needs the \`version\`. To read, use fetch, which is shorter.
 
 Parts have the Markdown of each block, and \`depth\` when it is nested below the one before. Blocks are the original with colors, sizes and everything else that Markdown cannot say; \`isComplete\` false tells you where that is the case.`,
   effect: 'reads',
@@ -56,6 +56,7 @@ Parts have the Markdown of each block, and \`depth\` when it is nested below the
     const end = offset + kept.length;
     return {
       owner: document?.owner ?? null,
+      version: document?.version ?? null,
       updatedAt: document?.updatedAt ?? null,
       [format]: kept,
       total: all.length,

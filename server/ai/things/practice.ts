@@ -13,7 +13,7 @@ export const readQuestion: Reader = async ({ DB: db }, id) => {
     mentionsOf(db, id),
   ]);
   const { answer, reviews = [], concepts = [], ...rest } = question;
-  const { title, topicIds, subpageIds, conceptIds: _, ...fields } = fieldsOf(rest);
+  const { title, topicIds, subpageIds, conceptIds: _, ...fields } = rest;
   const [topics, subpages] = await Promise.all([
     namesOf(db, 'topics', topicIds),
     namesOf(db, 'subpages', subpageIds),

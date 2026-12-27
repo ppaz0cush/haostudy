@@ -26,10 +26,14 @@ it('names every record that cannot be stored, and why', () => {
     topic('color', { color: 'invisible' }),
     topic('other', { id: 'another' }),
     topic('cut', { description: 'The rest \0 would be missing in a backup' }),
+    topic('long', { description: 'á'.repeat(1_000_000) }),
+    // Each of these needs six bytes in JSON.
+    topic('large', { description: '\u0001'.repeat(400_000) }),
+    topic('fits', { description: 'x'.repeat(400_000) }),
   ];
   let failure: unknown;
   try {
-    requireValid(changes, 1000);
+    requireValid(changes, Infinity);
   } catch (error) {
     failure = error;
   }
@@ -39,6 +43,11 @@ it('names every record that cannot be stored, and why', () => {
       { table: 'topics', id: 'color', reason: expect.stringContaining('color: ') as string },
       { table: 'topics', id: 'other', reason: 'id: not the id of the change' },
       { table: 'topics', id: 'cut', reason: 'A text contains the character U+0000' },
+      ...['long', 'large'].map((id) => ({
+        table: 'topics',
+        id,
+        reason: expect.stringContaining('larger than 1.9 MB') as string,
+      })),
     ],
   });
   expect(() => requireValid([topic('good')], 1000)).not.toThrow();

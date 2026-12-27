@@ -1,6 +1,6 @@
 # ai
 
-Every AI that speaks the Model Context Protocol reads HaoStudy through this folder, at one address: `/mcp`. What the user should know about it is in
+Every AI that speaks the Model Context Protocol reads and changes HaoStudy through this folder, at one address: `/mcp`. What the user should know about it is in
 [docs/ai.md](../../docs/ai.md).
 
 ```
@@ -30,18 +30,30 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 - **An AI knows nothing but the descriptions.** Write for somebody who has never seen the app: what the tool is for, when another one is better, what a word of the app
   means. An error says what to do instead.
 - **Flat inputs, with the names of the API** (`topicIds`). No references, no choice between objects: Gemini and others do not understand them.
-- **At most 40,000 characters for an answer**, 2,000 for a description, 60,000 for the list of all tools. A tool makes pages (`fitting`) or parts (`partOf`)
+- **At most 40,000 characters for an answer**, 2,000 for a description, 70,000 for the list of all tools. A tool makes pages (`fitting`) or parts (`partOf`)
   itself and says how to go on. `mcp.ts` refuses what is still too long, instead of letting the AI cut it off unseen.
 - **What was published stays.** ChatGPT keeps the list of tools as it was on the day of connecting. New tools and new optional inputs are fine, everything else would break it.
 - **The answers of `search` and `fetch` have the form that ChatGPT asks for** (`output`), and only these two. Something may be added to it.
 - **10 ms of computing at Cloudflare.** `npm run test:perf` measures the largest answers (`src/data/testing-ai.ts`).
 - What was asked for is never logged.
 
+## What changes something
+
+- **One call is one step:** all of it or nothing, one entry in the history, one version. So a tool calls `edit` once. The services give it the parts (`Step` in
+  [server/shared/steps.ts](../shared/steps.ts): what to load, what to change), and the routes of the API are made of the same ones.
+- **`tools/saving.ts` has what the `save_…` tools share.** With an `id` something changes, without one it is created: an AI chooses better between few tools.
+- **Everything belongs to a `job`,** which is what the user has asked for. He can take it back as a whole.
+- **A text that exists is only changed by `edit_text`,** block by block, or as a whole with the `version` that was read. So nobody writes over what the user has added meanwhile.
+- **A call that creates something and is repeated within ten minutes creates nothing twice,** because an AI repeats a call when its answer was lost. It gets the same answer, as long as nothing
+  of it was changed or deleted since ([server/shared/remembered-answers.ts](../shared/remembered-answers.ts)).
+- **`create_graph` arranges the board** with `layeredLayout` ([src/domain/queries](../../src/domain/README.md)): in layers from top to bottom, and below what is on the board already. A graph that takes several calls is put in order at the end with `arrange` in `save_board`, which is "Arrange all" of the app.
+- **30,000 characters of text for a call,** and 20 concepts with 40 connections for a graph. More does not fit into the computing time of the free plan ([measured](../../docs/testing.md#performance)).
+- `startWriter` ([server/testing/ai-writer.ts](../testing/ai-writer.ts)) is an AI for the tests.
+
 ## Adding something
 
 **A tool:** a file in `tools/`, a line in `tools/index.ts`, and in `covers` the routes of the API that nobody needs any more who has it. If it changes something, use
-`defineChange`: then it belongs to a job that the user can take back, and is refused to whoever may only read. Take what it covers out of `LATER`
-in `complete/exceptions.ts`, and write the tool down in the list of what stays: `npx vitest run --project server server/ai/published -u`.
+`defineChange`: then it belongs to a job that the user can take back, and is refused to whoever may only read. Then write the tool down in the list of what stays: `npx vitest run --project server server/ai/published -u`.
 
 **Anything else in the app:** run `npx vitest run --project server server/ai` and `npx vitest run src/app/ai-pages.test.tsx`. They say what is missing, where it goes, and are part of `npm run check`.
 
@@ -62,7 +74,7 @@ An AI has to be able to do whatever the user can do. So the tests compare the ap
 | Something that is only stored in the browser         | `src/app/ai-pages.test.tsx`                                                   |
 
 Exceptions are in `complete/exceptions.ts`, each with its reason, and the tests check the reasons: what only the user may do has to be refused to a key, what "only finds" must not write.
-"Nobody has made a tool yet" is no reason. `LATER` and `STEP_3` are for what `openspec/changes/add-ai-connection` still adds. When they are empty they go, and never come back.
+"Nobody has made a tool yet" is no reason. `STEP_3` is for what `openspec/changes/add-ai-connection` still adds. When it is empty it goes, and never comes back.
 
 **What nobody notices:** something that a page works out in the browser from data that exist already, such as a new way of counting. If the user would ask an AI about it, it belongs into a
 service of the server, and there the tests see it.

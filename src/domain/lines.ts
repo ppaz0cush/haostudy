@@ -10,5 +10,6 @@ export function shownLines(text: string): number {
   return lines;
 }
 
-/** For places with a single line, and to compare names: a line break is like a space there. */
-export const onOneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
+/** For places with a single line, and to compare names: a line break is like a space there. Single spaces are
+ * skipped, because thousands of titles are compared at once. */
+export const onOneLine = (text: string): string => text.replace(/\s\s+|[^\S ]/g, ' ').trim();

@@ -5,7 +5,7 @@ import { readStorageUse } from '../../settings/storage';
 import { defineTool } from '../tool';
 
 /** What a setting is about, because its name does not say everything. The compiler asks for each of them. */
-const MEANING: Readonly<Record<keyof Preferences, string>> = {
+export const MEANING: Readonly<Record<keyof Preferences, string>> = {
   theme: 'Dark or light. "system" follows the computer',
   density: 'How high the rows of tables are',
   interfaceScale: 'How large everything but the texts is',

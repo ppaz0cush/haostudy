@@ -15,7 +15,7 @@ const kindFields = {
     description:
       'False if it says the same from both sides, like "related to". New connections of this kind take it over',
   }),
-  color: z.enum(COLORS),
+  color: z.enum(COLORS).meta({ description: 'The color of the lines on boards' }),
   line: z.enum(LINE_STYLES).meta({ description: 'How it is drawn on boards' }),
   order: z.number().meta({ description: 'The place in the list of kinds, lowest first' }),
 };

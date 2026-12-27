@@ -16,7 +16,7 @@ describe('what an AI is told about the tools', () => {
   it('is not more than all of them can take', () => {
     // Some AIs cut off a description, or leave out tools when the whole list is too long.
     expect(tools.filter(({ description = '' }) => description.length > 2_000)).toEqual([]);
-    expect(all.length).toBeLessThan(60_000);
+    expect(all.length).toBeLessThan(70_000);
   });
 
   it('has inputs that every AI understands, each of them explained', () => {

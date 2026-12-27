@@ -29,7 +29,7 @@ interface Owner {
   title: string;
 }
 
-interface Text {
+export interface Text {
   documentId: Id;
   document: Found<'documents'> | undefined;
   blocks: DocBlock[];

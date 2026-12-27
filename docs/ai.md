@@ -15,7 +15,18 @@ history, the trash and the settings. Ask it in your own words, for example:
 
 It finds only what is saved on the server. What you have written without a connection arrives there when you are online again.
 
-**Change something:** not yet. That is the next step ([what is planned](BACKLOG.md)). An AI in a terminal can already do it [over the API](api.md), with a key that may read and write.
+**Change what you ask it to change,** if you have let it _read and write_. For example:
+
+- "Create a complete graph about Kafka consumer groups on a new board." It uses the concepts again that you have already, and arranges the board.
+- "Add a paragraph about rebalancing to my concept Consumer group."
+- "Make five interview questions about Redis with answers."
+- "Ask me my weakest questions, and note how well I have answered."
+- "Make HaoStudy light."
+
+It can create, change and delete concepts, questions, connections and their kinds, boards, topics and subpages, write texts, add files up to about 700 kB, record practice and choose settings. It cannot draw yet, and
+not change templates and saved views or restore something ([what is planned](BACKLOG.md)). What is open in the app shows the changes by itself.
+
+**Nothing of it is final.** What an AI deletes is in the trash. Every text keeps its earlier versions. If you have written something in a text since the AI has read it, it cannot write over it, but has to read it again.
 
 ## How it is connected
 

@@ -1,6 +1,10 @@
 import { z } from '@hono/zod-openapi';
+import type { TableName } from '@/contract';
+import type { Id } from '@/domain';
 import { named } from '../http/schemas';
+import { editRecord, type Editor } from './edit';
 import { NAMES } from './references';
+import type { Step } from './steps';
 import type { WorkingCopy } from './working-copy';
 
 const namedRecord = z.object({ type: z.enum(Object.values(NAMES)), id: z.string() });
@@ -34,3 +38,22 @@ export function describeDeletion(copy: WorkingCopy): Deletion {
       .map(({ table, id }) => ({ type: NAMES[table], id }));
   return { deleted: describe(true), changed: describe(false) };
 }
+
+/** What deletes records that exist, with everything that refers to them. */
+export type Removal = Step<void>;
+
+export const removeRecord = (
+  editor: Editor,
+  table: TableName,
+  id: Id,
+  { load, change }: Removal,
+): Promise<Deletion> =>
+  editRecord(editor, {
+    table,
+    id,
+    load,
+    change: (copy) => {
+      change(copy);
+      return describeDeletion(copy);
+    },
+  });

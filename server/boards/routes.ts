@@ -99,7 +99,7 @@ export const boardRoutes = createRouter()
       tags,
       summary: 'Create a board',
       description:
-        'With concepts, if you name some. Up to 30 without a position are arranged by how they are connected, more in rows',
+        'With concepts, if you name some. Up to 100 without a position are arranged from top to bottom by the direction of their connections, more in rows',
       request: { headers: creationHeaders, body: body(newBoardSchema) },
       responses: answers(boardSchema, 'The new board'),
     }),

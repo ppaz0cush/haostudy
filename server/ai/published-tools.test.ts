@@ -3,7 +3,8 @@ import { readToolList } from '../testing/ai';
 import published from './published-tools.json';
 
 interface Schema {
-  type?: string;
+  /** Several, when it can also be null. */
+  type?: string | string[];
   properties?: Record<string, Schema>;
   required?: string[];
   items?: Schema;
@@ -19,7 +20,7 @@ type Inputs = Record<string, Input>;
 
 const typeOf = ({ type = 'any', items, anyOf }: Schema): string => {
   if (anyOf) return anyOf.map(typeOf).join(' ');
-  return items ? `${typeOf(items)}[]` : type;
+  return items ? `${typeOf(items)}[]` : [type].flat().join(' ');
 };
 const valuesOf = ({ enum: values = [], items, anyOf = [] }: Schema): string[] => [
   ...values,

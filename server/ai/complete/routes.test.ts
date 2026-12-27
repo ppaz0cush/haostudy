@@ -12,7 +12,6 @@ import { TOOLS } from '../tools';
 import {
   FINDS,
   FOR_OPEN_TABS,
-  LATER,
   NO_INPUT,
   ONLY_THE_APP,
   ONLY_THE_USER,
@@ -27,7 +26,7 @@ beforeAll(async () => {
 });
 
 const COVERED: readonly string[] = TOOLS.flatMap(({ covers }) => covers);
-const EXCEPTIONS: readonly string[] = [...ONLY_THE_USER, ...ONLY_THE_APP, ...LATER];
+const EXCEPTIONS: readonly string[] = [...ONLY_THE_USER, ...ONLY_THE_APP];
 const toolsWith = (route: string) =>
   TOOLS.filter(({ covers }) => (covers as readonly string[]).includes(route));
 
@@ -90,10 +89,6 @@ Only if an AI must not do it, or if it is nothing that the user would ever ask f
     expect(
       ONLY_THE_APP.filter((route) => !forTheApp.includes(route)),
       'ONLY_THE_APP is for signing in, synchronizing and backups. This is something else, so it needs a tool',
-    ).toEqual([]);
-    expect(
-      LATER.filter((route) => route.startsWith('GET')),
-      'LATER is for what changes something. This only reads, so it needs a tool now',
     ).toEqual([]);
   });
 

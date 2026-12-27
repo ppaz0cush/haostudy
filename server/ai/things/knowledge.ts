@@ -5,7 +5,7 @@ import { getKind } from '../../connections/kinds';
 import type { ConnectionAnswer } from '../../connections/schema';
 import { findMentions } from '../../mentions/mentions';
 import { PATHS } from '../addresses';
-import { fieldsOf, namesOf, paragraphs, type Reader } from './thing';
+import { namesOf, paragraphs, type Reader } from './thing';
 
 export const mentionsOf = async (db: D1Database, of: Id) => {
   const { items, total } = await findMentions(db, { of, limit: 50, offset: 0 });
@@ -37,7 +37,7 @@ export const readConcept: Reader = async ({ DB: db }, id) => {
     mentionsOf(db, id),
   ]);
   const { document, connections = [], boards = [], questions = [], ...rest } = concept;
-  const { title, topicIds: _, subpageIds, ...fields } = fieldsOf(rest);
+  const { title, topicIds: _, subpageIds, ...fields } = rest;
   return {
     title,
     text: paragraphs(fields.description, document?.markdown),
@@ -69,7 +69,7 @@ export const readConnection: Reader = async ({ DB: db }, id) => {
     text: connection.reads,
     // It has no page. Both of its concepts show it.
     path: PATHS.concept(connection.source.id),
-    fields: fieldsOf(connection),
+    fields: { ...connection },
   };
 };
 
@@ -85,7 +85,7 @@ export const readKind: Reader = async ({ DB: db }, id) => {
       ? `A connection of this kind reads "A ${name} B", and from the other side "B ${inverseName} A".`
       : `A connection of this kind reads "A ${name} B", which says the same from both sides.`,
     path: PATHS.kind(id),
-    fields: fieldsOf(kind),
+    fields: { ...kind },
     lists: {
       connections: {
         items: items.map(({ id: connectionId, reads }) => ({ id: connectionId, reads })),

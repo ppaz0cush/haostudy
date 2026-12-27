@@ -53,51 +53,30 @@ export const ONLY_THE_APP: readonly Route[] = [
 /** Not in the description of the API, because no program can use them: how an open tab connects, for get_screen and navigate. */
 export const FOR_OPEN_TABS: readonly string[] = ['POST /open-tab', 'GET /open-tab/{ticket}'];
 
-/**
- * What step 2 adds: everything that changes something. Whoever makes a tool takes away what it covers. When nothing is left, this goes,
- * and nothing may ever be put here again.
- */
-export const LATER: readonly Route[] = [
-  // save_topic, save_subpage, save_connection_kind, save_board
-  'POST /topics',
-  'PATCH /topics/{id}',
-  'POST /subpages',
-  'PATCH /subpages/{id}',
-  'POST /connection-kinds',
-  'PATCH /connection-kinds/{id}',
-  'POST /boards',
-  'PATCH /boards/{id}',
-  'POST /boards/{id}/nodes',
-  'PATCH /boards/{id}/nodes',
-  'DELETE /boards/{id}/nodes/{conceptId}',
-  // save_concepts, save_questions, save_connections
+const partsOfBlocks = [
   'POST /concepts',
-  'PATCH /concepts/{id}',
   'POST /questions',
-  'PATCH /questions/{id}',
-  'POST /connections',
-  'PATCH /connections/{id}',
-  // edit_text
   'PUT /documents/{id}',
   'POST /documents/{id}/blocks',
   'PUT /documents/{id}/blocks/{blockId}',
-  'DELETE /documents/{id}/blocks/{blockId}',
-  // record_practice, upload_file, change_settings
-  'POST /questions/{id}/reviews',
-  'POST /files',
-  'POST /settings',
-  // delete_records
-  'DELETE /topics/{id}',
-  'DELETE /subpages/{id}',
-  'DELETE /connection-kinds/{id}',
-  'DELETE /boards/{id}',
-  'DELETE /concepts/{id}',
-  'DELETE /questions/{id}',
-  'DELETE /connections/{id}',
-];
+].flatMap((route) =>
+  ['type', 'props', 'content', 'children'].map((name) => [
+    `${route} ${name}`,
+    'A block contains blocks, which not every AI can be told about. So edit_text takes `blocks` as JSON',
+  ]),
+);
+const AS_MARKDOWN = 'A new text is Markdown, and edit_text adds what that cannot say';
 
 /** What a route can be asked, and its tool cannot. */
 export const NO_INPUT: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(partsOfBlocks),
+  'POST /concepts document': 'save_concepts calls the text `markdown`',
+  'POST /concepts blocks': AS_MARKDOWN,
+  'POST /questions markdown': 'save_questions calls the text `answer`',
+  'POST /questions blocks': AS_MARKDOWN,
+  'POST /documents/{id}/blocks after': 'edit_text has `blockId` for everything that it does',
+  'POST /files sha256': 'Only for more than an AI can send',
+  'POST /settings settings': 'change_settings has an input for each of them',
   'GET /search titles': 'Only for the app, which knows all titles and finds those by itself',
   'GET /search partial': 'Only for the app, which asks again by itself until everything is there',
   'GET /concepts/{id} include': 'fetch always has everything that belongs to it',
@@ -112,7 +91,6 @@ const AS_WORDS =
 /** What a route answers under a name that no tool has. */
 export const NO_OUTPUT: Readonly<Record<string, string>> = {
   isIncomplete: 'search and list_records say it, but only while many new texts are being prepared',
-  version: 'Only needed to change something over the API. A tool compares it by itself',
   document: AS_TEXT,
   answer: AS_TEXT,
   owner: AS_TEXT,

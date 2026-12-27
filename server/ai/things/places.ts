@@ -11,7 +11,7 @@ import { fieldsOf, listed, namesOf, paragraphs, type Reader } from './thing';
 export const readBoard: Reader = async ({ DB: db }, id) => {
   const board = await getBoard(db, id, ['nodes', 'connections']);
   const { nodes = [], connections = [], ...rest } = board;
-  const { name, topicIds, subpageIds, ...fields } = fieldsOf(rest);
+  const { name, topicIds, subpageIds, ...fields } = rest;
   const [topics, subpages, on] = await Promise.all([
     namesOf(db, 'topics', topicIds),
     namesOf(db, 'subpages', subpageIds),
@@ -73,7 +73,7 @@ async function firstOf(db: D1Database, kind: MainKind, filter: Filter) {
 
 export const readTopic: Reader = async ({ DB: db }, id) => {
   const topic = await getTopic(db, id);
-  const { name, ...fields } = fieldsOf(topic);
+  const { name, ...fields } = topic;
   const filter = { topicIds: [id] };
   const [{ found }, concepts, questions, boards] = await Promise.all([
     read(db, { found: withIds('concepts', fields.fundamentalConceptIds) }),
@@ -101,7 +101,7 @@ export const readTopic: Reader = async ({ DB: db }, id) => {
 
 export const readSubpage: Reader = async ({ DB: db }, id) => {
   const subpage = await getSubpage(db, id);
-  const { name, ...fields } = fieldsOf(subpage);
+  const { name, ...fields } = subpage;
   const [{ items }, on] = await Promise.all([
     listSubpages(db, { limit: 200, offset: 0 }),
     firstOf(db, subpage.of, { subpageId: id }),
