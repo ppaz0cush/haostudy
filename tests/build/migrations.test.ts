@@ -30,6 +30,7 @@ const CHECKSUMS = {
   '0007_subpages.sql': '08a65fe879b03e8c269ff57773f5c62136a745134936c316c1f674ab048dfc70',
   '0008_first_views.sql': 'c5782776fcb99fe5b5f11533114b16d00a70465e8f542c8cb0af775bc4eb89fb',
   '0009_ai_connections.sql': 'ee3e879f52dd32c42af3e10cd92b118d10e221de1308f187a57b7944715fc84e',
+  '0011_ai_activity.sql': '03c2d7cf03ffabeb951bb0e37fcf182a3f30e944137fdcb118c00ee50fd97a90',
 };
 
 interface Column {

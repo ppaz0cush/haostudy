@@ -177,6 +177,10 @@ const copyVersion = (
     )
     .bind(workspaceId, table, id, at, currentSchemaVersion());
 
+/** What an AI has done to a text can only be taken back with the versions `v` before and after it. */
+const IS_NOTED = `SELECT 1 FROM ai_changes n WHERE n.workspace_id = ?1 AND n.table_name = ?2 AND n.record_id = ?3
+  AND v.revision IN (n.before, n.after)`;
+
 async function thinOut(
   db: D1Database,
   workspaceId: string,
@@ -186,8 +190,8 @@ async function thinOut(
 ): Promise<D1PreparedStatement[]> {
   const { results } = await db
     .prepare(
-      `SELECT revision, written_at AS writtenAt, written_by AS writtenBy, replaced_at AS replacedAt FROM content_versions
-       WHERE workspace_id = ?1 AND table_name = ?2 AND record_id = ?3`,
+      `SELECT revision, written_at AS writtenAt, written_by AS writtenBy, replaced_at AS replacedAt FROM content_versions v
+       WHERE workspace_id = ?1 AND table_name = ?2 AND record_id = ?3 AND NOT EXISTS (${IS_NOTED})`,
     )
     .bind(workspaceId, table, id)
     .all<VersionDates>();

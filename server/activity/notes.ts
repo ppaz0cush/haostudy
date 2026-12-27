@@ -1,0 +1,111 @@
+import { currentSchemaVersion, isContentTable, type Settings, type TableName } from '@/contract';
+import { nowIso, type Id } from '@/domain';
+import { DEFINITIONS } from '../records/definitions';
+import { SQL } from '../records/statements';
+import type { Job } from './jobs';
+
+/**
+ * Writes down what a job (?1) makes of the records in `source`: how each of them was before and is after it. When it has
+ * changed a record earlier and nobody else has since, that note goes on, so that a text written in ten steps is one change.
+ */
+const noteFrom = (source: string) => `
+  INSERT INTO ai_changes
+    (workspace_id, table_name, record_id, first_revision, revision, job_id, data_version, before, after)
+  SELECT c.workspace_id, c.table_name, c.record_id, coalesce(
+    (SELECT iif(n.job_id = ?1 AND n.data_version = ?2 AND n.after = c.before, n.first_revision, NULL)
+     FROM ai_changes n
+     WHERE n.workspace_id = c.workspace_id AND n.table_name = c.table_name AND n.record_id = c.record_id
+     ORDER BY n.first_revision DESC LIMIT 1), c.revision), c.revision, ?1, ?2, c.before, c.after
+  FROM (${source}) c WHERE true
+  ON CONFLICT (workspace_id, table_name, record_id, first_revision)
+  DO UPDATE SET revision = excluded.revision, after = excluded.after, undone = 0`;
+
+/** How a record in the row \`c\` of "changes" was before, and how it is now. */
+function statesOf(table: TableName): { before: string; after: string } {
+  const present = (state: string) =>
+    `(SELECT ${state} FROM ${DEFINITIONS[table].table} t WHERE t.workspace_id = c.workspace_id AND t.id = c.record_id)`;
+  if (!isContentTable(table)) return { before: 'c.before', after: present(SQL[table].record) };
+  // What was replaced has just been kept, and is the latest of its versions.
+  const replaced = `(SELECT max(v.revision) FROM content_versions v
+    WHERE v.workspace_id = c.workspace_id AND v.table_name = c.table_name AND v.record_id = c.record_id)`;
+  return {
+    before: `iif(c.kind = 'create', NULL, CAST(${replaced} AS TEXT))`,
+    after: present('CAST(t.revision AS TEXT)'),
+  };
+}
+
+interface Batch {
+  workspaceId: string;
+  revision: number;
+  /** Who makes it. */
+  actor: string;
+}
+
+/**
+ * Statements that note everything in a batch, from what the history has about it. So nothing that is ever stored can be
+ * forgotten here. They have to run after the batch, in the same step.
+ */
+const noteBatch = (
+  db: D1Database,
+  { workspaceId, revision }: Pick<Batch, 'workspaceId' | 'revision'>,
+  jobId: Id,
+  tables: ReadonlySet<TableName>,
+): D1PreparedStatement[] =>
+  [...tables].map((table) => {
+    const { before, after } = statesOf(table);
+    return db
+      .prepare(
+        noteFrom(`SELECT c.workspace_id, c.table_name, c.record_id, c.revision, ${before} AS before, ${after} AS after
+          FROM changes c WHERE c.workspace_id = ?3 AND c.revision = ?4 AND c.table_name = ?5`),
+      )
+      .bind(jobId, currentSchemaVersion(), workspaceId, revision, table);
+  });
+
+/** Notes a batch for the job, which has gone on by it. */
+export const noteChanges = (
+  db: D1Database,
+  batch: Batch,
+  job: Job,
+  tables: ReadonlySet<TableName>,
+): D1PreparedStatement[] => [goOn(db, job, batch.actor), ...noteBatch(db, batch, job.id, tables)];
+
+/**
+ * Notes settings that are about to be changed. They belong to no workspace and have no revision, so the notes about each
+ * of them are counted. Has to run before.
+ */
+export const noteSettings = (
+  db: D1Database,
+  actor: string,
+  job: Job,
+  settings: Settings,
+): D1PreparedStatement[] => [
+  goOn(db, job, actor),
+  db
+    .prepare(
+      noteFrom(`SELECT w.id AS workspace_id, 'settings' AS table_name, r.key AS record_id,
+          1 + coalesce((SELECT max(p.revision) FROM ai_changes p
+            WHERE p.workspace_id = w.id AND p.table_name = 'settings' AND p.record_id = r.key), 0) AS revision,
+          s.value AS before, r.value AS after
+        FROM workspaces w CROSS JOIN json_each(?3) r LEFT JOIN settings s ON s.name = r.key
+        WHERE w.status = 'current' AND s.value IS NOT r.value`),
+    )
+    .bind(
+      job.id,
+      currentSchemaVersion(),
+      JSON.stringify(
+        Object.fromEntries(
+          Object.entries(settings).map(([name, value]) => [name, JSON.stringify(value)]),
+        ),
+      ),
+    ),
+];
+
+/** The job lasts longer by it. When all data were replaced in the meantime, there is no such job in the new ones yet. */
+const goOn = (db: D1Database, { id, sessionId, title }: Job, actor: string): D1PreparedStatement =>
+  db
+    .prepare(
+      `INSERT INTO ai_jobs (workspace_id, id, session_id, actor, title, started_at, changed_at)
+       SELECT w.id, ?1, ?2, ?3, ?4, ?5, ?5 FROM workspaces w WHERE w.status = 'current'
+       ON CONFLICT (workspace_id, id) DO UPDATE SET changed_at = excluded.changed_at`,
+    )
+    .bind(id, sessionId, actor, title, nowIso());

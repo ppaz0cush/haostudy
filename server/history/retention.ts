@@ -6,11 +6,15 @@ const DAY = 24 * 60 * 60_000;
 /** How long the log has every single change. Clients that were away for longer load everything again. */
 const LOG_KEPT_FOR = 90 * DAY;
 
+/** How long everything that an AI has done can be taken back. */
+const NOTES_KEPT_FOR = 365 * DAY;
+
 const names = (tables: readonly string[]) => tables.map((name) => `'${name}'`).join(', ');
 
 /**
  * Once a day, thins out changes that are older than that. What stays: the trash, edits that were overruled, how
  * concepts and questions were before the last change of each month, and how anything was before a program changed it.
+ * Of what AIs did more than a year ago, only that they did it.
  */
 export function tidyUp(
   db: D1Database,
@@ -45,5 +49,19 @@ export function tidyUp(
                AND substr(later.at, 1, 7) = substr(c.at, 1, 7)))))`,
       )
       .bind(id, limit),
+    db
+      .prepare(
+        `DELETE FROM ai_changes WHERE workspace_id = ?1 AND job_id IN
+           (SELECT j.id || kind.value FROM ai_jobs j CROSS JOIN json_each('["", "/undo"]') kind
+            WHERE j.workspace_id = ?1 AND coalesce(j.undone_at, j.changed_at) < ?2)`,
+      )
+      .bind(id, new Date(now - NOTES_KEPT_FOR).toISOString()),
+    // Nothing came of these: the change was refused, or everything in it was deleted for good.
+    db
+      .prepare(
+        `DELETE FROM ai_jobs AS j WHERE j.workspace_id = ?1 AND j.changed_at BETWEEN ?2 AND ?3
+         AND NOT EXISTS (SELECT 1 FROM ai_changes n WHERE n.workspace_id = ?1 AND n.job_id = j.id)`,
+      )
+      .bind(id, new Date(now - NOTES_KEPT_FOR).toISOString(), new Date(now - DAY).toISOString()),
   ];
 }
