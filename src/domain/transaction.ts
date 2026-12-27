@@ -47,6 +47,16 @@ export const COLLECTION_NAMES = [
   'templates',
 ] as const satisfies readonly CollectionName[];
 
+/** What has become of a record. */
+export type EntityChange = {
+  [K in CollectionName]: {
+    collection: K;
+    id: Id;
+    before: Collections[K] | undefined;
+    after: Collections[K] | undefined;
+  };
+}[CollectionName];
+
 /**
  * The port domain operations work against. The data layer implements it, applies all writes
  * atomically, and derives undo and persistence from them.

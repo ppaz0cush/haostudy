@@ -3,21 +3,13 @@ import {
   COLLECTION_NAMES,
   type CollectionName,
   type Collections,
+  type EntityChange,
   type Id,
   type Tx,
 } from '@/domain';
 import type { WorkspaceCollections } from '@/contract';
 
 export type EntityState = { readonly [K in CollectionName]: ReadonlyMap<Id, Collections[K]> };
-
-export type EntityChange = {
-  [K in CollectionName]: {
-    collection: K;
-    id: Id;
-    before: Collections[K] | undefined;
-    after: Collections[K] | undefined;
-  };
-}[CollectionName];
 
 const emptyState = (): EntityState =>
   Object.fromEntries(COLLECTION_NAMES.map((name) => [name, new Map()])) as unknown as EntityState;

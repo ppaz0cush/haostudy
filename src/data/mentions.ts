@@ -1,8 +1,7 @@
 import { create } from 'zustand';
 import type { Mention, TableName } from '@/contract';
-import { linksIn, type Concept, type Id, type Question, type RichDocument } from '@/domain';
+import { isSame, linksIn, type Concept, type Id, type Question, type RichDocument } from '@/domain';
 import type { UnsavedChange } from './gateway/types';
-import { isSame } from './merge';
 import { getGateway, persistence, useSaveStatus } from './persistence';
 
 export type { Mention } from '@/contract';

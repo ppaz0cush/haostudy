@@ -1,5 +1,5 @@
-import { isSame, readHistory, useEntities, type EarlierRecord } from '@/data';
-import type { Concept, Question } from '@/domain';
+import { readHistory, useEntities, type EarlierRecord } from '@/data';
+import { isSame, type Concept, type Question } from '@/domain';
 import { formatDateTime } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading, LoadProblem } from '@/shared/ui/feedback';

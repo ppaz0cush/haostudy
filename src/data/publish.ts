@@ -1,6 +1,5 @@
-import type { Id } from '@/domain';
-import { applyEntityChanges, type EntityChange } from './entity-store';
-import { isSame } from './merge';
+import { isSame, type EntityChange, type Id } from '@/domain';
+import { applyEntityChanges } from './entity-store';
 import { persistence, type QueuedChange } from './persistence';
 
 /** Records that came back from the trash without some of their links. */

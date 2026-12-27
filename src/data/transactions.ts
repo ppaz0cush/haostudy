@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { Id, Tx } from '@/domain';
-import { createRecordingTx, type EntityChange } from './entity-store';
+import type { EntityChange, Id, Tx } from '@/domain';
+import { createRecordingTx } from './entity-store';
 import { publish } from './publish';
 import { hasEffect, revert, type ChangeSet } from './revert';
 

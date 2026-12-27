@@ -54,7 +54,6 @@ export {
 export { fitSnapshot } from './fit-snapshot';
 export * from './legacy';
 export { isBackupDue, useLastBackup, watchForChanges } from './last-backup';
-export { isSame } from './merge';
 export { useEntities, type EntityState } from './entity-store';
 export type { EarlierRecord } from './gateway/history';
 export { useSimulation, withSimulation } from './gateway/simulated';

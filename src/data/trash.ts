@@ -4,11 +4,12 @@ import {
   type Attempt,
   type BoardNode,
   type CollectionName,
+  type EntityChange,
   type Id,
   type Relationship,
 } from '@/domain';
 import type { PurgeRequest, TrashPage } from '@/contract';
-import { createRecordingTx, useEntities, type EntityChange } from './entity-store';
+import { createRecordingTx, useEntities } from './entity-store';
 import type { DeletedRecord } from './gateway/history';
 import { idsIn } from './ids-in';
 import { getGateway, journal, persistence } from './persistence';

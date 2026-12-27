@@ -1,8 +1,8 @@
 import type { StoreApi } from 'zustand';
 import type { Settings } from '@/contract';
 import { isPreference, usePreferences } from '@/shared/preferences';
+import { isSame } from '@/domain';
 import { isLastBackup, useLastBackup } from './last-backup';
-import { isSame } from './merge';
 import { getGateway } from './persistence';
 
 /**

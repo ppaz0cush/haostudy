@@ -3,15 +3,15 @@ import {
   fitRestored,
   idsInUse,
   isLatestReview,
-  nowIso,
+  isSame,
+  NO_DATES,
   removeReview,
+  revertedFields,
   takeBackCorrection,
-  type CollectionName,
-  type Collections,
+  type EntityChange,
   type Id,
 } from '@/domain';
-import { createRecordingTx, type EntityChange, type RecordingTx } from './entity-store';
-import { applyListChange, isSame } from './merge';
+import { createRecordingTx, type RecordingTx } from './entity-store';
 
 export interface ChangeSet {
   changes: readonly EntityChange[];
@@ -81,8 +81,6 @@ function revertRatings(tx: RecordingTx, changes: readonly EntityChange[]): Reado
   return questionIds;
 }
 
-const NO_DATES = { createdAt: null, updatedAt: null, datesSetAt: null };
-
 /** Changes without an edit: undoing a later one sets a new date, and the review before it can go. */
 const NOT_EDITED = { ...NO_DATES, previousConfidence: null };
 
@@ -110,25 +108,3 @@ function isWorkedOnSince(tx: RecordingTx, changes: readonly EntityChange[]): boo
     return isEdited || usedElsewhere.has(id);
   });
 }
-
-function revertedFields<T extends Collections[CollectionName]>(
-  before: T,
-  after: T,
-  current: T,
-  restoresDates: boolean,
-): Partial<T> {
-  const patch: Partial<T> = {};
-  for (const key of new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof T>) {
-    if (isSame(before[key], after[key])) continue;
-    if (key === 'datesSetAt') Object.assign(patch, { datesSetAt: nowIso() });
-    else if (key === 'updatedAt' && !restoresDates) Object.assign(patch, { updatedAt: nowIso() });
-    else if (isSame(current[key], after[key])) patch[key] = before[key];
-    else if (isIdList(before[key]) && isIdList(after[key]) && isIdList(current[key])) {
-      patch[key] = applyListChange(after[key], before[key], current[key]) as T[keyof T];
-    }
-  }
-  return patch;
-}
-
-const isIdList = (value: unknown): value is readonly Id[] =>
-  Array.isArray(value) && value.every((item) => typeof item === 'string');

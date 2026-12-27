@@ -1,6 +1,7 @@
 import {
   documentIdFor,
   documentToPlainText,
+  isSame,
   mergeBlocks,
   nowIso,
   type DocBlock,
@@ -8,7 +9,6 @@ import {
   type RichDocument,
 } from '@/domain';
 import { createContentCache, type ContentEntry } from './content-cache';
-import { isSame } from './merge';
 import { persistence } from './persistence';
 
 const cache = createContentCache('documents');
