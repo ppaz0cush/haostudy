@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toClientId } from '@/contract';
 import { createApp } from '../app';
-import { askServer, createAi, listAis, ORIGIN, sendForm, statusAtMcp } from '../testing/ai';
+import { askServer, createAi, listAis, ORIGIN, sendForm, statusAtMcp } from '../testing/sign-in';
 import { createClient, signedInClient, type Client } from '../testing/client';
 import { resetDatabase } from '../testing/database';
 import type { Tokens } from './tokens';

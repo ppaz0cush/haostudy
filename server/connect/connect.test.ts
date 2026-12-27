@@ -17,7 +17,7 @@ import {
   requestOf,
   sendForm,
   statusAtMcp,
-} from '../testing/ai';
+} from '../testing/sign-in';
 import { signedInClient, type Client as User } from '../testing/client';
 import { startWorkspace } from '../testing/database';
 import type { Tokens } from './tokens';

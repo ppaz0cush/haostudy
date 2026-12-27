@@ -27,7 +27,7 @@ every server that runs on Cloudflare (`CF-Worker`). The AI is let in all the sam
 than registration, where nobody checks the way back either: anybody can register the same one, and the page shows the user the same host. A description that arrives and does not
 fit is refused, whatever the way back is.
 
-To see an AI renew its access without waiting for an hour: `ACCESS_TOKEN_SECONDS=60 npm run dev`. The website does not know this setting. `server/testing/ai.ts` plays an AI in tests.
+To see an AI renew its access without waiting for an hour: `ACCESS_TOKEN_SECONDS=60 npm run dev`. The website does not know this setting. `server/testing/sign-in.ts` plays an AI in tests.
 
 ## What protects against what
 

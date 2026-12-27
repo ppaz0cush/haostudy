@@ -9,7 +9,7 @@ import {
   requestOf,
   statusAtMcp,
   createAi,
-} from '../testing/ai';
+} from '../testing/sign-in';
 import { createClient, proofOf, signedInClient, type Client } from '../testing/client';
 import { resetDatabase } from '../testing/database';
 

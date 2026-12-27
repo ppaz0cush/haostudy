@@ -1,0 +1,203 @@
+{
+  "get_overview": {},
+  "search": {
+    "query": {
+      "type": "string",
+      "isRequired": true
+    },
+    "types": {
+      "type": "string[]",
+      "values": "concept question topic board"
+    },
+    "archived": {
+      "type": "string",
+      "values": "no yes any"
+    },
+    "offset": {
+      "type": "integer"
+    },
+    "limit": {
+      "type": "integer"
+    }
+  },
+  "fetch": {
+    "id": {
+      "type": "string",
+      "isRequired": true
+    },
+    "from": {
+      "type": "integer"
+    }
+  },
+  "list_records": {
+    "kind": {
+      "type": "string",
+      "isRequired": true,
+      "values": "concepts questions boards topics subpages connections connection_kinds board_nodes reviews attempts mentions views templates drawings files"
+    },
+    "text": {
+      "type": "string"
+    },
+    "topicIds": {
+      "type": "string[]"
+    },
+    "topicMatch": {
+      "type": "string",
+      "values": "any none empty filled"
+    },
+    "conceptIds": {
+      "type": "string[]"
+    },
+    "conceptMatch": {
+      "type": "string",
+      "values": "any none empty filled"
+    },
+    "subpageId": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string[]",
+      "values": "new editing learning solid"
+    },
+    "priority": {
+      "type": "string[]",
+      "values": "high medium low"
+    },
+    "confidence": {
+      "type": "integer[]"
+    },
+    "needsPractice": {
+      "type": "boolean"
+    },
+    "notReviewedForDays": {
+      "type": "integer"
+    },
+    "document": {
+      "type": "string",
+      "values": "any with without"
+    },
+    "answer": {
+      "type": "string",
+      "values": "any with without"
+    },
+    "isolated": {
+      "type": "boolean"
+    },
+    "archived": {
+      "type": "string",
+      "values": "no yes any"
+    },
+    "kindIds": {
+      "type": "string[]"
+    },
+    "questionId": {
+      "type": "string"
+    },
+    "boardId": {
+      "type": "string"
+    },
+    "of": {
+      "type": "string"
+    },
+    "advanced": {
+      "type": "string"
+    },
+    "sort": {
+      "type": "string",
+      "values": "modified created title practice"
+    },
+    "onlyTitles": {
+      "type": "boolean"
+    },
+    "limit": {
+      "type": "integer"
+    },
+    "offset": {
+      "type": "integer"
+    }
+  },
+  "get_graph": {
+    "of": {
+      "type": "string",
+      "isRequired": true
+    },
+    "depth": {
+      "type": "integer"
+    },
+    "direction": {
+      "type": "string",
+      "values": "any outgoing incoming"
+    },
+    "kindIds": {
+      "type": "string[]"
+    },
+    "limit": {
+      "type": "integer"
+    }
+  },
+  "read_text": {
+    "id": {
+      "type": "string",
+      "isRequired": true
+    },
+    "format": {
+      "type": "string",
+      "values": "parts blocks"
+    },
+    "offset": {
+      "type": "integer"
+    }
+  },
+  "get_file": {
+    "id": {
+      "type": "string",
+      "isRequired": true
+    },
+    "from": {
+      "type": "integer"
+    }
+  },
+  "get_history": {
+    "id": {
+      "type": "string",
+      "isRequired": true
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "from": {
+      "type": "integer"
+    },
+    "before": {
+      "type": "integer"
+    }
+  },
+  "list_trash": {
+    "entry": {
+      "type": "string"
+    },
+    "offset": {
+      "type": "integer"
+    },
+    "after": {
+      "type": "string"
+    },
+    "withoutOwner": {
+      "type": "boolean"
+    }
+  },
+  "get_settings": {},
+  "get_screen": {},
+  "navigate": {
+    "id": {
+      "type": "string"
+    },
+    "view": {
+      "type": "string",
+      "values": "page side_panel graph"
+    },
+    "path": {
+      "type": "string"
+    }
+  }
+}

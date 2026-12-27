@@ -1,54 +1,25 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createClient } from '../testing/client';
+import {
+  isForTheApp,
+  nameOf,
+  readApi,
+  type Api,
+  type Operation,
+  type Schema,
+} from '../testing/openapi';
 
-type Schema = Record<string, unknown>;
-interface Parameter {
-  $ref?: string;
-  name: string;
-  in: string;
-  description?: string;
-}
-interface Operation {
-  summary?: string;
-  description?: string;
-  tags?: string[];
-  parameters?: Parameter[];
-  requestBody?: { content: Record<string, { schema: Schema }> };
-  responses: Record<string, { $ref?: string; content?: Record<string, { schema: Schema }> }>;
-}
-interface Document {
-  tags: { name: string; description: string }[];
-  paths: Record<string, Record<string, Operation>>;
-  components: {
-    schemas: Record<string, Schema>;
-    parameters: Record<string, Parameter>;
-    responses: Record<string, Operation['responses'][string]>;
-  };
-}
-
-/** These are for the app itself. Everything else is for programs that know nothing but this document. */
-const FOR_THE_APP = ['Synchronization', 'Settings', 'Account', 'Maintenance', 'History and trash'];
-
-let document: Document;
-let all: (Operation & { route: string })[];
+let document: Api['document'];
+let all: Api['all'];
 let forPrograms: typeof all;
 
 beforeAll(async () => {
-  document = await createClient().ask<Document>('GET', '/openapi.json');
-  all = Object.entries(document.paths).flatMap(([path, methods]) =>
-    Object.entries(methods).map(([method, operation]) => ({
-      ...operation,
-      route: `${method.toUpperCase()} ${path}`,
-    })),
-  );
-  forPrograms = all.filter(({ tags }) => !tags?.some((tag) => FOR_THE_APP.includes(tag)));
+  ({ document, all } = await readApi());
+  forPrograms = all.filter((operation) => !isForTheApp(operation));
 });
 
 /** The routes for which something is missing. */
 const without = (operations: typeof all, has: (operation: Operation) => unknown): string[] =>
   operations.filter((operation) => !has(operation)).map(({ route }) => route);
-
-const nameOf = (reference: unknown): string => String(reference).split('/').at(-1)!;
 
 /** Everything inside of a schema, without following references. */
 const within = (value: unknown): Schema[] =>
@@ -66,11 +37,8 @@ describe('the description for programs', () => {
   });
 
   it('explains every parameter', () => {
-    const unexplained = forPrograms.flatMap(({ route, parameters = [] }) =>
-      parameters
-        .map(({ $ref, ...own }) => ($ref ? document.components.parameters[nameOf($ref)]! : own))
-        .filter(({ description }) => !description)
-        .map(({ name }) => `${route}: ${name}`),
+    const unexplained = forPrograms.flatMap(({ route, parameters }) =>
+      parameters.filter(({ description }) => !description).map(({ name }) => `${route}: ${name}`),
     );
     expect(unexplained).toEqual([]);
   });

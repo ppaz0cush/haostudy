@@ -1,35 +1,10 @@
 import { useEffect } from 'react';
-import { NODE_SHAPES } from '@/domain';
+import { CHOICES, type Preferences } from '@/domain';
 import { createPersistedStore, z, type Remembered } from '../lib/persisted-store';
-
-/** What can be chosen. The first value of each applies until the user chooses another one. */
-const CHOICES = {
-  theme: ['dark', 'light', 'system'],
-  density: ['compact', 'comfortable'],
-  interfaceScale: ['default', 'small', 'large'],
-  documentWidth: ['normal', 'wide'],
-  documentTextSize: ['default', 'small', 'large'],
-  boardGrid: [true, false],
-  boardSnap: [false, true],
-  boardMinimap: [false, true],
-  boardLabels: ['auto', 'always'],
-  boardTool: ['hand', 'select'],
-  newNodeShape: ['rounded', ...NODE_SHAPES],
-  explorationDepth: [1, 2, 3],
-} as const;
-
-export type Preferences = {
-  -readonly [K in keyof typeof CHOICES]: (typeof CHOICES)[K][number];
-};
 
 const REMEMBERED = Object.fromEntries(
   Object.entries(CHOICES).map(([name, values]) => [name, z.literal([...values]).catch(values[0])]),
 ) as unknown as Remembered<Preferences>;
-
-/** Whether this version of the app knows a preference that comes from somewhere else, and its value. */
-export const isPreference = (name: string, value: unknown): boolean =>
-  Object.hasOwn(CHOICES, name) &&
-  (CHOICES[name as keyof Preferences] as readonly unknown[]).includes(value);
 
 /**
  * The same on all computers: `src/data` exchanges them with the server. This copy in the browser is what the first

@@ -8,7 +8,7 @@ const MEANING = {
   topic:
     'An area of knowledge. Concepts, questions and boards can belong to several. Its fundamentals are what to learn first, in this order',
   subpage:
-    'A page that the user has made in Knowledge, Questions or Boards for what belongs together, and put it there by hand. The app calls it a page. GET /subpages lists them',
+    'A page that the user has made in Knowledge, Questions or Boards for what belongs together, and put it there by hand. The app calls it a page',
   connection:
     'Says how two concepts relate, such as "Redis uses hash slots". It reads from both sides, "Hash slots are used by Redis". What it says is its kind, or its label when the kind is not precise enough',
   board:
@@ -23,7 +23,7 @@ const MEANING = {
   document:
     'The text of a concept or template, the answer of a question, or an attempt. It consists of blocks, such as paragraphs, lists, tables, code and drawings',
   template:
-    'The headings that the user starts a kind of text with, such as the answer to a design problem. It is no knowledge. GET /templates has all of them: when you write a new text, begin with the one that fits',
+    'The headings that the user starts a kind of text with, such as the answer to a design problem. It is no knowledge. When you write a new text, begin with the one that fits',
   status:
     'How far a concept or question is. Only the user decides: new is only noted down, editing is still being written, learning is ready and being learned, solid is known well',
   priority: 'How important it is for the user: high, medium or low',
