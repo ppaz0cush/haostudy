@@ -569,11 +569,15 @@ describe('undoing on the server', () => {
 
   it('takes back practice, and keeps what the user has practiced since', async () => {
     const id = await he((copy) => createQuestion(copy, { title: 'Vì sao?' }).id);
+    // Two reviews of the same millisecond would have no order.
+    const later = () => new Promise((resolve) => setTimeout(resolve, 2));
     const first = await he((copy) => recordReview(copy, id, 2)!);
+    await later();
     await change('Work', (copy) => {
       removeReview(copy, first);
       recordReview(copy, id, 5);
     });
+    await later();
     await he((copy) => recordReview(copy, id, 3));
     expect(await undo()).toEqual([]);
     expect(await all('SELECT confidence, review_count AS count FROM questions')).toEqual([

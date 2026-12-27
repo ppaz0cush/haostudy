@@ -200,6 +200,8 @@ The user SHALL be able to undo a whole job with "Undo all", without a question b
 
 - **WHEN** an AI has changed a text, and the user has written in it since
 - **THEN** it goes back paragraph by paragraph, and every sentence of the user that was in it is still there, also when the AI had split, joined or moved his paragraphs
+- **AND** a sentence of his that would go with the paragraph of the AI comes back beside what there is now, and is named; it may be there twice then
+- **AND** when the AI had split, joined, moved or rewritten his paragraph, his own one may come back complete, also with a sentence that he has deleted since
 
 #### Scenario: Something stays
 

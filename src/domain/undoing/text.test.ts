@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { markdownToBlocks } from '../document/markdown-parser';
+import { blocksToMarkdown } from '../document/markdown-writer';
 import type { DocBlock } from '../entities/document';
 import { takeBackText } from './text';
 
@@ -148,7 +149,89 @@ describe('taking back a text', () => {
     expect(takeBack('a:one b:two', 'a:one_two', 'a:one_two_mine')).toBe(
       'a:one_two_mine b:two | stayed: a',
     );
-    expect(takeBack('a:one b:two', 'a:one_two', 'mine')).toBe('mine b:two');
+    // "Two" was only moved. "One" is what he has deleted.
+    expect(takeBack('a:one b:two', 'a:one_two', 'mine')).toBe('mine b:two | deleted: a');
+  });
+
+  it('loses no sentence of his of which all words are also somewhere else', () => {
+    const rest = ' r:TTL_dài_và_ngắn,_mà_đọc_chậm_thì_sao_🧠?';
+    const undo = (before: string, after: string, current: string) =>
+      takeBack(before + rest, after + rest, current + rest).replace(rest, '');
+    for (const his of ['TTL_ngắn_thì_đọc_chậm_🧠.', 'TTL_ngắn.']) {
+      // The change has divided a paragraph, and he has changed or deleted the first part.
+      const divided = [`a:One._${his}`, `a:One. b:${his}`] as const;
+      expect(undo(...divided, `a:Mine. b:${his}`)).toBe(`a:Mine. b:${his} | stayed: a b`);
+      expect(undo(...divided, `b:${his}`)).toBe(`b:${his} | stayed: b`);
+      // It has put it into another paragraph.
+      const moved = [`a:One._${his} b:Two.`, `a:One. b:Two._${his}`] as const;
+      expect(undo(...moved, `a:Mine. b:Two._${his}`)).toBe(
+        `a:Mine. a-2:${his} b:Two. | stayed: a a-2`,
+      );
+      expect(undo(...moved, `b:Two._${his}`)).toBe(`a:${his} b:Two. | stayed: a`);
+      expect(undo(`a:One. b:${his}`, `a:One._${his}`, `a:One._${his} b:Mine.`)).toBe(
+        `a:One. b:Mine. b-2:${his} | stayed: b-2`,
+      );
+      expect(undo(`t[a:${his}]`, `t b:${his}`, `t[mine] b:${his}`)).toBe(
+        `t[mine] a:${his} | stayed: t`,
+      );
+      // The app has kept what he has written in a tab that was behind.
+      expect(undo(`a:${his}`, `a:New._${his}`, `a:Mine. a-2:New._${his}`)).toBe(
+        `a:Mine. a-3:${his} | stayed: a-3`,
+      );
+      // He had it twice.
+      expect(
+        undo(`a:One._${his} b:${his}`, `a:One. c:${his} b:${his}`, `a:Mine. c:${his} b:${his}`),
+      ).toBe(`a:Mine. c:${his} b:${his} | stayed: a c`);
+    }
+    // Each part of it is also in other sentences.
+    const parts = 'x:one_two_three_four_five y:two_three_four_five_six';
+    const his = 'one_two_three_four_five_six';
+    expect(takeBack(`a:${his} ${parts}`, `b:${his} ${parts}`, `a:mine b:${his} ${parts}`)).toBe(
+      `a:mine b:${his} ${parts} | stayed: b`,
+    );
+  });
+
+  it('does not take what the change has made of a sentence for his, nor bring back what he has deleted', () => {
+    const [his, made] = ['TTL_ngắn_thì_đọc_chậm.', 'TTL_ngắn_thì_viết_chậm.'];
+    expect(takeBack(`a:${his} b`, `a:${made} b`, `a:${made} b mine`)).toBe(`a:${his} b mine`);
+    // He has deleted it: then nobody but this list still knows how it was.
+    expect(takeBack(`a:${his} b`, `a:${made} b`, 'b')).toBe('b | deleted: a');
+    expect(takeBack('a:TTL_ngắn. b', 'a:TTL_ngắn_lắm. b', 'b')).toBe('b | deleted: a');
+    // The change has only touched the paragraph out of which he has deleted it.
+    expect(takeBack(`a:One._${his}`, `a:New._One._${his}`, 'a:New._One.')).toBe(
+      'a:New._One. | stayed: a',
+    );
+    expect(takeBack(`a:One._${his} b`, `a:New._One._${his} b`, 'b')).toBe('b');
+  });
+
+  it('gives back a sentence as it looked, and a table, code or picture as a whole', () => {
+    const block = (id: string, markdown: string) => ({ ...markdownToBlocks(markdown)[0]!, id });
+    const rest = block('r', 'TTL dài và ngắn, mà đọc chậm thì sao?');
+    const undo = (one: DocBlock, mine: DocBlock) => {
+      const moved = block('b', 'Của AI. TTL ngắn thì đọc chậm.');
+      return takeBackText([one, rest], [moved, rest], [mine, moved, rest]);
+    };
+    const bold = undo(
+      block('a', 'Một. TTL **ngắn** thì [đọc](https://example.com) chậm. Hai.'),
+      block('a', 'Của tôi.'),
+    );
+    expect(blocksToMarkdown(bold.blocks)).toBe(
+      blocksToMarkdown([
+        block('a', 'Của tôi.'),
+        block('a-2', 'TTL **ngắn** thì [đọc](https://example.com) chậm.'),
+        rest,
+      ]),
+    );
+    for (const markdown of [
+      '| Một | Hai |\n| --- | --- |\n| TTL ngắn thì đọc chậm. | 🧠 |',
+      '```ts\nconst a = 1;\nTTL ngắn thì đọc chậm.\n```',
+      '![TTL ngắn thì đọc chậm.](https://example.com/cache.png)',
+    ]) {
+      const [one, mine] = [block('a', markdown), block('a', 'Của tôi.')];
+      const { blocks, stayed } = undo(one, mine);
+      expect(blocks).toEqual([mine, { ...one, id: 'a-2' }, rest]);
+      expect(stayed).toEqual(['a-2']);
+    }
   });
 
   it('gives back the earlier version when he has decided for the one that is taken back', () => {
@@ -193,6 +276,17 @@ describe('taking back a text', () => {
       'a:mine b:new | stayed: a',
     );
     expect(takeBack('a b', 't[a b]', 't[a b] c', { only: new Set(['t']) })).toBe('a b c');
+    // He has put a sentence of the change into another paragraph since.
+    const said = 'TTL_ngắn_thì_đọc_chậm.';
+    expect(takeBack('a b', `a:${said} b`, `a:mine b:${said}`, { only })).toBe(
+      `a:mine b:${said} | stayed: a b`,
+    );
+    expect(takeBack('a b', `a:new b:${said}`, `a:mine b:${said}`, { only })).toBe(
+      `a:mine b:${said} | stayed: a b`,
+    );
+    expect(takeBack('a b', 'a:TTL_ngắn. b', 'a:mine b:TTL_ngắn.', { only })).toBe(
+      'a:mine b:TTL_ngắn. | stayed: a',
+    );
   });
 
   it('works with real texts, however long they are', () => {
