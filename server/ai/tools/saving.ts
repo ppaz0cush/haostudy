@@ -6,6 +6,17 @@ import { ApiError } from '../../http/errors';
 import { ofRecord, type RecordStep, type Step } from '../../shared/steps';
 
 export const MOST_AT_ONCE = 50;
+/** The free plan of Cloudflare allows 10 ms of computing for a call: see docs/testing.md. */
+export const MOST_CHARACTERS = 30_000;
+
+export function requireShortEnough(texts: readonly (string | undefined)[]): void {
+  const characters = texts.reduce((sum, text = '') => sum + text.length, 0);
+  if (characters <= MOST_CHARACTERS) return;
+  throw new ApiError(
+    'bad_request',
+    `All texts together have ${characters} characters, and ${MOST_CHARACTERS} is the most in one call. Send the rest in further calls. A single text that is longer can be continued with edit_text and "add_at_end"`,
+  );
+}
 
 /** An AI sends the same tool for what is new and for what it changes, so that there are fewer to choose from. */
 export const which = {
@@ -21,7 +32,7 @@ const { markdown } = newTextSchema.shape;
 /** A text that something new comes with. The one of something that exists is protected by the rules of edit_text. */
 export const firstText = (what: string) =>
   markdown.meta({
-    description: `${what}, as Markdown. Only for a new one; for one that exists, use edit_text. ${markdown.meta()?.description}`,
+    description: `${what}, as Markdown, with code, commands and names from code in backticks. Only for a new one; for one that exists, use edit_text. ${markdown.meta()?.description}`,
   });
 
 /** Nothing is no text, and not an empty one. */

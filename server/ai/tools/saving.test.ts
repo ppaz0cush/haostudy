@@ -11,7 +11,7 @@ interface Saved {
   url: string;
 }
 
-const LONG = `# Dài\n\n${'Một đoạn văn rất dài với 🎉. '.repeat(3000)}`;
+const LONG = `# Dài\n\n${'Một đoạn văn rất dài với 🎉. '.repeat(900)}`;
 const CODE = '```sql\nSELECT * FROM "tủ lạnh" WHERE a < 1 && b > 2;\n```';
 
 let program: Program;
@@ -78,6 +78,7 @@ describe('concepts', () => {
     expect((await save(...Array.from({ length: 51 }, () => ({ title: 'x' })))).error).toContain(
       '50',
     );
+    expect((await save({ title: 'x', markdown: LONG }, { title: LONG })).error).toContain('30000');
     expect(await total('/concepts')).toBe(1);
     expect(await ai.steps()).toBe(0);
   });

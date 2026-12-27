@@ -25,7 +25,7 @@ import {
   type Subquery,
   withIds,
 } from '../shared/selection';
-import type { RecordStep } from '../shared/steps';
+import type { RecordStep, Step } from '../shared/steps';
 import { differing, type WorkingCopy } from '../shared/working-copy';
 import {
   ENDS,
@@ -99,8 +99,8 @@ export const loadToConnect = (
   select('relationships', isBetween(conceptIds)),
 ];
 
-/** Returns the one that exists already when it would say the same. */
-export function connect(copy: WorkingCopy, { kindId, ...draft }: NewConnection): ConnectionAnswer {
+/** Returns the id of the one that exists already when it would say the same. */
+export function connect(copy: WorkingCopy, { kindId, ...draft }: NewConnection): Id {
   const { sourceId, targetId } = draft;
   if (sourceId === targetId) {
     throw new ApiError('bad_request', 'body.targetId: a concept cannot be connected with itself');
@@ -110,14 +110,16 @@ export function connect(copy: WorkingCopy, { kindId, ...draft }: NewConnection):
   requireReferences(copy, 'relationshipTypes', 'body.kindId', kindId ? [kindId] : []);
   const connection = createRelationship(copy, { ...draft, ...(kindId && { typeId: kindId }) });
   if (!connection) throw new Error('Both concepts exist, so there has to be a connection');
-  return answerWith(copy, connection.id);
+  return connection.id;
 }
 
+export const newConnection = (draft: NewConnection): Step<ConnectionAnswer> => ({
+  load: loadToConnect([draft.sourceId, draft.targetId], [draft.kindId]),
+  change: (copy) => answerWith(copy, connect(copy, draft)),
+});
+
 export const addConnection = (editor: Editor, draft: NewConnection): Promise<ConnectionAnswer> =>
-  edit(editor, {
-    load: loadToConnect([draft.sourceId, draft.targetId], [draft.kindId]),
-    change: (copy) => connect(copy, draft),
-  });
+  edit(editor, newConnection(draft));
 
 const endsOf = (id: Id): Subquery => {
   const connection = `FROM relationships r WHERE r.workspace_id = ${CURRENT_WORKSPACE} AND r.id = ?`;

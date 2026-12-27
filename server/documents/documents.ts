@@ -78,7 +78,7 @@ export function textEdit(
       if (isWholeText && !editor.expected && !seen && !isEmptyDocument(before)) {
         throw new ApiError(
           'version_required',
-          'There is a text already. Read it first and send its version along (the API takes it as If-Match), so that you replace nothing that you have not seen. To change only some paragraphs, use POST /documents/{id}/blocks and PUT or DELETE /documents/{id}/blocks/{blockId}',
+          'There is a text already. Read it first and send its version along (the API takes it as If-Match), so that you replace nothing that you have not seen. To change only some paragraphs, send only these: POST /documents/{id}/blocks',
         );
       }
       const version = document?.version ?? 'there is no text yet';
@@ -127,10 +127,14 @@ function requireNothingLost(endangered: readonly DocBlock[]): void {
 }
 
 /** What is only in one of two texts, compared by their outermost blocks. */
-function differenceOf(before: readonly DocBlock[], after: readonly DocBlock[]) {
+function differenceOf(
+  before: readonly DocBlock[],
+  after: readonly DocBlock[],
+  keyOf: (block: DocBlock) => unknown,
+) {
   const without = (blocks: readonly DocBlock[], others: readonly DocBlock[]) => {
-    const known = new Set(others.map((block) => JSON.stringify(block)));
-    return blocks.filter((block) => !known.has(JSON.stringify(block)));
+    const known = new Set(others.map(keyOf));
+    return blocks.filter((block) => !known.has(keyOf(block)));
   };
   return { written: without(after, before), removed: without(before, after) };
 }
@@ -147,11 +151,12 @@ export function textReplacement({
     change: (before) => {
       if (markdown === undefined) {
         const blocks = acceptBlocks(sent, blocksById(before));
-        return { blocks, ...differenceOf(before, blocks) };
+        return { blocks, ...differenceOf(before, blocks, (block) => JSON.stringify(block)) };
       }
       const { blocks, endangered } = replaceWithMarkdown(before, markdown, idPrefix);
       if (!discardFormatting) requireNothingLost(endangered);
-      return { blocks, ...differenceOf(before, blocks) };
+      // What has stayed is still the same object.
+      return { blocks, ...differenceOf(before, blocks, (block) => block) };
     },
   };
 }

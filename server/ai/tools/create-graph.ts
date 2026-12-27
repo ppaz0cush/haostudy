@@ -17,12 +17,10 @@ import { ofRecord, placed, together, within, type Step } from '../../shared/step
 import { addressOf } from '../addresses';
 import { defineChange } from '../tool';
 import { resolveNames } from './graph-names';
-import { firstText, textFrom } from './saving';
+import { firstText, MOST_CHARACTERS, requireShortEnough, textFrom } from './saving';
 
-const MOST_CONCEPTS = 40;
-const MOST_CONNECTIONS = 100;
-/** Reading Markdown is what takes the time. */
-const MOST_CHARACTERS = 120_000;
+const MOST_CONCEPTS = 20;
+const MOST_CONNECTIONS = 40;
 
 const { title, description } = newConceptSchema.shape;
 
@@ -42,6 +40,7 @@ const input = z.strictObject({
         }),
         description: description.meta({ description: 'What it is, in one or two sentences' }),
         markdown: firstText('Everything else that is worth knowing about it'),
+        references: newConceptSchema.shape.references,
       }),
     )
     .min(1)
@@ -76,22 +75,27 @@ type Graph = z.output<typeof input>;
 export const createGraphTool = defineChange({
   name: 'create_graph',
   title: 'Create a graph',
-  description: `Creates concepts, the connections between them and a board that shows all of it, in one step: everything or nothing. Use it when the user wants to have a subject as a graph, map or overview. At most ${MOST_CONCEPTS} concepts, ${MOST_CONNECTIONS} connections and ${MOST_CHARACTERS} characters in all texts together.
+  description: `Creates concepts, the connections between them and a board that shows all of it, in one step: everything or nothing. Use it when the user wants to have a subject as a graph, map or overview. At most ${MOST_CONCEPTS} concepts, ${MOST_CONNECTIONS} connections and ${MOST_CHARACTERS} characters in all texts together. For more, call it again with the boardId of the answer; connections can name the concepts from before by their titles.
 
 Before: call get_overview for the topics and the kinds of connections, and search for the subject, because concepts that exist are used again. They do not change, also not by a description or text that you send for them; the answer names them.
 
 What makes a good graph:
-- Usually 8 to 20 concepts. Each is one idea with a short title, a description of one or two sentences that explains it, and a text with what one has to know to talk about it: how it works, why, an example or code, and what goes wrong.
-- Every connection is a sentence that is true when you read it aloud, source first: "Consumer group" "consists of" "Consumer". Choose the kind that says most; "related to" says hardly anything. If none fits, add your own words as \`label\`.
+- Usually 8 to 16 concepts. Each is one idea with a short title, a description of one or two sentences that explains it, and a text with what one has to know to talk about it: how it works, why, an example or code, and what goes wrong.
+- Every connection is a sentence that is true when you read it aloud, source first: "Consumer" "part of" "Consumer group". Choose the kind that says most; "related to" says hardly anything. If none fits, add your own words as \`label\`.
 - Every concept is connected, and only with what it really has to do with: about one and a half times as many connections as concepts.
 - Write in the language of the user.
 
-The board is arranged for you, from top to bottom by the direction of the connections, so let the general lead to the particular. The answer has its \`url\`: give it to the user.`,
+The board is arranged for you, from top to bottom by the direction of the connections. The answer has its \`url\`: give it to the user.`,
   effect: 'changes',
   input,
   covers: [],
   async run({ env, editor, origin }, graph) {
-    requireLimits(graph);
+    if ((graph.newBoard === undefined) === (graph.boardId === undefined)) {
+      throw new ApiError('bad_request', 'It needs either `newBoard` or `boardId`');
+    }
+    requireShortEnough(
+      graph.concepts.flatMap((concept) => [concept.title, concept.description, concept.markdown]),
+    );
     const [titles, { kinds }] = await Promise.all([
       listTitles(env.DB),
       read(env.DB, { kinds: all('relationshipTypes') }),
@@ -140,7 +144,7 @@ The board is arranged for you, from top to bottom by the direction of the connec
           ),
         );
         const board = boardWith(graph, [...created.map(({ id }) => id), ...usedIds]).change(copy);
-        const connectionIds = [...new Set(drawn.map(({ id }) => id))];
+        const connectionIds = [...new Set(drawn)];
         const isOld = (id: Id) => before.has(id);
         return {
           board: { ...board, url: addressOf(origin, 'board', board.id) },
@@ -149,7 +153,11 @@ The board is arranged for you, from top to bottom by the direction of the connec
             connections: connectionIds.filter((id) => !isOld(id)).length,
           },
           usedAgain: {
-            concepts: usedAgain,
+            concepts: usedAgain.map(({ id, title: name, archivedAt }) => ({
+              id,
+              title: name,
+              isArchived: archivedAt !== null,
+            })),
             connections: connectionIds.filter(isOld).length,
           },
           ...(usedAgain.length > 0 && { note: UNCHANGED }),
@@ -162,31 +170,17 @@ The board is arranged for you, from top to bottom by the direction of the connec
 const UNCHANGED =
   'The concepts in usedAgain existed already and are as they were: nothing that you have sent for them was saved. To add something to one of them, use edit_text';
 
-function requireLimits({ concepts, newBoard: name, boardId }: Graph): void {
-  if ((name === undefined) === (boardId === undefined)) {
-    throw new ApiError('bad_request', 'It needs either `newBoard` or `boardId`');
-  }
-  const characters = concepts.reduce(
-    (sum, concept) =>
-      sum +
-      [concept.title, concept.description, concept.markdown].reduce(
-        (length, text = '') => length + text.length,
-        0,
-      ),
-    0,
-  );
-  if (characters <= MOST_CHARACTERS) return;
-  throw new ApiError(
-    'bad_request',
-    `All texts together have ${characters} characters, and ${MOST_CHARACTERS} is the most. Create the graph with shorter texts, and add the rest with edit_text`,
-  );
-}
-
 const creationOf = (
-  { title: name = '', description: about = '', markdown }: Graph['concepts'][number],
+  { title: name = '', description: about = '', markdown, references }: Graph['concepts'][number],
   { topicIds = [] }: Graph,
 ): Step<ConceptAnswer> =>
-  newConcept({ title: name, description: about, topicIds, document: textFrom(markdown) });
+  newConcept({
+    title: name,
+    description: about,
+    topicIds,
+    references,
+    document: textFrom(markdown),
+  });
 
 /** What it loads depends only on concepts that exist, so the new ones can be missing until they have an id. */
 function boardWith(

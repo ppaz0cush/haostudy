@@ -3,7 +3,7 @@ import type { StorageChange } from './gateway/types';
 import { createConnection } from './server/connection';
 import { createServerGateway } from './server/gateway';
 import { generate, type Dataset } from './testing-demo';
-import { programActions } from './testing-program';
+import { aiActions, programActions } from './testing-program';
 import { asSent, createServer } from './testing-server';
 
 /**
@@ -208,16 +208,33 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
   action = 'Backup';
   await gateway.exportAll();
 
+  const headers = {
+    Authorization: `Bearer ${key}`,
+    'Content-Type': 'application/json',
+    Accept: 'application/json, text/event-stream',
+  };
   const program = programActions(async (method, path, content) => {
     const response = await measure(`http://localhost${API_PATH}${path}`, {
       method,
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      headers,
       ...(content && { body: JSON.stringify(content) }),
     });
     if (!response.ok) throw new Error(`${action}: ${await response.text()}`);
     return response.json();
   }, snapshot);
-  for (const [name, act] of program) {
+  const ai = aiActions(async (name, input) => {
+    const params = { name, arguments: { job: 'Measure', ...input } };
+    const response = await measure('http://localhost/mcp', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params }),
+    });
+    // It comes as an event, "data: {…}".
+    const [data = ''] = /\{.*\}/.exec(await response.text()) ?? [];
+    const { result } = JSON.parse(data);
+    if (!result || result.isError) throw new Error(`${action}: ${JSON.stringify(result)}`);
+  }, snapshot);
+  for (const [name, act] of [...program, ...ai]) {
     action = name;
     for (let run = 0; run < runs; run++) await act(run);
   }
