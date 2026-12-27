@@ -104,3 +104,19 @@ it('an AI saves one, writes in it, and deletes it', async () => {
   await ai.ask('delete_records', { job, records: [{ type: 'template', id: saved.id }] });
   expect((await list()).map(({ id }) => id)).toEqual(['tpl_design', 'tpl_empty']);
 });
+
+it('"Undo all" takes back what an AI has created, renamed, rewritten and deleted', async () => {
+  const before = await list();
+  const ai = await startAi('write');
+  const { job } = await ai.ask('save_template', { job: 'Templates', name: 'New', markdown: code });
+  await ai.ask('save_template', { job, id: 'tpl_design', name: 'Thiết kế', order: 9 });
+  await ai.ask('edit_text', {
+    job,
+    id: 'tpl_design',
+    changes: [{ action: 'add_at_end', markdown: 'Rất dài 🚀' }],
+  });
+  await ai.ask('delete_records', { job, records: [{ type: 'template', id: 'tpl_empty' }] });
+  expect(await ai.ask('undo_ai_job', { job })).toMatchObject({ stayCount: 0 });
+  const contentOf = ({ id, name, order, markdown }: TemplateAnswer) => [id, name, order, markdown];
+  expect((await list()).map(contentOf)).toEqual(before.map(contentOf));
+});

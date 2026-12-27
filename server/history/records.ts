@@ -1,4 +1,11 @@
-import type { ContentTable, ContentVersion, ContentVersions } from '@/contract';
+import {
+  migrateRecord,
+  type ContentTable,
+  type ContentVersion,
+  type ContentVersions,
+  type PastRecord,
+  type WireRecords,
+} from '@/contract';
 import type { CollectionName, Id } from '@/domain';
 import { ApiError } from '../http/errors';
 import { SQL } from '../records/statements';
@@ -46,6 +53,20 @@ export async function readVersion(
     .first<{ record: number[] | string; dataVersion: number }>();
   if (!version) throw new ApiError('not_found', 'This version is no longer kept');
   return `{"dataVersion":${version.dataVersion},"value":${await decompress(version.record)}}`;
+}
+
+/** The record of a version, as it would be written down today. */
+export async function readEarlier<K extends ContentTable>(
+  db: D1Database,
+  workspaceId: string,
+  table: K,
+  id: Id,
+  revision: number,
+): Promise<WireRecords[K]> {
+  const { value, dataVersion } = JSON.parse(
+    await readVersion(db, workspaceId, table, id, revision),
+  ) as PastRecord;
+  return migrateRecord(table, value, dataVersion) as WireRecords[K];
 }
 
 interface StateRow {

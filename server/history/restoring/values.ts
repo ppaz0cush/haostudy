@@ -1,0 +1,178 @@
+import { migrateRecord, TABLE_NAMES } from '@/contract';
+import {
+  fitRestored,
+  idsIn,
+  isSame,
+  listsOf,
+  nowIso,
+  textFieldsOf,
+  type CollectionName,
+  type Id,
+} from '@/domain';
+import { ApiError } from '../../http/errors';
+import { edit, requireExpected, type Editor } from '../../shared/edit';
+import { changeDates } from '../../shared/fields';
+import { readStates, selectNeighbours, type State } from '../../shared/neighbours';
+import { NAMES } from '../../shared/references';
+import { all, none, withIds } from '../../shared/selection';
+import type { WorkingCopy } from '../../shared/working-copy';
+import { findCurrentWorkspace } from '../../workspaces/workspaces';
+import type { EarlierValues, RestoredValues } from './schema';
+
+type Values = Readonly<Record<string, unknown>>;
+
+/** They follow from something else, or say what the record is and never change. */
+const FIXED = ['id', 'updatedAt', 'datesSetAt', 'reviewCount', 'lastReviewedAt', 'scope'];
+const FIXED_IN: { [K in CollectionName]?: readonly string[] } = {
+  boardNodes: ['boardId', 'conceptId'],
+};
+
+/** Gives some fields the values that they had before a change. */
+export const restoreValues = (
+  editor: Editor,
+  id: Id,
+  { revision, fields, overruled }: EarlierValues,
+): Promise<RestoredValues> =>
+  edit(editor, async () => {
+    const workspace = await findCurrentWorkspace(editor.db);
+    const states = workspace ? await readStatesBefore(editor.db, workspace.id, id, revision) : [];
+    const table = states[0]?.table ?? 'concepts';
+    const present = await readStates(editor.db, [{ table, id }]);
+    return {
+      since: workspace ?? undefined,
+      load: [
+        ...TABLE_NAMES.map(none),
+        withIds(table, [id]),
+        ...selectNeighbours([...states.map(({ state }) => state), ...present]),
+        ...(table === 'subpages' ? [all('subpages')] : []),
+      ],
+      change: (copy) => {
+        const { earlier } = choose(states, overruled, `"${id}" with the revision ${revision}`);
+        const now = copy.get(table, id);
+        if (!now) {
+          throw new ApiError(
+            'inconsistent',
+            `This ${NAMES[table]} is deleted. First restore it from the trash`,
+          );
+        }
+        requireExpected(editor, copy.found(table, id).version);
+        const missing = putBack(copy, { table, id }, earlier, withPartners(fields));
+        return { type: NAMES[table], id, version: copy.found(table, id).version, missing };
+      },
+    };
+  });
+
+interface StateBefore {
+  table: CollectionName;
+  isOverruled: boolean;
+  earlier: Values;
+  state: State;
+}
+
+async function readStatesBefore(
+  db: D1Database,
+  workspaceId: string,
+  id: Id,
+  revision: number,
+): Promise<StateBefore[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT table_name AS "table", kind, data_version AS dataVersion, before FROM changes
+       WHERE workspace_id = ?1 AND revision = ?2 AND record_id = ?3 AND before IS NOT NULL`,
+    )
+    .bind(workspaceId, revision, id)
+    .all<{ table: CollectionName; kind: string; dataVersion: number; before: string }>();
+  return results.map(({ table, kind, dataVersion, before }) => {
+    const record = migrateRecord(table, JSON.parse(before) as object, dataVersion);
+    return {
+      table,
+      isOverruled: kind === 'lost',
+      earlier: record as unknown as Values,
+      state: [table, record] as State,
+    };
+  });
+}
+
+function choose(
+  states: readonly StateBefore[],
+  overruled: boolean | undefined,
+  name: string,
+): StateBefore {
+  if (states.length > 1 && overruled === undefined) {
+    throw new ApiError(
+      'bad_request',
+      'overruled: is needed, because two edits have this revision: true for the values of the one that was overruled, false for those before the one that is in effect',
+    );
+  }
+  const chosen = states.find((it) => overruled === undefined || it.isOverruled === overruled);
+  if (!chosen) {
+    throw new ApiError(
+      'not_found',
+      `revision: the history has no change of ${name}. It lists all that are known`,
+    );
+  }
+  if (chosen.table === 'questionReviews' || chosen.table === 'attempts') {
+    throw new ApiError('forbidden', 'Past practice can be read, but only the user can change it');
+  }
+  return chosen;
+}
+
+/** A connection was turned around, so half of that would connect a concept with itself. */
+const withPartners = (fields: readonly string[]): string[] =>
+  fields.some((field) => field === 'sourceId' || field === 'targetId')
+    ? [...new Set([...fields, 'sourceId', 'targetId'])]
+    : [...new Set(fields)];
+
+/** Returns the ids that could not come back. */
+function putBack(
+  copy: WorkingCopy,
+  { table, id }: { table: CollectionName; id: Id },
+  earlier: Values,
+  fields: readonly string[],
+): Id[] {
+  const fixed = [...FIXED, ...textFieldsOf(table), ...(FIXED_IN[table] ?? [])];
+  const unknown = fields.find((field) => !(field in earlier) || fixed.includes(field));
+  if (unknown !== undefined) {
+    throw new ApiError(
+      'bad_request',
+      `fields: "${unknown}" is no field of this ${NAMES[table]} that can be restored. Its history has the names. A text has versions instead`,
+    );
+  }
+  const wanted = Object.fromEntries(fields.map((field) => [field, earlier[field]]));
+  if (isSame(wanted, pick(copy.get(table, id), fields))) {
+    throw new ApiError('bad_request', 'Nothing was changed, because this is how it is now');
+  }
+
+  const { createdAt, ...others } = wanted;
+  if (Object.keys(others).length > 0) {
+    const updatedAt = nowIso();
+    copy.update(table, id, { ...others, updatedAt });
+    fitRestored(copy, copy.before, [{ collection: table, id }]);
+    const node = copy.get('boardNodes', id);
+    if (node) copy.update('boards', node.boardId, { updatedAt });
+  }
+  const lists = listsOf(table).map(([field]) => field);
+  const fitted = pick(copy.get(table, id), fields);
+  const missingIn = (field: string) => {
+    const present = idsIn(fitted, field);
+    return idsIn(earlier, field).filter((other) => !present.includes(other));
+  };
+  const refused = Object.keys(others).find((field) =>
+    lists.includes(field)
+      ? idsIn(fitted, field).length === 0 && missingIn(field).length > 0
+      : !isSame(fitted[field], earlier[field]),
+  );
+  if (refused !== undefined) {
+    throw new ApiError(
+      'inconsistent',
+      `fields: "${refused}" cannot have its earlier value. What it led to does not exist any more and may be in the trash, or something else has taken its place`,
+    );
+  }
+  if (createdAt && (table === 'concepts' || table === 'questions' || table === 'boards')) {
+    changeDates(copy, table, id, { createdAt: createdAt as string });
+  }
+  return lists.filter((field) => fields.includes(field)).flatMap(missingIn);
+}
+
+const pick = (record: object | undefined, fields: readonly string[]): Values =>
+  Object.fromEntries(fields.map((field) => [field, (record as Values | undefined)?.[field]]));

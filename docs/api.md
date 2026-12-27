@@ -112,12 +112,28 @@ says what the user knew on that day.
 | What happened                                   | How to take it back                                                                                                                                                                               |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | All that was done for one request was wrong     | `POST /ai-activity/{id}/undo`, see below                                                                                                                                                          |
-| A text was changed                              | The answer contains the blocks from before as `removed`. Send them again as `blocks`                                                                                                              |
-| A field was changed                             | Send the old value. So read before you change something. For concepts and questions, the app shows it, too                                                                                        |
+| A text was changed                              | The answer contains the blocks from before as `removed`. Send them again as `blocks`, or go back to the version from before                                                                       |
+| A field was changed                             | Send the old value, or bring it back from the history                                                                                                                                             |
 | Something was created                           | Delete it                                                                                                                                                                                         |
-| Something was deleted                           | The user restores it from the trash in the app, with its connections, its places on boards and its reviews                                                                                        |
+| Something was deleted                           | Restore the entry of the trash. It comes back with its text, its connections, its places on boards and its reviews                                                                                |
 | Only a review or a place on a board was deleted | It is not in the trash on its own. Create it again                                                                                                                                                |
 | Nobody remembers what it was                    | "Version history…" in the menu of the concept or question has the text before each change of a program, with the author. After two days, only the last version of each day from each author stays |
+
+**What is in the trash or in the history** comes back with these requests. `<w>` is the `id` from `GET /workspace`. Bringing something back is a change like any
+other: it belongs to a job, and what is there now becomes a version, so nothing is lost by it.
+
+```bash
+api GET '/workspaces/<w>/trash'                         # what was deleted together is one entry, with its "step"
+api POST /trash/<step>/restore                          # all of it. The answer says what stays there and why
+api GET /workspaces/<w>/records/documents/doc_…/versions
+api POST /documents/doc_…/restore -d '{"revision":412}' # an earlier version. The same for /drawings
+api GET /workspaces/<w>/records/concepts/cpt_…/history
+api POST /history/cpt_…/restore -d '{"revision":412,"fields":["title","topicIds"]}' # what these fields were at that time
+api GET /workspaces/<w>/ownerless                       # texts and drawings that nothing leads to
+api POST /ownerless/doc_…/restore
+```
+
+Reviews and attempts only come back together with their question. An entry with more than 500 records is left to the app, which has more time for it.
 
 **Everything that was done for one request** can be taken back at once, for a year. What was changed since stays, and the answer says what that is and why. It names another
 job only when it is certain that all of it comes from there. What was created goes into the trash. A large job takes several requests:

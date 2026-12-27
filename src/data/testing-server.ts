@@ -55,15 +55,15 @@ class Database {
   prepare(sql: string): Statement {
     return new Statement(this.#db, sql);
   }
-  /** All statements or none of them, as in D1. */
+  /** All statements or none of them, as in D1. A test can have begun a transaction around it. */
   async batch(statements: readonly Statement[]) {
-    this.#db.exec('BEGIN');
+    this.#db.exec('SAVEPOINT batch');
     try {
       const results = statements.map((statement) => statement.runNow());
-      this.#db.exec('COMMIT');
+      this.#db.exec('RELEASE batch');
       return results;
     } catch (error) {
-      if (this.#db.isTransaction) this.#db.exec('ROLLBACK');
+      if (this.#db.isTransaction) this.#db.exec('ROLLBACK TO batch; RELEASE batch');
       throw error;
     }
   }

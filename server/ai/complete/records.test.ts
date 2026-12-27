@@ -154,6 +154,9 @@ If nobody ever changes it, write the reason in NOT_CHANGEABLE (server/ai/complet
     const { id: job } = (activity['items'] as Answer[])[0]!;
     answers.push(activity, await ai.ask('list_ai_activity', { job: job as string }));
     answers.push(await ai.ask('undo_ai_job', { job: job as string }));
+    await ai.ask('delete_records', EXAMPLES['delete_records']![0]);
+    const [entry] = (await ai.ask('list_trash'))['entries'] as Answer[];
+    answers.push(await ai.ask('restore', { job: 'Test', entry: entry!['entry'] }));
     const said = JSON.stringify(answers);
     expect(said, 'An AI has tools, and no routes').not.toMatch(/\b(GET|POST|PATCH|PUT|DELETE) \//);
     const covered: readonly string[] = TOOLS.flatMap(({ covers }) => covers);

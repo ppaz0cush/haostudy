@@ -63,6 +63,11 @@ export function textOf(
   };
 }
 
+export async function findText(db: D1Database, id: Id): Promise<Text> {
+  const { documentIds: _, ...selections } = targetOf(id);
+  return textOf(id, await read(db, selections));
+}
+
 function inFormat(blocks: DocBlock[], format: Format): Partial<DocumentAnswer> {
   if (format === 'parts') return { parts: partsOf(blocks) };
   if (format === 'blocks') return { blocks };
@@ -92,8 +97,7 @@ export async function readDocument(
   id: Id,
   format: Format,
 ): Promise<DocumentAnswer> {
-  const { documents, concepts, questions, attempts, templates } = targetOf(id);
-  const text = textOf(id, await read(db, { documents, concepts, questions, attempts, templates }));
+  const text = await findText(db, id);
   const document = toDocument(text, format);
   if (!document) {
     throw new ApiError(

@@ -1,4 +1,4 @@
-import type { FoundPage, WorkspaceSnapshot } from '@/contract';
+import type { FoundPage, TrashPage, WorkspaceSnapshot } from '@/contract';
 import type { Concept } from '@/domain';
 
 /** Asks the server like a program with a key, and returns the answer. */
@@ -10,13 +10,15 @@ const TEXT = `## How it works\n\n${paragraph.repeat(8)}\n\n- one\n- two\n\n${par
 /** What programs and AI agents ask for, with content like that of the app. */
 export function programActions(
   ask: Ask,
-  { collections: { concepts }, documents }: WorkspaceSnapshot,
+  { collections: { boardNodes, concepts }, documents }: WorkspaceSnapshot,
 ): [string, (run: number) => Promise<unknown>][] {
   const byLength = documents.toSorted((a, b) => b.blocks.length - a.blocks.length);
   const longest = concepts.find(({ documentId }) => documentId === byLength[0]!.id)!;
   // Not the text of 100 pages: converting it takes longer than a request may, and docs/api.md says so.
   const long = byLength.find(({ id }) => id !== 'doc_stress')!;
   const [first, second] = concepts as [Concept, Concept];
+  const boards = Map.groupBy(boardNodes, ({ boardId }) => boardId);
+  const [largest] = [...boards].toSorted(([, a], [, b]) => b.length - a.length)[0]!;
   const add = (run: number) =>
     ask<{ id: string }>('POST', '/concepts', {
       title: `New ${run}`,
@@ -88,6 +90,15 @@ export function programActions(
     [
       'Program: delete a concept',
       async (run) => ask('DELETE', `/concepts/${(await add(200 + run)).id}`),
+    ],
+    [
+      'Program: restore the largest board',
+      async () => {
+        await ask('DELETE', `/boards/${largest}`);
+        const { id } = await ask<{ id: string }>('GET', '/workspace');
+        const { entries } = await ask<TrashPage>('GET', `/workspaces/${id}/trash`);
+        await ask('POST', `/trash/${entries[0]!.step}/restore`);
+      },
     ],
     [
       'Program: create 50 concepts',

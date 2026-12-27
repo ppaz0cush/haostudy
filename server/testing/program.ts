@@ -33,13 +33,16 @@ export async function startProgram(name = 'Copilot') {
     .run();
   const client = createClient({ key: token });
   /** Saves records like the app does, for what a program cannot create. */
-  const store = async (changes: readonly RecordChange[]): Promise<void> => {
+  const store = async (
+    changes: readonly RecordChange[],
+    lost: readonly RecordChange[] = [],
+  ): Promise<void> => {
     const { revision, head } = (await describeCurrentWorkspace(env.DB))!;
     const request = {
       since: { revision, head },
       batch: crypto.randomUUID(),
       changes: [...changes],
-      lost: [],
+      lost: [...lost],
       late: false,
     };
     await saveChanges(env.DB, workspaceId, request, 'browser');

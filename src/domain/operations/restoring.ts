@@ -7,7 +7,9 @@ import {
 import { indexBy } from '../queries/indexes';
 import { idsIn, linkFieldsOf } from '../references';
 import type { CollectionName, Collections, Tx } from '../transaction';
-import { summarizeReviews } from './questions';
+import { updateAttempt } from './attempts';
+import { createConcept, updateConcepts } from './concepts';
+import { summarizeReviews, updateQuestions } from './questions';
 import { deleteRelationships, indexedDuplicateFinder } from './relationships';
 
 type RecordRef = { collection: CollectionName; id: Id };
@@ -212,3 +214,27 @@ export const linksOf = <K extends CollectionName>(collection: K, record: Collect
   ),
   ...(collection === 'subpages' ? idsIn(record, 'parentId') : []),
 ];
+
+/**
+ * Gives a text that nothing leads to an owner again: the one that it was written for if that has no other text by now, and otherwise
+ * a new concept. Returns the owner.
+ */
+export function adoptText(tx: Tx, documentId: Id): RecordRef {
+  const id = documentId.replace(/^doc_/, '');
+  if (tx.get('concepts', id)?.documentId === null) {
+    updateConcepts(tx, [id], { documentId });
+    return { collection: 'concepts', id };
+  }
+  if (tx.get('questions', id)?.answerDocumentId === null) {
+    updateQuestions(tx, [id], { answerDocumentId: documentId });
+    return { collection: 'questions', id };
+  }
+  if (tx.get('attempts', id)?.documentId === null) {
+    updateAttempt(tx, id, { documentId });
+    return { collection: 'attempts', id };
+  }
+  return {
+    collection: 'concepts',
+    id: createConcept(tx, { title: 'Restored text', documentId }).id,
+  };
+}

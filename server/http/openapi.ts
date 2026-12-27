@@ -35,6 +35,7 @@ const TAGS = {
   Drawings: 'Drawings inside of texts. They can only be read here; the user draws in the app',
   Files: 'Images and other files that texts show',
   'History and trash': 'Earlier versions, and what was deleted',
+  Restoring: 'Bringing back what was deleted, or how something was before',
   'AI activity': 'What AIs and programs have changed, and taking it back',
   Synchronization: 'How the app itself loads and saves. Programs do not need this',
   Settings: 'What the user has chosen for the app, and how much space is used',

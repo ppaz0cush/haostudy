@@ -102,6 +102,7 @@ const AS_WORDS =
 
 const COUNTED = 'list_ai_activity counts what a job has changed, and names only what there is';
 const STAYED = 'undo_ai_job says it about what has stayed';
+const NOT_BACK = 'restore says it about what could not come back';
 
 /** What a route answers under a name that no tool has. */
 export const NO_OUTPUT: Readonly<Record<string, string>> = {
@@ -128,13 +129,15 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   fields: STAYED,
   excerpts: STAYED,
   neededBy: STAYED,
+  needs: NOT_BACK,
+  missing: NOT_BACK,
 };
 
 /** The test looks into the code whether this is true. */
 export const FINDS = 'It only finds, compares or prepares something, and changes nothing by itself';
 const FOR_ATTEMPTS =
   'Answering from memory is what the user does himself, with a clock. What he has written then can be read';
-const STEP_3 = 'Comes in step 3: templates, saved views, drawings and restoring';
+const STEP_3 = 'Comes in step 3: drawings';
 
 /** Which route does what the app does with an operation of src/domain/operations, or why an AI does not need it. */
 export const OPERATIONS: Readonly<Record<string, string>> = {
@@ -212,8 +215,10 @@ export const OPERATIONS: Readonly<Record<string, string>> = {
   createTemplate: 'POST /templates',
   updateTemplate: 'PATCH /templates/{id}',
   deleteTemplate: 'DELETE /templates/{id}',
-  fitRestored: STEP_3,
-  repairReferences: STEP_3,
+  fitRestored: 'POST /history/{id}/restore',
+  adoptText: 'POST /ownerless/{id}/restore',
+  repairReferences:
+    'Only the app brings together what two tabs have saved. The server checks each change of an AI against everything',
   afterDeletion: FINDS,
   linksOf: FINDS,
   listsOf: FINDS,

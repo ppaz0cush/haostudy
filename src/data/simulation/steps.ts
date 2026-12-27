@@ -72,6 +72,8 @@ const STEPS: readonly Step[] = [
   { weight: 0.5, run: program.programAddsText, isElsewhere: true },
   { weight: 0.7, run: program.programEditsText, isElsewhere: true },
   { weight: 0.3, run: program.programAddsReview, isElsewhere: true },
+  { weight: 0.5, run: program.programRestoresFromTrash, isElsewhere: true },
+  { weight: 0.5, run: program.programRestoresVersion, isElsewhere: true },
 ];
 const TOTAL = STEPS.reduce((sum, { weight }) => sum + weight, 0);
 

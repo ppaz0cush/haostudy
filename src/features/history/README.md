@@ -15,7 +15,7 @@ Earlier versions of what still exists, and the trash for what does not.
 ## Rules
 
 - Nothing here decides what may come back. The server says what was deleted together (`server/history`), and the rules are those of
-  undo: `src/domain/operations/restoring.ts` and `src/data/revert.ts`.
+  undo, the same for the app and for AIs: `src/domain/undoing` and `src/domain/operations/restoring.ts`.
 - Restoring is a normal change with Undo, and the present text becomes a version before it is replaced. Only "Delete for good" cannot
   be taken back, so it asks first, and only covers what the user has seen in the list (`revision`).
 - An overruled edit is stored as the whole record that the other computer wanted. `field-history.ts` shows only the fields in

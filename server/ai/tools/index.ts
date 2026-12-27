@@ -12,6 +12,7 @@ import { listRecordsTool } from './list-records';
 import { getOverviewTool } from './overview';
 import { readTextTool } from './read-text';
 import { recordPracticeTool } from './record-practice';
+import { restoreTool } from './restore';
 import { saveBoardTool } from './save-board';
 import { saveConceptsTool } from './save-concepts';
 import { saveConnectionKindTool } from './save-connection-kind';
@@ -54,6 +55,7 @@ export const TOOLS: readonly Tool[] = [
   uploadFileTool,
   changeSettingsTool,
   deleteRecordsTool,
+  restoreTool,
   listAiActivityTool,
   undoAiJobTool,
 ];

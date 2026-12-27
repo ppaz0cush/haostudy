@@ -1,4 +1,5 @@
 import type { TableName, TrashEntry, TrashItem, TrashPage } from '@/contract';
+import type { CollectionName, Id } from '@/domain';
 import { ApiError } from '../http/errors';
 import { NAMES } from '../shared/references';
 import type { WorkspaceRow } from '../workspaces/workspaces';
@@ -135,19 +136,28 @@ const NAME = `CASE d.table_name
   WHEN 'attempts' THEN ${titleOf('questionId', 'questions')}
   ELSE coalesce(r.before->>'$.title', r.before->>'$.name', '') END`;
 
+interface EntryRecord {
+  table: CollectionName;
+  id: Id;
+  kind: 'delete' | 'update';
+  dataVersion: number;
+  /** As JSON. */
+  before: string;
+}
+
 /**
  * Everything that is needed to bring back one entry: what is still deleted, and how the records were that have been
  * changed with it. Two deletions can follow each other so quickly that both are saved at once and a record only
  * remembers the second, so everything that was changed in the same batch counts.
  */
-export async function readEntry(
+export async function readEntryRecords(
   db: D1Database,
   workspaceId: string,
   step: string,
-): Promise<string> {
+): Promise<EntryRecord[]> {
   const { results } = await db
     .prepare(
-      `SELECT d.table_name AS "table", d.record_id AS id, 'delete' AS kind, r.data_version AS version, r.before
+      `SELECT d.table_name AS "table", d.record_id AS id, 'delete' AS kind, r.data_version AS dataVersion, r.before
        FROM (${deletions('c.step_id = ?2', 'changes_by_step')}) d JOIN ${DELETED_RECORD} WHERE NOT d.is_back
        UNION ALL
        SELECT r.table_name, r.record_id, 'update', r.data_version, r.before FROM changes r
@@ -155,13 +165,22 @@ export async function readEntry(
          OR r.revision IN (SELECT c.revision FROM changes c WHERE c.workspace_id = ?1 AND c.step_id = ?2 AND c.kind = 'delete'))`,
     )
     .bind(workspaceId, step)
-    .all<{ table: TableName; id: string; kind: string; version: number; before: string }>();
-  if (!results.some(({ kind }) => kind === 'delete')) {
+    .all<EntryRecord>();
+  return results;
+}
+
+/** The same as JSON. An entry with nothing left to bring back does not exist. */
+export async function readEntry(
+  db: D1Database,
+  workspaceId: string,
+  step: string,
+): Promise<string> {
+  const records = await readEntryRecords(db, workspaceId, step);
+  if (!records.some(({ kind }) => kind === 'delete')) {
     throw new ApiError('not_found', 'This is not in the trash any more');
   }
-  const records = results.map(
-    ({ table, id, kind, version, before }) =>
-      `${JSON.stringify({ table, id, kind, dataVersion: version }).slice(0, -1)},"value":${before}}`,
+  const parts = records.map(
+    ({ before, ...record }) => `${JSON.stringify(record).slice(0, -1)},"value":${before}}`,
   );
-  return `{"records":[${records.join(',')}]}`;
+  return `{"records":[${parts.join(',')}]}`;
 }

@@ -27,7 +27,7 @@ import {
   type Id,
   type Tx,
 } from '@/domain';
-import { runSql } from './testing-server';
+import { askAsProgram, runSql } from './testing-server';
 import { openApp, resetBrowser, type App } from './testing-tabs';
 
 beforeEach(resetBrowser);
@@ -340,6 +340,77 @@ describe('restoring from the trash', () => {
     expect(new Set(concepts.map(({ status }) => status))).toEqual(new Set(['editing']));
   });
 });
+
+type Kafka = Awaited<ReturnType<typeof openWithKafka>>;
+type Step = (tx: Tx, all: Kafka) => unknown;
+
+describe('restoring by a program', () => {
+  const deleteKafka: Step = (tx, { kafka }) => deleteConcepts(tx, [kafka.id]);
+  it.each<[string, Step, Step]>([
+    ['a concept', deleteKafka, () => {}],
+    [
+      'a concept, and somebody has worked on since',
+      deleteKafka,
+      (tx, { question, topic, redis }) => {
+        updateQuestions(tx, [question.id], { title: 'Tại sao? 🤔', conceptIds: [redis.id] });
+        updateTopic(tx, topic.id, { name: 'Hàng đợi' });
+      },
+    ],
+    [
+      'a concept without another one',
+      deleteKafka,
+      (tx, { redis }) => deleteConcepts(tx, [redis.id]),
+    ],
+    [
+      'two concepts, and one of the places is gone',
+      (tx, { kafka, redis }) => deleteConcepts(tx, [kafka.id, redis.id]),
+      (tx, { board }) => deleteBoard(tx, board.id),
+    ],
+    ['a topic', (tx, { topic }) => deleteTopic(tx, topic.id), deleteKafka],
+    ['a board', (tx, { board }) => deleteBoard(tx, board.id), deleteKafka],
+    ['a kind of connection', (tx, { uses }) => deleteRelationshipType(tx, uses.id), () => {}],
+    ['a question', (tx, { question }) => deleteQuestions(tx, [question.id]), deleteKafka],
+    [
+      'a question and a connection that was drawn again',
+      (tx, { question, connection }) => {
+        deleteQuestions(tx, [question.id]);
+        deleteRelationships(tx, [connection.id]);
+      },
+      (tx, { kafka, redis, uses }) =>
+        createRelationship(tx, { sourceId: kafka.id, targetId: redis.id, typeId: uses.id }),
+    ],
+  ])('has the same result as in the app: %s', async (_, deleteSome, goOn) => {
+    const all = await openWithKafka();
+    const { app, kafka, topic } = all;
+    act(app, (tx) => updateConcepts(tx, [kafka.id], { topicIds: [topic.id] }));
+    await app.persistence.flush();
+    act(app, (tx) => deleteSome(tx, all));
+    const step = await latest(app);
+    act(app, (tx) => goOn(tx, all));
+    await app.persistence.flush();
+
+    const deleted = await stored(app);
+    await runSql('BEGIN');
+    const told = (await restore(app, step))!;
+    const byApp = await stored(app);
+    await runSql('ROLLBACK');
+    expect(await stored(app)).toEqual(deleted);
+    const { answer } = await askAsProgram('POST', `/trash/${step}/restore`);
+    expect(await stored(app)).toEqual(byApp);
+
+    const { restored, stays, unlinked } = answer as RestoredEntry;
+    const total = (counts: object) => Object.values(counts).reduce((sum, count) => sum + count, 0);
+    expect(restored).toHaveLength(total(told.restored));
+    expect(stays).toHaveLength(total({ ...told.incomplete, ...told.replaced }));
+    expect(unlinked.flatMap(({ missing }) => missing)).toHaveLength(told.lostLinks);
+  });
+});
+
+interface RestoredEntry {
+  restored: object[];
+  stays: object[];
+  unlinked: { missing: Id[] }[];
+}
 
 describe('deleting for good', () => {
   it('removes the text, and a late undo brings back the concept without it', async () => {

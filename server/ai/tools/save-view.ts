@@ -16,7 +16,9 @@ const filters = {
   topicIds: inLists.topicIds,
   topicMatch: inLists.topicMatch,
   conceptIds: inLists.conceptIds,
-  conceptMatch: inLists.conceptMatch,
+  conceptMatch: inLists.conceptMatch.meta({
+    description: 'For questions, boards. Like `topicMatch`',
+  }),
   status: inLists.status,
   priority: inLists.priority,
   confidence: inLists.confidence,
@@ -27,7 +29,9 @@ const filters = {
   archived: z.enum(['no', 'yes']).optional().meta({
     description: 'For concepts, questions. yes: only what is archived. Otherwise only what is not',
   }),
-  advanced: inLists.advanced,
+  advanced: inLists.advanced.meta({
+    description: 'For concepts, questions, boards. The same JSON as in list_records',
+  }),
 };
 const { filter: _, ...others } = newViewSchema.partial().shape;
 

@@ -9,6 +9,10 @@ const IN_API: Readonly<Record<string, string>> = {
 
 export const nameInApi = (field: string): string => IN_API[field] ?? field;
 
+/** The other way round. */
+export const fieldOf = (name: string): string =>
+  Object.keys(IN_API).find((field) => IN_API[field] === name) ?? name;
+
 /** For some fields of some kinds of record, a reason. */
 export type Fields = {
   readonly [K in TableName]?: { readonly [F in keyof WireRecords[K]]?: string };

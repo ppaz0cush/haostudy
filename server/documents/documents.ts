@@ -22,6 +22,8 @@ export interface TextChange {
   /** The blocks that are new, to find the files and drawings that they show. */
   sent?: readonly SentBlock[];
   isWholeText?: boolean;
+  /** It was there before, so nothing in it has to be checked. */
+  isEarlier?: boolean;
   change: (current: DocBlock[]) => Result;
 }
 
@@ -44,6 +46,7 @@ export function textEdit(
   const target = targetOf(id);
   const sent = changes.flatMap((it) => it.sent ?? []);
   const isWholeText = changes.some((it) => it.isWholeText);
+  const isEarlier = changes.some((it) => it.isEarlier);
   const load: Selection[] = [
     target.documents,
     target.concepts,
@@ -93,7 +96,7 @@ export function textEdit(
         written.push(...result.written);
         removed.push(...result.removed);
       }
-      writeText(copy, { owner, id: documentId, blocks });
+      writeText(copy, { owner, id: documentId, blocks, isEarlier });
       return {
         id: documentId,
         version: copy.found('documents', documentId).version,

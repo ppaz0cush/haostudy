@@ -55,7 +55,7 @@ export class WorkingCopy implements Tx {
   }
 
   /** How everything was before this change. */
-  get before(): Pick<Tx, 'get'> {
+  get before(): Pick<WorkingCopy, 'get'> {
     return {
       get: <K extends TableName>(table: K, id: Id) => {
         this.#requireLoaded(table);

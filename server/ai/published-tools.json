@@ -825,6 +825,27 @@
       "isRequired": true
     }
   },
+  "restore": {
+    "entry": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "fields": {
+      "type": "string[]"
+    },
+    "overruled": {
+      "type": "boolean"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
   "list_ai_activity": {
     "job": {
       "type": "string"

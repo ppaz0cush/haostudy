@@ -3,7 +3,6 @@ import {
   isContentTable,
   migrateRecord,
   type ContentTable,
-  type PastRecord,
   type RecordHistory,
   type TableName,
   type WireRecords,
@@ -15,7 +14,7 @@ import {
   type DocBlock,
   type Id,
 } from '@/domain';
-import { readHistory, readVersion, readVersions } from '../../history/records';
+import { readEarlier, readHistory, readVersions } from '../../history/records';
 import { ApiError } from '../../http/errors';
 import { readRecord } from '../../shared/read';
 import { NAMES } from '../../shared/references';
@@ -71,11 +70,6 @@ async function readText(
   return blocksToMarkdown(JSON.parse((record as WireRecords['documents']).blocks) as DocBlock[]);
 }
 
-async function readEarlier(...where: Parameters<typeof readVersion>) {
-  const { value, dataVersion } = JSON.parse(await readVersion(...where)) as PastRecord;
-  return migrateRecord(where[2], value, dataVersion);
-}
-
 /** One page. `before` belongs to the page before, and says how things were after the first change on this one. */
 async function readChanges(
   db: D1Database,
@@ -103,7 +97,7 @@ export const getHistoryTool = defineTool({
   title: 'History',
   description: `How something was before, when it was changed, and by whom: a browser of the user ("Chrome on Windows"), an AI ("AI: ChatGPT"), or a program with a key ("key: Backup"). It also knows what was deleted.
 
-\`changes\` are the changes of its fields, the latest first, with the values before and after. "overruled" is an edit from one computer that a later one from another computer has replaced. \`versions\` are those of its text, or of the drawing; to read one of them, call this again with its \`revision\`. That is also how to read the text of something deleted: \`current\` is how it was at last. Connections, reviews and places on a board have a history of their own: ask with their ids. To find out what was deleted, begin with list_trash.`,
+\`changes\` are the changes of its fields, the latest first, with the values before and after. "overruled" is an edit from one computer that a later one from another computer has replaced. \`versions\` are those of its text, or of the drawing; to read one of them, call this again with its \`revision\`. That is also how to read the text of something deleted: \`current\` is how it was at last. Connections, reviews and places on a board have a history of their own: ask with their ids. To find out what was deleted, begin with list_trash. restore brings back a version or the values of single fields.`,
   effect: 'reads',
   input: z.strictObject({
     id: z.string().trim().min(1).max(2_000).meta({

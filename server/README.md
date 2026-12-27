@@ -11,7 +11,7 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `migrations/`                                                                                        | The database, as plain SQL. The rules for changing it are at the top of the first file                     |
 | `records/`                                                                                           | How records map to tables. `definitions.ts` is the only place that knows both; all SQL is made from it     |
 | `workspaces/`                                                                                        | Saving, catching up, loading, importing, switching to other data                                           |
-| `history/`                                                                                           | Earlier versions of texts, drawings and fields, the trash, and how long they are kept                      |
+| `history/`                                                                                           | Earlier versions of texts, drawings and fields, the trash, how long they are kept, and `restoring/` them   |
 | `activity/`                                                                                          | What each AI has changed, undoing all of it, and bringing it back. Has a README of its own                 |
 | `files/`                                                                                             | Images and other files. Space is reserved before a file arrives, because beyond 10 GB they cost money      |
 | `auth/`                                                                                              | Password, sessions, keys for programs, limit of attempts. `access.ts` says who may do what                 |
@@ -75,6 +75,7 @@ How something is stored comes first: [docs/database.md](../docs/database.md#what
 create and to change follows from `content`. Nothing reports these:
 
 - a filter: the query in `schema.ts`, the condition in `list…`, and a line in `shared/filters.test.ts`
+- one that nobody may set, because it never changes or follows from something else: `FIXED` in `history/restoring/values.ts`, or an earlier value could be put back
 - words that the search should find: `SOURCES` in `search/waiting.ts`, and `FORM` in `search/texts.ts` has to be raised
 
 **A new kind of record.** A folder like `topics/`, added in `app.ts`. The compiler asks for its names (`shared/references.ts`), for its place

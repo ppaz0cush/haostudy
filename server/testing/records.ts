@@ -58,6 +58,12 @@ export const question = (
   },
 });
 
+export const review = (id: string, questionId: string): RecordChange => ({
+  table: 'questionReviews',
+  id,
+  value: { id, questionId, reviewedAt: T, confidence: 3, previousConfidence: 2 },
+});
+
 export const attempt = (
   id: string,
   patch: Partial<WireRecords['attempts']> & { questionId: string },

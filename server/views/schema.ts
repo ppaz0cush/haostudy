@@ -17,7 +17,7 @@ import { conditionsFor } from '../shared/conditions';
 import type { Complete, Found } from '../shared/selection';
 
 const ids = z.array(z.string());
-const filterFields = {
+const filterFields = z.strictObject({
   text: z.string().meta({
     description: 'Words in the title or description. GET /search finds what has them',
   }),
@@ -52,9 +52,14 @@ const filterFields = {
     description:
       'Conditions that apply in addition. Send them as they are, as JSON, in the parameter `advanced` of GET /concepts, GET /questions or GET /boards',
   }),
-};
+});
 const SHOWN =
   'What the table shows. An empty list means "all". GET /concepts, GET /questions and GET /boards have the same filters, with the names status, priority, confidence and isolated for statuses, priorities, confidences and connections';
+
+const filterChange = named('ViewFilter', filterFields.partial().meta({ description: SHOWN }), {
+  topicIds: ['top_caching'],
+  confidences: [0, 1, 2, 3],
+});
 
 const forEach = (namesOf: (scope: SubpageScope) => readonly string[]) =>
   SUBPAGE_SCOPES.map((scope) => `${scope}: ${namesOf(scope).join(', ')}`).join('; ');
@@ -101,7 +106,7 @@ export const viewSchema = named(
         description:
           'The subpages that have it as a tab, for what is on them. Empty: it is about everything',
       }),
-      filter: z.object(filterFields).meta({ description: SHOWN }),
+      filter: filterFields.meta({ description: SHOWN }),
       ...table,
       ...dates,
     })
@@ -138,10 +143,7 @@ export const viewPageSchema = pageOf(viewSchema);
 
 const changeable = {
   ...table,
-  filter: z
-    .strictObject(filterFields)
-    .partial()
-    .meta({ description: `${SHOWN}. Only the filters that are sent are set` }),
+  filter: filterChange.meta({ description: 'Only the filters that are sent are set' }),
 };
 
 export const newViewSchema = named(
