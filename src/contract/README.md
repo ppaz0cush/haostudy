@@ -9,6 +9,7 @@ What the app, the server and backup files have to agree on. Both sides import it
 | `migrations.ts`              | Upgrades records of every earlier data version. Append-only                                 |
 | `wire.ts`                    | Records as they travel: the content of documents and drawings is JSON within a string       |
 | `api.ts`, `account.ts`       | Requests, answers and error codes of the API                                                |
+| `activity.ts`                | What AIs have changed for the user, and what became of it when that was undone              |
 | `ai.ts`                      | What an AI may do, and the addresses for it                                                 |
 | `connect.ts`, `ai-client.ts` | What an AI asks for before it is let in, whether that is possible, and who it is            |
 | `computer.ts`                | What the program around the app says on the user's computer: backups and versions           |

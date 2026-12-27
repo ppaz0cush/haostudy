@@ -1,4 +1,5 @@
 import type { Tool } from '../tool';
+import { listAiActivityTool, undoAiJobTool } from './activity';
 import { changeSettingsTool } from './change-settings';
 import { createGraphTool } from './create-graph';
 import { deleteRecordsTool } from './delete-records';
@@ -49,4 +50,6 @@ export const TOOLS: readonly Tool[] = [
   uploadFileTool,
   changeSettingsTool,
   deleteRecordsTool,
+  listAiActivityTool,
+  undoAiJobTool,
 ];

@@ -7,8 +7,8 @@ import {
   type WorkspaceInfo,
   type WorkspaceSnapshot,
 } from '@/contract';
+import { isSame } from '@/domain';
 import { ServerFailureError, UnsuitableBatchError, type ReplaceOptions } from '../gateway/types';
-import { isSame } from '../merge';
 import { RequestError, type Connection } from './connection';
 import { checksumOf, PARALLEL_FILES, uploadFile } from './files';
 import { mapInParallel } from './parallel';

@@ -88,6 +88,9 @@ const AS_TEXT = 'fetch and read_text tell the text itself, and how it goes on';
 const AS_WORDS =
   'fetch tells the words, boxes and arrows of a drawing, and get_file has its picture';
 
+const COUNTED = 'list_ai_activity counts what a job has changed, and names only what there is';
+const STAYED = 'undo_ai_job says it about what has stayed';
+
 /** What a route answers under a name that no tool has. */
 export const NO_OUTPUT: Readonly<Record<string, string>> = {
   isIncomplete: 'search and list_records say it, but only while many new texts are being prepared',
@@ -103,6 +106,16 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   scene: AS_WORDS,
   files: AS_WORDS,
   plainText: AS_WORDS,
+  'connection kind': COUNTED,
+  node: COUNTED,
+  view: COUNTED,
+  drawing: COUNTED,
+  file: COUNTED,
+  setting: COUNTED,
+  because: STAYED,
+  fields: STAYED,
+  excerpts: STAYED,
+  neededBy: STAYED,
 };
 
 /** The test looks into the code whether this is true. */
@@ -189,6 +202,7 @@ export const OPERATIONS: Readonly<Record<string, string>> = {
   repairReferences: STEP_3,
   afterDeletion: FINDS,
   linksOf: FINDS,
+  listsOf: FINDS,
 };
 
 const IN_ADDRESS = 'It is in the address, and never changes';

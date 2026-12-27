@@ -1,5 +1,6 @@
 import {
   createId,
+  isSame,
   nowIso,
   type Attachment,
   type Drawing,
@@ -9,7 +10,7 @@ import {
 } from '@/domain';
 import { createAttachment } from './attachments';
 import { createContentCache, type ContentEntry } from './content-cache';
-import { fingerprint, isSame } from './merge';
+import { fingerprint } from './merge';
 import { getGateway, persistence, type QueuedChange } from './persistence';
 import { readAttachment } from './read-content';
 

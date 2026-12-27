@@ -1,0 +1,96 @@
+import type { RecordChange } from '@/contract';
+import {
+  idsIn,
+  takeBackJob,
+  textFieldsOf,
+  type CollectionName,
+  type JobNote,
+  type RecordRef,
+} from '@/domain';
+import { WorkingCopy } from '../shared/working-copy';
+import type { TakenBack, WorkedOn } from './contents';
+import { loadRecords } from './load';
+import { exists, type Note, type Outline, type Remainder, type Thing } from './outline';
+import { clueOf, clueOfText, type Clue } from './reasons';
+import { findUses } from './uses';
+
+/** Takes back what the job has done to these records, with everything that this changes in others. */
+export async function takeBackRecords(
+  db: D1Database,
+  outline: Outline,
+  things: readonly Thing[],
+  workedOn: WorkedOn,
+  texts: readonly RecordChange[],
+): Promise<TakenBack> {
+  const { workspace, isBringingBack, notes, step } = outline;
+  const loaded = await loadRecords(db, outline, things);
+  const [tx, now] = [0, 1].map(() => new WorkingCopy(workspace, loaded.found)) as [
+    WorkingCopy,
+    WorkingCopy,
+  ];
+  const created = new Map<RecordRef, Thing>(
+    things
+      .filter(exists)
+      .map((thing) => [{ collection: thing.table as CollectionName, id: thing.id }, thing]),
+  );
+  const refs = [...created.keys()];
+  const { stays, going } = takeBackJob(tx, now, {
+    notes: [...loaded.notes.keys()],
+    created: refs,
+    // What undoing has brought back is not new, so arranging it is work like any other.
+    newBoards: new Set(
+      isBringingBack
+        ? []
+        : notes.flatMap((it) => (it.table === 'boards' && !it.wasThere ? it.id : [])),
+    ),
+    deleted: new Set(notes.flatMap((it) => (it.wasThere && !it.isThere ? it.id : []))),
+    rewritten: workedOn.texts,
+    uses: await findUses(db, {
+      workspaceId: workspace.id,
+      created: refs,
+      since: Math.min(...[...created.values()].map((it) => it.notes.at(-1)!.first)),
+      untouchedTexts: things.flatMap((it) =>
+        exists(it) && it.documentId && !workedOn.texts.has(it.id) ? it.documentId : [],
+      ),
+      texts,
+      returning: [...loaded.notes.keys()].flatMap(({ collection, id, before, after }) =>
+        before && !after && !now.get(collection, id)
+          ? textFieldsOf(collection).flatMap((field) =>
+              idsIn(before, field).map((text) => [collection, id, text]),
+            )
+          : [],
+      ),
+      loaded: new Set(loaded.found.flatMap(([, found]) => found.map(({ id }) => id))),
+    }),
+  });
+
+  const remainders = new Map<Note, Remainder>(
+    loaded.withoutText.map((note) => [note, { because: 'missing' }]),
+  );
+  const clues: Clue[] = [];
+  for (const [ref, stay] of stays) {
+    const note = loaded.notes.get(ref as JobNote);
+    const thing = created.get(ref);
+    const history = note ? [note] : thing!.notes;
+    const remainder: Remainder = { ...stay };
+    // What is needed can go later, and then all of it goes. What somebody has worked on stays, and the rest of it is done.
+    for (const one of stay.because === 'needed' ? history : history.slice(-1)) {
+      remainders.set(one, remainder);
+    }
+    clues.push(clueOf(ref, remainder, now.get(ref.collection, ref.id)));
+    const text = notes.find(({ id }) => id === thing?.documentId);
+    if (text && workedOn.texts.has(ref.id)) clues.push(clueOfText(text, remainder));
+  }
+
+  // Not all of what goes was loaded.
+  const gone = new Set(going.map(({ id }) => id));
+  const changes: RecordChange[] = [
+    ...tx.changes().filter(({ id }) => !gone.has(id)),
+    ...going.map(({ collection, id }) => ({ table: collection, id, value: null })),
+  ];
+  return {
+    changes: changes.map((change) => (change.value === null ? { ...change, step } : change)),
+    stays: remainders,
+    clues,
+  };
+}

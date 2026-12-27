@@ -183,6 +183,8 @@ export const WORKSPACE_TABLES: readonly string[] = [
   ...DERIVED_TABLES,
   'changes',
   'content_versions',
+  'ai_changes',
+  'ai_jobs',
 ];
 
 /** Deletes everything in a workspace for good, except for its files, which others may use as well. */

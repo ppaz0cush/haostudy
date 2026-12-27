@@ -1,0 +1,297 @@
+import { env, exports } from 'cloudflare:workers';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { AiJob, AiJobChanges, AiJobPage, UndoProgress } from '@/contract';
+import { createSession } from '../auth/sessions';
+import { createClient, signedInClient } from '../testing/client';
+import { concept, removal, text } from '../testing/records';
+import { startProgram, type Program } from '../testing/program';
+
+let program: Program;
+beforeEach(async () => {
+  program = await startProgram();
+  await program.store([
+    concept('cpt_a', { title: 'Kafka', documentId: 'doc_a' }),
+    text('doc_a', 'Chữ của tôi 🙂'),
+    concept('cpt_b', { title: 'Redis' }),
+  ]);
+});
+
+async function ai<T = { id: string }>(
+  method: string,
+  path: string,
+  content?: unknown,
+  job = 'Work',
+): Promise<T> {
+  const answer = await program.ask<object>(method, path, content, {
+    'X-HaoStudy-Job': encodeURIComponent(job),
+  });
+  if ('error' in answer) throw new Error(JSON.stringify(answer.error));
+  return answer as T;
+}
+const connect = (sourceId: string, targetId: string, job?: string) =>
+  ai('POST', '/connections', { sourceId, targetId, kindId: 'rlt_related' }, job);
+const list = (query = '') => program.ask<AiJobPage>('GET', `/ai-activity${query}`);
+const find = async (title = 'Work'): Promise<AiJob> =>
+  (await list()).items.find((job) => job.title === title)!;
+const detail = async (title?: string, query = '') =>
+  program.ask<AiJobChanges>('GET', `/ai-activity/${(await find(title)).id}${query}`);
+const undo = async (title?: string) =>
+  program.ask<UndoProgress>('POST', `/ai-activity/${(await find(title)).id}/undo`);
+const bringBack = async (title?: string) =>
+  program.ask<UndoProgress>('POST', `/ai-activity/${(await find(title)).id}/bring-back`);
+
+describe('the list of jobs', () => {
+  it('says who has done what, the latest first, and names what matters most', async () => {
+    await ai('PATCH', '/concepts/cpt_b', { status: 'learning' }, 'Trạng thái 🙂');
+    const board = await ai('POST', '/boards', { name: 'Đồ thị' });
+    const { id } = await ai('POST', '/concepts', {
+      title: 'Consumer',
+      document: { markdown: '`poll()`' },
+    });
+    await connect(id, 'cpt_a');
+    await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 4' });
+    await ai('DELETE', '/concepts/cpt_b');
+    const gone = await ai('POST', '/concepts', { title: 'Only for a moment' });
+    await ai('DELETE', `/concepts/${gone.id}`);
+
+    const { items, total, next } = await list();
+    expect([total, next]).toEqual([2, null]);
+    expect(items.map(({ title }) => title)).toEqual(['Work', 'Trạng thái 🙂']);
+    expect(items[0]).toMatchObject({
+      actor: 'key: Copilot',
+      state: 'done',
+      canUndo: true,
+      canBringBack: false,
+      undoneAt: null,
+      created: { board: 1, concept: 1, document: 1, connection: 1 },
+      changed: { concept: 1 },
+      deleted: { concept: 1 },
+      stayCount: 0,
+      // Its text and its connection are not named as well.
+      things: [
+        { type: 'board', id: board.id, title: 'Đồ thị', exists: true, of: null },
+        { type: 'concept', id, title: 'Consumer', exists: true },
+        { type: 'concept', id: 'cpt_a', title: 'Kafka 4', exists: true },
+        { type: 'concept', id: 'cpt_b', title: 'Redis', exists: false },
+      ],
+    });
+    expect(await list('?limit=1&offset=1')).toMatchObject({
+      items: [{ title: 'Trạng thái 🙂' }],
+      total: 2,
+      next: null,
+    });
+  });
+
+  it('leaves out a request that has changed nothing, and keeps an old one of which nothing can be undone', async () => {
+    await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 4' }, 'Old');
+    await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 4' }, 'Nothing');
+    await env.DB.batch([
+      env.DB.prepare("UPDATE ai_jobs SET changed_at = '2020-01-01' WHERE title = 'Old'"),
+      env.DB.prepare('DELETE FROM ai_changes'),
+    ]);
+    const { items, total } = await list();
+    expect(total).toBe(1);
+    expect(items[0]).toMatchObject({ title: 'Old', state: 'done', canUndo: false, things: [] });
+    expect(await undo('Old')).toMatchObject({ left: 0, changed: 0, stays: [] });
+  });
+});
+
+describe('the details of a job', () => {
+  it('says which fields were changed, with names instead of ids', async () => {
+    const link = (id: string, title: string) => ({ id, title, url: `https://a.example/${id}` });
+    const topic = await ai('POST', '/topics', { name: 'Hệ thống' }, 'Before');
+    await program.store([
+      concept('cpt_a', {
+        title: 'Kafka',
+        references: [link('ref_1', 'Cũ'), link('ref_2', 'Sách')],
+      }),
+    ]);
+    await ai('PATCH', '/concepts/cpt_a', {
+      title: 'Kafka 4',
+      references: [link('ref_2', 'Sách'), link('ref_3', 'Mới 🙂')],
+    });
+    await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 5', topicIds: [topic.id] });
+    await ai('PATCH', '/concepts/cpt_a', { description: 'x'.repeat(5000) });
+    await ai('POST', '/settings', { settings: { 'preferences.theme': 'dark' } });
+
+    const { items, total } = await detail();
+    expect(total).toBe(2);
+    expect(items[0]).toMatchObject({
+      type: 'concept',
+      id: 'cpt_a',
+      did: 'changed',
+      versions: null,
+      isUndone: false,
+      stays: null,
+    });
+    const fields = Object.fromEntries(items[0]!.fields.map(({ name, ...rest }) => [name, rest]));
+    expect(fields).toEqual({
+      title: { from: 'Kafka', to: 'Kafka 5', isList: false },
+      references: { from: 'Cũ', to: 'Mới 🙂', isList: true },
+      topicIds: { from: '', to: 'Hệ thống', isList: true },
+      description: { from: '', to: `${'x'.repeat(79)}…`, isList: false },
+    });
+    expect(items[1]).toMatchObject({
+      type: 'setting',
+      id: 'preferences.theme',
+      did: 'changed',
+      fields: [{ name: 'value', from: '', to: 'dark' }],
+    });
+  });
+
+  it('finds things at what they belong to, also when all of it is gone', async () => {
+    const made = await ai('POST', '/concepts', {
+      title: 'Người đọc',
+      document: { markdown: 'Reads' },
+    });
+    await connect(made.id, 'cpt_a');
+    await undo();
+    const { items } = await detail();
+    expect(items.every(({ isUndone, exists }) => isUndone && !exists)).toBe(true);
+    const at = { type: 'concept', id: made.id, title: 'Người đọc', exists: false };
+    expect(items.map(({ type, title, of }) => [type, title, of])).toEqual([
+      ['concept', 'Người đọc', null],
+      ['document', 'Người đọc', at],
+      ['connection', 'Người đọc – Kafka', at],
+    ]);
+    expect(items[1]!.versions).toEqual({ from: null, to: expect.any(Number) });
+  });
+
+  it('comes in pages', async () => {
+    for (const title of ['One', 'Two', 'Three']) await ai('POST', '/concepts', { title });
+    const first = await detail('Work', '?limit=2');
+    expect(first).toMatchObject({ total: 3, next: 2 });
+    const second = await detail('Work', '?limit=2&offset=2');
+    expect(second.next).toBeNull();
+    expect([...first.items, ...second.items].map(({ title }) => title)).toEqual([
+      'One',
+      'Two',
+      'Three',
+    ]);
+  });
+});
+
+describe('undoing with the API', () => {
+  it('says what stays and why, and which job has to be undone first', async () => {
+    const { id } = await ai('POST', '/concepts', { title: 'Consumer' });
+    await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 4' });
+    await ai('PATCH', '/concepts/cpt_b', { status: 'learning', title: 'Redis 8' });
+    await connect(id, 'cpt_a', 'More');
+    await program.store([concept('cpt_a', { title: 'Của tôi', documentId: 'doc_a' })]);
+
+    const progress = await undo();
+    expect(progress).toMatchObject({ left: 0, stayCount: 2, job: { state: 'partly_undone' } });
+    const stays = Object.fromEntries(progress.stays.map((stay) => [stay.id, stay.stays]));
+    const more = await find('More');
+    expect(stays).toEqual({
+      cpt_a: {
+        because: 'changed',
+        fields: ['title'],
+        blockIds: [],
+        excerpts: [],
+        neededBy: null,
+        job: null,
+      },
+      [id]: {
+        because: 'needed',
+        fields: [],
+        blockIds: [],
+        excerpts: [],
+        neededBy: expect.objectContaining({ type: 'connection', title: 'Consumer – Của tôi' }),
+        job: { id: more.id, actor: 'key: Copilot', title: 'More' },
+      },
+    });
+    expect(await find()).toMatchObject({ canUndo: true, canBringBack: true, stayCount: 2 });
+    // What has stayed comes first.
+    const { items } = await detail();
+    expect(items.map((item) => item.stays?.because)).toEqual(['needed', 'changed', undefined]);
+
+    await undo('More');
+    expect((await undo()).stays.map((stay) => stay.id)).toEqual(['cpt_a']);
+    expect(await program.ask('GET', `/concepts/${id}`)).toHaveProperty('error');
+  });
+
+  it('can be brought back, by the user in his browser as well as by a key', async () => {
+    await ai('POST', '/concepts', { title: 'Consumer' });
+    const { id } = await find();
+    const browser = await signedInClient();
+    expect(await browser.ask<UndoProgress>('POST', `/ai-activity/${id}/undo`)).toMatchObject({
+      changed: 1,
+      job: { state: 'undone', canUndo: false, canBringBack: true },
+    });
+    expect(await undo()).toMatchObject({ changed: 0, left: 0, stays: [] });
+    expect(await bringBack()).toMatchObject({
+      changed: 1,
+      job: { state: 'done', canUndo: true, canBringBack: false },
+    });
+  });
+
+  it('refuses what is not there, and whoever may only read', async () => {
+    await ai('POST', '/concepts', { title: 'Consumer' });
+    const { id } = await find();
+    for (const path of ['', '/undo', '/bring-back']) {
+      const method = path ? 'POST' : 'GET';
+      expect(await program.ask(method, `/ai-activity/job_no${path}`)).toMatchObject({
+        error: { code: 'not_found' },
+      });
+    }
+    const { token } = await createSession(env.DB, 'key', 'Reader', 'read');
+    const reader = createClient({ key: token });
+    expect(await reader.ask<AiJobChanges>('GET', `/ai-activity/${id}`)).toHaveProperty('items');
+    expect(await reader.ask('POST', `/ai-activity/${id}/undo`)).toHaveProperty('error');
+    expect(await find()).toMatchObject({ state: 'done' });
+  });
+
+  it('says that something is gone, also what was deleted for good', async () => {
+    const { id } = await ai('POST', '/concepts', { title: 'Consumer' });
+    await ai('PATCH', '/concepts/cpt_b', { title: 'Redis 8' });
+    await program.store([removal('concepts', id), removal('concepts', 'cpt_b')]);
+    expect((await undo()).stays).toMatchObject([
+      { id: 'cpt_b', title: 'Redis 8', exists: false, stays: { because: 'deleted' } },
+    ]);
+  });
+});
+
+describe('the tools for AIs', () => {
+  async function connectAi(permission?: 'read') {
+    const { token } = await createSession(env.DB, 'key', 'Claude', permission ?? 'write');
+    const client = new Client({ name: 'test', version: '1' });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL('http://localhost/mcp'), {
+        fetch: (input, init) => exports.default.fetch(new Request(input, init)),
+        requestInit: { headers: { Authorization: `Bearer ${token}` } },
+      }),
+    );
+    return async (name: string, input: Record<string, unknown>) => {
+      const answer = await client.callTool({ name, arguments: input });
+      const [first] = answer.content as { text: string }[];
+      return answer.isError ? { error: first!.text } : (JSON.parse(first!.text) as unknown);
+    };
+  }
+
+  it('list what was done, undo it and bring it back, without a job of their own', async () => {
+    await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 4' });
+    const call = await connectAi();
+    const { items } = (await call('list_ai_activity', {})) as AiJobPage;
+    const job = items[0]!.id;
+    expect(await call('list_ai_activity', { job })).toMatchObject({
+      items: [{ fields: [{ name: 'title', from: 'Kafka', to: 'Kafka 4' }] }],
+    });
+    expect(await call('undo_ai_job', { job })).toMatchObject({ left: 0, changed: 1 });
+    expect(await program.ask('GET', '/concepts/cpt_a')).toMatchObject({ title: 'Kafka' });
+    expect(await call('undo_ai_job', { job, bringBack: true })).toMatchObject({ changed: 1 });
+    expect(await program.ask('GET', '/concepts/cpt_a')).toMatchObject({ title: 'Kafka 4' });
+    expect((await list()).total).toBe(1);
+  });
+
+  it('say what is wrong', async () => {
+    const call = await connectAi();
+    expect(await call('undo_ai_job', { job: 'job_no' })).toMatchObject({
+      error: expect.stringContaining('There is no job "job_no". list_ai_activity'),
+    });
+    expect(await call('undo_ai_job', {})).toHaveProperty('error');
+    const read = await connectAi('read');
+    expect(await read('undo_ai_job', { job: 'job_no' })).toHaveProperty('error');
+  });
+});

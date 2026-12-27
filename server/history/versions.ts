@@ -35,6 +35,8 @@ interface Existing {
   size: number;
   /** When the latest version that is kept was replaced. */
   keptAt: IsoDateTime | null;
+  /** Whether an AI, or taking back what it has done, has left it like this. */
+  isNoted: 0 | 1;
 }
 
 /**
@@ -74,10 +76,11 @@ export function versionsToDrop(versions: readonly VersionDates[], now: number): 
     .map(({ revision }) => revision);
 }
 
-const CONTENT = {
-  documents: { table: 'documents', size: 'length(t.blocks)' },
-  drawings: { table: 'drawings', size: 'length(t.content) + length(t.conflicts)' },
-} as const satisfies Record<ContentTable, object>;
+/** How long the content of the text or drawing in the row `t` is, in characters. */
+export const CONTENT_SIZE: Readonly<Record<ContentTable, string>> = {
+  documents: 'length(t.blocks)',
+  drawings: 'length(t.content) + length(t.conflicts)',
+};
 
 const sizeOf = (value: WireRecords[ContentTable]): number =>
   'blocks' in value ? value.blocks.length : value.content.length + value.conflicts.length;
@@ -98,10 +101,12 @@ export async function keepVersions(
     const { results } = await db
       .prepare(
         `SELECT t.id, t.revision, t.created_at AS createdAt, t.updated_at AS updatedAt,
-           t.written_by AS writtenBy, ${CONTENT[table].size} AS size,
+           t.written_by AS writtenBy, ${CONTENT_SIZE[table]} AS size,
            (SELECT max(v.replaced_at) FROM content_versions v
-            WHERE v.workspace_id = ?1 AND v.table_name = ?3 AND v.record_id = t.id) AS keptAt
-         FROM ${CONTENT[table].table} t
+            WHERE v.workspace_id = ?1 AND v.table_name = ?3 AND v.record_id = t.id) AS keptAt,
+           EXISTS (SELECT 1 FROM ai_changes n WHERE n.workspace_id = ?1 AND n.table_name = ?3
+             AND n.record_id = t.id AND n.after = t.revision) AS isNoted
+         FROM ${table} t
          WHERE t.workspace_id = ?1 AND t.id IN (SELECT value FROM json_each(?2))`,
       )
       .bind(workspaceId, JSON.stringify([...next.keys()]), table)
@@ -109,7 +114,9 @@ export async function keepVersions(
     const worthKeeping = results.filter((existing) => {
       const { value, keepsVersion } = next.get(existing.id)!;
       const size = value ? sizeOf(value as WireRecords[ContentTable]) : 0;
-      return keepsVersion || isWorthKeeping(existing, { at: now, actor, size });
+      return (
+        keepsVersion || existing.isNoted === 1 || isWorthKeeping(existing, { at: now, actor, size })
+      );
     });
     const short = worthKeeping.filter(({ size }) => (left -= size) >= 0);
     const contents =
@@ -126,7 +133,6 @@ export async function keepVersions(
       const content = contents.find((candidate) => candidate.id === id);
       if (!content) {
         statements.push(copyVersion(db, workspaceId, table, id, at));
-        statements.push(...(await thinOut(db, workspaceId, table, id, now)));
         continue;
       }
       const { revision, record } = content;
@@ -150,9 +156,10 @@ export async function keepVersions(
             currentSchemaVersion(),
             await compress(record),
           ),
-        ...(await thinOut(db, workspaceId, table, id, now)),
       );
     }
+    const kept = worthKeeping.map(({ id }) => id);
+    statements.push(...(await thinOut(db, workspaceId, table, kept, now)));
   }
   return statements;
 }
@@ -172,35 +179,41 @@ const copyVersion = (
          (SELECT json_group_array(id) FROM (
             SELECT id FROM attachments WHERE workspace_id = ?1 UNION ALL SELECT id FROM drawings WHERE workspace_id = ?1
           ) WHERE instr(v.record, id) > 0), ?5, v.record
-       FROM (SELECT t.*, ${SQL[table].record} AS record FROM ${CONTENT[table].table} t
+       FROM (SELECT t.*, ${SQL[table].record} AS record FROM ${table} t
              WHERE t.workspace_id = ?1 AND t.id = ?3) v`,
     )
     .bind(workspaceId, table, id, at, currentSchemaVersion());
+
+/** What an AI has done to a text can only be taken back with the versions `v` before and after it. */
+const IS_NOTED = `SELECT 1 FROM ai_changes n WHERE n.workspace_id = v.workspace_id AND n.table_name = v.table_name
+  AND n.record_id = v.record_id AND v.revision IN (n.before, n.after)`;
 
 async function thinOut(
   db: D1Database,
   workspaceId: string,
   table: ContentTable,
-  id: Id,
+  ids: readonly Id[],
   now: number,
 ): Promise<D1PreparedStatement[]> {
+  if (ids.length === 0) return [];
   const { results } = await db
     .prepare(
-      `SELECT revision, written_at AS writtenAt, written_by AS writtenBy, replaced_at AS replacedAt FROM content_versions
-       WHERE workspace_id = ?1 AND table_name = ?2 AND record_id = ?3`,
+      `SELECT v.record_id AS id, v.revision, v.written_at AS writtenAt, v.written_by AS writtenBy, v.replaced_at AS replacedAt
+       FROM json_each(?3) r CROSS JOIN content_versions v ON v.workspace_id = ?1 AND v.table_name = ?2 AND v.record_id = r.value
+       WHERE NOT EXISTS (${IS_NOTED})`,
     )
-    .bind(workspaceId, table, id)
-    .all<VersionDates>();
-  const outdated = versionsToDrop(results, now);
-  if (outdated.length === 0) return [];
-  return [
-    db
+    .bind(workspaceId, table, JSON.stringify(ids))
+    .all<VersionDates & { id: Id }>();
+  return [...Map.groupBy(results, ({ id }) => id)].flatMap(([id, versions]) => {
+    const outdated = versionsToDrop(versions, now);
+    if (outdated.length === 0) return [];
+    return db
       .prepare(
         `DELETE FROM content_versions WHERE workspace_id = ?1 AND table_name = ?2 AND record_id = ?3
          AND revision IN (SELECT value FROM json_each(?4))`,
       )
-      .bind(workspaceId, table, id, JSON.stringify(outdated)),
-  ];
+      .bind(workspaceId, table, id, JSON.stringify(outdated));
+  });
 }
 
 /** The files and drawings that a text of any format mentions. */

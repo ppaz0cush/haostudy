@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { markdownToBlocks, type RichDocument } from '@/domain';
+import { isSame, markdownToBlocks, type RichDocument } from '@/domain';
 import type { UnsavedChange } from './gateway/types';
-import { isSame, losesEdit, recognizeOwn, resolveChange } from './merge';
+import { losesEdit, recognizeOwn, resolveChange } from './merge';
 
 const EARLY = '2026-01-01T10:00:00.000Z';
 const LATE = '2026-01-01T12:00:00.000Z';

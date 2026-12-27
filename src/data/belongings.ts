@@ -1,14 +1,14 @@
 import {
   afterDeletion,
   COLLECTION_NAMES,
+  isSame,
   type CollectionName,
   type Collections,
+  type EntityChange,
   type Id,
 } from '@/domain';
 import type { TableName } from '@/contract';
-import type { EntityChange } from './entity-store';
 import type { UnsavedChange } from './gateway/types';
-import { isSame } from './merge';
 import { persistence } from './persistence';
 import { publish } from './publish';
 import { revert } from './revert';

@@ -69,6 +69,17 @@ describe('settings', () => {
     expect(shown).toEqual([]);
   });
 
+  it('are as in the beginning again when the only choice was taken back', async () => {
+    const app = await openApp();
+    const { theme } = app.usePreferences.getState();
+    app.setPreferences({ theme: 'light' });
+    await isStored(app, { 'preferences.theme': 'light' });
+    await app.gateway.saveSettings({ 'preferences.theme': null });
+    app.setPreferences({ density: 'comfortable' });
+    await isShown(app, { theme, density: 'comfortable' });
+    expect(await stored(app)).toMatchObject({ 'preferences.theme': null });
+  });
+
   it('from before the server are taken over, unless another computer was first', async () => {
     keepInBrowser({ theme: 'light', density: 'comfortable', boardGrid: true });
     const app = await openData();

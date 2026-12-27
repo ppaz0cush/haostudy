@@ -1,12 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
-import {
-  deleteDrawingVersion,
-  isSame,
-  readAttachment,
-  saveDrawing,
-  switchDrawingVersion,
-} from '@/data';
-import type { Drawing, DrawingContent } from '@/domain';
+import { deleteDrawingVersion, readAttachment, saveDrawing, switchDrawingVersion } from '@/data';
+import { isSame, type Drawing, type DrawingContent } from '@/domain';
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { useResolvedTheme } from '@/shared/preferences';

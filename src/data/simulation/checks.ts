@@ -2,6 +2,7 @@ import type { WorkspaceCollections } from '@/contract';
 import {
   attachmentIdFromUrl,
   COLLECTION_NAMES,
+  isSame,
   SUBPAGE_SCOPES,
   type DocBlock,
   type Id,
@@ -53,7 +54,7 @@ async function checkTab(
 ): Promise<string[]> {
   const problems: string[] = [];
   const compare = (shown: object, theirs: object | null | undefined) => {
-    if (app.isSame(shown, theirs)) return;
+    if (isSame(shown, theirs)) return;
     problems.push(`shows ${JSON.stringify(shown)}, but stored is ${JSON.stringify(theirs)}`);
   };
   if (isBusy) problems.push('still waits for something');

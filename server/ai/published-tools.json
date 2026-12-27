@@ -713,6 +713,26 @@
       "isRequired": true
     }
   },
+  "list_ai_activity": {
+    "job": {
+      "type": "string"
+    },
+    "limit": {
+      "type": "integer"
+    },
+    "offset": {
+      "type": "integer"
+    }
+  },
+  "undo_ai_job": {
+    "job": {
+      "type": "string",
+      "isRequired": true
+    },
+    "bringBack": {
+      "type": "boolean"
+    }
+  },
   "get_screen": {},
   "navigate": {
     "id": {

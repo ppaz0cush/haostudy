@@ -1,9 +1,8 @@
 import type { StoreApi } from 'zustand';
 import type { Settings } from '@/contract';
-import { isPreference } from '@/domain';
+import { isPreference, isSame } from '@/domain';
 import { usePreferences } from '@/shared/preferences';
 import { isLastBackup, useLastBackup } from './last-backup';
-import { isSame } from './merge';
 import { getGateway } from './persistence';
 
 /**
@@ -47,14 +46,19 @@ function writeUnsent(settings: Settings): void {
 }
 
 let isShowing = false;
-/** Applies settings in this tab, without taking that for a choice of the user. */
+/**
+ * Applies settings in this tab, without taking that for a choice of the user. `null` is what the server says when the only
+ * choice there ever was has been taken back.
+ */
 function show(settings: Settings): void {
   isShowing = true;
   try {
     for (const { prefix, store, isKnown } of STORES) {
       const current = store.getState() as Settings;
+      const initial = store.getInitialState() as Settings;
       const news = Object.keys(current).flatMap((key) => {
-        const value = settings[prefix + key];
+        const setting = settings[prefix + key];
+        const value = setting === null ? initial[key] : setting;
         return isKnown(key, value) && !isSame(value, current[key]) ? [[key, value] as const] : [];
       });
       if (news.length > 0) store.setState(Object.fromEntries(news));

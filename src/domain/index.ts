@@ -8,5 +8,7 @@ export * from './operations';
 export * from './preferences';
 export * from './queries';
 export * from './references';
+export * from './same';
 export * from './starting-templates';
 export * from './transaction';
+export * from './undoing';

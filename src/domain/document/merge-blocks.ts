@@ -10,7 +10,10 @@ const allIds = (blocks: readonly DocBlock[]): string[] =>
  * Gives a block that occurs again an id of its own. That is the second version of a block, or a
  * block that one side changed while the other one moved it into another block.
  */
-function withUniqueIds(blocks: readonly DocBlock[], usedIds: readonly string[]): DocBlock[] {
+export function withUniqueIds(
+  blocks: readonly DocBlock[],
+  usedIds: readonly string[] = [],
+): DocBlock[] {
   const used = new Set(usedIds);
   const seen = new Set<string>();
   const unique = (block: DocBlock): DocBlock => {

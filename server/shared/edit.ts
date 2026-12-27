@@ -1,6 +1,7 @@
 import { isContentTable, type TableName, type WireRecords } from '@/contract';
 import type { Id } from '@/domain';
 import type { Job } from '../activity/jobs';
+import { noteChanges } from '../activity/notes';
 import { ApiError } from '../http/errors';
 import { requireValid } from '../records/validate';
 import { saveChanges } from '../workspaces/save';
@@ -37,10 +38,14 @@ const LONGEST_WAIT = 100;
  * The way in which programs change something: takes the records out of the database, applies operations of the
  * domain, and saves like the app does. So open tabs learn about it, and the history knows what was there before.
  */
-export async function edit<T extends object>(editor: Editor, task: Edit<T>): Promise<T> {
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+export const edit = <T extends object>(editor: Editor, task: Edit<T>): Promise<T> =>
+  untilSaved(() => tryEdit(editor, task));
+
+/** Looks and saves again as long as somebody else has saved in between. */
+export async function untilSaved<T>(save: () => Promise<T>, attempts = ATTEMPTS): Promise<T> {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
-      return await tryEdit(editor, task);
+      return await save();
     } catch (error) {
       const wasOvertaken =
         error instanceof ApiError && ['behind', 'workspace_replaced'].includes(error.code);
@@ -56,7 +61,7 @@ export async function edit<T extends object>(editor: Editor, task: Edit<T>): Pro
 }
 
 async function tryEdit<T extends object>(
-  { db, actor, repeatable }: Editor,
+  { db, actor, job, repeatable }: Editor,
   { load, change }: Edit<T>,
 ): Promise<T> {
   const [current, answered, ...found] = await db.batch([
@@ -86,18 +91,17 @@ async function tryEdit<T extends object>(
   if (changes.length === 0) return answer;
   // A small request can make a large text even larger, so its own size says nothing.
   requireValid(changes, Number.POSITIVE_INFINITY);
+  const since = positionOf(workspace);
+  const batch = { workspaceId: workspace.id, revision: since.revision + 1, actor };
   await saveChanges(
     db,
     workspace.id,
-    {
-      since: positionOf(workspace),
-      batch: crypto.randomUUID(),
-      changes,
-      lost: [],
-      late: false,
-    },
+    { since, batch: crypto.randomUUID(), changes, lost: [], late: false },
     actor,
-    repeatable ? rememberAnswer(db, repeatable, answer) : [],
+    [
+      ...(job ? noteChanges(db, batch, job, new Set(changes.map(({ table }) => table))) : []),
+      ...(repeatable ? rememberAnswer(db, repeatable, answer) : []),
+    ],
   );
   return answer;
 }

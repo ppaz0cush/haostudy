@@ -1,10 +1,12 @@
 import {
   COLLECTION_NAMES,
   idsIn,
+  isSame,
   repairReferences,
   summarizeReviews,
   textFieldsOf,
   type CollectionName,
+  type EntityChange,
   type Id,
   type QuestionReview,
 } from '@/domain';
@@ -13,12 +15,7 @@ import { UI } from '@/shared/config/ui-config';
 import { keepBelongings, mentions } from './belongings';
 import { isDocumentKnown, receiveDocument } from './documents';
 import { isDrawingKnown, receiveDrawing } from './drawings';
-import {
-  applyEntityChanges,
-  createRecordingTx,
-  useEntities,
-  type EntityChange,
-} from './entity-store';
+import { applyEntityChanges, createRecordingTx, useEntities } from './entity-store';
 import {
   WorkspaceReplacedError,
   type FoundChange,
@@ -29,7 +26,7 @@ import {
   type UnsavedChange,
 } from './gateway/types';
 import { noteReceived, noteSaved } from './mentions';
-import { isSame, recognizeOwn, reconcile } from './merge';
+import { recognizeOwn, reconcile } from './merge';
 import { connectHandlers, getGateway, persistence } from './persistence';
 import { publish } from './publish';
 import { keyOf } from './record-key';

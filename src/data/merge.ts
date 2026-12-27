@@ -5,7 +5,9 @@ import {
   type WorkspaceSnapshot,
 } from '@/contract';
 import {
+  applyListChange,
   documentToPlainText,
+  isSame,
   mergeBlocks,
   type Drawing,
   type Id,
@@ -74,16 +76,6 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
 
 /** Lists of which both changes are kept: a concept that was put on different pages in two places is on both of them. */
 const COMBINED = new Set(['subpageIds']);
-
-/** Does to `current` what has turned the list `before` into `after`, and leaves everything else in it alone. */
-export const applyListChange = (
-  before: readonly Id[],
-  after: readonly Id[],
-  current: readonly Id[],
-): Id[] => [
-  ...current.filter((id) => after.includes(id) || !before.includes(id)),
-  ...after.filter((id) => !before.includes(id) && !current.includes(id)),
-];
 
 /** Kept up to date by the app itself. Nobody misses an earlier value. */
 const BOOKKEEPING = new Set(['updatedAt', 'datesSetAt', 'reviewCount', 'lastReviewedAt', 'order']);
@@ -247,24 +239,4 @@ export function fingerprint(record: object): string {
     b = Math.imul(b ^ code, 1597334677);
   }
   return [text.length, a >>> 0, b >>> 0].map((part) => part.toString(36)).join('-');
-}
-
-const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null;
-
-/**
- * Whether two values would be the same after storing them. The order of keys has no meaning: the server puts
- * records together from its tables, in an order of its own. A key without a value is as good as none.
- */
-export function isSame(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (!isObject(a) || !isObject(b) || Array.isArray(a) !== Array.isArray(b)) return false;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return (
-      a.length === b.length && a.every((item, index) => isSame(item ?? null, b[index] ?? null))
-    );
-  }
-  const present = (record: Fields) =>
-    Object.keys(record).filter((key) => record[key] !== undefined);
-  const keys = present(a);
-  return keys.length === present(b).length && keys.every((key) => isSame(a[key], b[key]));
 }

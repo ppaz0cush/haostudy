@@ -148,6 +148,11 @@ If nobody ever changes it, write the reason in NOT_CHANGEABLE (server/ai/complet
     for (const [name, inputs] of Object.entries(EXAMPLES)) {
       for (const input of inputs) answers.push(await ai.ask(name, input));
     }
+    // What was done above, undone.
+    const activity = await ai.ask('list_ai_activity');
+    const { id: job } = (activity['items'] as Answer[])[0]!;
+    answers.push(activity, await ai.ask('list_ai_activity', { job: job as string }));
+    answers.push(await ai.ask('undo_ai_job', { job: job as string }));
     const said = JSON.stringify(answers);
     expect(said, 'An AI has tools, and no routes').not.toMatch(/\b(GET|POST|PATCH|PUT|DELETE) \//);
     const covered: readonly string[] = TOOLS.flatMap(({ covers }) => covers);

@@ -1,4 +1,5 @@
-import { isSame, type EarlierRecord } from '@/data';
+import type { EarlierRecord } from '@/data';
+import { isSame } from '@/domain';
 import { FIELD_NAMES, type Details, type FieldName } from './fields';
 
 /** One change of a record, with what these fields contained before. */

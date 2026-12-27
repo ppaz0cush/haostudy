@@ -54,9 +54,15 @@ export async function deleteForGood(
              AND record_id IN (SELECT value FROM json_each(?3))`,
           )
           .bind(id, table, list),
+        db
+          .prepare(
+            `DELETE FROM ai_changes WHERE workspace_id = ?1 AND table_name = ?2
+             AND record_id IN (SELECT value FROM json_each(?3))`,
+          )
+          .bind(id, table, list),
         db.prepare(SQL[table].remove).bind(id, list),
       ]),
-      ...(request.content ? [] : [forgetRecords(db, id, request)]),
+      ...(request.content ? [] : forgetRecords(db, id, request)),
     ]);
   } catch (error) {
     if (!isRefusedByGuard(error)) throw error;
@@ -68,18 +74,20 @@ export async function deleteForGood(
 /** The deletions `c` that are meant. Without a step, these are all. */
 const MEANT = 'c.revision <= ?2 AND (?3 IS NULL OR c.step_id = ?3)';
 
-/** Forgets how the records were when they were deleted, and all their earlier states. */
+/** Forgets how the records were when they were deleted, all their earlier states, and what AIs have done to them. */
 const forgetRecords = (
   db: D1Database,
   workspaceId: string,
   { until, step }: PurgeRequest,
-): D1PreparedStatement =>
-  db
-    .prepare(
-      `UPDATE changes SET before = NULL WHERE workspace_id = ?1 AND before IS NOT NULL AND (table_name, record_id) IN
-         (SELECT d.table_name, d.record_id FROM (${deletions(MEANT)}) d WHERE NOT d.is_back)`,
-    )
-    .bind(workspaceId, until, step ?? null);
+): D1PreparedStatement[] => {
+  const isForgotten = `(table_name, record_id) IN
+    (SELECT d.table_name, d.record_id FROM (${deletions(MEANT)}) d WHERE NOT d.is_back)`;
+  // The second one makes that nobody can tell any more which records are meant.
+  return [
+    `DELETE FROM ai_changes WHERE workspace_id = ?1 AND ${isForgotten}`,
+    `UPDATE changes SET before = NULL WHERE workspace_id = ?1 AND before IS NOT NULL AND ${isForgotten}`,
+  ].map((statement) => db.prepare(statement).bind(workspaceId, until, step ?? null));
+};
 
 /** The parameters 1 to 5 of the statements below. */
 const parametersOf = (workspaceId: string, { until, step, content, keep }: PurgeRequest) => [
