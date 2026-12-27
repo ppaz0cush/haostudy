@@ -29,6 +29,18 @@ type Session =
   | { status: 'error'; message: string }
   | { status: 'ready'; engine: DrawingEngine };
 
+/** Another tab may only be making the picture, which takes a moment. */
+const PATIENCE = 2_000;
+
+async function reserve(id: Id): Promise<(() => void) | null> {
+  const until = performance.now() + PATIENCE;
+  for (;;) {
+    const release = await reserveDrawing(id);
+    if (release || performance.now() > until) return release;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+}
+
 /** Reserves the drawing for this tab. Afterwards its picture is updated and it is given back. */
 function useSession(id: Id, format: string | null): Session {
   const [session, setSession] = useState<Session>({ status: 'opening' });
@@ -38,7 +50,7 @@ function useSession(id: Id, format: string | null): Session {
     let release: (() => void) | null = null;
     const open = async (): Promise<Session> => {
       const engine = await loadEngine(format);
-      release = await reserveDrawing(id);
+      release = await reserve(id);
       return release ? { status: 'ready', engine } : { status: 'taken' };
     };
     const finish = async () => {

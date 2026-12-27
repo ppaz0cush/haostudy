@@ -18,21 +18,27 @@ async function render(drawing: Drawing): Promise<void> {
 const running = new Map<Id, Promise<void>>();
 
 /**
- * Makes the picture of a drawing when it is missing or outdated: after drawing, and after a
- * crash. While another tab has the drawing, that tab will do it. `isLost` says that the stored
- * picture turned out to be unreadable.
+ * Makes the picture of a drawing when it is missing or outdated: after drawing, after a crash, and
+ * after a change by an AI or a program. While another tab has the drawing, that tab will do it.
+ * `isLost` says that the stored picture turned out to be unreadable.
  */
 export function updatePicture(id: Id, { isLost = false } = {}): Promise<void> {
   const existing = running.get(id);
   if (existing) return existing;
   const update = async () => {
     const release = await reserveDrawing(id);
+    if (!release) return;
     try {
-      const drawing = getCachedDrawing(id);
-      if (!release || !drawing || drawing.content.scene === null) return;
-      if (isLost || !hasCurrentPreview(drawing)) await render(drawing);
+      let isWanted = isLost;
+      let drawing = getCachedDrawing(id);
+      // It may change again while its picture is made.
+      while (drawing?.content.scene && (isWanted || !hasCurrentPreview(drawing))) {
+        await render(drawing);
+        isWanted = false;
+        drawing = getCachedDrawing(id);
+      }
     } finally {
-      release?.();
+      release();
     }
   };
   const promise = update().finally(() => running.delete(id));

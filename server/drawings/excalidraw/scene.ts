@@ -1,4 +1,5 @@
 import type { DrawingContent, JsonValue } from '@/domain';
+import { ApiError } from '../../http/errors';
 
 /** The height grows downwards. */
 export type Point = readonly [x: number, y: number];
@@ -129,6 +130,12 @@ export class Scene {
   readonly #elements: Map<string, Element>;
 
   constructor(content: DrawingContent) {
+    if (content.format !== EMPTY_DRAWING.format) {
+      throw new ApiError(
+        'refused',
+        `This drawing was made with “${content.format}”, whose elements HaoStudy does not know here. Only its text can be read`,
+      );
+    }
     this.#content = content;
     const { elements } = (content.scene ?? EMPTY_SCENE) as unknown as { elements: Element[] };
     this.#stored = new Map(elements.map((element) => [element.id, element]));

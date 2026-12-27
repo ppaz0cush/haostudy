@@ -160,3 +160,20 @@ it('drawings of an attempt are only read, and huge ones too', async () => {
     (await program.ask<ElementsAnswer>('GET', '/drawings/drw_huge/elements')).elements,
   ).toHaveLength(3);
 });
+
+it('a drawing of a kind that this version does not know is never changed', async () => {
+  const stored = JSON.stringify({
+    format: 'hologram',
+    formatVersion: 9,
+    scene: { elements: [{ id: 'beam', type: 'light' }] },
+    files: {},
+    plainText: 'Từ tương lai 🛸',
+  });
+  await program.store([drawing('drw_later', stored)]);
+  const refused = { error: { code: 'refused', message: expect.stringContaining('“hologram”') } };
+  expect(await program.ask('GET', '/drawings/drw_later/elements')).toMatchObject(refused);
+  for (const change of [{ removeIds: ['beam'] }, { elements: [{ id: 'a', kind: 'box' }] }]) {
+    expect(await program.ask('PATCH', '/drawings/drw_later', change)).toMatchObject(refused);
+  }
+  expect(await contentOf('drw_later')).toBe(stored);
+});
