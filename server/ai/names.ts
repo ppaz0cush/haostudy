@@ -9,6 +9,10 @@ const IN_API: Readonly<Record<string, string>> = {
 
 export const nameInApi = (field: string): string => IN_API[field] ?? field;
 
+/** The other way round. */
+export const fieldOf = (name: string): string =>
+  Object.keys(IN_API).find((field) => IN_API[field] === name) ?? name;
+
 /** For some fields of some kinds of record, a reason. */
 export type Fields = {
   readonly [K in TableName]?: { readonly [F in keyof WireRecords[K]]?: string };
@@ -18,7 +22,6 @@ const HAS_TEXT = 'A text is found with the id of what it belongs to';
 const DATES_SET = 'Only decides which of two computers has set the dates last';
 const WORDS = 'The words once more, for the search';
 const STORED = 'How a text is stored';
-const ORDER = 'list_records has them in this order';
 
 /** The fields that an AI is not told about, with the reason. A test asks about all others. */
 const NOT_TOLD: Fields = {
@@ -31,10 +34,9 @@ const NOT_TOLD: Fields = {
   attempts: { documentId: HAS_TEXT },
   boards: { datesSetAt: DATES_SET },
   savedViews: {
-    layout: 'How wide the columns of a table are, and which of them are hidden',
-    order: ORDER,
+    layout: 'Told as columns, sorting and groupBy. How wide the columns are says nothing to an AI',
   },
-  templates: { documentId: HAS_TEXT, order: ORDER },
+  templates: { documentId: HAS_TEXT },
   documents: { plainText: WORDS, format: STORED, formatVersion: STORED },
   drawings: { plainText: WORDS },
 };

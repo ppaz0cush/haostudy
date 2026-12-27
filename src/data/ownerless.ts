@@ -1,12 +1,4 @@
-import {
-  createConcept,
-  createId,
-  DRAWING_BLOCK,
-  updateAttempt,
-  updateConcepts,
-  updateQuestions,
-  type Id,
-} from '@/domain';
+import { adoptText, createConcept, createId, DRAWING_BLOCK, type Id } from '@/domain';
 import type { OwnerlessContent, OwnerlessList } from '@/contract';
 import { saveDocument } from './documents';
 import { useEntities } from './entity-store';
@@ -35,29 +27,16 @@ export async function adoptOwnerless({
   id: Id;
 }> {
   await checkNow();
-  const label = table === 'documents' ? 'Restore text' : 'Restore drawing';
   if (table === 'documents') {
-    const { attempts, concepts, questions } = useEntities.getState();
-    const ownerId = id.replace(/^doc_/, '');
-    if (concepts.get(ownerId)?.documentId === null) {
-      transact({ label }, (tx) => updateConcepts(tx, [ownerId], { documentId: id }));
-      return { collection: 'concepts', id: ownerId };
-    }
-    if (questions.get(ownerId)?.answerDocumentId === null) {
-      transact({ label }, (tx) => updateQuestions(tx, [ownerId], { answerDocumentId: id }));
-      return { collection: 'questions', id: ownerId };
-    }
-    const attempt = attempts.get(ownerId);
-    if (attempt?.documentId === null) {
-      transact({ label }, (tx) => updateAttempt(tx, ownerId, { documentId: id }));
-      return { collection: 'questions', id: attempt.questionId };
-    }
+    const owner = transact({ label: 'Restore text' }, (tx) => adoptText(tx, id));
+    if (owner.collection === 'concepts') return { collection: 'concepts', id: owner.id };
+    const { attempts } = useEntities.getState();
+    return { collection: 'questions', id: attempts.get(owner.id)?.questionId ?? owner.id };
   }
-  const draft =
-    table === 'documents'
-      ? { title: 'Restored text', documentId: id }
-      : { title: 'Restored drawing', documentId: createDocumentWith(id) };
-  const concept = transact({ label }, (tx) => createConcept(tx, draft));
+  const documentId = createDocumentWith(id);
+  const concept = transact({ label: 'Restore drawing' }, (tx) =>
+    createConcept(tx, { title: 'Restored drawing', documentId }),
+  );
   return { collection: 'concepts', id: concept.id };
 }
 

@@ -1,11 +1,9 @@
 import type { TableName } from '@/contract';
 import type { Id } from '@/domain';
-import { textOf } from '../../documents/read';
-import { targetOf } from '../../documents/target';
+import { findText } from '../../documents/read';
 import type { Env } from '../../env';
 import { ApiError } from '../../http/errors';
 import { DEFINITIONS } from '../../records/definitions';
-import { read } from '../../shared/read';
 import { CURRENT_WORKSPACE } from '../../shared/selection';
 import { readConcept, readConnection, readKind } from './knowledge';
 import { readBoard, readNode, readSubpage, readTopic, readView } from './places';
@@ -63,8 +61,7 @@ export async function readThing(env: Env, id: Id): Promise<Found> {
   }
   if (table === 'documents') {
     // A text is read together with what it belongs to.
-    const { documentIds: _, ...selections } = targetOf(id);
-    const { owner } = textOf(id, await read(env.DB, selections));
+    const { owner } = await findText(env.DB, id);
     if (owner) return { ...owner, thing: await READERS[owner.table](env, owner.id) };
   }
   return { id, table, thing: await READERS[table](env, id) };

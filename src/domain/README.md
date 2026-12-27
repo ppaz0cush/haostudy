@@ -9,17 +9,17 @@ on this folder; it depends on nothing.
 | `operations/` | Every change to the data. A function `(tx, …)` that keeps related records consistent          |
 | `queries/`    | Filters, words and passages, graph traversal, layouts, practice selection. Pure functions     |
 | `document/`   | Our rich-text format: Markdown in and out, plain text, the passage with some words, files     |
-| `undoing/`    | What taking back a change means when others have gone on since                                |
+| `undoing/`    | What taking back a change, or restoring from the trash, means when others have gone on since  |
 
 `references.ts` names every property with which a record refers to another one, and is the quickest way to see how the data belongs
 together. `preferences.ts` has every choice in Settings with what applies until the user has chosen: the app, the server and AIs use the
-same list.
+same list. `tables.ts` is the same for the tables: which columns, groupings and filters each has, and how it looks at first.
 
 `Tx` (`transaction.ts`) is the only way operations touch data. The data layer implements it, which gives
 every operation atomicity, undo and saving for free.
 
 - A rule that must always hold goes into an operation, never into a component. See `docs/domain.md`.
 - `forceLayout`, `layeredLayout` and everything else here is deterministic. Pass `now` and `random` in where they matter.
-- `layeredLayout` arranges the boards that programs and AIs create, in less than the few milliseconds that the server has. "Arrange" in the app
-  still uses dagre (`features/graph-canvas/layered-layout.ts`), which needs ten times as long.
+- `layeredLayout` arranges the boards and drawings that programs and AIs create, in less than the few milliseconds that the server has. "Arrange"
+  in the app still uses dagre (`features/graph-canvas/layered-layout.ts`), which needs ten times as long.
 - Tests sit next to the code and run in milliseconds: `npx vitest run src/domain`.

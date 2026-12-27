@@ -67,9 +67,21 @@ const partsOfBlocks = [
 );
 const AS_MARKDOWN = 'A new text is Markdown, and edit_text adds what that cannot say';
 
+const partsOfFilters = ['POST /views', 'PATCH /views/{id}'].flatMap((route) => [
+  ...['filter', 'statuses', 'priorities', 'confidences', 'connections'].map((name) => [
+    `${route} ${name}`,
+    'save_view has an input for each filter, with the names of list_records',
+  ]),
+  ...['combinator', 'rules', 'field', 'operator', 'value', 'muted'].map((name) => [
+    `${route} ${name}`,
+    'save_view takes `advanced` as JSON, like list_records',
+  ]),
+]);
+
 /** What a route can be asked, and its tool cannot. */
 export const NO_INPUT: Readonly<Record<string, string>> = {
   ...Object.fromEntries(partsOfBlocks),
+  ...Object.fromEntries(partsOfFilters),
   'POST /concepts document': 'save_concepts calls the text `markdown`',
   'POST /concepts blocks': AS_MARKDOWN,
   'POST /questions markdown': 'save_questions calls the text `answer`',
@@ -85,11 +97,12 @@ export const NO_INPUT: Readonly<Record<string, string>> = {
 };
 
 const AS_TEXT = 'fetch and read_text tell the text itself, and how it goes on';
-const AS_WORDS =
-  'fetch tells the words, boxes and arrows of a drawing, and get_file has its picture';
+const AS_ELEMENTS =
+  'fetch tells the elements of a drawing as save_drawing takes them, and get_file has its picture';
 
 const COUNTED = 'list_ai_activity counts what a job has changed, and names only what there is';
 const STAYED = 'undo_ai_job says it about what has stayed';
+const NOT_BACK = 'restore says it about what could not come back';
 
 /** What a route answers under a name that no tool has. */
 export const NO_OUTPUT: Readonly<Record<string, string>> = {
@@ -101,11 +114,12 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   isComplete: AS_TEXT,
   says: 'It is called `reads` everywhere else',
   nodes: 'list_records with `kind` board_nodes has them',
-  format: AS_WORDS,
-  formatVersion: AS_WORDS,
-  scene: AS_WORDS,
-  files: AS_WORDS,
-  plainText: AS_WORDS,
+  format: AS_ELEMENTS,
+  formatVersion: AS_ELEMENTS,
+  scene: AS_ELEMENTS,
+  files: AS_ELEMENTS,
+  plainText: AS_ELEMENTS,
+  more: AS_ELEMENTS,
   'connection kind': COUNTED,
   node: COUNTED,
   view: COUNTED,
@@ -116,13 +130,14 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   fields: STAYED,
   excerpts: STAYED,
   neededBy: STAYED,
+  needs: NOT_BACK,
+  missing: NOT_BACK,
 };
 
 /** The test looks into the code whether this is true. */
 export const FINDS = 'It only finds, compares or prepares something, and changes nothing by itself';
 const FOR_ATTEMPTS =
   'Answering from memory is what the user does himself, with a clock. What he has written then can be read';
-const STEP_3 = 'Comes in step 3: templates, saved views, drawings and restoring';
 
 /** Which route does what the app does with an operation of src/domain/operations, or why an AI does not need it. */
 export const OPERATIONS: Readonly<Record<string, string>> = {
@@ -190,16 +205,20 @@ export const OPERATIONS: Readonly<Record<string, string>> = {
   moveBy: FINDS,
   reorder: 'PATCH /topics/{id}',
 
-  createSavedView: STEP_3,
-  updateSavedView: STEP_3,
-  deleteSavedView: STEP_3,
+  createSavedView: 'POST /views',
+  updateSavedView: 'PATCH /views/{id}',
+  deleteSavedView: 'DELETE /views/{id}',
+  plainView: FINDS,
+  ensureFirstView: 'Saving a view does it by itself, so that "All" stays',
   firstViewId: FINDS,
   viewsOf: FINDS,
-  createTemplate: STEP_3,
-  updateTemplate: STEP_3,
-  deleteTemplate: STEP_3,
-  fitRestored: STEP_3,
-  repairReferences: STEP_3,
+  createTemplate: 'POST /templates',
+  updateTemplate: 'PATCH /templates/{id}',
+  deleteTemplate: 'DELETE /templates/{id}',
+  fitRestored: 'POST /history/{id}/restore',
+  adoptText: 'POST /ownerless/{id}/restore',
+  repairReferences:
+    'Only the app brings together what two tabs have saved. The server checks each change of an AI against everything',
   afterDeletion: FINDS,
   linksOf: FINDS,
   listsOf: FINDS,
@@ -229,12 +248,11 @@ export const NOT_CHANGEABLE: Fields = {
     plannedMinutes: FOR_ATTEMPTS,
     seconds: FOR_ATTEMPTS,
   },
-  savedViews: { scope: STEP_3, name: STEP_3, filter: STEP_3, subpageIds: STEP_3 },
-  templates: { name: STEP_3 },
+  savedViews: { subpageIds: 'It stays on the page for which it was saved (`subpageId`)' },
   drawings: {
-    content: STEP_3,
-    preview: STEP_3,
-    conflicts: STEP_3,
+    content: 'It is changed with `elements`',
+    preview: 'The app makes the picture itself',
+    conflicts: 'Only the user decides which of two versions stays',
   },
   attachments: { name: NEW_FILE, mimeType: NEW_FILE, size: NEW_FILE, sha256: NEW_FILE },
 };

@@ -111,12 +111,15 @@ export function takeBack(
     const isUntouched = (it: Noted) =>
       isCreation(it) && it.history.length === 1 && get(it.table, it.id) === it.history[0]!.after;
     // Topics return before their fundamental concepts, and somebody can have restored something else.
-    const returned = histories.filter(
-      (it) =>
-        !it[0]!.after &&
-        has(it[0]!.collection, it[0]!.id) &&
-        (it[0]!.collection === 'topics' || later.some(({ history }) => history === it)),
-    );
+    const incomplete = histories.filter((history) => {
+      const { collection, id } = history[0]!;
+      return (
+        has(collection, id) &&
+        !portion.some((it) => it.id === id) &&
+        (collection === 'topics' || later.some((it) => it.id === id)) &&
+        history.some(({ before, after }) => before && !after)
+      );
+    });
     const created = new Map(
       portion
         .filter(isCreation)
@@ -126,10 +129,8 @@ export function takeBack(
     const result = ai(
       (tx) =>
         takeBackJob(tx, now, {
-          notes: [
-            ...portion.flatMap((it) => (isUntouched(it) ? [] : it.history)),
-            ...returned.filter((it) => !portion.some(({ history }) => history === it)).flat(),
-          ],
+          notes: portion.flatMap((it) => (isUntouched(it) ? [] : it.history)),
+          incomplete: incomplete.flat(),
           created: [...created.values()],
           newBoards,
           deleted: new Set(deletions.map(({ id }) => id)),

@@ -463,6 +463,56 @@ describe('taking back what a job has deleted', () => {
     }
   });
 
+  it('completes bit by bit what others have worked on in between, without what the job had added', () => {
+    const { topic, a, b, c } = he((tx) => {
+      const [one, two, three] = ['A', 'B', 'C'].map((title) => concept(tx, title)) as [Id, Id, Id];
+      const { id } = createTopic(tx, { name: 'Redis', fundamentalConceptIds: [one] });
+      return { topic: id, a: one, b: two, c: three };
+    });
+    const change = (patch: Parameters<typeof updateTopic>[2]) => (tx: Tx) =>
+      updateTopic(tx, topic, patch);
+    ai(change({ fundamentalConceptIds: [a, b] }));
+    he(change({ fundamentalConceptIds: [a, b, c] }));
+    ai((tx) => deleteConcepts(tx, [a, b, c]));
+    he(change({ name: 'Bộ nhớ đệm 🧠' }));
+    ai((tx) => deleteTopic(tx, topic));
+    expect(undo('job', { limit: 1 })).toEqual([]);
+    expect(get('topics', topic)).toMatchObject({
+      name: 'Bộ nhớ đệm 🧠',
+      fundamentalConceptIds: [a, c],
+    });
+  });
+
+  it('brings a connection back bit by bit where another one was of the same kind before', () => {
+    const { a, b, uses, first } = he((tx) => {
+      const [one, two] = [concept(tx, 'A'), concept(tx, 'B')];
+      const kind = createRelationshipType(tx, { name: 'dùng' }).id;
+      return { a: one, b: two, uses: kind, first: connect(tx, one, two) };
+    });
+    const second = ai((tx) => {
+      changeRelationshipType(tx, first, uses);
+      return connect(tx, a, b);
+    });
+    expect(undo()).toEqual([]);
+    expect(has('relationships', second)).toBe(false);
+    expect(undo('job/undo', { limit: 1 })).toEqual([]);
+    expect(get('relationships', first).typeId).toBe(uses);
+    expect(has('relationships', second)).toBe(true);
+  });
+
+  it('puts back every link that it has removed from what others have restored', () => {
+    const { java, redis, a } = he((tx) => {
+      const [one, two] = ['Java', 'Redis'].map((name) => createTopic(tx, { name }).id) as [Id, Id];
+      return { java: one, redis: two, a: createConcept(tx, { title: 'A', topicIds: [one, two] }) };
+    });
+    ai((tx) => deleteConcepts(tx, [a.id]));
+    he((tx) => tx.put('concepts', a));
+    ai((tx) => updateConcepts(tx, [a.id], { topicIds: [java] }));
+    ai((tx) => deleteTopic(tx, java));
+    expect(undo()).toEqual([]);
+    expect(get('concepts', a.id).topicIds).toEqual([java, redis]);
+  });
+
   it('does not repeat what is there again, and says what has lost its place', () => {
     const { a, board, connection, node } = he((tx) => {
       const [one, two] = ['A', 'B'].map((title) => concept(tx, title)) as [Id, Id];

@@ -28,7 +28,7 @@ Those in the second column notice most mistakes in a part, within seconds to a m
 | `src/data`                                                      | `npx vitest run src/data`, many [random histories](../src/data/simulation/README.md), `persistence.spec`, `accidents.spec`, `documents-in-several-places.spec` | next to the file, with `openApp` from `testing-tabs.ts`, which opens several tabs and computers |
 | `src/data/legacy`, `src/features/welcome`                       | `npx vitest run src/data/legacy`, `start.spec`                                                                                                                 | `tests/e2e/start.spec.ts`; `earlier-version.ts` fills the browser like the old app              |
 | `server`                                                        | `npx vitest run --project server`; for the API also `programs.spec`                                                                                            | next to the file, with the helpers in `server/testing`                                          |
-| `server/ai`, `server/connect`, `server/activity`                | `npx vitest run --project server server/ai server/connect server/activity`, `connect.spec`, `ai-activity.spec`                                                 | next to the file                                                                                |
+| `server/ai`, `server/connect`, `server/activity`                | `npx vitest run --project server server/ai server/connect server/activity`, `connect.spec`, `ai-activity.spec`, `ai-organizing.spec`                           | next to the file                                                                                |
 | `src/features/open-tab`, `server/open-tab`                      | `npx vitest run open-tab`, `open-tab.spec`                                                                                                                     | `tests/e2e/open-tab.spec.ts`: in unit tests, one request cannot wake another one                |
 | `src/features/<name>`                                           | `npx vitest run src/features/<name>`, `<name>.spec`, or the one below                                                                                          | `tests/e2e/<name>.spec.ts`                                                                      |
 | `src/shared`, `src/app`, `src/navigation`                       | their unit tests, then all scenarios                                                                                                                           | `tests/e2e/workspace.spec.ts`, or next to the file                                              |
@@ -81,7 +81,8 @@ tabs and other things that take time are waited for by their effect, never for a
   content on it. Ids are stable (`cpt_rate-limiting`, `brd_redis-overview`), so tests can open pages directly.
   `test.use({ startWith: 'nothing' })` starts without a password and without data.
 - `own-computer.spec.ts` is the exception: it runs the real `npm start` and the tools, with a data folder and a port of its own.
-- `tests/e2e/stored.ts` looks at what the server has stored, and changes it as another computer would.
+- `tests/e2e/stored.ts` looks at what the server has stored, and changes it as another computer would. `tests/e2e/canvas.ts` draws in Excalidraw
+  and moves what is on its canvas. `tests/e2e/ai.ts` connects an AI.
 - A test fails when the page logs an error to the console or violates the security policy (`public/_headers`). `allowErrors` takes one expression for errors that are expected.
 - `reload(page)` waits until everything is saved. To test what happens in the last moment, use `page.reload()`.
 - Keys go nowhere before the app has started. Use `visit(page, path)` instead of `page.goto` when a test begins with one.
@@ -136,6 +137,8 @@ An AI that writes needs more: 3 to 4 ms for a usual graph with 12 concepts, and 
 40 connections, 30,000 characters of text, or a board with 100 concepts to put in order). That is why there is not more in one call: 40 concepts with
 long texts needed 12 ms here. The usual graph is close to the limit of 4 ms in `server.spec`: when other programs are busy it can fail, so repeat it alone.
 Undoing what an AI has done needs up to 4 ms for each of its requests: one for a graph of 40 concepts, seven for 20 changed texts.
+Restoring a board from the trash needs 2 ms with 100 nodes and 4 ms with 300. 500 connections need 6 to 7 ms and 1,000 need 11 to 13, so a program can
+restore 500 records at once.
 
 **At Cloudflare,** the limit of the free plan is 10 ms, and its computers are 3 to 4 times slower. Measured on the website on 2026-12-26 with
 `wrangler tail`, in 110 requests: median 3 ms, nine of ten below 9 ms, the worst 17 ms. None was stopped, because Cloudflare tolerates exceptions.

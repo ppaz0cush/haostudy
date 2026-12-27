@@ -12,13 +12,17 @@ import { listRecordsTool } from './list-records';
 import { getOverviewTool } from './overview';
 import { readTextTool } from './read-text';
 import { recordPracticeTool } from './record-practice';
+import { restoreTool } from './restore';
 import { saveBoardTool } from './save-board';
 import { saveConceptsTool } from './save-concepts';
 import { saveConnectionKindTool } from './save-connection-kind';
 import { saveConnectionsTool } from './save-connections';
+import { saveDrawingTool } from './save-drawing';
 import { saveQuestionsTool } from './save-questions';
 import { saveSubpageTool } from './save-subpage';
+import { saveTemplateTool } from './save-template';
 import { saveTopicTool } from './save-topic';
+import { saveViewTool } from './save-view';
 import { searchTool } from './search';
 import { getSettingsTool } from './settings';
 import { listTrashTool } from './trash';
@@ -43,13 +47,17 @@ export const TOOLS: readonly Tool[] = [
   saveQuestionsTool,
   saveConnectionsTool,
   saveBoardTool,
+  saveDrawingTool,
   saveTopicTool,
   saveSubpageTool,
   saveConnectionKindTool,
+  saveViewTool,
+  saveTemplateTool,
   recordPracticeTool,
   uploadFileTool,
   changeSettingsTool,
   deleteRecordsTool,
+  restoreTool,
   listAiActivityTool,
   undoAiJobTool,
 ];

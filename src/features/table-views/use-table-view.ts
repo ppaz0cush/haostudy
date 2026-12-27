@@ -4,18 +4,21 @@ import { currentSchemaVersion, migrateRecord, transact, undoHandle, useEntities 
 import {
   createSavedView,
   deleteSavedView,
+  ensureFirstView,
+  firstLayout,
   firstViewId,
   reorder,
+  TABLES,
   updateSavedView,
   viewsOf,
   type Id,
   type SavedView,
   type TableLayout,
   type Tx,
+  type ViewDraft,
 } from '@/domain';
 import { live, type Live } from '@/shared/lib/live';
 import { createPersistedStore, inParts } from '@/shared/lib/persisted-store';
-import { DEFAULT_TABLE_LAYOUT } from '@/shared/ui/data-table';
 import { toast } from '@/shared/ui/toast';
 
 /** What every filter has. Boards cannot be archived. */
@@ -33,20 +36,20 @@ interface WorkingView<F> {
 
 /**
  * What the user currently sees in a table. It is kept across navigation and restarts, and is
- * independent of the saved view it started from until the user updates that view. Pass a `name`
- * when the same kind of rows is shown in a second place with its own filters, and a `subpageId` when that has views of its own.
+ * independent of the saved view it started from until the user updates that view. Pass a `subpageId`
+ * for a page, which has views of its own, and a `name` when the same kind of rows is shown in a second
+ * place with its own filters.
  */
 export function createTableViewStore<V extends SavedView>(
   scope: V['scope'],
-  filter: V['filter'],
-  layout: Partial<TableLayout> = {},
-  name: string = scope,
-  subpageId: Id | null = null,
+  options: { subpageId?: Id; name?: string; layout?: Partial<TableLayout> } = {},
 ) {
+  const { subpageId = null, layout } = options;
+  const { name = subpageId ? `subpage-${subpageId}` : scope } = options;
   const initial: WorkingView<V['filter']> = {
     viewId: null,
-    filter,
-    layout: { ...DEFAULT_TABLE_LAYOUT, ...layout },
+    filter: TABLES[scope].filter,
+    layout: { ...firstLayout(scope, subpageId), ...layout },
   };
   // It has the shape of a saved view, so what checks and upgrades those applies here as well.
   const saved = COLLECTION_SCHEMAS.savedViews.options.find(({ shape }) =>
@@ -113,20 +116,10 @@ export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
     views[0]!;
   const nameOf = (id: Id) => views.find((view) => view.id === id)?.name ?? '';
 
-  const create = (tx: Tx, draft: { name: string; filter: F; layout: TableLayout }, id?: Id) =>
-    createSavedView(
-      tx,
-      { scope, subpageIds: subpageId ? [subpageId] : [], ...draft } as unknown as Parameters<
-        typeof createSavedView
-      >[1],
-      id,
-    );
   /** Changes views. The first one is saved before that, if it is only shown so far. */
   const change = <T>(label: string, operation: (tx: Tx) => T): T =>
     transact({ label }, (tx) => {
-      if (viewsOf(tx.list('savedViews'), scope, subpageId).length === 0) {
-        create(tx, { name: 'All', filter: initial.filter, layout: initial.layout }, firstId);
-      }
+      ensureFirstView(tx, scope, subpageId);
       return operation(tx);
     });
   const show = (view: Pick<(typeof views)[number], 'id' | 'filter' | 'layout'>) =>
@@ -158,8 +151,9 @@ export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
       if (view) show(view);
     },
     saveAs: (viewName: string) => {
+      const draft = { scope, subpageIds: subpageId ? [subpageId] : [], name: viewName };
       const view = change(`Save view “${viewName}”`, (tx) =>
-        create(tx, { name: viewName, filter, layout }),
+        createSavedView(tx, { ...draft, filter, layout } as unknown as ViewDraft),
       );
       store.setState({ viewId: view.id });
     },

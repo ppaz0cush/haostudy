@@ -1,19 +1,9 @@
 import { isContentTable, migrateRecord, TABLE_NAMES, type TableName } from '@/contract';
-import {
-  COLLECTION_NAMES,
-  FALLBACK_RELATIONSHIP_TYPE_ID,
-  idsIn,
-  linkFieldsOf,
-  type CollectionName,
-  type Collections,
-  type Id,
-  type JobNote,
-} from '@/domain';
+import type { CollectionName, Id, JobNote } from '@/domain';
+import { selectAll, selectNeighbours, type State } from '../shared/neighbours';
 import {
   all,
-  allOf,
   belongsTo,
-  isOneOf,
   parseRows,
   prepareSelection,
   refersTo,
@@ -29,6 +19,8 @@ export interface Loaded {
   found: [table: TableName, records: Found[]][];
   /** What the rules take back, latest first, and where it is from. */
   notes: Map<JobNote, Note>;
+  /** What it has done to things whose turn is not now, but that are there again. */
+  incomplete: JobNote[];
   /** They cannot return, because their text was deleted for good. */
   withoutText: Note[];
 }
@@ -59,7 +51,8 @@ export async function loadRecords(
   const touched = portion.filter((it) => !it.isCreated || !isAsLeft(it.notes));
   // A review that goes leaves its question as if it had never been made, so it has to be known.
   const practice = portion.filter(({ questionId }) => questionId);
-  const wanted = [...touched.flatMap((it) => it.notes), ...findIncomplete(notes, portion)];
+  const incomplete = findIncomplete(notes, portion);
+  const wanted = [...touched.flatMap((it) => it.notes), ...incomplete];
   const states = await load<StateRow>(
     STATES,
     wanted.map(keyOf),
@@ -71,14 +64,16 @@ export async function loadRecords(
   const texts = await load<{ id: Id }>(
     'SELECT t.id FROM json_each(?2) r CROSS JOIN documents t ON t.workspace_id = ?1 AND t.id = r.value',
     returning.flatMap(({ documentId }) => documentId ?? []),
-    selectNeighbours([...read.keys()], found, portion),
+    selectOthers([...read.keys()], found, portion),
   );
   const existing = new Set(texts.map(({ id }) => id));
   const withoutText = returning.filter(({ documentId: id }) => id && !existing.has(id));
   const lost = new Set(withoutText.map(({ id }) => id));
+  const later = new Set(incomplete.map(({ id }) => id));
   return {
     found,
-    notes: new Map([...read].filter(([{ id }]) => !lost.has(id))),
+    notes: new Map([...read].filter(([{ id }]) => !lost.has(id) && !later.has(id))),
+    incomplete: [...read.keys()].filter(({ id }) => later.has(id)),
     withoutText,
   };
 }
@@ -87,18 +82,18 @@ export async function loadRecords(
  * What is back already gets what belonged to it back when that returns, although nothing else is to do with it now: topics,
  * which return before their fundamental concepts, and what somebody has restored.
  */
-const findIncomplete = (notes: readonly Note[], portion: readonly Thing[]): Note[] => {
+function findIncomplete(notes: readonly Note[], portion: readonly Thing[]): Note[] {
   const ids = new Set(portion.map(({ id }) => id));
-  return notes.filter(
-    (it) =>
-      it.wasThere &&
-      !it.isThere &&
-      typeof it.now === 'number' &&
-      (it.table === 'topics' || it.undone !== 1) &&
-      !isContentTable(it.table as TableName) &&
-      !ids.has(it.id),
-  );
-};
+  const isIncomplete = (it: Note) =>
+    it.wasThere &&
+    !it.isThere &&
+    typeof it.now === 'number' &&
+    (it.table === 'topics' || it.undone !== 1) &&
+    !isContentTable(it.table as TableName) &&
+    !ids.has(it.id);
+  const incomplete = new Set(notes.filter(isIncomplete).map(({ id }) => id));
+  return notes.filter(({ id }) => incomplete.has(id));
+}
 
 const keyOf = ({ table, id, first }: Note) => [table, id, first] as const;
 
@@ -134,34 +129,25 @@ function readStates(wanted: readonly Note[], rows: readonly StateRow[]): Map<Job
   );
 }
 
-const selectAll = (records: readonly { table: string; id: Id }[]): Selection[] =>
-  [...Map.groupBy(records, ({ table }) => table as TableName)].map(([table, some]) =>
-    withIds(table, [...new Set(some.map(({ id }) => id))]),
-  );
-
 /** What the records referred to, or do now, and everything that could be in the way of their return. */
-function selectNeighbours(
+function selectOthers(
   notes: readonly JobNote[],
   found: Loaded['found'],
   portion: readonly Thing[],
 ): Selection[] {
-  const states = <K extends CollectionName>(collection: K) =>
-    [
-      ...notes.flatMap((it) => (it.collection === collection ? [it.before, it.after] : [])),
-      ...found.flatMap(([table, records]) =>
-        table === collection ? records.map(({ value }) => value) : [],
-      ),
-    ].filter((it) => it !== null) as Collections[K][];
-  const idsOf = (table: TableName) =>
-    portion.flatMap((it) => (it.table === table && it.isCreated ? it.id : []));
-
-  const linked = COLLECTION_NAMES.flatMap((collection) =>
-    linkFieldsOf(collection).flatMap(([field, table]) =>
-      states(collection).flatMap((record) => idsIn(record, field).map((id) => ({ table, id }))),
+  const states = [
+    ...notes.flatMap(({ collection, before, after }) =>
+      [before, after].flatMap((it) => (it ? [[collection, it] as State] : [])),
     ),
+    ...found.flatMap(([table, records]) =>
+      isContentTable(table) || table === 'attachments'
+        ? []
+        : records.map(({ value }) => [table, value] as State),
+    ),
+  ];
+  const connections = portion.flatMap((it) =>
+    it.table === 'relationships' && it.isCreated ? it.id : [],
   );
-  const ends = states('relationships').flatMap((it) => [it.sourceId, it.targetId]);
-  const nodes = states('boardNodes');
   const questions = [
     ...portion.flatMap(({ questionId }) => questionId ?? []),
     ...notes.flatMap(({ collection, id, before, after }) =>
@@ -174,25 +160,8 @@ function selectNeighbours(
     ),
   ];
   return [
-    ...selectAll([...linked, { table: 'relationshipTypes', id: FALLBACK_RELATIONSHIP_TYPE_ID }]),
-    select(
-      'relationships',
-      allOf([belongsTo(ends, 'relationships_by_source'), isOneOf('t.target_id', ends)]),
-    ),
-    select(
-      'boardNodes',
-      allOf([
-        belongsTo(
-          nodes.map(({ boardId }) => boardId),
-          'board_nodes_once_per_board',
-        ),
-        isOneOf(
-          't.concept_id',
-          nodes.map(({ conceptId }) => conceptId),
-        ),
-      ]),
-    ),
-    select('boards', refersTo('boards', 'hiddenRelationshipIds', idsOf('relationships'))),
+    ...selectNeighbours(states),
+    select('boards', refersTo('boards', 'hiddenRelationshipIds', connections)),
     withIds('questions', questions),
     select('questionReviews', belongsTo(questions, 'question_reviews_by_question')),
     select('attempts', belongsTo(questions, 'attempts_by_question')),

@@ -6,13 +6,15 @@ import { removalOfConcepts } from '../../concepts/concepts';
 import { removalOfConnections } from '../../connections/connections';
 import { removalOfKinds } from '../../connections/kinds';
 import { removalOfQuestions } from '../../questions/questions';
-import { describeDeletion, type Removal } from '../../shared/deletion';
+import { countTypes, describeDeletion, type Removal } from '../../shared/deletion';
 import { edit } from '../../shared/edit';
 import { NAMES, requireRecord } from '../../shared/references';
 import { withIds } from '../../shared/selection';
 import { within } from '../../shared/steps';
 import { removalOfSubpages } from '../../subpages/subpages';
+import { removalOfTemplates } from '../../templates/templates';
 import { removalOfTopics } from '../../topics/topics';
+import { removalOfViews } from '../../views/views';
 import { defineChange } from '../tool';
 import { MOST_AT_ONCE } from './saving';
 
@@ -24,7 +26,10 @@ const REMOVALS = {
   questions: removalOfQuestions,
   boards: removalOfBoards,
   topics: removalOfTopics,
+  // Before the subpages, which take theirs along.
+  savedViews: removalOfViews,
   subpages: removalOfSubpages,
+  templates: removalOfTemplates,
 } satisfies Partial<Record<TableName, (ids: readonly Id[]) => Removal>>;
 type Table = keyof typeof REMOVALS;
 const TABLES = Object.keys(REMOVALS) as Table[];
@@ -40,7 +45,9 @@ export const deleteRecordsTool = defineChange({
 - a topic: its concepts, questions and boards stay, without this topic
 - a subpage takes the subpages in it along; what is on them stays
 - a kind of connection: its connections stay, as "related to", the only kind that cannot be deleted
-To take a concept off a board, use save_board. To put a concept or question out of sight without deleting it, set \`archived\` with save_concepts or save_questions. Everything stays in the trash until the user empties it, and he can restore it there.`,
+- a view: what it shows stays; the last one of a page cannot be deleted
+- a template: the texts that were started with it stay
+To take a concept off a board, use save_board. To put a concept or question out of sight without deleting it, set \`archived\` with save_concepts or save_questions. Everything stays in the trash until the user empties it. He can restore it there, and so can you, with restore.`,
   effect: 'deletes',
   input: z.strictObject({
     records: z
@@ -62,6 +69,8 @@ To take a concept off a board, use save_board. To put a concept or question out 
     'DELETE /boards/{id}',
     'DELETE /topics/{id}',
     'DELETE /subpages/{id}',
+    'DELETE /views/{id}',
+    'DELETE /templates/{id}',
   ],
   run({ editor, origin }, { records }) {
     const wanted = records.map(({ type, id }) => ({ table: tableOf(type), id }));
@@ -89,9 +98,3 @@ To take a concept off a board, use save_board. To put a concept or question out 
     });
   },
 });
-
-const countTypes = (records: readonly { type: string }[]): Record<string, number> => {
-  const counts: Record<string, number> = {};
-  for (const { type } of records) counts[type] = (counts[type] ?? 0) + 1;
-  return counts;
-};

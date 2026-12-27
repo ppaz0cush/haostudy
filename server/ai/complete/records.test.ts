@@ -11,7 +11,8 @@ import { startAi } from '../../testing/ai';
 import { ONE_OF_EACH, storeOneOfEach } from '../../testing/one-of-each';
 import { readApi, type Api } from '../../testing/openapi';
 import { startProgram } from '../../testing/program';
-import { filterOf, LISTS, type ListKind } from '../lists';
+import { filterOf, LISTS, viewFilterOf, type ListKind } from '../lists';
+import { saveViewTool } from '../tools/save-view';
 import { isTold, nameInApi } from '../names';
 import { TOOLS } from '../tools';
 import { NO_OUTPUT, NOT_CHANGEABLE } from './exceptions';
@@ -51,8 +52,8 @@ const CHANGED_AT: Record<TableName, string | null> = {
   questionReviews: '/questions/{id}/reviews',
   documents: '/documents/{id}',
   attempts: null,
-  savedViews: null,
-  templates: null,
+  savedViews: '/views',
+  templates: '/templates',
   drawings: null,
   attachments: null,
 };
@@ -84,6 +85,7 @@ const EXAMPLES: Readonly<Record<string, readonly object[]>> = {
   edit_text: [
     { job: 'Test', id: 'cpt_1', changes: [{ action: 'add_at_end', markdown: 'Another one' }] },
   ],
+  save_drawing: [{ job: 'Test', into: 'cpt_1', elements: [{ id: 'a', kind: 'box' }] }],
   delete_records: [{ job: 'Test', records: [{ type: 'topic', id: 'top_1' }] }],
 };
 
@@ -93,6 +95,16 @@ beforeAll(async () => {
   api = await readApi();
   await storeOneOfEach(await startProgram());
   ai = await startAi('write');
+});
+
+it('everything that a tool can change says its version, without which the tool refuses', async () => {
+  const without: TableName[] = [];
+  for (const table of TABLES) {
+    const { metadata } = await ai.ask('fetch', { id: ONE_OF_EACH[table].id });
+    if (!('version' in metadata)) without.push(table);
+  }
+  // Files, practice and attempts stay as they are, and places on a board are changed with the board.
+  expect(without.toSorted()).toEqual(['attachments', 'attempts', 'boardNodes', 'questionReviews']);
 });
 
 describe('every property', () => {
@@ -153,7 +165,11 @@ If nobody ever changes it, write the reason in NOT_CHANGEABLE (server/ai/complet
     const { id: job } = (activity['items'] as Answer[])[0]!;
     answers.push(activity, await ai.ask('list_ai_activity', { job: job as string }));
     answers.push(await ai.ask('undo_ai_job', { job: job as string }));
-    const said = JSON.stringify(answers);
+    await ai.ask('delete_records', EXAMPLES['delete_records']![0]);
+    const [entry] = (await ai.ask('list_trash'))['entries'] as Answer[];
+    answers.push(await ai.ask('restore', { job: 'Test', entry: entry!['entry'] }));
+    // The text of a drawing is JSON, too.
+    const said = JSON.stringify(answers).replaceAll('\\"', '"');
     expect(said, 'An AI has tools, and no routes').not.toMatch(/\b(GET|POST|PATCH|PUT|DELETE) \//);
     const covered: readonly string[] = TOOLS.flatMap(({ covers }) => covers);
     const missing = api.all
@@ -218,4 +234,9 @@ it('every filter of a saved view is one that list_records has', () => {
     lost,
     'An AI cannot see what such a view shows. Say in filterOf (server/ai/lists.ts) what this filter is called in the API',
   ).toEqual([]);
+  for (const filter of Object.values(chosen)) {
+    const told = filterOf({ filter, subpageIds: [] });
+    expect(viewFilterOf(told), 'Let viewFilterOf and save_view know this filter').toEqual(filter);
+    expect(Object.keys(told).filter((name) => !(name in saveViewTool.input.shape))).toEqual([]);
+  }
 });

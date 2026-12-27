@@ -1,7 +1,7 @@
 import { Workflow } from 'lucide-react';
 import { Link } from 'react-router';
 import { APP_SCOPE, selectNodesByBoard, useEntities } from '@/data';
-import { EMPTY_BOARD_FILTER, type Board, type BoardView } from '@/domain';
+import type { Board, BoardView } from '@/domain';
 import { dateColumns } from '@/features/knowledge';
 import { createTableViewStore, storeForEach } from '@/features/table-views';
 import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
@@ -12,19 +12,11 @@ import { CELL_TEXT, type DataTableColumn, type TableGrouping } from '@/shared/ui
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { boardActions, chooseBoardTopics } from './board-actions';
 
-export const boardTableView = createTableViewStore<BoardView>('boards', EMPTY_BOARD_FILTER, {
-  sorting: [{ id: 'updated', desc: true }],
-});
+export const boardTableView = createTableViewStore<BoardView>('boards');
 
 /** The boards on a page in Boards. */
 export const subpageBoardTableView = storeForEach((subpageId) =>
-  createTableViewStore<BoardView>(
-    'boards',
-    EMPTY_BOARD_FILTER,
-    { sorting: [{ id: 'updated', desc: true }], hiddenColumns: ['subpages'] },
-    `subpage-${subpageId}`,
-    subpageId,
-  ),
+  createTableViewStore<BoardView>('boards', { subpageId }),
 );
 
 interface ColumnOptions {

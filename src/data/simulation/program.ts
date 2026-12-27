@@ -20,11 +20,10 @@ async function ask<T = object>(
   return isDone ? (answer as T) : null;
 }
 
+const CURRENT = "(SELECT id FROM workspaces WHERE status = 'current')";
+
 async function pickId({ random }: World, table: 'concepts' | 'questions'): Promise<Id | undefined> {
-  const rows = await runSql(
-    `SELECT id FROM ${table}
-     WHERE workspace_id = (SELECT id FROM workspaces WHERE status = 'current') ORDER BY id`,
-  );
+  const rows = await runSql(`SELECT id FROM ${table} WHERE workspace_id = ${CURRENT} ORDER BY id`);
   return random.pick(rows)?.id as Id | undefined;
 }
 
@@ -79,4 +78,24 @@ export async function programAddsReview(world: World): Promise<void> {
   if (!id) return;
   const review = { confidence: pickConfidence(world.random) };
   await ask(world, 'POST', `/questions/${id}/reviews`, review);
+}
+
+export async function programRestoresFromTrash(world: World): Promise<void> {
+  const steps = await runSql(
+    `SELECT DISTINCT step_id AS id FROM changes WHERE workspace_id = ${CURRENT} AND kind = 'delete' ORDER BY id`,
+  );
+  const step = world.random.pick(steps);
+  if (step) await ask(world, 'POST', `/trash/${String(step.id)}/restore`);
+}
+
+export async function programRestoresVersion(world: World): Promise<void> {
+  const versions = await runSql(
+    `SELECT record_id AS id, revision FROM content_versions
+     WHERE workspace_id = ${CURRENT} AND table_name = 'documents' ORDER BY id, revision`,
+  );
+  const version = world.random.pick(versions);
+  if (!version) return;
+  const id = String(version.id);
+  world.noteAuthor(id, 'program');
+  await ask(world, 'POST', `/documents/${id}/restore`, { revision: version.revision });
 }

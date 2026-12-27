@@ -6,10 +6,12 @@ import {
   createQuestion,
   createRelationship,
   deleteConcepts,
+  deleteTopic,
   recordReview,
   removeReview,
   updateBoardNodes,
   updateConcepts,
+  updateTopic,
   type Id,
 } from '@/domain';
 import { createSession } from '../auth/sessions';
@@ -17,7 +19,7 @@ import { readEntry, readTrash } from '../history/trash';
 import { edit } from '../shared/edit';
 import { all as everything } from '../shared/selection';
 import type { WorkingCopy } from '../shared/working-copy';
-import { concept, drawing, removal, text } from '../testing/records';
+import { concept, drawing, removal, text, topic } from '../testing/records';
 import { startProgram, type Program } from '../testing/program';
 import { openJob } from './jobs';
 import { takeBack, type Progress } from './undo';
@@ -553,6 +555,106 @@ describe('undoing on the server', () => {
     expect(await titles()).toEqual(['Của tôi', 'Redis']);
     expect(await column('concepts', 'status')).toEqual(['learning', 'new']);
     expect(await textOf('doc_a')).toBe('Mới viết\nFrom the AI');
+  });
+
+  it('puts back into the trash what has returned with its text, unless somebody has worked in that since', async () => {
+    await program.store(
+      ['drawn', 'written'].flatMap((id) => [
+        drawing(`drw_${id}`, '{"elements":[1]}'),
+        text(`doc_${id}`, id, [`drw_${id}`]),
+        concept(`cpt_${id}`, { title: id, documentId: `doc_${id}` }),
+      ]),
+    );
+    for (const id of ['cpt_a', 'cpt_b', 'cpt_drawn', 'cpt_written'])
+      await ai('DELETE', `/concepts/${id}`);
+    expect(await undo()).toEqual([]);
+    expect(await titles()).toEqual(['Kafka', 'Redis', 'drawn', 'written']);
+    await program.store([
+      drawing('drw_drawn', '{"elements":[2]}'),
+      text('doc_written', 'Của tôi', ['drw_written']),
+    ]);
+    expect(await bringBack()).toEqual([
+      'concepts: changed documentId',
+      'concepts: changed documentId',
+    ]);
+    expect(await titles()).toEqual(['drawn', 'written']);
+    expect(await textOf('doc_a')).toBe('Chữ của tôi 🙂');
+  });
+
+  it('knows in every portion what has returned with its text, and what somebody has worked on', async () => {
+    const names = Array.from({ length: 12 }, (_, index) => `n${index}`);
+    await program.store(
+      names.flatMap((name) => [
+        drawing(`drw_${name}`, '{"elements":[1]}'),
+        text(`doc_${name}`, `Chữ ${name} 🙂`, [`drw_${name}`]),
+        concept(`cpt_${name}`, { title: name, documentId: `doc_${name}` }),
+      ]),
+    );
+    for (const name of names) await ai('DELETE', `/concepts/cpt_${name}`);
+    const created = await ai('POST', '/concepts', { title: 'New' });
+    await write(created.id, 'From the AI');
+    expect(await undo('Work', 1)).toEqual([]);
+    expect(await titles()).toEqual(['Kafka', 'Redis', ...names].toSorted());
+    await program.store([
+      text('doc_n3', 'Viết tiếp', ['drw_n3']),
+      drawing('drw_n7', '{"elements":[2]}'),
+    ]);
+    expect(await bringBack('Work', 1)).toEqual([
+      'concepts: changed documentId',
+      'concepts: changed documentId',
+    ]);
+    expect(await titles()).toEqual(['Kafka', 'New', 'Redis', 'n3', 'n7']);
+    expect(await textOf('doc_n3')).toBe('Viết tiếp');
+  });
+
+  it('completes in portions what the user has worked on in between', async () => {
+    const work = (patch: Parameters<typeof updateTopic>[2]) => (copy: WorkingCopy) =>
+      updateTopic(copy, 'top_a', patch);
+    await he(put(topic('top_a')));
+    await change('Work', work({ fundamentalConceptIds: ['cpt_a'] }));
+    await he(work({ fundamentalConceptIds: ['cpt_a', 'cpt_b'] }));
+    await change('Work', (copy) => deleteConcepts(copy, ['cpt_a', 'cpt_b']));
+    await he(work({ name: 'Bộ nhớ đệm 🧠' }));
+    await change('Work', (copy) => deleteTopic(copy, 'top_a'));
+    expect(await undo('Work', 1)).toEqual([]);
+    expect(await column('topics', 'name')).toEqual(['Bộ nhớ đệm 🧠']);
+    expect(await column('topic_fundamentals', 'concept_id')).toEqual(['cpt_b']);
+  });
+
+  it('does not take what it has taken back itself for work of somebody else', async () => {
+    const elements = [{ id: 'one', kind: 'box', words: 'Của tôi' }];
+    const { id } = await ai('POST', '/drawings', { into: 'cpt_a', elements }, 'Earlier');
+    await program.store([removal('concepts', 'cpt_a', 'step')]);
+    await ai('POST', '/trash/step/restore');
+    await write('cpt_a', 'From the AI');
+    await ai('PATCH', `/drawings/${id}`, { elements: [{ id: 'two', kind: 'box', words: 'AI' }] });
+    // A browser shows it, and saves it once more without a change.
+    const [content] = await column('drawings', 'content');
+    await program.store([drawing(id, content as string)]);
+    expect(await undo('Work', 1)).toEqual([]);
+    expect(await titles()).toEqual(['Redis']);
+    expect(await textOf('doc_a')).toBe('Chữ của tôi 🙂');
+    expect(await column('drawings', 'plain_text')).toEqual(['Của tôi']);
+  });
+
+  it('takes back what it has done to something after putting it back itself', async () => {
+    await ai('DELETE', '/concepts/cpt_a');
+    const { entries } = await readTrash(env.DB, await workspace(), undefined);
+    await ai('POST', `/trash/${entries[0]!.step}/restore`);
+    await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 4' });
+    await write('cpt_a', 'From the AI');
+    expect(await undo()).toEqual([]);
+    expect(await titles()).toEqual(['Kafka', 'Redis']);
+    expect(await textOf('doc_a')).toBe('Chữ của tôi 🙂');
+  });
+
+  it('is only held by what somebody has written after it has come back', async () => {
+    await program.store([removal('concepts', 'cpt_b', 'step')]);
+    await ai('POST', '/concepts', { title: 'New' });
+    await he(put(mentioning('doc_a', 'cpt_b')));
+    await ai('POST', '/trash/step/restore');
+    expect(await undo()).toEqual([]);
+    expect(await titles()).toEqual(['Kafka']);
   });
 
   it('keeps a setting that the user has chosen since', async () => {

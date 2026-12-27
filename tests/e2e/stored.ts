@@ -34,7 +34,7 @@ export async function readStored(server: TestServer, table: string, id: string):
   return (await server.request<{ value: Row }>('GET', path)).value;
 }
 
-/** Stores a record that is new, as another computer does. Programs cannot create drawings. */
+/** Stores a record that is new, as another computer does. */
 export async function createElsewhere(
   server: TestServer,
   table: string,

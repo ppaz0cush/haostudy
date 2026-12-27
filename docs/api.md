@@ -70,6 +70,8 @@ api POST /connections -d '{"sourceId":"cpt_…","kindId":"rlt_uses","targetId":"
 api POST /boards/brd_…/nodes -d '{"nodes":[{"conceptId":"cpt_…"}]}'
 api POST /questions -d '{"title":"What can get lost?","conceptIds":["cpt_…"],"answer":{"markdown":"Whatever was not written yet."}}'
 api PATCH /concepts/cpt_… -d '{"status":"learning"}'    # everything else stays as it is
+api POST /views -d '{"name":"Redis, long ago","of":"questions","filter":{"topicIds":["top_redis"],"notReviewedForDays":30}}'
+api POST /templates -d '{"name":"Incident","markdown":"## What happened\n\n## Why"}'
 ```
 
 **One paragraph of a text**, without touching the others:
@@ -82,6 +84,20 @@ api POST /documents/cpt_…/blocks -d '{"after":"<id>","markdown":"Another one."
 
 A text is addressed by the id of its concept, question or template. The text of an attempt can be read in the same way, but not changed: it
 says what the user knew on that day.
+
+**A drawing** is a flat list of boxes, words and arrows. Nobody has to say where they are: the server arranges them, and the user can go on
+drawing. It goes to the end of a text, or `after` one of its blocks:
+
+```bash
+api POST /drawings -d '{"into":"cpt_…","caption":"How a write travels","elements":[
+  {"id":"app","kind":"box","words":"App"},{"id":"cache","kind":"box","words":"Cache","color":"red"},
+  {"id":"write","kind":"arrow","from":"app","to":"cache","words":"writes"}]}'
+api GET /drawings/drw_…/elements                        # also of one that the user has drawn
+api PATCH /drawings/drw_… -d '{"elements":[{"id":"cache","words":"Redis"}],"removeIds":["write"]}'
+```
+
+Everything else in it stays as it is. Only a browser can make the picture, so there is none after a change until an open app has shown the
+drawing.
 
 ## Rules
 
@@ -103,19 +119,36 @@ says what the user knew on that day.
   `/documents/<id>/blocks/<blockId>` changes it.
 - **A search or a list with words can be incomplete** when many texts have changed, such as after an import. The answer then has `isIncomplete`. Ask
   the same again, at once, until it is gone: each request prepares some of the texts. With `/search?partial=no` that is faster.
-- An open app shows changes within half a minute, and at once when the user comes back to it.
+- An open app shows changes within 10 seconds, and at once when the user comes back to it.
 
 ## Taking back
 
 | What happened                                   | How to take it back                                                                                                                                                                                      |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | All that was done for one request was wrong     | `POST /ai-activity/{id}/undo`, see below                                                                                                                                                                 |
-| A text was changed                              | The answer contains the blocks from before as `removed`. Send them again as `blocks`                                                                                                                     |
-| A field was changed                             | Send the old value. So read before you change something. For concepts and questions, the app shows it, too                                                                                               |
+| A text was changed                              | The answer contains the blocks from before as `removed`. Send them again as `blocks`, or go back to the version from before                                                                              |
+| A drawing was changed                           | Bring back the version from before, or send its elements as they were                                                                                                                                    |
+| A field was changed                             | Send the old value, or bring it back from the history                                                                                                                                                    |
 | Something was created                           | Delete it                                                                                                                                                                                                |
-| Something was deleted                           | The user restores it from the trash in the app, with its connections, its places on boards and its reviews                                                                                               |
+| Something was deleted                           | Restore the entry of the trash. It comes back with its text, its connections, its places on boards and its reviews                                                                                       |
 | Only a review or a place on a board was deleted | It is not in the trash on its own. Create it again                                                                                                                                                       |
 | Nobody remembers what it was                    | "Version history…" in the menu of the concept or question has the text before and after each job of a program, with the author. After two days, only the last version of each day from each author stays |
+
+**What is in the trash or in the history** comes back with these requests. `<w>` is the `id` from `GET /workspace`. Bringing something back is a change like any
+other: it belongs to a job, and what is there now becomes a version, so nothing is lost by it.
+
+```bash
+api GET '/workspaces/<w>/trash'                         # what was deleted together is one entry, with its "step"
+api POST /trash/<step>/restore                          # all of it. The answer says what stays there and why
+api GET /workspaces/<w>/records/documents/doc_…/versions
+api POST /documents/doc_…/restore -d '{"revision":412}' # an earlier version. The same for /drawings
+api GET /workspaces/<w>/records/concepts/cpt_…/history
+api POST /history/cpt_…/restore -d '{"revision":412,"fields":["title","topicIds"]}' # what these fields were at that time
+api GET /workspaces/<w>/ownerless                       # texts and drawings that nothing leads to
+api POST /ownerless/doc_…/restore
+```
+
+Reviews and attempts only come back together with their question. An entry with more than 500 records is left to the app, which has more time for it.
 
 **Everything that was done for one request** can be taken back at once, for a year. What was changed since stays, and the answer says what that is and why. It names another
 job only when it is certain that all of it comes from there. What was created goes into the trash. A large job takes several requests. Only the user can

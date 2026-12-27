@@ -75,12 +75,13 @@ export function requireSubpages(
   copy: WorkingCopy,
   scope: SubpageScope,
   ids: readonly Id[] | undefined,
+  field = 'body.subpageIds',
 ): void {
-  requireReferences(copy, 'subpages', 'body.subpageIds', ids);
+  requireReferences(copy, 'subpages', field, ids);
   const wrong = ids?.find((id) => copy.get('subpages', id)?.scope !== scope);
   if (wrong === undefined) return;
   throw new ApiError(
     'inconsistent',
-    `body.subpageIds: the subpage "${wrong}" is not for ${scope}. ${LISTS.subpages}, and \`of\` says what each is for`,
+    `${field}: the subpage "${wrong}" is not for ${scope}. ${LISTS.subpages}, and \`of\` says what each is for`,
   );
 }

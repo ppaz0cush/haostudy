@@ -59,13 +59,19 @@ interface Owner {
 /** Stores a text as a document, and counts that as a change of whose text it is, as the app does. */
 export function writeText(
   copy: WorkingCopy,
-  { owner, id, blocks }: { owner: Owner | null; id?: Id; blocks: readonly DocBlock[] },
+  {
+    owner,
+    id,
+    blocks,
+    isEarlier,
+  }: { owner: Owner | null; id?: Id; blocks: readonly DocBlock[]; isEarlier?: boolean },
 ): Id {
   const documentId = id ?? documentIdFor(owner?.id ?? '');
   const before = copy.get('documents', documentId);
   const blocksBefore = before ? (JSON.parse(before.blocks) as DocBlock[]) : [];
   requireUniqueIds(blocks);
-  requireShown(copy, referencesIn(blocks), referencesIn(blocksBefore));
+  // It returns as it was. What was deleted for good since is missing in it, and says so.
+  if (!isEarlier) requireShown(copy, referencesIn(blocks), referencesIn(blocksBefore));
 
   const text = JSON.stringify(blocks);
   if (text !== before?.blocks) {

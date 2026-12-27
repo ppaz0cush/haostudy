@@ -1,4 +1,5 @@
-import type { Id } from '../entities/common';
+import { PRIORITIES, STATUSES, type Id } from '../entities/common';
+import { CONFIDENCE_LEVELS } from '../entities/question';
 import type { LinkMatch } from './link-match';
 import { queryWords } from './text';
 
@@ -81,8 +82,19 @@ export type BoardField = (typeof BOARD_FIELDS)[number];
 
 export const operatorsOf = (field: ConditionField): readonly LinkMatch[] => ASKS[field];
 
+/** The values that a condition can compare with, for the fields that only have a few. */
+export const CONDITION_VALUES: Partial<Record<ConditionField, readonly (string | number)[]>> = {
+  status: STATUSES,
+  priority: PRIORITIES,
+  confidence: [0, ...CONFIDENCE_LEVELS],
+};
+
 export const isGroup = <F extends string>(rule: Rule<F> | RuleGroup<F>): rule is RuleGroup<F> =>
   'rules' in rule;
+
+/** All of them, also those in groups. */
+export const rulesIn = <F extends string>(conditions: Conditions<F> | undefined): Rule<F>[] =>
+  conditions?.rules.flatMap((rule) => (isGroup(rule) ? rule.rules : [rule])) ?? [];
 
 const MOST_DAYS = 36_500;
 
@@ -166,7 +178,7 @@ export function matchConditions<T, F extends string>(
 
 /** How many conditions there are, and how many of them say something. */
 export function countConditions(conditions: Conditions): { active: number; all: number } {
-  const rules = conditions.rules.flatMap((rule) => (isGroup(rule) ? rule.rules : [rule]));
+  const rules = rulesIn(conditions);
   return { active: rules.filter(isActive).length, all: rules.length };
 }
 

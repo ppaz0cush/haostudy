@@ -1,6 +1,8 @@
 import { env } from 'cloudflare:workers';
 import type { RecordChange, TableName, WireRecords } from '@/contract';
 import { EMPTY_QUESTION_FILTER, type DocBlock } from '@/domain';
+import { changeContent } from '../drawings/excalidraw/change';
+import { EMPTY_DRAWING } from '../drawings/excalidraw/scene';
 import type { Program } from './program';
 
 const createdAt = '2026-01-02T03:04:05.678Z';
@@ -10,6 +12,15 @@ const archivedAt = updatedAt;
 const datesSetAt = updatedAt;
 const references = [{ id: 'ref_1', title: 'Bài viết', url: 'https://example.com/' }];
 const topicIds = ['top_1'];
+
+const drawing = changeContent(EMPTY_DRAWING, {
+  elements: [
+    { id: 'server', kind: 'frame', words: 'Máy chủ' },
+    { id: 'cache', kind: 'box', words: 'Cache', color: 'blue', inside: 'server' },
+    { id: 'client', kind: 'ellipse', words: 'Client' },
+    { id: 'get', kind: 'arrow', words: 'GET', from: 'client', to: 'cache' },
+  ],
+});
 
 const paragraph = (words: string, ...children: DocBlock[]): DocBlock => ({
   id: 'b_1',
@@ -34,10 +45,10 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
   },
   drawings: {
     id: 'drw_1',
-    content: JSON.stringify({ scene: { elements: [{ id: '1', type: 'text', text: 'Cache' }] } }),
+    content: JSON.stringify(drawing),
     preview: { attachmentId: 'att_1', width: 100, height: 50, contentKey: 'k' },
     conflicts: '[]',
-    plainText: 'Cache',
+    plainText: drawing.plainText,
     ...stamps,
   },
   documents: {
@@ -171,7 +182,7 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
       },
     },
     layout: {
-      sorting: [],
+      sorting: [{ id: 'reviewed', desc: false }],
       hiddenColumns: [],
       columnOrder: [],
       columnWidths: {},

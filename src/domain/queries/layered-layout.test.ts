@@ -116,6 +116,39 @@ describe('layeredLayout', () => {
     expect(distance).toBeGreaterThan(words.length * 5.5);
   });
 
+  it('keeps nodes away from the words of a line that passes them', () => {
+    const words = 'đọc, có thể chậm hơn một chút';
+    const boxes = boxesOf(
+      ['A', 'B', 'C'],
+      [
+        ['A', 'B'],
+        ['B', 'C'],
+        ['A', 'C', words],
+      ],
+    );
+    const [a, b, c] = ['A', 'B', 'C'].map((id) => middle(boxes.get(id)!));
+    const distance = Math.abs((a!.x + c!.x) / 2 - b!.x) - boxes.get('B')!.width / 2;
+    expect(distance).toBeGreaterThan((words.length * 5.5) / 2);
+  });
+
+  it('keeps a chain straight that leads into a graph', () => {
+    const links: Links = [
+      ['Browser', 'CDN'],
+      ['CDN', 'Load balancer'],
+      ['Load balancer', 'Server 1'],
+      ['Load balancer', 'Server 2'],
+      ['Server 1', 'Cache'],
+      ['Server 2', 'Cache'],
+      ['Server 1', 'Database'],
+      ['Server 2', 'Replica'],
+      ['Database', 'Replica'],
+    ];
+    const boxes = boxesOf(titlesOf(links), links);
+    const [browser, cdn, balancer] = titlesOf(links).map((id) => middle(boxes.get(id)!).x);
+    expect(Math.abs(browser! - balancer!)).toBeLessThan(2);
+    expect(Math.abs(cdn! - balancer!)).toBeLessThan(2);
+  });
+
   it('puts what is not connected beneath the rest, in rows', () => {
     const links: Links = [
       ['A', 'B'],

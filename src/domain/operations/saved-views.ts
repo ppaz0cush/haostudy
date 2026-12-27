@@ -1,12 +1,13 @@
 import type { BoardView, ConceptView, Id, QuestionView, SavedView } from '../entities';
 import { createId, nowIso } from '../ids';
+import { firstLayout, TABLES } from '../tables';
 import type { Tx } from '../transaction';
 import { lastPlace } from './ordering';
 
 type Draft<V extends SavedView> = Pick<V, 'scope' | 'name' | 'filter' | 'layout'> &
   Partial<Pick<V, 'subpageIds'>>;
 
-type ViewDraft = Draft<ConceptView> | Draft<QuestionView> | Draft<BoardView>;
+export type ViewDraft = Draft<ConceptView> | Draft<QuestionView> | Draft<BoardView>;
 
 /**
  * The first view of a page, which shows everything on it. It has the same id everywhere, so two computers that save it at the
@@ -42,6 +43,30 @@ export function createSavedView(tx: Tx, draft: ViewDraft, id: Id = createId('viw
   tx.put('savedViews', view);
   return view;
 }
+
+/** One that shows everything there is on its page. */
+export const plainView = (
+  scope: SavedView['scope'],
+  subpageId: Id | null,
+  name: string,
+): ViewDraft =>
+  ({
+    scope,
+    name,
+    subpageIds: subpageId ? [subpageId] : [],
+    filter: TABLES[scope].filter,
+    layout: firstLayout(scope, subpageId),
+  }) as ViewDraft;
+
+/** Saves the first view of a page that only shows it so far, and says which. Whatever changes the views of a page needs it before that. */
+export const ensureFirstView = (
+  tx: Tx,
+  scope: SavedView['scope'],
+  subpageId: Id | null,
+): SavedView | undefined =>
+  viewsOf(tx.list('savedViews'), scope, subpageId).length === 0
+    ? createSavedView(tx, plainView(scope, subpageId, 'All'), firstViewId(scope, subpageId))
+    : undefined;
 
 export function updateSavedView(
   tx: Tx,

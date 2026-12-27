@@ -75,6 +75,14 @@ async function readContents(
 
 const toBlocks = ({ blocks }: { blocks: string }) => JSON.parse(blocks) as DocBlock[];
 
+type Content = WireRecords[ContentTable] | undefined;
+/** Whether somebody could tell these two apart, apart from pictures of a drawing. */
+function saysTheSame(one: Content, other: Content): boolean {
+  if (!one || !other) return false;
+  if ('content' in one) return 'content' in other && one.content === other.content;
+  return 'blocks' in one && 'blocks' in other && isSameContent(toBlocks(one), toBlocks(other));
+}
+
 /** Where somebody else has worked in what the job has created, as far as a part of the job needs to know it. */
 export interface WorkedOn {
   drawings: ReadonlySet<Id>;
@@ -90,9 +98,10 @@ export interface WorkedOn {
  */
 export async function findWorkedOn(
   db: D1Database,
-  { workspace, notes, ownTexts }: Outline,
+  outline: Outline,
   portion: readonly Thing[],
 ): Promise<WorkedOn> {
+  const { workspace, notes, ownTexts } = outline;
   const owners = new Map(
     portion.flatMap((it) => (exists(it) && it.documentId ? [[it.documentId, it.id]] : [])),
   );
@@ -132,15 +141,14 @@ export async function findWorkedOn(
     const { table, id, after, now } = latest!;
     if (earlier.length > 0) return true;
     const [left, found] = [after, now].map((it) => contents(table as ContentTable, id, it));
-    if (!left || !found) return true;
-    if ('content' in left) return !('content' in found) || left.content !== found.content;
-    return !('blocks' in found) || !isSameContent(toBlocks(left), toBlocks(found));
+    return !saysTheSame(left, found);
   };
   const changed = new Set(toCompare.filter(isChanged).map(([latest]) => latest!.id));
   const showsChanged = new Set(showing.flatMap((it) => (changed.has(it.drawing) ? it.text : [])));
-  // Somebody else has begun those that are not its own.
+  const returned = await findReturned(db, outline, portion);
+  // Somebody else has begun those that are neither its own nor have returned.
   const isWorkedOn = (text: Id) =>
-    !ownTexts.has(text) || changed.has(text) || showsChanged.has(text);
+    showsChanged.has(text) || changed.has(text) || !(ownTexts.has(text) || returned.has(text));
   const uncertain = new Set([...again, ...showing.map(({ text }) => text)]);
   return {
     drawings: new Set(
@@ -153,6 +161,62 @@ export async function findWorkedOn(
       owners.has(text) ? !isWorkedOn(text) : !uncertain.has(text),
     ),
   };
+}
+
+/** The texts with which something has come back, when nobody else has written in them or drawn in their drawings since. */
+async function findReturned(
+  db: D1Database,
+  { workspace, notes, ownTexts }: Outline,
+  portion: readonly Thing[],
+): Promise<ReadonlySet<Id>> {
+  const histories = new Map(groupNotes(notes).map((history) => [history[0]!.id, history]));
+  const returned = new Map(
+    portion.filter(exists).flatMap((thing) => {
+      const { documentId, first } = thing.notes.at(-1)!;
+      const hasReturned =
+        documentId && documentId === thing.documentId && !ownTexts.has(documentId);
+      return hasReturned ? [[documentId, first]] : [];
+    }),
+  );
+  if (returned.size === 0) return new Set();
+  const { results } = await db
+    .prepare(
+      `WITH texts AS MATERIALIZED (
+         SELECT t.id, t.revision, t.blocks, r.value->>1 AS since FROM json_each(?2) r
+         CROSS JOIN documents t ON t.workspace_id = ?1 AND t.id = r.value->>0)
+       SELECT id AS text, id, since FROM texts WHERE revision > since
+       UNION ALL SELECT t.id, d.id, t.since FROM texts t CROSS JOIN json_tree(t.blocks) part
+         CROSS JOIN drawings d ON d.workspace_id = ?1 AND d.id = part.value
+         WHERE part.key = 'drawingId' AND d.revision > t.since`,
+    )
+    .bind(workspace.id, JSON.stringify([...returned]))
+    .all<{ text: Id; id: Id; since: number }>();
+  // The job may have worked in it, and this may be taken back already.
+  const saved = results.map((it) => {
+    const history = histories.get(it.id) ?? [];
+    const [note, ...earlier] = history;
+    const isByJob = note && earlier.length === 0 && Number(note.before) <= it.since;
+    return { ...it, history, note: isByJob ? note : undefined };
+  });
+  const contents = await readContents(
+    db,
+    workspace.id,
+    saved.flatMap(({ history, note }) =>
+      note && !isAsLeft(history)
+        ? [note.before, note.after, note.now].map(
+            (revision) => [note.table as ContentTable, note.id, revision] as const,
+          )
+        : [],
+    ),
+  );
+  for (const { text, history, note } of saved) {
+    const [found, ...own] = [note?.now, note?.before, note?.after].map(
+      (revision) => note && contents(note.table as ContentTable, note.id, revision ?? null),
+    );
+    const isOwn = note && (isAsLeft(history) || own.some((it) => saysTheSame(it, found)));
+    if (!isOwn) returned.delete(text);
+  }
+  return new Set(returned.keys());
 }
 
 /** Which of the texts show which of the drawings. */

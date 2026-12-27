@@ -43,7 +43,10 @@ export function toDraft(
     formatVersion: scene.version,
     scene: visible.length === 0 ? null : (scene as unknown as JsonValue),
     plainText: visible
-      .flatMap((element) => (element.type === 'text' ? [element.originalText] : []))
+      .flatMap((element) =>
+        // A frame has a name, which the server counts as well.
+        element.type === 'text' ? element.originalText : ('name' in element && element.name) || [],
+      )
       .join('\n'),
     fileIds: [...new Set(fileIds)],
     readFile: (fileId) => {

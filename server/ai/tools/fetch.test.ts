@@ -167,45 +167,35 @@ describe('fetch', () => {
     expect(text).toMatch(new RegExp(`- Sharding \\(${other}\\)(\\n|$)`));
   });
 
-  it('puts a drawing into words', async () => {
-    const scene = {
-      elements: [
-        { id: '1', type: 'rectangle', x: 0, y: 0 },
-        { id: '2', type: 'text', x: 5, y: 5, text: 'Máy khách\n📱', containerId: '1' },
-        { id: '3', type: 'rectangle', x: 300, y: 3 },
-        { id: '4', type: 'text', x: 305, y: 8, text: 'Cache', containerId: '3' },
-        {
-          id: '5',
-          type: 'arrow',
-          x: 100,
-          y: 4,
-          startBinding: { elementId: '1' },
-          endBinding: { elementId: '3' },
-          endArrowhead: 'arrow',
-        },
-        { id: '6', type: 'text', x: 120, y: 0, text: 'GET', containerId: '5' },
-        { id: '7', type: 'freedraw', x: 0, y: 400 },
-        { id: '8', type: 'text', x: 0, y: 500, text: 'old', isDeleted: true },
-      ],
-    };
+  it('tells the elements of a drawing, with the ids that a change needs', async () => {
+    const into = await program.create('/concepts', { title: 'Cache' });
+    const elements = [
+      { id: 'phone', kind: 'box', words: 'Máy khách\n📱', color: 'blue' },
+      { id: 'cache', kind: 'box', words: 'Cache' },
+      { id: 'get', kind: 'arrow', from: 'phone', to: 'cache', words: 'GET' },
+    ];
+    const drawing = await program.create('/drawings', { into, elements });
+    const { text } = await read(`drawing:${drawing}`);
+    const lines = text.split('\n').filter((line: string) => line.startsWith('{'));
+    expect(lines.map((line: string) => JSON.parse(line))).toMatchObject(elements);
+  });
+
+  it('tells the words of a drawing that another version of HaoStudy has made', async () => {
     await program.store([
       {
         table: 'drawings',
         id: 'drw_1',
         value: {
           id: 'drw_1',
-          content: JSON.stringify({ format: 'excalidraw', formatVersion: 1, scene, files: {} }),
+          content: '{"format":"hologram","scene":{},"files":{},"plainText":"Bộ nhớ đệm"}',
           preview: null,
           conflicts: '[]',
-          plainText: '',
+          plainText: 'Bộ nhớ đệm',
           createdAt: '2026-01-02T03:04:05.678Z',
           updatedAt: '2026-01-02T03:04:05.678Z',
         },
       },
     ]);
-    const { text } = await read('drawing:drw_1');
-    expect(text).toContain('"Máy khách 📱" → "Cache": "GET"');
-    expect(text).toContain('- freedraw');
-    expect(text).not.toContain('old');
+    expect((await read('drawing:drw_1')).text).toContain('cannot change it:\n\nBộ nhớ đệm');
   });
 });

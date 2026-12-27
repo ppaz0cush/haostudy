@@ -1,16 +1,23 @@
 import { describe, expect, it } from 'vitest';
+import type { TableLayout } from '@/domain';
 import {
   arrangeRows,
-  DEFAULT_TABLE_LAYOUT,
   linesOfItems,
   moveColumn,
-  orderColumns,
   pageEnd,
   sortRows,
   toggleSort,
   type DataTableColumn,
   type TableGrouping,
 } from './table-model';
+
+const LAYOUT: TableLayout = {
+  sorting: [],
+  hiddenColumns: [],
+  columnOrder: [],
+  columnWidths: {},
+  groupBy: null,
+};
 
 interface Row {
   id: string;
@@ -52,7 +59,7 @@ describe('rows with several lines', () => {
     const { items } = arrangeRows(
       texts.map((name, rank) => ({ id: name, name, rank, topics: [] })),
       columns,
-      { ...DEFAULT_TABLE_LAYOUT, groupBy: 'topic' },
+      { ...LAYOUT, groupBy: 'topic' },
       [byTopic],
     );
     const shown = [column('rank'), { ...column('name'), text: ({ name }: Row) => name }];
@@ -112,7 +119,7 @@ describe('arrangeRows', () => {
     const { items, orderedIds } = arrangeRows(
       rows,
       columns,
-      { ...DEFAULT_TABLE_LAYOUT, sorting: [{ id: 'name', desc: false }], groupBy: 'topic' },
+      { ...LAYOUT, sorting: [{ id: 'name', desc: false }], groupBy: 'topic' },
       [byTopic],
     );
     expect(items.map((item) => item.key)).toEqual([
@@ -131,7 +138,7 @@ describe('arrangeRows', () => {
     const { items } = arrangeRows(
       rows,
       columns,
-      { ...DEFAULT_TABLE_LAYOUT, groupBy: 'topic' },
+      { ...LAYOUT, groupBy: 'topic' },
       [byTopic],
       new Set(['redis']),
     );
@@ -142,13 +149,8 @@ describe('arrangeRows', () => {
 });
 
 describe('column order', () => {
-  it('keeps columns that a saved layout does not know in their default place', () => {
-    const order = orderColumns(columns, { columnOrder: ['note', 'name'] }).map(({ id }) => id);
-    expect(order).toEqual(['note', 'rank', 'name']);
-  });
-
   it('moves past the visible neighbor, skipping hidden columns', () => {
-    const layout = { ...DEFAULT_TABLE_LAYOUT, hiddenColumns: ['rank'] };
+    const layout = { ...LAYOUT, hiddenColumns: ['rank'] };
     expect(moveColumn(columns, layout, 'name', 1)).toEqual(['rank', 'note', 'name']);
   });
 });

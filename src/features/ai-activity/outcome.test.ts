@@ -93,6 +93,13 @@ describe('what is said after undoing', () => {
     expect(outcome([], { changed: 0 }).title).toBe('There was nothing left to undo');
   });
 
+  it('names the paragraph that is gone, not the text that is still there', () => {
+    const gone = thing('document', 'Offset', { because: 'deleted', excerpts: ['Của AI 🤖'] });
+    expect(outcome([gone]).description).toBe(
+      'Not undone, because “Của AI 🤖” was deleted since: the text of “Offset”.',
+    );
+  });
+
   it('shortens long names without breaking a letter', () => {
     const { title } = outcome([], {}, { ...job, title: '👩‍💻'.repeat(80) });
     expect(title).toBe(`Undone: “${'👩‍💻'.repeat(59)}…”`);

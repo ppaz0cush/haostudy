@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { createRecordingTx } from '@/data/entity-store';
 import { ai, has, he, notesOf, startWorking, state, takeBack, tryOut } from '@/data/testing-jobs';
 import {
   addConceptToBoard,
@@ -24,10 +25,12 @@ import {
   isSameConnection,
   linkConcepts,
   linkFieldsOf,
+  listsOf,
   moveSubpage,
   recordReview,
   removeNodesFromBoard,
   removeReview,
+  restoreEntry,
   reverseRelationship,
   setRelationshipsHidden,
   updateBoardNodes,
@@ -40,6 +43,7 @@ import {
   type Id,
   type RecordRef,
   type Stay,
+  type TrashedEntity,
   type Tx,
 } from '..';
 
@@ -53,7 +57,12 @@ function startRolling(seed: number) {
 }
 
 /** Everything that can be done to the records, with things that are there. The words say who has done it. */
-function doSomething(tx: Tx, below: (limit: number) => number, words: string): string {
+function doSomething(
+  tx: Tx,
+  below: (limit: number) => number,
+  words: string,
+  trash: readonly TrashedEntity[][],
+): string {
   const all = <K extends CollectionName>(collection: K) => [...tx.list(collection)];
   const any = (collection: CollectionName): Id => {
     const records = all(collection);
@@ -115,6 +124,7 @@ function doSomething(tx: Tx, below: (limit: number) => number, words: string): s
     deleteBoard: () => deleteBoard(tx, any('boards')),
     deleteQuestions: () => deleteQuestions(tx, some('questions')),
     disconnect: () => deleteRelationships(tx, some('relationships')),
+    restore: () => restoreEntry(tx, createRecordingTx(), trash[below(trash.length)] ?? []),
   };
   const names = Object.keys(actions);
   const name = names[below(names.length)]!;
@@ -144,6 +154,67 @@ const show = () =>
 const reasonsOf = (stays: Iterable<[RecordRef, Stay]>) =>
   [...stays].map(([{ id }, { because, fields }]) => [id, because, fields].join(' ')).toSorted();
 
+type Records = ReturnType<typeof state>;
+
+const exists = (records: Records, id: Id) =>
+  COLLECTION_NAMES.some((collection) => records[collection].has(id));
+
+/** Every link in a list, like the topics of a concept. */
+const linksIn = (records: Records) =>
+  new Set(
+    COLLECTION_NAMES.flatMap((collection) =>
+      listsOf(collection).flatMap(([field]) =>
+        [...records[collection].values()].flatMap((record) =>
+          idsIn(record, field).map((other) => `${field} ${record.id} ${other}`),
+        ),
+      ),
+    ),
+  );
+
+/**
+ * Knows which links have to be there when a job has been taken back: those that the others have left there. After both have
+ * added and removed the same one several times, nobody can tell whose it is.
+ */
+function watchLinks() {
+  const links = new Map<string, boolean | 'unclear'>();
+  /** How often each has changed since the job has started. */
+  const changes = new Map<string, number>();
+  let hasStarted = false;
+  return {
+    act(who: string, had: Records, wasDeleted: (id: Id) => boolean) {
+      hasStarted ||= who === 'job';
+      const [old, now] = [linksIn(had), linksIn(state())];
+      for (const link of new Set([...links.keys(), ...old, ...now])) {
+        const ends = link.split(' ').slice(1);
+        const [before, after] = [had, state()].map((records) =>
+          ends.filter((id) => exists(records, id)),
+        ) as [Id[], Id[]];
+        const isDeleted = before.some((id) => !after.includes(id));
+        const isBack = after.some((id) => !before.includes(id) && wasDeleted(id));
+        const isChanged = old.has(link) !== now.has(link);
+        const count = changes.get(link) ?? 0;
+        if (hasStarted && (isChanged || isBack)) changes.set(link, count + 1);
+        if (who === 'job') continue;
+        // Whoever deletes one of the two has not separated them.
+        if (isDeleted) {
+          if (hasStarted) links.set(link, 'unclear');
+        } else if (isBack) {
+          if (now.has(link) !== links.get(link)) links.set(link, 'unclear');
+        } else if (isChanged) links.set(link, count > 1 ? 'unclear' : now.has(link));
+      }
+    },
+    check(isNamed: (id: Id) => boolean, where: string) {
+      const now = linksIn(state());
+      for (const link of new Set([...links.keys(), ...now])) {
+        const [, id, other] = link.split(' ') as [string, Id, Id];
+        const isExpected = links.get(link) ?? false;
+        if (isExpected === 'unclear' || ![id, other].every((end) => exists(state(), end))) continue;
+        if (!isNamed(id) && !isNamed(other)) expect(now.has(link), link + where).toBe(isExpected);
+      }
+    },
+  };
+}
+
 /** Lets both do something, and knows what may not be missing afterwards. */
 function startWatching(seed: number) {
   const below = startRolling(seed);
@@ -151,26 +222,50 @@ function startWatching(seed: number) {
   /** What he has written last, unless he or another job has changed or deleted it since. */
   const his = new Map<Id, string>();
   const createdByAi = new Map<Id, string>();
+  /** Who has deleted something last, and what he had written in it until then. */
+  const deletedBy = new Map<Id, { who: string; name?: string }>();
+  let trash: TrashedEntity[][] = [];
+  /** Until the job is taken back: who has done what is not that clear afterwards. */
+  let links: ReturnType<typeof watchLinks> | undefined = watchLinks();
   startWorking();
   return {
     below,
     /** `who` is he, or a job. */
     act(who: string) {
       const had = state();
-      const work = (tx: Tx) => log.push(doSomething(tx, below, `${who} ${log.length}`));
+      const work = (tx: Tx) => log.push(doSomething(tx, below, `${who} ${log.length}`, trash));
       if (who === 'he') he(work);
       else ai(work, who);
+      links?.act(who, had, (id) => deletedBy.has(id));
+      const entry: TrashedEntity[] = [];
       for (const collection of COLLECTION_NAMES) {
         const [old, now] = [had[collection], state()[collection]];
         for (const [id, record] of now) {
           const [name, isNew] = [nameOf(record), !old.has(id)];
-          if (who !== 'he' && isNew) createdByAi.set(id, who);
+          const last = isNew ? deletedBy.get(id) : undefined;
+          // What somebody puts back that he has deleted himself is as before.
+          if (who !== 'he' && isNew && last?.who !== who) createdByAi.set(id, who);
           if (who === 'job' || (!isNew && nameOf(old.get(id)!) === name)) continue;
-          if (who === 'he') his.set(id, name);
+          if (who === 'he' && (!last || last.name === name)) his.set(id, name);
           else his.delete(id);
         }
-        for (const id of old.keys()) if (who !== 'job' && !now.has(id)) his.delete(id);
+        for (const [id, value] of old) {
+          const isGone = !now.has(id);
+          if (!isGone && now.get(id) === value) continue;
+          entry.push({
+            collection,
+            id,
+            kind: isGone ? 'delete' : 'update',
+            value,
+          } as TrashedEntity);
+          if (!isGone) continue;
+          deletedBy.set(id, { who, ...(his.has(id) && { name: his.get(id)! }) });
+          if (who !== 'job') his.delete(id);
+        }
       }
+      const isIn = ({ id }: TrashedEntity) => entry.some((other) => other.id === id);
+      if (!entry.some(({ kind }) => kind === 'delete')) return;
+      trash = [...trash.map((earlier) => earlier.filter((record) => !isIn(record))), entry];
     },
     /** Somebody can also have worked in texts, which only their owners know here. */
     undo(job: string, limit: number, isWorkedInTexts: boolean) {
@@ -221,9 +316,14 @@ function startWatching(seed: number) {
         if (name && (names.has(id) || !reasons.has(id)))
           expect(names.get(id), id + where).toBe(name);
       }
+      for (const [id, name] of names) {
+        if (name.startsWith(`${job} `)) expect(reasons.has(id), id + where).toBe(true);
+      }
       for (const [id, creator] of createdByAi) {
         if (creator === job && names.has(id)) expect(reasons.has(id), id + where).toBe(true);
       }
+      links?.check((id) => reasons.has(id), where);
+      links = undefined;
       for (const [, { by }] of stays) if (by) expect(names.has(by.id), where).toBe(true);
       for (const { id, reviewCount, lastReviewedAt } of state().questions.values()) {
         const dates = [...state().questionReviews.values()]
@@ -240,19 +340,18 @@ function startWatching(seed: number) {
       }
       // Bringing the job back takes away again what he had before, but nothing that he does from now on.
       his.clear();
+      for (const last of deletedBy.values()) delete last.name;
       return where;
     },
   };
 }
 
 it('leaves nothing broken and loses nothing, whatever both have done', () => {
-  for (
-    let seed = Number(process.env.FROM ?? 0);
-    seed < Number(process.env.SEEDS ?? 500);
-    seed += 1
-  ) {
+  const start = Number(process.env.FROM ?? 0);
+  const seeds = Number(process.env.SEEDS ?? 500);
+  for (let seed = start; seed < start + seeds; seed += 1) {
     const { below, act, undo } = startWatching(seed);
-    for (let count = 0; count < 25; count += 1) act('he');
+    for (let turn = 0; turn < 25; turn += 1) act('he');
     const before = show();
     const limit = [Infinity, 1, 5][below(3)]!;
     const others = [[], ['he'], ['he', 'other'], ['other']][below(4)]!;

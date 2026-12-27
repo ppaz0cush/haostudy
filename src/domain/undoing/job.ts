@@ -12,6 +12,8 @@ import { idsIn, textFieldsOf } from '../references';
 import { isSame } from '../same';
 import type { CollectionName, Collections, EntityChange, Tx } from '../transaction';
 import { neededOf, removeCreated, workedOnSince, type RecordRef, type Use } from './created';
+import { applyListChange } from './fields';
+import { missingOwnersOf } from './owners';
 import { takeBackFields, workedOnFields } from './record';
 
 /** Why something is still as the job has left it. */
@@ -28,6 +30,8 @@ export type JobNote = EntityChange & { only?: readonly string[] };
 export interface JobChanges {
   /** The latest first. What was created and nobody has touched since needs none. */
   notes: readonly JobNote[];
+  /** What it has done to things whose turn is not now, but that are there again and may get back what belonged to them. */
+  incomplete: readonly JobNote[];
   /** Everything that it has created and that still exists. */
   created: readonly RecordRef[];
   /** The boards that it has created, also those that are gone. Arranging something on them is no work of its own. */
@@ -56,7 +60,7 @@ type Stays = Map<RecordRef, Stay>;
 export function takeBackJob(
   tx: Tx,
   now: Lookup,
-  { notes, created, newBoards, deleted, rewritten, uses, undecided }: JobChanges,
+  { notes, incomplete, created, newBoards, deleted, rewritten, uses, undecided }: JobChanges,
 ): { stays: ReadonlyMap<RecordRef, Stay>; going: RecordRef[]; unclear: RecordRef[] } {
   const stays: Stays = new Map();
   const existing = new Map(created.map((ref) => [ref.id, ref]));
@@ -112,7 +116,7 @@ export function takeBackJob(
   ) as [RecordRef[], RecordRef[]];
   removeCreated(tx, going);
 
-  completeLists(tx, now, changes);
+  completeLists(tx, now, [...changes, ...incomplete]);
   // Of two that say the same, the one returns that was there last.
   fitRestored(tx, now, changes.toReversed());
   for (const note of changes) {
@@ -267,26 +271,11 @@ function keepConnections(
   }
 }
 
-const OWNERS: Partial<Record<CollectionName, readonly [field: string, owner: CollectionName][]>> = {
-  relationships: [
-    ['sourceId', 'concepts'],
-    ['targetId', 'concepts'],
-  ],
-  boardNodes: [
-    ['boardId', 'boards'],
-    ['conceptId', 'concepts'],
-  ],
-  questionReviews: [['questionId', 'questions']],
-  attempts: [['questionId', 'questions']],
-};
-
 /** What has been deleted cannot return without what it belongs to. Then it needs nothing, either. */
 function leaveOut(tx: Tx, notes: readonly JobNote[], stays: Stays): void {
   for (const { collection, id, before, after } of notes) {
     if (!before || after) continue;
-    const isGone = ([field, owner]: readonly [string, CollectionName]) =>
-      !tx.get(owner, (before as unknown as Record<string, Id>)[field]!);
-    if (!OWNERS[collection]?.some(isGone)) continue;
+    if (missingOwnersOf(tx, collection, before).length === 0) continue;
     tx.remove(collection, id);
     leave(notes, id, stays, { because: 'deleted' });
   }
@@ -294,11 +283,23 @@ function leaveOut(tx: Tx, notes: readonly JobNote[], stays: Stays): void {
 
 /** What was deleted can have returned before other things that belong to it, and now they return. */
 function completeLists(tx: Tx, now: Lookup, notes: readonly JobNote[]): void {
-  for (const { collection, id, before, after } of notes) {
-    const found = now.get(collection, id);
-    if (!before || after || !found) continue;
+  const histories = indexBy(notes, ({ id }) => [id]);
+  for (const note of notes) {
+    const { collection, id, before, after } = note;
+    const current = tx.get(collection, id);
+    if (!before || after || !current || !now.get(collection, id)) continue;
+    const history = histories.get(id)!;
+    const earlier = history.slice(history.indexOf(note) + 1);
     for (const [field, target] of listsOf(collection)) {
-      const [had, has] = [idsIn(before, field), idsIn(found, field)];
+      const has = idsIn(current, field);
+      // Without what the job had done to it before it was deleted.
+      const had = earlier.reduce(
+        (list, it) =>
+          it.before && it.after
+            ? applyListChange(idsIn(it.after, field), idsIn(it.before, field), list)
+            : list,
+        idsIn(before, field),
+      );
       const returns = (other: Id) => !now.get(target, other) && tx.get(target, other);
       if (!had.some(returns)) continue;
       const complete = [

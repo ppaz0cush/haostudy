@@ -29,6 +29,8 @@ const ORDER = [
   // Nothing needs them, and they can be in the way of those that they have replaced.
   'new relationships',
   'new boardNodes',
+  // One that returns may be the same as another one is now, but not as that was before.
+  'changed relationships',
   'relationships',
   'boards',
   'boardNodes',
@@ -69,7 +71,7 @@ export function nextPortion<T extends NotedThing>(
       }
       return ORDER.includes(`new ${it.table}`) ? `new ${it.table}` : 'new others';
     }
-    if (it.table === 'topics' && !it.isDeleted) return 'changed topics';
+    if (!it.isDeleted && ORDER.includes(`changed ${it.table}`)) return `changed ${it.table}`;
     return ORDER.includes(it.table) ? it.table : 'others';
   };
   const turns = Map.groupBy(things, turnOf);

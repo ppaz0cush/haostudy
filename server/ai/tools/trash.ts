@@ -61,7 +61,7 @@ function describeRecord({ table, id, kind, value, dataVersion }: TrashedRecord) 
 export const listTrashTool = defineTool({
   name: 'list_trash',
   title: 'Trash',
-  description: `What was deleted, the latest first. Everything that was deleted in one step is one entry: \`items\` are what was deleted on purpose (the first five of \`itemCount\`), \`deleted\` counts them and everything that went with them, such as the connections of a concept, and \`changed\` what has only lost a reference. The user can bring back an entry in the app, on the page /trash, and nothing leaves the trash by itself.
+  description: `What was deleted, the latest first. Everything that was deleted in one step is one entry: \`items\` are what was deleted on purpose (the first five of \`itemCount\`), \`deleted\` counts them and everything that went with them, such as the connections of a concept, and \`changed\` what has only lost a reference. restore brings back an entry, as the user can on the page /trash, and nothing leaves the trash by itself.
 
 With \`entry\` you see everything in one of them, as it was. To read a deleted text, use get_history with the id of the concept or question that it belonged to.`,
   effect: 'reads',
@@ -75,7 +75,7 @@ With \`entry\` you see everything in one of them, as it was. To read a deleted t
     }),
     withoutOwner: z.boolean().optional().meta({
       description:
-        'true: shows the texts and drawings that nothing leads to any more, neither something that exists nor something in the trash. fetch reads them',
+        'true: shows the texts and drawings that nothing leads to any more, neither something that exists nor something in the trash. fetch reads them, and restore gives them a place again',
     }),
   }),
   covers: [

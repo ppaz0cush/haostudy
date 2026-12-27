@@ -5,7 +5,7 @@ import {
   selectQuestionsByConcept,
   useEntities,
 } from '@/data';
-import { EMPTY_CONCEPT_FILTER, type Concept, type ConceptView } from '@/domain';
+import type { Concept, ConceptView } from '@/domain';
 import { createTableViewStore, storeForEach } from '@/features/table-views';
 import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
 import { TopicTags, useTopicGrouping } from '@/features/topics';
@@ -19,39 +19,17 @@ import { conceptActions } from './concept-actions';
 import { PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
 import { dateColumns } from './record-dates';
 
-export const conceptTableView = createTableViewStore<ConceptView>(
-  'concepts',
-  EMPTY_CONCEPT_FILTER,
-  {
-    // Not by modification date: rows would jump away while their properties are edited.
-    sorting: [{ id: 'title', desc: false }],
-    hiddenColumns: ['description', 'created'],
-  },
-);
+export const conceptTableView = createTableViewStore<ConceptView>('concepts');
 
 /** The concepts of one topic, on its page. */
-export const topicConceptTableView = createTableViewStore<ConceptView>(
-  'concepts',
-  EMPTY_CONCEPT_FILTER,
-  {
-    sorting: [{ id: 'title', desc: false }],
-    hiddenColumns: ['topics', 'subpages', 'created', 'updated'],
-  },
-  'topic-concepts',
-);
+export const topicConceptTableView = createTableViewStore<ConceptView>('concepts', {
+  name: 'topic-concepts',
+  layout: { hiddenColumns: ['topics', 'subpages', 'created', 'updated'] },
+});
 
 /** The concepts on a page in Knowledge. */
 export const subpageConceptTableView = storeForEach((subpageId) =>
-  createTableViewStore<ConceptView>(
-    'concepts',
-    EMPTY_CONCEPT_FILTER,
-    {
-      sorting: [{ id: 'title', desc: false }],
-      hiddenColumns: ['description', 'subpages', 'created'],
-    },
-    `subpage-${subpageId}`,
-    subpageId,
-  ),
+  createTableViewStore<ConceptView>('concepts', { subpageId }),
 );
 
 const count = (value: number) => (value > 0 ? value : <span className="text-fg-faint">–</span>);

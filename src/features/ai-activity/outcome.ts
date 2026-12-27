@@ -41,14 +41,18 @@ function nameOfThing(thing: Pick<ActivityThing, 'type' | 'title'>): string {
 /** Why something stays, as "because …": who or what is in the way, and what it does. */
 export function causeOf(type: ActivityType, stay: ActivityStay): { who: string; does: string } {
   const { because, fields, excerpts, neededBy, job } = stay;
+  const isText = type === 'document' || type === 'drawing';
+  const quoted = isText ? excerpts.map((excerpt) => `“${excerpt}”`) : [];
+  const were = (things: readonly string[]) => (things.length > 1 ? 'were' : 'was');
   if (because === 'missing')
     return { who: 'the version from before', does: 'is not kept any more' };
   if (because === 'needed') {
     return { who: neededBy ? nameOfThing(neededBy) : 'something else', does: 'needs it' };
   }
   if (because === 'deleted') {
-    return job
-      ? { who: nameOfDoer(job), does: 'has deleted it since' }
+    if (job) return { who: nameOfDoer(job), does: 'has deleted it since' };
+    return quoted.length > 0
+      ? { who: sayAll(quoted), does: `${were(quoted)} deleted since` }
       : { who: 'it or what it belongs to', does: 'was deleted since' };
   }
   // Without a job it need not have been the user. The server only names one when that is certain.
@@ -59,12 +63,11 @@ export function causeOf(type: ActivityType, stay: ActivityStay): { who: string; 
       ? { who: nameOfDoer(job), does: `has written ${where}` }
       : { who: 'something', does: `was written ${where}` };
   }
-  const isText = type === 'document' || type === 'drawing';
-  const changed = isText ? excerpts.map((excerpt) => `“${excerpt}”`) : details;
+  const changed = isText ? quoted : details;
   const what = sayAll(changed) || 'it';
   return job
     ? { who: nameOfDoer(job), does: `has changed ${what} since` }
-    : { who: what, does: `${changed.length > 1 ? 'were' : 'was'} changed since` };
+    : { who: what, does: `${were(changed)} changed since` };
 }
 
 /** So many names, and so many reasons, can be read before a message disappears. */
@@ -76,7 +79,8 @@ function sayStays({ stays, stayCount }: TakenBack, not = 'Not undone'): string {
   const groups = Map.groupBy(stays, ({ type, stays: stay }) => {
     // The details are in the list. That somebody has written in a text is what the user fears for.
     const fields = areTexts(stay.fields) ? stay.fields : [];
-    const { who, does } = causeOf(type, { ...stay, fields, excerpts: [] });
+    const excerpts = stay.because === 'deleted' ? stay.excerpts : [];
+    const { who, does } = causeOf(type, { ...stay, fields, excerpts });
     return `${who} ${does}`;
   });
   const shown = [...groups].slice(0, REASONS).map(([cause, things]) => {

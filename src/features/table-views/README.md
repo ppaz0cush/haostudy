@@ -13,7 +13,9 @@ Everything a table page needs apart from its columns. Knowledge, Questions, Boar
 - The menu of a row and the bar for the selection act on the same `selected`, in the visible order. A row can be listed
   in several groups, so what belongs to one place in the table, such as the field for renaming, is found by `key`.
 - The first view of a page has the fixed id `firstViewId`. As long as a page has no saved views, it is only shown (`useTableView`), and every change of the
-  views saves it first. After that it is a view like any other.
+  views saves it first (`ensureFirstView`). After that it is a view like any other.
+- Which columns and groupings a table has, and how it looks at first, is in `TABLES` (`domain/tables.ts`), because the server checks with it what programs
+  and AIs save as a view. A table draws a new column, and a test beside it says when the list does not have it.
 - `useTableView` connects that state with saved views, which are workspace data and part of backups.
 
 What is expected of a new column or filter: [docs/ux.md](../../../docs/ux.md#what-everything-new-has).

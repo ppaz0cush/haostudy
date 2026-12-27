@@ -30,7 +30,7 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 - **An AI knows nothing but the descriptions.** Write for somebody who has never seen the app: what the tool is for, when another one is better, what a word of the app
   means. An error says what to do instead.
 - **Flat inputs, with the names of the API** (`topicIds`). No references, no choice between objects: Gemini and others do not understand them.
-- **At most 40,000 characters for an answer**, 2,000 for a description, 70,000 for the list of all tools. A tool makes pages (`fitting`) or parts (`partOf`)
+- **At most 40,000 characters for an answer**, 2,000 for a description, 80,000 for the list of all tools. A tool makes pages (`fitting`) or parts (`partOf`)
   itself and says how to go on. `mcp.ts` refuses what is still too long, instead of letting the AI cut it off unseen.
 - **What was published stays.** ChatGPT keeps the list of tools as it was on the day of connecting. New tools and new optional inputs are fine, everything else would break it.
 - **The answers of `search` and `fetch` have the form that ChatGPT asks for** (`output`), and only these two. Something may be added to it.
@@ -81,7 +81,7 @@ An AI has to be able to do whatever the user can do. So the tests compare the ap
 | Something that is only stored in the browser         | `src/app/ai-pages.test.tsx`                                                   |
 
 Exceptions are in `complete/exceptions.ts`, each with its reason, and the tests check the reasons: what only the user may do has to be refused to a key, what "only finds" must not write.
-"Nobody has made a tool yet" is no reason. `STEP_3` is for what `openspec/changes/add-ai-connection` still adds. When it is empty it goes, and never comes back.
+"Nobody has made a tool yet" is no reason.
 
 **What nobody notices:** something that a page works out in the browser from data that exist already, such as a new way of counting. If the user would ask an AI about it, it belongs into a
 service of the server, and there the tests see it.

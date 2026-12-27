@@ -25,6 +25,8 @@ export interface TextChange {
   sent?: readonly SentBlock[];
   /** Whether it takes the place of something that is there. */
   overwrites?: 'blocks' | 'everything';
+  /** It was there before, so nothing in it has to be checked. */
+  isEarlier?: boolean;
   change: (current: readonly DocBlock[]) => Result;
 }
 
@@ -57,6 +59,7 @@ export function textEdit(
   const sent = changes.flatMap((it) => it.sent ?? []);
   const isWholeText = changes.some(({ overwrites }) => overwrites === 'everything');
   const needsVersion = fromAi ? changes.some(({ overwrites }) => overwrites) : isWholeText;
+  const isEarlier = changes.some((it) => it.isEarlier);
   const load: Selection[] = [
     target.documents,
     target.concepts,
@@ -106,7 +109,7 @@ export function textEdit(
       const { blocks: after, linked } = fromAi
         ? linksToOutside(blocks, before)
         : { blocks, linked: [] };
-      writeText(copy, { owner, id: documentId, blocks: after });
+      writeText(copy, { owner, id: documentId, blocks: after, isEarlier });
       return {
         id: documentId,
         version: copy.found('documents', documentId).version,

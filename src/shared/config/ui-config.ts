@@ -17,8 +17,13 @@ export const UI = {
   /** Until then, unsaved changes are only in memory. After that, they survive a crash of the tab, and seconds later one of the browser. */
   journalDelay: 200,
   saveRetry: { initialDelay: 1000, maxDelay: 30_000, refusedDelay: 5 * 60_000 },
-  /** How often a visible tab asks what other computers have changed. */
-  checkInterval: 30_000,
+  /**
+   * How often a visible tab asks what an AI or another computer has changed. Until then it shows what was before, also an
+   * old picture of a drawing. Each question is a request, but reads only one row.
+   */
+  checkInterval: 10_000,
+  /** The same for lists that are read as a whole each time, such as that of the connected AIs. */
+  recheckInterval: 30_000,
   /** How often texts like "5m ago" look at the clock. */
   relativeTimeInterval: 15_000,
 } as const;

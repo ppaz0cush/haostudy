@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { NO_CONDITIONS } from '@/domain';
 import { listBoards, getBoard } from '../boards/boards';
 import { boardQuery } from '../boards/schema';
 import { listConcepts } from '../concepts/concepts';
@@ -15,6 +16,7 @@ import { mentionQuery } from '../mentions/schema';
 import { listQuestions } from '../questions/questions';
 import { listAttempts, listReviews } from '../questions/reviews';
 import { questionQuery } from '../questions/schema';
+import { jsonText } from '../shared/conditions';
 import { toPage, type Page } from '../shared/pages';
 import { listSubpages } from '../subpages/subpages';
 import { listTemplates } from '../templates/templates';
@@ -123,4 +125,35 @@ export function filterOf({
   return Object.fromEntries(
     Object.entries(all).filter(([, value]) => isSet(value) && value !== null && value !== 'any'),
   );
+}
+
+/** The other way round: the filters of `LISTS` as the app keeps them in a view. Undefined if there are none. */
+export function viewFilterOf({
+  status: statuses,
+  priority: priorities,
+  confidence: confidences,
+  notReviewedForDays,
+  isolated,
+  archived,
+  advanced,
+  ...same
+}: Filter): Filter | undefined {
+  const filter = {
+    ...same,
+    statuses,
+    priorities,
+    confidences,
+    notReviewedForDays: notReviewedForDays === 0 ? null : notReviewedForDays,
+    connections: isolated === undefined ? undefined : isolated ? 'isolated' : 'any',
+    archived: archived === undefined ? undefined : archived === 'yes',
+    advanced: advanced === '' ? NO_CONDITIONS : advanced && fromJson(advanced),
+  };
+  const given = Object.entries(filter).filter(([, value]) => value !== undefined);
+  return given.length > 0 ? Object.fromEntries(given) : undefined;
+}
+
+function fromJson(text: unknown): unknown {
+  const { success, data } = jsonText.safeParse(text);
+  if (!success) throw new ApiError('bad_request', 'body.advanced: has to be JSON');
+  return data;
 }

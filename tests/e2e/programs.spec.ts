@@ -1,9 +1,6 @@
-import type { Page } from '@playwright/test';
+import { comeBack } from './ai';
 import { addParagraph, pageEditor } from './editors';
 import { expect, openBoard, reload, test } from './fixtures';
-
-/** The app asks for changes when the user comes back to it. Otherwise a test would wait for half a minute. */
-const comeBack = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')));
 
 test('what a program adds appears in the open app', async ({ page, server }) => {
   await openBoard(page, 'redis-overview');

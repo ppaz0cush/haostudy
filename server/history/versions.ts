@@ -118,9 +118,11 @@ export async function keepVersions(
     const worthKeeping = results.filter((existing) => {
       const { value, keepsVersion } = next.get(existing.id)!;
       const size = value ? sizeOf(value as WireRecords[ContentTable]) : 0;
-      const { notedFor } = existing;
-      const isNeeded = notedFor ? notedFor !== job : keepsVersion;
-      return isNeeded || isWorthKeeping(existing, { at: now, actor, size });
+      return (
+        keepsVersion ||
+        existing.notedFor !== job ||
+        isWorthKeeping(existing, { at: now, actor, size })
+      );
     });
     const short = worthKeeping.filter(({ size }) => (left -= size) >= 0);
     const contents =

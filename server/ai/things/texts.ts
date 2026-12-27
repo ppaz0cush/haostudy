@@ -3,17 +3,22 @@ import { getDrawing, getDrawingContent } from '../../drawings/drawings';
 import type { DrawingAnswer } from '../../drawings/schema';
 import { getFile } from '../../files/attachments';
 import { readRecord } from '../../shared/read';
+import { getTemplate } from '../../templates/templates';
 import { PATHS } from '../addresses';
 import { describeDrawing } from './drawn';
-import { fieldsOf, markdownOf, paragraphs, type Reader } from './thing';
+import { documentOf, fieldsOf, paragraphs, textVersionOf, type Reader } from './thing';
 
 export const readTemplate: Reader = async ({ DB: db }, id) => {
-  const [{ value }, text] = await Promise.all([
-    readRecord(db, 'templates', id),
-    markdownOf(db, id),
+  const [{ name, markdown, ...fields }, text] = await Promise.all([
+    getTemplate(db, id),
+    documentOf(db, id, 'markdown'),
   ]);
-  const { name, createdAt, updatedAt } = value;
-  return { title: name, text, path: PATHS.template(id), fields: { id, createdAt, updatedAt } };
+  return {
+    title: name,
+    text: markdown,
+    path: PATHS.template(id),
+    fields: { ...fields, ...textVersionOf(text) },
+  };
 };
 
 /** A text that belongs to nothing any more. What belongs to something is read together with it. */
@@ -36,13 +41,15 @@ async function pathOf(db: D1Database, shownIn: DrawingAnswer['shownIn']): Promis
 
 export const readDrawing: Reader = async ({ DB: db }, id) => {
   const [drawing, content] = await Promise.all([getDrawing(db, id), getDrawingContent(db, id)]);
-  const { text: _, ...fields } = fieldsOf(drawing);
+  const { text: _, ...fields } = drawing;
   const { shownIn, picture } = fields;
   return {
     title: shownIn ? `Drawing in "${shownIn.title}"` : 'Drawing that no text shows',
     text: paragraphs(
       describeDrawing(content),
-      picture && `get_file with "${picture.fileId}" has the picture itself, as SVG.`,
+      picture
+        ? `get_file with "${picture.fileId}" has the picture itself, as SVG.`
+        : 'The app makes a picture of it as soon as the user sees it.',
     ),
     path: await pathOf(db, shownIn),
     fields,

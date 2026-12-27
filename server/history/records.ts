@@ -1,4 +1,11 @@
-import type { ContentTable, ContentVersion, ContentVersions } from '@/contract';
+import {
+  migrateRecord,
+  type ContentTable,
+  type ContentVersion,
+  type ContentVersions,
+  type PastRecord,
+  type WireRecords,
+} from '@/contract';
 import type { CollectionName, Id } from '@/domain';
 import { ApiError } from '../http/errors';
 import { SQL } from '../records/statements';
@@ -27,7 +34,24 @@ export async function readVersions(
       )
       .bind(workspaceId, table, id),
   ]);
-  return { current: current?.results[0] ?? null, earlier: earlier?.results ?? [] };
+  const versions = {
+    current: current?.results[0] ?? null,
+    earlier: earlier?.results ?? [],
+  };
+  return table === 'drawings' ? withoutPictures(versions) : versions;
+}
+
+/**
+ * A drawing is saved once more when a browser has made its picture. That is no version of its own, and does not say who
+ * has drawn it.
+ */
+function withoutPictures({ current, earlier }: ContentVersions): ContentVersions {
+  const states = current ? [current, ...earlier] : earlier;
+  const drawn = [...Map.groupBy(states, ({ writtenAt }) => writtenAt).values()].map((same) => ({
+    ...same[0]!,
+    writtenBy: same.at(-1)!.writtenBy,
+  }));
+  return current ? { current: drawn[0]!, earlier: drawn.slice(1) } : { current, earlier: drawn };
 }
 
 export async function readVersion(
@@ -46,6 +70,20 @@ export async function readVersion(
     .first<{ record: number[] | string; dataVersion: number }>();
   if (!version) throw new ApiError('not_found', 'This version is no longer kept');
   return `{"dataVersion":${version.dataVersion},"value":${await decompress(version.record)}}`;
+}
+
+/** The record of a version, as it would be written down today. */
+export async function readEarlier<K extends ContentTable>(
+  db: D1Database,
+  workspaceId: string,
+  table: K,
+  id: Id,
+  revision: number,
+): Promise<WireRecords[K]> {
+  const { value, dataVersion } = JSON.parse(
+    await readVersion(db, workspaceId, table, id, revision),
+  ) as PastRecord;
+  return migrateRecord(table, value, dataVersion) as WireRecords[K];
 }
 
 interface StateRow {

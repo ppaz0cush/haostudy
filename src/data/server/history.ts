@@ -8,7 +8,8 @@ import {
   type TrashedRecord,
   type TrashPage,
 } from '@/contract';
-import type { DeletedRecord, HistoryGateway, RecordStates } from '../gateway/history';
+import type { TrashedEntity } from '@/domain';
+import type { HistoryGateway, RecordStates } from '../gateway/history';
 import { RequestError, type Connection } from './connection';
 import { pathOf } from './reading';
 import { fromWire } from './wire';
@@ -54,7 +55,7 @@ export function createHistoryGateway(
         const { records } = await read<{ records: TrashedRecord[] }>(['trash', step]);
         return records.map(
           ({ table, id, kind, ...past }) =>
-            ({ table, id, kind, value: upgrade(table, past) }) as DeletedRecord,
+            ({ collection: table, id, kind, value: upgrade(table, past) }) as TrashedEntity,
         );
       } catch (error) {
         if (error instanceof RequestError && error.code === 'not_found') return null;

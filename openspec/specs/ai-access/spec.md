@@ -148,6 +148,45 @@ An AI that may write SHALL be able to create, change and delete everything that 
 - **WHEN** the user practices with an AI
 - **THEN** it can record how well he has answered, and can change nothing from the past
 
+#### Scenario: A saved view
+
+- **WHEN** the user asks for a view, such as all Kafka questions that he has not practiced for a month
+- **THEN** it is a tab of the page at once, and what the page could not show is refused with a sentence that says what there is
+
+#### Scenario: A view that is open
+
+- **WHEN** an AI changes or deletes the view that the user has open
+- **THEN** he keeps seeing what he saw, and "Reset" takes over the saved one
+
+#### Scenario: A template
+
+- **WHEN** an AI creates a template
+- **THEN** every empty text offers it, and a text that was started with it stays when the template is undone
+
+### Requirement: Drawings by an AI
+
+An AI SHALL be able to put a new drawing into a text, and to add, change and remove single elements of any drawing, by describing them in a simple form. Everything that it does not name SHALL stay exactly as it is.
+
+#### Scenario: Without places
+
+- **WHEN** an AI draws without saying where things are
+- **THEN** they are arranged so that no shape covers another, and its words and arrows follow a shape that the user moves
+
+#### Scenario: A drawing by hand
+
+- **WHEN** an AI changes one shape in a drawing that has lines drawn by hand and images
+- **THEN** everything else is the same as before, and the AI was told what is there that it cannot describe
+
+#### Scenario: At the same moment
+
+- **WHEN** the user and an AI change a drawing at the same moment
+- **THEN** both versions are kept, and the open canvas says so
+
+#### Scenario: Too large
+
+- **WHEN** a drawing is too large to be changed by an AI
+- **THEN** the AI is told so, and nothing changes
+
 ### Requirement: A complete graph
 
 An AI SHALL be able to create concepts with descriptions and texts, their connections and an arranged board in one step, all or nothing.
@@ -222,6 +261,11 @@ The user SHALL be able to undo a whole job with "Undo all", without a question b
 - **WHEN** an AI undoes a job or brings it back, because the user has asked it to
 - **THEN** the page shows who it was
 - **AND** it can neither undo practice nor bring back what the user has undone himself
+
+#### Scenario: Something that an AI has brought back
+
+- **WHEN** an AI has restored an entry of the trash, and the user chooses "Undo all"
+- **THEN** it is in the trash again and can be restored with everything that belongs to it, unless the user has worked with it since: then it stays
 
 #### Scenario: After a long time
 

@@ -3,9 +3,10 @@ import { createId, nowIso } from '../ids';
 import type { Tx } from '../transaction';
 import { lastPlace } from './ordering';
 
-export type TemplatePatch = Partial<Pick<Template, 'name' | 'documentId'>>;
-
-export function createTemplate(tx: Tx, draft: Pick<Template, 'name'> & TemplatePatch): Template {
+export function createTemplate(
+  tx: Tx,
+  draft: Pick<Template, 'name'> & Partial<Pick<Template, 'documentId'>>,
+): Template {
   const now = nowIso();
   const template: Template = {
     id: createId('tpl'),
@@ -19,7 +20,11 @@ export function createTemplate(tx: Tx, draft: Pick<Template, 'name'> & TemplateP
   return template;
 }
 
-export function updateTemplate(tx: Tx, id: Id, patch: TemplatePatch): void {
+export function updateTemplate(
+  tx: Tx,
+  id: Id,
+  patch: Partial<Pick<Template, 'name' | 'documentId' | 'order'>>,
+): void {
   tx.update('templates', id, { ...patch, updatedAt: nowIso() });
 }
 

@@ -54,7 +54,11 @@ export const conditionsSchema = <F extends string>(fields: readonly F[]) => {
   });
   return z.object({
     combinator,
-    rules: z.array(z.union([z.object({ combinator, rules: z.array(rule) }), rule])),
+    rules: z.array(
+      z.union([z.object({ combinator, rules: z.array(rule) }), rule], {
+        error: `is no condition. It needs field (${fields.join(', ')}), operator (${LINK_MATCHES.join(', ')}), value (a list) and muted (true or false)`,
+      }),
+    ),
   });
 };
 

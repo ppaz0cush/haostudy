@@ -121,7 +121,7 @@ function requireNothingReplaced(given: object): void {
   if (replaced.length === 0) return;
   throw new ApiError(
     'version_required',
-    `${replaced.join(', ')} would be replaced as a whole, so send the \`version\` along that you have read. fetch says it: look at what is there now, keep it, and add yours`,
+    `${replaced.join(', ')} can overwrite what the user has changed since, so send the \`version\` along that you have read. fetch says it: look at what is there now, keep it, and add yours`,
   );
 }
 

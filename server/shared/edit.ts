@@ -28,6 +28,10 @@ interface Edit<T> {
   load: readonly Selection[];
   /** Makes the change and says what to answer. It runs again when somebody else has saved in between. */
   change: (copy: WorkingCopy) => T;
+  /** When it was found out what to load. If somebody has saved since, this has to be found out again. */
+  since?: Pick<WorkspaceRow, 'id' | 'revision'> | undefined;
+  /** The text or drawing that it replaces becomes a version, also when the same job has written it a moment ago. */
+  keepsVersion?: boolean;
 }
 
 /** Agents like to send ten requests at once. Each time, at least one of them gets through. */
@@ -37,9 +41,14 @@ const LONGEST_WAIT = 100;
 /**
  * The way in which programs change something: takes the records out of the database, applies operations of the
  * domain, and saves like the app does. So open tabs learn about it, and the history knows what was there before.
+ * When only the database knows what to load, `task` is a function that finds it out. It should not fail when nothing is
+ * left to do, but let `change` do so: then a request that is repeated still gets its answer.
  */
-export const edit = <T extends object>(editor: Editor, task: Edit<T>): Promise<T> =>
-  untilSaved(() => tryEdit(editor, task));
+export const edit = <T extends object>(
+  editor: Editor,
+  task: Edit<T> | (() => Promise<Edit<T>>),
+): Promise<T> =>
+  untilSaved(async () => tryEdit(editor, typeof task === 'function' ? await task() : task));
 
 /** Looks and saves again as long as somebody else has saved in between. */
 export async function untilSaved<T>(save: () => Promise<T>, attempts = ATTEMPTS): Promise<T> {
@@ -62,7 +71,7 @@ export async function untilSaved<T>(save: () => Promise<T>, attempts = ATTEMPTS)
 
 async function tryEdit<T extends object>(
   { db, actor, job, repeatable }: Editor,
-  { load, change }: Edit<T>,
+  { load, change, since: seen, keepsVersion = !job }: Edit<T>,
 ): Promise<T> {
   const [current, answered, ...found] = await db.batch([
     db.prepare("SELECT * FROM workspaces WHERE status = 'current'"),
@@ -78,21 +87,26 @@ async function tryEdit<T extends object>(
   }
   const before = readAnswer(answered, repeatable);
   if (before) return before as T;
+  if (seen && (seen.id !== workspace.id || seen.revision !== workspace.revision)) {
+    throw new ApiError('behind', 'Something else was saved in the meantime');
+  }
 
   const copy = new WorkingCopy(
     workspace,
     load.map(({ table }, index) => [table, parseRows(found[index])] as const),
   );
   const answer = change(copy);
-  // It replaces what the user has seen last, however short it was there.
+  // What the user has seen last becomes a version, however short it was there. For a job, `keepVersions` knows what it needs.
   const changes = copy
     .changes()
-    .map((it) => (isContentTable(it.table) ? { ...it, keepsVersion: true } : it));
+    .map((it) => (isContentTable(it.table) ? { ...it, keepsVersion } : it));
   if (changes.length === 0) return answer;
   // A small request can make a large text even larger, so its own size says nothing.
   requireValid(changes, Number.POSITIVE_INFINITY);
   const since = positionOf(workspace);
   const batch = { workspaceId: workspace.id, revision: since.revision + 1, actor };
+  // Only the picture of a drawing is ever removed here, and the app makes it again. So it is nothing that a job has deleted.
+  const noted = changes.filter(({ table, value }) => value || table !== 'attachments');
   await saveChanges(
     db,
     workspace.id,
@@ -101,7 +115,7 @@ async function tryEdit<T extends object>(
     {
       job: job?.id ?? null,
       alongside: [
-        ...(job ? noteChanges(db, batch, job, new Set(changes.map(({ table }) => table))) : []),
+        ...(job ? noteChanges(db, batch, job, new Set(noted.map(({ table }) => table))) : []),
         ...(repeatable ? rememberAnswer(db, repeatable, answer) : []),
       ],
     },
@@ -117,11 +131,13 @@ export const editRecord = <K extends TableName, T extends object>(
     id,
     load = [],
     change,
+    keepsVersion,
   }: {
     table: K;
     id: Id;
     load?: readonly Selection[];
     change: (copy: WorkingCopy, record: WireRecords[K]) => T;
+    keepsVersion?: boolean;
   },
 ): Promise<T> =>
   edit(editor, {
@@ -131,6 +147,7 @@ export const editRecord = <K extends TableName, T extends object>(
       requireExpected(editor, copy.found(table, id).version);
       return change(copy, record);
     },
+    keepsVersion,
   });
 
 export function requireExpected({ expected }: Editor, version: string): void {

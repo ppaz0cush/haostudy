@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { QuestionView } from '@/domain';
 import { startProgram } from '../testing/program';
+import type { ViewAnswer } from './schema';
 
 it('programs can read what the user looks at often', async () => {
   const program = await startProgram();
@@ -56,10 +57,129 @@ it('programs can read what the user looks at often', async () => {
         of: 'questions',
         subpageIds: [],
         filter,
+        columns: expect.arrayContaining(['title', 'confidence', 'reviewed']),
+        sorting: [],
+        groupBy: null,
+        order: 1,
         ...dates,
       },
     ],
     total: 1,
     next: null,
   });
+});
+
+const advanced = (field: string, operator: string, value: unknown[]) => ({
+  combinator: 'and',
+  rules: [{ field, operator, value, muted: false }],
+});
+
+const list = async (program: Awaited<ReturnType<typeof startProgram>>) =>
+  (await program.ask<{ items: ViewAnswer[] }>('GET', '/views')).items;
+
+it('one can be saved, changed bit by bit, moved and deleted', async () => {
+  const program = await startProgram();
+  const topic = await program.create('/topics', { name: 'Kafka' });
+  const id = await program.create('/views', {
+    name: ' Ôn lại 🔥 ',
+    of: 'questions',
+    filter: { topicIds: [topic], notReviewedForDays: 30 },
+    columns: ['confidence', 'reviewed'],
+    sorting: [{ column: 'reviewed', descending: false }],
+    groupBy: 'confidence',
+  });
+  const saved = await program.ask<ViewAnswer>('GET', `/views/${id}`);
+  expect(saved).toMatchObject({
+    name: 'Ôn lại 🔥',
+    filter: { topicIds: [topic], notReviewedForDays: 30, text: '', archived: false },
+    columns: ['title', 'confidence', 'reviewed'],
+    sorting: [{ column: 'reviewed', descending: false }],
+    groupBy: 'confidence',
+  });
+
+  const changed = await program.ask<ViewAnswer>('PATCH', `/views/${id}`, {
+    filter: { priorities: ['high'] },
+    columns: [],
+    order: -1,
+  });
+  expect(changed.filter).toEqual({ ...saved.filter, priorities: ['high'] });
+  expect(changed).toMatchObject({ sorting: saved.sorting, groupBy: 'confidence' });
+  expect(changed.columns).toContain('topics');
+  expect((await list(program)).map(({ name }) => name)).toEqual(['Ôn lại 🔥', 'All']);
+
+  const { deleted } = await program.ask<{ deleted: object[] }>('DELETE', `/views/${id}`);
+  expect(deleted).toEqual([{ type: 'view', id }]);
+});
+
+it('"All", which every page has, stays beside the first one that is saved, and can be changed itself', async () => {
+  const program = await startProgram();
+  const subpageId = await program.create('/subpages', { name: 'Kafka', of: 'concepts' });
+  await program.create('/views', {
+    name: 'Hard',
+    of: 'concepts',
+    filter: { priorities: ['high'] },
+  });
+  await program.create('/views', {
+    name: 'All',
+    of: 'concepts',
+    subpageId,
+    filter: { archived: true },
+  });
+  expect(await list(program)).toMatchObject([
+    { name: 'All', subpageIds: [], filter: { archived: false } },
+    { name: 'Hard', subpageIds: [] },
+    { name: 'All', subpageIds: [subpageId], filter: { archived: true } },
+  ]);
+});
+
+it('the last view of a page stays', async () => {
+  const program = await startProgram();
+  const id = await program.create('/views', { name: 'Hard', of: 'concepts' });
+  await program.create('/views', { name: 'Mine', of: 'boards' });
+  const [all] = (await list(program)).filter((view) => view.of === 'concepts');
+  await program.ask('DELETE', `/views/${all!.id}`);
+  expect(await program.ask('DELETE', `/views/${id}`)).toMatchObject({
+    error: { code: 'inconsistent', message: expect.stringContaining('"Hard" is the last view') },
+  });
+  expect((await list(program)).map(({ name }) => name)).toEqual(expect.arrayContaining(['Hard']));
+});
+
+it('what the app could not show is refused, and says what is possible', async () => {
+  const program = await startProgram();
+  const subpageId = await program.create('/subpages', { name: 'Questions', of: 'questions' });
+  const wrong: [object, string][] = [
+    [{ of: 'answers' }, 'of'],
+    [{ name: ' ' }, 'name'],
+    [{ columns: ['title', 'confidence'] }, '"confidence" is not possible for concepts'],
+    [{ sorting: [{ column: 'description', descending: true }] }, 'Possible are title'],
+    [{ sorting: ['title'] }, 'sorting'],
+    [{ groupBy: 'updated' }, '"updated" is not possible for concepts'],
+    [{ filter: { notReviewedForDays: 30 } }, 'filter.notReviewedForDays: only for questions'],
+    [{ of: 'boards', filter: { statuses: ['new'] } }, 'only for concepts and questions'],
+    [{ filter: { reviewed: 30 } }, 'reviewed'],
+    [{ filter: { topicIds: ['top_gone'] } }, 'top_gone'],
+    [{ filter: { advanced: advanced('topics', 'any', ['top_gone']) } }, 'top_gone'],
+    [{ filter: { advanced: advanced('confidence', 'any', [1]) } }, '"confidence" is not possible'],
+    [{ filter: { advanced: advanced('status', 'any', ['good']) } }, 'good'],
+    [{ subpageId: 'sub_gone' }, 'sub_gone'],
+    [{ subpageId }, 'subpageId'],
+    [{ layout: {} }, 'layout'],
+  ];
+  for (const [part, why] of wrong)
+    expect(
+      await program.ask('POST', '/views', { name: 'Wrong', of: 'concepts', ...part }),
+    ).toMatchObject({ error: { message: expect.stringContaining(why) } });
+  expect(await list(program)).toEqual([]);
+});
+
+it('filters of another kind that say nothing do no harm', async () => {
+  const program = await startProgram();
+  const id = await program.create('/views', {
+    name: 'Boards',
+    of: 'boards',
+    filter: { text: 'sơ đồ', statuses: [], confidences: [], notReviewedForDays: null },
+  });
+  const { filter } = await program.ask<ViewAnswer>('GET', `/views/${id}`);
+  expect(filter.text).toBe('sơ đồ');
+  expect(filter).not.toHaveProperty('statuses');
 });

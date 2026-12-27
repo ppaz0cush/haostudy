@@ -4,10 +4,11 @@ import { currentSchemaVersion } from '@/contract';
 import { createConcept } from '@/domain';
 import { createSession } from '../auth/sessions';
 import { deleteForGood } from '../history/purge';
+import { readTrash } from '../history/trash';
 import { explainDatabaseError } from '../http/errors';
 import { changeSettings } from '../settings/settings';
 import { edit } from '../shared/edit';
-import { concept, text } from '../testing/records';
+import { concept, removal, text } from '../testing/records';
 import { startProgram, type Program } from '../testing/program';
 import { describeCurrentWorkspace } from '../workspaces/workspaces';
 import { openJob } from './jobs';
@@ -63,6 +64,29 @@ describe('what a job has made of a record', () => {
     await rename(id, 'Not for long');
     await ask('DELETE', `/concepts/${id}`);
     expect(await notes('concepts', 'title')).toEqual([['Work', null, null]]);
+  });
+
+  it('goes on when the job puts back what it has deleted itself, and not what somebody else has', async () => {
+    const putBack = async () => {
+      const { entries } = await readTrash(
+        env.DB,
+        (await describeCurrentWorkspace(env.DB))!,
+        undefined,
+      );
+      await ask('POST', `/trash/${entries[0]!.step}/restore`);
+    };
+    await ask('DELETE', '/concepts/cpt_a');
+    await putBack();
+    await rename('cpt_a', 'B');
+    expect(await notes('concepts', 'title')).toEqual([['Work', 'A', 'B']]);
+    await ask('DELETE', '/concepts/cpt_a');
+    await program.store([concept('cpt_a', { title: 'His' })]);
+    await program.store([removal('concepts', 'cpt_a', 'step')]);
+    await putBack();
+    expect(await notes('concepts', 'title')).toEqual([
+      ['Work', 'A', null],
+      ['Work', null, 'His'],
+    ]);
   });
 
   it('includes everything that is changed together with it', async () => {

@@ -55,6 +55,10 @@ it('what an AI wants to show from another website becomes a link in every new te
   expect(answer.notes![0]).toContain('questions.0.answer');
   expect(await shownIn(answer.questions[0]!.id)).toEqual([]);
 
+  const template = await ai.use<Answer & Created>('save_template', { name: 'Mẫu', markdown });
+  expect(template.notes).toHaveLength(2);
+  expect(await shownIn(template.id)).toEqual([]);
+
   const graph = await ai.use<Answer & { created: { concepts: Created[] } }>('create_graph', {
     newBoard: 'Graph',
     concepts: [
@@ -132,5 +136,6 @@ it('no tool that takes a text is forgotten here', async () => {
     'edit_text',
     'save_concepts',
     'save_questions',
+    'save_template',
   ]);
 });

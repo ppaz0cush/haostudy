@@ -46,6 +46,7 @@ export async function takeBackRecords(
   const refs = [...created.keys()];
   const { stays, going, unclear } = takeBackJob(tx, now, {
     notes: [...loaded.notes.keys()],
+    incomplete: loaded.incomplete,
     created: refs,
     // What undoing has brought back is not new, so arranging it is work like any other.
     newBoards: new Set(
@@ -57,8 +58,7 @@ export async function takeBackRecords(
     rewritten: workedOn.things,
     uses: await findUses(db, {
       workspaceId: workspace.id,
-      created: refs,
-      since: Math.min(...[...created.values()].map((it) => it.notes.at(-1)!.first)),
+      created: new Map([...created].map(([ref, it]) => [ref, it.notes.at(-1)!.first])),
       untouchedTexts: workedOn.untouchedTexts,
       texts,
       returning: [...loaded.notes.keys()].flatMap(({ collection, id, before, after }) =>

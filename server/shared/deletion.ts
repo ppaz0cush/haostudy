@@ -7,7 +7,7 @@ import { NAMES } from './references';
 import type { Step } from './steps';
 import type { WorkingCopy } from './working-copy';
 
-const namedRecord = z.object({ type: z.enum(Object.values(NAMES)), id: z.string() });
+export const namedRecord = z.object({ type: z.enum(Object.values(NAMES)), id: z.string() });
 
 export const deletionSchema = named(
   'Deletion',
@@ -37,6 +37,13 @@ export function describeDeletion(copy: WorkingCopy): Deletion {
       .filter(({ value }) => (value === null) === gone)
       .map(({ table, id }) => ({ type: NAMES[table], id }));
   return { deleted: describe(true), changed: describe(false) };
+}
+
+/** Shorter than naming all of them, when somebody only wants to know how far it has reached. */
+export function countTypes(records: readonly { type: string }[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const { type } of records) counts[type] = (counts[type] ?? 0) + 1;
+  return counts;
 }
 
 /** What deletes records that exist, with everything that refers to them. */
