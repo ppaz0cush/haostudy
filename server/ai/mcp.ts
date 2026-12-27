@@ -10,16 +10,21 @@ import { describeTool } from './describe';
 import { INSTRUCTIONS } from './instructions';
 import { Answer, type Content, type Tool, type ToolContext } from './tool';
 import { TOOLS } from './tools';
+import { OPEN_TAB_TOOLS } from './tools/open-tab';
 import { createTranslator } from './words';
 
 const inToolWords = createTranslator(TOOLS);
 
 /** Always the same, so it is made while the server starts, and not out of the time that a request has. */
-const LIST = TOOLS.map(describeTool).map((tool) => ({
-  ...tool,
-  description: inToolWords(tool.description),
-}));
-const BY_NAME = new Map(TOOLS.map((tool) => [tool.name, tool]));
+const prepare = (tools: readonly Tool[]) => ({
+  list: tools.map(describeTool).map((tool) => ({
+    ...tool,
+    description: inToolWords(tool.description),
+  })),
+  byName: new Map(tools.map((tool) => [tool.name, tool])),
+});
+const ON_WEBSITE = prepare(TOOLS);
+const ON_OWN_COMPUTER = prepare([...TOOLS, ...OPEN_TAB_TOOLS]);
 
 interface Result {
   content: Content[];
@@ -81,9 +86,11 @@ const handler = createMcpHandler(
       { name: 'haostudy', title: 'HaoStudy', version: '1.0.0' },
       { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
     );
-    server.setRequestHandler('tools/list', () => ({ tools: LIST }));
+    const { list, byName } =
+      context.env.ENVIRONMENT === 'production' ? ON_WEBSITE : ON_OWN_COMPUTER;
+    server.setRequestHandler('tools/list', () => ({ tools: list }));
     server.setRequestHandler('tools/call', ({ params }) => {
-      const tool = BY_NAME.get(params.name);
+      const tool = byName.get(params.name);
       if (!tool) {
         throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown tool: ${params.name}`);
       }

@@ -20,6 +20,7 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them              |
 | `templates/`                                                                                         | What the user wants texts to start with. Its text is changed like any other                                |
 | `overview/`, `search/`, `graph/`, `mentions/`                                                        | Finding one's way. The app uses `search/` and `mentions/` as well, for what is inside of texts             |
+| `open-tab/`                                                                                          | What the user sees in an open tab, for AIs. Only on the user's own computer, see [below](#open-tabs)       |
 | `shared/`                                                                                            | What these areas have in common: selecting, reading and changing records                                   |
 | `http/`                                                                                              | Errors, routes, headers and the OpenAPI document, the same everywhere. Refuses addresses that are not safe |
 | `testing/`                                                                                           | Helpers for tests, which run inside of the Workers runtime                                                 |
@@ -41,6 +42,23 @@ through tools (`ai/`).
 - **Filters, the order of practice, the search and the graph** exist twice: the app looks at what it has in memory (`src/domain/queries`), and
   the server asks the database, because it cannot load everything for each request. Tests compare both: `shared/filters.test.ts`,
   `search/rules.test.ts` and `graph/graph.test.ts`. Add whatever else exists twice to them.
+
+## Open tabs
+
+`get_screen` and `navigate` (`ai/tools/open-tab.ts`) need the app in a browser. They only exist on the user's own computer, where the server is one
+process. On the website, a tab and an AI reach different computers of Cloudflare, so with `ENVIRONMENT` "production" the tools are not in the list, and
+`open-tab/routes.ts` answers that there is nothing. The other side is `src/features/open-tab`, what both say is in `src/contract/open-tab.ts`.
+
+- **A tab keeps a WebSocket open.** Requests that wait for the next question would be simpler, but a browser allows about six at a time for all tabs together:
+  with some tabs open, the app itself would have to wait. A WebSocket does not count, and shows at once when a tab is closed.
+- **Only the request that has accepted a connection may use it.** That is a rule of the runtime. All others put their question into `outbox.ts` and wait.
+- **A ticket for each connection.** A browser cannot send the second half of the session with a WebSocket, so the tab asks for a ticket first, with a request like
+  every other one. It is valid once, for 30 seconds.
+- **First a question, then the work.** The tab that was used last is asked whether it can do something, the others only when it cannot. One that does not
+  answer within 4 seconds is asleep: it is forgotten, and connects again when it wakes up. What a tab was told to do is never given to another one, because it may have
+  been done.
+- **Tests of one request that wakes another one are scenarios** (`tests/e2e/open-tab.spec.ts`), because the Workers runtime of the unit tests does not allow it.
+- `npm run dev` starts with an empty memory after each change of the server: reload the tab then.
 
 ## Where a change goes
 

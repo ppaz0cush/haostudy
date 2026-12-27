@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readD1Migrations } from '@cloudflare/vitest-plugin';
 import { createTestHarness } from 'wrangler';
@@ -29,6 +30,8 @@ export interface TestServer {
   setPassword: (password: string) => Promise<void>;
   /** Uses the API as a program with a key does. */
   request: <T>(method: string, path: string, body?: object) => Promise<T>;
+  /** A key for an AI that may only read. */
+  createKey: () => Promise<string>;
   /** Saves as the app in another browser does. Programs are not allowed to. */
   saveFromBrowser: (path: string, body: object) => Promise<void>;
   stop: () => Promise<void>;
@@ -39,10 +42,13 @@ export type Dataset = 'demo' | 'stress';
 
 const KEPT_TESTS = 10;
 
-/** The finished app on a server of its own, with a database that nobody else uses. */
-export async function startTestServer(dataset: Dataset): Promise<TestServer> {
+/** The finished app on a server of its own, with a database that nobody else uses. `build` is the folder that it is in. */
+export async function startTestServer(
+  dataset: Dataset,
+  build = path('dist-test'),
+): Promise<TestServer> {
   const harness = createTestHarness({
-    workers: [{ configPath: path('dist-test/haostudy/wrangler.json') }],
+    workers: [{ configPath: resolve(build, 'haostudy/wrangler.json') }],
   });
   const { origin } = (await harness.listen()).url;
   const { DB: db } = (await harness.getWorker().getEnv()) as unknown as { DB: Database };
@@ -50,7 +56,12 @@ export async function startTestServer(dataset: Dataset): Promise<TestServer> {
     await db.batch(queries.map((sql) => db.prepare(sql)));
   }
   const { createSession } = await loadTypeScript<{
-    createSession: (db: Database, kind: string, name: string) => Promise<{ token: string }>;
+    createSession: (
+      db: Database,
+      kind: string,
+      name: string,
+      permission?: 'read',
+    ) => Promise<{ token: string }>;
   }>('server/auth/sessions.ts');
   const { createPasswordParameters, deriveProof } = await loadTypeScript<{
     createPasswordParameters: () => { salt: string; iterations: number };
@@ -148,6 +159,7 @@ export async function startTestServer(dataset: Dataset): Promise<TestServer> {
       const { token } = await createSession(db, 'key', 'Another program');
       return (await ask(method, resource, body, { Authorization: `Bearer ${token}` })) as T;
     },
+    createKey: async () => (await createSession(db, 'key', 'AI', 'read')).token,
     async saveFromBrowser(resource, body) {
       const { token } = await createSession(db, 'browser', 'Another computer');
       const headers = { Cookie: `${cookieNameAt(origin)}=${token}`, Origin: origin };

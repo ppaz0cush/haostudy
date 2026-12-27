@@ -283,7 +283,8 @@ test.describe('while the user is working', () => {
 });
 
 test.describe('a script that somebody else has added to the page', () => {
-  test.use({ allowErrors: /statistics\.example.*Content Security Policy/ });
+  // Chrome does not let a page that comes from a test, and not from a server, open a WebSocket.
+  test.use({ allowErrors: /statistics\.example.*Content Security Policy|LOCAL_NETWORK_ACCESS/ });
 
   // Cloudflare does that for its statistics on a domain of the user, and the policy of the app blocks the script.
   test('does not make the page load again and again', async ({ page }) => {

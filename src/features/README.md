@@ -18,6 +18,7 @@ One folder per capability. Each has a README; read that one before changing the 
 | `settings`     | Preferences, topics, kinds of connection, templates, data                     |
 | `account`      | Password, signing in, computers and keys that have access                     |
 | `connect`      | The page on which the user lets an AI in                                      |
+| `open-tab`     | Tells an AI what the user sees, opens pages. Only on the own computer         |
 | `welcome`      | The first screen, as long as there is no data                                 |
 
 Which feature may import which is defined and enforced in `.dependency-cruiser.cjs`; `npm run boundaries:map`
