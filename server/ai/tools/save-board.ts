@@ -63,7 +63,7 @@ export const saveBoardTool = defineChange({
 
 Without \`id\` it is a new board, which needs a name. List the concepts in \`nodes\` without x and y: they are arranged from top to bottom by the direction of their connections, so connect them first (save_connections). To create concepts, connections and the board together, use create_graph.
 
-With \`id\`, only the fields that you send change. \`nodes\` puts more concepts on the board, below what is there, and moves or restyles those that you send with a place or look. Everything else stays where the user has put it: do not rearrange his boards unless he asks for it. \`arrange\` puts the whole board in order. \`hiddenConnectionIds\` are connections that this board does not draw; the list is replaced as a whole.`,
+With \`id\`, only the fields that you send change. \`nodes\` puts more concepts on the board, below what is there, and moves or restyles those that you send with a place or look. Everything else stays where the user has put it: do not rearrange his boards unless he asks for it. \`arrange\` puts the whole board in order. \`hiddenConnectionIds\` are connections that this board does not draw. This list, topicIds, subpageIds and the description are replaced as a whole: read the board first (fetch), and send its \`version\` along.`,
   effect: 'changes',
   input: z.strictObject({ ...which, ...fieldsOfChange.shape }),
   covers: [

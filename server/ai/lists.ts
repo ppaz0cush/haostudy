@@ -67,10 +67,7 @@ function list<S extends z.ZodObject, T extends object>(
       const page = await find(db, filter.data);
       return {
         ...page,
-        items: page.items.map((item) => {
-          const { version: _, ...fields } = item as T & { version?: string };
-          return { ...fields, ...(pathOf && { url: pathOf(item) }) };
-        }),
+        items: page.items.map((item) => ({ ...item, ...(pathOf && { url: pathOf(item) }) })),
       };
     },
   };

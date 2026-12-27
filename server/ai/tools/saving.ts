@@ -1,8 +1,11 @@
 import { z } from '@hono/zod-openapi';
 import type { TableName } from '@/contract';
 import type { Id } from '@/domain';
+import { linksToOutside } from '../../documents/outside';
 import { newTextSchema, type NewText } from '../../documents/schema';
+import { toBlocks } from '../../documents/text';
 import { ApiError } from '../../http/errors';
+import { repeatedTitles } from '../../shared/same-title';
 import { ofRecord, type RecordStep, type Step } from '../../shared/steps';
 
 export const MOST_AT_ONCE = 50;
@@ -23,21 +26,58 @@ export const which = {
   id: z.string().optional().meta({ description: 'Of the one to change. None: it is a new one' }),
   version: z.string().optional().meta({
     description:
-      'Together with the id: the `version` that fetch has said. If it was changed since then, nothing is saved',
+      'Together with the id: the `version` from fetch, list_records or the last answer. Send it whenever you have it: if the user has changed something since then, nothing is saved. A description, a note or a list needs it',
   }),
 };
+
+/** Which of the two would count, nobody could tell. */
+export function requireOnce(place: string, given: readonly { id?: string | undefined }[]): void {
+  const ids = given.map(({ id }) => id);
+  const again = ids.findIndex((id, index) => id !== undefined && ids.indexOf(id) < index);
+  if (again === -1) return;
+  throw new ApiError(
+    'bad_request',
+    `${place}.${again}.id: "${ids[again]}" is there twice. Send everything about it in one`,
+  );
+}
 
 const { markdown } = newTextSchema.shape;
 
 /** A text that something new comes with. The one of something that exists is protected by the rules of edit_text. */
 export const firstText = (what: string) =>
   markdown.meta({
-    description: `${what}, as Markdown, with code, commands and names from code in backticks. It can have headings, nested lists, tasks, tables, quotes, code blocks, links and boxes for hints ("> [!NOTE]"), but no HTML; \`markdown\` of edit_text says all that is possible. Only for a new one: for one that exists, use edit_text`,
+    description: `${what}, as Markdown, with code, commands and names from code in backticks. It can have headings, nested lists, tasks, tables, quotes, code blocks, links and boxes for hints ("> [!NOTE]"), but no HTML. An image has to be stored first (upload_file). \`markdown\` of edit_text says all that is possible. Only for a new one: for one that exists, use edit_text`,
   });
 
+/** What an AI has to know although everything was saved. */
+export const withNotes = <T extends object>(answer: T, notes: readonly string[]) =>
+  notes.length > 0 ? { ...answer, notes } : answer;
+
+export const aboutLinks = (linked: readonly string[], place?: string): string[] =>
+  linked.map(
+    (url) =>
+      `${place ? `${place}: ` : ''}${url} is a link in the text and is not shown there, because the app would ask that website each time that the user opens the text. To show an image, store it with upload_file and put the \`markdown\` of its answer into the text`,
+  );
+
+export const aboutTitles = (...found: Parameters<typeof repeatedTitles>): string[] =>
+  repeatedTitles(...found).map(
+    ({ title, ids }) =>
+      `There are ${ids.length} with the title "${title}" now: ${ids.join(', ')}. Tell the user, who may want only one of them, and delete none without being asked`,
+  );
+
 /** Nothing is no text, and not an empty one. */
-export const textFrom = (written: string | undefined): NewText | undefined =>
-  written?.trim() ? { markdown: written } : undefined;
+export function textFrom(
+  written: string | undefined,
+  place: string,
+  notes: string[],
+): NewText | undefined {
+  if (!written?.trim()) return undefined;
+  // Reading it twice takes time, and only an image can be from elsewhere.
+  if (!written.includes('![')) return { markdown: written };
+  const { blocks, linked } = linksToOutside(toBlocks({ markdown: written }));
+  notes.push(...aboutLinks(linked, place));
+  return { blocks: [...blocks] };
+}
 
 interface Fields<S extends z.ZodType, T> {
   /** What the API accepts for it. */
@@ -46,14 +86,43 @@ interface Fields<S extends z.ZodType, T> {
 }
 
 /** What can be sent and what is needed depends on whether there is an id. */
-export function saveOne<K extends TableName, N extends z.ZodType, C extends z.ZodType, T>(
+export function saveOne<
+  K extends TableName,
+  N extends z.ZodType,
+  C extends z.ZodType,
+  T extends { version: string },
+>(
   { id, version, ...given }: { id?: string | undefined; version?: string | undefined },
   creation: Fields<N, (draft: z.output<N>) => Step<T>>,
   change: Fields<C, (id: Id, change: z.output<C>) => RecordStep<K, T>>,
-): Step<T> {
-  return id === undefined
-    ? creation.step(accept(creation.fields, given, 'only for one that exists, with its id'))
-    : ofRecord(change.step(id, accept(change.fields, given, 'only for a new one')), version);
+): Step<Omit<T, 'version'> & { version: string | undefined }> {
+  if (id === undefined) {
+    return creation.step(accept(creation.fields, given, 'only for one that exists, with its id'));
+  }
+  const accepted = accept(change.fields, given, 'only for a new one');
+  if (version === undefined) requireNothingReplaced(given);
+  const { load, change: save } = ofRecord(change.step(id, accepted), version);
+  return {
+    load,
+    // Who has not said what he has seen gets no version, which would allow him to replace what he has not seen either.
+    change: (copy) => ({ ...save(copy), ...(version === undefined && { version: undefined }) }),
+  };
+}
+
+/** Lists that only say what to add or to take off. */
+const ADDS: ReadonlySet<string> = new Set(['nodes', 'removeConceptIds']);
+const TEXTS: ReadonlySet<string> = new Set(['description', 'note']);
+
+/** The user may have added a sentence or a topic since the AI has read it. A new title or status replaces nothing that he would miss. */
+function requireNothingReplaced(given: object): void {
+  const replaced = Object.entries(given).flatMap(([name, value]) =>
+    TEXTS.has(name) || (Array.isArray(value) && !ADDS.has(name)) ? [name] : [],
+  );
+  if (replaced.length === 0) return;
+  throw new ApiError(
+    'version_required',
+    `${replaced.join(', ')} can overwrite what the user has changed since, so send the \`version\` along that you have read. fetch says it: look at what is there now, keep it, and add yours`,
+  );
 }
 
 function accept<S extends z.ZodType>(schema: S, given: object, wrongPlace: string): z.output<S> {

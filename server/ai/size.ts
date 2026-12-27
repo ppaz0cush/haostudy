@@ -49,6 +49,17 @@ export function withShortTexts<T>(value: T, room = 2_000): T {
   ) as T;
 }
 
+/**
+ * A record in a list. Without its version when a text of it was cut off, because with that an AI could replace the whole text although it has
+ * only seen the beginning.
+ */
+export function shortRecord<T extends object>(record: T, room?: number): T {
+  const short = withShortTexts(record, room);
+  const names = Object.keys(record) as (keyof T)[];
+  const isCut = names.some((it) => typeof record[it] === 'string' && short[it] !== record[it]);
+  return isCut ? { ...short, version: undefined } : short;
+}
+
 /** As many of the first items as there is room for, and at least one, so that whoever turns the pages gets on. */
 export function fitting<T>(items: readonly T[], room: number): T[] {
   let used = 0;

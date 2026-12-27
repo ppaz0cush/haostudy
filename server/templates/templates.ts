@@ -1,5 +1,6 @@
 import { createTemplate, deleteTemplate, updateTemplate, type Id } from '@/domain';
 import { firstText } from '../documents/new-text';
+import type { NewText } from '../documents/schema';
 import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import { listPage, type Page, type PageRequest } from '../shared/pages';
@@ -42,8 +43,12 @@ function describe(copy: WorkingCopy, id: Id): TemplateAnswer {
   return toTemplate(found, documentId && copy.get('documents', documentId)?.blocks);
 }
 
-export const newTemplate = ({ name, order, markdown }: NewTemplate): Step<TemplateAnswer> => {
-  const text = firstText(markdown?.trim() ? { markdown } : undefined);
+interface Draft extends Omit<NewTemplate, 'markdown'> {
+  document?: NewText | undefined;
+}
+
+export const newTemplate = ({ name, order, document }: Draft): Step<TemplateAnswer> => {
+  const text = firstText(document);
   return {
     load: [all('templates'), ...text.load],
     change: (copy) => {
@@ -55,8 +60,11 @@ export const newTemplate = ({ name, order, markdown }: NewTemplate): Step<Templa
   };
 };
 
-export const addTemplate = (editor: Editor, draft: NewTemplate): Promise<TemplateAnswer> =>
-  edit(editor, newTemplate(draft));
+export const addTemplate = (
+  editor: Editor,
+  { markdown, ...draft }: NewTemplate,
+): Promise<TemplateAnswer> =>
+  edit(editor, newTemplate({ ...draft, document: markdown?.trim() ? { markdown } : undefined }));
 
 const textOf = (id: Id): Selection =>
   select(

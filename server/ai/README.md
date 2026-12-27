@@ -43,7 +43,14 @@ checked or decided a second time, and a rule that holds for the API holds for AI
   [server/shared/steps.ts](../shared/steps.ts): what to load, what to change), and the routes of the API are made of the same ones.
 - **`tools/saving.ts` has what the `save_…` tools share.** With an `id` something changes, without one it is created: an AI chooses better between few tools.
 - **Everything belongs to a `job`,** which is what the user has asked for. He can take it back as a whole.
-- **A text that exists is only changed by `edit_text`,** block by block, or as a whole with the `version` that was read. So nobody writes over what the user has added meanwhile.
+- **A text that exists is only changed by `edit_text`,** block by block or as a whole. What is left out of a block that is sent back stays as it is, also what is nested in it.
+- **Whatever takes the place of something needs the `version` that was read:** blocks of a text, a description, a note, every list. So nobody writes over what the user has added meanwhile. Titles and choices do not need it, and adding neither.
+  - Whatever shows such a thing says its version, unless it was shortened.
+  - A change that was made with the version answers with the next one, for another change without reading again. One that was made without it does not, because the AI may not know what else is there. A refusal
+    never says the version either, but how to read.
+- **What another website would be asked for becomes a link** ([server/documents/outside.ts](../documents/outside.ts)): images, videos, audio and files with an address outside, unless this text showed the same address before. An AI can be misled by
+  what it reads, and an image with the user's notes in its address would tell them to a stranger as soon as he opens the text. Keys at `/api/v1` are the user's own programs, and may link images.
+- **A title that exists already is no error,** but the answer says who has it, so that the AI can ask the user.
 - **A call that creates something and is repeated within ten minutes creates nothing twice,** because an AI repeats a call when its answer was lost. It gets the same answer, as long as nothing
   of it was changed or deleted since ([server/shared/remembered-answers.ts](../shared/remembered-answers.ts)).
 - **`create_graph` arranges the board** with `layeredLayout` ([src/domain/queries](../../src/domain/README.md)): in layers from top to bottom, and below what is on the board already. A graph that takes several calls is put in order at the end with `arrange` in `save_board`, which is "Arrange all" of the app.

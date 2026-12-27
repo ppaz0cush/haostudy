@@ -167,7 +167,8 @@ GitHub is free for public repositories. A private one has 2,000 minutes a month,
 - **An AI gets in only with your password,** also in a browser that is signed in. The page for it names the website that gets the answer
   ([what protects it](../server/connect/README.md#what-protects-against-what)).
 - **No contact to others,** except for images, videos and audio that you have linked, and for the website of an AI that you are connecting. The
-  server asks that one, once and after your password, what the AI is called.
+  server asks that one, once and after your password, what the AI is called. When an AI links an image, it becomes a link that you have to click,
+  because its address could contain your notes. The browser is told not to look up the addresses of links in advance.
 - **No accident.** The configuration in the repository leads to no real database, so a deployment past the release fails. A build for a local
   server, where the first visitor chooses the password, is refused.
 - **No loud logs.** The logs of a public repository are public. They name the number of rows in a backup, but no content, no address and no key.

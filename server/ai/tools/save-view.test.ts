@@ -100,7 +100,10 @@ it('delete_records deletes one, but not the last of a page', async () => {
 it('"Undo all" takes back what is new and what was changed', async () => {
   const mine = await program.create('/views', { name: 'Mine', of: 'boards' });
   const before = await program.ask<{ items: Item[]; total: number }>('GET', '/views');
-  const { job: id } = await ai.ask('save_view', { job, id: mine, name: 'Theirs', columns: [] });
+  const { items } = await ai.ask('list_records', { kind: 'views' });
+  const { version } = items.find((view: Item) => view['id'] === mine);
+  const change = { id: mine, version, name: 'Theirs', columns: [] };
+  const { job: id } = await ai.ask('save_view', { job, ...change });
   await ai.ask('save_view', { job: id, name: 'New', of: 'questions', confidence: [0] });
   await ai.ask('undo_ai_job', { job: id });
   const after = await program.ask<{ items: Item[] }>('GET', '/views');

@@ -1,6 +1,7 @@
-import { onOneLine, type Id, type RelationshipType } from '@/domain';
+import type { Id, RelationshipType } from '@/domain';
 import type { KnownTitle } from '../../concepts/titles';
 import { ApiError } from '../../http/errors';
+import { titleKey } from '../../shared/same-title';
 
 interface GivenConcept {
   key: string;
@@ -24,8 +25,6 @@ interface Names {
   connections: readonly { source: End; target: End; kindId: Id | undefined }[];
 }
 
-/** With accents, unlike when the user chooses from a list himself: "bán" and "bạn" are two concepts. */
-const nameKey = (text: string) => onOneLine(text).normalize().toLowerCase();
 const quoted = (texts: readonly string[]) => [...new Set(texts)].map((it) => `"${it}"`).join(', ');
 
 /** Says everything that is wrong at once, because an AI has to write the whole graph again. */
@@ -50,13 +49,13 @@ export function resolveNames(
   concepts.forEach(({ key, title }, index) => {
     if (numbers.has(key)) problems.push(`concepts.${index}.key: "${key}" is there twice`);
     numbers.set(key, index);
-    const name = existing[index]?.id ?? nameKey(title ?? '');
+    const name = existing[index]?.id ?? titleKey(title ?? '');
     if (name && seen.has(name)) problems.push(`concepts.${index}: "${title}" is there twice`);
     seen.add(name);
   });
-  const ownTitles = new Map(concepts.map(({ title }, index) => [nameKey(title ?? ''), index]));
+  const ownTitles = new Map(concepts.map(({ title }, index) => [titleKey(title ?? ''), index]));
   const endOf = (name: string, place: string): End => {
-    const number = numbers.get(name) ?? ownTitles.get(nameKey(name));
+    const number = numbers.get(name) ?? ownTitles.get(titleKey(name));
     if (number !== undefined) return existing[number]?.id ?? number;
     const found = known.withId(name) ?? known.withTitle(name, place);
     if (!found) problems.push(noConcept(place, name));
@@ -97,15 +96,15 @@ function wantedTitles(
     ...connections.flatMap(({ source, target }) => [source, target]),
   ];
   const ids = new Set(given);
-  const names = new Set(given.map(nameKey));
-  return titles.filter(({ id, title }) => ids.has(id) || names.has(nameKey(title)));
+  const names = new Set(given.map(titleKey));
+  return titles.filter(({ id, title }) => ids.has(id) || names.has(titleKey(title)));
 }
 
 function findTitles(titles: readonly KnownTitle[], problems: string[]) {
   const byId = new Map(titles.map((it) => [it.id, it]));
   const byName = new Map<string, KnownTitle[]>();
   for (const it of titles) {
-    const name = nameKey(it.title);
+    const name = titleKey(it.title);
     const same = byName.get(name);
     if (same) same.push(it);
     else byName.set(name, [it]);
@@ -113,7 +112,7 @@ function findTitles(titles: readonly KnownTitle[], problems: string[]) {
   return {
     withId: (id: string) => byId.get(id),
     withTitle(title: string, place: string) {
-      const same = byName.get(nameKey(title)) ?? [];
+      const same = byName.get(titleKey(title)) ?? [];
       if (same.length > 1) {
         const ids = quoted(same.map(({ id }) => id));
         problems.push(
@@ -129,9 +128,9 @@ function findTitles(titles: readonly KnownTitle[], problems: string[]) {
 function findKinds(kinds: readonly RelationshipType[]) {
   const found = new Map<string, { id: Id; isInverse: boolean }>();
   for (const { id, inverseName } of kinds) {
-    if (inverseName) found.set(nameKey(inverseName), { id, isInverse: true });
+    if (inverseName) found.set(titleKey(inverseName), { id, isInverse: true });
   }
-  for (const { id, name } of kinds) found.set(nameKey(name), { id, isInverse: false });
+  for (const { id, name } of kinds) found.set(titleKey(name), { id, isInverse: false });
   for (const { id } of kinds) found.set(id, { id, isInverse: false });
-  return (kind: string) => found.get(kind) ?? found.get(nameKey(kind));
+  return (kind: string) => found.get(kind) ?? found.get(titleKey(kind));
 }

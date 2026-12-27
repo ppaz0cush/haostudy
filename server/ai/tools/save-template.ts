@@ -5,7 +5,7 @@ import { newTemplateSchema, templateChangeSchema } from '../../templates/schema'
 import { newTemplate, templateChange } from '../../templates/templates';
 import { PATHS } from '../addresses';
 import { defineChange } from '../tool';
-import { firstText, requireShortEnough, saveOne, which } from './saving';
+import { firstText, requireShortEnough, saveOne, textFrom, which, withNotes } from './saving';
 
 const markdown = firstText('What a text starts with');
 
@@ -20,10 +20,15 @@ To write or change the text of a template that exists, use edit_text with the id
   covers: ['POST /templates', 'PATCH /templates/{id}'],
   run({ editor, origin }, template) {
     requireShortEnough([template.markdown]);
+    const notes: string[] = [];
     const { load, change } = placed('', () =>
       saveOne(
         template,
-        { fields: newTemplateSchema, step: newTemplate },
+        {
+          fields: newTemplateSchema,
+          step: ({ markdown: text, ...draft }) =>
+            newTemplate({ ...draft, document: textFrom(text, 'markdown', notes) }),
+        },
         { fields: templateChangeSchema, step: templateChange },
       ),
     );
@@ -31,7 +36,7 @@ To write or change the text of a template that exists, use edit_text with the id
       load,
       change: (copy) => {
         const { id, version, name } = change(copy);
-        return { id, version, name, url: origin + PATHS.template(id) };
+        return withNotes({ id, version, name, url: origin + PATHS.template(id) }, notes);
       },
     });
   },

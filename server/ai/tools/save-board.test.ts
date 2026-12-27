@@ -90,7 +90,7 @@ it('changes nothing when a part of it is wrong, or when somebody was faster', as
     [{ nodes: [{ conceptId: a }, { conceptId: a }] }, 'nodes'],
   ];
   for (const [part, message] of wrong) {
-    expect((await save({ id, name: 'Wrong', ...part })).error).toContain(message);
+    expect((await save({ id, version, name: 'Wrong', ...part })).error).toContain(message);
   }
   expect((await save({ id: 'brd_no', name: 'x' })).error).toContain('no board "brd_no"');
   expect((await save({ nodes: [{ conceptId: a }] })).error).toContain('name');

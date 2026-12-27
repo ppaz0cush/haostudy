@@ -17,7 +17,7 @@ beforeEach(async () => {
 });
 
 const draw = (job: string, input: object) =>
-  ai.use<{ id: string; job: string }>('save_drawing', { job, ...input });
+  ai.use<{ id: string; job: string; version: string }>('save_drawing', { job, ...input });
 const undo = (job: string, bringBack = false) =>
   ai.use<UndoProgress & { stayCount: number }>('undo_ai_job', { job, bringBack });
 const blocks = () =>
@@ -38,9 +38,10 @@ const ELEMENTS = [
 
 it('takes back what an AI has drawn, and brings it back, never with the picture from before', async () => {
   const before = await blocks();
-  const { id, job: made } = await draw('Draw', { into: 'cpt_a', elements: ELEMENTS });
+  const { id, version, job: made } = await draw('Draw', { into: 'cpt_a', elements: ELEMENTS });
   const [first, shown] = [await stored(id), await blocks()];
-  const { job: changed } = await draw('Change', { id, elements: [{ id: 'a', words: 'Mới' }] });
+  const elements = [{ id: 'a', words: 'Mới' }];
+  const { job: changed } = await draw('Change', { id, version, elements });
   const second = await stored(id);
   expect(second).not.toEqual(first);
 

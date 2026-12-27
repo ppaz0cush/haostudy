@@ -4,7 +4,7 @@ import { conceptQuery } from '../../concepts/schema';
 import { pageQuery } from '../../http/schemas';
 import { questionQuery } from '../../questions/schema';
 import { LIST_KINDS, LISTS, type ListKind } from '../lists';
-import { fitting, MAX_ANSWER, withShortTexts } from '../size';
+import { fitting, MAX_ANSWER, shortRecord } from '../size';
 import { defineTool } from '../tool';
 import { whatIsMissing } from './search';
 
@@ -108,7 +108,7 @@ What to practice: \`kind\` questions with \`needsPractice\` true and \`sort\` pr
         const titles = Object.entries(fields).filter(([name, value]) => TITLES.has(name) && value);
         return Object.fromEntries(titles);
       }
-      return { ...withShortTexts(fields), ...(url && { url: origin + url }) };
+      return { ...shortRecord(fields), ...(url && { url: origin + url }) };
     });
     const kept = fitting(all, MAX_ANSWER - 300);
     return {

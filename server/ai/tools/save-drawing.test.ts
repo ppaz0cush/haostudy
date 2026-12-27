@@ -49,14 +49,16 @@ it('draws something in a text, and changes it later', async () => {
 });
 
 it('says what is wrong in words that name the fields of the tool', async () => {
-  const { id } = await save({ into: concept, elements: TOPIC });
+  const { id, version } = await save({ into: concept, elements: TOPIC });
   const refused: [object, string][] = [
     [{ elements: TOPIC }, 'into: '],
     [{ into: concept }, 'elements: '],
     [{ id, into: concept }, 'into: only for a new one'],
     [{ into: concept, elements: TOPIC, arrange: true }, 'arrange: only for one that exists'],
-    [{ id, elements: [{ id: 'new' }] }, 'elements: "new" does not exist yet'],
-    [{ id, removeIds: ['p0'] }, 'removeIds: "p0" is still connected by "reads"'],
+    [{ id, elements: [{ id: 'p0', words: 'B' }] }, 'elements can overwrite'],
+    [{ id, removeIds: ['reads'] }, 'removeIds can overwrite'],
+    [{ id, version, elements: [{ id: 'new' }] }, 'elements: "new" does not exist yet'],
+    [{ id, version, removeIds: ['p0'] }, 'removeIds: "p0" is still connected by "reads"'],
   ];
   for (const [drawing, error] of refused) {
     expect((await save(drawing)).error, error).toContain(error);

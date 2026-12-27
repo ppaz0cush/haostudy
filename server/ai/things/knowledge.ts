@@ -4,7 +4,7 @@ import { getConnection, listConnections } from '../../connections/connections';
 import { getKind } from '../../connections/kinds';
 import type { ConnectionAnswer } from '../../connections/schema';
 import { PATHS } from '../addresses';
-import { namesOf, paragraphs, type Reader } from './thing';
+import { namesOf, paragraphs, textVersionOf, type Reader } from './thing';
 
 /** As one of its two concepts sees it. */
 const seenFrom = (conceptId: Id, connection: ConnectionAnswer) => {
@@ -35,7 +35,11 @@ export const readConcept: Reader = async ({ DB: db }, id) => {
     title,
     text: paragraphs(fields.description, document?.markdown),
     path: PATHS.concept(id),
-    fields: { ...fields, subpages: await namesOf(db, 'subpages', subpageIds) },
+    fields: {
+      ...fields,
+      ...textVersionOf(document),
+      subpages: await namesOf(db, 'subpages', subpageIds),
+    },
     lists: {
       connections: {
         items: connections.map((connection) => seenFrom(id, connection)),

@@ -1,8 +1,9 @@
 import { z } from '@hono/zod-openapi';
-import { named } from '../http/schemas';
+import { named, versionField } from '../http/schemas';
 
 const topicSchema = z.object({
   id: z.string(),
+  version: versionField,
   name: z.string(),
   description: z.string(),
   concepts: z.int(),
@@ -36,6 +37,7 @@ const example = {
   topics: [
     {
       id: 'top_caching',
+      version: '412-3f9a1c07',
       name: 'Caching',
       description: 'Keeping copies of data where they are read faster',
       concepts: 24,

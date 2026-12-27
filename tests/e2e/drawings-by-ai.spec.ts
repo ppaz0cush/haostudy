@@ -53,13 +53,18 @@ async function connectAi(server: TestServer) {
     const [first] = content;
     const text = first?.type === 'text' ? first.text : '';
     if (isError) throw new Error(text);
-    return JSON.parse(text) as { id: string; text: string };
+    return JSON.parse(text) as { id: string; text: string; metadata: { version: string } };
   };
+  const fetch = (id: string) => call('fetch', { id });
   return {
-    save: (drawing: object) => call('save_drawing', { job: 'Hàng đợi', ...drawing }),
+    /** Reads it before, as an AI has to that changes something. */
+    save: async ({ id, ...drawing }: { id?: string; [field: string]: unknown }) => {
+      const known = id && { id, version: (await fetch(id)).metadata.version };
+      return call('save_drawing', { job: 'Hàng đợi', ...known, ...drawing });
+    },
     /** Its elements, each of them on a line of its own. */
     read: async (id: string) =>
-      (await call('fetch', { id })).text
+      (await fetch(id)).text
         .split('\n')
         .filter((line) => line.startsWith('{'))
         .map((line) => JSON.parse(line) as Record<string, unknown>),

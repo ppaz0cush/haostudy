@@ -14,7 +14,8 @@ import { saveOne, which } from './saving';
 
 const { into, caption, elements } = newDrawingSchema.shape;
 
-type SavedDrawing = ElementsAnswer & Partial<DrawingAdded>;
+type SavedDrawing = Omit<ElementsAnswer, 'version'> &
+  Partial<DrawingAdded> & { version: string | undefined };
 
 /** Without them, an AI tells the user that he sees an old picture, and leaves a caption that is wrong now. */
 const PICTURE = 'The user sees it as it is now: the app makes a new picture by itself.';
@@ -25,7 +26,7 @@ export const saveDrawingTool = defineChange({
   title: 'Save a drawing',
   description: `Draws in a text: shapes and words, connected by arrows. It also changes a drawing, one of the user too. Use it where a picture explains more than words: how parts work together, what happens in which order, how something is built. For how concepts belong together, a board is better (create_graph, save_board), and for comparing things a table in the text.
 
-Without \`id\` it is a new drawing, which needs \`into\` and \`elements\`. With \`id\`, send only the elements that change, by their ids, and new ones. Everything else stays exactly as the user has drawn it. Read the drawing with fetch first.
+Without \`id\` it is a new drawing, which needs \`into\` and \`elements\`. With \`id\`, send only the elements that change, by their ids, and new ones. Everything else stays exactly as the user has drawn it. Read the drawing with fetch first, and send its \`version\` along.
 
 Leave out places and sizes: the server knows how large words are, and arranges everything. Give them only when a place means something, as on a time axis, and then to all shapes.
 
