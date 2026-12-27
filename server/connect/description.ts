@@ -13,8 +13,8 @@ const descriptionSchema = z.object({
   token_endpoint_auth_methods_supported: z.array(z.string()).nullish(),
 });
 
-/** Stops when it is too much or takes too long, also when it arrives byte by byte. */
-async function load(address: string): Promise<string> {
+/** Fails without an answer in time, also when that arrives byte by byte. Nothing for one that is too large, and stops reading there. */
+async function load(address: string): Promise<string | null> {
   const response = await fetch(address, {
     headers: { Accept: 'application/json', 'User-Agent': 'HaoStudy' },
     // Another address would not have been checked.
@@ -30,7 +30,7 @@ async function load(address: string): Promise<string> {
   let size = 0;
   for await (const part of response.body ?? []) {
     size += part.byteLength;
-    if (size > LARGEST) throw new Error('Too large');
+    if (size > LARGEST) return null;
     text += decoder.decode(part, { stream: true });
   }
   return text;
@@ -44,20 +44,20 @@ export async function readName(
   { id, host }: Extract<AiClient, { kind: 'described' }>,
   request: ConnectRequest,
 ): Promise<string | null> {
-  let text: string;
+  let text: string | null;
   try {
     text = await load(id);
   } catch (error) {
     console.warn(JSON.stringify({ event: 'no_description', host, message: String(error) }));
-    // The host of ChatGPT refuses every server that runs on Cloudflare. Then it counts like an AI that has registered itself: that one could name any way back
-    // as well, and the page tells the user the same about it.
+    // The host of ChatGPT refuses every server that runs on Cloudflare. Then nobody has checked the way back, as for an AI that has registered itself. The page
+    // tells the user the same about both: which host gets the answer.
     if (leadsHome(request)) return null;
     throw new ApiError(
       'unavailable',
       `HaoStudy could not find out from ${host} who is asking. Nothing was connected. Try again in a few minutes`,
     );
   }
-  const description = parse(text);
+  const description = text === null ? undefined : parse(text);
   if (description?.client_id !== id) {
     throw new ApiError(
       'refused',

@@ -161,7 +161,10 @@ GitHub is free for public repositories. A private one has 2,000 minutes a month,
   finds nothing, and no other website can show the app inside of its own page.
 - **Only its own code.** The browser runs no code except for the files of the app (`Content-Security-Policy` in `public/_headers`). Text that was pasted cannot
   smuggle any in. The scenarios fail as soon as the browser reports a violation.
-- **No contact to others,** except for images, videos and audio that you have linked.
+- **An AI gets in only with your password,** also in a browser that is signed in. The page for it names the website that gets the answer
+  ([what protects it](../server/connect/README.md#what-protects-against-what)).
+- **No contact to others,** except for images, videos and audio that you have linked, and for the website of an AI that you are connecting. The
+  server asks that one, once and after your password, what the AI is called.
 - **No accident.** The configuration in the repository leads to no real database, so a deployment past the release fails. A build for a local
   server, where the first visitor chooses the password, is refused.
 - **No loud logs.** The logs of a public repository are public. They name the number of rows in a backup, but no content, no address and no key.
@@ -173,6 +176,9 @@ The policy has three exceptions, because the app does not work without them:
 | Styles inside of the page                    | The editor, the drawings and the graph create them while they run                                                    |
 | Images, media and requests to other websites | Linked images are shown, and pasted ones are fetched in order to keep them                                           |
 | `unsafe-eval` for one worker                 | It makes fonts smaller for drawings. Only its own file may do that, and it sees fonts and characters, not your texts |
+
+Only the page `/connect` can talk to a window of another website, the one that has opened it (`Cross-Origin-Opener-Policy`). An AI opens it in a small
+window and waits for that, and would believe otherwise that you have closed it.
 
 `index.html` contains one small script, which sets the theme before anything is visible. The policy has its hash. After a change, a
 test names the new one.

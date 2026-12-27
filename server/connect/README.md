@@ -20,8 +20,12 @@ AI ─► /.well-known/… ─► /oauth/register, or the address of its descrip
 in `sessions`, so changing its permission and ending it is the same as for keys (`server/auth/sessions.ts`).
 
 **An AI that does not get in** has written the reason into its own log, because every refusal has an `error_description`. Whether the host of an AI could not be asked is in the
-log of the server (`no_description`). The host of ChatGPT refuses every server that runs on Cloudflare (`CF-Worker`), which is why an AI whose description cannot be read counts
-like one that has registered itself.
+log of the server (`no_description`).
+
+**When the host of an AI does not answer** (nothing in time, or any status but 200), the way back is not checked against its description. The host of ChatGPT, for example, refuses
+every server that runs on Cloudflare (`CF-Worker`). The AI is let in all the same, but only when the way back leads to exactly that host, or to this computer. That is no less safe
+than registration, where nobody checks the way back either: anybody can register the same one, and the page shows the user the same host. A description that arrives and does not
+fit is refused, whatever the way back is.
 
 To see an AI renew its access without waiting for an hour: `ACCESS_TOKEN_SECONDS=60 npm run dev`. The website does not know this setting. `server/testing/ai.ts` plays an AI in tests.
 
@@ -31,7 +35,7 @@ To see an AI renew its access without waiting for an hour: `ACCESS_TOKEN_SECONDS
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | sends a link that leads somewhere else                    | The way back has to be one that the AI has named, letter by letter (only the port of the own computer may differ). A wrong address gets an explanation and leads nowhere. "Cancel" leads only to the host on the page, or to this computer                      |
 | takes the name of a known AI                              | The page names the host that gets the answer. What the AI calls itself comes second, without characters that are invisible or turn the text around. For programs on this computer it says that nobody can check them                                            |
-| uses the honest link of an AI with his own way back       | The description of the AI does not name it. When that cannot be read, only the host of the AI itself and this computer remain                                                                                                                                   |
+| uses the honest link of an AI with his own way back       | The description of the AI does not name it. When its host does not answer, only that host and this computer remain                                                                                                                                              |
 | lets the user connect an AI that belongs to somebody else | Everything on the page would be true. Only "Continue only if you have just started this yourself" helps, and the list in Settings                                                                                                                               |
 | opens the page and lets the user click without knowing    | The page cannot be shown inside of another one. It wants the password every time, and "Connect" works only after half a second of using this window                                                                                                             |
 | guesses the password here                                 | The same limit as for signing in, with one count for both                                                                                                                                                                                                       |

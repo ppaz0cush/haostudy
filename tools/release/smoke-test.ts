@@ -87,6 +87,8 @@ export async function checkServer(
   const missing = await get('/assets/none.js');
   expect(missing.status === 404, `A file that does not exist is answered with ${missing.status}`);
 
+  problems.push(...(await findProblemsForAi(get, address.origin)));
+
   if (address.protocol === 'https:') {
     const plain = new URL('/api/v1/health', address);
     plain.protocol = 'http:';
@@ -151,6 +153,46 @@ function findMissingProtection(headers: Headers): string[] {
   return Object.entries(expected)
     .filter(([name, pattern]) => !pattern.test(headers.get(name) ?? ''))
     .map(([name]) => `the header ${name} is missing or wrong`);
+}
+
+/** Whether an AI finds out how to sign in. It is not tried, because that would write something. */
+async function findProblemsForAi(
+  get: (path: string) => Promise<Response>,
+  origin: string,
+): Promise<string[]> {
+  const problems: string[] = [];
+  const resource = '/.well-known/oauth-protected-resource/mcp';
+  for (const [path, name, expected] of [
+    [resource, 'resource', `${origin}/mcp`],
+    ['/.well-known/oauth-authorization-server', 'issuer', origin],
+  ] as const) {
+    const said = await readJson(await get(path));
+    if (!said) problems.push(`${path} is not there`);
+    else if (said[name] !== expected) problems.push(`${path} names another address`);
+  }
+  const { status, headers } = await get('/mcp');
+  if (status !== 401) problems.push(`/mcp answers ${status} to an AI that has not signed in`);
+  else if (!headers.get('WWW-Authenticate')?.includes(`resource_metadata="${origin}${resource}"`))
+    problems.push('/mcp does not say how to sign in');
+
+  // Some AIs look for other addresses there first, and would take the page for an answer.
+  const other = await get('/.well-known/none');
+  if (other.status !== 404) problems.push(`/.well-known/none is answered with ${other.status}`);
+
+  const page = await get('/connect');
+  if (!page.ok || !(await page.text()).includes('id="root"'))
+    problems.push('/connect is not the page of the app');
+  if (page.headers.get('Cross-Origin-Opener-Policy') !== 'unsafe-none')
+    problems.push('/connect cannot answer the window of an AI that has opened it');
+  return problems;
+}
+
+async function readJson(answer: Response): Promise<Record<string, unknown> | null> {
+  try {
+    return answer.ok ? ((await answer.json()) as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
 }
 
 if (process.argv[1] === import.meta.filename) {

@@ -135,7 +135,7 @@ describe('what the host of an AI says about it', () => {
     expect(await countRows()).toBe(0);
   });
 
-  it('is not needed when it cannot be read and the way back leads to the same host', async () => {
+  it('is not needed when its host does not answer and the way back leads there', async () => {
     publishDescriptions({});
     expect((await approve(user, await describedRequest())).wayBack).toContain(BACK);
     expect(await listAis(user)).toMatchObject([{ name: 'ai.example', address: 'ai.example' }]);
@@ -149,7 +149,27 @@ describe('what the host of an AI says about it', () => {
     expect(await countRows()).toBe(1);
   });
 
-  it('is taken from nowhere else, and not when it is too large or takes too long', async () => {
+  it('is refused when something else arrives, although the way back leads there', async () => {
+    const answers = [
+      () => new Response('<html>Hello</html>'),
+      () => new Response(JSON.stringify(good) + ' '.repeat(64 * 1024)),
+      // Never ends, and would fill the memory without a limit.
+      () =>
+        new Response(
+          new ReadableStream({ pull: (stream) => stream.enqueue(new Uint8Array(10_000)) }),
+        ),
+    ];
+    for (const answer of answers) {
+      vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async () => answer());
+      expect((await approve(user, await describedRequest())).error).toMatchObject({
+        code: 'refused',
+        message: expect.stringContaining('not valid'),
+      });
+    }
+    expect(await countRows()).toBe(0);
+  });
+
+  it('is taken from nowhere else, and not when it takes too long', async () => {
     const answer = vi.spyOn(globalThis, 'fetch');
     const foreign = await describedRequest('https://other.example/back');
     const refuse = async (response: (signal: AbortSignal) => Response | Promise<Response>) => {
@@ -163,14 +183,6 @@ describe('what the host of an AI says about it', () => {
     await refuse(() => Response.redirect('http://169.254.169.254/latest/meta-data', 302));
     await refuse(() => new Response(text, { status: 203 }));
     await refuse(() => Promise.reject(new TypeError('internal: 10.0.0.1 has refused')));
-    await refuse(() => new Response(text + ' '.repeat(64 * 1024)));
-    // Never ends, and would fill the memory without a limit.
-    await refuse(
-      () =>
-        new Response(
-          new ReadableStream({ pull: (stream) => stream.enqueue(new Uint8Array(10_000)) }),
-        ),
-    );
     const { timeout } = AbortSignal;
     vi.spyOn(AbortSignal, 'timeout').mockImplementation((limit) => {
       expect(limit).toBe(5000);

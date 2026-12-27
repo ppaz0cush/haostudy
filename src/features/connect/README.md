@@ -9,4 +9,4 @@ in.
 - `useAttention` keeps "Connect" from being hit by a click that was meant for another window.
 - Nothing here leads anywhere until the user has decided. After that, the browser goes back to the AI, and this page leaves its history.
 
-What protects this against others: [server/connect](../../../server/connect/README.md).
+What protects this against others: [server/connect](../../../server/connect/README.md). Tests: `tests/e2e/connect.spec.ts`.
