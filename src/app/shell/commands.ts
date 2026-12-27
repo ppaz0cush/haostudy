@@ -1,8 +1,8 @@
-import { Keyboard, Moon, PanelLeft, Plus, Sun, type LucideIcon } from 'lucide-react';
+import { Bot, Keyboard, Moon, PanelLeft, Plus, Sun, type LucideIcon } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import type { SubpageScope } from '@/domain';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
-import { usePeek } from '@/navigation';
+import { routes, usePeek } from '@/navigation';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { MAIN_PAGES, OTHER_PAGES } from './pages';
@@ -57,6 +57,12 @@ export function useCommands(): Command[] {
       shortcut,
       run: () => void navigate(path),
     })),
+    {
+      id: 'ai-access',
+      label: 'Open AI access',
+      icon: Bot,
+      run: () => void navigate(routes.settings('ai')),
+    },
     {
       id: 'theme',
       label: theme === 'dark' ? 'Use light theme' : 'Use dark theme',

@@ -35,7 +35,8 @@ Those in the second column notice most mistakes in a part, within seconds to a m
 
 `<name>.spec` stands for `npx playwright test --project=e2e <name>.spec`, which takes several names. Features without a file of that name:
 topics are in `knowledge.spec` and `questions.spec`, `table-views` too and in `column-widths.spec`, `graph-canvas` is in `boards.spec` and `exploration.spec`, and `welcome` in
-`start.spec`. Documents are also in `drawings.spec` and `documents-in-several-places.spec`. The groups of unit tests (`unit`, `dom`, `server`,
+`start.spec`. Documents are also in `drawings.spec` and `documents-in-several-places.spec`, and the account in
+`ai-access.spec`. The groups of unit tests (`unit`, `dom`, `server`,
 `tools`) are defined in `vite.config.ts`.
 
 ## When something fails

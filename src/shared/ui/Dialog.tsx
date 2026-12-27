@@ -42,7 +42,7 @@ export function Dialog({
             <Base.Title className="sr-only">{title}</Base.Title>
           ) : (
             <header className="flex items-start gap-3 px-4 pt-3.5 pb-2">
-              <div className="flex-1">
+              <div className="min-w-0 flex-1 wrap-anywhere">
                 <Base.Title className="text-lg font-semibold">{title}</Base.Title>
                 {description && (
                   <Base.Description className="mt-1 text-fg-muted">{description}</Base.Description>

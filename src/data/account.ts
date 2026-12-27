@@ -4,11 +4,12 @@ import {
   deriveProof,
   type AccessEntry,
   type AccountStatus,
+  type Permission,
   type SignedIn,
 } from '@/contract';
 import { SignedOutError } from './gateway/types';
 import { persistence } from './persistence';
-import { createConnection } from './server/connection';
+import { createConnection, RequestError } from './server/connection';
 import { browserCopy } from './server/copy';
 import { checkNow } from './sync';
 
@@ -110,16 +111,32 @@ export async function signOut(): Promise<boolean> {
   return true;
 }
 
-/** Everybody who can use the data: browsers that are signed in, and keys for programs. */
+/** Everybody who can use the data: browsers that are signed in, AIs, and keys for programs. */
 export const listAccess = async (): Promise<AccessEntry[]> =>
   (await connection.get<{ entries: AccessEntry[] }>('/account/access')).entries;
 
+const accessPath = (id: string) => `/account/access/${encodeURIComponent(id)}`;
+
+/** Counts from the next request of the AI or the program. */
+export async function changePermission(id: string, permission: Permission): Promise<void> {
+  await connection.send('PATCH', accessPath(id), { permission });
+}
+
+/** When it has ended already, for example in another tab, there is nothing left to do. */
 export async function revokeAccess(id: string): Promise<void> {
-  await connection.send('DELETE', `/account/access/${encodeURIComponent(id)}`);
+  try {
+    await connection.send('DELETE', accessPath(id));
+  } catch (error) {
+    if (!(error instanceof RequestError && error.code === 'not_found')) throw error;
+  }
 }
 
 /** Returns the key, which is not shown again. Somebody else at an open browser cannot create one. */
-export async function createAccessKey(name: string, password: string): Promise<string> {
-  const request = { name, proof: await proveWith(password) };
+export async function createAccessKey(
+  name: string,
+  permission: Permission,
+  password: string,
+): Promise<string> {
+  const request = { name, permission, proof: await proveWith(password) };
   return (await connection.send<{ key: string }>('POST', '/account/keys', request)).key;
 }
