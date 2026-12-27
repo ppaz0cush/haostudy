@@ -14,6 +14,19 @@ import { named, pageOf } from '../http/schemas';
 /** With `nullable`, the document would say that a schema with a name is always allowed to be null. */
 const orNull = <T extends z.ZodType>(schema: T) => z.union([schema, z.null()]);
 
+/** Which jobs a list has. */
+export const jobFilter = {
+  actor: z.string().optional().meta({
+    description: 'Only what this AI or program has changed, with its name as in `actor` of a job',
+    example: 'AI: Claude',
+  }),
+  record: z.string().optional().meta({
+    description:
+      'The id of a concept, a question or anything else: only jobs that have changed it, its text, or a drawing in its text',
+    example: 'cpt_redis',
+  }),
+};
+
 const called = z.object({
   type: z.enum(ACTIVITY_TYPES),
   id: z.string(),

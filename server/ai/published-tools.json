@@ -717,6 +717,12 @@
     "job": {
       "type": "string"
     },
+    "actor": {
+      "type": "string"
+    },
+    "record": {
+      "type": "string"
+    },
     "limit": {
       "type": "integer"
     },

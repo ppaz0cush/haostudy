@@ -7,7 +7,7 @@ import { answers, createRouter, type AppEnv } from '../http/router';
 import { idParam, pageQuery } from '../http/schemas';
 import { readJobChanges } from './detail';
 import { listJobs } from './list';
-import { jobChangesSchema, jobPageSchema, undoProgressSchema } from './schema';
+import { jobChangesSchema, jobFilter, jobPageSchema, undoProgressSchema } from './schema';
 import { describeProgress } from './stays';
 import { takeBack } from './undo';
 
@@ -25,10 +25,13 @@ export const activityRoutes = createRouter()
       summary: 'List what AIs and programs have changed',
       description:
         'The latest first. Everything that one of them has changed for one request of the user is one job',
-      request: { query: z.strictObject(pageQuery) },
+      request: { query: z.strictObject({ ...jobFilter, ...pageQuery }) },
       responses: answers(jobPageSchema, 'One page of jobs'),
     }),
-    async (c) => c.json(await listJobs(c.env.DB, c.req.valid('query')), 200),
+    async (c) => {
+      const { actor, record, ...page } = c.req.valid('query');
+      return c.json(await listJobs(c.env.DB, page, { actor, record }), 200);
+    },
   )
   .openapi(
     createRoute({
