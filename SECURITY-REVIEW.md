@@ -127,3 +127,30 @@ the tools with a comparison of all tables before and after, and 35 real secrets 
 | 22  | ⚪ LOW    | fixed | `fetch` answers a few odd addresses with an error                                                  | `server/ai/pages.ts`           |
 
 Not covered: a published website, a real AI, and the page `/connect` in a browser.
+
+## Writing by AIs, 2026-12-27
+
+An independent agent read all of step 2 (commit `b7f8a97`), with one question above all others: can anything that the user has written get lost or leave his notes? It compared thousands of
+random stories of AIs and the user who change the same things, and tried the doubtful ones in the Workers runtime and in a browser.
+
+**Result: 11 findings, all fixed** before anything of it was published, except for the small ones that are named below. An AI that may only read cannot change anything, and no key or AI gets to
+what is reserved for the user.
+
+| #   | Severity  | State | Finding                                                                                              | Where                                |
+| --- | --------- | ----- | ---------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| 23  | 🟠 HIGH   | fixed | "Undo all" removes a part of the user's paragraph after an AI has split it, and does not say so      | `src/domain/undoing/text*.ts`        |
+| 24  | 🟠 HIGH   | fixed | An image from another website, written by an AI, carries notes to strangers when the text is opened  | `server/documents/outside.ts`        |
+| 25  | 🟡 MEDIUM | fixed | The same as 23 after a conflict that was solved in favor of the AI                                   | `src/domain/undoing/text*.ts`        |
+| 26  | 🟡 MEDIUM | fixed | The same as 23 for a nested paragraph that an AI has moved                                           | `src/domain/undoing/text*.ts`        |
+| 27  | 🟡 MEDIUM | fixed | Nobody sees which AI has undone a job, and recorded practice can disappear that way                  | `server/activity/undo.ts`            |
+| 28  | 🟡 MEDIUM | fixed | A job that has created thousands of things is undone in one request, which Cloudflare could stop     | `src/domain/undoing/portions.ts`     |
+| 29  | 🟡 MEDIUM | fixed | An AI replaces what the user has written since it has read it                                        | `server/ai/tools/saving.ts`          |
+| 30  | 🟡 MEDIUM | fixed | Replacing a text with blocks drops colors and nested blocks without saying so                        | `server/documents/blocks.ts`         |
+| 31  | 🟡 MEDIUM | fixed | Many small changes to one very long text fill the database                                           | `server/history/versions.ts`         |
+| 32  | ⚪ LOW    | fixed | "Undone" is said although words of the AI are still there                                            | `src/domain/undoing/text-remains.ts` |
+| 33  | ⚪ LOW    | fixed | A call that is on its way during "Undo all" goes into the job that was just undone, and more like it | `server/activity`, `server/ai/tools` |
+
+23, 25 and 26 were tried again with the reviewer's own test: in 1,791 random undos, no word of the user was missing. Before, 17 of them had lost one.
+
+What stays as it is: a key that may write can change every setting, also the date of the last backup (it is in "AI activity" and can be undone). Whoever works offline in something that an AI has made,
+while the same job is undone on another computer, finds it in the trash. And the reminder of a missing backup starts with the first change that is made in the app, not with one of an AI.

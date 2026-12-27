@@ -10,17 +10,17 @@ Each step is merged and published when all of it is done. Whoever has done somet
 - [x] Reading tools; `published-tools.json`; the test that notices what was forgotten; a page for the user about it in `docs`
 - [x] The own computer: `get_screen` and `navigate`
 - [x] The search prepares its texts in portions
-- [ ] Tried with Copilot CLI, and as ChatGPT, Claude and Grok sign in; several processes at once
-- [ ] Security review of signing in and permissions
+- [x] Tried with Copilot CLI, and as ChatGPT, Claude and Grok sign in; several processes at once
+- [x] Security review of signing in and permissions
 - [ ] Decision 0015, specs, `AGENTS.md`, status; published
 
 ## 2. Write
 
-- [ ] Jobs, notes, "Undo all" and "Bring back": rules in the domain, server, API, `undo_ai_job`, `list_ai_activity`
-- [ ] The page `/ai-activity`
-- [ ] Writing tools for everything that a key can change
-- [ ] `create_graph`
-- [ ] Tried with Copilot CLI: writing, changing the permission, undoing, disconnecting
+- [x] Jobs, notes, "Undo all" and "Bring back": rules in the domain, server, API, `undo_ai_job`, `list_ai_activity`
+- [x] The page `/ai-activity`
+- [x] Writing tools for everything that a key can change
+- [x] `create_graph`
+- [x] Tried with Copilot CLI: writing, changing the permission, undoing, disconnecting
 - [ ] Security review of writing
 - [ ] Specs, documents, status; published
 

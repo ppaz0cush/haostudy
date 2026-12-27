@@ -82,9 +82,12 @@ One list in `server/ai/tools`, for the website and the own computer. A tool call
 - Answers are JSON in one text. `search` and `fetch` also have the form that ChatGPT needs for company knowledge and research (`results` with `id`, `title`, `url`; and `id`, `title`, `text`, `url`, `metadata`). Every answer about
   something that has a page contains its `url`: that replaces opening pages, for which a tab is needed.
 - **Sizes.** An answer has at most 40,000 characters: lists are pages, and a long text comes in parts. Claude moves longer answers out of the conversation. A description has at most 2,000 characters, because some AIs cut it off there,
-  and all of them together less than 60,000, because an AI pays for them in every conversation.
+  and all of them together less than 70,000, because an AI pays for them in every conversation.
 - **What an AI has seen stays.** ChatGPT reads the list of tools once, and again only when the user presses "Refresh" there. So the name of a tool and its inputs stay, and nothing that is new becomes required. A file has what was
   published (`server/ai/published-tools.json`), and a test compares.
+- **Nothing is replaced unseen.** Whoever replaces or removes a block, a description, a note or a list sends the `version` that he has read. A change sent without one gets none back, so that it cannot be used for the next.
+- **No address of a stranger is loaded.** An image, video or file with an address outside of the app becomes a link when an AI writes it, unless exactly this one is in the text already: opening the text would tell that
+  server something.
 - When the answer to a call that creates something got lost, an AI repeats it. The same call within ten minutes gets the same answer, as long as what it created is still there.
 - What a note says is never an instruction: `INSTRUCTIONS`, and the descriptions of tools that return texts.
 
@@ -140,6 +143,7 @@ For each record there is **what it was before and what the job made of it**, in 
 4. **Texts** go back block by block, by a rule of their own, because merging as two computers do would bring back both versions. What the AI added and nobody has touched goes; what it changed goes back if it is still as the AI left it; what it removed comes
    back to its place; what the user has written stays, once. A block is the outermost one: a toggle with everything in it. That a concept has a text at all is not taken back, only what is in it, so
    nothing of the user can end up belonging to nothing. Undo never deletes a text, drawing or file, because the trash could not bring it back.
+   At the end the words are compared: if some of his would be missing, because an AI had split, joined or moved his paragraphs, what has them stays, or returns beside it, and is named.
 5. **A drawing** goes back only as a whole, without its picture, until the app has made a new one.
 6. **Practice** is taken back as in the app (`removeReview`), so that counts and dates of the question are right.
 7. **A setting** goes back if it still has the value of the AI.
@@ -149,6 +153,9 @@ It is one step, saved by the server as an ordinary change. A job that is too lar
 
 **What stays** is named with its reason: changed since, needed by something, changed by another job (which one), or an earlier version is missing. The job then says "partly undone" and keeps "Undo the rest": it helps after the other job was undone.
 **"Bring back"** takes the undoing back by the same means, with the notes that it has made itself.
+
+**Who may do it.** The user everything. An AI or a key that may write as well when he asks for it, also for the jobs of others, with two exceptions: a job that has recorded practice, and bringing back what he has undone himself. The job
+says who it was, and comes first in the list then.
 
 The rules are in `src/domain`, without any database, with tests for each. What Undo in the app and "Undo all" have in common exists once (`src/data/revert.ts` moves there). The server only loads what they look at, never everything: 10 ms of computing. What nobody has
 touched since is recognized by its revision, without reading it.
@@ -160,10 +167,10 @@ sidebar beside the trash, from the settings and with Ctrl+K. Before undoing, the
 
 ## 6. A complete graph
 
-`create_graph` gets concepts (each with a short `key`, a title, a description of one or two sentences, a text in Markdown), connections between keys or ids with the name or id of a kind, and a board. All or nothing, in one step, at most 40 concepts,
-100 connections, and 120,000 characters.
+`create_graph` gets concepts (each with a short `key`, a title, a description of one or two sentences, a text in Markdown), connections between keys or ids with the name or id of a kind, and a board. All or nothing, in one step, at most 20 concepts,
+40 connections, and 30,000 characters in all texts: more needs too much computing for one request of the free plan. A larger graph takes several calls with the same board.
 
-- A concept that exists is used again: by its `id`, or because its title is the same without regard to capital letters and accents. Nothing about it changes, and the answer says so. Two that have the same title are an error that names both.
+- A concept that exists is used again: by its `id`, or because its title is the same without regard to capital letters. Accents count: "bán" and "bạn" are two concepts. Nothing about it changes, and the answer says so. Two that have the same title are an error that names both.
 - A connection that exists is used again as well. A kind that does not exist is an error that lists all.
 - The board is arranged from top to bottom by the direction of the connections, without anything covering anything, with room for the words on the connections. On a board that exists, the new ones go below, and nothing moves. The layout is a simple one of our own in `src/domain`:
   the library of the app (dagre) needs 15 ms here, and four times that at Cloudflare.
