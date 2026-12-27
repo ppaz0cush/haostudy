@@ -60,7 +60,10 @@ export const undoingOf = (jobId: Id): Id => `${jobId}/undo`;
 
 const CONTENT = TABLE_NAMES.filter(isContentTable);
 /** Says something about the record of the note `n`, as it is now. */
-const present = <T extends TableName>(tables: readonly T[], expression: (table: T) => string) =>
+export const present = <T extends TableName>(
+  tables: readonly T[],
+  expression: (table: T) => string,
+) =>
   tables
     .map(
       (table) =>

@@ -92,8 +92,8 @@ the user or another AI has done since stays, with everything that this needs:
   concept has a text is not taken back, because he may have gone on writing there. No text, drawing or file is ever deleted.
 - **A drawing** only goes back as a whole. **A setting** goes back if it still has the value from the AI. **Practice** goes as if it had never been.
 
-What stays is named with its reason: it was changed since, something needs it, it is gone, or an earlier version is missing. When another job is the reason, that
-one can be undone first, and then the rest of this one. Bringing back undoes the undoing, by the same rules.
+What stays is named with its reason: it was changed since, something needs it, it is gone, or an earlier version is missing. When it is certain that
+another job is the only reason, that one is named and can be undone first, and then the rest of this one. Bringing back undoes the undoing, by the same rules.
 
 **Drawings** belong to the documents that show them. Copying or pasting a drawing creates an independent one. Its images are
 shared, because files never change. When a drawing was changed in two places at the same time, both versions are kept until

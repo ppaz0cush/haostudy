@@ -117,8 +117,8 @@ says what the user knew on that day.
 | Only a review or a place on a board was deleted | It is not in the trash on its own. Create it again                                                                                                                                                |
 | Nobody remembers what it was                    | "Version history…" in the menu of the concept or question has the text before each change of a program, with the author. After two days, only the last version of each day from each author stays |
 
-**Everything that was done for one request** can be taken back at once, for a year. What the user has changed since stays, and the answer says what that is and why. What was created goes
-into the trash. A large job takes several requests:
+**Everything that was done for one request** can be taken back at once, for a year. What was changed since stays, and the answer says what that is and why. It names another
+job only when it is certain that all of it comes from there. What was created goes into the trash. A large job takes several requests:
 
 ```bash
 api GET '/ai-activity?limit=5'                          # what each AI and program has changed, the latest first

@@ -33,7 +33,7 @@ export async function takeBackSettings(
         stay,
         table: 'settings',
         id: note.id,
-        isReason: ({ after }) => after === value,
+        isReason: ({ revision, after }) => after === value && revision > note.first,
       });
     }
   }
