@@ -2,7 +2,7 @@
 
 ## Purpose
 
-An AI agent or a script can do with a key what the user can do in the app, without a browser, and without costing the user any knowledge.
+A script or an agent in a terminal can do with a key what the user can do in the app, without a browser, and without costing the user any knowledge. AIs that are connected use the same rules through tools: [AI access](../ai-access/spec.md).
 
 ## Requirements
 

@@ -147,6 +147,11 @@ describe('what the host of an AI says about it', () => {
       expect(await codeOf(user, await describedRequest(foreign))).toBe('unavailable');
     }
     expect(await countRows()).toBe(1);
+    // A program from the same host has to look different in the list.
+    await approve(user, await describedRequest('http://127.0.0.1:1234/callback'));
+    expect(await listAis(user)).toContainEqual(
+      expect.objectContaining({ name: 'ai.example/client.json', address: 'ai.example' }),
+    );
   });
 
   it('is refused when something else arrives, although the way back leads there', async () => {

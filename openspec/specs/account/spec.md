@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The knowledge belongs to one person. Only somebody who knows the password, or has a key that the owner created, can read or change it.
+The knowledge belongs to one person. Only somebody who knows the password can read or change it, and those whom the owner has let in: AIs and programs with a key.
 
 ## Requirements
 
@@ -33,7 +33,7 @@ The app SHALL ask for a password before it shows anything, SHALL never send the 
 #### Scenario: Changing the password
 
 - **WHEN** the user enters the current and a new password in the settings
-- **THEN** the new one applies at once, all other browsers are signed out, and keys for programs keep working
+- **THEN** the new one applies at once, all other browsers are signed out, and AIs and keys stay connected, which the app says
 
 ### Requirement: Staying signed in
 
@@ -46,12 +46,27 @@ The app SHALL keep a browser signed in while it is used regularly.
 
 ### Requirement: Overview of who has access
 
-The settings SHALL list every signed-in browser and every key with its name and its last use, and SHALL let the user end each of them.
+The settings SHALL list every signed-in browser, and in one other list all AIs and keys, with their name, what they may do, their last use and since when they have access. They SHALL let the user end each of them.
 
 #### Scenario: A browser that the user does not recognize
 
 - **WHEN** the user signs out another browser from the list
 - **THEN** that browser needs the password for its next request, and what it had not saved yet stays in it until then
+
+#### Scenario: Two with the same name
+
+- **WHEN** the user has connected the same AI twice
+- **THEN** he can tell them apart by their last use and by when they were connected
+
+#### Scenario: Changing what one may do
+
+- **WHEN** the user chooses "Read only" or "Read and write" for an AI or a key
+- **THEN** it counts from its next request, and the list never shows anything else than what the server has, also after a failure or a change in another tab
+
+#### Scenario: The list cannot be loaded
+
+- **WHEN** there is no connection
+- **THEN** the list is not shown instead of an old one, and the address for AIs still is
 
 #### Scenario: Signing out
 
@@ -65,12 +80,13 @@ The settings SHALL list every signed-in browser and every key with its name and 
 
 ### Requirement: Keys for programs
 
-The user SHALL be able to give AI agents and scripts access without the password, with one key for each program.
+The user SHALL be able to give programs access that cannot open the page for signing in, with one key for each. A key works for the API and at the address for AIs.
 
 #### Scenario: Creating a key
 
 - **WHEN** the user names a program and enters the password
-- **THEN** the app shows the key exactly once, says that it gives access to everything, and offers to copy it
+- **THEN** the key may only read, unless the user has chosen "Read and write"
+- **AND** the app shows it exactly once and offers to copy it
 
 #### Scenario: Somebody else at an open browser
 
@@ -79,8 +95,8 @@ The user SHALL be able to give AI agents and scripts access without the password
 
 #### Scenario: Taking a key back
 
-- **WHEN** the user takes a key back and confirms it
-- **THEN** the server refuses the next request with it
+- **WHEN** the user deletes a key and confirms it
+- **THEN** the server refuses the next request with it, and what the program has written stays
 
 ### Requirement: Updates of the app
 

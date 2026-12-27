@@ -1,11 +1,26 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { addressOf, connectSchema, readConnectRequest, wayBack } from '@/contract';
+import {
+  addressOf,
+  connectSchema,
+  isOnThisComputer,
+  readConnectRequest,
+  wayBack,
+  type ConnectRequest,
+} from '@/contract';
 import { requireOwnOrigin } from '../auth/access';
 import { checkPassword } from '../auth/check-password';
 import { ApiError } from '../http/errors';
 import { answers, body, createRouter } from '../http/router';
 import { readName } from './description';
 import { letIn } from './tokens';
+
+/** What the list in the settings calls an AI that has no name. A host can have several: ChatGPT, and a program on this computer from the same company. */
+const nameless = ({ client, redirectUri }: ConnectRequest): string => {
+  if (!isOnThisComputer(redirectUri)) return new URL(redirectUri).host;
+  return client.kind === 'described'
+    ? client.id.slice('https://'.length)
+    : 'A program on your computer';
+};
 
 /** What the page asks for when the user lets an AI in. Being signed in is not enough for that, and not needed: the password is. */
 export const approvalRoutes = createRouter().openapi(
@@ -34,7 +49,7 @@ export const approvalRoutes = createRouter().openapi(
     const name = client.kind === 'described' ? await readName(client, asked) : client.name;
     const address = addressOf(asked);
     const code = await letIn(c.env.DB, {
-      name: name ?? address ?? 'A program on your computer',
+      name: name ?? nameless(asked),
       permission,
       clientId: client.id,
       address,

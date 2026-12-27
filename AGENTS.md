@@ -23,6 +23,8 @@ at least five years. He judges the product by using it. Nobody checks your work 
 ## When a change is finished
 
 - He can do what he has asked for. You have used it yourself in a real browser, in both themes, also in the wrong way, and it is still there after a reload.
+- An AI that is connected can do it as well, as far as it may: everything that he can do in the app has a tool (`server/ai/README.md`). Tests in `npm run check` name
+  what was forgotten. "Nobody has made a tool yet" is no reason for an exception.
 - It holds with two tabs and two computers, without a connection, when something stops in the middle, after undo, and with Vietnamese, emojis, code, very long
   and empty texts.
 - `npm run check` and `npm run test:e2e` pass. So do `npx vitest run --project tools` when stored data, tools or libraries have changed, and `npm run test:perf`
@@ -66,6 +68,7 @@ as "can we go back?" is not an order yet.
 | The website: publishing, going back, limits         | [publishing](docs/deployment.md)                                                                                                           |
 | The app on his computer: running, repairing, saving | [maintenance](docs/maintenance.md), [backups](docs/backup.md)                                                                              |
 | How do I read or change what he has written?        | [the API](docs/api.md)                                                                                                                     |
+| What can AIs do, how are they connected?            | [AI and HaoStudy](docs/ai.md); the tools: `server/ai/README.md`, the sign-in: `server/connect/README.md`                                   |
 
 `.github/skills` has notes that Copilot keeps for itself, because it looks after the project at present. Nothing depends on them: ignore them if you like, and
 delete them when it leaves.

@@ -64,6 +64,8 @@ there would push the content down, so filters that are not in use become icons.
   and change it. `priority` is an example.
 - **A page** has an address of its own, can be reached with the keyboard, opens without a connection, and says something sensible while it is empty,
   loading or broken.
+- **Everything** can also be done by an AI that is connected: with a tool (`server/ai/README.md`), under a name that the user knows from the screen. Changes that an AI makes
+  can be taken back as one.
 - **What only the server knows,** such as the history, says that it needs a connection. Everything else goes on without one.
 
 ## Keyboard

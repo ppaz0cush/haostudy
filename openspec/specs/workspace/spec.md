@@ -51,6 +51,11 @@ accents, only the beginning of a word, several words in any order.
 - **WHEN** the user searches for something typed a moment ago
 - **THEN** it is found, because the app saves before it searches
 
+#### Scenario: Very many new texts
+
+- **WHEN** very many texts were added at once, for example by restoring a backup
+- **THEN** the app says that it is still searching until all of them are searched, and nothing is left out without a word
+
 #### Scenario: No connection
 
 - **WHEN** the server cannot be reached
