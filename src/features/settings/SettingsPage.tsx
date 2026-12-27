@@ -14,14 +14,13 @@ import {
 import type { ComponentType } from 'react';
 import { NavLink, useParams } from 'react-router';
 import { useComputer } from '@/data';
-import { AccountSettings } from '@/features/account';
+import { AccountSettings, AiSettings } from '@/features/account';
 import { TemplateSettings } from '@/features/templates';
 import { routes, type SettingsSection } from '@/navigation';
 import { BUILD } from '@/shared/config/build-info';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { cn } from '@/shared/lib/cn';
 import { formatDateTime } from '@/shared/lib/format';
-import { AiAccessSettings } from './AiAccessSettings';
 import { AppearanceSettings } from './AppearanceSettings';
 import { ConnectionSettings } from './ConnectionSettings';
 import { DataSettings } from './DataSettings';
@@ -44,7 +43,7 @@ const SECTIONS: Record<SettingsSection, Section> = {
   data: { label: 'Data and backup', icon: Database, Content: DataSettings },
   updates: { label: 'Updates', icon: CircleArrowUp, Content: UpdateSettings },
   account: { label: 'Account', icon: UserRound, Content: AccountSettings },
-  ai: { label: 'AI access', icon: Bot, Content: AiAccessSettings },
+  ai: { label: 'AI access', icon: Bot, Content: AiSettings },
   shortcuts: { label: 'Shortcuts', icon: Keyboard, Content: ShortcutList },
   developer: { label: 'Developer', icon: Wrench, Content: DeveloperSettings },
 };

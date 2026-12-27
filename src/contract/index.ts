@@ -1,4 +1,5 @@
 export * from './account';
+export * from './ai';
 export * from './api';
 export * from './computer';
 export * from './history';

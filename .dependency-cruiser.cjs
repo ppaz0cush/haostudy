@@ -19,8 +19,7 @@ const FEATURE_DEPENDENCIES = {
   'graph-canvas': [],
   account: [],
   welcome: [],
-  settings: ['topics', 'templates', 'ai-access', 'account'],
-  'ai-access': ['knowledge', 'drawings'],
+  settings: ['topics', 'templates', 'account'],
   knowledge: ['topics', 'subpages', 'documents', 'table-views', 'history', 'templates'],
   questions: [
     'topics',

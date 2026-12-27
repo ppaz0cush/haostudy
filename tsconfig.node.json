@@ -6,12 +6,5 @@
     "types": ["vite/client", "node"],
     "jsx": "react-jsx"
   },
-  "include": [
-    "vite.config.ts",
-    "playwright.config.ts",
-    "tests",
-    "mcp",
-    "tools",
-    "src/mock-data/yaml.d.ts"
-  ]
+  "include": ["vite.config.ts", "playwright.config.ts", "tests", "tools", "src/mock-data/yaml.d.ts"]
 }

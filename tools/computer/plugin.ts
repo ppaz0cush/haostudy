@@ -11,7 +11,7 @@ import {
   type SecondFolderRequest,
 } from '@/contract';
 import { reasonOf } from '@/shared/lib/format';
-import { mayCall } from '../../mcp/access.ts';
+import { mayCall } from './may-call.ts';
 import type { Updater } from '../versions/update.ts';
 import type { DailyBackup } from './daily-backup.ts';
 

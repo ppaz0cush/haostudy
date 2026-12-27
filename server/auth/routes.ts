@@ -1,6 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import {
+  accessChangeSchema,
   changePasswordSchema,
   newKeySchema,
   newPasswordSchema,
@@ -23,6 +24,7 @@ import { countAttempt, forgetAttempts } from './attempts';
 import { identifyClient, rememberBrowser } from './known-browsers';
 import { isProofOf, readCredentials, replacePassword, setFirstPassword } from './password';
 import {
+  changePermission,
   createSession,
   deleteOtherBrowsers,
   deleteSession,
@@ -172,19 +174,37 @@ accountRoutes
       method: 'get',
       path: '/account/access',
       tags,
-      summary: 'All browsers that are signed in, and all keys',
+      summary: 'All browsers that are signed in, all keys, and all AIs that are connected',
       responses: answers(
-        z.object({ entries: z.array(described<AccessEntry>('A browser or a key')) }),
+        z.object({ entries: z.array(described<AccessEntry>('A browser, a key or an AI')) }),
         'Who has access, last used first',
       ),
     }),
     async (c) => {
       const sessions = await listSessions(c.env.DB);
-      const entries = sessions.map(({ id, kind, name, createdAt, lastUsedAt }) => {
-        const isCurrent = id === c.get('session').id;
-        return { id, kind, name, createdAt, lastUsedAt, isCurrent };
-      });
+      const entries = sessions.map(
+        ({ id, kind, name, permission, address, createdAt, lastUsedAt }): AccessEntry => {
+          const isCurrent = id === c.get('session').id;
+          return { id, kind, name, permission, address, createdAt, lastUsedAt, isCurrent };
+        },
+      );
       return c.json({ entries }, 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'patch',
+      path: '/account/access/{id}',
+      tags,
+      summary: 'Changes what a key or an AI may do. Counts from its next request',
+      request: { params: z.object({ id: z.string() }), body: body(accessChangeSchema) },
+      responses: answers(done, 'It is changed'),
+    }),
+    async (c) => {
+      const { permission } = c.req.valid('json');
+      const isFound = await changePermission(c.env.DB, c.req.valid('param').id, permission);
+      if (!isFound) throw new ApiError('not_found', 'This access does not exist any more');
+      return c.json({ done: true as const }, 200);
     },
   )
   .openapi(
@@ -192,7 +212,7 @@ accountRoutes
       method: 'delete',
       path: '/account/access/{id}',
       tags,
-      summary: 'Signs out a browser, or takes back a key',
+      summary: 'Signs out a browser, takes back a key, or disconnects an AI',
       request: { params: z.object({ id: z.string() }) },
       responses: answers(done, 'It has no access any more'),
     }),
@@ -216,10 +236,10 @@ accountRoutes
       ),
     }),
     async (c) => {
-      const { name, proof } = c.req.valid('json');
+      const { name, proof, permission } = c.req.valid('json');
       // Whoever finds an open browser could otherwise give himself access that lasts.
       await checkPassword(c, proof);
-      const { token } = await createSession(c.env.DB, 'key', name);
+      const { token } = await createSession(c.env.DB, 'key', name, permission);
       return c.json({ key: token }, 200);
     },
   );

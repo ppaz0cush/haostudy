@@ -19,10 +19,3 @@ const ownOrigin = ({ headers }: IncomingMessage) => `http://${headers.host}`;
 export const mayCall = (request: IncomingMessage): boolean =>
   isLocal(request) &&
   (request.headers.origin === undefined || request.headers.origin === ownOrigin(request));
-
-/** A tab always has an origin, and it must be the app itself. */
-export const mayConnectTab = (request: IncomingMessage): boolean =>
-  isLocal(request) && request.headers.origin === ownOrigin(request);
-
-export const tokenOf = (authorization: string | null): string =>
-  /^Bearer (\S+)$/i.exec(authorization ?? '')?.[1] ?? '';

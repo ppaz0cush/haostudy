@@ -7,8 +7,6 @@ interface TestFixtures {
   failOnErrors: void;
   /** What the server has at first: the demo content and a signed-in browser, or nothing, not even a password. */
   startWith: 'demo' | 'nothing';
-  /** Adds the endpoint for AI clients. */
-  withMcp: boolean;
 }
 
 /**
@@ -28,13 +26,7 @@ export const test = base.extend<TestFixtures, { dataset: Dataset; server: TestSe
     { scope: 'worker', timeout: 120_000 },
   ],
   startWith: ['demo', { option: true }],
-  withMcp: [false, { option: true }],
-  baseURL: async ({ server, withMcp }, provide) => {
-    if (!withMcp) return provide(server.url);
-    const { url, stop } = await server.startWithMcp();
-    await provide(url);
-    await stop();
-  },
+  baseURL: async ({ server }, provide) => provide(server.url),
   context: async ({ context, server, startWith, baseURL }, provide) => {
     if (startWith === 'demo') {
       const value = await server.reset();

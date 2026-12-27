@@ -1,9 +1,6 @@
-import { createServer, request as forward, type RequestListener } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { readD1Migrations } from '@cloudflare/vitest-plugin';
 import { createTestHarness } from 'wrangler';
-import { mcpPlugin } from '../../mcp/plugin.ts';
 import { loadTypeScript } from '../../tools/typescript.ts';
 
 const path = (relative: string) => fileURLToPath(new URL(`../../${relative}`, import.meta.url));
@@ -34,8 +31,6 @@ export interface TestServer {
   request: <T>(method: string, path: string, body?: object) => Promise<T>;
   /** Saves as the app in another browser does. Programs are not allowed to. */
   saveFromBrowser: (path: string, body: object) => Promise<void>;
-  /** The same server, with the endpoint for AI clients that Vite adds. */
-  startWithMcp: () => Promise<{ url: string; stop: () => Promise<void> }>;
   stop: () => Promise<void>;
 }
 
@@ -80,6 +75,7 @@ export async function startTestServer(dataset: Dataset): Promise<TestServer> {
   /** Nobody sees the data of earlier tests any more. */
   const hideAll = () => [
     db.prepare('DELETE FROM sessions'),
+    db.prepare('DELETE FROM ai_tokens'),
     db.prepare('DELETE FROM credentials'),
     db.prepare('DELETE FROM settings'),
     db.prepare("UPDATE workspaces SET status = 'importing', kept_at = NULL"),
@@ -157,41 +153,6 @@ export async function startTestServer(dataset: Dataset): Promise<TestServer> {
       const headers = { Cookie: `${cookieNameAt(origin)}=${token}`, Origin: origin };
       await ask('POST', resource, body, headers);
     },
-    startWithMcp: () => startMcp(origin),
     stop: () => harness.close(),
-  };
-}
-
-async function startMcp(origin: string): Promise<{ url: string; stop: () => Promise<void> }> {
-  let handle: ((...args: [...Parameters<RequestListener>, () => void]) => void) | undefined;
-  const server = createServer((incoming, response) => {
-    const pass = () => {
-      const { method, headers, url } = incoming;
-      const target = forward(`${origin}${url}`, { method, headers }, (answer) => {
-        response.writeHead(answer.statusCode ?? 502, answer.headers);
-        answer.pipe(response);
-      });
-      target.on('error', () => response.destroy());
-      incoming.pipe(target);
-    };
-    if (handle) handle(incoming, response, pass);
-    else pass();
-  });
-  const plugin = mcpPlugin() as {
-    configurePreviewServer: (server: object) => Promise<void>;
-  };
-  await plugin.configurePreviewServer({
-    httpServer: server,
-    middlewares: { use: (next: typeof handle) => (handle = next) },
-    config: { logger: console },
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as AddressInfo;
-  return {
-    url: `http://127.0.0.1:${port}`,
-    stop: async () => {
-      server.closeAllConnections();
-      await new Promise((resolve) => server.close(resolve));
-    },
   };
 }

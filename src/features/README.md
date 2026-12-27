@@ -18,7 +18,6 @@ One folder per capability. Each has a README; read that one before changing the 
 | `settings`     | Preferences, topics, kinds of connection, templates, data                     |
 | `account`      | Password, signing in, computers and keys that have access                     |
 | `welcome`      | The first screen, as long as there is no data                                 |
-| `ai-access`    | Reading and navigation for AI assistants (MCP)                                |
 
 Which feature may import which is defined and enforced in `.dependency-cruiser.cjs`; `npm run boundaries:map`
 draws the actual graph. Prefer a link (`src/navigation`) over an import. When one feature has to _show_ part

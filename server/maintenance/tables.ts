@@ -3,6 +3,7 @@ import { ApiError } from '../http/errors';
 /** Who may use the app, and what is going on at the moment. It belongs to one installation, so it never leaves it. */
 const PRIVATE = [
   'sessions',
+  'ai_tokens',
   'credentials',
   'known_browsers',
   'failed_sign_ins',

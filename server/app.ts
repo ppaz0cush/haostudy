@@ -7,10 +7,12 @@ import {
   type ErrorBody,
   type ErrorCode,
 } from '@/contract';
+import { aiRoutes } from './ai/routes';
 import { requireSession } from './auth/access';
 import { accountRoutes, signInRoutes } from './auth/routes';
 import { boardRoutes } from './boards/routes';
 import { conceptRoutes } from './concepts/routes';
+import { connectRoutes } from './connect/routes';
 import { connectionRoutes } from './connections/routes';
 import { documentRoutes } from './documents/routes';
 import { drawingRoutes } from './drawings/routes';
@@ -81,13 +83,16 @@ function handleError(error: Error, context: Context<AppEnv>): Response {
   });
 }
 
+/** What the server answers itself: the API, everything for AIs, and files that do not exist (any more). */
+const NO_PAGE = /^\/((api|assets|excalidraw|oauth|\.well-known)\/|mcp$)/;
+
 /**
- * The app has a router of its own, so every address is the same page. Except for files that do not exist (any more):
- * a browser that gets the page instead of a script would keep it in place of the script.
+ * The app has a router of its own, so every address is the same page. Except for some: a browser that gets the page instead of a
+ * script would keep it in place of the script, and an AI that looks for the way to sign in would take it for an answer.
  */
 const sendPage = createMiddleware<AppEnv>(async (context, next) => {
   const { pathname, origin } = new URL(context.req.url);
-  if (/^\/(api|assets|excalidraw)\//.test(pathname)) return next();
+  if (NO_PAGE.test(pathname)) return next();
   return context.env.ASSETS.fetch(new Request(`${origin}/`, context.req.raw));
 });
 
@@ -124,6 +129,8 @@ export function createApp() {
   app.get('*', sendPage);
   app.use(sendHeaders, requireSafeAddress);
   app.route(API_PATH, api);
+  app.route('/', connectRoutes);
+  app.route('/', aiRoutes);
   app.onError(handleError);
   app.notFound((c) => {
     throw new ApiError(

@@ -21,7 +21,7 @@ before a backup of somebody else is restored, or before somebody else gets an ac
 | 3   | 🟡 MEDIUM | fixed    | Anybody could keep the user from signing in                                | `server/auth/attempts.ts`                         | 9/10       |
 | 4   | 🟡 MEDIUM | fixed    | Few sign-in attempts could use up the daily limit of the database          | `server/auth/attempts.ts`                         | 8/10       |
 | 5   | 🟡 MEDIUM | fixed    | Uploads at the same moment could get past the storage limit and cost money | `server/files/files.ts`                           | 8/10       |
-| 6   | ⚪ LOW    | fixed    | An AI assistant could read a password while it was typed                   | `src/features/ai-access/describe-element.ts`      | 9/10       |
+| 6   | ⚪ LOW    | fixed    | An AI assistant could read a password while it was typed                   | a file that does not exist any more               | 9/10       |
 | 7   | ⚪ LOW    | fixed    | A key could be created without the password                                | `server/auth/routes.ts`                           | 9/10       |
 | 8   | ⚪ LOW    | fixed    | Other servers on the same computer received the whole session              | `server/auth/access.ts`                           | 9/10       |
 | 9   | ⚪ LOW    | fixed    | Images stayed in the browser after signing out                             | `server/files/files.ts`                           | 9/10       |

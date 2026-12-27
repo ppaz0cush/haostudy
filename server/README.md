@@ -27,8 +27,8 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 
 The app only synchronizes (`workspaces/`). Programs get routes that explain themselves, one folder per area. How to use them: `docs/api.md`.
 `topics/` is the simplest one that can do everything: `schema.ts` says what programs see and send, `routes.ts` only checks and
-translates, `topics.ts` does it, and `topics.test.ts` asks it like a program (`startProgram`). Assistants with MCP ask the same routes
-(`src/features/ai-access`).
+translates, `topics.ts` does it, and `topics.test.ts` asks it like a program (`startProgram`). AIs that are connected use the same services
+through tools (`ai/`).
 
 - **Reading** selects records with `shared/selection.ts` and turns them into what programs see. Records are never answered as they are
   stored: their names and forms may change, those of the API may not. Every list is a page (`listPage`).

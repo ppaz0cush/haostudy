@@ -17,7 +17,6 @@
   published app. `UpdateNotice` says in the sidebar that there is a new version. `SidebarNote` is the look of both notices there.
 - `BackupReminder` is shown in the sidebar, as an icon while that is collapsed, also when the backup of today has failed. `src/data/last-backup.ts` notes when the first change
   was made that is in no backup.
-- `AiAccessSettings` switches AI access on and copies the configuration for assistants (`features/ai-access`).
 - `DeveloperSettings` makes the server look slow or out of reach, in this browser only.
 - The page itself shows the running version (`shared/config/build-info.ts`).
 - `ShortcutList` is generated from the shortcut registry and also shown by the help dialog.

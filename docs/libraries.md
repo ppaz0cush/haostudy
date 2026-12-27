@@ -21,6 +21,7 @@ What each one is for, and what to do when it is abandoned or changes completely.
 | `zustand`                                | The store                               | `data`, small stores elsewhere        | A few hundred lines, or another store             |
 | `zod`                                    | Checking what comes from outside        | `contract`, `data`, `server`, `tools` | Would touch every schema in `contract`            |
 | `hono`, `@hono/zod-openapi`              | Routes of the server, their description | `server`                              | Each route is a function; the description is lost |
+| `@modelcontextprotocol/server`           | The protocol that all AIs speak         | `server/ai/mcp.ts`                    | One file: a few messages as JSON over HTTP        |
 | `@tanstack/react-virtual`                | Long tables                             | `shared/ui/data-table`                | One file                                          |
 | `@shikijs/*`                             | Colors in code                          | `features/documents/highlight.ts`     | Code without colors                               |
 | `@dagrejs/dagre`                         | Arranging a graph                       | `features/graph-canvas`               | One file                                          |
@@ -37,7 +38,7 @@ They never reach the user, so replacing one costs time and no data.
 | `babel-plugin-react-compiler`, `@babel/core`, `@rolldown/plugin-babel`        | The React Compiler. Without it, the app works and is slower                     |
 | `vitest`, `@testing-library/*`, `jsdom`, `fake-indexeddb`, `@playwright/test` | Tests                                                                           |
 | `oxlint`, `oxlint-tsgolint`, `prettier`, `knip`, `dependency-cruiser`         | The rest of `npm run check` ([decision 0002](decisions/0002-frontend-stack.md)) |
-| `@modelcontextprotocol/*`, `ws`                                               | AI access (`mcp`). Node has no server for WebSockets of its own                 |
+| `@modelcontextprotocol/client`                                                | The tests ask the address for AIs like a real AI                                |
 | `yaml`                                                                        | Demo content                                                                    |
 
 ## Updating them

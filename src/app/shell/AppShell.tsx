@@ -2,7 +2,6 @@ import { lazy, Suspense } from 'react';
 import { Outlet } from 'react-router';
 import { persistence, redo, undo } from '@/data';
 import { AccessDialog } from '@/features/account';
-import { useAiClients } from '@/features/ai-access';
 import { DrawingHost, useOpenDrawing } from '@/features/drawings';
 import { HistoryHost } from '@/features/history';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
@@ -26,7 +25,6 @@ export function AppShell() {
   const closeDialog = () => useDialogs.setState({ open: null });
   const isDrawing = useOpenDrawing((state) => state.id !== null);
   useGlobalShortcuts();
-  useAiClients();
 
   return (
     <>

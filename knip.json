@@ -9,13 +9,7 @@
     "tools/program.ts",
     "tests/**/*.ts"
   ],
-  "project": [
-    "src/**/*.{ts,tsx,css}",
-    "tests/**/*.ts",
-    "mcp/**/*.ts",
-    "server/**/*.ts",
-    "tools/**/*.ts"
-  ],
+  "project": ["src/**/*.{ts,tsx,css}", "tests/**/*.ts", "server/**/*.ts", "tools/**/*.ts"],
   "ignoreExportsUsedInFile": {
     "interface": true,
     "type": true

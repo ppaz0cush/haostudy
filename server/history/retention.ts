@@ -37,7 +37,7 @@ export function tidyUp(
         `DELETE FROM changes AS c WHERE c.workspace_id = ?1 AND c.revision <= ${latestOld('revision')}
          AND (c.before IS NULL
            OR c.table_name NOT IN (${names(COLLECTION_NAMES)})
-           OR (c.kind = 'update' AND c.step_id IS NULL AND c.actor NOT LIKE 'key: %' AND (
+           OR (c.kind = 'update' AND c.step_id IS NULL AND c.actor NOT LIKE 'key: %' AND c.actor NOT LIKE 'AI: %' AND (
              c.table_name NOT IN ('concepts', 'questions')
              OR EXISTS (SELECT 1 FROM changes later
                WHERE later.workspace_id = c.workspace_id AND later.table_name = c.table_name AND later.record_id = c.record_id

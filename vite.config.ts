@@ -7,7 +7,6 @@ import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
-import { mcpPlugin } from './mcp/plugin.ts';
 import { readBuild } from './tools/build-information.ts';
 import { ALIAS, yamlPlugin } from './tools/typescript.ts';
 import { defineConfig } from 'vitest/config';
@@ -77,7 +76,6 @@ export default defineConfig(async ({ mode }) => ({
   plugins: [
     yamlPlugin(),
     excalidrawFonts,
-    mcpPlugin(),
     // Runs the server in the runtime of Cloudflare. Tests start one of their own.
     !process.env.VITEST &&
       cloudflare({
@@ -122,7 +120,7 @@ export default defineConfig(async ({ mode }) => ({
         test: {
           name: 'unit',
           environment: 'node',
-          include: ['src/**/*.test.ts', 'mcp/*.test.ts', 'tests/{build,docs}/*.test.ts'],
+          include: ['src/**/*.test.ts', 'tests/{build,docs}/*.test.ts'],
           setupFiles: ['./src/shared/testing/setup-unit.ts'],
         },
       },

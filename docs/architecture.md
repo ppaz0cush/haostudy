@@ -22,9 +22,6 @@ A layer may only import from layers below it. `.dependency-cruiser.cjs` defines 
 which feature may use which other feature and which folder may import which library. `npm run boundaries`
 enforces them, and `npm run boundaries:map` prints the current graph.
 
-Next to the app, `mcp/` is a small plugin of the Vite server. It passes calls of AI assistants to an open tab, where
-`features/ai-access` answers them. It holds no data ([decision](decisions/0008-ai-access.md)).
-
 **Where does a change go?**
 
 | It is about …                                                           | Then it belongs in …                        |

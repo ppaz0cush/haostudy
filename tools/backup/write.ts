@@ -25,7 +25,8 @@ import { README } from './readme.ts';
 /** Most belong to one installation. Whoever finds a backup must not be able to sign in with it. */
 const NOT_INCLUDED: Record<NotCopiedTable, string> = {
   credentials: 'The password. An installation that is restored keeps its own or asks for a new one',
-  sessions: 'Browsers that are signed in, and keys for programs',
+  sessions: 'Browsers that are signed in, keys for programs, and AIs that are connected',
+  ai_tokens: 'What AIs that are connected sign in with',
   known_browsers: 'Browsers in which somebody has signed in before',
   failed_sign_ins: 'Attempts to sign in',
   uploads: 'Files that were on their way at that moment',

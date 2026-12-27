@@ -1,4 +1,4 @@
-import { toBase64Url } from '@/contract';
+import { toBase64Url, type Permission } from '@/contract';
 import { nowIso, type IsoDateTime } from '@/domain';
 import { hashSecret } from './password';
 
@@ -11,22 +11,33 @@ const LONGEST = 180 * DAY;
 
 export interface Session {
   id: string;
-  /** A browser that has signed in, or a key for programs, which the user can take back. */
-  kind: 'browser' | 'key';
+  /** A browser that has signed in, a key for programs, or an AI that the user has connected (`server/connect`). */
+  kind: 'browser' | 'key' | 'ai';
   name: string;
+  permission: Permission;
+  /** Where an AI is, such as "chatgpt.com". */
+  address: string | null;
   createdAt: IsoDateTime;
   lastUsedAt: IsoDateTime;
   expiresAt: IsoDateTime | null;
 }
 
-const COLUMNS =
-  'id, kind, name, created_at AS createdAt, last_used_at AS lastUsedAt, expires_at AS expiresAt';
+/** A key that may only read is stored as "reader", see `0009_ai_connections.sql`. */
+const storedKind = (kind: Session['kind'], permission: Permission) =>
+  kind === 'key' && permission === 'read' ? 'reader' : kind;
+
+const COLUMNS = `s.id, iif(s.kind = 'reader', 'key', s.kind) AS kind, s.name, s.permission, s.address,
+  s.created_at AS createdAt, s.last_used_at AS lastUsedAt, s.expires_at AS expiresAt`;
+
+/** What an AI sends with each request begins like this. It is valid for a while, and only at the address for AIs. */
+const AI_TOKEN = 'hsa_';
 
 /** Only a hash of the token is stored, so nobody can sign in with what is in the database. */
 export async function createSession(
   db: D1Database,
-  kind: Session['kind'],
+  kind: 'browser' | 'key',
   name: string,
+  permission: Permission = 'write',
 ): Promise<{ session: Session; token: string }> {
   const random = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const token = kind === 'key' ? `hsk_${random}` : random;
@@ -35,6 +46,8 @@ export async function createSession(
     id: `ses_${crypto.randomUUID()}`,
     kind,
     name,
+    permission,
+    address: null,
     createdAt: now,
     lastUsedAt: now,
     expiresAt: kind === 'key' ? null : new Date(Date.now() + IDLE).toISOString(),
@@ -43,9 +56,18 @@ export async function createSession(
     db.prepare('DELETE FROM sessions WHERE expires_at < ?1').bind(now),
     db
       .prepare(
-        'INSERT INTO sessions (id, token_hash, kind, name, created_at, last_used_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)',
+        `INSERT INTO sessions (id, token_hash, kind, name, permission, created_at, last_used_at, expires_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7)`,
       )
-      .bind(session.id, await hashSecret(token), kind, name, now, session.expiresAt),
+      .bind(
+        session.id,
+        await hashSecret(token),
+        storedKind(kind, permission),
+        name,
+        permission,
+        now,
+        session.expiresAt,
+      ),
   ]);
   return { session, token };
 }
@@ -55,17 +77,29 @@ export async function createSession(
  * write. The first use counts, so that the list of keys shows which ones nobody has used yet.
  */
 export async function findSession(db: D1Database, token: string): Promise<Session | null> {
-  const session = await db
-    .prepare(`SELECT ${COLUMNS} FROM sessions WHERE token_hash = ?1`)
-    .bind(await hashSecret(token))
-    .first<Session>();
+  const session = await (
+    token.startsWith(AI_TOKEN)
+      ? db
+          .prepare(
+            `SELECT ${COLUMNS} FROM ai_tokens t CROSS JOIN sessions s ON s.id = t.session_id
+             WHERE t.token_hash = ?1 AND t.kind = 'access' AND t.expires_at > ?2`,
+          )
+          .bind(await hashSecret(token), nowIso())
+      : db
+          .prepare(`SELECT ${COLUMNS} FROM sessions s WHERE s.token_hash = ?1`)
+          .bind(await hashSecret(token))
+  ).first<Session>();
   const now = Date.now();
   if (!session || (session.expiresAt && Date.parse(session.expiresAt) <= now)) return null;
   const isDue =
     session.lastUsedAt === session.createdAt || now - Date.parse(session.lastUsedAt) > HOUR;
   if (!isDue) return session;
   const latest = Date.parse(session.createdAt) + LONGEST;
-  const expiresAt = session.expiresAt && new Date(Math.min(now + IDLE, latest)).toISOString();
+  // How long an AI stays connected is decided when it renews its access.
+  const expiresAt =
+    session.kind === 'browser'
+      ? new Date(Math.min(now + IDLE, latest)).toISOString()
+      : session.expiresAt;
   try {
     await db
       .prepare('UPDATE sessions SET last_used_at = ?1, expires_at = ?2 WHERE id = ?3')
@@ -83,15 +117,36 @@ export async function findSession(db: D1Database, token: string): Promise<Sessio
 export async function listSessions(db: D1Database): Promise<Session[]> {
   const { results } = await db
     .prepare(
-      `SELECT ${COLUMNS} FROM sessions WHERE expires_at IS NULL OR expires_at > ?1 ORDER BY last_used_at DESC`,
+      `SELECT ${COLUMNS} FROM sessions s WHERE s.expires_at IS NULL OR s.expires_at > ?1 ORDER BY s.last_used_at DESC`,
     )
     .bind(nowIso())
     .all<Session>();
   return results;
 }
 
-export const deleteSession = async (db: D1Database, id: string): Promise<boolean> =>
-  (await db.prepare('DELETE FROM sessions WHERE id = ?1').bind(id).run()).meta.changes > 0;
+export async function deleteSession(db: D1Database, id: string): Promise<boolean> {
+  const [deleted] = await db.batch([
+    db.prepare('DELETE FROM sessions WHERE id = ?1').bind(id),
+    db.prepare('DELETE FROM ai_tokens WHERE session_id = ?1').bind(id),
+  ]);
+  return deleted!.meta.changes > 0;
+}
+
+/** Counts from the next request. A browser can always do everything, so there is nothing to change. */
+export const changePermission = async (
+  db: D1Database,
+  id: string,
+  permission: Permission,
+): Promise<boolean> =>
+  (
+    await db
+      .prepare(
+        `UPDATE sessions SET permission = ?2, kind = iif(kind = 'ai', kind, iif(?2 = 'read', 'reader', 'key'))
+         WHERE id = ?1 AND kind <> 'browser'`,
+      )
+      .bind(id, permission)
+      .run()
+  ).meta.changes > 0;
 
 /** Signs out all browsers but one. Keys stay, because programs could not get a new one on their own. */
 export const deleteOtherBrowsers = (db: D1Database, id: string): D1PreparedStatement =>
