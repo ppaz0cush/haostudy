@@ -12,7 +12,7 @@ import { newTextSchema, replacementSchema, type NewText } from '../../documents/
 import { ApiError } from '../../http/errors';
 import { edit } from '../../shared/edit';
 import { within } from '../../shared/steps';
-import { addressOf } from '../addresses';
+import { PATHS } from '../addresses';
 import { defineChange } from '../tool';
 import { MOST_CHARACTERS, requireShortEnough } from './saving';
 
@@ -51,7 +51,11 @@ Some texts have formatting that Markdown cannot express, such as colors or drawi
   input: z.strictObject({
     id: z.string().meta({ description: 'Of the concept, the question or the text itself' }),
     version: z.string().optional().meta({ description: 'The version of the text that you read' }),
-    changes: z.array(textChange).min(1).max(MOST_CHANGES),
+    changes: z
+      .array(textChange)
+      .min(1)
+      .max(MOST_CHANGES)
+      .meta({ description: 'What to do, one after the other and in one step' }),
   }),
   covers: [
     'PUT /documents/{id}',
@@ -81,7 +85,7 @@ Some texts have formatting that Markdown cannot express, such as colors or drawi
           version,
           title: owner?.title,
           ...((owner?.table === 'concepts' || owner?.table === 'questions') && {
-            url: addressOf(origin, owner.table === 'concepts' ? 'concept' : 'question', owner.id),
+            url: origin + PATHS[owner.table === 'concepts' ? 'concept' : 'question'](owner.id),
           }),
           written: name(written),
           removed: name(removed.filter((block) => !isReplaced(block))),

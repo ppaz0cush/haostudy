@@ -44,9 +44,15 @@ To take a concept off a board, use save_board. To put a concept or question out 
   effect: 'deletes',
   input: z.strictObject({
     records: z
-      .array(z.strictObject({ type: z.enum(TABLES.map((table) => NAMES[table])), id: z.string() }))
+      .array(
+        z.strictObject({
+          type: z.enum(TABLES.map((table) => NAMES[table])).meta({ description: 'What it is' }),
+          id: z.string().meta({ description: 'Its id, from another answer' }),
+        }),
+      )
       .min(1)
-      .max(MOST_AT_ONCE),
+      .max(MOST_AT_ONCE)
+      .meta({ description: 'What to delete, in one step' }),
   }),
   covers: [
     'DELETE /connections/{id}',

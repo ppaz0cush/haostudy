@@ -25,7 +25,11 @@ import { advancedFilter, wordsFilter } from '../shared/conditions';
 import type { Complete, Found } from '../shared/selection';
 
 const content = {
-  title: z.string().trim().min(1),
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .meta({ description: 'The idea in one to four words, as one says it' }),
   description: z.string().meta({
     description: 'What it is, in one or two sentences. Everything longer belongs into its text',
   }),

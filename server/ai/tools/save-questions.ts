@@ -3,7 +3,7 @@ import { newQuestion, questionChange } from '../../questions/questions';
 import { newQuestionSchema, questionChangeSchema } from '../../questions/schema';
 import { edit } from '../../shared/edit';
 import { placed, together } from '../../shared/steps';
-import { addressOf } from '../addresses';
+import { PATHS } from '../addresses';
 import { defineChange } from '../tool';
 import {
   firstText,
@@ -30,7 +30,13 @@ With \`id\`, only the fields that you send change; everything else stays, also t
 
 For other things: edit_text changes the answer to a question that exists (with the id of the question), and record_practice notes how well the user has just answered.`,
   effect: 'changes',
-  input: z.strictObject({ questions: z.array(question).min(1).max(MOST_AT_ONCE) }),
+  input: z.strictObject({
+    questions: z
+      .array(question)
+      .min(1)
+      .max(MOST_AT_ONCE)
+      .meta({ description: 'What to create or change, in one step' }),
+  }),
   covers: ['POST /questions', 'PATCH /questions/{id}'],
   run({ editor, origin }, { questions }) {
     requireShortEnough(questions.flatMap((it) => [it.title, it.note, it.answer]));
@@ -57,7 +63,7 @@ For other things: edit_text changes the answer to a question that exists (with t
           version,
           title,
           isNew: questions[index]?.id === undefined,
-          url: addressOf(origin, 'question', id),
+          url: origin + PATHS.question(id),
         })),
       }),
     });

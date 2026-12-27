@@ -14,7 +14,7 @@ import { read } from '../../shared/read';
 import { all } from '../../shared/selection';
 import { requireRecord } from '../../shared/references';
 import { ofRecord, placed, together, within, type Step } from '../../shared/steps';
-import { addressOf } from '../addresses';
+import { PATHS } from '../addresses';
 import { defineChange } from '../tool';
 import { resolveNames } from './graph-names';
 import { firstText, MOST_CHARACTERS, requireShortEnough, textFrom } from './saving';
@@ -44,7 +44,8 @@ const input = z.strictObject({
       }),
     )
     .min(1)
-    .max(MOST_CONCEPTS),
+    .max(MOST_CONCEPTS)
+    .meta({ description: 'New ones, and those that exist and belong to it' }),
   connections: z
     .array(
       z.strictObject({
@@ -59,7 +60,8 @@ const input = z.strictObject({
         label: newConnectionSchema.shape.label,
       }),
     )
-    .max(MOST_CONNECTIONS),
+    .max(MOST_CONNECTIONS)
+    .meta({ description: 'New ones. Those that exist already are shown on the board anyway' }),
   newBoard: newBoardSchema.shape.name.optional().meta({
     description: 'The name of a new board that shows the graph. Either this or boardId is needed',
   }),
@@ -147,7 +149,7 @@ The board is arranged for you, from top to bottom by the direction of the connec
         const connectionIds = [...new Set(drawn)];
         const isOld = (id: Id) => before.has(id);
         return {
-          board: { ...board, url: addressOf(origin, 'board', board.id) },
+          board: { ...board, url: origin + PATHS.board(board.id) },
           created: {
             concepts: created.map(({ id, title: name }) => ({ id, title: name })),
             connections: connectionIds.filter((id) => !isOld(id)).length,

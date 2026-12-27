@@ -1,9 +1,10 @@
-import { API_PATH, type TableName } from '@/contract';
+import { API_PATH, MCP_PATH, type TableName } from '@/contract';
 import type { StorageChange } from './gateway/types';
 import { createConnection } from './server/connection';
 import { createServerGateway } from './server/gateway';
+import { aiActions } from './testing-ai';
 import { generate, type Dataset } from './testing-demo';
-import { aiActions, programActions } from './testing-program';
+import { programActions } from './testing-program';
 import { asSent, createServer } from './testing-server';
 
 /**
@@ -39,20 +40,25 @@ interface Database {
 function metered(db: Database) {
   const meter = { time: 0, rowsRead: 0, rowsWritten: 0 };
   const inner = new WeakMap<Statement, Statement>();
+  const notCounted = <T>(act: () => T): T => {
+    const start = performance.now();
+    const result = act();
+    meter.time += performance.now() - start;
+    return result;
+  };
   const run = async <T extends Result | Result[]>(
     request: unknown,
     execute: () => Promise<T>,
   ): Promise<T> => {
     JSON.stringify(request);
-    const start = performance.now();
-    const result = await execute();
+    // The database of this process has done everything when this returns. Waiting for the promise is not counted,
+    // because other requests to the database may happen meanwhile.
+    const result = await notCounted(execute);
     for (const { meta } of [result].flat() as Result[]) {
       meter.rowsRead += meta.rows_read ?? 0;
       meter.rowsWritten += meta.rows_written ?? 0;
     }
-    const text = JSON.stringify(result);
-    meter.time += performance.now() - start;
-    return JSON.parse(text) as T;
+    return JSON.parse(notCounted(() => JSON.stringify(result))) as T;
   };
   const wrap = (sql: string, statement: Statement, values: unknown[]): Statement => {
     const all = () => run({ sql, values }, () => statement.all());
@@ -208,11 +214,7 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
   action = 'Backup';
   await gateway.exportAll();
 
-  const headers = {
-    Authorization: `Bearer ${key}`,
-    'Content-Type': 'application/json',
-    Accept: 'application/json, text/event-stream',
-  };
+  const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
   const program = programActions(async (method, path, content) => {
     const response = await measure(`http://localhost${API_PATH}${path}`, {
       method,
@@ -223,16 +225,20 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
     return response.json();
   }, snapshot);
   const ai = aiActions(async (name, input) => {
-    const params = { name, arguments: { job: 'Measure', ...input } };
-    const response = await measure('http://localhost/mcp', {
+    const response = await measure(`http://localhost${MCP_PATH}`, {
       method: 'POST',
-      headers,
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params }),
+      headers: { ...headers, Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: input },
+      }),
     });
-    // It comes as an event, "data: {…}".
-    const [data = ''] = /\{.*\}/.exec(await response.text()) ?? [];
-    const { result } = JSON.parse(data);
-    if (!result || result.isError) throw new Error(`${action}: ${JSON.stringify(result)}`);
+    const answer = await response.text();
+    if (!answer.includes('"content"') || answer.includes('"isError"')) {
+      throw new Error(`${action}: ${answer}`);
+    }
   }, snapshot);
   for (const [name, act] of [...program, ...ai]) {
     action = name;

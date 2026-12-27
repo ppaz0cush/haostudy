@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ConceptAnswer } from '../../concepts/schema';
-import { startAi, type Ai } from '../../testing/ai';
+import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
 
 interface Saved {
@@ -15,10 +15,10 @@ const LONG = `# Dài\n\n${'Một đoạn văn rất dài với 🎉. '.repeat(90
 const CODE = '```sql\nSELECT * FROM "tủ lạnh" WHERE a < 1 && b > 2;\n```';
 
 let program: Program;
-let ai: Ai;
+let ai: Writer;
 beforeEach(async () => {
   program = await startProgram();
-  ai = await startAi();
+  ai = await startWriter();
 });
 
 const total = async (path: string) => (await program.ask<{ total: number }>('GET', path)).total;
@@ -218,7 +218,7 @@ it('a small file can be uploaded, and shown in a text', async () => {
 });
 
 it('an AI that may only read is refused by every tool that changes something', async () => {
-  const reader = await startAi('read');
+  const reader = await startWriter('read');
   const { tools } = await reader.client.listTools();
   const writing = tools.filter(({ annotations }) => !annotations?.readOnlyHint);
   for (const { name } of writing) {

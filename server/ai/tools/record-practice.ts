@@ -14,9 +14,15 @@ export const recordPracticeTool = defineChange({
   effect: 'changes',
   input: z.strictObject({
     answers: z
-      .array(z.strictObject({ questionId: z.string(), ...newReviewSchema.shape }))
+      .array(
+        z.strictObject({
+          questionId: z.string().meta({ description: 'The id of the question' }),
+          ...newReviewSchema.shape,
+        }),
+      )
       .min(1)
-      .max(MOST_AT_ONCE),
+      .max(MOST_AT_ONCE)
+      .meta({ description: 'Each question that he has answered, with how well he knew it' }),
   }),
   covers: ['POST /questions/{id}/reviews'],
   run({ editor }, { answers }) {

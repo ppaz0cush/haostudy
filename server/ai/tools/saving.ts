@@ -23,7 +23,7 @@ export const which = {
   id: z.string().optional().meta({ description: 'Of the one to change. None: it is a new one' }),
   version: z.string().optional().meta({
     description:
-      'Together with the id: the `version` that you have read. If it was changed since then, nothing is saved',
+      'Together with the id: the `version` that fetch has said. If it was changed since then, nothing is saved',
   }),
 };
 
@@ -32,7 +32,7 @@ const { markdown } = newTextSchema.shape;
 /** A text that something new comes with. The one of something that exists is protected by the rules of edit_text. */
 export const firstText = (what: string) =>
   markdown.meta({
-    description: `${what}, as Markdown, with code, commands and names from code in backticks. Only for a new one; for one that exists, use edit_text. ${markdown.meta()?.description}`,
+    description: `${what}, as Markdown, with code, commands and names from code in backticks. It can have headings, nested lists, tasks, tables, quotes, code blocks, links and boxes for hints ("> [!NOTE]"), but no HTML; \`markdown\` of edit_text says all that is possible. Only for a new one: for one that exists, use edit_text`,
   });
 
 /** Nothing is no text, and not an empty one. */

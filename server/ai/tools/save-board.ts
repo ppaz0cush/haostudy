@@ -6,7 +6,7 @@ import { boardChangeSchema, newBoardSchema, type BoardAnswer } from '../../board
 import { idList } from '../../http/schemas';
 import { edit } from '../../shared/edit';
 import { placed, type RecordStep } from '../../shared/steps';
-import { addressOf } from '../addresses';
+import { PATHS } from '../addresses';
 import { defineChange } from '../tool';
 import { saveOne, which } from './saving';
 
@@ -54,7 +54,6 @@ With \`id\`, only the fields that you send change. \`nodes\` puts more concepts 
     'PATCH /boards/{id}',
     'POST /boards/{id}/nodes',
     'PATCH /boards/{id}/nodes',
-    'PATCH /boards/{id}/nodes/{conceptId}',
     'DELETE /boards/{id}/nodes/{conceptId}',
   ],
   run({ editor, origin }, board) {
@@ -70,7 +69,7 @@ With \`id\`, only the fields that you send change. \`nodes\` puts more concepts 
       change: (copy) => {
         const { id, version, name } = change(copy);
         const concepts = copy.list('boardNodes').length;
-        return { id, version, name, concepts, url: addressOf(origin, 'board', id) };
+        return { id, version, name, concepts, url: origin + PATHS.board(id) };
       },
     });
   },

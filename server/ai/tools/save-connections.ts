@@ -30,7 +30,13 @@ Without \`id\` it is a new connection from sourceId to targetId. Choose the kind
 
 With \`id\`, only the fields that you send change. The two concepts stay: delete the connection and create another one if they are wrong.`,
   effect: 'changes',
-  input: z.strictObject({ connections: z.array(connection).min(1).max(MOST_AT_ONCE) }),
+  input: z.strictObject({
+    connections: z
+      .array(connection)
+      .min(1)
+      .max(MOST_AT_ONCE)
+      .meta({ description: 'What to create or change, in one step' }),
+  }),
   covers: ['POST /connections', 'PATCH /connections/{id}'],
   run({ editor }, { connections }) {
     const added = connections.filter(({ id }) => id === undefined);

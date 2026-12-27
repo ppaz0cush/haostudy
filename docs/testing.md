@@ -54,6 +54,8 @@ topics are in `knowledge.spec` and `questions.spec`, `table-views` too and in `c
   message is right, but the line number is that of the compiled code.
 - **Saving, recovery, undo, tabs, computers, backups:** `src/data/**/*.test.ts` against the real server in the same process, with
   several tabs in one test and a connection that can be cut.
+- **Whether an AI can do what the user can do:** `server/ai/complete` and `src/app/ai-pages.test.tsx` compare the app with the tools, and say what is
+  missing after a new route, operation, field, setting or page ([how](../server/ai/README.md#how-it-stays-complete)).
 - **Components with logic of their own:** `*.test.tsx`, in jsdom. Only where a browser test would be clumsy.
 - **Demo content:** `src/mock-data/content.test.ts` checks completeness, references and copied wording.
 - **Documentation:** `tests/docs/docs.test.ts` fails when a document names a file that no longer exists, or needs the notes of one
@@ -125,7 +127,11 @@ a board with 300 nodes). Median and worst time from the input event to the frame
 ¹ With 150 ms of delay for every request, as if the server was far away.
 ² The app waits 50 ms before it asks, in case another letter follows.
 
-**The server.** Writing for 15 seconds sends 3 requests, dragging a node five times sends one. A usual request needs 0.3 to 2 ms of CPU here.
+**The server.** Writing for 15 seconds sends 3 requests, dragging a node five times sends one. A usual request needs 0.3 to 2 ms of CPU here,
+an answer for an AI 0.5 to 2.5 ms, and the two largest 3.5 ms (300 concepts of a graph, a board with 300 nodes).
+
+An AI that writes needs more: 3 ms for a usual graph with 12 concepts, and up to 5 ms for the most that it can send at once (20 concepts with 40 connections, or 30,000 characters of text). That is why there is not
+more in one call: 40 concepts with long texts needed 12 ms here.
 
 **At Cloudflare,** the limit of the free plan is 10 ms, and its computers are 3 to 4 times slower. Measured on the website on 2026-12-26 with
 `wrangler tail`, in 110 requests: median 3 ms, nine of ten below 9 ms, the worst 17 ms. None was stopped, because Cloudflare tolerates exceptions.

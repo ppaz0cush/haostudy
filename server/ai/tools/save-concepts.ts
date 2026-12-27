@@ -3,7 +3,7 @@ import { conceptChange, newConcept } from '../../concepts/concepts';
 import { conceptChangeSchema, newConceptSchema } from '../../concepts/schema';
 import { edit } from '../../shared/edit';
 import { placed, together } from '../../shared/steps';
-import { addressOf } from '../addresses';
+import { PATHS } from '../addresses';
 import { defineChange } from '../tool';
 import {
   firstText,
@@ -30,7 +30,13 @@ With \`id\`, only the fields that you send change; everything else stays, also i
 
 For other things: edit_text changes the text of a concept that exists, save_connections connects concepts, and create_graph creates several concepts with their connections and a board in one step, which is better for a whole subject.`,
   effect: 'changes',
-  input: z.strictObject({ concepts: z.array(concept).min(1).max(MOST_AT_ONCE) }),
+  input: z.strictObject({
+    concepts: z
+      .array(concept)
+      .min(1)
+      .max(MOST_AT_ONCE)
+      .meta({ description: 'What to create or change, in one step' }),
+  }),
   covers: ['POST /concepts', 'PATCH /concepts/{id}'],
   run({ editor, origin }, { concepts }) {
     requireShortEnough(concepts.flatMap((it) => [it.title, it.description, it.markdown]));
@@ -57,7 +63,7 @@ For other things: edit_text changes the text of a concept that exists, save_conn
           version,
           title,
           isNew: concepts[index]?.id === undefined,
-          url: addressOf(origin, 'concept', id),
+          url: origin + PATHS.concept(id),
         })),
       }),
     });

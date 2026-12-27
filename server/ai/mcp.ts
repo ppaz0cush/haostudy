@@ -4,10 +4,11 @@ import {
   ProtocolErrorCode,
   Server,
 } from '@modelcontextprotocol/server';
-import type { z } from '@hono/zod-openapi';
 import { ApiError, explainDatabaseError } from '../http/errors';
 import { describeTool } from './describe';
 import { INSTRUCTIONS } from './instructions';
+import { describeIssues } from './issues';
+import { MAX_ANSWER } from './size';
 import { Answer, type Content, type Tool, type ToolContext } from './tool';
 import { TOOLS } from './tools';
 import { createTranslator } from './words';
@@ -15,10 +16,9 @@ import { createTranslator } from './words';
 const inToolWords = createTranslator(TOOLS);
 
 /** Always the same, so it is made while the server starts, and not out of the time that a request has. */
-const LIST = TOOLS.map(describeTool).map((tool) => ({
-  ...tool,
-  description: inToolWords(tool.description),
-}));
+const LIST = TOOLS.map(describeTool).map(
+  (tool) => JSON.parse(inToolWords(JSON.stringify(tool))) as typeof tool,
+);
 const BY_NAME = new Map(TOOLS.map((tool) => [tool.name, tool]));
 
 interface Result {
@@ -33,27 +33,32 @@ const problem = (text: string): Result => ({
   isError: true,
 });
 
-const describeIssue = (issue: z.core.$ZodIssue): string =>
-  issue.code === 'unrecognized_keys'
-    ? `${issue.keys.map((key) => [...issue.path, key].join('.')).join(', ')}: there is no such field`
-    : `${issue.path.join('.') || 'arguments'}: ${issue.message}`;
-
 /** What does not work is an answer like any other, because the AI can do something about it. */
-async function callTool(tool: Tool, context: ToolContext, given: unknown): Promise<Result> {
+export async function callTool(tool: Tool, context: ToolContext, given: unknown): Promise<Result> {
   if (tool.effect !== 'reads' && context.session.permission !== 'write') {
     return problem(
       `Nothing was changed: “${context.session.name}” may only read in HaoStudy. The user can change that in the app under Settings, AI access. It counts at once, without connecting again`,
     );
   }
   const input = tool.input.safeParse(given);
-  if (!input.success) {
-    return problem(input.error.issues.slice(0, 5).map(describeIssue).join('; '));
-  }
+  if (!input.success) return problem(describeIssues(input.error));
   try {
     const found = await tool.run(context, input.data);
-    const { value, content } = found instanceof Answer ? found : new Answer(found);
+    const { value, content: more } = found instanceof Answer ? found : new Answer(found);
+    const content: Content[] = [{ type: 'text', text: JSON.stringify(value) }, ...more];
+    const length = content.reduce(
+      (sum, part) => sum + (part.type === 'text' ? part.text.length : 0),
+      0,
+    );
+    if (length > MAX_ANSWER) {
+      // Tools make parts and pages themselves, so this one has forgotten something.
+      console.error(JSON.stringify({ event: 'answer_too_long', tool: tool.name, length }));
+      return problem(
+        `The answer would have ${length} characters, and ${MAX_ANSWER} is the most. Ask for less: a smaller \`limit\`, fewer steps, or one thing at a time`,
+      );
+    }
     return {
-      content: [{ type: 'text', text: JSON.stringify(value) }, ...content],
+      content,
       ...(tool.output && { structuredContent: value as Record<string, unknown> }),
     };
   } catch (error) {

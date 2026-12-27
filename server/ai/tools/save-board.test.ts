@@ -1,16 +1,16 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { BoardDetail } from '../../boards/schema';
-import { startAi, type Ai } from '../../testing/ai';
+import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
 
 let program: Program;
-let ai: Ai;
+let ai: Writer;
 let a: string;
 let b: string;
 let c: string;
 beforeEach(async () => {
   program = await startProgram();
-  ai = await startAi();
+  ai = await startWriter();
   a = await program.create('/concepts', { title: 'Khoá phân tán' });
   b = await program.create('/concepts', { title: 'B' });
   c = await program.create('/concepts', { title: 'C' });

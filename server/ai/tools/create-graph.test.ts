@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
-import { startAi, type Ai } from '../../testing/ai';
+import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
 import { kind } from '../../testing/records';
 
@@ -18,7 +18,7 @@ interface Board {
 }
 
 let program: Program;
-let ai: Ai;
+let ai: Writer;
 beforeEach(async () => {
   program = await startProgram();
   await program.store([
@@ -28,7 +28,7 @@ beforeEach(async () => {
     },
     { ...kind('rlt_part'), value: { ...kind('rlt_part').value, name: 'is part of' } },
   ] as Parameters<Program['store']>[0]);
-  ai = await startAi();
+  ai = await startWriter();
 });
 
 const create = (graph: object) => ai.use<Created>('create_graph', graph);
@@ -206,7 +206,7 @@ it('creates nothing twice when the answer was lost, but does it again when it wa
 });
 
 it('is refused for an AI that may only read', async () => {
-  const reader = await startAi('read');
+  const reader = await startWriter('read');
   expect((await reader.use('create_graph', KAFKA)).error).toMatch(/read/i);
   expect(await count('/concepts')).toBe(0);
 });

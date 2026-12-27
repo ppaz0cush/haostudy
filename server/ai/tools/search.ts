@@ -2,8 +2,9 @@ import { z } from '@hono/zod-openapi';
 import { FOUND_TYPES } from '@/contract';
 import { searchQuery } from '../../search/schema';
 import { search } from '../../search/search';
+import { PATHS } from '../addresses';
+import { fitting, MAX_ANSWER, withShortTexts } from '../size';
 import { defineTool } from '../tool';
-import { addressOf } from '../addresses';
 
 const { query, archived, offset, limit } = searchQuery.shape;
 
@@ -21,7 +22,7 @@ export const searchTool = defineTool({
     offset,
     limit,
   }),
-  output: z.object({
+  output: z.looseObject({
     results: z.array(z.looseObject({ id: z.string(), title: z.string(), url: z.string() })),
     total: z.int(),
     next: z.int().nullable(),
@@ -33,10 +34,15 @@ export const searchTool = defineTool({
       types: types?.length ? types : undefined,
       titles: 'yes',
     });
+    const found = withShortTexts(items, 500).map((item) => ({
+      ...item,
+      url: `${origin}${PATHS[item.type](item.id)}`,
+    }));
+    const results = fitting(found, MAX_ANSWER - 100);
     return {
-      results: items.map((item) => ({ ...item, url: addressOf(origin, item.type, item.id) })),
+      results,
       total,
-      next,
+      next: results.length < found.length ? request.offset + results.length : next,
     };
   },
 });

@@ -27,6 +27,7 @@ export async function readTrash(
   db: D1Database,
   { id, revision }: Pick<WorkspaceRow, 'id' | 'revision'>,
   after: string | undefined,
+  limit = PAGE_SIZE,
 ): Promise<TrashPage> {
   const { results: rows } = await db
     .prepare(
@@ -36,10 +37,10 @@ export async function readTrash(
        SELECT s.*, (SELECT count(*) FROM steps) AS total FROM steps s
        WHERE (s.revision, s.step) < (?2, ?3) ORDER BY s.revision DESC, s.step DESC LIMIT ?4`,
     )
-    .bind(id, ...positionIn(after), PAGE_SIZE + 1)
+    .bind(id, ...positionIn(after), limit + 1)
     .all<EntryRow>();
-  const page = rows.slice(0, PAGE_SIZE);
-  const last = rows.length > PAGE_SIZE ? page.at(-1) : undefined;
+  const page = rows.slice(0, limit);
+  const last = rows.length > limit ? page.at(-1) : undefined;
   return {
     revision,
     entries: await describeEntries(db, id, page),
