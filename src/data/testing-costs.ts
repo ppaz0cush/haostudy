@@ -95,7 +95,7 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
     const answer = await response.arrayBuffer();
     costs.push({
       action,
-      request: `${init.method} ${new URL(url).pathname.replace(/^\/api\/v1/, '').replace(/(wsp|cpt|doc)_[\w-]+/, '{id}')}`,
+      request: `${init.method} ${new URL(url).pathname.replace(/^\/api\/v1/, '').replace(/(wsp|cpt|doc|brd|job)_[\w-]+/, '{id}')}`,
       cpu: performance.now() - start - meter.time,
       rowsRead: meter.rowsRead,
       rowsWritten: meter.rowsWritten,
@@ -208,10 +208,14 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
   action = 'Backup';
   await gateway.exportAll();
 
-  const program = programActions(async (method, path, content) => {
+  const program = programActions(async (method, path, content, job) => {
     const response = await measure(`http://localhost${API_PATH}${path}`, {
       method,
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+        ...(job && { 'X-HaoStudy-Job': job }),
+      },
       ...(content && { body: JSON.stringify(content) }),
     });
     if (!response.ok) throw new Error(`${action}: ${await response.text()}`);

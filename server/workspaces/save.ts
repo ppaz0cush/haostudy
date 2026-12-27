@@ -93,17 +93,17 @@ function logChanges(
             db
               .prepare(
                 `INSERT INTO changes (workspace_id, revision, table_name, record_id, kind, batch_id, step_id, at, actor, data_version, before)
-                 SELECT ?1, ?2, ?3, r.key, ${kind}, ?5, r.value, ?6, ?7, ?8, iif(t.id IS NULL, NULL, ${before(table)})
+                 SELECT ?1, ?2, ?3, r.value->>0, ${kind}, ?5, r.value->>1, ?6, ?7, ?8, iif(t.id IS NULL, NULL, ${before(table)})
                  FROM json_each(?4) r ${join} JOIN ${DEFINITIONS[table].table} t
-                 ON t.workspace_id = ?1 AND t.id = r.key WHERE true`,
+                 ON t.workspace_id = ?1 AND t.id = r.value->>0 WHERE true`,
               )
               .bind(
                 workspaceId,
                 revision,
                 table,
-                JSON.stringify(
-                  Object.fromEntries(logged.map((one) => [one.id, withStep ? stepOf(one) : null])),
-                ),
+                JSON.stringify([
+                  ...new Map(logged.map((one) => [one.id, withStep ? stepOf(one) : null])),
+                ]),
                 batch,
                 at,
                 actor,

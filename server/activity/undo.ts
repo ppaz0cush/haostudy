@@ -23,8 +23,8 @@ import { takeBackRecords } from './records';
 import { takeBackSettings } from './settings';
 
 /** How much one request takes back, roughly in characters, so that the computing time of the free plan is enough. */
-const PORTION = 300_000;
-/** Each one asks the database about ten times, and a request may do that 50 times. */
+const PORTION = 150_000;
+/** Each one needs all of the computing time again. */
 const ATTEMPTS = 4;
 
 export interface Progress {
