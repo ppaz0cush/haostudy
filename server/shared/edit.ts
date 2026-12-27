@@ -103,13 +103,15 @@ async function tryEdit<T extends object>(
   requireValid(changes, Number.POSITIVE_INFINITY);
   const since = positionOf(workspace);
   const batch = { workspaceId: workspace.id, revision: since.revision + 1, actor };
+  // Only the picture of a drawing is ever removed here, and the app makes it again. So it is nothing that a job has deleted.
+  const noted = changes.filter(({ table, value }) => value || table !== 'attachments');
   await saveChanges(
     db,
     workspace.id,
     { since, batch: crypto.randomUUID(), changes, lost: [], late: false },
     actor,
     [
-      ...(job ? noteChanges(db, batch, job, new Set(changes.map(({ table }) => table))) : []),
+      ...(job ? noteChanges(db, batch, job, new Set(noted.map(({ table }) => table))) : []),
       ...(repeatable ? rememberAnswer(db, repeatable, answer) : []),
     ],
   );

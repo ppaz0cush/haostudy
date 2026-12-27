@@ -12,8 +12,23 @@ export const CURRENT_WORKSPACE = "(SELECT id FROM workspaces WHERE status = 'cur
  */
 export const VERSION = "t.revision || '-' || substr(t.workspace_id, 5, 8)";
 
-export const versionAt = (workspaceId: string, revision: number): string =>
-  `${revision}-${workspaceId.slice(4, 12)}`;
+/**
+ * A drawing is stored once more as soon as a browser has made its picture. Nobody has changed it then, and an AI that has
+ * just drawn it can go on.
+ */
+export const versionIn = (table: TableName): string =>
+  table === 'drawings' ? 't.updated_at' : VERSION;
+
+/** The same for a record that this change has not saved yet. */
+export const versionAt = <K extends TableName>(
+  table: K,
+  value: WireRecords[K],
+  workspaceId: string,
+  revision: number,
+): string =>
+  table === 'drawings'
+    ? (value as WireRecords['drawings']).updatedAt
+    : `${revision}-${workspaceId.slice(4, 12)}`;
 
 /** Says something about the row `t`. Each value belongs to one "?". */
 export interface Condition {
@@ -176,7 +191,7 @@ export const prepareSelection = (
 ): D1PreparedStatement =>
   db
     .prepare(
-      `SELECT t.id, ${VERSION} AS version, ${SQL[table].record} AS record
+      `SELECT t.id, ${versionIn(table)} AS version, ${SQL[table].record} AS record
        ${Object.entries(also)
          .map(([name, expression]) => `, ${expression} AS ${name}`)
          .join('')} FROM ${DEFINITIONS[table].table} t

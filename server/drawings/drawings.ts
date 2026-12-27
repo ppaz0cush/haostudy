@@ -1,7 +1,7 @@
 import type { DrawingContent, Id } from '@/domain';
 import { toPage, type Page, type PageRequest } from '../shared/pages';
 import { notFound } from '../shared/references';
-import { CURRENT_WORKSPACE, VERSION } from '../shared/selection';
+import { CURRENT_WORKSPACE, versionIn } from '../shared/selection';
 import { describeElements } from './excalidraw/describe';
 import type { DrawingAnswer, ElementsAnswer } from './schema';
 
@@ -29,7 +29,7 @@ const SHOWN = `
 /** Without the content, which can be large and which only the drawing program understands. */
 const DRAWING = `json_object(
   'id', t.id,
-  'version', ${VERSION},
+  'version', ${versionIn('drawings')},
   'text', t.plain_text,
   'shownIn', (
     SELECT json_object('type', o.type, 'id', o.id, 'title', o.title)
@@ -93,7 +93,7 @@ export async function getDrawingContent(db: D1Database, id: Id): Promise<string>
 export async function getElements(db: D1Database, id: Id): Promise<ElementsAnswer> {
   const row = await db
     .prepare(
-      `SELECT t.content, ${VERSION} AS version FROM drawings t
+      `SELECT t.content, ${versionIn('drawings')} AS version FROM drawings t
        WHERE t.workspace_id = ${CURRENT_WORKSPACE} AND t.id = ?`,
     )
     .bind(id)

@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
 import type { UndoProgress } from '@/contract';
 import { startWriter, type Writer } from '../testing/ai-writer';
+import { storePicture } from '../testing/pictures';
 import { startProgram, type Program } from '../testing/program';
 import { concept, drawing, text } from '../testing/records';
 
@@ -24,11 +25,11 @@ const blocks = () =>
   env.DB.prepare("SELECT blocks FROM documents WHERE id = 'doc_a'").first<string>('blocks');
 const stored = (id: string) =>
   env.DB.prepare('SELECT content, preview FROM drawings WHERE id = ?1').bind(id).first();
-/** As a browser does that has shown it. */
-const addPicture = (id: string) =>
-  env.DB.prepare(`UPDATE drawings SET preview = '{"attachmentId":"att_1"}' WHERE id = ?1`)
-    .bind(id)
-    .run();
+
+const kindsIn = async (job: string) => {
+  const { items } = await ai.use<{ items: { type: string }[] }>('list_ai_activity', { job });
+  return items.map(({ type }) => type);
+};
 
 const ELEMENTS = [
   { id: 'a', kind: 'box', words: 'Người đọc' },
@@ -40,15 +41,18 @@ it('takes back what an AI has drawn, and brings it back, never with the picture 
   const before = await blocks();
   const { id, version, job: made } = await draw('Draw', { into: 'cpt_a', elements: ELEMENTS });
   const [first, shown] = [await stored(id), await blocks()];
+  await storePicture(program, id);
   const elements = [{ id: 'a', words: 'Mới' }];
   const { job: changed } = await draw('Change', { id, version, elements });
   const second = await stored(id);
   expect(second).not.toEqual(first);
+  // The picture from before is gone, and that is nothing that he has to know.
+  expect(await kindsIn(changed)).toEqual(['drawing']);
 
-  await addPicture(id);
+  await storePicture(program, id);
   await undo(changed);
   expect(await stored(id)).toEqual(first);
-  await addPicture(id);
+  await storePicture(program, id);
   await undo(changed, true);
   expect(await stored(id)).toEqual(second);
 

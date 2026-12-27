@@ -91,7 +91,7 @@ export class WorkingCopy implements Tx {
       id,
       value,
       also: {},
-      version: isUnchanged ? before.version : versionAt(workspaceId, revision + 1),
+      version: isUnchanged ? before.version : versionAt(table, value, workspaceId, revision + 1),
     };
   }
 

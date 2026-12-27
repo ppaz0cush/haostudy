@@ -1,7 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
-import type { RecordChange } from '@/contract';
-import type { DrawingContent } from '@/domain';
+import { storePicture } from '../testing/pictures';
 import { startProgram, type Program } from '../testing/program';
 import { attempt, drawing, text } from '../testing/records';
 import type { DrawingAdded, DrawingAnswer, ElementsAnswer } from './schema';
@@ -16,8 +15,6 @@ const READ_WITH_CACHE = [
   { id: 'cache', kind: 'box', words: 'Redis', color: 'red' },
   { id: 'get', kind: 'arrow', from: 'app', to: 'cache', words: 'GET user:42' },
 ];
-
-const FILE = 'a'.repeat(64);
 
 let program: Program;
 let concept: string;
@@ -41,30 +38,6 @@ const contentOf = async (id: string) =>
   (await program.send('GET', `/drawings/${id}/content`)).text();
 const count = (table: string) =>
   env.DB.prepare(`SELECT count(*) AS count FROM ${table}`).first<number>('count');
-
-/** As the app stores a picture that it has made. */
-const picture = async (id: string): Promise<RecordChange[]> => {
-  const content = await contentOf(id);
-  const at = '2026-01-02T03:04:05.678Z';
-  const { plainText } = JSON.parse(content) as DrawingContent;
-  const preview = { attachmentId: 'att_1', width: 640, height: 320, contentKey: 'k' };
-  const file = {
-    id: 'att_1',
-    name: 'x.svg',
-    mimeType: 'image/svg+xml',
-    size: 1,
-    sha256: FILE,
-    createdAt: at,
-  };
-  return [
-    { table: 'attachments', id: 'att_1', value: file },
-    {
-      table: 'drawings',
-      id,
-      value: { id, content, plainText, preview, conflicts: `[${content}]`, createdAt: at, updatedAt: at }, // prettier-ignore
-    },
-  ];
-};
 
 it('a drawing goes into a text in one step, where it was asked for', async () => {
   const [first] = await partsOf(concept);
@@ -104,8 +77,8 @@ it('a drawing is not there without a text that shows it', async () => {
 
 it('a change takes the picture away in the same step, and keeps what waits for the user', async () => {
   const { id } = await draw();
-  await env.DB.prepare('INSERT INTO files VALUES (?1, 1, ?2)').bind(FILE, '').run();
-  await program.store(await picture(id));
+  await storePicture(program, id);
+  await env.DB.prepare("UPDATE drawings SET conflicts = json_array('{}')").run();
   const before = await program.ask<DrawingAnswer>('GET', `/drawings/${id}`);
   expect(before.picture).not.toBeNull();
 
@@ -135,6 +108,15 @@ it('a change that is based on something old saves nothing', async () => {
   });
   expect(response.status).toBe(412);
   expect(await contentOf(id)).toBe(content);
+});
+
+it('the picture that the app makes is no change that an AI has to read first', async () => {
+  const { id, version } = await draw();
+  await storePicture(program, id);
+  const headers = { 'If-Match': `"${version}"` };
+  const change = { removeIds: ['get'] };
+  expect((await program.send('PATCH', `/drawings/${id}`, change, headers)).status).toBe(200);
+  expect((await program.send('PATCH', `/drawings/${id}`, change, headers)).status).toBe(412);
 });
 
 it('drawings of an attempt are only read, and huge ones too', async () => {
