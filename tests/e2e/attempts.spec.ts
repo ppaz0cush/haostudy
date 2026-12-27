@@ -125,6 +125,8 @@ test.describe('a full attempt', () => {
 
     await page.keyboard.press('Escape');
     await page.keyboard.press('Control+Enter');
+    // The keys for rating only work once it is asked for, which takes a moment on a slow computer.
+    await expect(page.getByRole('group', { name: 'How well did you recall it?' })).toBeVisible();
     await page.keyboard.press('4');
     await expect(page.getByText(/^2 \/ /)).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Your attempt' })).toHaveValue('');
