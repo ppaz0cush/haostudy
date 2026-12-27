@@ -116,9 +116,20 @@ describe('fetch', () => {
         },
       ],
       questions: [{ id: question, title: 'Why slots?', confidence: null }],
-      mentionedBy: [{ id: redis }],
     });
     expect((await read(redis!)).metadata.archivedAt).toEqual(expect.any(String));
+  });
+
+  it('explains an address that leads to nothing, and knows only the sections that there are', async () => {
+    for (const address of ['/api', '/api/v1/files']) {
+      await expect(read(address)).rejects.toThrow('leads to nothing in HaoStudy');
+    }
+    for (const address of ['/settings/constructor', '/settings/__proto__', '/settings/nothing']) {
+      expect(await read(address)).toMatchObject({
+        title: expect.any(String),
+        text: expect.any(String),
+      });
+    }
   });
 
   it('leaves out what there is no room for, and says how to get it', async () => {

@@ -3,14 +3,8 @@ import { getConcept } from '../../concepts/concepts';
 import { getConnection, listConnections } from '../../connections/connections';
 import { getKind } from '../../connections/kinds';
 import type { ConnectionAnswer } from '../../connections/schema';
-import { findMentions } from '../../mentions/mentions';
 import { PATHS } from '../addresses';
 import { namesOf, paragraphs, type Reader } from './thing';
-
-export const mentionsOf = async (db: D1Database, of: Id) => {
-  const { items, total } = await findMentions(db, { of, limit: 50, offset: 0 });
-  return { items, total, rest: 'list_records with `kind` mentions and `of`' };
-};
 
 /** As one of its two concepts sees it. */
 const seenFrom = (conceptId: Id, connection: ConnectionAnswer) => {
@@ -31,11 +25,10 @@ const seenFrom = (conceptId: Id, connection: ConnectionAnswer) => {
   };
 };
 
+/** What mentions it is left to `list_records`: that looks through all texts, and an AI may read everything one after the other. */
 export const readConcept: Reader = async ({ DB: db }, id) => {
-  const [concept, mentionedBy] = await Promise.all([
-    getConcept(db, id, ['document', 'connections', 'boards', 'questions', 'topics']),
-    mentionsOf(db, id),
-  ]);
+  const parts = ['document', 'connections', 'boards', 'questions', 'topics'] as const;
+  const concept = await getConcept(db, id, [...parts]);
   const { document, connections = [], boards = [], questions = [], ...rest } = concept;
   const { title, topicIds: _, subpageIds, ...fields } = rest;
   return {
@@ -57,7 +50,6 @@ export const readConcept: Reader = async ({ DB: db }, id) => {
         rest: 'list_records with `kind` questions and `conceptIds`',
       },
       boards: { items: boards, rest: 'list_records with `kind` boards and `conceptIds`' },
-      mentionedBy,
     },
   };
 };

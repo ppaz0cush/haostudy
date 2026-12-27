@@ -138,6 +138,6 @@ On your own computer there are no such limits. At Cloudflare:
   midnight UTC. With 500 concepts and 1,000 questions, a search costs 3,000 to 8,000 rows, and so do `/overview`, `/mentions` and two steps in `/graph`:
   500 a day are fine. After an import, preparing all texts costs about 70,000 rows, once. A search and `/overview` grow with the content, so with five
   times as much, stay below 100. Keep the ids that you have found instead of searching for them again, because one concept or question costs a few
-  hundred rows at most.
+  hundred rows at most, without what mentions it.
 - **Very long texts** (more than about 300 paragraphs, or 20 pages) can take more time than the free plan allows for a request. Read
   them with `format=text` or `format=blocks`, which reach three times as far. A change that was stopped has changed nothing.

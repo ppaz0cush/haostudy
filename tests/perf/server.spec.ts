@@ -12,6 +12,12 @@ const CPU_LIMIT = {
 };
 /** An AI rarely sends as much as it may. When such a request is stopped nothing was saved, and it sends less. */
 const RARE = 'AI, at most';
+/**
+ * An AI may read everything that there is, one after the other, and the free plan allows 5 million rows a day. So what it reads one by one must not
+ * look through everything each time.
+ */
+const ONE_BY_ONE = ['AI: a concept with everything', 'AI: a question with everything'];
+const MOST_ROWS = 500;
 const RUNS = 15;
 /** Something that happens once may have been slow for any reason. */
 const ENOUGH = 5;
@@ -42,6 +48,9 @@ for (const dataset of ['demo', 'stress'] as const) {
       return {
         key,
         isSlow: costs.length >= ENOUGH && typical(cpu) > limit,
+        readsTooMuch:
+          ONE_BY_ONE.some((action) => key.startsWith(action)) &&
+          largest(counted, 'rowsRead') > MOST_ROWS,
         text: [
           `${costs.length}`.padStart(5),
           ...[cpu[0]!, typical(cpu), Math.max(...cpu)].map((time) => time.toFixed(1).padStart(7)),
@@ -63,5 +72,6 @@ for (const dataset of ['demo', 'stress'] as const) {
       ].join('\n'),
     );
     expect(lines.filter(({ isSlow }) => isSlow).map(({ key }) => key)).toEqual([]);
+    expect(lines.filter(({ readsTooMuch }) => readsTooMuch).map(({ text }) => text)).toEqual([]);
   });
 }

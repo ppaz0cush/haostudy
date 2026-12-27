@@ -109,4 +109,21 @@ strangers can store, logs, the connection of an open tab, and going back to the 
 
 ### Not covered here
 
-The reading tools, which were merged afterwards, and the library that speaks the protocol. No test was run.
+The library that speaks the protocol. No test was run.
+
+## Reading by AIs, and who may do what, 2026-12-27
+
+Another independent agent read all of step 1 (commit `dacc58f`), now with the reading tools, and tried the doubtful points in the Workers runtime: every route as everybody who is not the user, 140 calls of
+the tools with a comparison of all tables before and after, and 35 real secrets that were looked for in every answer.
+
+**Result: 5 findings, all fixed** in `1e906f0`. No way in without the password, no way from "Read only" to a change, and no password, hash or token in any answer.
+
+| #   | Severity  | State | Finding                                                                                            | Where                          |
+| --- | --------- | ----- | -------------------------------------------------------------------------------------------------- | ------------------------------ |
+| 18  | 🟡 MEDIUM | fixed | An AI that reads everything once uses up the 5 million rows of a day, and the app stops until 7:00 | `server/ai/things`             |
+| 19  | ⚪ LOW    | fixed | Reading a text file of 2 MB needs more computing than the free plan allows                         | `server/ai/tools/file.ts`      |
+| 20  | ⚪ LOW    | fixed | After going back to the version before, connections can neither be seen nor ended (now said there) | `docs/deployment.md`           |
+| 21  | ⚪ LOW    | fixed | A future table with secrets would be given to every key, and no test would notice                  | `server/maintenance/tables.ts` |
+| 22  | ⚪ LOW    | fixed | `fetch` answers a few odd addresses with an error                                                  | `server/ai/pages.ts`           |
+
+Not covered: a published website, a real AI, and the page `/connect` in a browser.

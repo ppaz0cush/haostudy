@@ -3,14 +3,12 @@ import { listAttempts } from '../../questions/reviews';
 import { toAttempt, toReview } from '../../questions/schema';
 import { readRecord } from '../../shared/read';
 import { PATHS } from '../addresses';
-import { mentionsOf } from './knowledge';
 import { fieldsOf, markdownOf, namesOf, paragraphs, type Reader } from './thing';
 
 export const readQuestion: Reader = async ({ DB: db }, id) => {
-  const [question, attempts, mentionedBy] = await Promise.all([
+  const [question, attempts] = await Promise.all([
     getQuestion(db, id, ['answer', 'reviews', 'concepts']),
     listAttempts(db, id, { limit: 20, offset: 0 }),
-    mentionsOf(db, id),
   ]);
   const { answer, reviews = [], concepts = [], ...rest } = question;
   const { title, topicIds, subpageIds, conceptIds: _, ...fields } = rest;
@@ -42,7 +40,6 @@ export const readQuestion: Reader = async ({ DB: db }, id) => {
         total: attempts.total,
         rest: 'list_records with `kind` attempts and `questionId`',
       },
-      mentionedBy,
     },
   };
 };

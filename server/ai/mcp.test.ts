@@ -42,6 +42,23 @@ describe('the address for AIs', () => {
     }
   });
 
+  it('carries out ten calls in one request and no more, as only older clients send them', async () => {
+    const { token } = await createSession(env.DB, 'key', 'Reader', 'read');
+    const calls = Array.from({ length: 12 }, (_, id) => ({
+      jsonrpc: '2.0',
+      id,
+      method: 'tools/call',
+      params: { name: 'get_settings', arguments: {} },
+    }));
+    const response = await post(calls, {
+      Authorization: `Bearer ${token}`,
+      'MCP-Protocol-Version': '2025-03-26',
+    });
+    const text = await response.text();
+    expect(text.match(/"id":\d+/g)).toHaveLength(12);
+    expect(text.match(/at most 10 calls/g)).toHaveLength(2);
+  });
+
   it('answers a client of the standard, and names what each tool does', async () => {
     const { token } = await createSession(env.DB, 'key', 'Reader', 'read');
     const client = await connectAi(token);
