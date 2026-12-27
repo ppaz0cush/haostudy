@@ -7,12 +7,15 @@ import type { Job } from './jobs';
 /**
  * Writes down what a job (?1) makes of the records in `source`: how each of them was before and is after it. When it has
  * changed a record earlier and nobody else has since, that note goes on, so that a text written in ten steps is one change.
+ * Something deleted is still as the job has left it when nobody has deleted it once more.
  */
 const noteFrom = (source: string) => `
   INSERT INTO ai_changes
     (workspace_id, table_name, record_id, first_revision, revision, job_id, data_version, before, after)
   SELECT c.workspace_id, c.table_name, c.record_id, coalesce(
-    (SELECT iif(n.job_id = ?1 AND n.data_version = ?2 AND n.after = c.before, n.first_revision, NULL)
+    (SELECT iif(n.job_id = ?1 AND n.data_version = ?2 AND n.after IS c.before AND (n.after IS NOT NULL OR NOT EXISTS (
+         SELECT 1 FROM changes d WHERE d.workspace_id = n.workspace_id AND d.table_name = n.table_name
+         AND d.record_id = n.record_id AND d.kind = 'delete' AND d.revision > n.revision)), n.first_revision, NULL)
      FROM ai_changes n
      WHERE n.workspace_id = c.workspace_id AND n.table_name = c.table_name AND n.record_id = c.record_id
      ORDER BY n.first_revision DESC LIMIT 1), c.revision), c.revision, ?1, ?2, c.before, c.after

@@ -44,6 +44,7 @@ import {
   reverseRelationship,
   type CollectionName,
   type Id,
+  type Question,
   type Tx,
 } from '..';
 
@@ -360,6 +361,51 @@ describe('taking back what a job has deleted', () => {
     he((tx) => deleteRelationships(tx, [second]));
     expect(undo()).toEqual([]);
     expect(get('relationships', first).label).toBe('khi hết hạn ⏳');
+  });
+
+  describe('something that was deleted and put back', () => {
+    const remove = (tx: Tx) => deleteQuestions(tx, [question]);
+    const putBack = (title: string) => (tx: Tx) => tx.put('questions', { ...had, title });
+    let question: Id;
+    let had: Question;
+    beforeEach(() => {
+      question = he((tx) => createQuestion(tx, { title: 'Vì sao? ⏳' }).id);
+      had = get('questions', question);
+    });
+
+    it('stays deleted when the user has deleted it at last', () => {
+      ai(remove);
+      he(putBack('Của tôi'));
+      he(remove);
+      ai(putBack('Của tôi'));
+      he(remove);
+      expect(undo()).toEqual([]);
+      expect(has('questions', question)).toBe(false);
+    });
+
+    it('is as before when the job has put it back and changed it', () => {
+      ai(remove);
+      ai(putBack(had.title));
+      ai((tx) => updateQuestions(tx, [question], { title: 'AI' }));
+      expect(undo()).toEqual([]);
+      expect(get('questions', question).title).toBe('Vì sao? ⏳');
+    });
+
+    it('is named when the job has changed it before the user has put it back', () => {
+      ai((tx) => updateQuestions(tx, [question], { title: 'AI' }));
+      ai(remove);
+      he(putBack('AI'));
+      expect(undo()).toEqual(['AI: changed title']);
+    });
+
+    it('is named when the job has put back what somebody else had deleted, and others have gone on', () => {
+      ai((tx) => updateQuestions(tx, [question], { priority: 'high' }));
+      he(remove);
+      ai(putBack(had.title));
+      he((tx) => updateQuestions(tx, [question], { title: 'Của tôi' }));
+      ai(remove);
+      expect(undo()).toEqual(['Của tôi: changed']);
+    });
   });
 
   it('gives back what the user had put there again himself, not what was there before', () => {

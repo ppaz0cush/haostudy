@@ -6,11 +6,11 @@ import {
 } from '../entities';
 import { summarizeReviews, takeBackCorrection } from '../operations/questions';
 import { isSameConnection } from '../operations/relationships';
-import { fitRestored, listsOf } from '../operations/restoring';
+import { afterDeletion, fitRestored, listsOf } from '../operations/restoring';
 import { indexBy } from '../queries/indexes';
 import { idsIn, textFieldsOf } from '../references';
 import { isSame } from '../same';
-import type { CollectionName, EntityChange, Tx } from '../transaction';
+import type { CollectionName, Collections, EntityChange, Tx } from '../transaction';
 import { neededOf, removeCreated, workedOnSince, type RecordRef, type Use } from './created';
 import { takeBackFields, workedOnFields } from './record';
 
@@ -68,7 +68,10 @@ export function takeBackJob(
     workedOn.add(id);
     stays.set(existing.get(id)!, { because: 'changed', fields: textFieldsOf(collection) });
   }
+  const deletedSince = new Set<Id>();
   for (const [id, history] of indexBy(notes, (note) => [note.id])) {
+    const isThere = now.get(history[0]!.collection, id) !== undefined;
+    if (history[0]!.after && !isThere) deletedSince.add(id);
     const creation = history.at(-1)!;
     if (creation.before) continue;
     isNew.add(id);
@@ -80,15 +83,17 @@ export function takeBackJob(
     stays.set(ref, { because: 'changed', fields: [...all] });
   }
 
-  // What was created and goes is not taken back one by one.
-  const changes = notes.filter(({ id }) => !isNew.has(id) || workedOn.has(id));
+  // What was created and goes is not taken back one by one, and what somebody has deleted at last does not return.
+  const changes = notes.filter(
+    ({ id, after }) => (!isNew.has(id) || workedOn.has(id)) && !(deletedSince.has(id) && !after),
+  );
   const ratings = takeBackChanges(tx, changes, stays);
   keepConnections(tx, now, changes, (id) => isNew.has(id) && !workedOn.has(id), stays);
 
   leaveOut(tx, changes, stays);
 
   const lost = new Set(
-    changes.flatMap(({ collection, id, before, after }) =>
+    notes.flatMap(({ collection, id, before, after }) =>
       before && !after && !tx.get(collection, id) ? id : [],
     ),
   );
@@ -111,9 +116,11 @@ export function takeBackJob(
   // Of two that say the same, the one returns that was there last.
   fitRestored(tx, now, changes.toReversed());
   for (const note of changes) {
+    const isThere = tx.get(note.collection, note.id) !== undefined;
     // It has not returned, because there is another one in its place.
-    const isGone = stays.get(note)?.because === 'changed' && !tx.get(note.collection, note.id);
-    if (isGone) stays.set(note, { because: 'deleted' });
+    if (stays.get(note)?.because === 'changed' && !isThere) stays.set(note, { because: 'deleted' });
+    // The job has put it back after somebody else had deleted it, and there is work of others in it since.
+    if (!note.before && !isNew.has(note.id) && isThere) stays.set(note, { because: 'changed' });
   }
   findLostLabels(tx, changes, stays);
   for (const { collection, id, before, after } of changes) {
@@ -140,12 +147,16 @@ const ratingOf = ({ confidence, lastReviewedAt }: Rating): Rating => ({
 function takeBackChanges(tx: Tx, notes: readonly JobNote[], stays: Stays): ReadonlyMap<Id, Rating> {
   const ratings = new Map<Id, Rating>();
   const repeated = findRepeated(notes);
+  const originals = new Map(notes.map((note) => [note.id, note.before]));
   for (const note of notes) {
     const { collection, id, before, after } = note;
     if (!before) continue;
     const current = tx.get(collection, id);
     if (!after) {
       if (!current && !repeated.has(note)) tx.put(collection, before);
+      const earlier = [before, originals.get(id) ?? []].flat();
+      const fields = current ? restoredOtherwise(note, current, earlier) : [];
+      if (fields.length > 0) stays.set(note, { because: 'changed', fields });
       continue;
     }
     if (!current) {
@@ -158,6 +169,25 @@ function takeBackChanges(tx: Tx, notes: readonly JobNote[], stays: Stays): Reado
     if (stayed.length > 0) stays.set(note, { because: 'changed', fields: stayed });
   }
   return ratings;
+}
+
+/**
+ * Something that the job has deleted is there again, because somebody else has put it back. The job can have changed it
+ * before that, and others since: these are the fields that are not as they were in `earlier`. Links are left out, because
+ * some of them may still return, and so is a confidence, because it comes from practice.
+ */
+function restoredOtherwise(
+  { collection }: JobNote,
+  current: Collections[CollectionName],
+  earlier: readonly Collections[CollectionName][],
+): string[] {
+  const [found, ...had] = [current, ...earlier].map((it) =>
+    afterDeletion(collection, it, () => true),
+  );
+  const [first = [], ...others] = had.map((it) => workedOnFields(it, found!));
+  return first.filter(
+    (field) => field !== 'confidence' && others.every((fields) => fields.includes(field)),
+  );
 }
 
 /** What the job had removed before somebody put it back, and the job removed that as well. Only the last one returns. */

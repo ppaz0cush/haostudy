@@ -25,7 +25,8 @@ export const get = <K extends CollectionName>(collection: K, id: Id): Collection
   (state()[collection] as ReadonlyMap<Id, Collections[K]>).get(id)!;
 export const has = (collection: CollectionName, id: Id) => state()[collection].has(id);
 
-let notes: (JobNote & { job: string })[] = [];
+/** `isOver` when somebody else has deleted it once more, after putting back what the job had deleted. */
+let notes: (JobNote & { job: string; isOver?: boolean })[] = [];
 export const notesOf = (job = 'job') => notes.filter((note) => note.job === job);
 export const forgetJobs = () => void (notes = []);
 
@@ -45,14 +46,22 @@ function apply<T>(work: (tx: Tx) => T) {
   applyEntityChanges(changes);
   return { result, changes };
 }
+const latestNoteOf = (id: Id) => notes.findLast((note) => note.id === id);
 /** The user does something. */
-export const he = <T>(work: (tx: Tx) => T): T => apply(work).result;
+export function he<T>(work: (tx: Tx) => T): T {
+  const { result, changes } = apply(work);
+  for (const { id, after } of changes)
+    if (!after) Object.assign(latestNoteOf(id) ?? {}, { isOver: true });
+  return result;
+}
 /** An AI does something, which is noted as the server does it. */
 export function ai<T>(work: (tx: Tx) => T, job = 'job'): T {
   const { result, changes } = apply(work);
   for (const change of changes) {
-    const latest = notes.findLast(({ id }) => id === change.id);
-    if (latest?.job === job && isSame(latest.after, change.before)) {
+    const latest = latestNoteOf(change.id);
+    const isUntouched =
+      latest && isSame(latest.after, change.before) && (latest.after || !latest.isOver);
+    if (latest?.job === job && isUntouched) {
       Object.assign(latest, { after: change.after });
     } else notes.push({ ...change, job });
   }

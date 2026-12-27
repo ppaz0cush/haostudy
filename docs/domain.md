@@ -85,7 +85,8 @@ the user or another AI has done since stays, with everything that this needs:
 
 - **A field** goes back if it still has the value from the AI. In a list, what the AI added goes, what it removed comes back, and the rest stays. The place
   on a board is one value.
-- **What it deleted** comes back, unless it is there again.
+- **What it deleted** comes back, unless it is there again. When the job has put it back itself and the user has deleted it since, that is his decision, and it
+  stays deleted.
 - **What it created** goes into the trash as one entry, unless somebody has worked on it, in its text or in a drawing in it, or something that stays
   needs it: a connection, a place on a board, a question, or a link in a text. New dates are no work, and neither is arranging things on a board that is new as well.
 - **A text** goes back block by block, and a toggle with everything in it is one block. What the user has written stays, and so does a block that both have
