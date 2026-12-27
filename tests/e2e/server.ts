@@ -30,8 +30,8 @@ export interface TestServer {
   setPassword: (password: string) => Promise<void>;
   /** Uses the API as a program with a key does. */
   request: <T>(method: string, path: string, body?: object) => Promise<T>;
-  /** A key for an AI that may only read. */
-  createKey: () => Promise<string>;
+  /** A key for an AI. */
+  createKey: (permission: 'read' | 'write') => Promise<string>;
   /** Saves as the app in another browser does. Programs are not allowed to. */
   saveFromBrowser: (path: string, body: object) => Promise<void>;
   stop: () => Promise<void>;
@@ -60,7 +60,7 @@ export async function startTestServer(
       db: Database,
       kind: string,
       name: string,
-      permission?: 'read',
+      permission?: 'read' | 'write',
     ) => Promise<{ token: string }>;
   }>('server/auth/sessions.ts');
   const { createPasswordParameters, deriveProof } = await loadTypeScript<{
@@ -159,7 +159,7 @@ export async function startTestServer(
       const { token } = await createSession(db, 'key', 'Another program');
       return (await ask(method, resource, body, { Authorization: `Bearer ${token}` })) as T;
     },
-    createKey: async () => (await createSession(db, 'key', 'AI', 'read')).token,
+    createKey: async (permission) => (await createSession(db, 'key', 'AI', permission)).token,
     async saveFromBrowser(resource, body) {
       const { token } = await createSession(db, 'browser', 'Another computer');
       const headers = { Cookie: `${cookieNameAt(origin)}=${token}`, Origin: origin };

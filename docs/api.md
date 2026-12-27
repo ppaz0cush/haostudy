@@ -83,6 +83,20 @@ api POST /documents/cpt_…/blocks -d '{"after":"<id>","markdown":"Another one."
 A text is addressed by the id of its concept, question or template. The text of an attempt can be read in the same way, but not changed: it
 says what the user knew on that day.
 
+**A drawing** is a flat list of boxes, words and arrows. Nobody has to say where they are: the server arranges them, and the user can go on
+drawing. It goes to the end of a text, or `after` one of its blocks:
+
+```bash
+api POST /drawings -d '{"into":"cpt_…","caption":"How a write travels","elements":[
+  {"id":"app","kind":"box","words":"App"},{"id":"cache","kind":"box","words":"Cache","color":"red"},
+  {"id":"write","kind":"arrow","from":"app","to":"cache","words":"writes"}]}'
+api GET /drawings/drw_…/elements                        # also of one that the user has drawn
+api PATCH /drawings/drw_… -d '{"elements":[{"id":"cache","words":"Redis"}],"removeIds":["write"]}'
+```
+
+Everything else in it stays as it is. Only a browser can make the picture, so there is none after a change until an open app has shown the
+drawing.
+
 ## Rules
 
 - **Only what is sent changes.** A list, such as `topicIds`, is replaced as a whole.
@@ -107,6 +121,7 @@ says what the user knew on that day.
 | What happened                                   | How to take it back                                                                                                                                                                               |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A text was changed                              | The answer contains the blocks from before as `removed`. Send them again as `blocks`                                                                                                              |
+| A drawing was changed                           | Send its elements from before, or the user takes the earlier one from "Version history…", "Drawings"                                                                                              |
 | A field was changed                             | Send the old value. So read before you change something. For concepts and questions, the app shows it, too                                                                                        |
 | Something was created                           | Delete it                                                                                                                                                                                         |
 | Something was deleted                           | The user restores it from the trash in the app, with its connections, its places on boards and its reviews                                                                                        |

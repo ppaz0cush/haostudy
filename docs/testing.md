@@ -81,7 +81,8 @@ tabs and other things that take time are waited for by their effect, never for a
   content on it. Ids are stable (`cpt_rate-limiting`, `brd_redis-overview`), so tests can open pages directly.
   `test.use({ startWith: 'nothing' })` starts without a password and without data.
 - `own-computer.spec.ts` is the exception: it runs the real `npm start` and the tools, with a data folder and a port of its own.
-- `tests/e2e/stored.ts` looks at what the server has stored, and changes it as another computer would.
+- `tests/e2e/stored.ts` looks at what the server has stored, and changes it as another computer would. `tests/e2e/canvas.ts` draws in Excalidraw
+  and moves what is on its canvas.
 - A test fails when the page logs an error to the console or violates the security policy (`public/_headers`). `allowErrors` takes one expression for errors that are expected.
 - `reload(page)` waits until everything is saved. To test what happens in the last moment, use `page.reload()`.
 - Keys go nowhere before the app has started. Use `visit(page, path)` instead of `page.goto` when a test begins with one.

@@ -10,7 +10,7 @@ async function connectAi(server: TestServer) {
   const client = new Client({ name: 'test', version: '1' });
   await client.connect(
     new StreamableHTTPClientTransport(new URL('/mcp', server.url), {
-      requestInit: { headers: { Authorization: `Bearer ${await server.createKey()}` } },
+      requestInit: { headers: { Authorization: `Bearer ${await server.createKey('read')}` } },
     }),
   );
   /** The object of the answer, and everything as text. */

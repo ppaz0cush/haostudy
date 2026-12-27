@@ -40,4 +40,4 @@ otherwise come from the internet. The pen and libraries are hidden in `excalidra
 for them.
 
 Tests: `src/data/drawings.test.ts` (storage), `DrawingView.test.tsx` (never an old picture), `tests/e2e/drawings.spec.ts` (everything
-visible).
+visible), `tests/e2e/drawings-by-ai.spec.ts` (what an AI makes and changes, in tabs that are open).
