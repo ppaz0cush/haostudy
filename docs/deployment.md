@@ -150,7 +150,7 @@ next day; your present data stays in use until it is complete. A full database s
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 100,000 requests to the server a day | A few when it opens, then one for each save, image or pause while searching                                                                                       |
 | 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000                                                                                                       |
-| 5 million rows read a day            | Demo content: 17,000 for a new browser, up to 8,000 for a search in texts, so 600 searches. An AI that reads every concept and question of it once: about 240,000 |
+| 5 million rows read a day            | Demo content: 17,000 for a new browser, up to 8,000 for a search in texts, so 600 searches. An AI that reads every concept and question of it once: about 300,000 |
 | 500 MB for the database              | The complete demo content needs 6 MB                                                                                                                              |
 | 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                                                                                                                         |
 | 10 ms of computing per request       | Usual requests need 3 ms there, a few up to 17, and none was stopped ([measured](testing.md#performance))                                                         |
