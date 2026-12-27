@@ -21,7 +21,7 @@ import {
   type Remainder,
   type Thing,
 } from './outline';
-import { clueOfText, type Clue } from './reasons';
+import { clueOfContent, type Clue } from './reasons';
 
 type Version = readonly [table: ContentTable, id: Id, revision: number | string | null];
 /** How a batch has written a text or drawing; undefined when this version is not there any more. */
@@ -184,7 +184,10 @@ export async function takeBackContents(
     return value ? [{ table: thing.table, id: thing.id, value, keepsVersion: true }] : [];
   });
   const clues = [...stays].flatMap(([note, stay]) =>
-    stay.because === 'changed' ? clueOfText(note, stay) : [],
+    // A block can also stay because of a drawing in it.
+    stay.because === 'changed' && touchedDrawings.size === 0
+      ? clueOfContent(note, note.after, stay)
+      : [],
   );
   return { changes, stays, clues };
 }

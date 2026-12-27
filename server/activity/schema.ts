@@ -114,10 +114,10 @@ const staySchema = named(
     blockIds: z.array(z.string()).meta({ description: 'Of a text, the blocks that stay' }),
     excerpts: z.array(z.string()).meta({ description: 'How the first of these blocks begin' }),
     neededBy: orNull(thing),
-    job: z
-      .object({ id: z.string(), actor: z.string(), title: z.string() })
-      .nullable()
-      .meta({ description: 'The other job that has changed or needs it. Undo that one first' }),
+    job: z.object({ id: z.string(), actor: z.string(), title: z.string() }).nullable().meta({
+      description:
+        'The other job that has done all of this, if that is certain. It can be undone first. null does not mean that it was the user',
+    }),
   }),
   {
     because: 'changed',

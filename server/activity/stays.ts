@@ -10,15 +10,20 @@ const EXCERPTS = 3;
 /** One answer explains so many of the things that stay. */
 const EXPLAINED = 100;
 
-/** What has stayed of one thing. There can be a reason in each of the notes about it, and the first is named. */
+/**
+ * What has stayed of one thing. There can be a reason in each of the notes about it, and the first is named. A job is only
+ * named when it is the same in all of them.
+ */
 export function mergeStays(stays: readonly Remainder[]): Remainder | null {
   const [first] = stays;
   if (!first) return null;
   const all = (list: (stay: Remainder) => string[] | undefined) => [
     ...new Set(stays.flatMap((stay) => list(stay) ?? [])),
   ];
+  const { job, ...reason } = first;
   return {
-    ...first,
+    ...reason,
+    ...(job && stays.every((stay) => stay.job === job) && { job }),
     fields: all(({ fields }) => fields),
     blocks: all(({ blocks }) => blocks),
     excerpts: all(({ excerpts }) => excerpts).slice(0, EXCERPTS),
