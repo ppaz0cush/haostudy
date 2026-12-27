@@ -60,6 +60,10 @@ The version before stays on the disk. Settings, _Updates_, _Go back_ uses it aga
 
 `npm start -- --update` uses the newest version right away. It is for the case that the app cannot show the button any more.
 
+**An AI can look at the open page.** `http://localhost:5180/mcp` is for AIs what `/mcp` is on the website, with two tools more: `get_screen` tells what the user sees,
+and `navigate` opens something for the user. They need HaoStudy in a browser on this computer. When an AI says that it is not open or suspended, a click into its
+tab helps ([how it works](../server/README.md#open-tabs)).
+
 **From Windows:** open `\\wsl.localhost\<distribution>\<folder of the project>\tools\windows` in the Explorer;
 `wslpath -w tools/windows` prints this address. There are three files to double-click:
 

@@ -215,7 +215,10 @@ test.describe('the copy in this browser', () => {
     const loaded: string[] = [];
     page.on('request', (request) => {
       const { pathname } = new URL(request.url());
-      if (pathname.startsWith('/api/')) loaded.push(pathname.split('/').at(-1)!);
+      // An open tab connects for AIs on the own computer. That loads nothing.
+      if (pathname.startsWith('/api/') && !pathname.endsWith('/open-tab')) {
+        loaded.push(pathname.split('/').at(-1)!);
+      }
     });
     await page.goto('/concepts/cpt_redis');
     await expect(page.getByText('Redis, renamed elsewhere').first()).toBeVisible();

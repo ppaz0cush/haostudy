@@ -5,6 +5,7 @@ export * from './computer';
 export * from './history';
 export * from './mentions';
 export * from './migrations';
+export * from './open-tab';
 export * from './password';
 export * from './schemas';
 export * from './search';

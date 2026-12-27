@@ -4,6 +4,7 @@ import { persistence, redo, undo } from '@/data';
 import { AccessDialog } from '@/features/account';
 import { DrawingHost, useOpenDrawing } from '@/features/drawings';
 import { HistoryHost } from '@/features/history';
+import { useOpenTab } from '@/features/open-tab';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { OverlayHost } from '@/shared/ui/OverlayHost';
@@ -25,6 +26,7 @@ export function AppShell() {
   const closeDialog = () => useDialogs.setState({ open: null });
   const isDrawing = useOpenDrawing((state) => state.id !== null);
   useGlobalShortcuts();
+  useOpenTab();
 
   return (
     <>

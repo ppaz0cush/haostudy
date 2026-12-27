@@ -26,6 +26,7 @@ import { createRouter, type AppEnv } from './http/router';
 import { backupRoutes } from './maintenance/backup';
 import { healthRoutes } from './maintenance/health';
 import { mentionRoutes } from './mentions/routes';
+import { openTabRoutes } from './open-tab/routes';
 import { overviewRoutes } from './overview/routes';
 import { questionRoutes } from './questions/routes';
 import { searchRoutes } from './search/routes';
@@ -102,6 +103,7 @@ export function createApp() {
   describeApi(api);
   api.route('/', signInRoutes);
   api.route('/', accountRoutes);
+  api.route('/', openTabRoutes);
 
   // Whatever is added below needs somebody who has signed in.
   api.use(requireSession, requireCurrentApp);
