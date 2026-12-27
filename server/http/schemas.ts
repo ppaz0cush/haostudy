@@ -49,6 +49,15 @@ export const pageOf = <T extends z.ZodType>(item: T) =>
     }),
   });
 
+const isIncomplete = z.literal(true).openapi('Incomplete', {
+  description:
+    'Something can be missing, because many texts have changed. Ask the same again, at once, until this is gone',
+});
+
+/** One page of what was found by words. */
+export const foundPageOf = <T extends z.ZodType>(item: T) =>
+  pageOf(item).extend({ isIncomplete: isIncomplete.optional() });
+
 export const versionField = z.string().meta({
   description:
     'Changes with every change. Send it as If-Match to make sure that you change what you have read',

@@ -5,7 +5,7 @@ import { sendJson, type AppEnv } from './router';
 /** Written for somebody who has nothing but this document. */
 const DESCRIPTION = `HaoStudy is the knowledge base of one person, who also revises for interviews with it. Whatever the user can do in the app is possible here too.
 
-**Key.** Send \`Authorization: Bearer hsk_…\`. The user creates a key in the app under Settings, Account.
+**Key.** Send \`Authorization: Bearer hsk_…\`. The user creates a key in the app under Settings, AI access.
 
 **Where to start.** \`GET /overview\` explains the words and lists all topics and kinds of connection. \`GET /search\` finds things by their words. \`GET /concepts/{id}\` returns a concept with its text, connections, boards and questions. \`GET /mentions\` finds the texts that link to it.
 

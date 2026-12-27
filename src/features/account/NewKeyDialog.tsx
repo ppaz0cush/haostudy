@@ -1,10 +1,12 @@
-import { Copy } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import type { Permission } from '@/contract';
 import { createAccessKey } from '@/data';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
 import { Input } from '@/shared/ui/Input';
+import { CopyField } from './CopyField';
 import { PasswordInput, UsernameForManagers } from './PasswordInput';
+import { PermissionChoice } from './PermissionChoice';
 import { useSubmit } from './use-submit';
 
 interface NewKeyDialogProps {
@@ -13,9 +15,14 @@ interface NewKeyDialogProps {
   onCreated: () => void;
 }
 
+interface NewKey {
+  value: string;
+  permission: Permission;
+}
+
 /** Asks for a name, and then shows the key. The server only keeps a hash of it, so nobody can show it again. */
 export function NewKeyDialog({ isOpen, onClose, onCreated }: NewKeyDialogProps) {
-  const [key, setKey] = useState<string | null>(null);
+  const [key, setKey] = useState<NewKey | null>(null);
   const close = () => {
     setKey(null);
     onClose();
@@ -24,17 +31,22 @@ export function NewKeyDialog({ isOpen, onClose, onCreated }: NewKeyDialogProps) 
     <Dialog
       open={isOpen}
       onOpenChange={close}
-      title={key ? 'Copy the key now' : 'Create a key'}
+      title={key ? 'Copy the key now' : 'New key'}
       description={
         key
-          ? 'It is not shown again. Whoever has it can read and change everything here, so keep it like a password.'
-          : 'Name the program that will use it, so that you know later which key to take back. Your password shows that it is you.'
+          ? `It is not shown again. Whoever has it can read ${key.permission === 'write' ? 'and change ' : ''}everything here, so keep it like a password.`
+          : 'Name the program that will use it, so that you know later which key to delete. Your password shows that it is you.'
       }
     >
       {key ? (
-        <NewKey value={key} onDone={close} />
+        <div data-private className="flex flex-col gap-4 px-4 pt-1 pb-4">
+          <CopyField label="Key" value={key.value} isMain />
+          <Button onClick={close} className="self-end">
+            Done
+          </Button>
+        </div>
       ) : (
-        <NameForm
+        <NewKeyForm
           onCreated={(created) => {
             setKey(created);
             onCreated();
@@ -45,13 +57,14 @@ export function NewKeyDialog({ isOpen, onClose, onCreated }: NewKeyDialogProps) 
   );
 }
 
-function NameForm({ onCreated }: { onCreated: (key: string) => void }) {
+function NewKeyForm({ onCreated }: { onCreated: (key: NewKey) => void }) {
   const [name, setName] = useState('');
+  const [permission, setPermission] = useState<Permission>('read');
   const [password, setPassword] = useState('');
   const passwordInput = useRef<HTMLInputElement>(null);
   const id = useId();
   const { submit, error, isBusy } = useSubmit(async () =>
-    onCreated(await createAccessKey(name, password)),
+    onCreated({ value: await createAccessKey(name, permission, password), permission }),
   );
   // Typing again replaces what was wrong.
   useEffect(() => {
@@ -74,6 +87,7 @@ function NameForm({ onCreated }: { onCreated: (key: string) => void }) {
           className="mt-1 h-8.5"
         />
       </div>
+      <PermissionChoice value={permission} onValueChange={setPermission} />
       <UsernameForManagers />
       <PasswordInput
         ref={passwordInput}
@@ -97,44 +111,5 @@ function NameForm({ onCreated }: { onCreated: (key: string) => void }) {
         {isBusy ? 'One moment…' : 'Create key'}
       </Button>
     </form>
-  );
-}
-
-function NewKey({ value, onDone }: { value: string; onDone: () => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [message, setMessage] = useState('');
-  const copy = async () => {
-    // Without permission for the clipboard, the user can still copy what is selected.
-    input.current?.select();
-    try {
-      await navigator.clipboard.writeText(value);
-      setMessage('Copied.');
-    } catch {
-      setMessage(
-        'This browser does not let the button copy. The key is selected, so press Ctrl+C.',
-      );
-    }
-  };
-  return (
-    <div data-private className="px-4 pt-1 pb-4">
-      <Input
-        ref={input}
-        readOnly
-        aria-label="Key"
-        value={value}
-        spellCheck={false}
-        onFocus={(event) => event.target.select()}
-        className="h-8.5 font-mono text-xs"
-      />
-      <div className="mt-4 flex items-center justify-end gap-2">
-        <p role="status" className="mr-auto text-fg-muted">
-          {message}
-        </p>
-        <Button onClick={onDone}>Done</Button>
-        <Button variant="primary" icon={Copy} autoFocus onClick={() => void copy()}>
-          Copy key
-        </Button>
-      </div>
-    </div>
   );
 }

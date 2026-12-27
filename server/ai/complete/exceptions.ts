@@ -99,6 +99,7 @@ export const LATER: readonly Route[] = [
 /** What a route can be asked, and its tool cannot. */
 export const NO_INPUT: Readonly<Record<string, string>> = {
   'GET /search titles': 'Only for the app, which knows all titles and finds those by itself',
+  'GET /search partial': 'Only for the app, which asks again by itself until everything is there',
   'GET /concepts/{id} include': 'fetch always has everything that belongs to it',
   'GET /questions/{id} include': 'fetch always has everything that belongs to it',
   'GET /boards/{id} include': 'fetch and list_records with `kind` board_nodes always have it',
@@ -110,6 +111,7 @@ const AS_WORDS =
 
 /** What a route answers under a name that no tool has. */
 export const NO_OUTPUT: Readonly<Record<string, string>> = {
+  isIncomplete: 'search and list_records say it, but only while many new texts are being prepared',
   version: 'Only needed to change something over the API. A tool compares it by itself',
   document: AS_TEXT,
   answer: AS_TEXT,

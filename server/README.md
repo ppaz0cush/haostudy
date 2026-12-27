@@ -69,13 +69,13 @@ How something is stored comes first: [docs/database.md](../docs/database.md#what
 create and to change follows from `content`. Nothing reports these:
 
 - a filter: the query in `schema.ts`, the condition in `list…`, and a line in `shared/filters.test.ts`
-- words that the search should find: `SOURCES` in `search/texts.ts`, and `FORM` there has to be raised
+- words that the search should find: `SOURCES` in `search/waiting.ts`, and `FORM` in `search/texts.ts` has to be raised
 
 **A new kind of record.** A folder like `topics/`, added in `app.ts`. The compiler asks for its names (`shared/references.ts`), for its place
 in the overview (`overview/overview.test.ts`) and for how AIs read it (`ai/things/`). Saving, history and the trash work by themselves. Nothing
 reports:
 
-- the search: `FOUND_TYPES` in `src/contract/search.ts`, and `SOURCES` in `search/texts.ts`
+- the search: `FOUND_TYPES` in `src/contract/search.ts`, and `SOURCES` in `search/waiting.ts`
 - what the word means: `MEANING` in `overview/overview.ts`, "How things belong together" in `http/openapi.ts`, and `docs/api.md`
 - the order of saving: `LEAVES` in `records/write.ts` are deleted first, because nothing refers to them. Whatever something refers to from now on
   has to leave that list, and what refers to others has to enter it
@@ -105,8 +105,14 @@ accents, by the same `normalizeText` that the app uses for titles. SQLite cannot
   does. So nobody who writes records has to think of the search, saving does not get slower, and backups leave them out.
 - **Raise `FORM`** in `texts.ts` when they are prepared in another way. All of them are made again with the next search. A test notices when
   `normalizeText` has changed.
-- The first search after that, after an import, or after somebody was away for more than 90 days prepares everything: about a second for 2,000 long
-  texts, and more than the 10 ms that Cloudflare's free plan allows.
+- **In portions,** because Cloudflare stops a request after 10 ms. Each search prepares as much as fits into 1 to 2 ms here and notes what is left
+  (`search/waiting.ts`), so the next one goes on. That takes several requests after an import, after `FORM` was raised, after somebody was away for more
+  than 90 days, and when a program has written many long texts at once. Changing a few records needs one.
+- **Nothing is left out quietly.** As long as something waits, the answer has `isIncomplete`, in lists that filter by words as well. The app asks again by
+  itself until it is gone (`src/data/search.ts`), with `partial=no`: then nothing is searched before everything is prepared. Whoever calls
+  `prepareTexts` has to pass on what it returns.
+- A text that is longer than a portion is divided between two lines, or between two words. Words are found on both sides, only a phrase in quotation
+  marks that goes across is not.
 - Which passage a result shows is decided by `findPassage` in the domain, only for what is on the page.
 
 ## Rules

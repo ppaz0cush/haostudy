@@ -47,12 +47,24 @@ interface Row {
   total: number;
 }
 
+export async function search(db: D1Database, request: SearchRequest): Promise<FoundPage> {
+  const isComplete = await prepareTexts(db);
+  if (!isComplete && request.partial === 'no') return toPage([], 0, 0, isComplete);
+  const { items, total } = await find(db, request);
+  // Every row says how many there are, but a page beyond the last one has none.
+  const isBeyond = total === undefined && request.offset > 0;
+  const { total: all } = isBeyond ? await find(db, { ...request, limit: 1, offset: 0 }) : { total };
+  return toPage(items, all ?? 0, request.offset, isComplete);
+}
+
 /**
  * Titles that match come first, because they say more than a word somewhere in a text. The database looks through
  * everything, and only what is on this page comes out of it.
  */
-export async function search(db: D1Database, request: SearchRequest): Promise<FoundPage> {
-  await prepareTexts(db);
+async function find(
+  db: D1Database,
+  request: SearchRequest,
+): Promise<{ items: FoundItem[]; total: number | undefined }> {
   const words = queryWords(request.query);
   const phrase = `?${words.length + 1}`;
   const all = (test: (word: string) => string) =>
@@ -107,12 +119,7 @@ export async function search(db: D1Database, request: SearchRequest): Promise<Fo
   const items = results.flatMap(({ title, ...row }) =>
     title === null ? [] : [toResult({ ...row, title }, words)],
   );
-  // Every row says how many there are, but a page beyond the last one has none.
-  const isBeyond = results.length === 0 && request.offset > 0;
-  const total = isBeyond
-    ? (await search(db, { ...request, limit: 1, offset: 0 })).total
-    : (results[0]?.total ?? 0);
-  return toPage(items, total, request.offset);
+  return { items, total: results[0]?.total };
 }
 
 /** Topics and boards cannot be archived. */

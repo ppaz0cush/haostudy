@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { changePassword, MIN_PASSWORD_LENGTH } from '@/data';
+import { routes } from '@/navigation';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
 import { SettingRow } from '@/shared/ui/SettingRow';
@@ -17,7 +19,15 @@ export function ChangePassword({ onChanged }: { onChanged: () => void }) {
   return (
     <SettingRow
       label="Change the password"
-      description="This signs out all other browsers. Keys for programs keep working."
+      description={
+        <>
+          This signs out all other browsers. AIs and keys stay connected. You find them under{' '}
+          <Link to={routes.settings('ai')} className="text-accent hover:underline">
+            AI access
+          </Link>
+          .
+        </>
+      }
     >
       <Button onClick={() => setIsOpen(true)}>Change password…</Button>
       <Dialog

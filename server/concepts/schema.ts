@@ -2,7 +2,7 @@ import { z } from '@hono/zod-openapi';
 import { CONCEPT_FIELDS } from '@/domain';
 import { connectionSchema } from '../connections/schema';
 import { documentSchema, newTextSchema } from '../documents/schema';
-import { dates, includeQuery, named, pageOf, pageQuery, versionField } from '../http/schemas';
+import { dates, foundPageOf, includeQuery, named, pageQuery, versionField } from '../http/schemas';
 import { questionSchema } from '../questions/schema';
 import {
   archivedAtField,
@@ -72,7 +72,7 @@ export const conceptSchema = named(
   },
 );
 export type ConceptAnswer = z.output<typeof conceptSchema>;
-export const conceptPageSchema = pageOf(conceptSchema);
+export const conceptPageSchema = foundPageOf(conceptSchema);
 
 export const conceptQuery = z.strictObject({
   text: wordsFilter,

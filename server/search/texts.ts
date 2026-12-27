@@ -1,6 +1,4 @@
-import type { TableName } from '@/contract';
-import { normalizeText, onOneLine } from '@/domain';
-import { toJsonLists } from '../records/write';
+import { FIRST_PORTION, note, preparePortion, TABLES, WAITING } from './waiting';
 
 /**
  * Raise it when the texts are made or folded in another way, also when `normalizeText` changes: all of them are made again
@@ -8,141 +6,84 @@ import { toJsonLists } from '../records/write';
  */
 const FORM = 2;
 
-const DRAWING = `'"drawingId":"'`;
-const afterDrawing = (blocks: string) =>
-  `substr(${blocks}, instr(${blocks}, ${DRAWING}) + length(${DRAWING}))`;
-
 /**
- * The drawings that the document `t` shows, as JSON. Their ids are cut out of its blocks one after the other, because taking
- * the blocks of all documents apart needs far more time.
+ * Whether the log reaches back to where the texts are, for the workspace `w` with the progress `p`. The form is negative while
+ * some of them are waiting. The version of the app before this one takes that for another form, and prepares all of them.
  */
-const DRAWING_IDS = `CASE WHEN instr(t.blocks, ${DRAWING}) > 0 THEN (
-  WITH RECURSIVE following(blocks) AS (
-    SELECT ${afterDrawing('t.blocks')}
-    UNION ALL SELECT ${afterDrawing('blocks')} FROM following WHERE instr(blocks, ${DRAWING}) > 0
-  )
-  SELECT json_group_array(substr(blocks, 1, instr(blocks, '"') - 1)) FROM following
-) END`;
-
-const ITEM = `NULL AS drawingIds, t.id`;
-const CONTENT = `'' AS title, 0 AS isArchived, NULL AS documentId, t.plain_text AS text, t.id`;
-
-/** What the texts are made of. */
-const SOURCES = {
-  concepts: `SELECT t.title, t.archived_at IS NOT NULL AS isArchived, t.document_id AS documentId,
-    t.description AS text, ${ITEM} FROM concepts t`,
-  questions: `SELECT t.title, t.archived_at IS NOT NULL AS isArchived, t.answer_document_id AS documentId,
-    t.note AS text, ${ITEM} FROM questions t`,
-  topics: `SELECT t.name AS title, 0 AS isArchived, NULL AS documentId, t.description AS text, ${ITEM} FROM topics t`,
-  boards: `SELECT t.name AS title, 0 AS isArchived, NULL AS documentId, t.description AS text, ${ITEM} FROM boards t`,
-  documents: `SELECT ${CONTENT}, ${DRAWING_IDS} AS drawingIds FROM documents t`,
-  drawings: `SELECT ${CONTENT}, NULL AS drawingIds FROM drawings t`,
-} satisfies Partial<Record<TableName, string>>;
-
-interface Source {
-  id: string;
-  title: string;
-  isArchived: number;
-  documentId: string | null;
-  text: string;
-  drawingIds: string | null;
-}
-
-/** Leaves alone the spaces that are single already: they are nearly all, and replacing them takes most of the time. */
-const withSingleSpaces = (text: string) =>
-  normalizeText(text)
-    .replace(/[^\S\n ]+/g, ' ')
-    .replace(/ {2,}/g, ' ');
-
-/**
- * Every word that begins somewhere has a space in front of it, so that the database can tell the beginning of a word from
- * its middle. Those that follow a sign, such as "limit" in "rate-limit", are therefore added once more at the end.
- */
-export function foldForSearch(text: string): string {
-  const folded = ` ${withSingleSpaces(text).replace(/\n ?/g, '\n ')}`;
-  const afterSigns = new Set(folded.match(/(?<=[^\p{L}\p{N}\s])[\p{L}\p{N}]+/gu));
-  return [folded, ...[...afterSigns].map((word) => ` ${word}`)].join('\n');
-}
-
-const toRow = (table: TableName, { id, title, text, ...rest }: Source) => ({
-  ...rest,
-  table,
-  id,
-  title: withSingleSpaces(onOneLine(title)),
-  text: foldForSearch(title ? `${onOneLine(title)}\n${text}` : text),
-});
-
-const PUT = `INSERT OR REPLACE INTO search_texts
-    (workspace_id, table_name, record_id, title, is_archived, document_id, drawing_ids, text)
-  SELECT ?1, value ->> 'table', value ->> 'id', value ->> 'title', value ->> 'isArchived', value ->> 'documentId',
-    value ->> 'drawingIds', value ->> 'text'
-  FROM json_each(?2)`;
+const IS_KNOWN = `abs(p.form) = ${FORM} AND (
+  (p.revision = w.log_revision AND p.head = w.log_head)
+  OR (p.revision > w.log_revision AND EXISTS (
+    SELECT 1 FROM changes c WHERE c.workspace_id = w.id AND c.revision = p.revision AND c.batch_id = p.head
+  ))
+)`;
 
 interface State {
   id: string;
-  isUpToDate: number;
-  /** The batch up to which everything is prepared. Null when it is not part of the history that the log knows. */
-  since: number | null;
+  isKnown: number | null;
+  isBehind: number | null;
+  isComplete: number | null;
 }
 
-const STATE = `SELECT w.id, p.form = ?1 AND p.revision = w.revision AND p.head = w.head AS isUpToDate,
-    CASE WHEN p.form = ?1 AND (
-      (p.revision = w.log_revision AND p.head = w.log_head)
-      OR (p.revision > w.log_revision AND EXISTS (
-        SELECT 1 FROM changes c WHERE c.workspace_id = w.id AND c.revision = p.revision AND c.batch_id = p.head
-      ))
-    ) THEN p.revision END AS since
+const STATE = `SELECT w.id, ${IS_KNOWN} AS isKnown, p.revision < w.revision AS isBehind,
+    p.form = ${FORM} AND p.revision = w.revision AND p.head = w.head AS isComplete
   FROM workspaces w LEFT JOIN search_progress p ON p.workspace_id = w.id
   WHERE w.status = 'current'`;
 
-const CHANGED = 'FROM changes WHERE workspace_id = ?1 AND revision > ?2';
+const PROGRESS = 'FROM search_progress WHERE workspace_id = ?1';
+
+/** Every step looks at what is there itself, because another search can have done the same a moment ago. */
+const FORGET_UNKNOWN = `DELETE FROM search_progress WHERE workspace_id <> ?1 OR NOT EXISTS (
+    SELECT 1 FROM workspaces w JOIN search_progress p ON p.workspace_id = w.id WHERE w.id = ?1 AND ${IS_KNOWN}
+  )`;
+
+const recordsOf = (tables: string[]) =>
+  tables
+    .map((table) => `SELECT '${table}' AS name, id FROM ${table} WHERE workspace_id = ?1`)
+    .join(' UNION ALL ');
+
+const BEGIN_ANEW = [
+  FORGET_UNKNOWN,
+  `DELETE FROM search_texts WHERE NOT EXISTS (SELECT 1 ${PROGRESS})`,
+  // D1 refuses more than five in one union.
+  note(`SELECT * FROM (${recordsOf(TABLES.slice(0, 3))}) WHERE NOT EXISTS (SELECT 1 ${PROGRESS})
+    UNION ALL SELECT * FROM (${recordsOf(TABLES.slice(3))}) WHERE NOT EXISTS (SELECT 1 ${PROGRESS})`),
+  `INSERT OR IGNORE INTO search_progress (workspace_id, revision, head, form)
+    SELECT id, revision, head, -${FORM} FROM workspaces WHERE id = ?1`,
+];
+
+const FOLLOW_THE_LOG = [
+  FORGET_UNKNOWN,
+  note(`SELECT DISTINCT table_name AS name, record_id AS id FROM changes
+    WHERE workspace_id = ?1 AND revision > (SELECT revision ${PROGRESS})
+      AND table_name IN (${TABLES.map((table) => `'${table}'`).join(', ')})`),
+  `UPDATE search_progress AS p SET revision = w.revision, head = w.head, form = -${FORM}
+    FROM workspaces w WHERE w.id = ?1 AND p.workspace_id = w.id AND p.revision < w.revision`,
+];
+
+const FINISH = `UPDATE search_progress SET form = ${FORM}
+  WHERE workspace_id = ?1 AND NOT EXISTS (SELECT 1 FROM search_texts WHERE ${WAITING})`;
 
 /**
- * Prepares the texts that have changed since the last search. It asks the log of changes, as every browser does
- * (`workspaces/delta.ts`), so nobody who writes records has to think of the search.
+ * Prepares texts that have changed since the last search, and says whether there is nothing left to do. Whoever gets a "no"
+ * has to tell it, because the search can miss something until this was called often enough.
  *
- * Several searches at once can do the same work twice, but not spoil it: texts are read in one moment and stored together
- * with the batch that was the latest one in that moment. Whatever was changed later is therefore prepared again.
+ * It asks the log of changes, as every browser does (`workspaces/delta.ts`), so nobody who writes records has to think of the
+ * search. Several searches at once can do the same work twice, but not spoil it: each step looks for itself at how far the
+ * texts are, and the database does the steps of one batch without anything in between.
  */
-export async function prepareTexts(db: D1Database): Promise<void> {
-  const { results: states } = await db.prepare(STATE).bind(FORM).all<State>();
+export async function prepareTexts(db: D1Database): Promise<boolean> {
+  const { results: states } = await db.prepare(STATE).all<State>();
   const [state] = states;
-  if (!state || state.isUpToDate) return;
-  const { id, since } = state;
+  if (!state || state.isComplete) return true;
 
-  const tables = Object.keys(SOURCES) as (keyof typeof SOURCES)[];
-  const [latest, ...sources] = await db.batch([
-    db.prepare('SELECT revision, head FROM workspaces WHERE id = ?1').bind(id),
-    ...tables.map((table) => {
-      const all = `${SOURCES[table]} WHERE t.workspace_id = ?1`;
-      return since === null
-        ? db.prepare(all).bind(id)
-        : db
-            .prepare(`${all} AND t.id IN (SELECT record_id ${CHANGED} AND table_name = ?3)`)
-            .bind(id, since, table);
-    }),
+  const run = (sql: string, ...values: unknown[]) => db.prepare(sql).bind(state.id, ...values);
+  const steps = !state.isKnown ? BEGIN_ANEW : state.isBehind ? FOLLOW_THE_LOG : [];
+  const read = await db.batch([...steps, ...FIRST_PORTION].map((sql) => run(sql)));
+  const stored = await db.batch([
+    ...preparePortion(run, read.slice(steps.length)),
+    run(FINISH),
+    db.prepare(STATE),
   ]);
-  const [position] = latest!.results as { revision: number; head: string }[];
-  if (!position) return;
-  const rows = tables.flatMap((table, index) =>
-    (sources[index]!.results as unknown as Source[]).map((source) => toRow(table, source)),
-  );
-  await db.batch([
-    ...(since === null
-      ? [db.prepare('DELETE FROM search_texts'), db.prepare('DELETE FROM search_progress')]
-      : [
-          db
-            .prepare(
-              `DELETE FROM search_texts
-               WHERE workspace_id = ?1 AND (table_name, record_id) IN (SELECT table_name, record_id ${CHANGED})`,
-            )
-            .bind(id, since),
-        ]),
-    ...toJsonLists(rows).map((list) => db.prepare(PUT).bind(id, list)),
-    db
-      .prepare(
-        'INSERT OR REPLACE INTO search_progress (workspace_id, revision, head, form) VALUES (?1, ?2, ?3, ?4)',
-      )
-      .bind(id, position.revision, position.head, FORM),
-  ]);
+  const [reached] = stored.at(-1)!.results as State[];
+  return Boolean(reached?.isComplete);
 }

@@ -21,7 +21,7 @@ well: the comparison applies the same repairs to both sides.
 
 The published app never lets a password be chosen in the browser: whoever finds the address first could do that. In the folder of the project,
 run `node tools/release/password.ts`. It asks for the password without showing it, and sets it. The same sets a new one when you have forgotten
-it: all browsers have to sign in again, keys of programs stay valid, and no data changes. In the app, _Settings, Account_ changes it as well.
+it: all browsers have to sign in again, AIs and keys stay connected, and no data changes. In the app, _Settings, Account_ changes it as well.
 
 Where nobody is signed in to Cloudflare, the command prints three lines instead. Open _D1 SQL database, haostudy, Console_ there, paste and execute
 them; if the console takes only one at a time, one after the other. Once a stored backup was restored, the app uses another database, for
@@ -128,8 +128,8 @@ real data are the reason why the backup comes first. A file that was never appli
   is only counted, under _Workers & Pages, haostudy, Metrics, Errors by outcome_.
 - **Error 1027, or nothing can be saved until the next morning:** a daily limit was reached, see [Costs and limits](#costs-and-limits).
 - **A release failed:** its last message says what is true now.
-- **A strange sign-in:** _Settings, Account_ lists all browsers and signs them out. Or set a new password as above. Keys of programs stay
-  valid then, so also take back every key there that you do not know.
+- **A strange sign-in:** _Settings, Account_ lists all browsers and signs them out. Or set a new password as above. AIs and keys stay
+  connected then, so look at _Settings, AI access_ as well, and disconnect what you do not know.
 - **"Too many wrong passwords" although you have tried none:** somebody else tries them. Browsers in which you have signed in before are
   not affected. In a new one, wait for as long as the message says. Setting a new password as above lets everybody try again at once.
 

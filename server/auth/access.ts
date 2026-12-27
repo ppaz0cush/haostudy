@@ -86,7 +86,7 @@ export const requireSession = createMiddleware<AppEnv>(async (context, next) => 
   if (!session) {
     throw new ApiError(
       'signed_out',
-      'You are not signed in. A program needs a key and sends it as "Authorization: Bearer hsk_…". The user creates one in the app under Settings, Account',
+      'You are not signed in. A program needs a key and sends it as "Authorization: Bearer hsk_…". The user creates one in the app under Settings, AI access',
     );
   }
   if (session.kind === 'browser') requireOwnOrigin(context);

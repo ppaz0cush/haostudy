@@ -6,6 +6,7 @@ import { questionQuery } from '../../questions/schema';
 import { LIST_KINDS, LISTS } from '../lists';
 import { fitting, MAX_ANSWER, withShortTexts } from '../size';
 import { defineTool } from '../tool';
+import { whatIsMissing } from './search';
 
 const inApi = { ...conceptQuery.shape, ...questionQuery.shape };
 const ids = z.array(z.string()).max(200).optional();
@@ -98,7 +99,8 @@ What to practice: \`kind\` questions with \`needsPractice\` true and \`sort\` pr
     'GET /mentions',
   ],
   async run({ env, origin }, { kind, onlyTitles, ...filter }) {
-    const { items, total, next } = await LISTS[kind].find(env.DB, filter);
+    const page = await LISTS[kind].find(env.DB, filter);
+    const { items, total, next } = page;
     const all = items.map((item) => {
       const { url, ...fields } = item as { url?: string };
       if (onlyTitles) {
@@ -107,11 +109,12 @@ What to practice: \`kind\` questions with \`needsPractice\` true and \`sort\` pr
       }
       return { ...withShortTexts(fields), ...(url && { url: origin + url }) };
     });
-    const kept = fitting(all, MAX_ANSWER - 100);
+    const kept = fitting(all, MAX_ANSWER - 300);
     return {
       items: kept,
       total,
       next: kept.length < all.length ? filter.offset + kept.length : next,
+      ...whatIsMissing(page),
     };
   },
 });

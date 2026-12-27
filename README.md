@@ -45,10 +45,8 @@ Something is wrong, or the password is forgotten: `npm run tool -- health`, and 
 
 ## AI assistants
 
-- **Reading and changing your knowledge:** create a key under Settings, Account, and give it to the assistant with
-  [this guide](docs/api.md).
-- **Looking at the app together with you:** Settings, AI access lets an assistant on this computer read what is open and go to
-  pages (MCP). It is off until you switch it on, and needs the app to be open in a tab.
+ChatGPT, Claude, Grok, Copilot and every other AI that speaks the Model Context Protocol can work with your HaoStudy. _Settings, AI access_ has the
+address and shows who has access. [What they can do](docs/ai.md). Scripts use [the API](docs/api.md) with a key.
 
 ## Development
 

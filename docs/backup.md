@@ -103,7 +103,7 @@ rclone sync ~/.haostudy/backups <remote>:HaoStudy --max-delete 5
 
 ## The published app
 
-Create a key under Settings, Account, _Keys for programs_, and take it back afterwards:
+Create a key under _Settings, AI access_ (_Read only_ is enough), and delete it afterwards:
 
 ```bash
 read -rs HAOSTUDY_KEY && export HAOSTUDY_KEY     # paste the key; it does not appear
