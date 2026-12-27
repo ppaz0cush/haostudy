@@ -151,9 +151,10 @@ interface History {
 
 /** The text before the latest change of it, and the title before the latest change of that. */
 async function restoreEarlier(ai: Ai, job: string, id: string): Promise<void> {
-  const { version, versions, changes } = await ai<History>('get_history', { id });
-  const { current, earlier } = versions;
+  const { current, earlier } = (await ai<History>('get_history', { id })).versions;
   await ai('restore', { job, id, revision: earlier[0]!.revision, version: current.version });
+  // The concept has another version by that, too.
+  const { version, changes } = await ai<History>('get_history', { id });
   const { revision } = changes.find(({ before }) => 'title' in before)!;
   await ai('restore', { job, id, revision, version, fields: ['title'] });
 }
