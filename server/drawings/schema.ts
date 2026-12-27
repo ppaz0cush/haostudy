@@ -1,5 +1,14 @@
 import { z } from '@hono/zod-openapi';
-import { dates, named, pageOf, versionField } from '../http/schemas';
+import { idList, dates, named, pageOf, versionField } from '../http/schemas';
+import { COLORS, KINDS, type Color, type Kind } from './excalidraw/elements';
+
+const shownIn = z
+  .object({
+    type: z.enum(['concept', 'question', 'attempt', 'template']),
+    id: z.string(),
+    title: z.string(),
+  })
+  .nullable();
 
 export const drawingSchema = named(
   'Drawing',
@@ -8,19 +17,15 @@ export const drawingSchema = named(
       id: z.string(),
       version: versionField,
       text: z.string().meta({ description: 'All text in the drawing' }),
-      shownIn: z
-        .object({
-          type: z.enum(['concept', 'question', 'attempt', 'template']),
-          id: z.string(),
-          title: z.string(),
-        })
-        .nullable()
-        .meta({ description: 'Whose document shows it. Null: none does at the moment' }),
+      shownIn: shownIn.meta({
+        description: 'Whose document shows it. Null: none does at the moment',
+      }),
       picture: z
         .object({ fileId: z.string(), width: z.number(), height: z.number() })
         .nullable()
         .meta({
-          description: 'An SVG of it, see GET /files/{id}/content. Null until the app has made one',
+          description:
+            'An SVG of it, see GET /files/{id}/content. Null after a program has changed the drawing, until the app has made a new one',
         }),
       otherVersions: z.int().meta({
         description:
@@ -30,7 +35,7 @@ export const drawingSchema = named(
     })
     .meta({
       description:
-        'A drawing in a document. Only the app can create and change drawings; a program can read them, and move them within a document together with their block',
+        'A drawing in a document. It is part of one document only, and can be moved there together with its block',
     }),
   {
     id: 'drw_01',
@@ -65,3 +70,162 @@ export const sceneSchema = named(
     plainText: 'Cache',
   },
 );
+
+const kinds = Object.keys(KINDS) as [Kind, ...Kind[]];
+const colors = Object.keys(COLORS) as [Color, ...Color[]];
+
+/** What one request can write within the few milliseconds that it has. */
+const MOST_ELEMENTS = 100;
+
+const words = z.string().max(2000).optional().meta({
+  description:
+    'In a shape, on an arrow, or the name of a frame. Short: a few words in each. A text consists of them. "" takes them away',
+});
+const end = z.string().optional();
+const place = z.number().min(-100_000).max(100_000).optional();
+const size = z.number().max(100_000).optional();
+
+const elementInput = z.strictObject({
+  id: z.string().min(1).max(100).meta({
+    description:
+      'Choose a short one that says what it is, such as "broker". An existing one changes that element',
+  }),
+  kind: z.enum(kinds).optional().meta({
+    description:
+      'Needed for a new element. text: words without a shape. line: like an arrow, without a head. frame: a box with a name around others, for what belongs together',
+  }),
+  words,
+  from: end.meta({ description: 'arrow, line: the id of the element where it starts' }),
+  to: end.meta({ description: 'arrow, line: the id of the element where it ends' }),
+  inside: z.string().optional().meta({
+    description: 'The id of the frame that it belongs to. "" takes it out. Arrows need none',
+  }),
+  color: z.enum(colors).optional().meta({
+    description: 'Of the line, with a pale filling. Use few, each with one meaning',
+  }),
+  x: place.meta({
+    description: 'The left edge. Leave out x and y, and a good place is found',
+  }),
+  y: place.meta({ description: 'The upper edge. It grows downwards' }),
+  width: size.meta({
+    description:
+      'Leave out width and height, and it fits its words. For an arrow that connects nothing, x and y are its start, and these are the way to its end',
+  }),
+  height: size,
+});
+export type ElementInput = z.output<typeof elementInput>;
+
+export const drawnElementSchema = named(
+  'DrawingElement',
+  z.object({
+    ...elementInput.shape,
+    kind: z.enum([...kinds, 'freehand', 'image', 'other']).meta({
+      description:
+        'freehand, image and other were not made of the kinds that you can write. You can move or remove them',
+    }),
+    more: z.array(z.string()).optional().meta({
+      description:
+        'What this form has no field for, such as other colors, dashed lines, or a group. It stays as it is when you change something',
+    }),
+  }),
+  { id: 'get', kind: 'arrow', words: '1. get', from: 'client', to: 'cache' },
+);
+export type DrawnElement = z.output<typeof drawnElementSchema>;
+
+export const elementsSchema = named(
+  'DrawingElements',
+  z.object({
+    id: z.string(),
+    version: versionField,
+    elements: z.array(drawnElementSchema).meta({
+      description:
+        'Those further back come before those that cover them. An arrow has no place of its own when it connects two elements',
+    }),
+  }),
+  {
+    id: 'drw_01',
+    version: '412-3f9a1c07',
+    elements: [
+      { id: 'client', kind: 'box', words: 'Client', x: 0, y: 0, width: 120, height: 60 },
+      { id: 'cache', kind: 'box', words: 'Cache', color: 'blue', x: 0, y: 138, width: 120, height: 60 }, // prettier-ignore
+      { id: 'get', kind: 'arrow', words: '1. get', from: 'client', to: 'cache' },
+    ],
+  },
+);
+export type ElementsAnswer = z.output<typeof elementsSchema>;
+
+const direction = z.enum(['down', 'right']).optional().meta({
+  description:
+    'Where the arrows lead when places are found for the elements. Leave it out: down, which fits into a text best, or right when there are frames, because arrows from above would cross their names',
+});
+const elements = z.array(elementInput).max(MOST_ELEMENTS);
+
+export const newDrawingSchema = named(
+  'NewDrawing',
+  z.strictObject({
+    into: z.string().meta({
+      description: 'The text that shows it: the id of a concept, question or template, or of the document itself', // prettier-ignore
+    }),
+    after: z.string().nullable().optional().meta({
+      description:
+        'The id of the block after which it stands, see GET /documents/{id}?format=parts. Null: at the beginning. Without it: at the end',
+    }),
+    caption: z.string().max(500).optional().meta({ description: 'Stands below the drawing' }),
+    elements: elements.min(1),
+    direction,
+  }),
+  {
+    into: 'cpt_cache_aside',
+    caption: 'A read with a cache',
+    elements: [
+      { id: 'client', kind: 'box', words: 'Client' },
+      { id: 'cache', kind: 'box', words: 'Cache', color: 'blue' },
+      { id: 'get', kind: 'arrow', words: '1. get', from: 'client', to: 'cache' },
+    ],
+  },
+);
+export type NewDrawing = z.output<typeof newDrawingSchema>;
+
+export const drawingChangeSchema = named(
+  'DrawingChange',
+  z.strictObject({
+    elements: elements.optional().meta({
+      description:
+        'New elements, and existing ones with only the fields that change. Everything else stays exactly as it is',
+    }),
+    removeIds: idList.optional().meta({
+      description:
+        'Elements to remove. Name the arrows that connect them too, or connect these with something else. What is in a frame stays',
+    }),
+    arrange: z.boolean().optional().meta({
+      description:
+        'true: find a new place for everything. Only when the user wants that, because it moves what he has placed',
+    }),
+    direction,
+  }),
+  { elements: [{ id: 'cache', words: 'Redis', color: 'red' }] },
+);
+export type DrawingChange = z.output<typeof drawingChangeSchema>;
+/** What both of them do with the elements. */
+export type SceneChange = DrawingChange;
+
+export const drawingAddedSchema = named(
+  'DrawingAdded',
+  z.object({
+    ...elementsSchema.shape,
+    documentId: z.string(),
+    documentVersion: versionField.meta({
+      description: 'Of the text that shows it, which has changed too',
+    }),
+    shownIn: shownIn.meta({ description: 'Whose text it is' }),
+  }),
+  {
+    id: 'drw_01',
+    version: '412-3f9a1c07',
+    elements: [{ id: 'client', kind: 'box', words: 'Client', x: 0, y: 0, width: 120, height: 60 }],
+    documentId: 'doc_cpt_cache_aside',
+    documentVersion: '412-3f9a1c07',
+    shownIn: { type: 'concept', id: 'cpt_cache_aside', title: 'Cache-aside' },
+  },
+);
+export type DrawingAdded = z.output<typeof drawingAddedSchema>;
