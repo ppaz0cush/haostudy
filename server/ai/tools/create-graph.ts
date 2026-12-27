@@ -69,7 +69,8 @@ const input = z.strictObject({
     description: 'A board that exists. The concepts are put below what is there, and nothing moves',
   }),
   topicIds: newConceptSchema.shape.topicIds.meta({
-    description: 'The topics of everything that is new here: the concepts and the board',
+    description:
+      'The topics of everything that is new here: the concepts and the board. A concept has no topicIds of its own',
   }),
 });
 type Graph = z.output<typeof input>;
@@ -77,7 +78,7 @@ type Graph = z.output<typeof input>;
 export const createGraphTool = defineChange({
   name: 'create_graph',
   title: 'Create a graph',
-  description: `Creates concepts, the connections between them and a board that shows all of it, in one step: everything or nothing. Use it when the user wants to have a subject as a graph, map or overview. At most ${MOST_CONCEPTS} concepts, ${MOST_CONNECTIONS} connections and ${MOST_CHARACTERS} characters in all texts together. For more, call it again with the boardId of the answer; connections can name the concepts from before by their titles.
+  description: `Creates concepts, the connections between them and a board that shows all of it, in one step: everything or nothing. Use it when the user wants to have a subject as a graph, map or overview. At most ${MOST_CONCEPTS} concepts, ${MOST_CONNECTIONS} connections and ${MOST_CHARACTERS} characters in all texts together. For more, call it again with the boardId of the answer, where connections name the concepts from before by title or id, not by key. When everything is there, call save_board with \`arrange\`: it puts the whole board in order.
 
 Before: call get_overview for the topics and the kinds of connections, and search for the subject, because concepts that exist are used again. They do not change, also not by a description or text that you send for them; the answer names them.
 

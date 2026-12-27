@@ -46,7 +46,7 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 - **A text that exists is only changed by `edit_text`,** block by block, or as a whole with the `version` that was read. So nobody writes over what the user has added meanwhile.
 - **A call that creates something and is repeated within ten minutes creates nothing twice,** because an AI repeats a call when its answer was lost. It gets the same answer, as long as nothing
   of it was changed or deleted since ([server/shared/remembered-answers.ts](../shared/remembered-answers.ts)).
-- **`create_graph` arranges the board** with `layeredLayout` ([src/domain/queries](../../src/domain/README.md)): in layers from top to bottom, and below what is on the board already.
+- **`create_graph` arranges the board** with `layeredLayout` ([src/domain/queries](../../src/domain/README.md)): in layers from top to bottom, and below what is on the board already. A graph that takes several calls is put in order at the end with `arrange` in `save_board`, which is "Arrange all" of the app.
 - **30,000 characters of text for a call,** and 20 concepts with 40 connections for a graph. More does not fit into the computing time of the free plan ([measured](../../docs/testing.md#performance)).
 - `startWriter` ([server/testing/ai-writer.ts](../testing/ai-writer.ts)) is an AI for the tests.
 

@@ -511,6 +511,9 @@
     "removeConceptIds": {
       "type": "string[]"
     },
+    "arrange": {
+      "type": "boolean"
+    },
     "job": {
       "type": "string",
       "isRequired": true

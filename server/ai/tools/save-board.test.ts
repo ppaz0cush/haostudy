@@ -60,6 +60,27 @@ it('places, moves and takes off concepts in one step, and leaves the rest where 
   expect((await program.ask('GET', `/concepts/${b}`)).id).toBe(b);
 });
 
+it('puts a whole board in order when it is asked to, and keeps its corner and the sizes', async () => {
+  await program.create('/connections', { sourceId: b, targetId: a });
+  await program.create('/connections', { sourceId: a, targetId: c });
+  const { id } = await save({
+    name: 'Mine',
+    nodes: [
+      { conceptId: a, x: 500, y: -40, width: 300, height: 90, color: 'red' },
+      { conceptId: b, x: 510, y: 0 },
+    ],
+  });
+  expect((await save({ id, nodes: [{ conceptId: c }], arrange: true })).concepts).toBe(3);
+  const places = await placesOf(id);
+  expect(Math.min(...Object.values(places).map(({ x }) => x))).toBe(500);
+  expect(places[b]!.y).toBe(-40);
+  expect(places[a]!.y).toBeGreaterThan(places[b]!.y + 40);
+  expect(places[c]!.y).toBeGreaterThan(places[a]!.y + 90);
+  expect((await read(id)).nodes).toContainEqual(
+    expect.objectContaining({ conceptId: a, width: 300, height: 90, color: 'red' }),
+  );
+});
+
 it('changes nothing when a part of it is wrong, or when somebody was faster', async () => {
   const { id, version } = await save({ name: 'Mine', nodes: [{ conceptId: a, x: 10, y: 20 }] });
   const wrong: [object, string][] = [

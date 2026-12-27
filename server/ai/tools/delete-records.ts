@@ -33,7 +33,7 @@ const tableOf = (type: string) => TABLES.find((table) => NAMES[table] === type)!
 export const deleteRecordsTool = defineChange({
   name: 'delete_records',
   title: 'Delete',
-  description: `Puts up to ${MOST_AT_ONCE} things into the trash, all of them or none. Only use it for what the user has asked you to delete, and say before what goes with it:
+  description: `Puts up to ${MOST_AT_ONCE} things into the trash, all of them or none. Only for things that the user has named himself. If he leaves it to you which ones, as in "what I do not need", do not choose: show him a list, and delete after he has answered. This goes with it:
 - a concept takes its text, its connections and its places on boards along; its questions stay
 - a question takes its answer and all practice along
 - a board: only the picture; its concepts and connections stay

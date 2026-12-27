@@ -11,11 +11,11 @@ import { ApiError } from '../http/errors';
 import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { editRecord, type Editor } from '../shared/edit';
 import { requireReferences } from '../shared/references';
-import { all, select, withIds } from '../shared/selection';
-import type { RecordStep } from '../shared/steps';
+import { all, CURRENT_WORKSPACE, select, withIds } from '../shared/selection';
+import type { RecordStep, Step } from '../shared/steps';
 import { differing, type WorkingCopy } from '../shared/working-copy';
 import { nodesOf } from './boards';
-import { placeNodes } from './placement';
+import { placeNodes, rearrange } from './placement';
 import { toNode, type NewNode, type NodeChange, type NodesAnswer } from './schema';
 
 const answerWith = (copy: WorkingCopy, boardId: Id, conceptIds: readonly Id[]): NodesAnswer => ({
@@ -100,6 +100,27 @@ export const changeNodes = (
   boardId: Id,
   changes: readonly NodeChange[],
 ): Promise<NodesAnswer> => editRecord(editor, nodeChanges(boardId, changes));
+
+/** Gives everything on the board a new place, also what the same step puts there. */
+export const arrangement = (boardId: Id, newConceptIds: readonly Id[]): Step<void> => ({
+  load: [
+    nodesOf([boardId]),
+    select(
+      'relationships',
+      isBetween({
+        select: `SELECT concept_id FROM board_nodes INDEXED BY board_nodes_once_per_board
+                 WHERE workspace_id = ${CURRENT_WORKSPACE} AND board_id = ?
+                 UNION ALL SELECT value FROM json_each(?)`,
+        values: [boardId, JSON.stringify(newConceptIds)],
+      }),
+    ),
+    all('relationshipTypes'),
+  ],
+  change: (copy) => {
+    const hidden = copy.get('boards', boardId)?.hiddenRelationshipIds ?? [];
+    updateBoardNodes(copy, boardId, rearrange(copy, copy.list('boardNodes'), hidden));
+  },
+});
 
 export const removalOfNodes = (boardId: Id, conceptIds: readonly Id[]): Removal => ({
   load: [nodesOf([boardId])],

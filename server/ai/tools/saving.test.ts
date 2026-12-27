@@ -161,6 +161,7 @@ it('topics, subpages and kinds of connections are created and changed', async ()
   const java = await ai.use<Saved>('save_subpage', { name: 'Java', of: 'concepts' });
   const inner = await ai.use('save_subpage', { name: 'Luồng', of: 'concepts', parentId: java.id });
   expect(topic.error ?? java.error ?? inner.error).toBeUndefined();
+  expect(java).toMatchObject({ url: `http://localhost/knowledge/pages/${java.id}` });
   const moved = await ai.use('save_subpage', { id: java.id, of: 'boards' });
   expect(moved.error).toContain('of: only for a new one');
   const renamed = await ai.use<Saved>('save_topic', { id: topic.id, name: 'Systems 🖥️' });
