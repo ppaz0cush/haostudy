@@ -146,7 +146,7 @@ function JobButtons({ job }: { job: AiJob }) {
   }
   if (job.canBringBack) actions.push({ label: 'Bring back', direction: 'bring-back' });
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5">
       {actions.map(({ label, direction }, index) => (
         <Button
           // The same button before and after, and never disabled, or the keyboard would lose its place.

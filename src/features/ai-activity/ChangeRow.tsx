@@ -87,7 +87,9 @@ function Fields({ fields }: { fields: readonly FieldInWords[] }) {
         <div key={label} className="wrap-anywhere">
           {label && <dt className="inline text-fg-faint">{label}</dt>}
           <dd className={cn('inline', label && 'ml-1.5')}>
-            {!values ? null : isList ? (
+            {!values ? (
+              'changed'
+            ) : isList ? (
               <>
                 {values.to && <>added {values.to}</>}
                 {values.to && values.from && ', '}
