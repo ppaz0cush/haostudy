@@ -1,3 +1,4 @@
+import { toPlainLine } from '@/contract';
 import { nowIso } from '@/domain';
 import { actorOf } from '../auth/access';
 import type { Session } from '../auth/sessions';
@@ -24,9 +25,7 @@ const OPEN = `workspace_id = ${CURRENT_WORKSPACE} AND undone_at IS NULL AND chan
  * together find the same one, because the database looks and creates in one step.
  */
 export async function openJob(db: D1Database, session: Session, name: string): Promise<Job> {
-  const title = /^job_[\w-]+$/.test(name)
-    ? await titleOf(db, name)
-    : name.replaceAll('\0', '').trim();
+  const title = /^job_[\w-]+$/.test(name) ? await titleOf(db, name) : toPlainLine(name);
   const now = nowIso();
   const since = new Date(Date.parse(now) - LONGEST_PAUSE).toISOString();
   const id = `job_${crypto.randomUUID()}`;

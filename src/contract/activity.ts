@@ -47,7 +47,12 @@ export interface AiJob {
   title: string;
   startedAt: IsoDateTime;
   changedAt: IsoDateTime;
+  /** When it was undone last, and who has done that: another AI, a key, or a browser of the user ("Chrome on Windows"). */
   undoneAt: IsoDateTime | null;
+  undoneBy: string | null;
+  /** The same when it was brought back since. */
+  broughtBackAt: IsoDateTime | null;
+  broughtBackBy: string | null;
   state: (typeof JOB_STATES)[number];
   /** After a year it is still listed, but cannot be undone any more. */
   canUndo: boolean;

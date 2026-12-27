@@ -17,7 +17,8 @@ const orNull = <T extends z.ZodType>(schema: T) => z.union([schema, z.null()]);
 /** Which jobs a list has. */
 export const jobFilter = {
   actor: z.string().optional().meta({
-    description: 'Only what this AI or program has changed, with its name as in `actor` of a job',
+    description:
+      'Only what this AI or program has changed, undone or brought back, with its name as in `actor` of a job',
     example: 'AI: Claude',
   }),
   record: z.string().optional().meta({
@@ -66,6 +67,9 @@ const example: AiJob = {
   startedAt: '2026-12-20T17:05:12.000Z',
   changedAt: '2026-12-20T17:06:40.000Z',
   undoneAt: null,
+  undoneBy: null,
+  broughtBackAt: null,
+  broughtBackBy: null,
   state: 'done',
   canUndo: true,
   canBringBack: false,
@@ -87,6 +91,13 @@ const jobSchema = named(
     startedAt: z.string(),
     changedAt: z.string(),
     undoneAt: z.string().nullable(),
+    undoneBy: z.string().nullable().meta({
+      description: 'Who has done that: an AI or key as in `actor`, or a browser of the user',
+    }),
+    broughtBackAt: z.string().nullable().meta({
+      description: 'When it was brought back, unless it was undone again since',
+    }),
+    broughtBackBy: z.string().nullable(),
     state: z.enum(JOB_STATES).meta({
       description:
         'partly_undone: something has stayed, or it takes another request. Undoing it again takes back what is possible by now',

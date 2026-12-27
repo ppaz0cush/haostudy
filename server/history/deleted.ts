@@ -1,4 +1,4 @@
-import type { TableName } from '@/contract';
+import { TABLE_NAMES, type TableName } from '@/contract';
 import { COLLECTION_NAMES, textFieldsOf } from '@/domain';
 import { DEFINITIONS } from '../records/definitions';
 
@@ -10,7 +10,9 @@ import { DEFINITIONS } from '../records/definitions';
 const exists = (table: TableName, id: string) =>
   `EXISTS (SELECT 1 FROM ${DEFINITIONS[table].table} t WHERE t.workspace_id = ?1 AND t.id = ${id})`;
 
-const isBack = `CASE c.table_name ${COLLECTION_NAMES.map((name) => `WHEN '${name}' THEN ${exists(name, 'c.record_id')}`).join(' ')} END`;
+/** Whether the record that a row is about exists; null when this version does not know its table. */
+export const isPresent = (row: string): string =>
+  `CASE ${row}.table_name ${TABLE_NAMES.map((name) => `WHEN '${name}' THEN ${exists(name, `${row}.record_id`)}`).join(' ')} END`;
 
 /**
  * The latest deletion of every record, also of those that exist again (`is_back`). SQLite would read the whole log
@@ -20,7 +22,7 @@ export const deletions = (
   condition = 'true',
   index: 'changes_deletions' | 'changes_by_step' = 'changes_deletions',
 ) => `
-  SELECT c.table_name, c.record_id, c.revision, c.step_id, c.at, c.actor, ${isBack} AS is_back
+  SELECT c.table_name, c.record_id, c.revision, c.step_id, c.at, c.actor, ${isPresent('c')} AS is_back
   FROM changes c INDEXED BY ${index}
   WHERE c.workspace_id = ?1 AND c.kind = 'delete' AND c.before IS NOT NULL
     AND c.table_name IN (${COLLECTION_NAMES.map((name) => `'${name}'`).join(', ')})

@@ -55,6 +55,7 @@ const isComplete = (row: Row | Note): row is Note => !row.stayed && !row.fundame
 export interface Outline {
   workspace: WorkspaceRow;
   jobId: Id;
+  isUndoneByUser: boolean;
   /** Whether the notes are about what undoing the job has done. */
   isBringingBack: boolean;
   /** Latest first, without those about `ownTexts` that nobody has saved since. */
@@ -121,7 +122,9 @@ export async function readOutline(
   const [current, jobs, noted, texts, steps] = (await db.batch([
     db.prepare("SELECT * FROM workspaces WHERE status = 'current'"),
     db
-      .prepare(`SELECT id FROM ai_jobs WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ?1`)
+      .prepare(
+        `SELECT undone_by_user FROM ai_jobs WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ?1`,
+      )
       .bind(jobId),
     ...[OUTLINE, NEW_TEXTS].map((statement) =>
       db.prepare(statement).bind(isBringingBack ? undoingOf(jobId) : jobId),
@@ -134,13 +137,14 @@ export async function readOutline(
       .bind(undoingOf(jobId)),
   ])) as unknown as [
     D1Result<WorkspaceRow>,
-    D1Result<{ id: Id }>,
+    D1Result<{ undone_by_user: 0 | 1 }>,
     D1Result<Row>,
     D1Result<{ texts: string }>,
     D1Result<{ first: number | null }>,
   ];
   const [workspace] = current.results;
-  if (!workspace || jobs.results.length === 0) throw noSuchJob(jobId);
+  const [job] = jobs.results;
+  if (!workspace || !job) throw noSuchJob(jobId);
   const notes = noted.results.map((row): Note => {
     if (isComplete(row)) return row;
     const [stayed, fundamentals] = [row.stayed, row.fundamentals].map((it) => it && JSON.parse(it));
@@ -151,6 +155,7 @@ export async function readOutline(
   return {
     workspace,
     jobId,
+    isUndoneByUser: job.undone_by_user === 1,
     isBringingBack,
     notes: [...notes, ...newTexts.filter(({ id }) => !ownTexts.has(id))],
     ownTexts,

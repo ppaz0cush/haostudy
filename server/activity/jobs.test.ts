@@ -42,6 +42,14 @@ it('the same words of an AI belong together, those of another AI do not', async 
   expect(await open(grok, WORDS)).toBe(other);
 });
 
+it('what an AI says is one line without anything invisible, which cannot turn the words around it', async () => {
+  const hidden = `\u200b${WORDS.replace(' về ', '\n\n về\t')}\u202e\0`;
+  expect(await openJob(env.DB, chatGpt, hidden)).toMatchObject({ title: WORDS });
+  const nothing = await open(chatGpt, '\u200b \u2066');
+  expect(await open(chatGpt, '')).toBe(nothing);
+  expect((await jobs()).map(({ title }) => title)).toEqual([WORDS, '']);
+});
+
 it('requests that arrive together find the same job', async () => {
   const ids = await Promise.all(Array.from({ length: 8 }, () => open(chatGpt, WORDS)));
   expect(new Set(ids).size).toBe(1);

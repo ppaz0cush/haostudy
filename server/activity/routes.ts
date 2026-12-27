@@ -15,6 +15,7 @@ const tags = ['AI activity'];
 const params = idParam('job', 'job_5b0f6a52-1f0e-4a3c-8a44-0a1de1d0c7b2');
 const AGAIN =
   'A large job takes several requests: send it again until `left` is 0. It is safe to repeat';
+const inTheApp = (what: string) => `Only the user can do it, in the app, when ${what}.`;
 
 export const activityRoutes = createRouter()
   .openapi(
@@ -53,7 +54,7 @@ export const activityRoutes = createRouter()
       path: '/ai-activity/{id}/undo',
       tags,
       summary: 'Take back everything that a job has changed',
-      description: `What the user or somebody else has changed since stays as it is, and \`stays\` says why. What the job has created goes into the trash. ${AGAIN}`,
+      description: `What the user or somebody else has changed since stays as it is, and \`stays\` says why. What the job has created goes into the trash. ${inTheApp('the job has recorded practice')} ${AGAIN}`,
       request: { params },
       responses: answers(undoProgressSchema, 'What was taken back, and what stays'),
     }),
@@ -65,7 +66,7 @@ export const activityRoutes = createRouter()
       path: '/ai-activity/{id}/bring-back',
       tags,
       summary: 'Bring back what undoing a job has taken back',
-      description: `What was changed since the undoing stays as it is; only this answer says why. ${AGAIN}`,
+      description: `What was changed since the undoing stays as it is; only this answer says why. ${inTheApp('he has undone it himself')} ${AGAIN}`,
       request: { params },
       responses: answers(undoProgressSchema, 'What was brought back, and what stays'),
     }),

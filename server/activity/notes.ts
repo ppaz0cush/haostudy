@@ -107,12 +107,15 @@ export const noteValues = (
     )
     .bind(jobId, currentSchemaVersion(), JSON.stringify(Object.fromEntries(values)));
 
-/** The job lasts longer by it. When all data were replaced in the meantime, there is no such job in the new ones yet. */
+/**
+ * The job lasts longer by it. When all data were replaced in the meantime, there is no such job in the new ones yet. When the user has
+ * undone it in the meantime, this fails, and with it the whole change (`DATABASE_ERRORS`).
+ */
 const goOn = (db: D1Database, { id, sessionId, title }: Job, actor: string): D1PreparedStatement =>
   db
     .prepare(
       `INSERT INTO ai_jobs (workspace_id, id, session_id, actor, title, started_at, changed_at)
        SELECT w.id, ?1, ?2, ?3, ?4, ?5, ?5 FROM workspaces w WHERE w.status = 'current'
-       ON CONFLICT (workspace_id, id) DO UPDATE SET changed_at = excluded.changed_at`,
+       ON CONFLICT (workspace_id, id) DO UPDATE SET changed_at = iif(ai_jobs.undone_at IS NULL, excluded.changed_at, NULL)`,
     )
     .bind(id, sessionId, actor, title, nowIso());

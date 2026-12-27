@@ -75,6 +75,7 @@ After going back to data format 12, the first view of a page is there twice: the
 
 After going back to a version without AI activity (before `0011_ai_activity.sql`), nothing is noted there, and earlier versions of texts are thinned out although a note needs them. When the newer version is
 back, what was noted before can still be undone. What programs have changed in between counts as changed by the user, and a text whose earlier version is gone stays as it is, with this reason.
+What was deleted for good there still has its notes. The daily tidying of the newer version removes them, so that nobody can bring it back.
 
 An unused column costs nothing; a lost one cannot be brought back. Going back to before the advanced filter
 (data format 9) leaves the conditions in the views, but that version does not show them, and "Update view" there saves a view without them. Views of boards (11) are not shown

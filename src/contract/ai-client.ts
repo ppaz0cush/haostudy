@@ -51,15 +51,20 @@ export const isNamed = (address: string, named: readonly string[]): boolean =>
 
 const LONGEST_NAME = 60;
 
-/** What an AI calls itself, without anything that cannot be seen or that turns the words around it. Null when nothing is left. */
-export function cleanName(name: string | null | undefined): string | null {
-  const visible = (name ?? '')
+/** What an AI says about itself, on one line and without anything that cannot be seen or that turns the words around it. */
+export const toPlainLine = (text: string): string =>
+  text
     .normalize('NFC')
     .replace(/\s+/g, ' ')
     .replace(/[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu, '')
     .trim();
-  return Array.from(visible).slice(0, LONGEST_NAME).join('').trim() || null;
-}
+
+/** What an AI calls itself. Null when nothing is left of it. */
+export const cleanName = (name: string | null | undefined): string | null =>
+  Array.from(toPlainLine(name ?? ''))
+    .slice(0, LONGEST_NAME)
+    .join('')
+    .trim() || null;
 
 const REGISTERED = 'reg_';
 const registrationSchema = z.tuple([z.string().nullable()], z.string());

@@ -1,4 +1,5 @@
 import { nowIso } from '@/domain';
+import { isUser } from '../auth/access';
 import { toJsonLists } from '../records/write';
 import { undoingOf, type Note, type Outline, type Remainder } from './outline';
 
@@ -8,6 +9,15 @@ import { undoingOf, type Note, type Outline, type Remainder } from './outline';
  */
 export type Marks = Map<Note, Remainder | null | 'later'>;
 
+/** What one request has done. */
+export interface Step {
+  marks: Marks;
+  /** Who has done it. */
+  actor: string;
+  hasChanged: boolean;
+  isLast: boolean;
+}
+
 /**
  * Statements that remember how far it has come. They belong to the same step as what was taken back, so whoever goes on
  * later begins at the right place.
@@ -15,8 +25,7 @@ export type Marks = Map<Note, Remainder | null | 'later'>;
 export function rememberProgress(
   db: D1Database,
   { workspace, jobId, isBringingBack }: Outline,
-  marks: Marks,
-  isLast: boolean,
+  { marks, actor, hasChanged, isLast }: Step,
 ): D1PreparedStatement[] {
   const rows = [...marks].map(([{ table, id, first }, mark]) => [
     table,
@@ -25,7 +34,10 @@ export function rememberProgress(
     mark === 'later' ? 0 : mark ? 2 : 1,
     mark === 'later' ? null : mark,
   ]);
-  const about = (statement: string, id: string) => db.prepare(statement).bind(workspace.id, id);
+  const about = (statement: string, id: string, ...values: (string | number)[]) =>
+    db.prepare(statement).bind(workspace.id, id, ...values);
+  // Whoever repeats it without any effect has not done it. The first attempt counts, because no change is added after it.
+  const who = [nowIso(), actor, Number(hasChanged)] as const;
   return [
     // Why something has stayed is needed for the next attempt as well.
     ...toJsonLists(rows).map((list) =>
@@ -39,6 +51,12 @@ export function rememberProgress(
     ),
     ...(isBringingBack
       ? [
+          about(
+            `UPDATE ai_jobs SET brought_back_at = ?3, brought_back_by = ?4
+             WHERE workspace_id = ?1 AND id = ?2 AND undone_at IS NOT NULL AND (?5 OR brought_back_at IS NULL)`,
+            jobId,
+            ...who,
+          ),
           about(
             `UPDATE ai_changes INDEXED BY ai_changes_by_job SET undone = 0, stayed = NULL
              WHERE workspace_id = ?1 AND job_id = ?2 AND undone <> 0`,
@@ -56,8 +74,12 @@ export function rememberProgress(
         ]
       : [
           about(
-            `UPDATE ai_jobs SET undone_at = coalesce(undone_at, '${nowIso()}') WHERE workspace_id = ?1 AND id = ?2`,
+            `UPDATE ai_jobs SET undone_at = ?3, undone_by = ?4, brought_back_at = NULL, brought_back_by = NULL,
+               undone_by_user = max(?6, iif(brought_back_at IS NULL, undone_by_user, 0))
+             WHERE workspace_id = ?1 AND id = ?2 AND (?5 OR undone_at IS NULL OR brought_back_at IS NOT NULL)`,
             jobId,
+            ...who,
+            Number(isUser(actor)),
           ),
           ...(isLast
             ? [

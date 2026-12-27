@@ -1,7 +1,7 @@
 import { TABLE_NAMES, type ActivityType, type AiJob, type AiJobPage } from '@/contract';
 import type { Id } from '@/domain';
 import { TEXTS_OF_LIVING, textsOfDeleted } from '../history/deleted';
-import { NOTES_KEPT_FOR } from '../history/retention';
+import { LATEST_OF_JOB, NOTES_KEPT_FOR } from '../history/retention';
 import { toPage, type PageRequest } from '../shared/pages';
 import { allOf, CURRENT_WORKSPACE, isOneOf } from '../shared/selection';
 import { nameThings, typeOf, type Ref } from './names';
@@ -20,6 +20,9 @@ interface JobRow {
   started_at: string;
   changed_at: string;
   undone_at: string | null;
+  undone_by: string | null;
+  brought_back_at: string | null;
+  brought_back_by: string | null;
   /** How much of what undoing has done could be brought back. */
   undoings: number;
 }
@@ -65,7 +68,7 @@ export interface JobFilter {
   record?: Id | undefined;
 }
 
-/** The latest first. A job in which nothing was changed is none; of an old one, only the notes are gone. */
+/** The one to which something has happened last comes first. A job in which nothing was changed is none; of an old one, only the notes are gone. */
 export async function listJobs(
   db: D1Database,
   { limit, offset }: PageRequest,
@@ -77,7 +80,9 @@ export async function listJobs(
         WHERE n.workspace_id = j.workspace_id AND n.job_id = j.id)`,
       values: [new Date(Date.now() - NOTES_KEPT_FOR).toISOString()],
     },
-    ...(actor === undefined ? [] : [{ sql: 'j.actor = ?', values: [actor] }]),
+    ...(actor === undefined
+      ? []
+      : [{ sql: '? IN (j.actor, j.undone_by, j.brought_back_by)', values: [actor] }]),
     ...(record === undefined ? [] : [isOneOf('j.id', await findJobsAbout(db, record))]),
   ]);
   const [counted, jobs] = (await db.batch([
@@ -87,7 +92,7 @@ export async function listJobs(
       )
       .bind(...isMeant.values),
     db
-      .prepare(`${JOBS} AND ${isMeant.sql} ORDER BY j.changed_at DESC, j.id LIMIT ? OFFSET ?`)
+      .prepare(`${JOBS} AND ${isMeant.sql} ORDER BY ${LATEST_OF_JOB} DESC, j.id LIMIT ? OFFSET ?`)
       .bind(...isMeant.values, limit, offset),
   ])) as unknown as [D1Result<{ total: number }>, D1Result<JobRow>];
   return toPage(await describeJobs(db, jobs.results), counted.results[0]?.total ?? 0, offset);
@@ -131,6 +136,9 @@ async function describeJobs(db: D1Database, jobs: readonly JobRow[]): Promise<Ai
       startedAt: job.started_at,
       changedAt: job.changed_at,
       undoneAt: job.undone_at,
+      undoneBy: job.undone_by,
+      broughtBackAt: job.brought_back_at,
+      broughtBackBy: job.brought_back_by,
       state: stateOf(job, has('open'), has('done'), stayCount > 0),
       canUndo: has('open') || stayCount > 0,
       canBringBack: job.undoings > 0,

@@ -1,5 +1,6 @@
 import { isContentTable, type RecordChange } from '@/contract';
 import { nextPortion, type Id } from '@/domain';
+import { isUser } from '../auth/access';
 import { ApiError } from '../http/errors';
 import { requireValid } from '../records/validate';
 import { untilSaved } from '../shared/edit';
@@ -47,13 +48,14 @@ export const takeBack = (
 ): Promise<Progress> =>
   untilSaved(async () => {
     const outline = await readOutline(db, jobId, isBringingBack);
+    if (!isUser(actor)) requireAllowed(outline);
     const { open, isRest } = openNotes(outline);
     const [settings, others] = [true, false].map((isSetting) =>
       open.filter(({ table }) => (table === 'settings') === isSetting),
     ) as [Note[], Note[]];
     const chosen =
       settings.length > 0
-        ? await takeBackSettings(db, outline, settings, others.length === 0)
+        ? await takeBackSettings(db, outline, settings, actor, others.length === 0)
         : { changed: 0, stays: new Map<Note, Remainder>() };
     if (others.length === 0) return { ...chosen, left: 0 };
     const { left, changed, stays } = await takeBackPortion(
@@ -70,6 +72,23 @@ export const takeBack = (
       stays: new Map([...chosen.stays, ...stays]),
     };
   }, ATTEMPTS);
+
+/** What only the user can do, although every AI that may write can undo the jobs of all others. */
+function requireAllowed({ isBringingBack, isUndoneByUser, notes }: Outline): void {
+  const refuse = (reason: string) =>
+    new ApiError('forbidden', `${reason} in the app, on the page /ai-activity`);
+  if (isBringingBack) {
+    if (isUndoneByUser)
+      throw refuse('The user has undone this himself. Only he can bring it back:');
+    return;
+  }
+  const hasPractice = notes.some(
+    ({ table, isThere }) => isThere && (table === 'questionReviews' || table === 'attempts'),
+  );
+  if (hasPractice) {
+    throw refuse('This job has recorded practice, which only the user can take back:');
+  }
+}
 
 async function takeBackPortion(
   db: D1Database,
@@ -105,7 +124,8 @@ async function takeBackPortion(
   const marks: Marks = new Map();
   if (isRest) for (const note of open) marks.set(note, 'later');
   for (const note of done) marks.set(note, stays.get(note) ?? null);
-  await save(db, outline, changes, actor, rememberProgress(db, outline, marks, isLast));
+  const step = { marks, actor, hasChanged: changes.length > 0, isLast };
+  await save(db, outline, changes, actor, rememberProgress(db, outline, step));
   return { left: later.size, changed: changes.length, stays };
 }
 

@@ -17,6 +17,7 @@ export async function takeBackSettings(
   db: D1Database,
   outline: Outline,
   open: readonly Note[],
+  actor: string,
   isLast: boolean,
 ): Promise<{ changed: number; stays: Map<Note, Remainder> }> {
   const values = new Map(open.map(({ id, now }) => [id, now as string | null]));
@@ -58,7 +59,7 @@ export async function takeBackSettings(
           `UPDATE settings SET value = r.value, updated_at = ?2 FROM json_each(?1) r WHERE name = r.key`,
         )
         .bind(JSON.stringify(Object.fromEntries(changes)), nowIso()),
-      ...rememberProgress(db, outline, marks, isLast),
+      ...rememberProgress(db, outline, { marks, actor, hasChanged: changes.length > 0, isLast }),
     ]);
   } catch (error) {
     if (!isRefusedByGuard(error)) throw error;

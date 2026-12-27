@@ -64,6 +64,12 @@ const DATABASE_ERRORS: readonly [part: string, code: ErrorCode, message: string]
   ],
   ['FOREIGN KEY constraint', 'inconsistent', 'It refers to something that does not exist'],
   ['UNIQUE constraint', 'inconsistent', 'It exists already'],
+  // `goOn` in activity/notes.ts
+  [
+    'constraint failed: ai_jobs.changed_at',
+    'refused',
+    'This was not saved, because the user has undone this job in the meantime. Ask him whether to go on. If so, send it again: that begins a new job',
+  ],
   ['constraint failed', 'inconsistent', 'It does not follow a rule of the database'],
   ['cannot store', 'inconsistent', 'A value has the wrong type'],
   ['too big', 'too_large', 'It is too large for the database'],

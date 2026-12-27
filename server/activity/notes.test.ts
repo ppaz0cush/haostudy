@@ -1,10 +1,17 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { currentSchemaVersion } from '@/contract';
+import { createConcept } from '@/domain';
+import { createSession } from '../auth/sessions';
 import { deleteForGood } from '../history/purge';
+import { explainDatabaseError } from '../http/errors';
+import { changeSettings } from '../settings/settings';
+import { edit } from '../shared/edit';
 import { concept, text } from '../testing/records';
 import { startProgram, type Program } from '../testing/program';
 import { describeCurrentWorkspace } from '../workspaces/workspaces';
+import { openJob } from './jobs';
+import { takeBack } from './undo';
 
 let program: Program;
 beforeEach(async () => {
@@ -153,6 +160,47 @@ it('settings are noted too, each with the value from before', async () => {
     ['Something else', '"light"', '"dark"'],
     ['Work', null, '1'],
   ]);
+});
+
+it('a change that was on its way while the user has undone the job is refused, and says so', async () => {
+  const { session } = await createSession(env.DB, 'key', 'Claude');
+  const editor = {
+    db: env.DB,
+    actor: 'key: Claude',
+    job: await openJob(env.DB, session, 'Work'),
+    expected: null,
+    repeatable: null,
+  };
+  const add = (title: string) =>
+    edit(editor, { load: [], change: (copy) => createConcept(copy, { title }) });
+  await add('Trước 🙂');
+  await takeBack(env.DB, editor.job.id, false, 'browser');
+  const [concepts, settings] = await Promise.allSettled([
+    add('Sau'),
+    changeSettings(editor, { 'preferences.theme': 'dark' }),
+  ]);
+  for (const { reason } of [concepts, settings] as PromiseRejectedResult[]) {
+    expect(explainDatabaseError(reason)).toMatchObject({
+      code: 'refused',
+      message: expect.stringMatching(/user has undone this job/),
+    });
+  }
+  const { results } = await env.DB.prepare(
+    'SELECT title FROM concepts UNION ALL SELECT name FROM settings',
+  ).all();
+  expect(results).toEqual([]);
+});
+
+it('what a version without notes has deleted for good is not brought back', async () => {
+  await program.store([concept('cpt_a', { title: 'Bí mật' }), concept('cpt_b', { title: 'Kept' })]);
+  await ask('DELETE', '/concepts/cpt_a');
+  await ask('DELETE', '/concepts/cpt_b');
+  await env.DB.batch([
+    env.DB.prepare("UPDATE changes SET before = NULL WHERE record_id = 'cpt_a'"),
+    env.DB.prepare('UPDATE workspaces SET tidied_at = NULL'),
+  ]);
+  await program.store([concept('cpt_c')]);
+  expect(await notes('concepts', 'title')).toEqual([['Work', 'Kept', null]]);
 });
 
 it('after a year there are no notes any more, and jobs from which nothing came are gone after a day', async () => {

@@ -97,7 +97,7 @@ says what the user knew on that day.
   one, for a day.
 - **Say what it is for** with the header `X-HaoStudy-Job: Notes%20about%20Kafka`, the same with everything that you change for one request of the user. He sees
   it under these words and can take back all of it at once. The words are encoded as in an address. Without the header, everything belongs together that you
-  change without a pause of two hours.
+  change without a pause of two hours. When he undoes it while a request is on its way, that request is refused: ask him before you go on.
 - **Errors** say what to do differently. A request that was refused has changed nothing.
 - **A search result says where** the words are (`foundIn`) and names the block (`blockId`). `/concepts/<id>#<blockId>` in the app opens it, and
   `/documents/<id>/blocks/<blockId>` changes it.
@@ -107,21 +107,22 @@ says what the user knew on that day.
 
 ## Taking back
 
-| What happened                                   | How to take it back                                                                                                                                                                               |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| All that was done for one request was wrong     | `POST /ai-activity/{id}/undo`, see below                                                                                                                                                          |
-| A text was changed                              | The answer contains the blocks from before as `removed`. Send them again as `blocks`                                                                                                              |
-| A field was changed                             | Send the old value. So read before you change something. For concepts and questions, the app shows it, too                                                                                        |
-| Something was created                           | Delete it                                                                                                                                                                                         |
-| Something was deleted                           | The user restores it from the trash in the app, with its connections, its places on boards and its reviews                                                                                        |
-| Only a review or a place on a board was deleted | It is not in the trash on its own. Create it again                                                                                                                                                |
-| Nobody remembers what it was                    | "Version history…" in the menu of the concept or question has the text before each change of a program, with the author. After two days, only the last version of each day from each author stays |
+| What happened                                   | How to take it back                                                                                                                                                                                      |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All that was done for one request was wrong     | `POST /ai-activity/{id}/undo`, see below                                                                                                                                                                 |
+| A text was changed                              | The answer contains the blocks from before as `removed`. Send them again as `blocks`                                                                                                                     |
+| A field was changed                             | Send the old value. So read before you change something. For concepts and questions, the app shows it, too                                                                                               |
+| Something was created                           | Delete it                                                                                                                                                                                                |
+| Something was deleted                           | The user restores it from the trash in the app, with its connections, its places on boards and its reviews                                                                                               |
+| Only a review or a place on a board was deleted | It is not in the trash on its own. Create it again                                                                                                                                                       |
+| Nobody remembers what it was                    | "Version history…" in the menu of the concept or question has the text before and after each job of a program, with the author. After two days, only the last version of each day from each author stays |
 
 **Everything that was done for one request** can be taken back at once, for a year. What was changed since stays, and the answer says what that is and why. It names another
-job only when it is certain that all of it comes from there. What was created goes into the trash. A large job takes several requests:
+job only when it is certain that all of it comes from there. What was created goes into the trash. A large job takes several requests. Only the user can
+undo a job that has recorded practice, and bring back what he has undone himself, on the page "AI activity" of the app:
 
 ```bash
-api GET '/ai-activity?limit=5'                          # what each AI and program has changed, the latest first
+api GET '/ai-activity?limit=5'                          # what each AI and program has changed, who has undone it, the latest first
 api GET '/ai-activity?record=cpt_…'                     # only what has changed this concept, its text or a drawing in it
 api GET /ai-activity/job_…                              # everything in one of them, and what has stayed
 api POST /ai-activity/job_…/undo                        # again until "left" is 0

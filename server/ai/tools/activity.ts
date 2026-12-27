@@ -23,7 +23,7 @@ const inApi = (stay: ActivityStay): ActivityStay => ({
 export const listAiActivityTool = defineTool({
   name: 'list_ai_activity',
   title: 'AI activity',
-  description: `What AIs and other programs have changed for the user, the latest first. Everything that one of them has changed for one request of the user is one job. The user sees the same in the app, on the page /ai-activity.
+  description: `What AIs and other programs have changed for the user. Everything that one of them has changed for one request of the user is one job. The first one is the job that was changed, undone or brought back last, and it says by whom. The user sees the same in the app, on the page /ai-activity.
 
 With \`job\` you see everything in one of them: what was created, changed and deleted, which fields from what to what, and what has stayed when it was undone, with the reason. Of a text there are only the numbers of its versions.`,
   effect: 'reads',
@@ -63,7 +63,9 @@ export const undoAiJobTool: Tool = {
   title: 'Undo all of a job',
   description: `Takes back everything that a job has changed, also a job of another AI. Only do it when the user asks for it. What was changed since, by him or somebody else, stays as it is, and \`stays\` says what that is and why; tell him about it. Only when \`job\` is there, it is certain who has changed it. What the job has created goes into the trash.
 
-A large job takes several calls: call it again with the same input until \`left\` is 0. It is safe to repeat. With \`bringBack\` everything returns.`,
+A large job takes several calls: call it again with the same input until \`left\` is 0. It is safe to repeat. With \`bringBack\` everything returns.
+
+Two things only the user can do, in the app on the page /ai-activity: undo a job that has recorded practice, and bring back what he has undone himself.`,
   effect: 'changes',
   input: undoInput,
   covers: ['POST /ai-activity/{id}/undo', 'POST /ai-activity/{id}/bring-back'],

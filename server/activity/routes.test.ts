@@ -42,6 +42,11 @@ const undo = async (title?: string) =>
   program.ask<UndoProgress>('POST', `/ai-activity/${(await find(title)).id}/undo`);
 const bringBack = async (title?: string) =>
   program.ask<UndoProgress>('POST', `/ai-activity/${(await find(title)).id}/bring-back`);
+/** The user presses a button on the page. */
+const press = async (what: 'undo' | 'bring-back', title?: string) => {
+  const { id } = await find(title);
+  return (await signedInClient()).ask<UndoProgress>('POST', `/ai-activity/${id}/${what}`);
+};
 
 describe('the list of jobs', () => {
   it('says who has done what, the latest first, and names what matters most', async () => {
@@ -118,6 +123,9 @@ describe('the filters of the list', () => {
     expect(await titles(`?actor=${name}`)).toEqual(['Other']);
     expect(await titles(`?actor=${name}&record=cpt_b`)).toEqual([]);
     expect(await titles('?actor=Copilot')).toEqual([]);
+    // Who has undone it has to do with it as well.
+    await undo('Other');
+    expect(await titles('?actor=key%3A%20Copilot')).toEqual(['Other', 'Work']);
   });
 
   it('find what has changed a concept, its text, or a drawing in its text', async () => {
@@ -150,15 +158,14 @@ describe('the filters of the list', () => {
     await connect('cpt_a', 'cpt_b', 'Connect');
     await ai('PATCH', '/concepts/cpt_b', { title: 'Redis 8' }, 'Redis');
 
-    const about = ['Draw drw_a', 'Write', 'Status'];
-    expect(await titles('?record=cpt_a')).toEqual(about);
+    expect(await titles('?record=cpt_a')).toEqual(['Draw drw_a', 'Write', 'Status']);
     expect(await titles('?record=doc_a')).toEqual(['Write']);
     expect(await titles('?record=cpt_b')).toEqual(['Redis']);
     expect(await titles('?record=cpt_none')).toEqual([]);
     // Undoing is no job of its own. In the trash, a concept still has its text.
     await undo('Write');
     await ai('DELETE', '/concepts/cpt_a', undefined, 'Delete');
-    expect(await titles('?record=cpt_a')).toEqual(['Delete', ...about]);
+    expect(await titles('?record=cpt_a')).toEqual(['Delete', 'Write', 'Draw drw_a', 'Status']);
   });
 });
 
@@ -238,7 +245,7 @@ describe('the details of a job', () => {
       created: { document: 1, review: 1 },
       changed: { document: 1 },
     });
-    expect(await undo()).toMatchObject({ left: 0, stays: [], job: { state: 'undone' } });
+    expect(await press('undo')).toMatchObject({ left: 0, stays: [], job: { state: 'undone' } });
   });
 
   it('comes in pages', async () => {
@@ -295,19 +302,61 @@ describe('undoing with the API', () => {
     expect(await program.ask('GET', `/concepts/${id}`)).toHaveProperty('error');
   });
 
-  it('can be brought back, by the user in his browser as well as by a key', async () => {
+  it('can be brought back, and says who has done what last', async () => {
     await ai('POST', '/concepts', { title: 'Consumer' });
-    const { id } = await find();
-    const browser = await signedInClient();
-    expect(await browser.ask<UndoProgress>('POST', `/ai-activity/${id}/undo`)).toMatchObject({
+    await ai('PATCH', '/concepts/cpt_b', { title: 'Redis 8' }, 'Later');
+    const copilot = 'key: Copilot';
+    const undone = { state: 'undone', canUndo: false, canBringBack: true, broughtBackAt: null };
+    const nobody = { undoneAt: null, undoneBy: null };
+    expect(await find()).toMatchObject({ ...nobody, broughtBackAt: null, broughtBackBy: null });
+    expect(await undo()).toMatchObject({ changed: 1, job: { ...undone, undoneBy: copilot } });
+    expect((await list()).items.map(({ title }) => title)).toEqual(['Work', 'Later']);
+
+    expect(await press('bring-back')).toMatchObject({
       changed: 1,
-      job: { state: 'undone', canUndo: false, canBringBack: true },
+      job: { state: 'done', canUndo: true, canBringBack: false, undoneBy: copilot },
     });
-    expect(await undo()).toMatchObject({ changed: 0, left: 0, stays: [] });
-    expect(await bringBack()).toMatchObject({
-      changed: 1,
-      job: { state: 'done', canUndo: true, canBringBack: false },
+    const { broughtBackAt, broughtBackBy } = await find();
+    expect([typeof broughtBackAt, broughtBackBy]).toEqual(['string', 'Edge on Windows']);
+    // Whoever asks once more has done nothing.
+    expect((await bringBack()).job).toMatchObject({ broughtBackAt, broughtBackBy });
+
+    expect((await press('undo')).job).toMatchObject({ ...undone, undoneBy: 'Edge on Windows' });
+    expect(await undo()).toMatchObject({
+      changed: 0,
+      stays: [],
+      job: { undoneBy: 'Edge on Windows' },
     });
+  });
+
+  it('is not brought back by a program when the user has undone it, although it may undo the rest', async () => {
+    await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 4', status: 'learning' });
+    await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 5' }, 'Other');
+    expect((await press('undo')).job).toMatchObject({ state: 'partly_undone' });
+    await undo('Other');
+    expect((await undo()).job).toMatchObject({ state: 'undone', undoneBy: 'key: Copilot' });
+    const forbidden = { error: { code: 'forbidden', message: expect.stringMatching(/himself/) } };
+    expect(await bringBack()).toMatchObject(forbidden);
+    expect(await program.ask('GET', '/concepts/cpt_a')).toMatchObject({ title: 'Kafka' });
+    await press('bring-back');
+    await undo();
+    expect((await bringBack()).job).toMatchObject({ state: 'done', broughtBackBy: 'key: Copilot' });
+  });
+
+  it('is only for the user when practice was recorded, but not when it was deleted with its question', async () => {
+    await program.store([question('qst_a', { title: 'Vì sao?' })]);
+    await ai('POST', '/questions/qst_a/reviews', { confidence: 5 });
+    await ai('DELETE', '/questions/qst_a', undefined, 'Clean up');
+    const reviews = () =>
+      env.DB.prepare('SELECT count(*) AS number FROM question_reviews').first('number');
+    expect(await undo('Clean up')).toMatchObject({ job: { state: 'undone' } });
+    expect(await undo()).toMatchObject({
+      error: { code: 'forbidden', message: expect.stringMatching(/practice/) },
+    });
+    expect(await find()).toMatchObject({ state: 'done', undoneAt: null });
+    expect(await reviews()).toBe(1);
+    expect(await press('undo')).toMatchObject({ job: { state: 'undone' } });
+    expect(await reviews()).toBe(0);
   });
 
   it('refuses what is not there, and whoever may only read', async () => {

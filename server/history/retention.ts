@@ -1,6 +1,7 @@
 import { COLLECTION_NAMES } from '@/domain';
 import { forgetOldAnswers } from '../shared/remembered-answers';
 import type { WorkspaceRow } from '../workspaces/workspaces';
+import { isPresent } from './deleted';
 
 const DAY = 24 * 60 * 60_000;
 /** How long the log has every single change. Clients that were away for longer load everything again. */
@@ -8,6 +9,9 @@ const LOG_KEPT_FOR = 90 * DAY;
 
 /** How long everything that an AI has done can be taken back. */
 export const NOTES_KEPT_FOR = 365 * DAY;
+
+/** When something has happened to the job `j` for the last time. */
+export const LATEST_OF_JOB = `max(j.changed_at, coalesce(j.undone_at, ''), coalesce(j.brought_back_at, ''))`;
 
 const names = (tables: readonly string[]) => tables.map((name) => `'${name}'`).join(', ');
 
@@ -53,9 +57,17 @@ export function tidyUp(
       .prepare(
         `DELETE FROM ai_changes WHERE workspace_id = ?1 AND job_id IN
            (SELECT j.id || kind.value FROM ai_jobs j CROSS JOIN json_each('["", "/undo"]') kind
-            WHERE j.workspace_id = ?1 AND coalesce(j.undone_at, j.changed_at) < ?2)`,
+            WHERE j.workspace_id = ?1 AND ${LATEST_OF_JOB} < ?2)`,
       )
       .bind(id, new Date(now - NOTES_KEPT_FOR).toISOString()),
+    // What was deleted for good by a version that did not know the notes yet. Undoing would bring it back.
+    db
+      .prepare(
+        `DELETE FROM ai_changes AS n WHERE n.workspace_id = ?1 AND NOT ${isPresent('n')}
+         AND NOT EXISTS (SELECT 1 FROM changes c WHERE c.workspace_id = ?1 AND c.table_name = n.table_name
+           AND c.record_id = n.record_id AND c.kind = 'delete' AND c.before IS NOT NULL)`,
+      )
+      .bind(id),
     // Nothing came of these: the change was refused, or everything in it was deleted for good.
     db
       .prepare(

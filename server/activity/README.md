@@ -42,7 +42,12 @@ else has changed it: how it was before, and how it is after it (`ai_changes`). W
   looked up, because that takes reading two more versions for each job.
 - **A text loses no word of the user.** The rules check that at the end (`src/domain/undoing/text-words.ts`), in no matter which case. So all that the job has
   written in a text goes there together, also what was taken back by an earlier request.
-- An undone job gets no more changes. When the same AI goes on, that is a new one.
+- **An undone job gets no more changes.** When the same AI goes on, that is a new one. A change that was on its way when he pressed "Undo all" is refused
+  by the database (`goOn` in `notes.ts`), and the answer tells the AI why, so that nothing appears again right after he has taken everything back.
+- **Practice, and what the user has undone himself, are his** (`requireAllowed` in `undo.ts`). Otherwise an AI could change past practice, or take back his
+  decision. Everything else programs may undo and bring back too, also what others did, because he may ask one of them to.
+- **What was deleted for good does not come back,** also when it was a version without notes that has deleted it: the daily tidying removes
+  the notes about it (`server/history/retention.ts`).
 - **Jobs belong to the data that they are about.** When all data are replaced, the list is empty, and it is there again when the user goes back to those from before.
 
 ## Something new in the app

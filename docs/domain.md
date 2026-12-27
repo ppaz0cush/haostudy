@@ -99,6 +99,9 @@ What stays is named with its reason: it was changed since, something needs it, i
 is named: every block of a text that is not as it was before is, too. When it is certain that another job is the only reason, that one is named and can be
 undone first, and then the rest of this one. Bringing back undoes the undoing, by the same rules.
 
+An AI may undo what another one has done, because the user can ask it to. Two things only he can do himself: undo a job that has recorded **practice**, because
+past practice is his, and bring back what **he** has undone. Who has undone a job or brought it back last is noted with it.
+
 **Drawings** belong to the documents that show them. Copying or pasting a drawing creates an independent one. Its images are
 shared, because files never change. When a drawing was changed in two places at the same time, both versions are kept until
 the user has chosen.
