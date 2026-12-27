@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ai, has, he, startWorking, state, takeBack } from '@/data/testing-jobs';
+import { ai, has, he, notesOf, startWorking, state, takeBack, tryOut } from '@/data/testing-jobs';
 import {
   addConceptToBoard,
   changeRelationshipType,
@@ -38,6 +38,8 @@ import {
   type CollectionName,
   type Confidence,
   type Id,
+  type RecordRef,
+  type Stay,
   type Tx,
 } from '..';
 
@@ -139,6 +141,9 @@ const show = () =>
     ),
   ).toSorted();
 
+const reasonsOf = (stays: Iterable<[RecordRef, Stay]>) =>
+  [...stays].map(([{ id }, { because, fields }]) => [id, because, fields].join(' ')).toSorted();
+
 /** Lets both do something, and knows what may not be missing afterwards. */
 function startWatching(seed: number) {
   const below = startRolling(seed);
@@ -167,12 +172,41 @@ function startWatching(seed: number) {
         for (const id of old.keys()) if (who !== 'job' && !now.has(id)) his.delete(id);
       }
     },
-    undo(job: string, limit: number) {
+    /** Somebody can also have worked in texts, which only their owners know here. */
+    undo(job: string, limit: number, isWorkedInTexts: boolean) {
       log.push('', ...show(), `undo ${job}, ${limit} at once`);
-      const stays = [...takeBack(job, { limit })];
+      const texts = (['concepts', 'questions'] as const).flatMap((collection) =>
+        [...state()[collection].keys()].map((id): RecordRef => ({ collection, id })),
+      );
+      const any = () => texts[below(texts.length)]!;
+      const some = <T>(most: number, one: () => T) =>
+        Array.from({ length: isWorkedInTexts && texts.length > 0 ? below(most) : 0 }, one);
+      const mentions = some(5, () => ({ of: any().id, by: any() }));
+      const rewritten = some(3, () => any().id);
+      // Of two connections that say the same, either can be the one that returns.
+      const connected = new Map(
+        notesOf(job).flatMap(({ id, before, after }) => {
+          const record = before ?? after;
+          if (!record || !('sourceId' in record)) return [];
+          return [[id, [record.sourceId, record.targetId].toSorted().join()]];
+        }),
+      );
+      const hasSeveralBetweenTwo = new Set(connected.values()).size < connected.size;
+      const inOne = tryOut(() => {
+        const all = takeBack(job, { mentions, rewritten });
+        return { records: show(), reasons: reasonsOf(all) };
+      });
+      const stays = [...takeBack(job, { mentions, rewritten, limit })];
       log.push(...show(), ...stays.map((stay) => JSON.stringify(stay)), '');
       const reasons = new Set(stays.map(([{ id }]) => id));
       const where = log.join('\n');
+      // Hiding a connection is only seen as work on a restored board as long as the connection is there.
+      const isHiding = inOne.reasons.some((reason) =>
+        reason.endsWith('changed hiddenRelationshipIds'),
+      );
+      if (!isHiding && !hasSeveralBetweenTwo) {
+        expect({ records: show(), reasons: reasonsOf(stays) }, where).toEqual(inOne);
+      }
       const names = new Map<Id, string>();
       for (const collection of COLLECTION_NAMES) {
         for (const record of state()[collection].values()) {
@@ -212,7 +246,11 @@ function startWatching(seed: number) {
 }
 
 it('leaves nothing broken and loses nothing, whatever both have done', () => {
-  for (let seed = 0; seed < 500; seed += 1) {
+  for (
+    let seed = Number(process.env.FROM ?? 0);
+    seed < Number(process.env.SEEDS ?? 500);
+    seed += 1
+  ) {
     const { below, act, undo } = startWatching(seed);
     for (let count = 0; count < 25; count += 1) act('he');
     const before = show();
@@ -220,15 +258,15 @@ it('leaves nothing broken and loses nothing, whatever both have done', () => {
     const others = [[], ['he'], ['he', 'other'], ['other']][below(4)]!;
     for (let count = 0; count < 15; count += 1) act(['job', ...others][below(others.length + 1)]!);
     const left = show();
-    const where = undo('job', limit);
+    const where = undo('job', limit, others.length > 0);
     if (others.length === 0) expect(show(), where).toEqual(before);
     if (below(2) === 0) {
-      undo('job/undo', limit);
+      undo('job/undo', limit, false);
       expect(show(), where).toEqual(left);
       continue;
     }
     for (let count = 0; count < 4; count += 1) act(['he', ...others][below(others.length + 1)]!);
-    undo('job/undo', limit);
-    if (others.includes('other')) undo('other', limit);
+    undo('job/undo', limit, true);
+    if (others.includes('other')) undo('other', limit, true);
   }
 });

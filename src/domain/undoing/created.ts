@@ -38,15 +38,20 @@ export function workedOnSince(
     if (found && !after) return [...fields]; // It was deleted, and somebody has restored it.
     if (found && after) {
       const boardId = 'boardId' in after ? after.boardId : id;
-      // That something else was deleted has changed it as well, which nobody has done here. This may be back already.
-      const isGone = (target: CollectionName, other: Id) => !now.get(target, other);
-      const rests: Field[] = [
-        { ...afterDeletion(collection, after, isGone) },
-        { ...afterDeletion(collection, after, (...it) => deleted.has(it[1]) || isGone(...it)) },
-      ];
-      const current: Field = { ...found };
-      for (const field of workedOnFields(after, found, newBoards.has(boardId))) {
-        if (!rests.some((rest) => isSame(current[field], rest[field]))) fields.add(field);
+      const worked = workedOnFields(after, found, newBoards.has(boardId));
+      if (worked.length > 0) {
+        // That something else was deleted has changed it as well, which nobody has done here. What the job has deleted was
+        // there in between, and may be back already.
+        const isGone = (target: CollectionName, other: Id) => !now.get(target, other);
+        const rests: Field[] = [
+          isGone,
+          (target: CollectionName, other: Id) => deleted.has(other) || isGone(target, other),
+          (target: CollectionName, other: Id) => !deleted.has(other) && isGone(target, other),
+        ].map((isMissing) => ({ ...afterDeletion(collection, after, isMissing) }));
+        const current: Field = { ...found };
+        for (const field of worked) {
+          if (!rests.some((rest) => isSame(current[field], rest[field]))) fields.add(field);
+        }
       }
     }
     found = before;
@@ -69,26 +74,35 @@ function usesIn(tx: Tx, created: ReadonlySet<Id>): Use[] {
 
 /**
  * Of what was `created`, everything that is needed by something that stays, and what needs it. `kept` stays anyway. What
- * was not created stays, too.
+ * was not created stays, too. As long as nobody knows whether `undecided` things stay, what they need is `unclear`.
  */
 export function neededOf(
   tx: Tx,
   created: ReadonlySet<Id>,
   kept: Iterable<Id>,
   uses: readonly Use[],
-): ReadonlyMap<Id, RecordRef> {
+  undecided: ReadonlySet<Id>,
+): { needed: ReadonlyMap<Id, RecordRef>; unclear: ReadonlyMap<Id, RecordRef> } {
   const byUser = indexBy([...uses, ...usesIn(tx, created)], ({ by }) => [by.id]);
-  const needed = new Map<Id, RecordRef>();
-  const staying = new Set([...kept, ...[...byUser.keys()].filter((id) => !created.has(id))]);
-  // Goes on with what is added meanwhile.
-  for (const user of staying) {
-    for (const { of, by } of byUser.get(user) ?? []) {
-      if (staying.has(of)) continue;
-      staying.add(of);
-      needed.set(of, by);
+  const others = [...byUser.keys()].filter((id) => !created.has(id));
+  const staying = new Set(kept);
+  const findNeeded = (users: Id[]): ReadonlyMap<Id, RecordRef> => {
+    const needed = new Map<Id, RecordRef>();
+    // Goes on with what is added meanwhile.
+    for (const user of users) {
+      for (const { of, by } of byUser.get(user) ?? []) {
+        if (staying.has(of)) continue;
+        staying.add(of);
+        needed.set(of, by);
+        users.push(of);
+      }
     }
-  }
-  return needed;
+    return needed;
+  };
+  return {
+    needed: findNeeded([...kept, ...others.filter((id) => !undecided.has(id))]),
+    unclear: findNeeded(others.filter((id) => undecided.has(id))),
+  };
 }
 
 /** Deletes what was created. A review leaves its question as if it had never been made. */

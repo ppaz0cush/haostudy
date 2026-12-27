@@ -2,8 +2,11 @@ import { nowIso } from '@/domain';
 import { toJsonLists } from '../records/write';
 import { undoingOf, type Note, type Outline, type Remainder } from './outline';
 
-/** What has become of notes: `null` when nothing of them is left, and `later` when it is not their turn yet. */
-export type Marks = ReadonlyMap<Note, Remainder | null | 'later'>;
+/**
+ * What has become of notes: `null` when nothing of them is left, and `later` when it is not their turn yet. For all others
+ * there was nothing to do.
+ */
+export type Marks = Map<Note, Remainder | null | 'later'>;
 
 /**
  * Statements that remember how far it has come. They belong to the same step as what was taken back, so whoever goes on
@@ -56,6 +59,15 @@ export function rememberProgress(
             `UPDATE ai_jobs SET undone_at = coalesce(undone_at, '${nowIso()}') WHERE workspace_id = ?1 AND id = ?2`,
             jobId,
           ),
+          ...(isLast
+            ? [
+                about(
+                  `UPDATE ai_changes INDEXED BY ai_changes_by_job SET undone = 1, stayed = NULL
+                   WHERE workspace_id = ?1 AND job_id = ?2 AND undone = 0`,
+                  jobId,
+                ),
+              ]
+            : []),
         ]),
   ];
 }

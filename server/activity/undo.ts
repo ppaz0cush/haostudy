@@ -83,28 +83,30 @@ async function takeBackPortion(
   const [texts, records] = [true, false].map((isContent) =>
     portion.filter(({ table }) => isContentTable(table) === isContent),
   ) as [Thing[], Thing[]];
-  const workedOn = await findWorkedOn(db, outline, records);
+  const workedOn = await findWorkedOn(db, outline, portion);
   const contents = await takeBackContents(db, outline.workspace.id, texts, workedOn.drawings);
-  const others = await takeBackRecords(db, outline, records, workedOn, contents.changes);
+  const others = await takeBackRecords(db, outline, {
+    things: records,
+    left,
+    workedOn,
+    texts: contents.changes,
+  });
+  const later = new Set([...left, ...others.unclear]);
+  // Everything here waits for what comes later, so it has to be looked at together.
+  if (portion.length > 0 && portion.every((it) => later.has(it))) {
+    return takeBackPortion(db, outline, open, isRest, actor, limit * 2);
+  }
   await nameOtherJobs(db, outline, [...contents.clues, ...others.clues]);
 
-  const stays = new Map([...contents.stays, ...others.stays]);
-  const changes = [...contents.changes, ...others.changes];
-  const isLast = left.length === 0;
-  const later = new Set(left);
   const done = new Set(portion.flatMap((it) => (later.has(it) ? [] : it.notes)));
-  const marks: Marks = new Map(
-    [...new Set([...open, ...done])].flatMap((note): [Note, Remainder | null | 'later'][] => {
-      if (isLast || done.has(note)) return [[note, stays.get(note) ?? null]];
-      return isRest ? [[note, 'later']] : [];
-    }),
-  );
+  const stays = new Map([...contents.stays, ...others.stays].filter(([note]) => done.has(note)));
+  const changes = [...contents.changes, ...others.changes];
+  const isLast = later.size === 0;
+  const marks: Marks = new Map();
+  if (isRest) for (const note of open) marks.set(note, 'later');
+  for (const note of done) marks.set(note, stays.get(note) ?? null);
   await save(db, outline, changes, actor, rememberProgress(db, outline, marks, isLast));
-  return {
-    left: left.length,
-    changed: changes.length,
-    stays: new Map([...stays].filter(([note]) => isLast || done.has(note))),
-  };
+  return { left: later.size, changed: changes.length, stays };
 }
 
 /** As one change like any other, so open tabs get it and the history knows about it. */

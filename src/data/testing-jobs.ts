@@ -29,6 +29,15 @@ let notes: (JobNote & { job: string })[] = [];
 export const notesOf = (job = 'job') => notes.filter((note) => note.job === job);
 export const forgetJobs = () => void (notes = []);
 
+/** Does something, and everything is as before again. */
+export function tryOut<T>(work: () => T): T {
+  const [had, noted] = [state(), notes.map((note) => ({ ...note }))];
+  const result = work();
+  useEntities.setState(had);
+  notes = noted;
+  return result;
+}
+
 function apply<T>(work: (tx: Tx) => T) {
   const tx = createRecordingTx();
   const result = work(tx);
@@ -64,26 +73,32 @@ const nameOf = ({ collection, id }: RecordRef): string => {
 };
 
 interface Others {
-  rewritten?: Id[];
-  mentions?: Use[];
+  /** Things in whose text somebody else has worked. */
+  rewritten?: readonly Id[];
+  /** By texts that somebody has written since. */
+  mentions?: readonly Use[];
   /** How much goes back at once. */
   limit?: number;
 }
 
 /** Takes a job back, which is noted like another job. Returns what stays, and why. */
-export function takeBack(job = 'job', { rewritten, mentions, limit = Infinity }: Others = {}) {
+export function takeBack(
+  job = 'job',
+  { rewritten = [], mentions = [], limit = Infinity }: Others = {},
+) {
   const stays = new Map<RecordRef, Stay>();
   const histories = [...Map.groupBy(notesOf(job).toReversed(), ({ id }) => id).values()];
-  let left = histories.map((history) => ({ ...describe(history), history }));
+  let left = histories.map((history): Noted => ({ ...describe(history), history }));
   // What undoing has restored was there before the job, so arranging it is work like any other.
   const isNewBoard = ({ isCreated, table }: Noted) =>
     isCreated && table === 'boards' && !job.endsWith('/undo');
+  const isNew = new Set(left.flatMap(({ isCreated, id }) => (isCreated ? id : [])));
   const newBoards = new Set(left.filter(isNewBoard).map(({ id }) => id));
   const deletions = histories.flat().filter(({ before, after }) => before && !after);
+  const isCreation = ({ isCreated, table, id }: Noted) => isCreated && has(table, id);
+  let size = limit;
   while (left.length > 0) {
-    const { portion, left: later } = nextPortion(left, limit);
-    left = later;
-    const isCreation = ({ isCreated, table, id }: Noted) => isCreated && has(table, id);
+    const { portion, left: later } = nextPortion(left, size);
     const isUntouched = (it: Noted) =>
       isCreation(it) && it.history.length === 1 && get(it.table, it.id) === it.history[0]!.after;
     // Topics return before their fundamental concepts, and somebody can have restored something else.
@@ -93,6 +108,11 @@ export function takeBack(job = 'job', { rewritten, mentions, limit = Infinity }:
         has(it[0]!.collection, it[0]!.id) &&
         (it[0]!.collection === 'topics' || later.some(({ history }) => history === it)),
     );
+    const created = new Map(
+      portion
+        .filter(isCreation)
+        .map(({ table, id }): [Id, RecordRef] => [id, { collection: table, id }]),
+    );
     const now = createRecordingTx();
     const result = ai(
       (tx) =>
@@ -101,17 +121,27 @@ export function takeBack(job = 'job', { rewritten, mentions, limit = Infinity }:
             ...portion.flatMap((it) => (isUntouched(it) ? [] : it.history)),
             ...returned.filter((it) => !portion.some(({ history }) => history === it)).flat(),
           ],
-          created: portion
-            .filter(isCreation)
-            .map(({ table, id }): RecordRef => ({ collection: table, id })),
+          created: [...created.values()],
           newBoards,
           deleted: new Set(deletions.map(({ id }) => id)),
           rewritten: new Set(rewritten),
-          uses: mentions ?? [],
+          // What the job has written itself in something new is no reason to keep what it mentions.
+          uses: mentions.filter(
+            ({ of, by }) =>
+              created.has(of) &&
+              has(by.collection, by.id) &&
+              (!isNew.has(by.id) || rewritten.includes(by.id)),
+          ),
+          undecided: new Set(later.filter(isCreation).map(({ id }) => id)),
         }),
       `${job}/undo`,
     );
-    for (const [ref, stay] of result.stays) stays.set(ref, stay);
+    for (const [ref, stay] of result.stays) {
+      if (portion.some(({ id }) => id === ref.id)) stays.set(ref, stay);
+    }
+    const again = new Set([...later.map(({ id }) => id), ...result.unclear.map(({ id }) => id)]);
+    left = left.filter(({ id }) => again.has(id));
+    size = portion.every(({ id }) => again.has(id)) ? Infinity : limit;
   }
   return stays;
 }
@@ -120,14 +150,16 @@ type Noted = ReturnType<typeof describe> & { history: JobNote[] };
 
 function describe(history: readonly JobNote[]) {
   const { collection, id, after } = history[0]!;
-  const { before } = history.at(-1)!;
-  const record: Record<string, unknown> = { ...before, ...after };
+  const states = history.flatMap((note) => [note.after ?? [], note.before ?? []]).flat();
   return {
     table: collection,
     id,
-    isCreated: !before,
+    isCreated: !history.at(-1)!.before,
     isDeleted: !after,
-    questionId: record.questionId as Id | undefined,
+    questionId: states.flatMap((it) => ('questionId' in it ? it.questionId : []))[0],
+    fundamentalConceptIds: states.flatMap((it) =>
+      'fundamentalConceptIds' in it ? it.fundamentalConceptIds : [],
+    ),
     cost: 1,
   };
 }

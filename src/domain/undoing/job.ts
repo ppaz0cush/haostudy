@@ -38,6 +38,8 @@ export interface JobChanges {
   rewritten: ReadonlySet<Id>;
   /** What needs something created: records that are not in `tx`, and the owners of texts that mention it, also of those that return. */
   uses: readonly Use[];
+  /** Other things that it has created, whose turn comes later. */
+  undecided: ReadonlySet<Id>;
 }
 
 type Lookup = Pick<Tx, 'get'>;
@@ -48,14 +50,14 @@ type Stays = Map<RecordRef, Stay>;
  * deleted is there again, and what it has created is deleted. Whatever somebody else has done since stays, with everything
  * that this needs. `now` is how everything is before that.
  *
- * Returns what stays and why, for the very notes and created things that were given, and the created things that go, because
- * `tx` does not have to know all of them.
+ * Returns what stays and why, for the very notes and created things that were given, the created things that go, because `tx`
+ * does not have to know all of them, and those of which only a later turn can say it.
  */
 export function takeBackJob(
   tx: Tx,
   now: Lookup,
-  { notes, created, newBoards, deleted, rewritten, uses }: JobChanges,
-): { stays: ReadonlyMap<RecordRef, Stay>; going: RecordRef[] } {
+  { notes, created, newBoards, deleted, rewritten, uses, undecided }: JobChanges,
+): { stays: ReadonlyMap<RecordRef, Stay>; going: RecordRef[]; unclear: RecordRef[] } {
   const stays: Stays = new Map();
   const existing = new Map(created.map((ref) => [ref.id, ref]));
   const isNew = new Set(existing.keys());
@@ -91,13 +93,28 @@ export function takeBackJob(
     ),
   );
   const found = uses.filter(({ by }) => !lost.has(by.id));
-  const needed = neededOf(tx, new Set(existing.keys()), workedOn, found);
+  const ids = new Set(existing.keys());
+  const { needed, unclear } = neededOf(tx, ids, workedOn, found, undecided);
   for (const [id, by] of needed) stays.set(existing.get(id)!, { because: 'needed', by });
-  const going = created.filter((ref) => !stays.has(ref));
+  // Practice stays as long as its question does, which has numbers about it.
+  const isUnclear = ({ collection, id }: RecordRef): boolean => {
+    if (unclear.has(id)) return true;
+    const isPractice = collection === 'questionReviews' || collection === 'attempts';
+    return isPractice && unclear.has(tx.get(collection, id)?.questionId ?? '');
+  };
+  const [later, going] = [true, false].map((isLater) =>
+    created.filter((ref) => !stays.has(ref) && isUnclear(ref) === isLater),
+  ) as [RecordRef[], RecordRef[]];
   removeCreated(tx, going);
 
   completeLists(tx, now, changes);
-  fitRestored(tx, now, changes);
+  // Of two that say the same, the one returns that was there last.
+  fitRestored(tx, now, changes.toReversed());
+  for (const note of changes) {
+    // It has not returned, because there is another one in its place.
+    const isGone = stays.get(note)?.because === 'changed' && !tx.get(note.collection, note.id);
+    if (isGone) stays.set(note, { because: 'deleted' });
+  }
   findLostLabels(tx, changes, stays);
   for (const { collection, id, before, after } of changes) {
     if (collection !== 'questions' || !before || !after) continue;
@@ -107,7 +124,7 @@ export function takeBackJob(
     if (tx.get('questions', id)?.confidence !== confidence)
       tx.update('questions', id, { confidence });
   }
-  return { stays, going };
+  return { stays, going, unclear: later };
 }
 
 type Rating = Pick<Question, 'confidence' | 'lastReviewedAt'>;

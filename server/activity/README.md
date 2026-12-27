@@ -32,8 +32,9 @@ else has changed it: how it was before, and how it is after it (`ai_changes`). W
   has to load it: a table that was not loaded fails, but a record that is missing looks as if it was deleted.
 - **What nobody has touched since is not read.** Its revision is the one in the note. So a graph of a hundred records costs little.
 - **A job can take several requests** (`PORTION`), because the free plan allows 10 ms of computing. After each of them everything fits together, and a request that
-  was stopped has done nothing. What the job has created goes at the end, when it is certain what still needs it. To change the size, measure:
-  `npx playwright test --project=perf server.spec`.
+  was stopped has done nothing. What the job has created goes at the end, and what others in the job need last (`src/domain/undoing/portions.ts`). Each
+  request decides for what it takes back, with what is there then; what only a later one can know waits for that. All that they delete is one entry of the
+  trash. To change the size, measure: `npx playwright test --project=perf server.spec`.
 - **When somebody saves in between,** it starts again with what is there then. Two requests at the same moment therefore undo everything once.
 - **What undoing has changed is noted as well,** for `<job>/undo`. Bringing back is undoing those notes by the same rules, and they are gone afterwards.
 - **Nothing is guessed.** When an earlier version of a text is not there any more, the text stays as it is and the answer says so. Another job is only

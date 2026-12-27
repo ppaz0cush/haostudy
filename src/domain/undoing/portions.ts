@@ -10,68 +10,87 @@ export interface NotedThing {
   isDeleted: boolean;
   /** Of practice: what was practiced. */
   questionId?: Id | null;
+  /** Of a topic, all that it has had while the job was working. They need it, and it needs them. */
+  fundamentalConceptIds?: readonly Id[];
   /** How much work it is to take it back. */
   cost: number;
 }
 
-/** What was deleted returns before what refers to it, so whatever is taken back finds everything that it needs. */
 const ORDER = [
+  // What was deleted returns before what refers to it, so whatever is taken back finds everything that it needs.
   'documents',
   'drawings',
   'subpages',
   'relationshipTypes',
   'topics',
   'concepts',
+  // They get their fundamental concepts back.
+  'changed topics',
+  // Nothing needs them, and they can be in the way of those that they have replaced.
+  'new relationships',
+  'new boardNodes',
   'relationships',
   'boards',
   'boardNodes',
   'questions',
+  'others',
+  // What was created goes after what needs it, because only then it is certain whether something still does.
+  'new others',
+  'new questions',
+  'new boards',
+  'new concepts',
+  'new topics and concepts',
+  'new topics',
+  'new relationshipTypes',
+  'new subpages',
 ];
-/** Nothing needs them, and they can be in the way of those that they have replaced. So they go before anything returns. */
-const REPLACEABLE = ['relationships', 'boardNodes'];
+
+/** Subpages can be in each other, and a topic and its fundamental concepts need each other. */
+const AT_ONCE = ['subpages', 'new subpages', 'new topics and concepts'];
 
 const isNew = ({ isCreated, isDeleted }: NotedThing) => isCreated && !isDeleted;
 
-const placeOf = (it: NotedThing): number => {
-  if (isNew(it) && REPLACEABLE.includes(it.table)) return -1;
-  // A topic returns before the concepts that belong to it, and one that is there gets its fundamental concepts back.
-  if (it.table === 'topics' && !it.isDeleted) return ORDER.indexOf('concepts') + 0.5;
-  const place = ORDER.indexOf(it.table);
-  return place < 0 ? ORDER.length : place;
-};
-
 /**
  * The part of a job that is taken back next, when all of it would be too much at once, and what is `left` for later. Of
- * `things`, those that were changed last come first. Everything fits together after each part. What the job has created
- * goes at the end and at once, because only then it is certain what still needs it.
+ * `things`, those that were changed last come first. Everything fits together after each part.
  */
 export function nextPortion<T extends NotedThing>(
   things: readonly T[],
   limit: number,
 ): { portion: T[]; left: T[] } {
-  const created = new Set(things.flatMap((it) => (isNew(it) ? it.id : [])));
-  const goesLast = (it: T) =>
-    it.questionId ? created.has(it.questionId) : isNew(it) && !REPLACEABLE.includes(it.table);
-  const groups = Map.groupBy(
-    things.toSorted((a, b) => placeOf(a) - placeOf(b)),
-    (it) => {
-      if (goesLast(it)) return 'last';
-      // Subpages can be in each other, and a question has numbers about its practice.
-      return it.table === 'subpages' ? it.table : (it.questionId ?? it.id);
-    },
-  );
-  const last = groups.get('last') ?? [];
-  groups.delete('last');
+  const created = things.filter(isNew);
+  const questions = new Set(created.flatMap((it) => (it.table === 'questions' ? it.id : [])));
+  const fundamentals = new Set(created.flatMap((it) => it.fundamentalConceptIds ?? []));
+  const turnOf = (it: T): string => {
+    if (it.questionId) return questions.has(it.questionId) ? 'new questions' : 'questions';
+    if (isNew(it)) {
+      if (fundamentals.has(it.id) || it.fundamentalConceptIds?.length) {
+        return 'new topics and concepts';
+      }
+      return ORDER.includes(`new ${it.table}`) ? `new ${it.table}` : 'new others';
+    }
+    if (it.table === 'topics' && !it.isDeleted) return 'changed topics';
+    return ORDER.includes(it.table) ? it.table : 'others';
+  };
+  const turns = Map.groupBy(things, turnOf);
   // A subpage cannot return into another one as long as a new one is in it, but what is in it may have to.
-  const subpages = groups.get('subpages') ?? [];
-  const changed = subpages.filter((it) => !it.isDeleted);
-  if (last.length > 0) last.push(...changed);
-  if (last.length > 0 && changed.length === subpages.length) groups.delete('subpages');
+  const [subpages = [], newSubpages] = [turns.get('subpages'), turns.get('new subpages')];
+  if (newSubpages) {
+    const changed = subpages.filter(({ isDeleted }) => !isDeleted);
+    newSubpages.push(...changed);
+    if (changed.length === subpages.length) turns.delete('subpages');
+  }
+  const groups = ORDER.flatMap((turn) => {
+    const some = turns.get(turn) ?? [];
+    if (AT_ONCE.includes(turn)) return [some];
+    // A question has numbers about its practice.
+    return [...Map.groupBy(some, (it) => it.questionId ?? it.id).values()];
+  });
 
   const portion: T[] = [];
   const left: T[] = [];
   let cost = 0;
-  for (const group of [...groups.values(), last]) {
+  for (const group of groups) {
     cost += group.reduce((sum, it) => sum + it.cost, 0);
     (portion.length === 0 || cost <= limit ? portion : left).push(...group);
   }

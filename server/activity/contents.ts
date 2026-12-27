@@ -3,7 +3,6 @@ import {
   documentToPlainText,
   isSameContent,
   nowIso,
-  referencedDrawingIds,
   takeBackText,
   type DocBlock,
   type Id,
@@ -76,80 +75,103 @@ async function readContents(
 
 const toBlocks = ({ blocks }: { blocks: string }) => JSON.parse(blocks) as DocBlock[];
 
-/** Where somebody has worked in what the job has created: `drawings`, and things in whose `texts`. */
+/** Where somebody else has worked in what the job has created, as far as a part of the job needs to know it. */
 export interface WorkedOn {
   drawings: ReadonlySet<Id>;
-  texts: ReadonlySet<Id>;
+  /** Things in whose text somebody has worked. */
+  things: ReadonlySet<Id>;
+  /** Texts of the whole job in what it has created that are still its own. */
+  untouchedTexts: readonly Id[];
 }
 
 /**
  * That something was saved again does not say that somebody has worked on it. Browsers add a picture to a drawing that they
- * show, and complete the blocks of a text.
+ * show, and complete the blocks of a text. So it is compared, but only for this `portion`.
  */
 export async function findWorkedOn(
   db: D1Database,
-  { workspace, notes }: Outline,
-  things: readonly Thing[],
+  { workspace, notes, ownTexts }: Outline,
+  portion: readonly Thing[],
 ): Promise<WorkedOn> {
   const owners = new Map(
-    things.flatMap((it) => (exists(it) && it.documentId ? [[it.documentId, it.id]] : [])),
+    portion.flatMap((it) => (exists(it) && it.documentId ? [[it.documentId, it.id]] : [])),
   );
-  const begun = groupNotes(notes).filter(
-    ([latest, ...earlier]) =>
-      !(earlier.at(-1) ?? latest!).wasThere &&
-      latest!.now !== null &&
-      (latest!.table === 'drawings' || owners.has(latest!.id)),
+  const texts = [
+    ...owners.keys(),
+    ...portion.flatMap((it) => (it.table === 'documents' ? it.id : [])),
+  ];
+  const savedAgain = groupNotes(
+    notes.filter(
+      ({ table, id, now }) =>
+        now !== null && (table === 'drawings' || (table === 'documents' && ownTexts.has(id))),
+    ),
+  ).filter((history) => !history.at(-1)!.wasThere && !isAsLeft(history));
+  const again = new Set(savedAgain.map(([latest]) => latest!.id));
+  const showing = await findShowing(
+    db,
+    workspace.id,
+    [...new Set([...ownTexts, ...texts])],
+    savedAgain.flatMap(([latest]) => (latest!.table === 'drawings' ? latest!.id : [])),
   );
+  const needed = new Set([
+    ...owners.keys(),
+    ...showing.flatMap(({ text, drawing }) => (texts.includes(text) ? drawing : [])),
+  ]);
+  const toCompare = savedAgain.filter(([latest]) => needed.has(latest!.id));
   // Of what somebody has changed in between, there are several notes.
-  const savedAgain = begun.filter((history) => history.length === 1 && !isAsLeft(history));
   const contents = await readContents(
     db,
     workspace.id,
-    savedAgain.flatMap(([latest]) => {
+    toCompare.flatMap(([latest, ...earlier]) => {
       const { table, id, after, now } = latest!;
+      if (earlier.length > 0) return [];
       return [after, now].map((revision) => [table as ContentTable, id, revision] as const);
     }),
   );
-  const isUntouched = (history: readonly Note[]): boolean => {
-    const { table, id, after, now } = history[0]!;
-    if (history.length > 1 || isAsLeft(history)) return history.length === 1;
+  const isChanged = ([latest, ...earlier]: readonly Note[]): boolean => {
+    const { table, id, after, now } = latest!;
+    if (earlier.length > 0) return true;
     const [left, found] = [after, now].map((it) => contents(table as ContentTable, id, it));
-    if (!left || !found) return false;
-    if ('content' in left) return 'content' in found && left.content === found.content;
-    return 'blocks' in found && isSameContent(toBlocks(left), toBlocks(found));
+    if (!left || !found) return true;
+    if ('content' in left) return !('content' in found) || left.content !== found.content;
+    return !('blocks' in found) || !isSameContent(toBlocks(left), toBlocks(found));
   };
-  const untouched = new Set(begun.filter(isUntouched).map(([latest]) => latest!.id));
-  const drawings = begun.flatMap(([latest]) =>
-    latest!.table === 'drawings' && !untouched.has(latest!.id) ? latest!.id : [],
-  );
-  const texts = [...owners.keys()];
-  // Somebody else has begun those that are not known here.
-  const changed = texts.filter((id) => !untouched.has(id));
-  const showing = await findShowing(db, workspace.id, texts, drawings);
+  const changed = new Set(toCompare.filter(isChanged).map(([latest]) => latest!.id));
+  const showsChanged = new Set(showing.flatMap((it) => (changed.has(it.drawing) ? it.text : [])));
+  // Somebody else has begun those that are not its own.
+  const isWorkedOn = (text: Id) =>
+    !ownTexts.has(text) || changed.has(text) || showsChanged.has(text);
+  const uncertain = new Set([...again, ...showing.map(({ text }) => text)]);
   return {
-    drawings: new Set(drawings),
-    texts: new Set([...changed, ...showing].map((id) => owners.get(id)!)),
+    drawings: new Set(
+      toCompare.flatMap(([latest]) =>
+        latest!.table === 'drawings' && changed.has(latest!.id) ? latest!.id : [],
+      ),
+    ),
+    things: new Set([...owners].flatMap(([text, id]) => (isWorkedOn(text) ? id : []))),
+    untouchedTexts: [...ownTexts].filter((text) =>
+      owners.has(text) ? !isWorkedOn(text) : !uncertain.has(text),
+    ),
   };
 }
 
-/** Those of the texts that show one of the drawings. */
+/** Which of the texts show which of the drawings. */
 async function findShowing(
   db: D1Database,
   workspaceId: Id,
-  documents: readonly Id[],
+  texts: readonly Id[],
   drawings: readonly Id[],
-): Promise<Id[]> {
-  if (documents.length === 0 || drawings.length === 0) return [];
+): Promise<{ text: Id; drawing: Id }[]> {
+  if (texts.length === 0 || drawings.length === 0) return [];
   const { results } = await db
     .prepare(
-      `SELECT t.id, t.blocks FROM json_each(?2) r CROSS JOIN documents t ON t.workspace_id = ?1 AND t.id = r.value
-       WHERE EXISTS (SELECT 1 FROM json_each(?3) d WHERE instr(t.blocks, d.value) > 0)`,
+      `SELECT t.id AS text, d.value AS drawing
+       FROM json_each(?2) r CROSS JOIN documents t ON t.workspace_id = ?1 AND t.id = r.value
+       CROSS JOIN json_each(?3) d WHERE instr(t.blocks, '"' || d.value || '"') > 0`,
     )
-    .bind(workspaceId, JSON.stringify(documents), JSON.stringify(drawings))
-    .all<{ id: Id; blocks: string }>();
-  return results
-    .filter((text) => referencedDrawingIds(toBlocks(text)).some((id) => drawings.includes(id)))
-    .map(({ id }) => id);
+    .bind(workspaceId, JSON.stringify(texts), JSON.stringify(drawings))
+    .all<{ text: Id; drawing: Id }>();
+  return results;
 }
 
 /** What becomes of records when something is taken back, and of what this was not possible. */

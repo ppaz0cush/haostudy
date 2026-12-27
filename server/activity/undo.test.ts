@@ -109,7 +109,7 @@ async function run(job: string, isBringingBack: boolean, limit?: number): Promis
   throw new Error('It never ends');
 }
 const undo = (job = 'Work', limit?: number) => run(job, false, limit);
-const bringBack = (job = 'Work') => run(job, true);
+const bringBack = (job = 'Work', limit?: number) => run(job, true, limit);
 
 const all = async <T>(statement: string) => (await env.DB.prepare(statement).all<T>()).results;
 const column = async (table: string, name: string) =>
@@ -347,6 +347,39 @@ describe('undoing on the server', () => {
       expect(await titles()).toEqual(['Kafka', 'New', 'Redis']);
     },
   );
+
+  it('takes back a large job in portions, and keeps what the user needs of it since the last one', async () => {
+    const { one, two, three } = await createGraph();
+    const portion = async () => takeBack(env.DB, await idOf('Work'), false, 'browser', 1);
+    const count = async (table: string) => (await column(table, 'id')).length;
+
+    expect((await portion()).left).toBeGreaterThan(5);
+    expect(await count('relationships')).toBe(1);
+    await he((copy) =>
+      createRelationship(copy, { sourceId: 'cpt_a', targetId: one, typeId: 'rlt_related' }),
+    );
+    await portion();
+    await he((copy) => createQuestion(copy, { title: 'Tại sao?', conceptIds: [two] }));
+    await program.store([mentioning('doc_a', three)]);
+
+    expect(await undo('Work', 1)).toEqual([
+      'concepts: needed by concepts',
+      'concepts: needed by questions',
+      'concepts: needed by relationships',
+    ]);
+    expect(await titles()).toEqual(['Kafka', 'One', 'Redis', 'Three', 'Two']);
+    expect(await column('relationships', 'target_id')).toEqual([one]);
+    expect([await count('boards'), await count('board_nodes')]).toEqual([0, 0]);
+    const { entries } = await readTrash(env.DB, await workspace(), undefined);
+    expect(entries.map(({ deleted }) => deleted)).toEqual([
+      { boards: 1, relationships: 2, boardNodes: 3 },
+    ]);
+
+    expect(await bringBack('Work', 1)).toEqual([]);
+    expect(await count('relationships')).toBe(3);
+    expect([await count('boards'), await count('board_nodes')]).toEqual([1, 3]);
+    expect(await count('concepts')).toBe(5);
+  });
 
   it('names the job that has changed or connected something since, and goes on when that is undone', async () => {
     await ai('PATCH', '/concepts/cpt_a', { title: 'B' }, 'First');

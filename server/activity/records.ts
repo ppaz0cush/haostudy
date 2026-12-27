@@ -14,14 +14,24 @@ import { exists, type Note, type Outline, type Remainder, type Thing } from './o
 import { cluesOf, type Clue } from './reasons';
 import { findUses } from './uses';
 
-/** Takes back what the job has done to these records, with everything that this changes in others. */
+interface Part {
+  things: readonly Thing[];
+  /** What comes later. */
+  left: readonly Thing[];
+  workedOn: WorkedOn;
+  /** Texts as they are about to be saved. */
+  texts: readonly RecordChange[];
+}
+
+/**
+ * Takes back what the job has done to these records, with everything that this changes in others. Of what is `unclear`, only
+ * a later part can say whether something still needs it.
+ */
 export async function takeBackRecords(
   db: D1Database,
   outline: Outline,
-  things: readonly Thing[],
-  workedOn: WorkedOn,
-  texts: readonly RecordChange[],
-): Promise<TakenBack> {
+  { things, left, workedOn, texts }: Part,
+): Promise<TakenBack & { unclear: Thing[] }> {
   const { workspace, isBringingBack, notes, step } = outline;
   const loaded = await loadRecords(db, outline, things);
   const [tx, now] = [0, 1].map(() => new WorkingCopy(workspace, loaded.found)) as [
@@ -34,7 +44,7 @@ export async function takeBackRecords(
       .map((thing) => [{ collection: thing.table as CollectionName, id: thing.id }, thing]),
   );
   const refs = [...created.keys()];
-  const { stays, going } = takeBackJob(tx, now, {
+  const { stays, going, unclear } = takeBackJob(tx, now, {
     notes: [...loaded.notes.keys()],
     created: refs,
     // What undoing has brought back is not new, so arranging it is work like any other.
@@ -44,14 +54,12 @@ export async function takeBackRecords(
         : notes.flatMap((it) => (it.table === 'boards' && !it.wasThere ? it.id : [])),
     ),
     deleted: new Set(notes.flatMap((it) => (it.wasThere && !it.isThere ? it.id : []))),
-    rewritten: workedOn.texts,
+    rewritten: workedOn.things,
     uses: await findUses(db, {
       workspaceId: workspace.id,
       created: refs,
       since: Math.min(...[...created.values()].map((it) => it.notes.at(-1)!.first)),
-      untouchedTexts: things.flatMap((it) =>
-        exists(it) && it.documentId && !workedOn.texts.has(it.id) ? it.documentId : [],
-      ),
+      untouchedTexts: workedOn.untouchedTexts,
       texts,
       returning: [...loaded.notes.keys()].flatMap(({ collection, id, before, after }) =>
         before && !after && !now.get(collection, id)
@@ -62,6 +70,7 @@ export async function takeBackRecords(
       ),
       loaded: new Set(loaded.found.flatMap(([, found]) => found.map(({ id }) => id))),
     }),
+    undecided: new Set(left.flatMap((it) => (exists(it) ? it.id : []))),
   });
 
   const remainders = new Map<Note, Remainder>(
@@ -78,7 +87,7 @@ export async function takeBackRecords(
       remainders.set(one, remainder);
     }
     // A text can also stay because of a drawing in it, so it is not certain any more who is the reason.
-    if (workedOn.texts.has(ref.id) && workedOn.drawings.size > 0) continue;
+    if (workedOn.things.has(ref.id) && workedOn.drawings.size > 0) continue;
     clues.push(
       ...cluesOf(ref, remainder, {
         now: now.get(ref.collection, ref.id),
@@ -98,5 +107,6 @@ export async function takeBackRecords(
     changes: changes.map((change) => (change.value === null ? { ...change, step } : change)),
     stays: remainders,
     clues,
+    unclear: unclear.map((ref) => created.get(ref)!),
   };
 }
