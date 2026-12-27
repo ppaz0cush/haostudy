@@ -2,7 +2,8 @@ import type { Id } from '../entities';
 import type { DocBlock } from '../entities/document';
 import { isEmptyDocument } from '../document/plain-text';
 import { allOf, byId, isSameAlone, type TextVersions } from './text-blocks';
-import { findWords, passagesOf, takenFrom, wordsOf } from './text-words';
+import { countRuns, PASSAGE, passagesOf, passagesOfSentence } from './text-passages';
+import { rowOf, sentencesOf, takenFrom, wordsOf } from './text-words';
 
 /** Tells of a block whether the change has written it, and it is not again as it was before. */
 export function writtenBetween({ had, left }: TextVersions) {
@@ -25,16 +26,28 @@ export const outermost = (
 
 const inOneLine = (words: readonly string[]) => ` ${words.join(' ')} `;
 
-/** Those of the blocks into which somebody has put what the change has written somewhere else: a passage, or a whole block. */
-export function withWordsOfOthers(versions: TextVersions, result: readonly DocBlock[]): Id[] {
+/**
+ * Those of the blocks into which somebody has put what the change has written somewhere else: a passage, or a whole block. In
+ * those that are not open any more only five words in a row count, because anybody can write a few words again.
+ */
+export function withWordsOfOthers(
+  versions: TextVersions,
+  result: readonly DocBlock[],
+  isOpen: (block: DocBlock) => boolean,
+): Id[] {
   const { had, left } = versions;
+  const open = new Set(allOf(result.filter(isOpen)));
   const own = allOf(result).filter(
-    (block) => !isSameAlone(block, left.get(block.id)) && !isSameAlone(block, had.get(block.id)),
+    (block) =>
+      !isSameAlone(block, had.get(block.id)) &&
+      (open.has(block)
+        ? !isSameAlone(block, left.get(block.id))
+        : wordsOf(block).length >= PASSAGE),
   );
   if (own.length === 0) return [];
   const now = byId(allOf(versions.current));
   const sources = [...left.values()].filter(writtenBetween(versions));
-  const passages = new Set(sources.flatMap((block) => passagesOf(wordsOf(block)).map(inOneLine)));
+  const passages = new Set(sources.flatMap((block) => passagesOf(wordsOf(block))));
   const joined = sources.filter(({ id }) => !now.has(id)).map((block) => inOneLine(wordsOf(block)));
   let old: string[] | undefined;
   const isNew = (part: string) => {
@@ -43,34 +56,52 @@ export function withWordsOfOthers(versions: TextVersions, result: readonly DocBl
   };
   return own.flatMap((block) => {
     const words = wordsOf(block);
-    const hasPassage = passagesOf(words)
-      .map(inOneLine)
-      .some((part) => passages.has(part) && isNew(part));
+    const hasPassage = passagesOf(words).some((run) => passages.has(run) && isNew(` ${run} `));
     const line = inOneLine(words);
     const was = left.has(block.id) ? inOneLine(wordsOf(left.get(block.id))) : line;
     const hasBlock = joined.some(
       (it) => it.trim() && line.includes(it) && !was.includes(it) && isNew(it),
     );
-    return hasPassage || hasBlock ? block.id : [];
+    return hasPassage || (hasBlock && open.has(block)) ? block.id : [];
   });
 }
 
 /**
- * Blocks as they were before, when some of their words are nowhere now: the change has written them anew and somebody has
- * deleted them since, or it has deleted them and somebody has brought them back with less in them.
+ * Blocks as they were before, when a sentence of them is nowhere now: the change has written it anew and somebody has
+ * deleted it since, or it has deleted the block and somebody has brought it back with less in it.
  */
 export function withMissingWords(
   { had, left }: TextVersions,
   result: readonly DocBlock[],
 ): DocBlock[] {
   const got = byId(allOf(result));
-  const candidates = [...had.values()].flatMap((block) => {
+  /** Of each sentence that the change has removed: all of it, or those of its words that are not in the block. */
+  const removed = [...had.values()].flatMap((block) => {
     const { id } = block;
-    if (got.has(id) === left.has(id)) return [];
-    const words = takenFrom(wordsOf(block), wordsOf(left.get(id) ?? got.get(id)));
-    return words.length > 0 ? { block, words } : [];
+    if (got.has(id) === left.has(id) || isSameAlone(block, got.get(id))) return [];
+    const [written, version = got.get(id)!] = [left.get(id), left.get(id)];
+    const own = new Set(sentencesOf(version).map((sentence) => rowOf([sentence]).words.join(' ')));
+    const isIn = (words: readonly string[]) =>
+      written
+        ? own.has(words.join(' '))
+        : [...countRuns([version], passagesOf(words)).values()].every(Boolean);
+    return sentencesOf(block).flatMap((sentence) => {
+      const { words } = rowOf([sentence]);
+      if (isIn(words)) return [];
+      const rest = takenFrom(words, wordsOf(version));
+      return { block, whole: passagesOfSentence(words), rest: passagesOfSentence(rest) };
+    });
   });
-  if (candidates.length === 0) return [];
-  const has = findWords(new Set(candidates.flatMap(({ words }) => words)), [...got.values()]);
-  return candidates.flatMap(({ block, words }) => (words.every((it) => has.has(it)) ? [] : block));
+  if (removed.length === 0) return [];
+  const has = countRuns(
+    got.values(),
+    removed.flatMap(({ whole, rest }) => [...whole, ...rest]),
+    true,
+  );
+  const isThere = (runs: readonly string[]) => runs.length > 0 && runs.every((run) => has.get(run));
+  return [
+    ...new Set(
+      removed.flatMap(({ block, whole, rest }) => (isThere(whole) || isThere(rest) ? [] : block)),
+    ),
+  ];
 }

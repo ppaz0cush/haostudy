@@ -6,7 +6,7 @@ import { isEmptyDocument } from '../document/plain-text';
 import { isSameContent } from '../document/same-content';
 import { allOf, byId, isSameAlone } from './text-blocks';
 import { outermost, withMissingWords, withWordsOfOthers, writtenBetween } from './text-remains';
-import { rescueWords } from './text-words';
+import { rescueWords } from './text-rescue';
 
 const idsOf = (blocks: readonly DocBlock[]): Id[] => allOf(blocks).map(({ id }) => id);
 
@@ -48,6 +48,7 @@ export function takeBackText(
   const before = withUniqueIds(from);
   const after = withUniqueIds(to);
   const current = withUniqueIds(now);
+  const atFirst = pressed === now ? current : pressed;
   const versions = { before, after, current, had: byId(allOf(before)), left: byId(allOf(after)) };
   const [old, left] = [byId(before), byId(after)];
   const isOpen = (block: DocBlock) => !only || allOf([block]).some(({ id }) => only.has(id));
@@ -116,7 +117,7 @@ export function takeBackText(
       );
   const rescued = rescueWords(
     versions,
-    pressed,
+    atFirst,
     ids.flatMap((id) => blocks.get(id) ?? []),
   );
   const result = ids.flatMap((id) => [
@@ -140,7 +141,7 @@ export function takeBackText(
         return concerned.length > 0 || isHis || !shared.has(block.id) ? concerned : [block];
       })
       .map(({ id }) => id),
-    ...withWordsOfOthers(versions, looked),
+    ...(only?.size === 0 ? [] : withWordsOfOthers(versions, result, isOpen)),
     ...missing.map(({ id }) => id).filter((id) => isThere.has(id)),
     ...[...rescued.values()].flat().map(({ id }) => id),
   ]);
