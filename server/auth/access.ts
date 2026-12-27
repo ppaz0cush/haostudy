@@ -115,6 +115,20 @@ export const requireBrowser = createMiddleware<AppEnv>(async (context, next) => 
   await next();
 });
 
+/**
+ * What the user has practiced is a record of what he knew at that time, and it decides what he practices next. So only he corrects it, and
+ * a key that is older than this rule, which has to go on working as it did.
+ */
+export const requireOwnPractice = createMiddleware<AppEnv>(async (context, next) => {
+  if (!context.get('session').mayCorrectPractice) {
+    throw new ApiError(
+      'forbidden',
+      'Practice from the past can be read, but only the user can change it, in the app',
+    );
+  }
+  await next();
+});
+
 /** How the names of all begin who are no browser. The history keeps what was there before them for longer. */
 const PREFIXES = { browser: '', key: 'key: ', ai: 'AI: ' } as const;
 

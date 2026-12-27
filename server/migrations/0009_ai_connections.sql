@@ -1,7 +1,8 @@
--- AIs that the user has connected, next to browsers and keys in "sessions" (kind "ai"), and what each of them may do. Everything from
--- before could change things, and still can. The version of the app before this one does not know the column. So a key that may only
--- read has the kind "reader" there, which that version refuses, instead of letting it change something.
-ALTER TABLE sessions ADD COLUMN permission TEXT NOT NULL DEFAULT 'write';  -- read, or write: read and change
+-- AIs that the user has connected, next to browsers and keys in "sessions" (kind "ai"), and what each of them may do. The version of the
+-- app before this one does not know the column. So a key that may only read has the kind "reader", which that version refuses, instead
+-- of letting it change something.
+ALTER TABLE sessions ADD COLUMN permission TEXT NOT NULL DEFAULT 'before';  -- read, or write: read and change. "before" for a key that is
+                                                                           -- older than this: it may also correct attempts from practice
 ALTER TABLE sessions ADD COLUMN client_id TEXT;    -- how an AI names itself to the server; null for all others
 ALTER TABLE sessions ADD COLUMN address TEXT;      -- where an AI is, for the user, such as "chatgpt.com"; null for all others
 

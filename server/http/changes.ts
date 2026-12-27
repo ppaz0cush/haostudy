@@ -50,6 +50,7 @@ export async function editorOf(context: Context<AppEnv>, content?: unknown): Pro
   return {
     db: context.env.DB,
     actor: actorOf(session),
+    job: null,
     expected: versionsIn(context.req.header('If-Match')),
     repeatable: key ? { sessionId: session.id, key, request: await checksum(asked()) } : null,
   };

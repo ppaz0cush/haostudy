@@ -1,4 +1,7 @@
+import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { changePermission, createSession } from '../auth/sessions';
+import { createClient } from '../testing/client';
 import { startProgram, type Program } from '../testing/program';
 import type { QuestionAnswer, QuestionDetail, ReviewAnswer } from './schema';
 
@@ -54,6 +57,27 @@ describe('a review', () => {
     expect(await question()).toMatchObject({ confidence: 4, reviewCount: 2 });
 
     await program.ask('DELETE', `/reviews/${second.id}`);
+    expect(await question()).toMatchObject({ confidence: 2, reviewCount: 1 });
+  });
+
+  it('from the past is only corrected by the user, and by keys that are older than this rule', async () => {
+    const { token, session } = await createSession(env.DB, 'key', 'New');
+    const { ask } = createClient({ key: token });
+    const { id: reviewId } = await ask<ReviewAnswer>('POST', `/questions/${id}/reviews`, {
+      confidence: 2,
+    });
+    const correct = async () => {
+      const path = `/reviews/${reviewId}`;
+      const [changed, deleted] = [
+        await ask('PATCH', path, { confidence: 5 }),
+        await ask('DELETE', path),
+      ];
+      return [changed.error?.code, deleted.error?.code];
+    };
+    expect(await correct()).toEqual(['forbidden', 'forbidden']);
+    // Choosing again what it has already gives it nothing.
+    await changePermission(env.DB, session.id, 'write');
+    expect(await correct()).toEqual(['forbidden', 'forbidden']);
     expect(await question()).toMatchObject({ confidence: 2, reviewCount: 1 });
   });
 

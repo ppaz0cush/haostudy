@@ -1,4 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
+import { requireOwnPractice } from '../auth/access';
 import { changeHeaders, creationHeaders, editorOf, withVersion } from '../http/changes';
 import { answers, body, createRouter } from '../http/router';
 import { idParam, pageQuery } from '../http/schemas';
@@ -81,7 +82,8 @@ const reviewRoutes = createRouter()
       tags,
       summary: 'Correct a review',
       description:
-        'For a rating by mistake. The question follows if this is its last review; the date stays',
+        'For a rating by mistake. The question follows if this is its last review; the date stays. Only for the user in the app, and for keys that he had before AIs could connect',
+      middleware: requireOwnPractice,
       request: { params: reviewParams, headers: changeHeaders, body: body(newReviewSchema) },
       responses: answers(reviewSchema, 'The review as it is now'),
     }),
@@ -100,7 +102,9 @@ const reviewRoutes = createRouter()
       path: '/reviews/{id}',
       tags,
       summary: 'Delete a review',
-      description: 'The question is as if this practice had not taken place',
+      description:
+        'The question is as if this practice had not taken place. Only for the user in the app, and for keys that he had before AIs could connect',
+      middleware: requireOwnPractice,
       request: { params: reviewParams, headers: changeHeaders },
       responses: answers(deletionSchema, 'What was deleted, and what has changed'),
     }),

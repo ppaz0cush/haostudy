@@ -15,7 +15,8 @@ How it is built belongs into the READMEs of `server/ai`, `server/connect` and `s
 - The library of the protocol's authors answers (`@modelcontextprotocol/server`), the version of 2026-07-28 and those before, without sessions. It costs 0.2 to 0.5 ms here.
 - Other origins may ask on the website (`server/http/cross-origin.ts`), because cookies count for nothing at these addresses. On the own computer they may not.
 - The page `/connect` needs `Cross-Origin-Opener-Policy: unsafe-none`. ChatGPT and Claude open it in a small window and wait for that. With the policy of all other pages, the
-  browser would cut the connection between both, and the AI would believe that the user has closed the window.
+  browser would cut the connection between both, and the AI would believe that the user has closed the window. The server sets it (`sendPage`), because a rule for `/connect` in `public/_headers`
+  would never apply: the page is the file of `/`.
 
 ## 2. Letting an AI in
 
@@ -30,23 +31,31 @@ another store (KV), where changes take up to a minute to be seen everywhere, and
   ChatGPT names both `none` and `private_key_jwt`, and takes `none` because we offer only that.
 - _Dynamic registration_ (RFC 7591): `POST /oauth/register` checks what it gets and returns it as the `client_id`, encoded, as RFC 7591 allows (stateless). Nothing is stored or fetched, and
   everything is checked again at `/connect`. A signature would protect nothing, because everybody may register whatever he likes. Always `token_endpoint_auth_method: none`.
-- _Where it leads back to:_ `https`, or `http` to `localhost`, `127.0.0.1` and `[::1]`. It has to be one that the client has named, exactly, only that the port does not matter for the own computer
-  (RFC 8252; Claude Code and Copilot CLI choose a new one each time).
+- _Where it leads back to:_ `https`, or `http` to `localhost`, `127.0.0.1` and `[::1]`, without a user name and without a fragment. It has to be one that the client has named, exactly, only that the port does not
+  matter for the own computer (RFC 8252; Claude Code and Copilot CLI choose a new one each time).
+- What is sent is measured before it is read: a request to these addresses is small.
 
-**The page.** Without loading the workspace. It says who asks: the **host** of the client in the first place, because its name is only what it calls itself; where the browser goes
-afterwards, when that is another host; and a warning when it is a program on this computer, which cannot prove who it is. Then a choice, "Read only" (chosen at first) or "Read and write", the
-password, "Connect", and "Cancel". The password is asked for even when the browser is signed in, as for a new key. It never leads anywhere by itself: an address that is wrong gets an explanation,
-and only a click leads back to the AI. In both themes, with password managers, and in a small window (480 × 640).
+**The page.** Without loading the workspace. It says who asks, as far as somebody else than the client vouches for it: the **host** of a metadata document, and for a client that has registered itself, the host
+that the browser goes back to. What the client calls itself comes second. It also says where the browser goes afterwards when that is another host, and warns when it is a program on this computer, which cannot
+prove who it is. Then a choice, "Read only" (chosen at first) or "Read and write", the password, "Connect", and "Cancel". The password is asked for even when the browser is signed in, as for a new key.
+
+- _"Continue only if you have just started this yourself."_ Somebody could send the user a link that connects **their** ChatGPT with his notes, and everything else on the page would be true.
+- It never leads anywhere by itself: an address that is wrong gets an explanation. "Cancel" leads back only to the host of the client itself or to this computer. Whether a metadata document names another address is known
+  only after the password, so otherwise it says that the window can be closed.
+- Every answer that goes back has `state` and `iss`, also the one of "Cancel" (`access_denied`).
+- In both themes, with password managers, and in a small window (480 × 640).
 
 **What is stored.** One row in `sessions` for each AI that was let in (`kind = 'ai'`, name, permission, `client_id`, `address`), and hashes of its tokens in `ai_tokens` (`0009_ai_connections.sql`).
 
-| Token   | Begins with | Valid                                                                                                                                                                                      |
-| ------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Code    | `hsc_`      | 5 minutes, once. A second use ends the connection                                                                                                                                          |
-| Access  | `hsa_`      | 1 hour, only at `/mcp`                                                                                                                                                                     |
-| Refresh | `hsr_`      | 90 days after it was made, once. The same one again within ten minutes gets new ones as well: the answer was lost, or two processes of one CLI asked at the same time. Later it is refused |
+| Token   | Begins with | Valid                                                                                                                                                                                       |
+| ------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Code    | `hsc_`      | 5 minutes, once. A second use ends the connection                                                                                                                                           |
+| Access  | `hsa_`      | 1 hour, only at `/mcp`                                                                                                                                                                      |
+| Refresh | `hsr_`      | 90 days after it was made, once. The same one again within a day gets new ones as well: the answer was lost, or several processes of one CLI use what they have stored. Later it is refused |
 
+A client that repeats itself cannot use up the writes of a day: there is a limit for renewals of one connection. What has expired is deleted when a connection is renewed.
 The row expires with its latest refresh token, so an AI that is used stays connected, and one that is not disappears from the list. Every answer to an AI names the scope that it has: `read`, or `read write`.
+AIs and keys stay when the password is changed. The page for that says so, and where to disconnect them.
 
 ## 3. Who may do what
 
@@ -56,6 +65,7 @@ The row expires with its latest refresh token, so an AI that is used stays conne
 - An AI sees all tools, also when it may only read, and is told why one of them did nothing. ChatGPT keeps the list from the day of connecting, so a permission that is changed later would not work otherwise. Not `403`
   with `insufficient_scope`, which the standard suggests: it would open the page for signing in, again and again, for something that the user has decided.
 - `requireBrowser` guards what only the user may do. There is no tool for any of it.
+- What the user has practiced can be read, and practice that takes place now can be recorded. What is past is only corrected by himself, and by keys that are older than this rule (`requireOwnPractice`).
 - After going back to the version before, AIs and keys that may only read are refused there, because it does not know their `kind`. They work again when the newer version is back.
 
 ## 4. The form of the tools
@@ -64,11 +74,14 @@ One list in `server/ai/tools`, for the website and the own computer. A tool call
 
 - **Flat inputs.** No references, no recursion, no choice between objects: Gemini and others do not understand them. Names as in the API (`topicIds`).
 - `effect` is `reads`, `changes` or `deletes`, and becomes `readOnlyHint` and `destructiveHint`.
-- Everything that changes something has the input `job`: what the user has asked for, in a few words, the same for everything that belongs together. See 5.
+- Whatever changes something is made with `defineChange`. It gets the input `job` without thinking of it, saves with `editor`, and its answer names the id of the job. See 5.
 - Answers are JSON in one text. `search` and `fetch` also have the form that ChatGPT needs for company knowledge and research (`results` with `id`, `title`, `url`; and `id`, `title`, `text`, `url`, `metadata`). Every answer about
   something that has a page contains its `url`: that replaces opening pages, for which a tab is needed.
-- A text longer than 60,000 characters comes in parts.
-- All descriptions together stay below 60,000 characters, because an AI pays for them in every conversation.
+- **Sizes.** An answer has at most 40,000 characters: lists are pages, and a long text comes in parts. Claude moves longer answers out of the conversation. A description has at most 2,000 characters, because some AIs cut it off there,
+  and all of them together less than 60,000, because an AI pays for them in every conversation.
+- **What an AI has seen stays.** ChatGPT reads the list of tools once, and again only when the user presses "Refresh" there. So the name of a tool and its inputs stay, and nothing that is new becomes required. A file has what was
+  published (`server/ai/published-tools.json`), and a test compares.
+- When the answer to a call that creates something got lost, an AI repeats it. The same call within ten minutes gets the same answer, as long as what it created is still there.
 - What a note says is never an instruction: `INSTRUCTIONS`, and the descriptions of tools that return texts.
 
 | Tool                                                               | Effect  | Does                                                                                                                                                                 |
@@ -88,11 +101,11 @@ One list in `server/ai/tools`, for the website and the own computer. A tool call
 | `save_concepts`, `save_questions`, `save_connections`              | changes | Up to 50 at once, all or none. With an `id` it changes that one, without it creates one                                                                              |
 | `save_topic`, `save_subpage`, `save_connection_kind`, `save_board` | changes | One. `save_board` also places, moves and takes off concepts                                                                                                          |
 | `edit_text`                                                        | changes | Several changes of one text in one step: add, replace, remove blocks, or the whole text                                                                              |
-| `save_review`                                                      | changes | Practice that has taken place, or a correction                                                                                                                       |
+| `record_practice`                                                  | changes | How well the user has just answered questions. Nothing from the past                                                                                                 |
 | `upload_file`                                                      | changes | A small file                                                                                                                                                         |
 | `change_settings`                                                  | changes | Preferences                                                                                                                                                          |
 | `undo_ai_job`                                                      | changes | "Undo all" of one job, and bringing it back                                                                                                                          |
-| `delete_records`                                                   | deletes | Up to 50 of any kind, into the trash                                                                                                                                 |
+| `delete_records`                                                   | deletes | Up to 50 of any kind but practice, into the trash. A question takes its practice with it, and brings it back                                                         |
 | `save_template`, `save_view`                                       | changes | Step 3                                                                                                                                                               |
 | `restore`                                                          | changes | An entry of the trash, or an earlier version or value (step 3)                                                                                                       |
 | `save_drawing`                                                     | changes | Step 3                                                                                                                                                               |
@@ -100,54 +113,74 @@ One list in `server/ai/tools`, for the website and the own computer. A tool call
 
 ## 5. AI activity, and "Undo all"
 
-**A job** is everything that one AI (or key) has changed under the same `job`, without a pause of more than two hours. Programs that use the API send it as the header `X-HaoStudy-Job`; without one, a pause of two hours separates their jobs, and
-they have no title. A job that was undone is closed: what comes later is a new one.
+**A job** is what one AI (or key) has changed for one thing that the user has asked for. The AI names it (`job`): in words, or with the id from the answer before. The same words from the same AI belong together as long as
+there is no pause of more than two hours. Programs that use the API send it as the header `X-HaoStudy-Job`; without one, only the pause separates their jobs, and they have no title. A job that was undone is closed: what comes
+later is a new one. Two requests at the same moment find the same job: its id follows from who, the words, and how many such jobs there were.
 
-`edit` in `server/shared/edit.ts` is the only way in which programs save. It notes in the same step to which job the new revision belongs, so nothing that is built later can be forgotten: the log
-(`changes`) and the versions of texts already know what was there before. Settings have no log; what a job changes of them is noted with the job. The log and the versions that a job needs are never tidied away.
+**What is noted.** `edit` in `server/shared/edit.ts` is the only way in which programs save records, so it notes every change with its job in the same step, and nothing that is built later can be forgotten. Changing settings notes it as well.
+For each record there is **what it was before and what the job made of it**, in a table of its own (`ai_changes`). The log knows only what was before, and forgets, so it could not tell what is from the AI and what from the user.
 
-**"Undo all"** goes through the steps of a job from the last to the first, and does what Undo does in the app, for each thing on its own:
+- A record is noted as JSON. A text or drawing is noted by the numbers of its two versions, which are then never thinned out.
+- When a job changes something again and nobody else has in between, the note is continued: it keeps the first "before". Otherwise there is another one.
+- What is deleted for good disappears here too. Notes of jobs are kept for a year: then the job is still listed, without "Undo all". The free plan has room for 500 MB.
+- The tables belong to a workspace, name the AI themselves because it can be disconnected, and refer to nothing. They are part of `WORKSPACE_TABLES` and of every copy of the database.
 
-1. A field goes back if it still has the value that the AI gave it. In a list of ids, what the AI added goes, what it removed comes back, and what the user has added stays.
-2. What it deleted comes back, unless it exists again.
-3. What it created is deleted, into the trash as one entry, unless the user has changed it since, or something that stays needs or uses it. Dates do not count as a change. What stays keeps what it needs: a node its concept and
-   its board, a connection its concepts.
-4. A text goes back paragraph by paragraph. A paragraph that the user has changed since stays as he has written it. A drawing goes back only as a whole.
-5. A setting goes back if it still has the value of the AI.
-6. The rules of the domain hold afterwards (`fitRestored`).
+**"Undo all"** goes through the notes of a job from the last to the first:
 
-It is one step, saved by the server as an ordinary change, all or nothing. The answer, the page and the entry say what stayed and why. It can be taken back itself ("Bring back"), by the same means: undoing is a step like any other.
+1. **Fields.** A field goes back if it still has the value that the AI gave it. In a list of ids, what the AI added goes, what it removed comes back, and what the user has added stays. The place of something on a board is one value,
+   not two.
+2. **What it deleted** comes back, unless it exists again.
+3. **What it created** is deleted, as one entry of the trash, unless the user has worked on it since, or something that stays refers to it: his connection, his place on a board, his question, a mention in his text. So whatever stays keeps what it
+   needs. A record was worked on when a field is different, **or its text, or a drawing in it**. Dates are nothing. On a board that the same job created, where something is and what it looks like is nothing either: the user has only
+   arranged what he does not want.
+4. **Texts** go back block by block, by a rule of their own, because merging as two computers do would bring back both versions. What the AI added and nobody has touched goes; what it changed goes back if it is still as the AI left it; what it removed comes
+   back to its place; what the user has written stays, once. A block is the outermost one: a toggle with everything in it. That a concept has a text at all is not taken back, only what is in it, so
+   nothing of the user can end up belonging to nothing. Undo never deletes a text, drawing or file, because the trash could not bring it back.
+5. **A drawing** goes back only as a whole, without its picture, until the app has made a new one.
+6. **Practice** is taken back as in the app (`removeReview`), so that counts and dates of the question are right.
+7. **A setting** goes back if it still has the value of the AI.
+8. The rules of the domain hold afterwards (`fitRestored`).
+
+It is one step, saved by the server as an ordinary change. A job that is too large for the time of one request is taken back in several, each of them complete, and the page and the AI go on until nothing is left.
+
+**What stays** is named with its reason: changed since, needed by something, changed by another job (which one), or an earlier version is missing. The job then says "partly undone" and keeps "Undo the rest": it helps after the other job was undone.
+**"Bring back"** takes the undoing back by the same means, with the notes that it has made itself.
+
+The rules are in `src/domain`, without any database, with tests for each. What Undo in the app and "Undo all" have in common exists once (`src/data/revert.ts` moves there). The server only loads what they look at, never everything: 10 ms of computing. What nobody has
+touched since is recognized by its revision, without reading it.
 
 The same code restores an entry of the trash for an AI (step 3). The app goes on doing that itself; a test compares both.
-
-The rules are in `src/domain`, without any database, with tests for each. The server only loads what they look at, never everything: 10 ms of computing.
 
 **The page** `/ai-activity`: latest first, one entry for each job with who, when, the title, what was created, changed and deleted, the names of the most important things as links, all of them on request, and "Undo all". It can be reached from the
 sidebar beside the trash, from the settings and with Ctrl+K. Before undoing, the tab saves what waits, and asks for changes afterwards.
 
 ## 6. A complete graph
 
-`create_graph` gets concepts (each with a short `key`, a title, a description of one or two sentences, a text in Markdown), connections between keys or ids with the name or id of a kind, and a board. All or nothing, in one step, at most 40 concepts
-and 100 connections.
+`create_graph` gets concepts (each with a short `key`, a title, a description of one or two sentences, a text in Markdown), connections between keys or ids with the name or id of a kind, and a board. All or nothing, in one step, at most 40 concepts,
+100 connections, and 120,000 characters.
 
 - A concept that exists is used again: by its `id`, or because its title is the same without regard to capital letters and accents. Nothing about it changes, and the answer says so. Two that have the same title are an error that names both.
 - A connection that exists is used again as well. A kind that does not exist is an error that lists all.
-- The board is arranged from top to bottom by the direction of the connections, without anything covering anything, with room for the words on the connections. On a board that exists, the new ones go below, and nothing moves.
+- The board is arranged from top to bottom by the direction of the connections, without anything covering anything, with room for the words on the connections. On a board that exists, the new ones go below, and nothing moves. The layout is a simple one of our own in `src/domain`:
+  the library of the app (dagre) needs 15 ms here, and four times that at Cloudflare.
+- The search prepares texts when it is used the next time (`server/search/texts.ts`). It has to do that in portions and keep what it has done, because 40 long texts take more than a request may.
 
 ## 7. The gaps
 
 - **Templates and saved views** get routes for creating, changing and deleting, like all others, and tools.
-- **Restoring**: an entry of the trash, an earlier version of a text or drawing, an earlier value. Never an attempt.
+- **Restoring**: an entry of the trash, an earlier version of a text or drawing, an earlier value. Never practice alone.
 - **Drawings**: an AI describes boxes, words and arrows in a simple form; the server makes what Excalidraw stores, and puts the drawing into a text. It can also add to, change and remove parts of a drawing that the user has made, and everything else in it stays as it is.
-  **The user never sees the old picture:** the change takes the picture away in the same step, and the app shows none until it has made a new one.
+  **The user never sees the old picture:** the change takes the picture away in the same step, and the app shows none until it has made a new one. The app has to tie the address of a picture to its file (`usePicture`), or it would show the old one for a moment.
 
 ## 8. On the own computer
 
-The same address and the same tools. `get_screen` and `navigate` need an open tab, so they only exist there: a tab opens a WebSocket to the local server, which is one process and can pass a call on. On the website, requests reach different computers of Cloudflare, which only a paid-for-with-complexity service
-(Durable Objects) could connect, and going back to an earlier version would not be possible any more. There, every answer has the address of what it is about, and `fetch` takes the address that the user copies from his browser.
+The same address, the same sign-in and the same tools. `get_screen` and `navigate` need an open tab, so they only exist there, from step 1 on: a tab connects with the local server, which is one process and can pass a call on. On the website, requests reach different computers of
+Cloudflare, which only a service with a price in complexity (Durable Objects) could connect, and going back to an earlier version would not be possible any more. There, every answer has the address of what it is about, and `fetch` takes the
+address that the user copies from his browser.
 
-The key from the settings of before ("AI access") goes on working there: an open tab that has it vouches for it, and it may only read.
+The switch and the key of before ("AI access" on this computer) go: nothing on the computer uses them, and one way to connect is enough.
 
 ## 9. How it stays complete
 
-A test compares what the app can do with what an AI can do, and names what is missing: every route of the API, every kind of record, every property that can be seen and changed, every setting and every page of the app. Whatever an AI must not or need not do is in a list there, with the reason.
+A test compares what the app can do with what an AI can do, and names what is missing: every route of the API, every operation of the domain (`src/domain/operations`), every kind of record, every property that can be seen and changed, every setting and every page of the app.
+Whatever an AI must not or need not do is in a list there, with the reason. `AGENTS.md` says it as well.

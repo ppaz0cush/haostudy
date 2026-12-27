@@ -184,6 +184,7 @@ function counted() {
 const editor = (db: D1Database): Editor => ({
   db,
   actor: 'key: Test',
+  job: null,
   expected: null,
   repeatable: null,
 });

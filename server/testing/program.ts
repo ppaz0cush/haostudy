@@ -26,7 +26,11 @@ const RELATED_TO: RecordChange = {
 /** A program that has nothing but a key, and a workspace without content for it. */
 export async function startProgram(name = 'Copilot') {
   const { id: workspaceId } = await startWorkspace();
-  const { token } = await createSession(env.DB, 'key', name);
+  const { token, session } = await createSession(env.DB, 'key', name);
+  // As if it was made before there was a choice, because these keys can do the most.
+  await env.DB.prepare("UPDATE sessions SET permission = 'before' WHERE id = ?1")
+    .bind(session.id)
+    .run();
   const client = createClient({ key: token });
   /** Saves records like the app does, for what a program cannot create. */
   const store = async (changes: readonly RecordChange[]): Promise<void> => {

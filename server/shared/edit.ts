@@ -1,5 +1,6 @@
 import { isContentTable, type TableName, type WireRecords } from '@/contract';
 import type { Id } from '@/domain';
+import type { Job } from '../activity/jobs';
 import { ApiError } from '../http/errors';
 import { requireValid } from '../records/validate';
 import { saveChanges } from '../workspaces/save';
@@ -14,6 +15,8 @@ export interface Editor {
   db: D1Database;
   /** For the history. */
   actor: string;
+  /** What it belongs to, so that it can be taken back together with the rest; null for the user himself. */
+  job: Job | null;
   /** The versions that the caller has seen; null when any will do. */
   expected: readonly string[] | null;
   repeatable: Repeatable | null;

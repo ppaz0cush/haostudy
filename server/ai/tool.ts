@@ -1,6 +1,9 @@
-import type { z } from '@hono/zod-openapi';
+import { z } from '@hono/zod-openapi';
+import { openJob } from '../activity/jobs';
+import { actorOf } from '../auth/access';
 import type { Session } from '../auth/sessions';
 import type { Env } from '../env';
+import type { Editor } from '../shared/edit';
 
 /** What a tool does to the data. It decides who may use it, and what an AI is told about it. */
 export type Effect = 'reads' | 'changes' | 'deletes';
@@ -30,23 +33,59 @@ export class Answer {
   }
 }
 
-interface Definition<S extends z.ZodObject> {
+interface Definition<S extends z.ZodObject, C extends ToolContext, E extends Effect> {
   name: string;
   /** For people: AIs show it when they ask whether they may use the tool. */
   title: string;
   /** All that an AI knows about it, so write it for somebody who has never seen the app. */
   description: string;
-  effect: Effect;
+  effect: E;
   /** Flat, and without references and choices between objects, because not every AI understands those. */
   input: S;
   /** Set it when the standard asks for a certain form of the answer. The object is then sent in a machine-readable way as well. */
   output?: z.ZodObject;
   /** What an AI can do with it instead of using the API. A test names the routes that no tool has. */
   covers: readonly Route[];
-  run: (context: ToolContext, input: z.output<S>) => Promise<object>;
+  run: (context: C, input: z.output<S>) => Promise<object>;
 }
 
-export type Tool = Definition<z.ZodObject>;
+export type Tool = Definition<z.ZodObject, ToolContext, Effect>;
 
-/** The compiler knows the input inside of the definition, and nobody has to know it outside. */
-export const defineTool = <S extends z.ZodObject>(definition: Definition<S>): Tool => definition;
+/** A tool that only reads. The compiler knows the input inside of the definition, and nobody has to know it outside. */
+export const defineTool = <S extends z.ZodObject>(
+  definition: Definition<S, ToolContext, 'reads'>,
+): Tool => definition;
+
+interface ChangeContext extends ToolContext {
+  /** Everything has to be saved with it (`edit`), so that the user can take back the whole job. */
+  editor: Editor;
+}
+
+const job = z.string().trim().min(3).max(200).meta({
+  description:
+    'What the user has asked you for, in a few words and in his language, for example "Graph about Kafka". He sees it in a list, and can undo everything that belongs to it at once. For all further changes that belong to the same request, send the `job` that was in the answer',
+});
+
+/** A tool that changes something. It needs not care about the job: that is an input of all of them, and part of every answer. */
+export const defineChange = <S extends z.ZodObject>({
+  input,
+  run,
+  ...rest
+}: Definition<S, ChangeContext, 'changes' | 'deletes'>): Tool => ({
+  ...rest,
+  input: input.extend({ job }),
+  async run(context, { job: name, ...given }) {
+    const { env, session } = context;
+    const opened = await openJob(env.DB, session, name as string);
+    const editor: Editor = {
+      db: env.DB,
+      actor: actorOf(session),
+      job: opened,
+      expected: null,
+      repeatable: null,
+    };
+    // It was checked against the whole input, of which this is the part without the job.
+    const answer = await run({ ...context, editor }, given as z.output<S>);
+    return { ...answer, job: opened.id };
+  },
+});
