@@ -6,7 +6,11 @@ type Call = (tool: string, input: object) => Promise<unknown>;
 /** What AIs ask for, mostly the largest that a tool gives at once. */
 export function aiActions(
   call: Call,
-  { collections: { boardNodes, concepts, questions }, documents }: WorkspaceSnapshot,
+  {
+    collections: { boardNodes, concepts, questions },
+    documents,
+    fileId,
+  }: WorkspaceSnapshot & { fileId: string },
 ): [string, () => Promise<unknown>][] {
   const longest = documents
     .filter(({ id }) => id !== 'doc_stress')
@@ -27,6 +31,7 @@ export function aiActions(
     ['AI: a question with everything', () => call('fetch', { id: questions[0]!.id })],
     ['AI: three steps around a concept', () => call('get_graph', { of: id, depth: 3, limit: 300 })],
     ['AI: the longest document', () => call('read_text', { id })],
+    ['AI: a part of a large file', () => call('get_file', { id: fileId, from: 200_000 })],
     ['AI: the trash', () => call('list_trash', {})],
     ['AI: the history of a concept', () => call('get_history', { id })],
     ['AI: the settings', () => call('get_settings', {})],

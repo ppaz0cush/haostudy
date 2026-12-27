@@ -51,6 +51,9 @@ _Rollback_. This takes seconds, and the last 100 versions are there. The earlier
 migration leaves room for the version directly before it ([database.md](database.md)). Before you go back further, ask an agent whether
 that fits, and never go back to a version from before a change of the database id: it would open the old database.
 
+It does not end the connections of AIs. The version before 2026-12-27 refuses them and does not show them, and they work again when the newer one is back. Whoever goes
+back because he does not trust an AI disconnects it first, in _Settings, AI access_.
+
 Before that, every open tab has to say that everything is saved: when the newer version stores more, the earlier one cannot read what a tab had not saved yet, and
 keeps it aside until the newer one is back. And the next release brings back what you went away from, so `docs/STATUS.md` has to say that it was taken back, and why.
 
@@ -138,20 +141,20 @@ real data are the reason why the backup comes first. A file that was never appli
 Nothing, as long as you stay below these. Only R2, the storage for files and backups, can cost anything at all: for more than 10 GB, and for
 more than 1 million writes or 10 million reads of files a month, where those that fail count as well. The app therefore refuses new files at 9 GB,
 also when many arrive at once. The rest is for the backups, which it does not count: look at them when files come close to that. The number of
-reads and writes is far from what one person needs, and nothing limits it, so the budget alert is there for both.
+reads and writes there is far from what one person needs, and nothing limits it, so the budget alert is there for both.
 
 The daily limits and the storage count for all projects of the account together. At a daily limit the app stops until 00:00 UTC. Restoring a backup that needs more than a day goes on when you restore the same file again the
 next day; your present data stays in use until it is complete. A full database saves nothing new until something is deleted.
 
-| Free at Cloudflare                   | HaoStudy                                                                                                  |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| 100,000 requests to the server a day | A few when it opens, then one for each save, image or pause while searching                               |
-| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000                                               |
-| 5 million rows read a day            | Demo content: 17,000 for a new browser, up to 8,000 for a search in texts, so 600 searches                |
-| 500 MB for the database              | The complete demo content needs 6 MB                                                                      |
-| 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                                                                 |
-| 10 ms of computing per request       | Usual requests need 3 ms there, a few up to 17, and none was stopped ([measured](testing.md#performance)) |
-| 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                                                                  |
+| Free at Cloudflare                   | HaoStudy                                                                                                                                                          |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 100,000 requests to the server a day | A few when it opens, then one for each save, image or pause while searching                                                                                       |
+| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000                                                                                                       |
+| 5 million rows read a day            | Demo content: 17,000 for a new browser, up to 8,000 for a search in texts, so 600 searches. An AI that reads every concept and question of it once: about 240,000 |
+| 500 MB for the database              | The complete demo content needs 6 MB                                                                                                                              |
+| 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                                                                                                                         |
+| 10 ms of computing per request       | Usual requests need 3 ms there, a few up to 17, and none was stopped ([measured](testing.md#performance))                                                         |
+| 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                                                                                                                          |
 
 GitHub is free for public repositories. A private one has 2,000 minutes a month, by our estimate enough for 50 pushes.
 

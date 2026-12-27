@@ -224,22 +224,33 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
     if (!response.ok) throw new Error(`${action}: ${await response.text()}`);
     return response.json();
   }, snapshot);
-  const ai = aiActions(async (name, input) => {
-    const response = await measure(`http://localhost${MCP_PATH}`, {
-      method: 'POST',
-      headers: { ...headers, Accept: 'application/json, text/event-stream' },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: { name, arguments: input },
-      }),
-    });
-    const answer = await response.text();
-    if (!answer.includes('"content"') || answer.includes('"isError"')) {
-      throw new Error(`${action}: ${answer}`);
-    }
-  }, snapshot);
+  action = 'Upload a text file';
+  const file = await measure(`http://localhost${API_PATH}/files?name=log.txt`, {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'text/plain' },
+    // Nearly as large as an AI may read. A content that the database knows already would not be stored again.
+    body: crypto.randomUUID() + 'Một dòng trong tệp nhật ký 🚀\n'.repeat(12_000),
+  });
+  const { id: fileId } = (await file.json()) as { id: string };
+  const ai = aiActions(
+    async (name, input) => {
+      const response = await measure(`http://localhost${MCP_PATH}`, {
+        method: 'POST',
+        headers: { ...headers, Accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name, arguments: input },
+        }),
+      });
+      const answer = await response.text();
+      if (!answer.includes('"content"') || answer.includes('"isError"')) {
+        throw new Error(`${action}: ${answer}`);
+      }
+    },
+    { ...snapshot, fileId },
+  );
   for (const [name, act] of [...program, ...ai]) {
     action = name;
     for (let run = 0; run < runs; run++) await act(run);

@@ -76,8 +76,16 @@ export async function callTool(tool: Tool, context: ToolContext, given: unknown)
   }
 }
 
+/**
+ * Older versions of the protocol send several calls in one request. A hundred large ones would need far more computing than one request may, and a
+ * good part of what may be read in a day.
+ */
+const MOST_CALLS = 10;
+
 interface Extra extends Record<string, unknown> {
   context: ToolContext;
+  /** How many calls this request has had so far. */
+  calls: number;
 }
 
 /**
@@ -86,7 +94,8 @@ interface Extra extends Record<string, unknown> {
  */
 const handler = createMcpHandler(
   ({ authInfo }) => {
-    const { context } = authInfo!.extra as Extra;
+    const extra = authInfo!.extra as Extra;
+    const { context } = extra;
     const server = new Server(
       { name: 'haostudy', title: 'HaoStudy', version: '1.0.0' },
       { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
@@ -98,6 +107,10 @@ const handler = createMcpHandler(
       const tool = byName.get(params.name);
       if (!tool) {
         throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown tool: ${params.name}`);
+      }
+      extra.calls += 1;
+      if (extra.calls > MOST_CALLS) {
+        return problem(`Nothing was done: at most ${MOST_CALLS} calls fit into one request`);
       }
       return callTool(tool, context, params.arguments ?? {});
     });
@@ -117,6 +130,6 @@ export const answerAi = (request: Request, context: ToolContext): Promise<Respon
       token: '',
       clientId: context.session.id,
       scopes: [context.session.permission],
-      extra: { context } satisfies Extra,
+      extra: { context, calls: 0 } satisfies Extra,
     },
   });

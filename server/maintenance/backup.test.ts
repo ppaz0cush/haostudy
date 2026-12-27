@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
 import { createClient, createKey, signedInClient, type Client } from '../testing/client';
 import { startWorkspace } from '../testing/database';
-import type { TablePage } from './tables';
+import { NOT_COPIED_TABLES, type TablePage } from './tables';
 
 let client: Client;
 let id: string;
@@ -40,6 +40,54 @@ it('gives a program with a key every table, page by page, as it is stored', asyn
     '{"json":"stays text"}',
   ]);
   expect(second.next).toBeNull();
+});
+
+/** What the user has written, its history, and how the database was made. A key may read all of it. */
+const GIVEN = [
+  'd1_migrations',
+  'workspaces',
+  'files',
+  'files_total',
+  'attachments',
+  'drawings',
+  'documents',
+  'topics',
+  'concepts',
+  'concept_topics',
+  'concept_references',
+  'topic_fundamentals',
+  'relationship_types',
+  'relationships',
+  'boards',
+  'board_topics',
+  'board_hidden_relationships',
+  'board_nodes',
+  'questions',
+  'question_topics',
+  'question_concepts',
+  'question_reviews',
+  'saved_views',
+  'changes',
+  'content_versions',
+  'settings',
+  'templates',
+  'question_references',
+  'attempts',
+  'subpages',
+  'concept_subpages',
+  'question_subpages',
+  'board_subpages',
+  'saved_view_subpages',
+];
+
+it('gives no table away that nobody has thought of', async () => {
+  const { results } = await env.DB.prepare(
+    `SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'`,
+  ).all<{ name: string }>();
+  expect(
+    results.map(({ name }) => name).filter((name) => !NOT_COPIED_TABLES.includes(name)),
+    'A key and every AI with a key can read each table that is not in NOT_COPIED_TABLES (tables.ts). Put a new one there if it says who may use the app, otherwise here',
+  ).toEqual(GIVEN);
 });
 
 it('gives the SQL that creates the same database', async () => {
