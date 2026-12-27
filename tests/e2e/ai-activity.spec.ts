@@ -1,5 +1,5 @@
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
+import { comeBack, connectAi, entry, notice, press, type Ai } from './ai';
 import { pageEditor, panelEditor } from './editors';
 import {
   expect,
@@ -12,23 +12,6 @@ import {
   visit,
   waitUntilSaved,
 } from './fixtures';
-import type { TestServer } from './server.ts';
-
-/** A real client that may write, as AIs use it. */
-async function connectAi(server: TestServer, name: string) {
-  const client = new Client({ name: 'test', version: '1' });
-  const headers = { Authorization: `Bearer ${await server.createKey('write', name)}` };
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL('/mcp', server.url), { requestInit: { headers } }),
-  );
-  return async <T = unknown>(tool: string, args: Record<string, unknown>): Promise<T> => {
-    const { content, isError } = await client.callTool({ name: tool, arguments: args });
-    const [answer] = content.map((part) => (part.type === 'text' ? part.text : ''));
-    if (isError) throw new Error(answer);
-    return JSON.parse(answer!) as T;
-  };
-}
-type Ai = Awaited<ReturnType<typeof connectAi>>;
 
 interface Part {
   id: string;
@@ -40,13 +23,6 @@ async function rewrite(ai: Ai, job: string, id: string, beginning: string, markd
   const { id: blockId } = parts.find((part) => part.markdown.startsWith(beginning))!;
   await ai('edit_text', { job, id, changes: [{ action: 'replace', blockId, markdown }] });
 }
-
-/** The app asks for changes when the user comes back to it. */
-const comeBack = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')));
-const entry = (page: Page, title: string): Locator => page.getByRole('listitem', { name: title });
-const press = (page: Page, button: string, title: string) =>
-  page.getByRole('button', { name: `${button}: “${title}”` }).click();
-const notice = (page: Page, text: string): Locator => page.getByRole('dialog', { name: text });
 
 test('a graph goes and comes back while its board is open', async ({ page, context, server }) => {
   const job = 'Nối Redis với Kafka 🎯';

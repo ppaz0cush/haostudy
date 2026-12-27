@@ -1,4 +1,16 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
+import {
+  canvas,
+  drawBox,
+  finish,
+  insertDrawing,
+  open,
+  openEditor,
+  pasteImage,
+  picture,
+  waitForCanvas,
+  widthOf,
+} from './canvas';
 import { drag, expect, reload, test, waitUntilSaved } from './fixtures';
 import { changeRows, loadAgain, storedTexts } from './stored';
 
@@ -8,62 +20,6 @@ test.use({
   allowErrors: /unload is not allowed|Simulated/,
   permissions: ['clipboard-read', 'clipboard-write'],
 });
-
-const canvas = (page: Page) => page.getByRole('dialog', { name: 'Drawing', exact: true });
-const picture = (scope: Page | Locator) => scope.locator('.doc-drawing img');
-const widthOf = (image: Locator) =>
-  image.evaluate((element) => (element as HTMLImageElement).naturalWidth);
-
-async function openEditor(page: Page, concept = 'redis-functions'): Promise<Locator> {
-  await page.goto(`/concepts/cpt_${concept}`);
-  const editor = page.locator('.bn-editor');
-  await editor.click();
-  return editor;
-}
-
-async function waitForCanvas(page: Page): Promise<void> {
-  await expect(canvas(page).locator('canvas.interactive')).toBeVisible();
-  await expect(page.locator('.excalidraw .LoadingMessage')).toHaveCount(0);
-}
-
-async function insertDrawing(page: Page): Promise<void> {
-  await page.keyboard.type('/whiteboard');
-  await expect(page.getByRole('option', { name: /Drawing/ })).toBeVisible();
-  await page.keyboard.press('Enter');
-  await waitForCanvas(page);
-}
-
-async function drawBox(page: Page, x: number, text: string): Promise<void> {
-  await page.keyboard.press('r');
-  await drag(page, { x, y: 350 }, { x: x + 180, y: 440 });
-  await page.keyboard.press('Enter');
-  await page.keyboard.type(text);
-  await page.keyboard.press('Escape');
-}
-
-async function pasteImage(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const image = document.createElement('canvas');
-    image.width = 300;
-    image.height = 200;
-    image.getContext('2d')!.fillRect(0, 0, 300, 200);
-    const blob = await new Promise<Blob | null>((resolve) => image.toBlob(resolve));
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob! })]);
-  });
-  await page.mouse.move(700, 400);
-  await page.keyboard.press('Control+v');
-  await expect(page.getByTitle('Crop image')).toBeVisible();
-}
-
-async function finish(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Done' }).click();
-  await expect(canvas(page)).toHaveCount(0);
-  // What was focused before gets the focus back a moment later.
-  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
-}
-
-const open = (page: Page, text: string) =>
-  page.getByRole('button', { name: `Open drawing: ${text}` });
 
 test.describe('drawings', () => {
   test('are drawn from the block menu, shown in the text, and survive a reload', async ({

@@ -46,7 +46,7 @@ export const saveViewTool = defineChange({
 
 Only questions are practiced, not concepts. So "everything about Kafka that I have not practiced for a month" is a view of questions with \`topicIds\` of Kafka and \`notReviewedForDays\` 30, which includes those never practiced. Tell the user when you had to choose questions instead of concepts.
 
-A page without saved views shows one with the name "All". It stays beside the first one that you save; to change it, save one with this name. \`of\` and \`subpageId\` cannot change later. A tab that is open keeps what the user sees until he comes back to it. delete_records deletes a view.`,
+A page without saved views shows one with the name "All". It stays beside the first one that you save; to change it, save one with this name. \`of\` and \`subpageId\` cannot change later. If the user has this view open, he keeps seeing what he saw, and "Reset" beside it shows the saved one. delete_records deletes a view.`,
   effect: 'changes',
   input: z.strictObject({ ...which, ...others, ...filters }),
   covers: ['POST /views', 'PATCH /views/{id}'],
