@@ -2,8 +2,8 @@
 
 _Last updated: 2026-12-27. It only has what is true now, because Git has the history. A test limits its length._
 
-**Phase:** published for the user on 2026-12-26, on his own Cloudflare account, and in use. The website runs `b7c597f`,
-published on 2026-12-27: Knowledge, Questions and Boards have pages in them. The version before the server, which kept everything in the browser, is the tag `before-server`.
+**Phase:** published for the user on 2026-12-26, on his own Cloudflare account, and in use. The website runs `0b90a25`,
+published on 2026-12-27: Knowledge, Questions and Boards have pages in them, and every view can be changed. The version before the server, which kept everything in the browser, is the tag `before-server`.
 
 ## What there is
 
