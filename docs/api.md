@@ -119,6 +119,7 @@ into the trash. A large job takes several requests:
 
 ```bash
 api GET '/ai-activity?limit=5'                          # what each AI and program has changed, the latest first
+api GET '/ai-activity?record=cpt_…'                     # only what has changed this concept, its text or a drawing in it
 api GET /ai-activity/job_…                              # everything in one of them, and what has stayed
 api POST /ai-activity/job_…/undo                        # again until "left" is 0
 api POST /ai-activity/job_…/bring-back                  # the same, when undoing was a mistake

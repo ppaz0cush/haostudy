@@ -1,6 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import { readJobChanges } from '../../activity/detail';
 import { listJobs } from '../../activity/list';
+import { jobFilter } from '../../activity/schema';
 import { describeProgress } from '../../activity/stays';
 import { takeBack } from '../../activity/undo';
 import { actorOf } from '../../auth/access';
@@ -20,12 +21,13 @@ With \`job\` you see everything in one of them: what was created, changed and de
   effect: 'reads',
   input: z.strictObject({
     job: z.string().optional().meta({ description: 'The id of a job, to see everything in it' }),
+    ...jobFilter,
     limit: pageQuery.limit.unwrap().max(AT_ONCE).default(AT_ONCE),
     offset: pageQuery.offset,
   }),
   covers: ['GET /ai-activity', 'GET /ai-activity/{id}'],
-  run: ({ env }, { job, ...page }) =>
-    job ? readJobChanges(env.DB, job, page) : listJobs(env.DB, page),
+  run: ({ env }, { job, actor, record, ...page }) =>
+    job ? readJobChanges(env.DB, job, page) : listJobs(env.DB, page, { actor, record }),
 });
 
 const undoInput = z.strictObject({
