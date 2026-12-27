@@ -20,7 +20,7 @@ import {
   valueSql,
   type SqlFact,
 } from '../shared/conditions';
-import { describeDeletion, type Deletion } from '../shared/deletion';
+import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import {
   acceptReferences,
@@ -43,6 +43,7 @@ import {
   type Subquery,
   withIds,
 } from '../shared/selection';
+import type { RecordStep, Step } from '../shared/steps';
 import { differing } from '../shared/working-copy';
 import {
   toQuestion,
@@ -164,13 +165,10 @@ export const attemptsOf = (questionIds: readonly Id[] | Subquery) =>
     'ORDER BY t.created_at DESC, t.id',
   );
 
-export const addQuestion = (
-  editor: Editor,
-  { answer, references, ...draft }: NewQuestion,
-): Promise<QuestionAnswer> => {
+export function newQuestion({ answer, references, ...draft }: NewQuestion): Step<QuestionAnswer> {
   const text = firstText(answer);
   const accepted = acceptReferences(references);
-  return edit(editor, {
+  return {
     load: [
       none('questions'),
       withIds('topics', draft.topicIds),
@@ -186,44 +184,48 @@ export const addQuestion = (
       text.write(copy, 'questions', id);
       return toQuestion(copy.found('questions', id));
     },
-  });
-};
+  };
+}
+
+export const addQuestion = (editor: Editor, draft: NewQuestion): Promise<QuestionAnswer> =>
+  edit(editor, newQuestion(draft));
+
+export const questionChange = (
+  id: Id,
+  { archived, createdAt, updatedAt, references, ...content }: QuestionChange,
+): RecordStep<'questions', QuestionAnswer> => ({
+  table: 'questions',
+  id,
+  load: [
+    withIds('topics', content.topicIds),
+    withIds('subpages', content.subpageIds),
+    withIds('concepts', content.conceptIds),
+  ],
+  change: (copy, question) => {
+    requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
+    requireSubpages(copy, 'questions', content.subpageIds);
+    requireReferences(copy, 'concepts', 'body.conceptIds', content.conceptIds);
+    const patch = differing(question, {
+      ...content,
+      references: acceptReferences(references, question.references),
+    });
+    if (patch) updateQuestions(copy, [id], patch);
+    changeArchived(copy, 'questions', id, archived);
+    changeDates(copy, 'questions', id, { createdAt, updatedAt });
+    return toQuestion(copy.found('questions', id));
+  },
+});
 
 export const changeQuestion = (
   editor: Editor,
   id: Id,
-  { archived, createdAt, updatedAt, references, ...content }: QuestionChange,
-): Promise<QuestionAnswer> =>
-  editRecord(editor, {
-    table: 'questions',
-    id,
-    load: [
-      withIds('topics', content.topicIds),
-      withIds('subpages', content.subpageIds),
-      withIds('concepts', content.conceptIds),
-    ],
-    change: (copy, question) => {
-      requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
-      requireSubpages(copy, 'questions', content.subpageIds);
-      requireReferences(copy, 'concepts', 'body.conceptIds', content.conceptIds);
-      const patch = differing(question, {
-        ...content,
-        references: acceptReferences(references, question.references),
-      });
-      if (patch) updateQuestions(copy, [id], patch);
-      changeArchived(copy, 'questions', id, archived);
-      changeDates(copy, 'questions', id, { createdAt, updatedAt });
-      return toQuestion(copy.found('questions', id));
-    },
-  });
+  change: QuestionChange,
+): Promise<QuestionAnswer> => editRecord(editor, questionChange(id, change));
+
+export const removalOfQuestions = (ids: readonly Id[]): Removal => ({
+  load: [reviewsOf(ids), attemptsOf(ids)],
+  change: (copy) => deleteQuestions(copy, ids),
+});
 
 export const removeQuestion = (editor: Editor, id: Id): Promise<Deletion> =>
-  editRecord(editor, {
-    table: 'questions',
-    id,
-    load: [reviewsOf([id]), attemptsOf([id])],
-    change: (copy) => {
-      deleteQuestions(copy, [id]);
-      return describeDeletion(copy);
-    },
-  });
+  removeRecord(editor, 'questions', id, removalOfQuestions([id]));

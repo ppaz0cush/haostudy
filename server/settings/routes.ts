@@ -1,5 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { settingsSchema, storageUseSchema } from '@/contract';
+import { editorOf } from '../http/changes';
 import { answers, body, createRouter } from '../http/router';
 import { changeSettings, readSettings } from './settings';
 import { readStorageUse } from './storage';
@@ -28,7 +29,7 @@ export const settingsRoutes = createRouter()
       responses: answers(settings, 'All settings, as they are now'),
     }),
     async (c) => {
-      await changeSettings(c.env.DB, c.req.valid('json').settings);
+      await changeSettings(await editorOf(c), c.req.valid('json').settings);
       return c.json({ settings: await readSettings(c.env.DB) }, 200);
     },
   )

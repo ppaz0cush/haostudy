@@ -3,6 +3,7 @@ import { openJob } from '../activity/jobs';
 import { actorOf } from '../auth/access';
 import type { Session } from '../auth/sessions';
 import type { Env } from '../env';
+import { checksum } from '../http/changes';
 import type { Editor } from '../shared/edit';
 
 /** What a tool does to the data. It decides who may use it, and what an AI is told about it. */
@@ -82,10 +83,17 @@ export const defineChange = <S extends z.ZodObject>({
       actor: actorOf(session),
       job: opened,
       expected: null,
-      repeatable: null,
+      // Its answer can get lost, and the AI sends it again. So everything has to be saved with one `edit`.
+      repeatable: {
+        sessionId: session.id,
+        key: await checksum(`${rest.name} ${JSON.stringify(given)}`),
+        request: null,
+        job: opened.id,
+      },
     };
     // It was checked against the whole input, of which this is the part without the job.
     const answer = await run({ ...context, editor }, given as z.output<S>);
-    return { ...answer, job: opened.id };
+    // An answer that is repeated names the job that has done it.
+    return { job: opened.id, ...answer };
   },
 });

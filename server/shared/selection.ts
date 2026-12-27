@@ -125,6 +125,8 @@ export interface Selection<K extends TableName = TableName> {
   rest?: string;
   /** Something small from other records, such as a title, by name. That is cheaper than loading those. */
   also?: Readonly<Record<string, string>>;
+  /** When the condition is nothing but these ids, so that several selections can become one. */
+  ids?: readonly Id[];
 }
 
 export const select = <K extends TableName>(
@@ -136,10 +138,12 @@ export const select = <K extends TableName>(
 export const all = <K extends TableName>(table: K): Selection<K> => select(table, allOf([]));
 
 /** For what is certain not to exist yet, such as the nodes of a board that is about to be created. */
-export const none = <K extends TableName>(table: K): Selection<K> => select(table, NEVER);
+export const none = <K extends TableName>(table: K): Selection<K> => withIds(table, []);
 
-export const withIds = <K extends TableName>(table: K, ids: readonly Id[] = []): Selection<K> =>
-  select(table, isOneOf('t.id', ids));
+export const withIds = <K extends TableName>(table: K, ids: readonly Id[] = []): Selection<K> => ({
+  ...select(table, isOneOf('t.id', ids)),
+  ids,
+});
 
 /**
  * For an answer that programs get about a record: the compiler reports a new field that it lacks. `Hidden` are the names of those that

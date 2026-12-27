@@ -1,10 +1,11 @@
 import { createTopic, deleteTopic, updateTopic, type Id } from '@/domain';
-import { describeDeletion, type Deletion } from '../shared/deletion';
+import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import { listPage, type Page, type PageRequest } from '../shared/pages';
 import { readRecord } from '../shared/read';
 import { requireReferences } from '../shared/references';
 import { all, refersTo, select, withIds } from '../shared/selection';
+import type { RecordStep, Step } from '../shared/steps';
 import { differing } from '../shared/working-copy';
 import { toTopic, type NewTopic, type TopicAnswer, type TopicChange } from './schema';
 
@@ -14,51 +15,42 @@ export const listTopics = (db: D1Database, page: PageRequest): Promise<Page<Topi
 export const getTopic = async (db: D1Database, id: Id): Promise<TopicAnswer> =>
   toTopic(await readRecord(db, 'topics', id));
 
+export const newTopic = (draft: NewTopic): Step<TopicAnswer> => ({
+  load: [all('topics'), withIds('concepts', draft.fundamentalConceptIds)],
+  change: (copy) => {
+    requireReferences(copy, 'concepts', 'body.fundamentalConceptIds', draft.fundamentalConceptIds);
+    const { id } = createTopic(copy, draft);
+    return toTopic(copy.found('topics', id));
+  },
+});
+
 export const addTopic = (editor: Editor, draft: NewTopic): Promise<TopicAnswer> =>
-  edit(editor, {
-    load: [all('topics'), withIds('concepts', draft.fundamentalConceptIds)],
-    change: (copy) => {
-      requireReferences(
-        copy,
-        'concepts',
-        'body.fundamentalConceptIds',
-        draft.fundamentalConceptIds,
-      );
-      const { id } = createTopic(copy, draft);
-      return toTopic(copy.found('topics', id));
-    },
-  });
+  edit(editor, newTopic(draft));
+
+export const topicChange = (id: Id, change: TopicChange): RecordStep<'topics', TopicAnswer> => ({
+  table: 'topics',
+  id,
+  load: [withIds('concepts', change.fundamentalConceptIds)],
+  change: (copy, topic) => {
+    requireReferences(copy, 'concepts', 'body.fundamentalConceptIds', change.fundamentalConceptIds);
+    const patch = differing(topic, change);
+    if (patch) updateTopic(copy, id, patch);
+    return toTopic(copy.found('topics', id));
+  },
+});
 
 export const changeTopic = (editor: Editor, id: Id, change: TopicChange): Promise<TopicAnswer> =>
-  editRecord(editor, {
-    table: 'topics',
-    id,
-    load: [withIds('concepts', change.fundamentalConceptIds)],
-    change: (copy, topic) => {
-      requireReferences(
-        copy,
-        'concepts',
-        'body.fundamentalConceptIds',
-        change.fundamentalConceptIds,
-      );
-      const patch = differing(topic, change);
-      if (patch) updateTopic(copy, id, patch);
-      return toTopic(copy.found('topics', id));
-    },
-  });
+  editRecord(editor, topicChange(id, change));
 
-/** Everything in the topic stays; it only loses the topic. */
+/** Everything in the topics stays; it only loses them. */
+export const removalOfTopics = (ids: readonly Id[]): Removal => ({
+  load: [
+    select('concepts', refersTo('concepts', 'topicIds', ids)),
+    select('questions', refersTo('questions', 'topicIds', ids)),
+    select('boards', refersTo('boards', 'topicIds', ids)),
+  ],
+  change: (copy) => ids.forEach((id) => deleteTopic(copy, id)),
+});
+
 export const removeTopic = (editor: Editor, id: Id): Promise<Deletion> =>
-  editRecord(editor, {
-    table: 'topics',
-    id,
-    load: [
-      select('concepts', refersTo('concepts', 'topicIds', [id])),
-      select('questions', refersTo('questions', 'topicIds', [id])),
-      select('boards', refersTo('boards', 'topicIds', [id])),
-    ],
-    change: (copy) => {
-      deleteTopic(copy, id);
-      return describeDeletion(copy);
-    },
-  });
+  removeRecord(editor, 'topics', id, removalOfTopics([id]));

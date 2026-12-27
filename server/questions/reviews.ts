@@ -10,6 +10,7 @@ import {
   type Selection,
   type Subquery,
 } from '../shared/selection';
+import type { RecordStep } from '../shared/steps';
 import { attemptsOf, reviewsOf } from './questions';
 import {
   toAttempt,
@@ -50,21 +51,25 @@ export async function listAttempts(
 }
 
 /** Counts as practice: it sets the confidence, the date and the number of reviews of the question. */
+export const newReview = (
+  questionId: Id,
+  { confidence }: NewReview,
+): RecordStep<'questions', ReviewAnswer> => ({
+  table: 'questions',
+  id: questionId,
+  load: [reviewsOf([questionId])],
+  change: (copy) => {
+    const id = recordReview(copy, questionId, confidence);
+    if (!id) throw new Error('The question exists, so there has to be a review');
+    return toReview(copy.found('questionReviews', id));
+  },
+});
+
 export const addReview = (
   editor: Editor,
   questionId: Id,
-  { confidence }: NewReview,
-): Promise<ReviewAnswer> =>
-  editRecord(editor, {
-    table: 'questions',
-    id: questionId,
-    load: [reviewsOf([questionId])],
-    change: (copy) => {
-      const id = recordReview(copy, questionId, confidence);
-      if (!id) throw new Error('The question exists, so there has to be a review');
-      return toReview(copy.found('questionReviews', id));
-    },
-  });
+  review: NewReview,
+): Promise<ReviewAnswer> => editRecord(editor, newReview(questionId, review));
 
 /** The question with all its reviews, because the next one starts from what this one has set, and its attempts. */
 const siblingsOf = (id: Id): Selection[] => {

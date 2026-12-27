@@ -8,10 +8,11 @@ import {
 } from '@/domain';
 import { isBetween } from '../connections/connections';
 import { ApiError } from '../http/errors';
-import { describeDeletion, type Deletion } from '../shared/deletion';
+import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { editRecord, type Editor } from '../shared/edit';
 import { requireReferences } from '../shared/references';
-import { select, withIds } from '../shared/selection';
+import { all, select, withIds } from '../shared/selection';
+import type { RecordStep } from '../shared/steps';
 import { differing, type WorkingCopy } from '../shared/working-copy';
 import { nodesOf } from './boards';
 import { placeNodes } from './placement';
@@ -30,20 +31,20 @@ const answerWith = (copy: WorkingCopy, boardId: Id, conceptIds: readonly Id[]): 
 });
 
 /** A concept that is there already keeps its place, so that nothing moves that the user has arranged. */
-export const addNodes = (
-  editor: Editor,
+export const newNodes = (
   boardId: Id,
   nodes: readonly NewNode[],
-): Promise<NodesAnswer> => {
+): RecordStep<'boards', NodesAnswer> => {
   const conceptIds = nodes.map(({ conceptId }) => conceptId);
-  return editRecord(editor, {
+  return {
     table: 'boards',
     id: boardId,
     load: [
-      nodesOf(boardId),
+      nodesOf([boardId]),
       withIds('concepts', conceptIds),
-      // The first ones of an empty board are arranged by how they are connected.
+      // They are arranged by how they are connected, with room for the words.
       select('relationships', isBetween(conceptIds)),
+      all('relationshipTypes'),
     ],
     change: (copy) => {
       requireReferences(copy, 'concepts', 'body.nodes', conceptIds);
@@ -55,8 +56,14 @@ export const addNodes = (
       }
       return answerWith(copy, boardId, conceptIds);
     },
-  });
+  };
 };
+
+export const addNodes = (
+  editor: Editor,
+  boardId: Id,
+  nodes: readonly NewNode[],
+): Promise<NodesAnswer> => editRecord(editor, newNodes(boardId, nodes));
 
 const nodeOf = (copy: WorkingCopy, boardId: Id, conceptId: Id): BoardNode => {
   const node = copy.list('boardNodes').find((candidate) => candidate.conceptId === conceptId);
@@ -67,16 +74,15 @@ const nodeOf = (copy: WorkingCopy, boardId: Id, conceptId: Id): BoardNode => {
   );
 };
 
-export const changeNodes = (
-  editor: Editor,
+export const nodeChanges = (
   boardId: Id,
   changes: readonly NodeChange[],
-): Promise<NodesAnswer> => {
+): RecordStep<'boards', NodesAnswer> => {
   const conceptIds = changes.map(({ conceptId }) => conceptId);
-  return editRecord(editor, {
+  return {
     table: 'boards',
     id: boardId,
-    load: [nodesOf(boardId), withIds('concepts', conceptIds)],
+    load: [nodesOf([boardId]), withIds('concepts', conceptIds)],
     change: (copy) => {
       const patches = changes.flatMap(({ conceptId, ...appearance }): NodePatch[] => {
         const node = nodeOf(copy, boardId, conceptId);
@@ -86,16 +92,24 @@ export const changeNodes = (
       updateBoardNodes(copy, boardId, patches);
       return answerWith(copy, boardId, conceptIds);
     },
-  });
+  };
 };
 
+export const changeNodes = (
+  editor: Editor,
+  boardId: Id,
+  changes: readonly NodeChange[],
+): Promise<NodesAnswer> => editRecord(editor, nodeChanges(boardId, changes));
+
+export const removalOfNodes = (boardId: Id, conceptIds: readonly Id[]): Removal => ({
+  load: [nodesOf([boardId])],
+  change: (copy) =>
+    removeNodesFromBoard(
+      copy,
+      boardId,
+      conceptIds.map((conceptId) => nodeOf(copy, boardId, conceptId).id),
+    ),
+});
+
 export const removeNode = (editor: Editor, boardId: Id, conceptId: Id): Promise<Deletion> =>
-  editRecord(editor, {
-    table: 'boards',
-    id: boardId,
-    load: [nodesOf(boardId)],
-    change: (copy) => {
-      removeNodesFromBoard(copy, boardId, [nodeOf(copy, boardId, conceptId).id]);
-      return describeDeletion(copy);
-    },
-  });
+  removeRecord(editor, 'boards', boardId, removalOfNodes(boardId, [conceptId]));

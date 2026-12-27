@@ -16,7 +16,7 @@ import {
   meetsConditions,
   type SqlFact,
 } from '../shared/conditions';
-import { describeDeletion, type Deletion } from '../shared/deletion';
+import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import { changeDates, ORDERS } from '../shared/fields';
 import { listPage, type Page } from '../shared/pages';
@@ -35,6 +35,7 @@ import {
   select,
   withIds,
 } from '../shared/selection';
+import type { RecordStep, Step } from '../shared/steps';
 import { differing } from '../shared/working-copy';
 import { placeNodes } from './placement';
 import {
@@ -99,10 +100,10 @@ const chosenConcepts = ({
   muted: false,
 });
 
-export const nodesOf = (boardId: Id) =>
+export const nodesOf = (boardIds: readonly Id[]) =>
   select(
     'boardNodes',
-    belongsTo([boardId], 'board_nodes_once_per_board'),
+    belongsTo(boardIds, 'board_nodes_once_per_board'),
     'ORDER BY t.y, t.x, t.id',
   );
 
@@ -130,7 +131,7 @@ export async function getBoard(
   const hasConnections = include.includes('connections');
   const found = await read(db, {
     boards: withIds('boards', [id]),
-    nodes: { ...(hasNodes ? nodesOf(id) : none('boardNodes')), also: NODE_CONCEPT },
+    nodes: { ...(hasNodes ? nodesOf([id]) : none('boardNodes')), also: NODE_CONCEPT },
     connections: {
       ...(hasConnections ? select('relationships', drawnOn(id)) : none('relationships')),
       also: ENDS,
@@ -149,12 +150,9 @@ export async function getBoard(
   };
 }
 
-export const addBoard = (
-  editor: Editor,
-  { nodes = [], ...draft }: NewBoard,
-): Promise<BoardAnswer> => {
+export function newBoard({ nodes = [], ...draft }: NewBoard): Step<BoardAnswer> {
   const conceptIds = nodes.map(({ conceptId }) => conceptId);
-  return edit(editor, {
+  return {
     load: [
       none('boards'),
       none('boardNodes'),
@@ -162,6 +160,7 @@ export const addBoard = (
       withIds('subpages', draft.subpageIds),
       withIds('concepts', conceptIds),
       select('relationships', isBetween(conceptIds)),
+      all('relationshipTypes'),
     ],
     change: (copy) => {
       requireReferences(copy, 'topics', 'body.topicIds', draft.topicIds);
@@ -170,40 +169,41 @@ export const addBoard = (
       const { id } = createBoard(copy, draft, placeNodes(copy, [], nodes));
       return toBoard(copy.found('boards', id));
     },
-  });
-};
+  };
+}
 
-export const changeBoard = (
-  editor: Editor,
+export const addBoard = (editor: Editor, draft: NewBoard): Promise<BoardAnswer> =>
+  edit(editor, newBoard(draft));
+
+export const boardChange = (
   id: Id,
   { createdAt, updatedAt, hiddenConnectionIds, ...content }: BoardChange,
-): Promise<BoardAnswer> =>
-  editRecord(editor, {
-    table: 'boards',
-    id,
-    load: [
-      withIds('topics', content.topicIds),
-      withIds('subpages', content.subpageIds),
-      withIds('relationships', hiddenConnectionIds),
-    ],
-    change: (copy, board) => {
-      requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
-      requireSubpages(copy, 'boards', content.subpageIds);
-      requireReferences(copy, 'relationships', 'body.hiddenConnectionIds', hiddenConnectionIds);
-      const patch = differing(board, { ...content, hiddenRelationshipIds: hiddenConnectionIds });
-      if (patch) updateBoard(copy, id, patch);
-      changeDates(copy, 'boards', id, { createdAt, updatedAt });
-      return toBoard(copy.found('boards', id));
-    },
-  });
+): RecordStep<'boards', BoardAnswer> => ({
+  table: 'boards',
+  id,
+  load: [
+    withIds('topics', content.topicIds),
+    withIds('subpages', content.subpageIds),
+    withIds('relationships', hiddenConnectionIds),
+  ],
+  change: (copy, board) => {
+    requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
+    requireSubpages(copy, 'boards', content.subpageIds);
+    requireReferences(copy, 'relationships', 'body.hiddenConnectionIds', hiddenConnectionIds);
+    const patch = differing(board, { ...content, hiddenRelationshipIds: hiddenConnectionIds });
+    if (patch) updateBoard(copy, id, patch);
+    changeDates(copy, 'boards', id, { createdAt, updatedAt });
+    return toBoard(copy.found('boards', id));
+  },
+});
+
+export const changeBoard = (editor: Editor, id: Id, change: BoardChange): Promise<BoardAnswer> =>
+  editRecord(editor, boardChange(id, change));
+
+export const removalOfBoards = (ids: readonly Id[]): Removal => ({
+  load: [nodesOf(ids)],
+  change: (copy) => ids.forEach((id) => deleteBoard(copy, id)),
+});
 
 export const removeBoard = (editor: Editor, id: Id): Promise<Deletion> =>
-  editRecord(editor, {
-    table: 'boards',
-    id,
-    load: [nodesOf(id)],
-    change: (copy) => {
-      deleteBoard(copy, id);
-      return describeDeletion(copy);
-    },
-  });
+  removeRecord(editor, 'boards', id, removalOfBoards([id]));
