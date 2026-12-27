@@ -41,6 +41,8 @@ export function aiActions(
   const { id } = concepts.find(({ documentId }) => documentId === longest.id)!;
   const boards = Map.groupBy(boardNodes, ({ boardId }) => boardId);
   const [board] = [...boards].toSorted(([, a], [, b]) => b.length - a.length)[0]!;
+  // As many as can be arranged at once.
+  const [crowded, [outermost]] = [...boards].find(([, { length }]) => length === 100)!;
   return [
     ['AI: what there is', () => call('get_overview', {})],
     ['AI: search', () => call('search', { query: 'cache' })],
@@ -69,6 +71,16 @@ export function aiActions(
             description: paragraph,
             markdown: textOf(490),
           })),
+        }),
+    ],
+    [
+      'AI, at most: 100 concepts in order',
+      (run) =>
+        call('save_board', {
+          job: 'Measure',
+          id: crowded,
+          nodes: [{ conceptId: outermost!.conceptId, x: -10_000 * (run + 1), y: 0 }],
+          arrange: true,
         }),
     ],
     [
