@@ -44,6 +44,10 @@ export const linkFieldsOf = (
     target === 'documents' ? [] : [[field, target]],
   );
 
+/** Those of them that need what they refer to. That a board hides a connection is no use of it. */
+export const needingFieldsOf = (collection: CollectionName) =>
+  linkFieldsOf(collection).filter(([field]) => field !== 'hiddenRelationshipIds');
+
 /** The properties of a record that lead to a text of its own, such as the answer to a question. */
 export const textFieldsOf = (collection: CollectionName): string[] =>
   Object.entries<CollectionName | 'documents'>(REFERENCES[collection]).flatMap(([field, target]) =>

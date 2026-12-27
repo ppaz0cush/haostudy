@@ -1,11 +1,10 @@
 import {
-  deleteRelationships,
   fitRestored,
   idsInUse,
   isLatestReview,
   isSame,
   NO_DATES,
-  removeReview,
+  removeCreated,
   revertedFields,
   takeBackCorrection,
   type EntityChange,
@@ -32,7 +31,9 @@ export interface ChangeSet {
 export function revert({ changes, restoresDates = false }: ChangeSet): EntityChange[] {
   const tx = createRecordingTx();
   if (isWorkedOnSince(tx, changes)) return [];
-  const settled = new Set([...removeCreated(tx, changes), ...revertRatings(tx, changes)]);
+  const created = changes.filter(({ before }) => !before);
+  removeCreated(tx, created);
+  const settled = new Set([...ratedBy(created), ...revertRatings(tx, changes)]);
   for (const { collection, id, before, after } of changes) {
     if (!before) continue;
     const current = tx.get(collection, id);
@@ -47,21 +48,14 @@ export function revert({ changes, restoresDates = false }: ChangeSet): EntityCha
   return hasEffect({ changes: reverted, restoresDates }) ? reverted : [];
 }
 
-/** Returns the questions that lost a review and are up to date with that. */
-function removeCreated(tx: RecordingTx, changes: readonly EntityChange[]): ReadonlySet<Id> {
-  const created = changes.filter(({ before }) => !before);
+/** The questions that lose a review with this step, and are up to date with that. */
+function ratedBy(created: readonly EntityChange[]): Id[] {
   const createdIds = new Set(created.map(({ id }) => id));
-  const relationshipIds: Id[] = [];
-  const questionIds = new Set<Id>();
-  for (const { collection, id, after } of created) {
-    if (collection === 'relationships') relationshipIds.push(id);
-    else if (collection === 'questionReviews' && after && !createdIds.has(after.questionId)) {
-      removeReview(tx, id);
-      questionIds.add(after.questionId);
-    } else tx.remove(collection, id);
-  }
-  deleteRelationships(tx, relationshipIds);
-  return questionIds;
+  return created.flatMap(({ collection, after }) =>
+    collection === 'questionReviews' && after && !createdIds.has(after.questionId)
+      ? after.questionId
+      : [],
+  );
 }
 
 /** Returns the questions whose confidence comes from something else by now, like a review made since. */

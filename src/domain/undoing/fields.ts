@@ -40,5 +40,5 @@ export function revertedFields<T extends Collections[CollectionName]>(
   return patch;
 }
 
-const isIdList = (value: unknown): value is readonly Id[] =>
+export const isIdList = (value: unknown): value is readonly Id[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
