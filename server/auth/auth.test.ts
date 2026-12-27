@@ -163,6 +163,8 @@ describe('access', () => {
     expect(open.toSorted()).toEqual([
       'get /account',
       'get /health',
+      // Asks for the password itself, every time.
+      'post /account/connect',
       'post /account/set-up',
       'post /account/sign-in',
     ]);

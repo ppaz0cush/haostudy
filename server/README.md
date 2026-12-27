@@ -14,6 +14,7 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `history/`                                                                                           | Earlier versions of texts, drawings and fields, the trash, and how long they are kept                      |
 | `files/`                                                                                             | Images and other files. Space is reserved before a file arrives, because beyond 10 GB they cost money      |
 | `auth/`                                                                                              | Password, sessions, keys for programs, limit of attempts. `access.ts` says who may do what                 |
+| `connect/`                                                                                           | Lets an AI in: signing in by the open standard (OAuth 2.1), and what protects that                         |
 | `settings/`                                                                                          | What the user has chosen, and how much space is used                                                       |
 | `maintenance/`                                                                                       | Health, and everything that is stored, for a backup over the internet (`tools/stored/remote.ts`)           |
 | `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them              |

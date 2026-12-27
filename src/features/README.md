@@ -17,6 +17,7 @@ One folder per capability. Each has a README; read that one before changing the 
 | `templates`    | What a new text can start with, and saving a text as that                     |
 | `settings`     | Preferences, topics, kinds of connection, templates, data                     |
 | `account`      | Password, signing in, computers and keys that have access                     |
+| `connect`      | The page on which the user lets an AI in                                      |
 | `welcome`      | The first screen, as long as there is no data                                 |
 
 Which feature may import which is defined and enforced in `.dependency-cruiser.cjs`; `npm run boundaries:map`

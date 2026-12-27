@@ -4,6 +4,7 @@ import {
   deriveProof,
   type AccessEntry,
   type AccountStatus,
+  type Permission,
   type SignedIn,
 } from '@/contract';
 import { SignedOutError } from './gateway/types';
@@ -84,6 +85,17 @@ const createPassword = async (password: string) => {
   const parameters = createPasswordParameters();
   return { ...parameters, proof: await deriveProof(password, parameters) };
 };
+
+/** Lets an AI in. Returns where the browser has to go, so that the AI gets to know it. */
+export async function connectAi(
+  request: string,
+  permission: Permission,
+  password: string,
+): Promise<string> {
+  const proof = await proveWith(password);
+  const body = { request, permission, proof };
+  return (await connection.send<{ wayBack: string }>('POST', '/account/connect', body)).wayBack;
+}
 
 /** Chooses the first password of a local server, and signs in. */
 export async function setUpPassword(password: string): Promise<void> {

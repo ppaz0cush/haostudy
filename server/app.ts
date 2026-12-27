@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import {
   API_PATH,
+  CONNECT_PATH,
   currentSchemaVersion,
   DATA_VERSION_HEADER,
   type ErrorBody,
@@ -12,6 +13,8 @@ import { requireSession } from './auth/access';
 import { accountRoutes, signInRoutes } from './auth/routes';
 import { boardRoutes } from './boards/routes';
 import { conceptRoutes } from './concepts/routes';
+import { approvalRoutes } from './connect/approval';
+import { toOAuthAnswer } from './connect/errors';
 import { connectRoutes } from './connect/routes';
 import { connectionRoutes } from './connections/routes';
 import { documentRoutes } from './documents/routes';
@@ -70,8 +73,10 @@ function handleError(error: Error, context: Context<AppEnv>): Response {
     // What the server refuses on purpose explains itself. For everything else, only the stack says where it is from.
     console.error(JSON.stringify(refusal ? entry : { ...entry, stack: error.stack }));
   }
-  const { code, status, message, details, headers } =
+  const explained =
     known ?? new ApiError('internal', 'Something unexpected happened on the server');
+  if (context.req.path.startsWith('/oauth/')) return toOAuthAnswer(explained);
+  const { code, status, message, details, headers } = explained;
   const finished = details && 'json' in details ? details.json : null;
   const answer: ErrorBody = {
     error: { code, message, requestId, ...(finished ? {} : { details }) },
@@ -93,7 +98,13 @@ const NO_PAGE = /^\/((api|assets|excalidraw|oauth|\.well-known)\/|mcp$)/;
 const sendPage = createMiddleware<AppEnv>(async (context, next) => {
   const { pathname, origin } = new URL(context.req.url);
   if (NO_PAGE.test(pathname)) return next();
-  return context.env.ASSETS.fetch(new Request(`${origin}/`, context.req.raw));
+  const page = await context.env.ASSETS.fetch(new Request(`${origin}/`, context.req.raw));
+  if (pathname !== CONNECT_PATH) return page;
+  const answer = new Response(page.body, page);
+  // An AI on the internet opens it in a small window and waits for that. With the policy of all other pages, the browser would cut the connection
+  // between both, and the AI would believe that the user has closed the window.
+  answer.headers.set('Cross-Origin-Opener-Policy', 'unsafe-none');
+  return answer;
 });
 
 export function createApp() {
@@ -101,6 +112,7 @@ export function createApp() {
   api.route('/', healthRoutes);
   describeApi(api);
   api.route('/', signInRoutes);
+  api.route('/', approvalRoutes);
   api.route('/', accountRoutes);
 
   // Whatever is added below needs somebody who has signed in.

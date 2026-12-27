@@ -65,6 +65,11 @@ function excalidrawFontsPlugin(): Plugin {
 
 const excalidrawFonts = excalidrawFontsPlugin();
 
+const LOCAL: Record<string, string> = {
+  ENVIRONMENT: 'local',
+  ACCESS_TOKEN_SECONDS: process.env.ACCESS_TOKEN_SECONDS ?? '',
+};
+
 export default defineConfig(async ({ mode }) => ({
   define: { HAOSTUDY_BUILD: JSON.stringify(readBuild(import.meta.dirname)) },
   // The development server bundles libraries in advance, without the other plugins.
@@ -82,9 +87,7 @@ export default defineConfig(async ({ mode }) => ({
         persistState: { path: STATE },
         inspectorPort: false,
         // Only `npm run build` makes something for production.
-        config: () => ({
-          vars: { ENVIRONMENT: mode === 'production' ? 'production' : 'local' },
-        }),
+        config: () => ({ vars: mode === 'production' ? { ENVIRONMENT: 'production' } : LOCAL }),
       }),
     react(),
     babel({ presets: [reactCompilerPreset()] }),
