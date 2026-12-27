@@ -171,6 +171,16 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
       document: 'any',
       connections: 'any',
       archived: false,
+      advanced: {
+        combinator: 'or',
+        rules: [
+          { field: 'words', operator: 'none', value: [NASTY], muted: true },
+          {
+            combinator: 'and',
+            rules: [{ field: 'topics', operator: 'any', value: ['top_1'], muted: false }],
+          },
+        ],
+      },
     },
     layout: {
       sorting: [{ id: 'title', desc: true }],

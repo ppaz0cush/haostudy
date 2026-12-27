@@ -5,6 +5,8 @@ Everything a table page needs apart from its columns. Knowledge, Questions and t
 - `TableWorkspace` combines saved views, filters, bulk actions, grouping, the table and the side panel.
 - `ViewTabs` shows as many views as fit into one line. `fit-tabs.ts` decides which, `use-fitting-tabs.ts` measures, and
   `ViewList` has all of them. The width beside the tabs must not change while the user filters, or they jump.
+- `AdvancedFilter` is the button and the editor for conditions with "and" and "or". What they mean is in `domain/queries/conditions.ts`;
+  each table brings its fields. Lists are chosen in a `NestedPopover`, because a second `openPopover` would replace the editor.
 - `createTableViewStore` keeps the current filter and layout of one table across restarts. The same kind of
   rows in a second place gets its own store through `name`. It has the shape of a saved view, so the schema of
   `savedViews` checks it, and migrations upgrade it as well.

@@ -10,6 +10,8 @@ import { Tooltip } from './Tooltip';
 interface FilterButtonProps {
   icon: LucideIcon;
   label: string;
+  /** Says what the button does while the filter is off. Defaults to "Filter by …". */
+  title?: string;
   /** What is currently chosen, e.g. "Redis, Kafka". Empty when the filter is off. */
   summary: string;
   onOpen: (anchor: HTMLElement) => void;
@@ -20,9 +22,16 @@ interface FilterButtonProps {
  * One filterable property. Always visible, so a filter is a single click away. Next to a side panel, those that are not
  * in use are only icons: a second line would move the table away from the pointer that just opened a row.
  */
-export function FilterButton({ icon: Icon, label, summary, onOpen, onClear }: FilterButtonProps) {
+export function FilterButton({
+  icon: Icon,
+  label,
+  title,
+  summary,
+  onOpen,
+  onClear,
+}: FilterButtonProps) {
   const active = summary !== '';
-  const name = active ? `${label}: ${summary}` : `Filter by ${label.toLowerCase()}`;
+  const name = active ? `${label}: ${summary}` : (title ?? `Filter by ${label.toLowerCase()}`);
   return (
     <span
       className={cn(

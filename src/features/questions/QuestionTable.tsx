@@ -46,10 +46,14 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
       ),
     [questions, filter, topicId],
   );
-  const topicIds = topicId ? [topicId] : linksToInherit(filter.topicIds, filter.topicMatch);
+  const { topicIds, topicMatch, conceptIds, conceptMatch, advanced } = filter;
+  /** What a new question gets. */
+  const inherited = topicId
+    ? linksToInherit([topicId], 'any', advanced, 'topics')
+    : linksToInherit(topicIds, topicMatch, advanced, 'topics');
   const openQuestion = (id: Id) => open({ type: 'question', id });
   const practice = (questionIds: readonly Id[]) => {
-    const [first, ...others] = topicIds;
+    const [first, ...others] = topicId ? [topicId] : inherited;
     const topic = others.length === 0 ? topics.get(first ?? '')?.name : undefined;
     startPractice(topic ?? 'Selected questions', questionIds);
     void navigate(routes.practice);
@@ -67,8 +71,8 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
       filters={<QuestionFilters view={view} embedded={topicId !== undefined} />}
       onCreate={() =>
         openNewQuestion({
-          topicIds,
-          conceptIds: linksToInherit(filter.conceptIds, filter.conceptMatch),
+          topicIds: inherited,
+          conceptIds: linksToInherit(conceptIds, conceptMatch, advanced, 'concepts'),
           open: openQuestion,
         })
       }

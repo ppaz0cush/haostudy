@@ -3,6 +3,10 @@ import type { RecordChange } from '@/contract';
 import {
   EMPTY_CONCEPT_FILTER,
   EMPTY_QUESTION_FILTER,
+  type ConceptField,
+  type Conditions,
+  type QuestionField,
+  type Rule,
   filterConcepts,
   filterQuestions,
   PRIORITIES,
@@ -40,6 +44,7 @@ const CONNECTED = [2, 9, 23, 31].map((index) => [`cpt_${index}`, `cpt_${index + 
 const questions = Array.from({ length: 120 }, (_, index) =>
   question(`qst_${index}`, {
     ...mixed(index),
+    note: index % 3 ? '' : 'Đồng bộ',
     conceptIds: pick([[], ['cpt_1'], ['cpt_2', 'cpt_1'], ['cpt_3'], []], index),
     confidence: pick([null, 1, 2, 3, 4, 5, 4] as const, index),
     // Half a day away from every limit, so that the time at which the test runs does not matter.
@@ -120,6 +125,109 @@ it.each<[string, Partial<QuestionFilter>]>([
   const expected = filterQuestions(allQuestions, { ...EMPTY_QUESTION_FILTER, ...filter });
   expect(expected).not.toEqual([]);
   expect(idsOf(await list<Question>(`/questions?${query}`))).toEqual(idsOf(expected));
+});
+
+const rule = <F extends string>(
+  field: F,
+  operator: Rule['operator'],
+  value: Rule['value'] = [],
+  muted = false,
+): Rule<F> => ({ field, operator, value, muted });
+const all = <F extends string>(...rules: Conditions<F>['rules']): Conditions<F> => ({
+  combinator: 'and',
+  rules,
+});
+const some = <F extends string>(...rules: Rule<F>[]) => ({ combinator: 'or' as const, rules });
+const asParameter = (advanced: Conditions) =>
+  `advanced=${encodeURIComponent(JSON.stringify(advanced))}`;
+
+describe('the advanced filter', () => {
+  it.each<[string, Conditions<QuestionField>]>([
+    [
+      'one topic without another',
+      all(rule('topics', 'any', ['top_0']), rule('topics', 'none', ['top_1'])),
+    ],
+    [
+      'a topic with one of two properties',
+      all(
+        rule('topics', 'any', ['top_0', 'top_2']),
+        some(rule('priority', 'any', ['high']), rule('confidence', 'any', [0, 1, 2])),
+      ),
+    ],
+    [
+      'two groups of which one has to match',
+      some<QuestionField>(rule('concepts', 'empty'), rule('status', 'none', ['new', 'editing'])),
+    ],
+    ['no topic, or no answer', some(rule('topics', 'empty'), rule('answer', 'empty'))],
+    ['reviewed lately', all(rule('reviewed', 'any', [7]))],
+    ['not reviewed lately, or never', all(rule('reviewed', 'none', [7]))],
+    ['never reviewed', all(rule('reviewed', 'empty'))],
+    ['reviewed and answered', all(rule('reviewed', 'filled'), rule('answer', 'filled'))],
+    ['not rated', all(rule('confidence', 'any', [0]))],
+    ['rated', all(rule('confidence', 'none', [0]))],
+    ['words in the title and the note', all(rule('words', 'any', ['Đồng 11']))],
+    ['without a word', all(rule('words', 'none', ['dong']))],
+    [
+      'conditions that say nothing',
+      some(
+        rule('topics', 'any'),
+        rule('words', 'none', ['´ ']),
+        rule('reviewed', 'any', [1e9]),
+        rule('status', 'any', ['new'], true),
+        rule('priority', 'any', ['low']),
+      ),
+    ],
+  ])('finds the same questions in the app and here: %s', async (_, advanced) => {
+    const expected = filterQuestions(allQuestions, { ...EMPTY_QUESTION_FILTER, advanced });
+    expect(expected).not.toEqual([]);
+    expect(expected.length).toBeLessThan(
+      filterQuestions(allQuestions, EMPTY_QUESTION_FILTER).length,
+    );
+    const found = await list<Question>(`/questions?${asParameter(advanced)}`);
+    expect(idsOf(found)).toEqual(idsOf(expected));
+  });
+
+  it.each<[string, Conditions<ConceptField>]>([
+    ['connected or written', some(rule('connections', 'filled'), rule('document', 'filled'))],
+    ['not connected', all(rule('connections', 'empty'), rule('status', 'any', ['new']))],
+    ['without a text', all(rule('document', 'empty'), rule('priority', 'none', ['low']))],
+    ['words', all(rule('words', 'any', ['cpt_1']), rule('topics', 'filled'))],
+  ])('finds the same concepts in the app and here: %s', async (_, advanced) => {
+    const connected = new Set<string>(CONNECTED.flat());
+    const expected = filterConcepts(allConcepts, { ...EMPTY_CONCEPT_FILTER, advanced }, (id) =>
+      connected.has(id),
+    );
+    expect(expected).not.toEqual([]);
+    const found = await list<Concept>(`/concepts?${asParameter(advanced)}`);
+    expect(idsOf(found)).toEqual(idsOf(expected));
+  });
+
+  it('applies in addition, and words can be asked for alone', async () => {
+    const filter = { ...EMPTY_QUESTION_FILTER, text: 'dong 1', topicIds: ['top_0'] };
+    const advanced = all<QuestionField>(rule('confidence', 'none', [4]));
+    const expected = filterQuestions(allQuestions, { ...filter, advanced });
+    expect(expected).not.toEqual([]);
+    const query = `topicIds=top_0&text=${encodeURIComponent('Đồng 1')}`;
+    const found = await list<Question>(`/questions?${query}&${asParameter(advanced)}`);
+    expect(idsOf(found)).toEqual(idsOf(expected));
+  });
+
+  it.each([
+    ['no JSON', '{'],
+    ['another form', '[]'],
+    ['an unknown field', JSON.stringify(all(rule('color', 'any', ['red'])))],
+    ['a comparison that does not fit', JSON.stringify(all(rule('status', 'empty')))],
+    [
+      'too many conditions',
+      JSON.stringify(all(...Array.from({ length: 31 }, () => rule('topics', 'empty')))),
+    ],
+  ])('refuses %s', async (_, advanced) => {
+    const response = await program.send(
+      'GET',
+      `/questions?advanced=${encodeURIComponent(advanced)}`,
+    );
+    expect(response.status).toBe(400);
+  });
 });
 
 describe('practice', () => {

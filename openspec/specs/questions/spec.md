@@ -30,6 +30,26 @@ The app SHALL list questions with the same table features as concepts, filtered 
 - **WHEN** the user types into the filter with 1,000 questions present
 - **THEN** the table updates within 100 ms
 
+### Requirement: Advanced filter
+
+The app SHALL filter questions by any number of conditions on the same properties, joined by "and" or "or", with one level of groups, in addition to the other filters.
+
+#### Scenario: Conditions with "and" and "or"
+
+- **WHEN** the user opens the advanced filter and asks for the topic Java, not the topic Spring, and a group of high priority or weak confidence
+- **THEN** the table shows what meets all of it, in addition to the other filters, and the button says how many conditions there are
+- **AND** a view saves the conditions, and "Practice these" takes exactly what they show
+
+#### Scenario: A condition that says nothing
+
+- **WHEN** a condition is only half chosen or switched off for a moment, also in a group with "or"
+- **THEN** the table is as if it was not there, and the button says how many of all conditions apply
+
+#### Scenario: New question in a filtered table
+
+- **WHEN** the user adds a question while the filter asks every question for a topic or for knowledge
+- **THEN** the new question gets them, but nothing that only one part of an "or" asks for
+
 ### Requirement: Hidden answers
 
 The app SHALL keep an answer hidden until the user asks for it, every time a question is opened.

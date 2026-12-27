@@ -1,6 +1,13 @@
 export { PriorityBadge, StatusBadge } from './badges';
 export { openBoardPicker } from './board-picker';
 export { conceptActions } from './concept-actions';
+export {
+  PRIORITY_CONDITION,
+  STATUS_CONDITION,
+  useKnowledgeCondition,
+  useTopicCondition,
+  wordsCondition,
+} from './condition-fields';
 export { showConceptTab } from './concept-tab';
 export { ConceptPanel } from './ConceptPanel';
 export { ConceptPicker, openConceptPicker } from './ConceptPicker';

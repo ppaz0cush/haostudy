@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { CONCEPT_FIELDS } from '@/domain';
 import { connectionSchema } from '../connections/schema';
 import { documentSchema, newTextSchema } from '../documents/schema';
 import { dates, includeQuery, named, pageOf, pageQuery, versionField } from '../http/schemas';
@@ -18,6 +19,7 @@ import {
   topicFilter,
   topicIdsField,
 } from '../shared/fields';
+import { advancedFilter, wordsFilter } from '../shared/conditions';
 import type { Complete, Found } from '../shared/selection';
 
 const content = {
@@ -69,6 +71,7 @@ export type ConceptAnswer = z.output<typeof conceptSchema>;
 export const conceptPageSchema = pageOf(conceptSchema);
 
 export const conceptQuery = z.strictObject({
+  text: wordsFilter,
   topicIds: topicFilter,
   topicMatch: linkMatch('topicIds'),
   status: statusFilter,
@@ -80,6 +83,7 @@ export const conceptQuery = z.strictObject({
     description: 'true: only concepts without any connection',
   }),
   archived: archivedFilter,
+  advanced: advancedFilter(CONCEPT_FIELDS),
   sort: z.enum(['modified', 'created', 'title']).default('modified').meta({
     description: 'modified and created: the newest first',
   }),

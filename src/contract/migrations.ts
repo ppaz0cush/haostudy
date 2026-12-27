@@ -130,6 +130,16 @@ const MIGRATIONS: readonly Migration[] = [
       }),
     },
   },
+  {
+    version: 10,
+    description: 'Views have an advanced filter, with conditions that are joined by "and" or "or"',
+    tables: {
+      savedViews: (view: { filter?: object }) => ({
+        ...view,
+        filter: { advanced: { combinator: 'and', rules: [] }, ...view.filter },
+      }),
+    },
+  },
 ];
 
 const INITIAL_SCHEMA_VERSION = 1;

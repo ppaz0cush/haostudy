@@ -1,5 +1,14 @@
 import type { Id, Priority, Status } from '../entities/common';
 import type { Confidence, Question } from '../entities/question';
+import {
+  linkFact,
+  matchConditions,
+  NO_CONDITIONS,
+  valueFact,
+  type Conditions,
+  type Fact,
+  type QuestionField,
+} from './conditions';
 import { matchLinks, type LinkMatch } from './link-match';
 import { containsWords, queryWords } from './text';
 
@@ -19,6 +28,7 @@ export interface QuestionFilter {
   notReviewedForDays: number | null;
   answer: 'any' | 'with' | 'without';
   archived: boolean;
+  advanced: Conditions<QuestionField>;
 }
 
 export const EMPTY_QUESTION_FILTER: QuestionFilter = {
@@ -33,11 +43,38 @@ export const EMPTY_QUESTION_FILTER: QuestionFilter = {
   notReviewedForDays: null,
   answer: 'any',
   archived: false,
+  advanced: NO_CONDITIONS,
 };
 
 const DAY_MS = 86_400_000;
 
-/** Values inside one property are alternatives; different properties must all match. */
+const wordsOf = ({ title, note }: Question) => `${title} ${note}`;
+
+const daysBefore = (now: number, days: number) => new Date(now - days * DAY_MS).toISOString();
+
+const factsAt = (now: number): Record<QuestionField, Fact<Question>> => ({
+  topics: linkFact(({ topicIds }) => topicIds),
+  concepts: linkFact(({ conceptIds }) => conceptIds),
+  status: valueFact(({ status }) => status),
+  priority: valueFact(({ priority }) => priority),
+  confidence: valueFact(({ confidence }) => confidence ?? 0),
+  reviewed: {
+    has: ([days]) => {
+      const since = daysBefore(now, Number(days));
+      return ({ lastReviewedAt }) => lastReviewedAt !== null && lastReviewedAt > since;
+    },
+    isFilled: ({ lastReviewedAt }) => lastReviewedAt !== null,
+  },
+  answer: { isFilled: ({ answerDocumentId }) => answerDocumentId !== null },
+  words: {
+    has: ([text]) => {
+      const words = queryWords(String(text));
+      return (question) => containsWords(wordsOf(question), words);
+    },
+  },
+});
+
+/** Values inside one property are alternatives; different properties must all match, and so must the advanced filter. */
 export function filterQuestions(
   questions: Iterable<Question>,
   filter: QuestionFilter,
@@ -47,9 +84,8 @@ export function filterQuestions(
   const hasTopics = matchLinks(filter.topicIds, filter.topicMatch);
   const hasConcepts = matchLinks(filter.conceptIds, filter.conceptMatch);
   const staleBefore =
-    filter.notReviewedForDays === null
-      ? null
-      : new Date(now - filter.notReviewedForDays * DAY_MS).toISOString();
+    filter.notReviewedForDays === null ? null : daysBefore(now, filter.notReviewedForDays);
+  const meetsConditions = matchConditions(filter.advanced, factsAt(now));
   const result: Question[] = [];
   for (const question of questions) {
     if ((question.archivedAt !== null) !== filter.archived) continue;
@@ -64,7 +100,8 @@ export function filterQuestions(
       (question.answerDocumentId !== null) !== (filter.answer === 'with')
     )
       continue;
-    if (words.length > 0 && !containsWords(`${question.title} ${question.note}`, words)) continue;
+    if (words.length > 0 && !containsWords(wordsOf(question), words)) continue;
+    if (!meetsConditions(question)) continue;
     result.push(question);
   }
   return result;

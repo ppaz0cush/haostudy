@@ -33,13 +33,15 @@ export function openNewQuestion({
         event.preventDefault();
         const title = textIn(event.currentTarget, 'title');
         if (!title) return;
-        const { topics } = useEntities.getState();
+        // The filter of a table can name what was deleted in the meantime.
+        const { topics, concepts } = useEntities.getState();
+        const about = conceptIds.filter((id) => concepts.has(id));
         const question = transact({ label: 'Add question' }, (tx) =>
           createQuestion(tx, {
             title,
-            conceptIds,
-            topicIds: [...new Set([...topicIds, ...topicsOfConcepts(tx, conceptIds)])].filter(
-              (id) => topics.has(id),
+            conceptIds: about,
+            topicIds: [...new Set([...topicIds, ...topicsOfConcepts(tx, about)])].filter((id) =>
+              topics.has(id),
             ),
           }),
         );

@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import { CONFIDENCE_LEVELS } from '@/domain';
+import { CONFIDENCE_LEVELS, QUESTION_FIELDS } from '@/domain';
 import { documentSchema, newTextSchema } from '../documents/schema';
 import {
   dates,
@@ -27,6 +27,7 @@ import {
   topicFilter,
   topicIdsField,
 } from '../shared/fields';
+import { advancedFilter, wordsFilter } from '../shared/conditions';
 import type { Complete, Found } from '../shared/selection';
 
 const SCALE = '1 blank, 2 weak, 3 partial, 4 good, 5 fluent';
@@ -101,6 +102,7 @@ export type QuestionAnswer = z.output<typeof questionSchema>;
 export const questionPageSchema = pageOf(questionSchema);
 
 export const questionQuery = z.strictObject({
+  text: wordsFilter,
   topicIds: topicFilter,
   topicMatch: linkMatch('topicIds'),
   conceptIds: listOf(z.string(), 'Ids of concepts that the question is about'),
@@ -121,6 +123,7 @@ export const questionQuery = z.strictObject({
     description: 'Whether there is a text with the answer',
   }),
   archived: archivedFilter,
+  advanced: advancedFilter(QUESTION_FIELDS),
   sort: z.enum(['modified', 'created', 'title', 'practice']).default('modified').meta({
     description:
       'modified and created: the newest first. practice: what the user knows least first, then by priority and by how long ago it was practiced',

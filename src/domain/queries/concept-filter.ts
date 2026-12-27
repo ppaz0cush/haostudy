@@ -1,5 +1,14 @@
 import type { Concept } from '../entities/concept';
 import type { Id, Priority, Status } from '../entities/common';
+import {
+  linkFact,
+  matchConditions,
+  NO_CONDITIONS,
+  valueFact,
+  type ConceptField,
+  type Conditions,
+  type Fact,
+} from './conditions';
 import { matchLinks, type LinkMatch } from './link-match';
 import { containsWords, queryWords } from './text';
 
@@ -12,6 +21,7 @@ export interface ConceptFilter {
   document: 'any' | 'with' | 'without';
   connections: 'any' | 'isolated';
   archived: boolean;
+  advanced: Conditions<ConceptField>;
 }
 
 export const EMPTY_CONCEPT_FILTER: ConceptFilter = {
@@ -23,9 +33,26 @@ export const EMPTY_CONCEPT_FILTER: ConceptFilter = {
   document: 'any',
   connections: 'any',
   archived: false,
+  advanced: NO_CONDITIONS,
 };
 
-/** Values inside one property are alternatives; different properties must all match. */
+const wordsOf = ({ title, description }: Concept) => `${title} ${description}`;
+
+const factsWith = (isConnected: (id: Id) => boolean): Record<ConceptField, Fact<Concept>> => ({
+  topics: linkFact(({ topicIds }) => topicIds),
+  status: valueFact(({ status }) => status),
+  priority: valueFact(({ priority }) => priority),
+  document: { isFilled: ({ documentId }) => documentId !== null },
+  connections: { isFilled: ({ id }) => isConnected(id) },
+  words: {
+    has: ([text]) => {
+      const words = queryWords(String(text));
+      return (concept) => containsWords(wordsOf(concept), words);
+    },
+  },
+});
+
+/** Values inside one property are alternatives; different properties must all match, and so must the advanced filter. */
 export function filterConcepts(
   concepts: Iterable<Concept>,
   filter: ConceptFilter,
@@ -33,6 +60,7 @@ export function filterConcepts(
 ): Concept[] {
   const words = queryWords(filter.text);
   const hasTopics = matchLinks(filter.topicIds, filter.topicMatch);
+  const meetsConditions = matchConditions(filter.advanced, factsWith(isConnected));
   const result: Concept[] = [];
   for (const concept of concepts) {
     if ((concept.archivedAt !== null) !== filter.archived) continue;
@@ -42,8 +70,8 @@ export function filterConcepts(
     if (filter.document !== 'any' && (concept.documentId !== null) !== (filter.document === 'with'))
       continue;
     if (filter.connections === 'isolated' && isConnected(concept.id)) continue;
-    if (words.length > 0 && !containsWords(`${concept.title} ${concept.description}`, words))
-      continue;
+    if (words.length > 0 && !containsWords(wordsOf(concept), words)) continue;
+    if (!meetsConditions(concept)) continue;
     result.push(concept);
   }
   return result;

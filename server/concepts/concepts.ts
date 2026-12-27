@@ -1,10 +1,25 @@
-import { createConcept, deleteConcepts, updateConcepts, type Id } from '@/domain';
+import {
+  createConcept,
+  deleteConcepts,
+  updateConcepts,
+  type ConceptField,
+  type Id,
+} from '@/domain';
 import { touches } from '../connections/connections';
 import { ENDS, toConnection } from '../connections/schema';
 import { firstText } from '../documents/new-text';
 import { textOf, toDocument } from '../documents/read';
 import { targetOf } from '../documents/target';
 import { toQuestion } from '../questions/schema';
+import { prepareTexts } from '../search/texts';
+import {
+  asksForWords,
+  hasWords,
+  linkSql,
+  meetsConditions,
+  valueSql,
+  type SqlFact,
+} from '../shared/conditions';
 import { describeDeletion, type Deletion } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import {
@@ -46,28 +61,43 @@ const IS_ISOLATED: Condition = {
   values: [],
 };
 
+const HAS_TEXT: Condition = { sql: 't.document_id IS NOT NULL', values: [] };
+
+const FACTS: Record<ConceptField, SqlFact> = {
+  topics: linkSql('concepts', 'topicIds'),
+  status: valueSql('t.status'),
+  priority: valueSql('t.priority'),
+  document: { isFilled: HAS_TEXT },
+  connections: { isFilled: { sql: `NOT (${IS_ISOLATED.sql})`, values: [] } },
+  words: { has: ([text]) => hasWords('concepts', String(text)) },
+};
+
 /** The conditions are those of the filters in the app, see `filterConcepts`. */
-export const listConcepts = (
+export async function listConcepts(
   db: D1Database,
-  { status, priority, document, isolated, archived, sort, limit, offset, ...topics }: ConceptFilter,
-): Promise<Page<ConceptAnswer>> =>
-  listPage(db, {
+  { sort, limit, offset, document, ...filter }: ConceptFilter,
+): Promise<Page<ConceptAnswer>> {
+  if (filter.text || asksForWords(filter.advanced)) await prepareTexts(db);
+  return listPage(db, {
     limit,
     offset,
     table: 'concepts',
     conditions: [
-      ...hasState(archived),
-      ...matchesLinks('concepts', 'topicIds', topics.topicIds, topics.topicMatch),
-      ...hasOneOf('t.status', status),
-      ...hasOneOf('t.priority', priority),
+      ...hasState(filter.archived),
+      ...matchesLinks('concepts', 'topicIds', filter.topicIds, filter.topicMatch),
+      ...hasOneOf('t.status', filter.status),
+      ...hasOneOf('t.priority', filter.priority),
       ...(document === 'any'
         ? []
-        : [{ sql: `t.document_id IS ${document === 'with' ? 'NOT ' : ''}NULL`, values: [] }]),
-      ...(isolated ? [IS_ISOLATED] : []),
+        : [{ ...HAS_TEXT, sql: `${document === 'with' ? '' : 'NOT '}${HAS_TEXT.sql}` }]),
+      ...(filter.isolated ? [IS_ISOLATED] : []),
+      ...(filter.text ? [hasWords('concepts', filter.text)] : []),
+      ...meetsConditions(filter.advanced, FACTS),
     ],
     order: ORDERS[sort],
     convert: toConcept,
   });
+}
 
 const nodesOf = (conceptId: Id): Selection<'boardNodes'> =>
   select('boardNodes', belongsTo([conceptId], 'board_nodes_by_concept'));

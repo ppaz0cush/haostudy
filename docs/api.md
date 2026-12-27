@@ -46,6 +46,7 @@ api GET '/search?query=cache%20stampede'                # titles, descriptions a
 api GET /concepts/cpt_redis                             # with its text, connections, boards and questions
 api GET '/concepts/cpt_redis?include=document'          # only with its text
 api GET '/questions?topicIds=top_redis&needsPractice=true&sort=practice'
+api GET /views                                          # what the user looks at often. `filter.advanced` is a parameter of /questions, as JSON
 api GET '/graph?of=cpt_redis&depth=2'                   # what is connected to it, over two steps
 api GET '/mentions?of=cpt_redis'                        # which texts and answers link to it, or to a question
 api GET /templates                                      # the headings that the user wants texts to start with

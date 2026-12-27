@@ -1,11 +1,12 @@
 import { Archive, CircleDashed, FileText, Flag, Unplug } from 'lucide-react';
 import { useRef } from 'react';
 import type { ConceptFilter } from '@/domain';
-import type { TableView } from '@/features/table-views';
+import { AdvancedFilter, type TableView } from '@/features/table-views';
 import { TopicFilter } from '@/features/topics';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { ChoiceFilter, FilterButton } from '@/shared/ui/FilterButton';
 import { SearchInput } from '@/shared/ui/Input';
+import { useConceptConditions } from './condition-fields';
 import { PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
 
 interface ConceptFiltersProps {
@@ -16,6 +17,7 @@ interface ConceptFiltersProps {
 
 export function ConceptFilters({ view, embedded }: ConceptFiltersProps) {
   const { filter, setFilter, liveFilter } = view;
+  const conditionFields = useConceptConditions();
   const search = useRef<HTMLInputElement>(null);
   useShortcut(SHORTCUTS.tableFilter.keys, () => search.current?.select());
 
@@ -70,6 +72,11 @@ export function ConceptFilters({ view, embedded }: ConceptFiltersProps) {
           setFilter({ connections: filter.connections === 'isolated' ? 'any' : 'isolated' })
         }
         onClear={() => setFilter({ connections: 'any' })}
+      />
+      <AdvancedFilter
+        fields={conditionFields}
+        value={liveFilter('advanced')}
+        onChange={(advanced) => setFilter({ advanced })}
       />
       {!embedded && (
         <FilterButton

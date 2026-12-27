@@ -53,7 +53,9 @@ export function ConceptTable({ topicId }: { topicId?: Id }) {
       filters={<ConceptFilters view={view} embedded={topicId !== undefined} />}
       onCreate={() =>
         openNewConcept({
-          topicIds: topicId ? [topicId] : linksToInherit(filter.topicIds, filter.topicMatch),
+          topicIds: topicId
+            ? linksToInherit([topicId], 'any', filter.advanced, 'topics')
+            : linksToInherit(filter.topicIds, filter.topicMatch, filter.advanced, 'topics'),
           open: openConcept,
         })
       }

@@ -19,7 +19,3 @@ export function matchLinks(
   const isWanted = match === 'any';
   return (links) => links.some((id) => ids.has(id)) === isWanted;
 }
-
-/** What a new record gets, so that it appears in the filtered list. */
-export const linksToInherit = (chosen: readonly Id[], match: LinkMatch): readonly Id[] =>
-  match === 'any' ? chosen : [];

@@ -85,6 +85,94 @@ test.describe('questions', () => {
     await expect(topic).toHaveAccessibleName('Filter by topic');
   });
 
+  test('conditions with "and" and "or" are saved in a view and practiced', async ({ page }) => {
+    const condition = (position: string) =>
+      page.getByRole('group', { name: `Condition ${position}`, exact: true });
+    const advanced = page.getByRole('button', { name: /^Advanced/ });
+    const add = (name: string) => page.getByRole('button', { name, exact: true }).click();
+    const chooseTopic = async (position: string, name: string) => {
+      await condition(position)
+        .getByRole('button', { name: /^Value/ })
+        .click();
+      await page.getByRole('combobox', { name: 'Topics' }).fill(name);
+      await page.keyboard.press('Enter');
+      // Only the list closes, and the conditions stay.
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('combobox', { name: 'Topics' })).toHaveCount(0);
+      await expect(condition(position)).toContainText(name);
+    };
+    const all = await count(page);
+    const cells = (column: string) => grid(page).locator(`[role=gridcell][data-column=${column}]`);
+
+    await advanced.click();
+    await add('Condition');
+    await expect(condition('1').getByLabel('Field')).toBeFocused();
+    // Half a condition hides nothing.
+    await expect.poll(() => count(page)).toBe(all);
+    await chooseTopic('1', 'Java');
+    await expect.poll(() => count(page)).toBeLessThan(all);
+    const java = await count(page);
+
+    await add('Group');
+    await condition('2.1').getByLabel('Field').selectOption('Priority');
+    await condition('2.1')
+      .getByRole('button', { name: /^Value/ })
+      .click();
+    await page.getByRole('checkbox', { name: 'High' }).click();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => count(page)).toBeLessThan(java);
+    const high = await count(page);
+    await add('Condition in this group');
+    await condition('2.2').getByLabel('Field').selectOption('Confidence');
+    await condition('2.2')
+      .getByRole('button', { name: /^Value/ })
+      .click();
+    await page.getByRole('checkbox', { name: 'Weak' }).click();
+    await page.keyboard.press('Escape');
+    // "or" finds more, and never leaves the topic.
+    await expect.poll(() => count(page)).toBeGreaterThan(high);
+    expect(await count(page)).toBeLessThan(java);
+    await expect(cells('topics').filter({ hasNotText: 'Java' })).toHaveCount(0);
+
+    await add('Condition');
+    await condition('3').getByLabel('Comparison').selectOption('does not contain');
+    await chooseTopic('3', 'Spring');
+    await condition('3').getByRole('button', { name: 'Switch off for now' }).click();
+    await page.keyboard.press('Escape');
+    await expect(advanced).toHaveAccessibleName('Advanced: 3 of 4 conditions');
+    const left = await count(page);
+
+    await page.getByRole('button', { name: 'Save current filters as a new view' }).click();
+    await page.keyboard.type('Java to repeat');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('tab', { name: 'Java to repeat' })).toBeVisible();
+    await page.getByRole('tab', { name: 'All questions' }).click();
+    await expect.poll(() => count(page)).toBe(all);
+    await reload(page);
+    await page.getByRole('tab', { name: 'Java to repeat' }).click();
+    await expect.poll(() => count(page)).toBe(left);
+    await expect(advanced).toHaveAccessibleName('Advanced: 3 of 4 conditions');
+
+    await page.getByRole('button', { name: 'New question' }).click();
+    await page.keyboard.type('Does it get the topic?');
+    await page.keyboard.press('Enter');
+    await expect(panel(page).getByRole('button', { name: 'Topics' })).toHaveText('Java');
+    await page.getByRole('button', { name: 'Practice these' }).click();
+    await expect(page.getByText(new RegExp(`^1 / ${left}$`))).toBeVisible();
+  });
+
+  test('removing the last condition ends the advanced filter', async ({ page }) => {
+    const advanced = page.getByRole('button', { name: /^Advanced/ });
+    await advanced.click();
+    await page.getByRole('button', { name: 'Group', exact: true }).click();
+    await page.getByRole('button', { name: 'Condition', exact: true }).click();
+    await page.getByLabel('Join with').selectOption('or');
+    await page.getByRole('button', { name: 'Remove group' }).click();
+    await page.getByRole('button', { name: 'Remove this condition' }).click();
+    await expect(page.getByRole('button', { name: 'Condition', exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
+  });
+
   test('knowledge brings its topics along, and they can be removed again', async ({ page }) => {
     await page.getByRole('button', { name: 'New question' }).click();
     await page.keyboard.type('What did I miss?');

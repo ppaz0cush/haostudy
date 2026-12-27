@@ -1,6 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { EMPTY_CONCEPT_FILTER, EMPTY_QUESTION_FILTER } from '@/domain';
+import {
+  countConditions,
+  EMPTY_CONCEPT_FILTER,
+  EMPTY_QUESTION_FILTER,
+  NO_CONDITIONS,
+  type Conditions,
+} from '@/domain';
 import { currentSchemaVersion, type WorkspaceSnapshot } from '@/contract';
 import { prepareBrowserData } from './legacy/browser-data';
 import { createLegacyDatabase, versionOf } from './legacy/testing';
@@ -24,6 +30,8 @@ const textsOfItems = (
   const others = new Set([...templates, ...attempts].map(({ documentId }) => documentId));
   return documents.filter(({ id }) => !others.has(id));
 };
+
+const noConditions: Conditions = NO_CONDITIONS;
 
 /** What the user would miss if it was gone, without what only later versions know. */
 const outline = ({ collections, documents, attachments }: WorkspaceSnapshot) => {
@@ -79,8 +87,13 @@ const outline = ({ collections, documents, attachments }: WorkspaceSnapshot) => 
       name,
       layout.sorting.map(({ id }) => id).join(),
       layout.groupBy,
-      // How the topics are compared differs in version 9, where it was new, and has a test of its own.
-      { ...filter, topicIds: filter.topicIds.map((id) => topics.get(id)), topicMatch: 'any' },
+      // How the topics are compared and the conditions differ in the version where they were new. They have a test of their own.
+      {
+        ...filter,
+        topicIds: filter.topicIds.map((id) => topics.get(id)),
+        topicMatch: 'any',
+        advanced: noConditions,
+      },
     ]),
     // Without those that every version gets when templates came, and without attempts.
     texts: textsOfItems(documents, collections).map(({ plainText }) =>
@@ -188,10 +201,11 @@ describe('data from earlier versions', () => {
       name,
       filter.topicMatch,
       'conceptMatch' in filter ? filter.conceptMatch : null,
+      countConditions(filter.advanced).active,
     ]);
     expect(matches).toEqual([
-      ['To write', versionOf(file) < 9 ? 'any' : 'none', null],
-      ['Weak ones', 'any', 'any'],
+      ['To write', versionOf(file) < 9 ? 'any' : 'none', null, 0],
+      ['Weak ones', 'any', 'any', versionOf(file) < 10 ? 0 : 2],
     ]);
   });
 

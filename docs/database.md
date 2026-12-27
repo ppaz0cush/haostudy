@@ -66,7 +66,8 @@ stored. History and trash also keep old records with the names that their proper
 | Another meaning or values | A new property, which the migration fills from the old one. The old one stays as it is, and is not used |
 | Not needed any more       | Do not show it any more. The property and its column stay, as `questions.difficulty` did                |
 
-An unused column costs nothing; a lost one cannot be brought back. How to go back: [on the website](deployment.md#going-back),
+An unused column costs nothing; a lost one cannot be brought back. Going back to before the advanced filter
+(data format 9) leaves the conditions in the views, but that version does not show them, and "Update view" there saves a view without them. How to go back: [on the website](deployment.md#going-back),
 [on the own computer](maintenance.md#going-back-when-an-update-was-bad).
 
 ## Rebuilding a table

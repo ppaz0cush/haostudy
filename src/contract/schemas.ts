@@ -1,12 +1,16 @@
 import { z } from 'zod';
 import {
   COLORS,
+  COMBINATORS,
+  CONCEPT_FIELDS,
   CONFIDENCE_LEVELS,
   DIFFICULTIES,
   LINK_MATCHES,
+  NO_CONDITIONS,
   LINE_STYLES,
   NODE_SHAPES,
   PRIORITIES,
+  QUESTION_FIELDS,
   STATUSES,
   type CollectionName,
   type Collections,
@@ -37,6 +41,25 @@ export const tableLayoutSchema = z.object({
   columnWidths: z.record(z.string(), z.number()),
   groupBy: z.string().nullable(),
 });
+/** The advanced filter. */
+export const conditionsSchema = <F extends string>(fields: readonly F[]) => {
+  const combinator = z.enum(COMBINATORS);
+  const rule = z.object({
+    field: z.literal(fields),
+    operator: z.enum(LINK_MATCHES),
+    value: z.array(z.union([z.string(), z.number()])),
+    muted: z.boolean(),
+  });
+  return z.object({
+    combinator,
+    rules: z.array(z.union([z.object({ combinator, rules: z.array(rule) }), rule])),
+  });
+};
+
+/** With a default, because the version before does not know it: a view that was saved after going back to it lacks it. */
+const advanced = <F extends string>(fields: readonly F[]) =>
+  conditionsSchema(fields).default(NO_CONDITIONS);
+
 const savedView = {
   id,
   name: z.string(),
@@ -152,6 +175,7 @@ export const COLLECTION_SCHEMAS = {
         document: z.enum(['any', 'with', 'without']),
         connections: z.enum(['any', 'isolated']),
         archived: z.boolean(),
+        advanced: advanced(CONCEPT_FIELDS),
       }),
     }),
     z.object({
@@ -169,6 +193,7 @@ export const COLLECTION_SCHEMAS = {
         notReviewedForDays: z.number().nullable(),
         answer: z.enum(['any', 'with', 'without']),
         archived: z.boolean(),
+        advanced: advanced(QUESTION_FIELDS),
       }),
     }),
   ]),

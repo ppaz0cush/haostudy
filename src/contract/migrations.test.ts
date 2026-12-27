@@ -1,3 +1,4 @@
+import { EMPTY_QUESTION_FILTER, NO_CONDITIONS } from '@/domain';
 import { describe, expect, it } from 'vitest';
 import {
   currentSchemaVersion,
@@ -6,6 +7,7 @@ import {
   migrateSnapshot,
   type Migration,
 } from './migrations';
+import { COLLECTION_SCHEMAS } from './schemas';
 import type { WorkspaceCollections, WorkspaceSnapshot } from './stored';
 
 const snapshotWith = (collections: object): WorkspaceSnapshot => ({
@@ -51,7 +53,12 @@ describe('upgrading data of an earlier version', () => {
     };
     expect(migrateRecord('savedViews', simple, 4)).toEqual({
       id: 'a',
-      filter: { text: '', statuses: ['new', 'editing'], topicMatch: 'any' },
+      filter: {
+        text: '',
+        statuses: ['new', 'editing'],
+        topicMatch: 'any',
+        advanced: NO_CONDITIONS,
+      },
       layout: {
         sorting: [{ id: 'status', desc: false }],
         hiddenColumns: [],
@@ -76,7 +83,7 @@ describe('upgrading data of an earlier version', () => {
     };
     expect(migrateRecord('savedViews', withDifficulty, 4)).toEqual({
       id: 'b',
-      filter: { text: 'cache', topicMatch: 'any' },
+      filter: { text: 'cache', topicMatch: 'any', advanced: NO_CONDITIONS },
       layout: {
         sorting: [{ id: 'title', desc: false }],
         hiddenColumns: ['note'],
@@ -85,6 +92,26 @@ describe('upgrading data of an earlier version', () => {
         groupBy: null,
       },
     });
+  });
+
+  it('accepts a view without an advanced filter, as the version before saves it after going back', () => {
+    const { filter } = COLLECTION_SCHEMAS.savedViews.parse({
+      id: 'viw_1',
+      scope: 'questions',
+      name: 'Weak',
+      filter: { ...EMPTY_QUESTION_FILTER, advanced: undefined },
+      layout: {
+        sorting: [],
+        hiddenColumns: [],
+        columnOrder: [],
+        columnWidths: {},
+        groupBy: null,
+      },
+      order: 1,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    expect(filter.advanced).toEqual(NO_CONDITIONS);
   });
 
   it('gives questions the status "new"', () => {

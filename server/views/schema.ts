@@ -1,5 +1,13 @@
 import { z } from '@hono/zod-openapi';
-import { LINK_MATCHES, PRIORITIES, STATUSES } from '@/domain';
+import { conditionsSchema } from '@/contract';
+import {
+  LINK_MATCHES,
+  NO_CONDITIONS,
+  PRIORITIES,
+  QUESTION_FIELDS,
+  CONCEPT_FIELDS,
+  STATUSES,
+} from '@/domain';
 import { dates, named, pageOf, versionField } from '../http/schemas';
 import type { Complete, Found } from '../shared/selection';
 
@@ -31,6 +39,10 @@ const filterSchema = z
       description: 'Only for concepts. isolated: those without any connection',
     }),
     archived: z.boolean(),
+    advanced: conditionsSchema([...new Set([...QUESTION_FIELDS, ...CONCEPT_FIELDS])]).meta({
+      description:
+        'Conditions that apply in addition. Send them as they are, as JSON, in the parameter `advanced` of GET /concepts or GET /questions',
+    }),
   })
   .meta({
     description:
@@ -66,6 +78,10 @@ export const viewSchema = named(
       notReviewedForDays: null,
       answer: 'any',
       archived: false,
+      advanced: {
+        combinator: 'and',
+        rules: [{ field: 'topics', operator: 'none', value: ['top_spring'], muted: false }],
+      },
     },
     createdAt: '2026-12-01T09:30:00.000Z',
     updatedAt: '2026-12-20T17:05:12.000Z',
@@ -76,8 +92,13 @@ export const viewPageSchema = pageOf(viewSchema);
 
 export const toView = ({ version, value }: Found<'savedViews'>): ViewAnswer => {
   const { id, name, scope, filter, createdAt, updatedAt } = value;
-  return { id, version, name, of: scope, filter, createdAt, updatedAt } satisfies Complete<
-    'savedViews',
-    'scope' | 'layout' | 'order'
-  >;
+  return {
+    id,
+    version,
+    name,
+    of: scope,
+    filter: { ...filter, advanced: filter.advanced ?? NO_CONDITIONS },
+    createdAt,
+    updatedAt,
+  } satisfies Complete<'savedViews', 'scope' | 'layout' | 'order'>;
 };

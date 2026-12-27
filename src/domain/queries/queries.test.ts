@@ -11,6 +11,7 @@ import {
 } from './graph';
 import { indexBy } from './indexes';
 import { questionsForPractice, readinessOf } from './practice';
+import { linksToInherit, type Conditions } from './conditions';
 import { EMPTY_QUESTION_FILTER, filterQuestions } from './question-filter';
 import { containsWords, isSameName, matchScore, rankByText } from './text';
 
@@ -179,6 +180,54 @@ describe('filters', () => {
       conceptMatch: 'none' as const,
     };
     expect(filterQuestions(java, filter, now).map(({ id }) => id)).toEqual(['volatile']);
+  });
+
+  it('joins conditions with "and" and "or", in addition to the other filters', () => {
+    const rule = (field: string, operator: string, value: unknown[] = [], muted = false) => ({
+      field,
+      operator,
+      value,
+      muted,
+    });
+    const find = (combinator: string, rules: object[], patch = {}) =>
+      match({ advanced: { combinator, rules }, ...patch });
+    const redis = rule('topics', 'any', ['redis']);
+    const high = rule('priority', 'any', ['high']);
+    const weak = rule('confidence', 'any', [1, 2]);
+    expect(find('and', [redis, rule('topics', 'none', ['db'])])).toEqual(['persistence rdb']);
+    expect(find('and', [redis, { combinator: 'or', rules: [high, weak] }])).toEqual([
+      'persistence rdb',
+      'persistence aof',
+    ]);
+    const both = { combinator: 'and', rules: [redis, weak] };
+    const kafka = { combinator: 'and', rules: [rule('topics', 'any', ['kafka']), high] };
+    expect(find('or', [both, kafka])).toEqual(['persistence rdb', 'partitions']);
+    expect(find('or', [both, kafka], { statuses: ['learning'] })).toEqual(['partitions']);
+    // What is switched off, half chosen or empty is no part of "or", where it would let everything through.
+    const nothing = [
+      rule('topics', 'any'),
+      rule('words', 'any', [' ']),
+      { ...redis, muted: true },
+      { combinator: 'and', rules: [rule('status', 'any')] },
+    ];
+    expect(find('or', [...nothing, weak])).toEqual(['persistence rdb']);
+    expect(find('or', nothing)).toHaveLength(3);
+    // A number that is too large for a date must not break the page.
+    expect(find('and', [rule('reviewed', 'none', [999_999_999])])).toHaveLength(3);
+  });
+
+  it('gives a new record what the filter asks of everything', () => {
+    const rule = (operator: 'any' | 'none', ...value: string[]) =>
+      ({ field: 'topics', operator, value, muted: false }) as const;
+    const inherit = (combinator: 'and' | 'or', ...rules: Conditions['rules']) =>
+      linksToInherit(['redis'], 'any', { combinator, rules }, 'topics');
+    expect(inherit('and', rule('any', 'java', 'redis'), rule('none', 'db'))).toEqual([
+      'redis',
+      'java',
+    ]);
+    expect(inherit('or', rule('any', 'java'), rule('any', 'db'))).toEqual(['redis']);
+    expect(inherit('and', { combinator: 'or', rules: [rule('any', 'java')] })).toEqual(['redis']);
+    expect(inherit('and', { ...rule('any', 'java'), muted: true })).toEqual(['redis']);
   });
 
   it('treats unrated and never reviewed questions as needing review', () => {

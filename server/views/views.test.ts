@@ -20,6 +20,10 @@ it('programs can read what the user looks at often', async () => {
     notReviewedForDays: 14,
     answer: 'any',
     archived: false,
+    advanced: {
+      combinator: 'and',
+      rules: [{ field: 'reviewed', operator: 'none', value: [7], muted: false }],
+    },
   };
   await program.store([
     {

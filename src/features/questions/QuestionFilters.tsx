@@ -11,13 +11,14 @@ import { useRef } from 'react';
 import { useEntities } from '@/data';
 import type { Id, QuestionFilter } from '@/domain';
 import { ConceptPicker, PRIORITY_CHOICES, STATUS_CHOICES } from '@/features/knowledge';
-import type { TableView } from '@/features/table-views';
+import { AdvancedFilter, type TableView } from '@/features/table-views';
 import { TopicFilter } from '@/features/topics';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { ChoiceFilter, FilterButton } from '@/shared/ui/FilterButton';
 import { SearchInput } from '@/shared/ui/Input';
 import { LinkFilter } from '@/shared/ui/LinkFilter';
 import { openChoices } from '@/shared/ui/choices';
+import { useQuestionConditions } from './condition-fields';
 import { RATING_CHOICES } from './labels';
 
 interface QuestionFiltersProps {
@@ -31,6 +32,7 @@ const AGES = [3, 7, 14, 30, 90].map((days) => ({ value: days, label: `Not in ${d
 export function QuestionFilters({ view, embedded }: QuestionFiltersProps) {
   const { filter, setFilter, liveFilter } = view;
   const concepts = useEntities((state) => state.concepts);
+  const conditionFields = useQuestionConditions();
   const search = useRef<HTMLInputElement>(null);
   const chooseConcepts = (conceptIds: Id[]) => setFilter({ conceptIds });
   useShortcut(SHORTCUTS.tableFilter.keys, () => search.current?.select());
@@ -113,6 +115,11 @@ export function QuestionFilters({ view, embedded }: QuestionFiltersProps) {
           })
         }
         onClear={() => setFilter({ answer: 'any' })}
+      />
+      <AdvancedFilter
+        fields={conditionFields}
+        value={liveFilter('advanced')}
+        onChange={(advanced) => setFilter({ advanced })}
       />
       {!embedded && (
         <FilterButton

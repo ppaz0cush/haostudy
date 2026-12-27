@@ -5,11 +5,21 @@ import {
   isWeak,
   updateQuestions,
   type Id,
+  type QuestionField,
 } from '@/domain';
 import { firstText } from '../documents/new-text';
 import { textOf, toDocument } from '../documents/read';
 import { targetOf } from '../documents/target';
 import { conceptRefAsJson } from '../shared/concept-ref';
+import { prepareTexts } from '../search/texts';
+import {
+  asksForWords,
+  hasWords,
+  linkSql,
+  meetsConditions,
+  valueSql,
+  type SqlFact,
+} from '../shared/conditions';
 import { describeDeletion, type Deletion } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import {
@@ -53,6 +63,25 @@ const notReviewedFor = (days: number): Condition => ({
   values: [new Date(Date.now() - days * DAY).toISOString()],
 });
 
+const IS_ANSWERED: Condition = { sql: 't.answer_document_id IS NOT NULL', values: [] };
+
+const FACTS: Record<QuestionField, SqlFact> = {
+  topics: linkSql('questions', 'topicIds'),
+  concepts: linkSql('questions', 'conceptIds'),
+  status: valueSql('t.status'),
+  priority: valueSql('t.priority'),
+  confidence: valueSql('coalesce(t.confidence, 0)'),
+  reviewed: {
+    has: ([days]) => ({
+      sql: 't.last_reviewed_at > ?',
+      values: [new Date(Date.now() - Number(days) * DAY).toISOString()],
+    }),
+    isFilled: { sql: 't.last_reviewed_at IS NOT NULL', values: [] },
+  },
+  answer: { isFilled: IS_ANSWERED },
+  words: { has: ([text]) => hasWords('questions', String(text)) },
+};
+
 const QUESTION_ORDERS = {
   ...ORDERS,
   practice: `coalesce(t.confidence, 0), CASE t.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
@@ -60,10 +89,11 @@ const QUESTION_ORDERS = {
 };
 
 /** The conditions are those of the filters in the app, see `filterQuestions`. */
-export const listQuestions = (
+export async function listQuestions(
   db: D1Database,
   { sort, ...filter }: QuestionFilter,
-): Promise<Page<QuestionAnswer>> => {
+): Promise<Page<QuestionAnswer>> {
+  if (filter.text || asksForWords(filter.advanced)) await prepareTexts(db);
   const { confidence, needsPractice, notReviewedForDays, answer } = filter;
   return listPage(db, {
     limit: filter.limit,
@@ -80,17 +110,14 @@ export const listQuestions = (
       ...(notReviewedForDays === undefined ? [] : [notReviewedFor(notReviewedForDays)]),
       ...(answer === 'any'
         ? []
-        : [
-            {
-              sql: `t.answer_document_id IS ${answer === 'with' ? 'NOT ' : ''}NULL`,
-              values: [],
-            },
-          ]),
+        : [{ ...IS_ANSWERED, sql: `${answer === 'with' ? '' : 'NOT '}${IS_ANSWERED.sql}` }]),
+      ...(filter.text ? [hasWords('questions', filter.text)] : []),
+      ...meetsConditions(filter.advanced, FACTS),
     ],
     order: QUESTION_ORDERS[sort],
     convert: toQuestion,
   });
-};
+}
 
 /** As JSON, in the order in which the user has put them. */
 const CONCEPTS = `(SELECT json_group_array(${conceptRefAsJson('c')} ORDER BY q.position)

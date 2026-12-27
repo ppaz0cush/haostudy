@@ -105,6 +105,10 @@ since the last review, and random order among equals so that topics mix.
 **Topics follow knowledge once.** Linking a concept to a question adds the topics of the concept (`linkConcepts`). After that both are independent: a topic
 that is removed stays away, and unlinking the concept or changing its topics changes nothing.
 
+**The advanced filter** (`domain/queries/conditions.ts`) joins conditions with "and" or "or", with one level of groups. It applies in addition to the other
+filters. A condition that is switched off or half chosen is left out before anything is compared, because it would let everything through in an "or". The
+server makes SQL of the same list (`server/shared/conditions.ts`), and `server/shared/filters.test.ts` compares both.
+
 **Fundamentals** are an ordered list of concepts per topic (`fundamentalConceptIds`). A concept can be fundamental
 to several topics.
 
