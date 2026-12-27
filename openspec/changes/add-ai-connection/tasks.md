@@ -5,7 +5,7 @@ Each step is merged and published when all of it is done. Whoever has done somet
 ## 1. Connect and read
 
 - [x] `/mcp` by the open standard, the form of the tools, permissions in the server
-- [ ] Signing in: registration, metadata documents, codes, tokens, renewing, ending; the page `/connect`
+- [x] Signing in: registration, metadata documents, codes, tokens, renewing, ending; the page `/connect`
 - [ ] Settings, "AI access": one list with permission, last use and disconnect; the choice for new keys; how to connect an AI
 - [ ] Reading tools; `published-tools.json`; the test that notices what was forgotten; a page for the user about it in `docs`
 - [x] The own computer: `get_screen` and `navigate`

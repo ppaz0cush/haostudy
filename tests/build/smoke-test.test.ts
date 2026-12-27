@@ -12,6 +12,10 @@ const PROTECTED = {
   'Cache-Control': 'public, max-age=0, must-revalidate',
 };
 
+/** Stands for the address of the server in its answers. */
+const HERE = 'https://here';
+const RESOURCE = '/.well-known/oauth-protected-resource/mcp';
+
 type Answer = [status: number, body: string, headers?: Record<string, string>];
 
 const healthy: Record<string, Answer> = {
@@ -25,6 +29,11 @@ const healthy: Record<string, Answer> = {
     { 'Content-Type': 'text/javascript', 'Cache-Control': 'public, max-age=31536000, immutable' },
   ],
   '/assets/': [404, ''],
+  '/.well-known/': [404, '{}'],
+  [RESOURCE]: [200, JSON.stringify({ resource: `${HERE}/mcp` })],
+  '/.well-known/oauth-authorization-server': [200, JSON.stringify({ issuer: HERE })],
+  '/mcp': [401, '{}', { 'WWW-Authenticate': `Bearer resource_metadata="${HERE}${RESOURCE}"` }],
+  '/connect': [200, PAGE, { ...PROTECTED, 'Cross-Origin-Opener-Policy': 'unsafe-none' }],
   '/': [200, PAGE, PROTECTED],
 };
 
@@ -38,8 +47,10 @@ async function start(different: Record<string, Answer | (() => Answer)> = {}): P
   );
   server = createServer((request, response) => {
     const [, answer] = answers.find(([path]) => request.url!.startsWith(path))!;
-    const [status, body, headers] = typeof answer === 'function' ? answer() : answer;
-    response.writeHead(status, headers).end(body);
+    const [status, body, headers = {}] = typeof answer === 'function' ? answer() : answer;
+    const say = (text: string) => text.replace(HERE, `http://${request.headers.host}`);
+    for (const [name, value] of Object.entries(headers)) response.setHeader(name, say(value));
+    response.writeHead(status).end(say(body));
   });
   await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done));
   return new URL(`http://127.0.0.1:${(server.address() as { port: number }).port}`);
@@ -90,6 +101,19 @@ it.each<[string, Record<string, Answer>, string]>([
     'may be kept without asking',
   ],
   ['a missing file is answered with the page', { '/assets/': [200, PAGE] }, 'answered with 200'],
+  [
+    'AIs are sent to another address',
+    { [RESOURCE]: [200, '{"resource":"https://other.example/mcp"}'] },
+    'oauth-protected-resource/mcp names another address',
+  ],
+  [
+    'AIs get the page instead of what they look for',
+    { '/.well-known/': [200, PAGE], '/.well-known/oauth-authorization-server': [200, PAGE] },
+    'oauth-authorization-server is not there\n  - /.well-known/none is answered with 200',
+  ],
+  ['AIs are not asked to sign in', { '/mcp': [401, '{}'] }, 'does not say how to sign in'],
+  ['everybody can use the address for AIs', { '/mcp': [200, '{}'] }, '/mcp answers 200'],
+  ['an AI loses its window', { '/connect': [200, PAGE, PROTECTED] }, 'cannot answer the window'],
 ])('fails when %s', async (_name, different, problem) => {
   await expect(check(different)).rejects.toThrow(problem);
 });
