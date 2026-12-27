@@ -1,6 +1,21 @@
-import { createBoard, deleteBoard, updateBoard, type Id } from '@/domain';
+import {
+  createBoard,
+  deleteBoard,
+  updateBoard,
+  type BoardField,
+  type Id,
+  type Rule,
+} from '@/domain';
 import { isBetween } from '../connections/connections';
 import { ENDS, toConnection } from '../connections/schema';
+import { prepareTexts } from '../search/texts';
+import {
+  asksForWords,
+  hasWords,
+  linkSql,
+  meetsConditions,
+  type SqlFact,
+} from '../shared/conditions';
 import { describeDeletion, type Deletion } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import { changeDates, ORDERS } from '../shared/fields';
@@ -12,9 +27,10 @@ import {
   allOf,
   belongsTo,
   type Condition,
+  isOneOf,
+  matchesLinks,
   CURRENT_WORKSPACE,
   none,
-  refersTo,
   select,
   withIds,
 } from '../shared/selection';
@@ -34,18 +50,52 @@ import {
 
 const BOARD_ORDERS = { ...ORDERS, title: 't.name COLLATE NOCASE, t.id' };
 
-export const listBoards = (
+/** The boards that show something, or one of these concepts. */
+const shows = (conceptIds?: readonly Id[]): Condition => {
+  const { sql, values } = conceptIds ? isOneOf('n.concept_id', conceptIds) : allOf([]);
+  return {
+    sql: `t.id IN (SELECT n.board_id FROM board_nodes n WHERE n.workspace_id = ${CURRENT_WORKSPACE} AND ${sql})`,
+    values,
+  };
+};
+
+const FACTS: Record<BoardField, SqlFact> = {
+  topics: linkSql('boards', 'topicIds'),
+  concepts: { has: (value) => shows(value.map(String)), isFilled: shows() },
+  words: { has: ([text]) => hasWords('boards', String(text)) },
+};
+
+/** The conditions are those of the filters in the app, see `filterBoards`. */
+export async function listBoards(
   db: D1Database,
-  { topicIds, sort, limit, offset }: BoardFilter,
-): Promise<Page<BoardAnswer>> =>
-  listPage(db, {
+  { sort, limit, offset, ...filter }: BoardFilter,
+): Promise<Page<BoardAnswer>> {
+  if (filter.text || asksForWords(filter.advanced)) await prepareTexts(db);
+  return listPage(db, {
     limit,
     offset,
     table: 'boards',
-    conditions: topicIds ? [refersTo('boards', 'topicIds', topicIds)] : [],
+    conditions: [
+      ...matchesLinks('boards', 'topicIds', filter.topicIds, filter.topicMatch),
+      ...meetsConditions({ combinator: 'and', rules: [chosenConcepts(filter)] }, FACTS),
+      ...(filter.text ? [hasWords('boards', filter.text)] : []),
+      ...meetsConditions(filter.advanced, FACTS),
+    ],
     order: BOARD_ORDERS[sort],
     convert: toBoard,
   });
+}
+
+/** That filter as a condition, which says nothing without a choice. */
+const chosenConcepts = ({
+  conceptIds = [],
+  conceptMatch,
+}: Pick<BoardFilter, 'conceptIds' | 'conceptMatch'>): Rule<BoardField> => ({
+  field: 'concepts',
+  operator: conceptMatch,
+  value: conceptIds,
+  muted: false,
+});
 
 export const nodesOf = (boardId: Id) =>
   select(

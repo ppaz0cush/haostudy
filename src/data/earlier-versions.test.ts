@@ -83,18 +83,21 @@ const outline = ({ collections, documents, attachments }: WorkspaceSnapshot) => 
       review.confidence,
       review.previousConfidence,
     ]),
-    views: collections.savedViews.map(({ name, layout, filter }) => [
-      name,
-      layout.sorting.map(({ id }) => id).join(),
-      layout.groupBy,
-      // How the topics are compared and the conditions differ in the version where they were new. They have a test of their own.
-      {
-        ...filter,
-        topicIds: filter.topicIds.map((id) => topics.get(id)),
-        topicMatch: 'any',
-        advanced: noConditions,
-      },
-    ]),
+    // Without those of boards, which came with version 11.
+    views: collections.savedViews
+      .filter(({ scope }) => scope !== 'boards')
+      .map(({ name, layout, filter }) => [
+        name,
+        layout.sorting.map(({ id }) => id).join(),
+        layout.groupBy,
+        // How the topics are compared and the conditions differ in the version where they were new. They have a test of their own.
+        {
+          ...filter,
+          topicIds: filter.topicIds.map((id) => topics.get(id)),
+          topicMatch: 'any',
+          advanced: noConditions,
+        },
+      ]),
     // Without those that every version gets when templates came, and without attempts.
     texts: textsOfItems(documents, collections).map(({ plainText }) =>
       // The caption of a drawing, which version 1 did not have.
@@ -206,6 +209,7 @@ describe('data from earlier versions', () => {
     expect(matches).toEqual([
       ['To write', versionOf(file) < 9 ? 'any' : 'none', null, 0],
       ['Weak ones', 'any', 'any', versionOf(file) < 10 ? 0 : 2],
+      ...(versionOf(file) < 11 ? [] : [['With Kafka', 'any', 'any', 0]]),
     ]);
   });
 

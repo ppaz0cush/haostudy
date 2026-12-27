@@ -22,7 +22,7 @@ const FEATURE_DEPENDENCIES = {
   'ai-access': ['knowledge', 'drawings'],
   knowledge: ['topics', 'documents', 'table-views', 'history', 'templates'],
   questions: ['topics', 'documents', 'table-views', 'history', 'templates', 'knowledge'],
-  boards: ['topics', 'knowledge', 'graph-canvas', 'history'],
+  boards: ['topics', 'knowledge', 'table-views', 'graph-canvas', 'history'],
   exploration: ['knowledge', 'questions', 'graph-canvas'],
   revision: ['topics', 'documents', 'history', 'knowledge', 'questions', 'boards'],
 };

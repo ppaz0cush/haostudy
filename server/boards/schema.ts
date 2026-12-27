@@ -1,16 +1,18 @@
 import { z } from '@hono/zod-openapi';
-import { COLORS, MIN_NODE_SIZE, NODE_SHAPES } from '@/domain';
+import { BOARD_FIELDS, COLORS, MIN_NODE_SIZE, NODE_SHAPES } from '@/domain';
 import { connectionSchema } from '../connections/schema';
 import {
   dates,
   idList,
   includeQuery,
+  listOf,
   named,
   pageOf,
   pageQuery,
   versionField,
 } from '../http/schemas';
-import { changeOfDates, topicFilter, topicIdsField } from '../shared/fields';
+import { changeOfDates, linkMatch, topicFilter, topicIdsField } from '../shared/fields';
+import { advancedFilter, wordsFilter } from '../shared/conditions';
 import { conceptRefSchema, parseConceptRef, selectConceptRef } from '../shared/concept-ref';
 import type { Complete, Found, Selection } from '../shared/selection';
 
@@ -45,7 +47,12 @@ export type BoardAnswer = z.output<typeof boardSchema>;
 export const boardPageSchema = pageOf(boardSchema);
 
 export const boardQuery = z.strictObject({
+  text: wordsFilter,
   topicIds: topicFilter,
+  topicMatch: linkMatch('topicIds'),
+  conceptIds: listOf(z.string(), 'Ids of concepts that are on the board'),
+  conceptMatch: linkMatch('conceptIds'),
+  advanced: advancedFilter(BOARD_FIELDS),
   sort: z.enum(['modified', 'created', 'title']).default('modified').meta({
     description: 'modified and created: the newest first. title: by name',
   }),

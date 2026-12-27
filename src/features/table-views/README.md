@@ -1,6 +1,6 @@
 # table-views
 
-Everything a table page needs apart from its columns. Knowledge, Questions and the topic pages use it.
+Everything a table page needs apart from its columns. Knowledge, Questions, Boards and the topic pages use it.
 
 - `TableWorkspace` combines saved views, filters, bulk actions, grouping, the table and the side panel.
 - `ViewTabs` shows as many views as fit into one line. `fit-tabs.ts` decides which, `use-fitting-tabs.ts` measures, and

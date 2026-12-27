@@ -1,7 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 import { currentSchemaVersion } from '@/data';
-import { EMPTY_CONCEPT_FILTER, type ConceptView } from '@/domain';
+import {
+  EMPTY_BOARD_FILTER,
+  EMPTY_CONCEPT_FILTER,
+  type BoardView,
+  type ConceptView,
+} from '@/domain';
 import { createTableViewStore, useTableView } from './use-table-view';
 
 beforeEach(() => localStorage.clear());
@@ -31,6 +36,19 @@ it('continues with what an earlier version was showing', () => {
     filter: { ...filter, statuses: ['editing'] },
     layout,
   });
+});
+
+it('keeps the columns of the boards from before their table had filters', () => {
+  const layout = {
+    sorting: [{ id: 'name', desc: false }],
+    hiddenColumns: [],
+    columnOrder: [],
+    columnWidths: { name: 420 },
+    groupBy: null,
+  };
+  localStorage.setItem('haostudy:table-boards', JSON.stringify({ state: { layout }, version: 1 }));
+  const { store } = createTableViewStore<BoardView>('boards', EMPTY_BOARD_FILTER);
+  expect(store.getState()).toEqual({ viewId: null, filter: EMPTY_BOARD_FILTER, layout });
 });
 
 it('drops only what it cannot use from the filters and columns of another version', () => {

@@ -2,12 +2,12 @@ import { ArrowLeftToLine, Trash2 } from 'lucide-react';
 import { Button } from '@/shared/ui/Button';
 import { OptionEditor } from '@/shared/ui/OptionEditor';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
-import { useTableView, type TableViewStore } from './use-table-view';
+import { useTableView, type TableViewStore, type AnyFilter } from './use-table-view';
 
 const ALL = 'all';
 
 interface ViewListProps {
-  source: TableViewStore<{ archived: boolean }>;
+  source: TableViewStore<AnyFilter>;
   allLabel: string;
   onClose: () => void;
 }

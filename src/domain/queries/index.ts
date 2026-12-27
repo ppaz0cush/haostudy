@@ -1,3 +1,4 @@
+export * from './board-filter';
 export * from './concept-filter';
 export * from './conditions';
 export * from './force-layout';

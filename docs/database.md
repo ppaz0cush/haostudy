@@ -67,7 +67,8 @@ stored. History and trash also keep old records with the names that their proper
 | Not needed any more       | Do not show it any more. The property and its column stay, as `questions.difficulty` did                |
 
 An unused column costs nothing; a lost one cannot be brought back. Going back to before the advanced filter
-(data format 9) leaves the conditions in the views, but that version does not show them, and "Update view" there saves a view without them. How to go back: [on the website](deployment.md#going-back),
+(data format 9) leaves the conditions in the views, but that version does not show them, and "Update view" there saves a view without them. Views of boards (11) are not shown
+before that version, and a backup that it makes with them can only be restored from version 11 on. How to go back: [on the website](deployment.md#going-back),
 [on the own computer](maintenance.md#going-back-when-an-update-was-bad).
 
 ## Rebuilding a table

@@ -140,6 +140,11 @@ const MIGRATIONS: readonly Migration[] = [
       }),
     },
   },
+  {
+    version: 11,
+    description: 'Views of the boards can be saved as well',
+    tables: {},
+  },
 ];
 
 const INITIAL_SCHEMA_VERSION = 1;

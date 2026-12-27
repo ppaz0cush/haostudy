@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  BOARD_FIELDS,
   COLORS,
   COMBINATORS,
   CONCEPT_FIELDS,
@@ -34,7 +35,7 @@ const editableTimestamps = { ...timestamps, datesSetAt: date.nullable() };
 const references = z.array(z.object({ id, title: z.string(), url: z.string() }));
 const archivable = { archivedAt: date.nullable() };
 
-export const tableLayoutSchema = z.object({
+const tableLayoutSchema = z.object({
   sorting: z.array(z.object({ id: z.string(), desc: z.boolean() })),
   hiddenColumns: z.array(z.string()),
   columnOrder: z.array(z.string()),
@@ -194,6 +195,18 @@ export const COLLECTION_SCHEMAS = {
         answer: z.enum(['any', 'with', 'without']),
         archived: z.boolean(),
         advanced: advanced(QUESTION_FIELDS),
+      }),
+    }),
+    z.object({
+      ...savedView,
+      scope: z.literal('boards'),
+      filter: z.object({
+        text: z.string(),
+        topicIds: z.array(id),
+        topicMatch: z.enum(LINK_MATCHES),
+        conceptIds: z.array(id),
+        conceptMatch: z.enum(LINK_MATCHES),
+        advanced: advanced(BOARD_FIELDS),
       }),
     }),
   ]),

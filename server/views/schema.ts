@@ -19,10 +19,13 @@ const filterSchema = z
     }),
     topicIds: ids,
     topicMatch: z.enum(LINK_MATCHES),
-    conceptIds: ids.optional().meta({ description: 'Only for questions' }),
-    conceptMatch: z.enum(LINK_MATCHES).optional().meta({ description: 'Only for questions' }),
-    statuses: z.array(z.enum(STATUSES)),
-    priorities: z.array(z.enum(PRIORITIES)),
+    conceptIds: ids.optional().meta({ description: 'Only for questions and boards' }),
+    conceptMatch: z
+      .enum(LINK_MATCHES)
+      .optional()
+      .meta({ description: 'Only for questions and boards' }),
+    statuses: z.array(z.enum(STATUSES)).optional().meta({ description: 'Not for boards' }),
+    priorities: z.array(z.enum(PRIORITIES)).optional().meta({ description: 'Not for boards' }),
     confidences: z.array(z.int()).optional().meta({
       description: 'Only for questions. 0 stands for "not rated"',
     }),
@@ -38,15 +41,15 @@ const filterSchema = z
     connections: z.enum(['any', 'isolated']).optional().meta({
       description: 'Only for concepts. isolated: those without any connection',
     }),
-    archived: z.boolean(),
+    archived: z.boolean().optional().meta({ description: 'Not for boards' }),
     advanced: conditionsSchema([...new Set([...QUESTION_FIELDS, ...CONCEPT_FIELDS])]).meta({
       description:
-        'Conditions that apply in addition. Send them as they are, as JSON, in the parameter `advanced` of GET /concepts or GET /questions',
+        'Conditions that apply in addition. Send them as they are, as JSON, in the parameter `advanced` of GET /concepts, GET /questions or GET /boards',
     }),
   })
   .meta({
     description:
-      'What the table shows. An empty list means "all". GET /concepts and GET /questions have the same filters, with the names status, priority, confidence and isolated for statuses, priorities, confidences and connections',
+      'What the table shows. An empty list means "all". GET /concepts, GET /questions and GET /boards have the same filters, with the names status, priority, confidence and isolated for statuses, priorities, confidences and connections',
   });
 
 export const viewSchema = named(
@@ -56,11 +59,11 @@ export const viewSchema = named(
       id: z.string(),
       version: versionField,
       name: z.string(),
-      of: z.enum(['concepts', 'questions']),
+      of: z.enum(['concepts', 'questions', 'boards']),
       filter: filterSchema,
       ...dates,
     })
-    .meta({ description: 'A selection of concepts or questions that the user has saved' }),
+    .meta({ description: 'A selection of concepts, questions or boards that the user has saved' }),
   {
     id: 'viw_weak',
     version: '412-3f9a1c07',

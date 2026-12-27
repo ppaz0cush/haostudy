@@ -10,7 +10,8 @@ published on 2026-12-27: every field can have several lines. The version before 
 Everything in `openspec/specs` works, on the website and on a local server: knowledge, documents, drawings, boards, questions, practice, exploration,
 settings, sign-in, several tabs and computers, and taking over the data from the browser. Texts, drawings and details have a version
 history, and what is deleted goes to the trash. Ctrl+K finds what is written inside of texts and drawings, "@" links a text to a concept or question,
-and "Mentioned in" shows where that was done. Tables can be filtered with conditions that are joined by "and" and "or". An empty text can start with a template, such as "Design problem", and long ones have an outline, boxes
+and "Mentioned in" shows where that was done. The tables of concepts, questions and boards can be filtered with
+conditions that are joined by "and" and "or". An empty text can start with a template, such as "Design problem", and long ones have an outline, boxes
 and parts that fold. Text from Notion and similar websites keeps its form when it is pasted. A complete interview problem can be practised with a
 clock, and the attempt stays with its review. Programs and AI agents can use everything with a key ([api.md](api.md)).
 

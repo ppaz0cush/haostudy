@@ -21,8 +21,8 @@ import { ViewOptions } from './ViewOptions';
 import { ViewTabs } from './ViewTabs';
 
 interface TableWorkspaceProps<T extends { id: Id }, F> {
-  /** What a row is, which is also what the side panel opens. */
-  noun: PeekTarget['type'];
+  /** What a row is. Except for boards, it is also what the side panel opens. */
+  noun: PeekTarget['type'] | 'board';
   icon: LucideIcon;
   view: TableView<F>;
   rows: readonly T[];
@@ -32,10 +32,14 @@ interface TableWorkspaceProps<T extends { id: Id }, F> {
   /** Replaces the filters while rows are selected. */
   renderBulkActions: (ids: readonly Id[]) => ReactNode;
   /** For the clicked row, or for the whole selection when that row is part of it. `key` belongs to the clicked one. */
-  getMenu: (rows: readonly T[], anchor: PopupAnchor, key: string) => MenuEntry[];
+  getMenu: (rows: readonly T[], anchor: PopupAnchor, key: string, clicked: T) => MenuEntry[];
   /** Shortcuts that act on the active row, by their keys in SHORTCUTS. */
   rowKeys: Record<string, (row: T, cell: (columnId: string) => HTMLElement, key: string) => void>;
-  onCreate: () => void;
+  onCreate: (button: HTMLElement) => void;
+  /** For rows that have no side panel, only a page. */
+  onOpen?: (row: T) => void;
+  /** Explains what a row is while there is none. */
+  emptyDescription?: string;
   /** More buttons next to "New". `orderedIds` are the visible rows from top to bottom. */
   renderActions?: (orderedIds: readonly Id[]) => ReactNode;
   /** The table is part of another page: saved views are left out. */
@@ -60,6 +64,8 @@ export function TableWorkspace<T extends { id: Id }, F>({
   getMenu,
   rowKeys,
   onCreate,
+  onOpen,
+  emptyDescription,
   renderActions,
   embedded,
 }: TableWorkspaceProps<T, F>) {
@@ -77,10 +83,17 @@ export function TableWorkspace<T extends { id: Id }, F>({
   );
 
   /** Lets the side panel step through the rows in their visible order. */
-  const rememberOrder = () => setPeekList(noun, arranged.orderedIds);
+  const rememberOrder = () => {
+    if (noun !== 'board') setPeekList(noun, arranged.orderedIds);
+  };
 
   const createButton = (
-    <Button size="sm" variant="primary" icon={Plus} onClick={onCreate}>
+    <Button
+      size="sm"
+      variant="primary"
+      icon={Plus}
+      onClick={(event) => onCreate(event.currentTarget)}
+    >
       {/* Next to a wide side panel only the icon fits. */}
       <span className="@max-xl:sr-only">New {noun}</span>
     </Button>
@@ -143,7 +156,8 @@ export function TableWorkspace<T extends { id: Id }, F>({
           openId={target?.type === noun ? target.id : null}
           onOpen={(row) => {
             rememberOrder();
-            open({ type: noun, id: row.id });
+            if (noun === 'board') onOpen?.(row);
+            else open({ type: noun, id: row.id });
           }}
           selection={selection}
           onSelectionChange={setSelection}
@@ -159,6 +173,7 @@ export function TableWorkspace<T extends { id: Id }, F>({
               selection.has(row.id) ? selected.flatMap((id) => byId.get(id) ?? []) : [row],
               anchor,
               key,
+              row,
             )
           }
           onRowKey={(event, row, cell, key) => {
@@ -173,6 +188,7 @@ export function TableWorkspace<T extends { id: Id }, F>({
             <EmptyState
               icon={icon}
               title={isFiltered ? `No ${noun} matches these filters` : `No ${noun}s yet`}
+              description={isFiltered ? undefined : emptyDescription}
               action={
                 isFiltered ? <Button onClick={clearFilter}>Clear filters</Button> : createButton
               }

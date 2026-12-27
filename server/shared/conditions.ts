@@ -69,7 +69,10 @@ export interface SqlFact {
   isFilled?: Condition;
 }
 
-export const linkSql = (table: 'concepts' | 'questions', list: 'topicIds' | 'conceptIds') => ({
+export const linkSql = (
+  table: 'concepts' | 'questions' | 'boards',
+  list: 'topicIds' | 'conceptIds',
+) => ({
   has: (value: Rule['value']): Condition =>
     matchesLinks(table, list as 'topicIds', value.map(String), 'any')[0]!,
   isFilled: matchesLinks(table, list as 'topicIds', undefined, 'filled')[0]!,

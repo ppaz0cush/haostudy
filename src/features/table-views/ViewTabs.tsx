@@ -16,7 +16,12 @@ import { OptionEditor } from '@/shared/ui/OptionEditor';
 import { openMenu, openPopover } from '@/shared/ui/overlays';
 import { useFittingTabs } from './use-fitting-tabs';
 import { useTabDrag } from './use-tab-drag';
-import { useTableView, type TableView, type TableViewStore } from './use-table-view';
+import {
+  useTableView,
+  type TableView,
+  type TableViewStore,
+  type AnyFilter,
+} from './use-table-view';
 import { ViewList } from './ViewList';
 
 interface ViewTabsProps {
@@ -39,7 +44,7 @@ const TAB =
   'relative -mb-px flex h-9 max-w-44 min-w-0 items-center border-b-2 border-transparent px-2.5 font-medium text-fg-muted outline-offset-[-3px] hover:text-fg';
 
 interface ViewNameProps {
-  source: TableViewStore<{ archived: boolean }>;
+  source: TableViewStore<AnyFilter>;
   /** Without it, the name is for a new view. */
   id?: Id;
   onDone: () => void;
@@ -58,7 +63,7 @@ function ViewName({ source, id, onDone }: ViewNameProps) {
 }
 
 /** In a popover, because the row may have no room for a field. */
-const askForName = (anchor: HTMLElement, source: TableViewStore<{ archived: boolean }>, id?: Id) =>
+const askForName = (anchor: HTMLElement, source: TableViewStore<AnyFilter>, id?: Id) =>
   openPopover(anchor, (close) => <ViewName source={source} id={id} onDone={close} />);
 
 /**

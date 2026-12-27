@@ -138,6 +138,26 @@ The app SHALL let the user write, change and empty the description of a board fr
 - **WHEN** the user presses Escape while editing the description
 - **THEN** it stays as it was before
 
+### Requirement: List of boards
+
+The app SHALL list all boards in a table with the same features as that of the concepts: filtered by words, by topic, by the concepts on them and with the advanced filter, sorted, grouped by topic, and with views that are saved for boards alone.
+
+#### Scenario: Boards that show something
+
+- **WHEN** the user filters by knowledge and chooses a concept
+- **THEN** the list has the boards on which that concept is, and with "Does not contain" all others
+
+#### Scenario: New board in a filtered list
+
+- **WHEN** the user creates a board while the filter asks every board for a topic
+- **THEN** the new board gets that topic
+
+#### Scenario: Several boards
+
+- **WHEN** the user selects several boards
+- **THEN** topics are added to all of them, or all are deleted, in one step that can be undone as one
+- **AND** the menu of a board is about that board alone, also while others are selected
+
 ### Requirement: Undo per board
 
 The app SHALL undo and redo everything done on a board, including renaming and connecting, and everything done outside of boards, such as deleting a concept or editing it in the panel. It SHALL take the newest step first and SHALL leave steps of other boards alone. The buttons in the header SHALL name and do the same as the keys.

@@ -1,3 +1,4 @@
+import type { BoardFilter } from '../queries/board-filter';
 import type { ConceptFilter } from '../queries/concept-filter';
 import type { QuestionFilter } from '../queries/question-filter';
 import type { Id, Timestamps } from './common';
@@ -28,4 +29,9 @@ export interface QuestionView extends SavedViewBase {
   filter: QuestionFilter;
 }
 
-export type SavedView = ConceptView | QuestionView;
+export interface BoardView extends SavedViewBase {
+  scope: 'boards';
+  filter: BoardFilter;
+}
+
+export type SavedView = ConceptView | QuestionView | BoardView;

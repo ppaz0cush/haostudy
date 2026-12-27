@@ -72,6 +72,13 @@ export const CONCEPT_FIELDS = [
 ] as const satisfies readonly ConditionField[];
 export type ConceptField = (typeof CONCEPT_FIELDS)[number];
 
+export const BOARD_FIELDS = [
+  'topics',
+  'concepts',
+  'words',
+] as const satisfies readonly ConditionField[];
+export type BoardField = (typeof BOARD_FIELDS)[number];
+
 export const operatorsOf = (field: ConditionField): readonly LinkMatch[] => ASKS[field];
 
 export const isGroup = <F extends string>(rule: Rule<F> | RuleGroup<F>): rule is RuleGroup<F> =>

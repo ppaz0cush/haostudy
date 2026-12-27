@@ -1,7 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { RecordChange } from '@/contract';
 import {
+  EMPTY_BOARD_FILTER,
   EMPTY_CONCEPT_FILTER,
+  filterBoards,
+  type Board,
+  type BoardField,
+  type BoardFilter,
   EMPTY_QUESTION_FILTER,
   type ConceptField,
   type Conditions,
@@ -20,7 +25,7 @@ import {
 } from '@/domain';
 import type { Overview } from '../overview/schema';
 import { startProgram, type Program } from '../testing/program';
-import { concept, connection, question, text, topic } from '../testing/records';
+import { board, concept, connection, place, question, text, topic } from '../testing/records';
 
 /**
  * The app filters with functions of the domain, and the server with SQL, because it cannot load everything for each
@@ -62,6 +67,21 @@ const valuesOf = <T>(changes: readonly RecordChange[]) => changes.map(({ value }
 const allConcepts = valuesOf<Concept>(concepts);
 const allQuestions = valuesOf<Question>(questions);
 
+const withFields = (change: RecordChange, fields: Partial<Board>) =>
+  ({ ...change, value: { ...change.value, ...fields } }) as RecordChange;
+const CONTENTS: Record<string, string[]> = {
+  brd_0: [],
+  brd_1: ['cpt_1', 'cpt_2'],
+  brd_2: ['cpt_2'],
+  brd_3: ['cpt_3'],
+};
+const boards = Object.keys(CONTENTS).map((id, index) =>
+  withFields(board(id), {
+    topicIds: pick([[], ['top_0'], ['top_1', 'top_0'], ['top_2']], index),
+    description: index % 2 ? 'Đồng bộ' : '',
+  }),
+);
+
 let program: Program;
 beforeAll(async () => {
   program = await startProgram();
@@ -73,6 +93,10 @@ beforeAll(async () => {
       connection(`rel_${source}`, source, target, 'rlt_related'),
     ),
     ...questions,
+    ...boards,
+    ...Object.entries(CONTENTS).flatMap(([id, conceptIds]) =>
+      conceptIds.map((conceptId) => place(`nod_${id}_${conceptId}`, id, conceptId)),
+    ),
   ]);
 });
 
@@ -227,6 +251,33 @@ describe('the advanced filter', () => {
       `/questions?advanced=${encodeURIComponent(advanced)}`,
     );
     expect(response.status).toBe(400);
+  });
+});
+
+describe('boards', () => {
+  it.each<[string, Partial<BoardFilter>]>([
+    ['topicIds=top_0,top_2', { topicIds: ['top_0', 'top_2'] }],
+    ['topicIds=top_1&topicMatch=none', { topicIds: ['top_1'], topicMatch: 'none' }],
+    ['topicMatch=empty', { topicMatch: 'empty' }],
+    ['conceptIds=cpt_1,cpt_3', { conceptIds: ['cpt_1', 'cpt_3'] }],
+    ['conceptIds=cpt_2&conceptMatch=none', { conceptIds: ['cpt_2'], conceptMatch: 'none' }],
+    ['conceptMatch=none', { conceptMatch: 'none' }],
+    ['conceptMatch=empty', { conceptMatch: 'empty' }],
+    ['conceptMatch=filled', { conceptMatch: 'filled' }],
+    ['text=dong', { text: 'dong' }],
+    ...[
+      all<BoardField>(rule('concepts', 'any', ['cpt_2']), rule('topics', 'none', ['top_1'])),
+      some<BoardField>(rule('concepts', 'empty'), rule('words', 'any', ['Đồng'])),
+    ].map((advanced): [string, Partial<BoardFilter>] => [asParameter(advanced), { advanced }]),
+  ])('with %s are those that the app shows', async (query, filter) => {
+    const expected = filterBoards(
+      valuesOf<Board>(boards),
+      { ...EMPTY_BOARD_FILTER, ...filter },
+      (id) => CONTENTS[id]!,
+    );
+    expect(expected).not.toEqual([]);
+    const { items } = await program.ask<{ items: Board[] }>('GET', `/boards?${query}`);
+    expect(idsOf(items)).toEqual(idsOf(expected));
   });
 });
 

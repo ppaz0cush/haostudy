@@ -748,6 +748,74 @@ test.describe('boards', () => {
     await expect(page.getByRole('textbox', { name: 'Board name' })).toHaveValue(name);
   });
 
+  test('the list is filtered by topic and by what is on a board, and that is saved as a view', async ({
+    page,
+  }) => {
+    await page.goto('/boards');
+    const table = page.getByRole('grid', { name: 'Boards' });
+    const count = async () => Number(await table.getAttribute('aria-rowcount'));
+    const all = await count();
+    const knowledge = page.getByRole('button', { name: /^(Filter by knowledge|Knowledge: )/ });
+    await knowledge.click();
+    await page.getByRole('combobox', { name: 'Concepts' }).fill('rate limiting');
+    await page.keyboard.press('Enter');
+    await expect.poll(count).toBeLessThan(all);
+    const showing = await count();
+    await page.getByRole('radio', { name: 'Does not contain' }).click();
+    await expect.poll(count).toBe(all - showing);
+    await page.getByRole('radio', { name: 'Contains', exact: true }).click();
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: /^Advanced/ }).click();
+    await page.getByRole('button', { name: 'Condition', exact: true }).click();
+    await page.getByRole('button', { name: /^Value/ }).click();
+    await page.getByRole('combobox', { name: 'Topics' }).fill('redis');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect.poll(count).toBeLessThan(showing);
+    const left = await count();
+
+    await page.getByRole('button', { name: 'Save current filters as a new view' }).click();
+    await page.keyboard.type('Limits');
+    await page.keyboard.press('Enter');
+    await page.getByRole('tab', { name: 'All boards' }).click();
+    await expect.poll(count).toBe(all);
+    await reload(page);
+    await page.getByRole('tab', { name: 'Limits' }).click();
+    await expect.poll(count).toBe(left);
+    // Every table has its own.
+    await page.goto('/questions');
+    await expect(page.getByRole('tab', { name: 'All questions' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Limits' })).toHaveCount(0);
+
+    await page.goto('/boards');
+    await page.getByRole('button', { name: 'New board' }).click();
+    await page.keyboard.type('Gets the topic');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('main').getByRole('link', { name: 'Redis' })).toBeVisible();
+  });
+
+  test('several boards get a topic or are deleted in one step', async ({ page }) => {
+    await page.goto('/boards');
+    const table = page.getByRole('grid', { name: 'Boards' });
+    const count = async () => Number(await table.getAttribute('aria-rowcount'));
+    const all = await count();
+    const rows = table.getByRole('row');
+    for (const index of [1, 2]) await rows.nth(index).getByRole('checkbox').click();
+    await page.getByRole('button', { name: 'Add topics' }).click();
+    await page.getByRole('combobox', { name: 'Topics' }).fill('testing');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await expect(table.getByText('Testing', { exact: true })).toHaveCount(2);
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect.poll(count).toBe(all - 2);
+    await page.keyboard.press('Control+z');
+    await expect.poll(count).toBe(all);
+    await page.keyboard.press('Control+z');
+    await expect(table.getByText('Testing', { exact: true })).toHaveCount(0);
+  });
+
   test('the description is edited from the menu, on the board and in the list', async ({
     page,
   }) => {
@@ -778,7 +846,7 @@ test.describe('boards', () => {
     await edit.click();
     await expect(field).toBeFocused();
     await page.keyboard.type('From the list');
-    await page.getByRole('heading', { name: 'Boards' }).click();
+    await page.getByText(/^\d+ boards$/).click();
     await expect(row).toContainText('From the list');
     await page.keyboard.press('Control+z');
     await expect(row).toContainText('Ngắn gọn 🚀');

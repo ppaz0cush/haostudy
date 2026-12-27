@@ -32,6 +32,8 @@ import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 
+const NONE: readonly Id[] = [];
+
 /** Changes to boards as a whole. */
 export const boardActions = {
   update(id: Id, patch: BoardPatch, label: string, scope = boardScope(id)): void {
@@ -70,9 +72,35 @@ export const boardActions = {
       action: { label: 'Undo', onClick: undoHandle() },
     });
   },
-};
 
-const NONE: readonly Id[] = [];
+  removeAll(ids: readonly Id[]): void {
+    const subject = plural(ids.length, 'board');
+    transact({ label: `Delete ${subject}` }, (tx) => {
+      for (const id of ids) deleteBoard(tx, id);
+    });
+    toast({
+      title: `Deleted ${subject}`,
+      description: `${ids.length === 1 ? 'It is' : 'They are'} in the trash. The concepts are still in Knowledge.`,
+      action: { label: 'Undo', onClick: undoHandle() },
+    });
+  },
+
+  /** Adds the topics that are chosen to all of these boards. */
+  addTopics(anchor: PopupAnchor, ids: readonly Id[]): void {
+    openTopicPicker(anchor, { get: () => NONE, subscribe: () => () => {} }, (added) => {
+      transact({ label: 'Add topic' }, (tx) => {
+        for (const id of ids) {
+          const topicIds = tx.get('boards', id)?.topicIds ?? NONE;
+          updateBoard(tx, id, { topicIds: [...new Set([...topicIds, ...added])] });
+        }
+      });
+      toast({
+        title: `Added topic to ${plural(ids.length, 'board')}`,
+        action: { label: 'Undo', onClick: undoHandle() },
+      });
+    });
+  },
+};
 
 export const chooseBoardTopics = (anchor: PopupAnchor, boardId: Id, scope?: string) =>
   openTopicPicker(

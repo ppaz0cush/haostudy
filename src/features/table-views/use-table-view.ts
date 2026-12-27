@@ -15,6 +15,12 @@ import { createPersistedStore, inParts } from '@/shared/lib/persisted-store';
 import { DEFAULT_TABLE_LAYOUT } from '@/shared/ui/data-table';
 import { toast } from '@/shared/ui/toast';
 
+/** What every filter has. Boards cannot be archived. */
+export interface AnyFilter {
+  text: string;
+  archived?: boolean;
+}
+
 interface WorkingView<F> {
   /** Null is the built-in view that shows everything. */
   viewId: Id | null;
@@ -66,7 +72,7 @@ export type TableViewStore<F> = {
 
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export function useTableView<F extends { archived: boolean }>(source: TableViewStore<F>) {
+export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
   const { name, scope, initial, store } = source;
   const { viewId, filter: storedFilter, layout } = useStore(store);
   // Filters saved by an earlier version may lack newer properties.
@@ -145,7 +151,7 @@ export function useTableView<F extends { archived: boolean }>(source: TableViewS
 }
 
 export type TableView<F> = Omit<
-  ReturnType<typeof useTableView<{ archived: boolean }>>,
+  ReturnType<typeof useTableView<AnyFilter>>,
   'filter' | 'setFilter' | 'liveFilter'
 > & {
   filter: F;
