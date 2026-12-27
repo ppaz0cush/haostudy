@@ -7,7 +7,7 @@ const DAY = 24 * 60 * 60_000;
 const LOG_KEPT_FOR = 90 * DAY;
 
 /** How long everything that an AI has done can be taken back. */
-const NOTES_KEPT_FOR = 365 * DAY;
+export const NOTES_KEPT_FOR = 365 * DAY;
 
 const names = (tables: readonly string[]) => tables.map((name) => `'${name}'`).join(', ');
 

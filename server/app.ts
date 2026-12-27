@@ -7,6 +7,7 @@ import {
   type ErrorBody,
   type ErrorCode,
 } from '@/contract';
+import { activityRoutes } from './activity/routes';
 import { aiRoutes } from './ai/routes';
 import { requireSession } from './auth/access';
 import { accountRoutes, signInRoutes } from './auth/routes';
@@ -123,6 +124,7 @@ export function createApp() {
   api.route('/', drawingRoutes);
   api.route('/', templateRoutes);
   api.route('/', settingsRoutes);
+  api.route('/', activityRoutes);
   api.route('/', backupRoutes);
 
   const app = createRouter();

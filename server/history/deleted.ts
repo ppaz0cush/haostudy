@@ -50,17 +50,23 @@ export const NUMBER_OF_TEXTS = [...new Set(TEXT_FIELDS.map(({ path }) => path))]
   .map((path) => `(r.before->>'${path}' IS NOT NULL)`)
   .join(' + ');
 
-/** Ids of the texts that belong to something that exists. */
-export const DOCUMENTS_OF_LIVING = TEXT_FIELDS.map(
-  ({ table, column }) =>
-    `SELECT ${column} AS id FROM ${table} WHERE workspace_id = ?1 AND ${column} IS NOT NULL`,
+/** The texts that belong to something that exists, and to what. */
+export const TEXTS_OF_LIVING = TEXT_FIELDS.map(
+  ({ name, table, column }) =>
+    `SELECT ${column} AS id, '${name}' AS owner_table, id AS owner_id FROM ${table}
+     WHERE workspace_id = ?1 AND ${column} IS NOT NULL`,
 ).join(' UNION ALL ');
 
 const FIELDS = TEXT_FIELDS.map(({ name, path }) => `('${name}', '${path}')`).join(', ');
 
-/** Ids of the texts that belong to something in the trash. */
-export const documentsOfDeleted = (condition?: string) => `
-  SELECT r.before->>f.column2 AS id FROM (${deletions(condition)}) d
-  CROSS JOIN (VALUES ${FIELDS}) f ON f.column1 = d.table_name
+/** The same of what is in the trash. */
+export const textsOfDeleted = (condition?: string) => `
+  SELECT r.before->>f.column2 AS id, d.table_name AS owner_table, d.record_id AS owner_id
+  FROM (${deletions(condition)}) d CROSS JOIN (VALUES ${FIELDS}) f ON f.column1 = d.table_name
   JOIN ${DELETED_RECORD}
   WHERE NOT d.is_back AND r.before->>f.column2 IS NOT NULL`;
+
+/** Only their ids. */
+export const DOCUMENTS_OF_LIVING = `SELECT id FROM (${TEXTS_OF_LIVING})`;
+export const documentsOfDeleted = (condition?: string) =>
+  `SELECT id FROM (${textsOfDeleted(condition)})`;

@@ -137,7 +137,7 @@ export async function readOutline(
   };
 }
 
-const noSuchJob = (id: Id): ApiError =>
+export const noSuchJob = (id: Id): ApiError =>
   new ApiError('not_found', `There is no job "${id}". GET /ai-activity lists all`);
 
 /** Something that the job has changed, with the notes that are to be taken back now, latest first. */
