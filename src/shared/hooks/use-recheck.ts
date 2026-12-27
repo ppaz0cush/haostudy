@@ -9,7 +9,7 @@ export function useRecheck(callback: () => void): void {
   const latest = useEffectEvent(callback);
   useEffect(() => {
     const run = () => document.visibilityState === 'visible' && latest();
-    const timer = setInterval(run, UI.checkInterval);
+    const timer = setInterval(run, UI.recheckInterval);
     document.addEventListener('visibilitychange', run);
     window.addEventListener('focus', run);
     window.addEventListener('online', run);

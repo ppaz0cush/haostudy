@@ -39,7 +39,7 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
    the `position` up to which this tab knows what others have done.
 3. The server stores the batch if nothing else was stored since. Otherwise it stores nothing and answers with what the tab has
    missed. `sync.ts` shows that, combines it with the changes that wait (`resolveChange`), and the queue tries again.
-4. The other tabs get a message. Other computers ask when their window gets the focus, and every 30 seconds.
+4. The other tabs get a message. Other computers ask when their window gets the focus, and every 10 seconds while it is visible.
 
 ## Rules
 

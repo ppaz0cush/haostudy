@@ -386,6 +386,25 @@ The app SHALL let the user draw boxes, arrows, lines and text, and place images,
 - **WHEN** a drawing was made with something this version cannot open
 - **THEN** its picture is still shown, and opening it explains the reason without changing it
 
+### Requirement: The picture of a drawing that others have changed
+
+After an AI or another computer has changed a drawing, the app SHALL NOT show the picture from before once it knows of the change, and SHALL make the new one by itself.
+
+#### Scenario: Visible in a tab
+
+- **WHEN** an AI changes a drawing that is visible in a tab
+- **THEN** within 10 seconds the tab shows that the picture is being made, and then the new one
+
+#### Scenario: No browser was open
+
+- **WHEN** an AI has changed a drawing while no browser was open
+- **THEN** the next one that shows the drawing makes the picture
+
+#### Scenario: Taken back
+
+- **WHEN** the change is undone, brought back, or an earlier version is restored
+- **THEN** the picture fits what the drawing is then
+
 ### Requirement: Copying drawings
 
 The app SHALL copy a drawing as a whole, and SHALL make every copy independent.

@@ -98,7 +98,7 @@ Templates SHALL NOT appear in tables, the search, practice, the graph, "Mentione
 
 ### Requirement: Templates for programs
 
-A program with a key SHALL be able to read all templates with their text, so that what it writes for the user has his headings.
+A program with a key or a connected AI SHALL be able to read all templates with their text, so that what it writes for the user has his headings. If it may write, it SHALL be able to create, change, sort and delete them as well.
 
 #### Scenario: An agent writes an answer
 

@@ -119,7 +119,7 @@ drawing.
   `/documents/<id>/blocks/<blockId>` changes it.
 - **A search or a list with words can be incomplete** when many texts have changed, such as after an import. The answer then has `isIncomplete`. Ask
   the same again, at once, until it is gone: each request prepares some of the texts. With `/search?partial=no` that is faster.
-- An open app shows changes within half a minute, and at once when the user comes back to it.
+- An open app shows changes within 10 seconds, and at once when the user comes back to it.
 
 ## Taking back
 

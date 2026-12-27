@@ -18,7 +18,7 @@ export async function connectAi(server: TestServer, name: string) {
 }
 export type Ai = Awaited<ReturnType<typeof connectAi>>;
 
-/** The app asks for changes when the user comes back to it. Otherwise a test would wait for half a minute. */
+/** The app asks for changes when the user comes back to it. Otherwise a test would wait for 10 seconds. */
 export const comeBack = (page: Page) =>
   page.evaluate(() => window.dispatchEvent(new Event('focus')));
 

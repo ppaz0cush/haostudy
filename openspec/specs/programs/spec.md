@@ -8,7 +8,7 @@ A script or an agent in a terminal can do with a key what the user can do in the
 
 ### Requirement: Everything the app can do
 
-The server SHALL let a program with a key read, search, create, change, connect, arrange and delete concepts, topics, pages, connections and their kinds, boards, questions, reviews and texts, and SHALL apply the same rules as the app. Drawings, saved views and attempts can only be read.
+The server SHALL let a program with a key read, search, create, change, connect, arrange and delete concepts, topics, pages, connections and their kinds, boards, questions, reviews, texts, drawings, templates and saved views, and SHALL apply the same rules as the app. Attempts can only be read.
 
 #### Scenario: One concept with everything
 
@@ -34,7 +34,7 @@ The server SHALL let a program with a key read, search, create, change, connect,
 #### Scenario: Visible in the app
 
 - **WHEN** a program changes something while the app is open
-- **THEN** the app shows it within half a minute, or at once when the user comes back to it, and the history names the key as the author
+- **THEN** the app shows it within 10 seconds, or at once when the user comes back to it, and the history names the key as the author
 - **AND** the user finds it in "AI activity", and can take it back there
 
 ### Requirement: Understandable without anything else
@@ -83,6 +83,30 @@ A program SHALL not be able to do anything that the user cannot undo, even when 
 
 - **WHEN** a program changes a text several times on one day, and the user notices it a week later
 - **THEN** what the user had written last is still among the earlier versions
+
+### Requirement: Bringing back
+
+A program SHALL be able to bring back an entry of the trash, an earlier version of a text or a drawing, and earlier values of a record, by the same rules as the app.
+
+#### Scenario: An entry of the trash
+
+- **WHEN** a program restores a deleted concept
+- **THEN** its text, its connections, its places on boards and the links of its questions are back, and the answer names what could not come back and why
+
+#### Scenario: An earlier text
+
+- **WHEN** a program restores an earlier version of a text or a drawing
+- **THEN** the present one is a version in its history
+
+#### Scenario: Practice
+
+- **WHEN** a program wants to restore practice alone, or an earlier state of an attempt
+- **THEN** the server refuses it, because practice comes back only together with its question
+
+#### Scenario: Very much at once
+
+- **WHEN** an entry of the trash has more than 500 records
+- **THEN** the server refuses it, changes nothing, and says that the user can restore it in the app
 
 ### Requirement: Several authors at once
 

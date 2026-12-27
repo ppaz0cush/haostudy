@@ -81,7 +81,7 @@ An AI has to be able to do whatever the user can do. So the tests compare the ap
 | Something that is only stored in the browser         | `src/app/ai-pages.test.tsx`                                                   |
 
 Exceptions are in `complete/exceptions.ts`, each with its reason, and the tests check the reasons: what only the user may do has to be refused to a key, what "only finds" must not write.
-"Nobody has made a tool yet" is no reason. `STEP_3` is for what `openspec/changes/add-ai-connection` still adds. When it is empty it goes, and never comes back.
+"Nobody has made a tool yet" is no reason.
 
 **What nobody notices:** something that a page works out in the browser from data that exist already, such as a new way of counting. If the user would ask an AI about it, it belongs into a
 service of the server, and there the tests see it.

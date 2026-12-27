@@ -67,6 +67,11 @@ The app SHALL show and restore earlier versions of the drawings in a text in the
 - **WHEN** a text contains several drawings
 - **THEN** each has its own versions, and a click on a drawing in an earlier text shows those of that drawing
 
+#### Scenario: The picture comes later
+
+- **WHEN** a browser has made the picture of what an AI has drawn
+- **THEN** that is no version of its own, and the AI stays the author
+
 ### Requirement: Earlier values of the other fields
 
 The app SHALL show what the title, description, note, status, priority, confidence, topics, related knowledge, references and dates of a concept or question were before, when they were changed and by whom, and SHALL restore a single value.

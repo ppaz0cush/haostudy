@@ -1,5 +1,5 @@
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { Page } from '@playwright/test';
+import { comeBack, connectAi } from './ai';
 import {
   canvas,
   drawBox,
@@ -41,33 +41,24 @@ const QUEUE = [
   { id: 'takes', kind: 'arrow', from: 'queue', to: 'worker', words: 'lấy việc' },
 ];
 
-/** A real client, as AIs use it. */
-async function connectAi(server: TestServer) {
-  const client = new Client({ name: 'test', version: '1' });
-  const headers = { Authorization: `Bearer ${await server.createKey('write')}` };
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL('/mcp', server.url), { requestInit: { headers } }),
-  );
-  const call = async (name: string, input: object) => {
-    const { content, isError } = await client.callTool({ name, arguments: { ...input } });
-    const [first] = content;
-    const text = first?.type === 'text' ? first.text : '';
-    if (isError) throw new Error(text);
-    return JSON.parse(text) as { id: string; text: string; metadata: { version: string } };
-  };
-  const fetch = (id: string) => call('fetch', { id });
+type Saved = Record<string, unknown>;
+
+async function drawWithAi(server: TestServer) {
+  const ai = await connectAi(server, 'ChatGPT');
+  const fetch = (id: string) =>
+    ai<{ text: string; metadata: { version: string } }>('fetch', { id });
   return {
     /** Reads it before, as an AI has to that changes something. */
-    save: async ({ id, ...drawing }: { id?: string; [field: string]: unknown }) => {
+    save: async ({ id, ...drawing }: Saved & { id?: string }) => {
       const known = id && { id, version: (await fetch(id)).metadata.version };
-      return call('save_drawing', { job: 'Hàng đợi', ...known, ...drawing });
+      return ai<{ id: string }>('save_drawing', { job: 'Hàng đợi', ...known, ...drawing });
     },
     /** Its elements, each of them on a line of its own. */
     read: async (id: string) =>
       (await fetch(id)).text
         .split('\n')
         .filter((line) => line.startsWith('{'))
-        .map((line) => JSON.parse(line) as Record<string, unknown>),
+        .map((line) => JSON.parse(line) as Saved),
   };
 }
 
@@ -103,9 +94,6 @@ async function watchPictures(page: Page): Promise<() => Promise<string[]>> {
   return () => page.evaluate(() => (window as unknown as { wrong: string[] }).wrong);
 }
 
-/** A page asks the server when the user comes back to it, and every half a minute. */
-const comeBack = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')));
-
 test('what an AI draws appears in open pages, and never with the picture from before', async ({
   page,
   context,
@@ -126,7 +114,7 @@ test('what an AI draws appears in open pages, and never with the picture from be
     uploadThroughput: 50_000,
   });
 
-  const ai = await connectAi(server);
+  const ai = await drawWithAi(server);
   const { id } = await ai.save({ into: CONCEPT, elements: QUEUE });
   for (const one of pages) {
     await comeBack(one);
@@ -152,7 +140,7 @@ test('words and arrows follow what the user moves in a drawing of an AI', async 
   page,
   server,
 }) => {
-  const ai = await connectAi(server);
+  const ai = await drawWithAi(server);
   const caption = 'Ai lấy việc từ hàng đợi';
   const { id } = await ai.save({ into: CONCEPT, caption, elements: QUEUE });
   await visit(page, `/concepts/${CONCEPT}`);
@@ -224,7 +212,7 @@ test('an AI changes one thing in a drawing by hand, and nothing else', async ({ 
   const before = await readElements(server, id);
   expect(before.map(({ type }) => type)).toEqual(['rectangle', 'text', 'image', 'freedraw']);
 
-  const ai = await connectAi(server);
+  const ai = await drawWithAi(server);
   const read = await ai.read(id);
   expect(read.map(({ kind }) => kind)).toEqual(['box', 'image', 'freehand']);
   const [box] = read;
@@ -248,7 +236,7 @@ test('an AI and the user change a drawing at the same time, and nothing is lost'
   page,
   server,
 }) => {
-  const ai = await connectAi(server);
+  const ai = await drawWithAi(server);
   const { id } = await ai.save({ into: CONCEPT, elements: QUEUE });
   await visit(page, `/concepts/${CONCEPT}`);
   await open(page, 'Cũ 🐢').click();
@@ -290,7 +278,7 @@ test('the user takes back what an AI has drawn, and has the right picture each t
   await waitUntilSaved(page);
   const id = (await page.locator('[data-picture-of]').getAttribute('data-picture-of'))!;
   const before = await readElements(server, id);
-  const ai = await connectAi(server);
+  const ai = await drawWithAi(server);
   const [box] = await ai.read(id);
   await ai.save({ id, elements: [{ id: box!['id'], words: 'Mới' }] });
   await comeBack(page);
