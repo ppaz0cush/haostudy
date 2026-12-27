@@ -29,6 +29,7 @@ export function workedOnSince(
   now: Pick<Tx, 'get'>,
   history: readonly EntityChange[],
   newBoards: ReadonlySet<Id>,
+  deleted: ReadonlySet<Id>,
 ): string[] | null {
   const { collection, id } = history[0]!;
   const fields = new Set<string>();
@@ -37,13 +38,15 @@ export function workedOnSince(
     if (found && !after) return [...fields]; // It was deleted, and somebody has restored it.
     if (found && after) {
       const boardId = 'boardId' in after ? after.boardId : id;
-      // That something else was deleted has changed it as well, which nobody has done here.
-      const rest: Field = {
-        ...afterDeletion(collection, after, (target, other) => !now.get(target, other)),
-      };
+      // That something else was deleted has changed it as well, which nobody has done here. This may be back already.
+      const isGone = (target: CollectionName, other: Id) => !now.get(target, other);
+      const rests: Field[] = [
+        { ...afterDeletion(collection, after, isGone) },
+        { ...afterDeletion(collection, after, (...it) => deleted.has(it[1]) || isGone(...it)) },
+      ];
       const current: Field = { ...found };
       for (const field of workedOnFields(after, found, newBoards.has(boardId))) {
-        if (!isSame(current[field], rest[field])) fields.add(field);
+        if (!rests.some((rest) => isSame(current[field], rest[field]))) fields.add(field);
       }
     }
     found = before;

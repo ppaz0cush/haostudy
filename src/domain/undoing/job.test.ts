@@ -30,6 +30,7 @@ import {
   deleteSubpage,
   deleteTopic,
   linkConcepts,
+  moveSubpage,
   recordReview,
   removeNodesFromBoard,
   removeReview,
@@ -156,14 +157,34 @@ describe('taking back what a job has created', () => {
     expect(countOf()).toEqual([0, 1, 0, 0, 0]);
   });
 
-  it('gives back what the user has made of it before the AI deleted it', () => {
-    const id = ai((tx) => concept(tx, 'Draft'));
-    ai((tx) => deleteConcepts(tx, [ai((other) => concept(other, 'Gone at once'))]));
-    he((tx) => updateConcepts(tx, [id], { title: 'My words' }));
-    ai((tx) => deleteConcepts(tx, [id]));
-    expect(undo()).toEqual(['My words: changed title']);
-    expect(state().concepts.size).toBe(1);
+  it('does not take the consequence of its own deletion for work of the user', () => {
+    const page = he((tx) =>
+      createSubpage(tx, { name: 'Java', scope: 'concepts', parentId: null })!,
+    );
+    const id = ai((tx) => createConcept(tx, { title: 'Threads', subpageIds: [page.id] }).id);
+    ai((tx) => deleteConcepts(tx, [id]), 'other');
+    ai((tx) => deleteSubpage(tx, page.id));
+    expect(undo('other')).toEqual([]);
+    expect(get('concepts', id)).toMatchObject({ subpageIds: [] });
+    // The subpage returns first, and then the concept looks as if somebody had taken it out of it.
+    expect(undo('job', { limit: 1 })).toEqual([]);
+    expect([has('subpages', page.id), has('concepts', id)]).toEqual([true, false]);
   });
+
+  it.each([Infinity, 1])(
+    'gives back what the user has made of it before the AI deleted it',
+    (limit) => {
+      const id = ai((tx) => concept(tx, 'Draft'));
+      ai((tx) => deleteConcepts(tx, [ai((other) => concept(other, 'Gone at once'))]));
+      he((tx) => {
+        updateConcepts(tx, [id], { title: 'My words' });
+        connect(tx, id, concept(tx, 'Mine'));
+      });
+      ai((tx) => deleteConcepts(tx, [id]));
+      expect(undo('job', { limit })).toEqual(['My words: changed title']);
+      expect(countOf()).toEqual([0, 2, 0, 0, 1]);
+    },
+  );
 });
 
 describe('taking back what a job has changed', () => {
@@ -341,6 +362,61 @@ describe('taking back what a job has deleted', () => {
     expect(get('relationships', first).label).toBe('khi hết hạn ⏳');
   });
 
+  it('gives back what the user had put there again himself, not what was there before', () => {
+    const { board, a, b } = he((tx) => {
+      const [one, two] = ['A', 'B'].map((title) => concept(tx, title)) as [Id, Id];
+      return { board: createBoard(tx, { name: 'Board' }).id, a: one, b: two };
+    });
+    const [first, second] = [3, 70].map((x) => {
+      const [node, connection] = he((tx): [Id, Id] => [place(tx, board, a, x), connect(tx, a, b)]);
+      he((tx) => updateRelationship(tx, connection, { label: `${x}` }));
+      ai((tx) => {
+        removeNodesFromBoard(tx, board, [node]);
+        deleteRelationships(tx, [connection]);
+      });
+      return connection;
+    }) as [Id, Id];
+    expect(undo()).toEqual(['something deleted: changed label']);
+    expect([...state().boardNodes.values()].map(({ x }) => x)).toEqual([70]);
+    expect([has('relationships', first), has('relationships', second)]).toEqual([false, true]);
+  });
+
+  it('does not lose anything when it returns bit by bit', () => {
+    const before = he((tx) => {
+      const topic = createTopic(tx, { name: 'Redis' }).id;
+      const page = createSubpage(tx, { name: 'Java', scope: 'concepts', parentId: null })!.id;
+      const inner = createSubpage(tx, { name: 'Luồng', scope: 'concepts', parentId: page })!.id;
+      const [a, b] = ['A', 'B'].map(
+        (title) => createConcept(tx, { title, topicIds: [topic], subpageIds: [inner] }).id,
+      ) as [Id, Id];
+      updateTopic(tx, topic, { fundamentalConceptIds: [b, a] });
+      const board = createBoard(tx, { name: 'Board' }).id;
+      place(tx, board, a, 9);
+      place(tx, board, b, 90);
+      connect(tx, a, b);
+      return { topic, page, inner, a, b, board };
+    });
+    const all = structuredClone(state());
+    ai((tx) => {
+      moveSubpage(tx, before.inner, null);
+      createSubpage(tx, { name: 'New', scope: 'concepts', parentId: before.inner });
+      deleteConcepts(tx, [before.b]);
+      deleteTopic(tx, before.topic);
+      deleteConcepts(tx, [before.a]);
+      const { id } = createConcept(tx, { title: 'A', subpageIds: [before.inner] });
+      place(tx, before.board, id, 500);
+    });
+    expect(undo('job', { limit: 1 })).toEqual([]);
+    for (const collection of Object.keys(all) as CollectionName[]) {
+      const [had, now] = [all[collection], state()[collection]].map((records) =>
+        [...records.values()]
+          .map((record) => ({ ...record, updatedAt: '' }))
+          .toSorted((x, y) => x.id.localeCompare(y.id)),
+      );
+      expect(now).toEqual(had);
+    }
+  });
+
   it('does not repeat what is there again, and says what has lost its place', () => {
     const { a, board, connection, node } = he((tx) => {
       const [one, two] = ['A', 'B'].map((title) => concept(tx, title)) as [Id, Id];
@@ -439,6 +515,14 @@ describe('taking back practice', () => {
     he((tx) => recordReview(tx, id, 1));
     expect(undo()).toEqual(['New: changed confidence']);
     expect(practice(id)).toEqual([1, 'null→1']);
+
+    forgetJobs();
+    const other = ai((tx) => createQuestion(tx, { title: 'Other' }).id);
+    const review = he((tx) => recordReview(tx, other, 4)!);
+    ai((tx) => removeReview(tx, review));
+    he((tx) => updateQuestions(tx, [other], { note: 'Mine' }));
+    expect(undo('job', { limit: 1 })).toEqual(['Other: changed note confidence']);
+    expect(get('questions', other)).toMatchObject({ confidence: 4, reviewCount: 1 });
   });
 
   it('does not confuse the topics that a question got from its concepts', () => {

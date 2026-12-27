@@ -24,6 +24,7 @@ import {
   isSameConnection,
   linkConcepts,
   linkFieldsOf,
+  moveSubpage,
   recordReview,
   removeNodesFromBoard,
   removeReview,
@@ -69,7 +70,13 @@ function doSomething(tx: Tx, below: (limit: number) => number, words: string): s
     createTopic: () => createTopic(tx, { name: words }),
     createBoard: () => createBoard(tx, { name: words, topicIds: some('topics') }),
     createKind: () => createRelationshipType(tx, { name: words, directed: below(2) > 0 }),
-    createSubpage: () => createSubpage(tx, { name: words, scope: 'concepts', parentId: null }),
+    createSubpage: () => {
+      const parentId = below(2) > 0 ? any('subpages') : null;
+      createSubpage(tx, { name: words, scope: 'concepts', parentId });
+    },
+    moveSubpage: () => {
+      moveSubpage(tx, any('subpages'), below(3) > 0 ? any('subpages') : null);
+    },
     createQuestion: () => createQuestion(tx, { title: words, conceptIds: some('concepts') }),
     place: () => addConceptToBoard(tx, any('boards'), any('concepts'), { x: below(9), y: 0 }),
     connect: () =>
@@ -160,9 +167,9 @@ function startWatching(seed: number) {
         for (const id of old.keys()) if (who !== 'job' && !now.has(id)) his.delete(id);
       }
     },
-    undo(job: string) {
-      log.push('', ...show(), `undo ${job}`);
-      const stays = [...takeBack(job)];
+    undo(job: string, limit: number) {
+      log.push('', ...show(), `undo ${job}, ${limit} at once`);
+      const stays = [...takeBack(job, { limit })];
       log.push(...show(), ...stays.map((stay) => JSON.stringify(stay)), '');
       const reasons = new Set(stays.map(([{ id }]) => id));
       const where = log.join('\n');
@@ -209,18 +216,19 @@ it('leaves nothing broken and loses nothing, whatever both have done', () => {
     const { below, act, undo } = startWatching(seed);
     for (let count = 0; count < 25; count += 1) act('he');
     const before = show();
+    const limit = [Infinity, 1, 5][below(3)]!;
     const others = [[], ['he'], ['he', 'other'], ['other']][below(4)]!;
     for (let count = 0; count < 15; count += 1) act(['job', ...others][below(others.length + 1)]!);
     const left = show();
-    const where = undo('job');
+    const where = undo('job', limit);
     if (others.length === 0) expect(show(), where).toEqual(before);
     if (below(2) === 0) {
-      undo('job/undo');
+      undo('job/undo', limit);
       expect(show(), where).toEqual(left);
       continue;
     }
     for (let count = 0; count < 4; count += 1) act(['he', ...others][below(others.length + 1)]!);
-    undo('job/undo');
-    if (others.includes('other')) undo('other');
+    undo('job/undo', limit);
+    if (others.includes('other')) undo('other', limit);
   }
 });

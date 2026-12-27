@@ -168,7 +168,7 @@ export function repairReferences(tx: Tx, records: readonly RecordRef[]): void {
 }
 
 /** The lists in which records refer to others. */
-const listsOf = (collection: CollectionName) =>
+export const listsOf = (collection: CollectionName) =>
   linkFieldsOf(collection).filter(([field]) => field.endsWith('Ids'));
 
 /** Also those that are in a list twice, which means nothing and is stored once. */

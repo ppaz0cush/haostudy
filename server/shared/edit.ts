@@ -38,10 +38,14 @@ const LONGEST_WAIT = 100;
  * The way in which programs change something: takes the records out of the database, applies operations of the
  * domain, and saves like the app does. So open tabs learn about it, and the history knows what was there before.
  */
-export async function edit<T extends object>(editor: Editor, task: Edit<T>): Promise<T> {
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+export const edit = <T extends object>(editor: Editor, task: Edit<T>): Promise<T> =>
+  untilSaved(() => tryEdit(editor, task));
+
+/** Looks and saves again as long as somebody else has saved in between. */
+export async function untilSaved<T>(save: () => Promise<T>, attempts = ATTEMPTS): Promise<T> {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
-      return await tryEdit(editor, task);
+      return await save();
     } catch (error) {
       const wasOvertaken =
         error instanceof ApiError && ['behind', 'workspace_replaced'].includes(error.code);

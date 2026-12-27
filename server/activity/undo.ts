@@ -1,0 +1,146 @@
+import { isContentTable, type RecordChange } from '@/contract';
+import { nextPortion, type Id } from '@/domain';
+import { ApiError } from '../http/errors';
+import { requireValid } from '../records/validate';
+import { untilSaved } from '../shared/edit';
+import { saveChanges } from '../workspaces/save';
+import { isRefusedByGuard, positionOf } from '../workspaces/workspaces';
+import { findWorkedOn, takeBackContents } from './contents';
+import { noteBatch } from './notes';
+import {
+  openNotes,
+  readOutline,
+  thingsToTakeBack,
+  undoingOf,
+  type Note,
+  type Outline,
+  type Remainder,
+  type Thing,
+} from './outline';
+import { rememberProgress, type Marks } from './progress';
+import { nameOtherJobs } from './reasons';
+import { takeBackRecords } from './records';
+import { takeBackSettings } from './settings';
+
+/** How much one request takes back, roughly in characters, so that the computing time of the free plan is enough. */
+const PORTION = 300_000;
+/** Each one asks the database about ten times, and a request may do that 50 times. */
+const ATTEMPTS = 4;
+
+export interface Progress {
+  /** How many of the things that the job has changed are still to come. */
+  left: number;
+  changed: number;
+  stays: Map<Note, Remainder>;
+}
+
+/**
+ * Takes back what a job has done, or brings it back, and what others have done since stays. A large job needs several calls,
+ * until nothing is left. Whatever happens in between, everything fits together after each of them.
+ */
+export const takeBack = (
+  db: D1Database,
+  jobId: Id,
+  isBringingBack: boolean,
+  actor: string,
+  limit = PORTION,
+): Promise<Progress> =>
+  untilSaved(async () => {
+    const outline = await readOutline(db, jobId, isBringingBack);
+    const { open, isRest } = openNotes(outline);
+    const [settings, others] = [true, false].map((isSetting) =>
+      open.filter(({ table }) => (table === 'settings') === isSetting),
+    ) as [Note[], Note[]];
+    const chosen =
+      settings.length > 0
+        ? await takeBackSettings(db, outline, settings, others.length === 0)
+        : { changed: 0, stays: new Map<Note, Remainder>() };
+    if (others.length === 0) return { ...chosen, left: 0 };
+    const { left, changed, stays } = await takeBackPortion(
+      db,
+      outline,
+      others,
+      isRest,
+      actor,
+      limit,
+    );
+    return {
+      left,
+      changed: chosen.changed + changed,
+      stays: new Map([...chosen.stays, ...stays]),
+    };
+  }, ATTEMPTS);
+
+async function takeBackPortion(
+  db: D1Database,
+  outline: Outline,
+  open: readonly Note[],
+  isRest: boolean,
+  actor: string,
+  limit: number,
+): Promise<Progress> {
+  const { portion, left } = nextPortion(thingsToTakeBack(outline, open), limit);
+  const [texts, records] = [true, false].map((isContent) =>
+    portion.filter(({ table }) => isContentTable(table) === isContent),
+  ) as [Thing[], Thing[]];
+  const workedOn = await findWorkedOn(db, outline, records);
+  const contents = await takeBackContents(db, outline.workspace.id, texts, workedOn.drawings);
+  const others = await takeBackRecords(db, outline, records, workedOn, contents.changes);
+  await nameOtherJobs(db, outline, [...contents.clues, ...others.clues]);
+
+  const stays = new Map([...contents.stays, ...others.stays]);
+  const changes = [...contents.changes, ...others.changes];
+  const isLast = left.length === 0;
+  const later = new Set(left);
+  const done = new Set(portion.flatMap((it) => (later.has(it) ? [] : it.notes)));
+  const marks: Marks = new Map(
+    open.flatMap((note): [Note, Remainder | null | 'later'][] => {
+      if (isLast || done.has(note)) return [[note, stays.get(note) ?? null]];
+      return isRest ? [[note, 'later']] : [];
+    }),
+  );
+  await save(db, outline, changes, actor, rememberProgress(db, outline, marks, isLast));
+  return {
+    left: left.length,
+    changed: changes.length,
+    stays: new Map([...stays].filter(([note]) => isLast || done.has(note))),
+  };
+}
+
+/** As one change like any other, so open tabs get it and the history knows about it. */
+async function save(
+  db: D1Database,
+  { workspace, jobId, isBringingBack }: Outline,
+  changes: readonly RecordChange[],
+  actor: string,
+  progress: readonly D1PreparedStatement[],
+): Promise<void> {
+  const since = positionOf(workspace);
+  if (changes.length > 0) {
+    requireValid(changes, Number.POSITIVE_INFINITY);
+    const batch = { workspaceId: workspace.id, revision: since.revision + 1 };
+    const tables = new Set(changes.map(({ table }) => table));
+    await saveChanges(
+      db,
+      workspace.id,
+      { since, batch: crypto.randomUUID(), changes: [...changes], lost: [], late: false },
+      actor,
+      [...(isBringingBack ? [] : noteBatch(db, batch, undoingOf(jobId), tables)), ...progress],
+    );
+    return;
+  }
+  try {
+    await db.batch([
+      db
+        .prepare(
+          `UPDATE workspaces SET revision = iif(status = 'current' AND revision = ?2 AND head = ?3, revision, NULL)
+           WHERE id = ?1`,
+        )
+        .bind(workspace.id, since.revision, since.head),
+      ...progress,
+    ]);
+  } catch (error) {
+    if (!isRefusedByGuard(error)) throw error;
+    throw new ApiError('behind', 'Something else was saved in the meantime');
+  }
+}

@@ -1,12 +1,14 @@
 import {
   ensureFallbackRelationshipType,
   isSame,
+  nextPortion,
   takeBackJob,
   type CollectionName,
   type Collections,
   type Id,
   type JobNote,
   type RecordRef,
+  type Stay,
   type Tx,
   type Use,
 } from '@/domain';
@@ -61,25 +63,73 @@ const nameOf = ({ collection, id }: RecordRef): string => {
   return record.title ?? record.name ?? collection;
 };
 
+interface Others {
+  rewritten?: Id[];
+  mentions?: Use[];
+  /** How much goes back at once. */
+  limit?: number;
+}
+
 /** Takes a job back, which is noted like another job. Returns what stays, and why. */
-export function takeBack(job = 'job', others: { rewritten?: Id[]; mentions?: Use[] } = {}) {
-  const all = notesOf(job);
-  const created = all
-    .filter((note, index) => !note.before && all.findIndex(({ id }) => id === note.id) === index)
-    .filter(({ collection, id }) => has(collection, id));
-  const isTouched = ({ id, collection, after }: JobNote) =>
-    get(collection, id) !== after || all.filter((note) => note.id === id).length > 1;
-  const now = createRecordingTx();
-  return ai(
-    (tx) =>
-      takeBackJob(tx, now, {
-        notes: all.filter((note) => !created.includes(note) || isTouched(note)).toReversed(),
-        created: created.map(({ collection, id }) => ({ collection, id })),
-        rewritten: new Set(others.rewritten),
-        uses: others.mentions ?? [],
-      }).stays,
-    `${job}/undo`,
-  );
+export function takeBack(job = 'job', { rewritten, mentions, limit = Infinity }: Others = {}) {
+  const stays = new Map<RecordRef, Stay>();
+  const histories = [...Map.groupBy(notesOf(job).toReversed(), ({ id }) => id).values()];
+  let left = histories.map((history) => ({ ...describe(history), history }));
+  // What undoing has restored was there before the job, so arranging it is work like any other.
+  const isNewBoard = ({ isCreated, table }: Noted) =>
+    isCreated && table === 'boards' && !job.endsWith('/undo');
+  const newBoards = new Set(left.filter(isNewBoard).map(({ id }) => id));
+  const deletions = histories.flat().filter(({ before, after }) => before && !after);
+  while (left.length > 0) {
+    const { portion, left: later } = nextPortion(left, limit);
+    left = later;
+    const isCreation = ({ isCreated, table, id }: Noted) => isCreated && has(table, id);
+    const isUntouched = (it: Noted) =>
+      isCreation(it) && it.history.length === 1 && get(it.table, it.id) === it.history[0]!.after;
+    // Topics return before their fundamental concepts, and somebody can have restored something else.
+    const returned = histories.filter(
+      (it) =>
+        !it[0]!.after &&
+        has(it[0]!.collection, it[0]!.id) &&
+        (it[0]!.collection === 'topics' || later.some(({ history }) => history === it)),
+    );
+    const now = createRecordingTx();
+    const result = ai(
+      (tx) =>
+        takeBackJob(tx, now, {
+          notes: [
+            ...portion.flatMap((it) => (isUntouched(it) ? [] : it.history)),
+            ...returned.filter((it) => !portion.some(({ history }) => history === it)).flat(),
+          ],
+          created: portion
+            .filter(isCreation)
+            .map(({ table, id }): RecordRef => ({ collection: table, id })),
+          newBoards,
+          deleted: new Set(deletions.map(({ id }) => id)),
+          rewritten: new Set(rewritten),
+          uses: mentions ?? [],
+        }),
+      `${job}/undo`,
+    );
+    for (const [ref, stay] of result.stays) stays.set(ref, stay);
+  }
+  return stays;
+}
+
+type Noted = ReturnType<typeof describe> & { history: JobNote[] };
+
+function describe(history: readonly JobNote[]) {
+  const { collection, id, after } = history[0]!;
+  const { before } = history.at(-1)!;
+  const record: Record<string, unknown> = { ...before, ...after };
+  return {
+    table: collection,
+    id,
+    isCreated: !before,
+    isDeleted: !after,
+    questionId: record.questionId as Id | undefined,
+    cost: 1,
+  };
 }
 
 /** Does the same, and says it in words like "Kafka: needed by Java → Kafka". */

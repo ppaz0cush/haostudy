@@ -6,9 +6,9 @@ import {
 } from '../entities';
 import { summarizeReviews, takeBackCorrection } from '../operations/questions';
 import { isSameConnection } from '../operations/relationships';
-import { fitRestored } from '../operations/restoring';
+import { fitRestored, listsOf } from '../operations/restoring';
 import { indexBy } from '../queries/indexes';
-import { textFieldsOf } from '../references';
+import { idsIn, textFieldsOf } from '../references';
 import { isSame } from '../same';
 import type { CollectionName, EntityChange, Tx } from '../transaction';
 import { neededOf, removeCreated, workedOnSince, type RecordRef, type Use } from './created';
@@ -30,6 +30,10 @@ export interface JobChanges {
   notes: readonly JobNote[];
   /** Everything that it has created and that still exists. */
   created: readonly RecordRef[];
+  /** The boards that it has created, also those that are gone. Arranging something on them is no work of its own. */
+  newBoards: ReadonlySet<Id>;
+  /** What it has deleted, also what is back already. */
+  deleted: ReadonlySet<Id>;
   /** Created things in whose text or drawing somebody else has worked. */
   rewritten: ReadonlySet<Id>;
   /** What needs something created: records that are not in `tx`, and the owners of texts that mention it. */
@@ -50,13 +54,12 @@ type Stays = Map<RecordRef, Stay>;
 export function takeBackJob(
   tx: Tx,
   now: Lookup,
-  { notes, created, rewritten, uses }: JobChanges,
+  { notes, created, newBoards, deleted, rewritten, uses }: JobChanges,
 ): { stays: ReadonlyMap<RecordRef, Stay>; going: RecordRef[] } {
   const stays: Stays = new Map();
   const existing = new Map(created.map((ref) => [ref.id, ref]));
   const isNew = new Set(existing.keys());
   const workedOn = new Set<Id>();
-  const newBoards = new Set(created.flatMap((it) => (it.collection === 'boards' ? it.id : [])));
 
   for (const { collection, id } of created) {
     if (!rewritten.has(id)) continue;
@@ -67,11 +70,12 @@ export function takeBackJob(
     const creation = history.at(-1)!;
     if (creation.before) continue;
     isNew.add(id);
-    const fields = workedOnSince(now, history, newBoards);
+    const fields = workedOnSince(now, history, newBoards, deleted);
     if (!fields) continue;
     workedOn.add(id);
     const ref = existing.get(id) ?? creation;
-    stays.set(ref, { because: 'changed', fields: [...fields, ...(stays.get(ref)?.fields ?? [])] });
+    const all = new Set([...fields, ...(stays.get(ref)?.fields ?? [])]);
+    stays.set(ref, { because: 'changed', fields: [...all] });
   }
 
   // What was created and goes is not taken back one by one.
@@ -86,6 +90,7 @@ export function takeBackJob(
   const going = created.filter((ref) => !stays.has(ref));
   removeCreated(tx, going);
 
+  completeLists(tx, now, changes);
   fitRestored(tx, now, changes);
   findLostLabels(tx, changes, stays);
   for (const { collection, id, before, after } of changes) {
@@ -111,12 +116,13 @@ const ratingOf = ({ confidence, lastReviewedAt }: Rating): Rating => ({
  */
 function takeBackChanges(tx: Tx, notes: readonly JobNote[], stays: Stays): ReadonlyMap<Id, Rating> {
   const ratings = new Map<Id, Rating>();
+  const repeated = findRepeated(notes);
   for (const note of notes) {
     const { collection, id, before, after } = note;
     if (!before) continue;
     const current = tx.get(collection, id);
     if (!after) {
-      if (!current) tx.put(collection, before);
+      if (!current && !repeated.has(note)) tx.put(collection, before);
       continue;
     }
     if (!current) {
@@ -129,6 +135,25 @@ function takeBackChanges(tx: Tx, notes: readonly JobNote[], stays: Stays): Reado
     if (stayed.length > 0) stays.set(note, { because: 'changed', fields: stayed });
   }
   return ratings;
+}
+
+/** What the job had removed before somebody put it back, and the job removed that as well. Only the last one returns. */
+function findRepeated(notes: readonly JobNote[]): ReadonlySet<JobNote> {
+  const removed = indexBy(notes, ({ collection, before, after }) => {
+    if (!before || after) return [];
+    if (collection === 'boardNodes') return [`${before.boardId} ${before.conceptId}`];
+    if (collection !== 'relationships') return [];
+    return [[before.sourceId, before.targetId].toSorted().join(' ')];
+  });
+  const isRepeated = (note: JobNote, later: JobNote) =>
+    note.collection !== 'relationships' ||
+    later.collection !== 'relationships' ||
+    isSameConnection(note.before!, later.before!);
+  return new Set(
+    [...removed.values()].flatMap((same) =>
+      same.filter((note, index) => same.slice(0, index).some((later) => isRepeated(note, later))),
+    ),
+  );
 }
 
 /** Returns false when somebody has set another confidence since. A later review is no reason to tell: it is the new one. */
@@ -214,6 +239,24 @@ function leaveOut(tx: Tx, notes: readonly JobNote[], stays: Stays): void {
   }
 }
 
+/** What was deleted can have returned before other things that belong to it, and now they return. */
+function completeLists(tx: Tx, now: Lookup, notes: readonly JobNote[]): void {
+  for (const { collection, id, before, after } of notes) {
+    const found = now.get(collection, id);
+    if (!before || after || !found) continue;
+    for (const [field, target] of listsOf(collection)) {
+      const [had, has] = [idsIn(before, field), idsIn(found, field)];
+      const returns = (other: Id) => !now.get(target, other) && tx.get(target, other);
+      if (!had.some(returns)) continue;
+      const complete = [
+        ...had.filter((other) => has.includes(other) || returns(other)),
+        ...has.filter((other) => !had.includes(other)),
+      ];
+      tx.update(collection, id, { [field]: complete });
+    }
+  }
+}
+
 /** A connection does not return when there is one again that says the same. Its label can have been written by somebody. */
 function findLostLabels(tx: Tx, notes: readonly JobNote[], stays: Stays): void {
   for (const note of notes) {
@@ -229,5 +272,9 @@ function findLostLabels(tx: Tx, notes: readonly JobNote[], stays: Stays): void {
 
 /** All that was done to a record stays, so that nothing is missing when it returns later. */
 function leave(notes: readonly JobNote[], id: Id, stays: Stays, stay: Stay): void {
-  for (const note of notes) if (note.id === id) stays.set(note, stay);
+  for (const note of notes) {
+    if (note.id !== id) continue;
+    const fields = [...new Set([...(stay.fields ?? []), ...(stays.get(note)?.fields ?? [])])];
+    stays.set(note, fields.length > 0 ? { ...stay, fields } : stay);
+  }
 }

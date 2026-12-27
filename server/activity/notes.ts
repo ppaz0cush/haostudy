@@ -18,7 +18,7 @@ const noteFrom = (source: string) => `
      ORDER BY n.first_revision DESC LIMIT 1), c.revision), c.revision, ?1, ?2, c.before, c.after
   FROM (${source}) c WHERE true
   ON CONFLICT (workspace_id, table_name, record_id, first_revision)
-  DO UPDATE SET revision = excluded.revision, after = excluded.after, undone = 0`;
+  DO UPDATE SET revision = excluded.revision, after = excluded.after, undone = 0, stayed = NULL`;
 
 /** How a record in the row \`c\` of "changes" was before, and how it is now. */
 function statesOf(table: TableName): { before: string; after: string } {
@@ -45,9 +45,9 @@ interface Batch {
  * Statements that note everything in a batch, from what the history has about it. So nothing that is ever stored can be
  * forgotten here. They have to run after the batch, in the same step.
  */
-const noteBatch = (
+export const noteBatch = (
   db: D1Database,
-  { workspaceId, revision }: Pick<Batch, 'workspaceId' | 'revision'>,
+  { workspaceId, revision }: Omit<Batch, 'actor'>,
   jobId: Id,
   tables: ReadonlySet<TableName>,
 ): D1PreparedStatement[] =>
@@ -69,10 +69,7 @@ export const noteChanges = (
   tables: ReadonlySet<TableName>,
 ): D1PreparedStatement[] => [goOn(db, job, batch.actor), ...noteBatch(db, batch, job.id, tables)];
 
-/**
- * Notes settings that are about to be changed. They belong to no workspace and have no revision, so the notes about each
- * of them are counted. Has to run before.
- */
+/** Notes settings that are about to be changed for a job, which goes on by it. */
 export const noteSettings = (
   db: D1Database,
   actor: string,
@@ -80,6 +77,22 @@ export const noteSettings = (
   settings: Settings,
 ): D1PreparedStatement[] => [
   goOn(db, job, actor),
+  noteValues(
+    db,
+    job.id,
+    Object.entries(settings).map(([name, value]) => [name, JSON.stringify(value)]),
+  ),
+];
+
+/**
+ * Notes what settings are about to become, as JSON. They belong to no workspace and have no revision, so the notes about each
+ * of them are counted. Has to run before.
+ */
+export const noteValues = (
+  db: D1Database,
+  jobId: Id,
+  values: readonly (readonly [name: string, value: string])[],
+): D1PreparedStatement =>
   db
     .prepare(
       noteFrom(`SELECT w.id AS workspace_id, 'settings' AS table_name, r.key AS record_id,
@@ -89,16 +102,7 @@ export const noteSettings = (
         FROM workspaces w CROSS JOIN json_each(?3) r LEFT JOIN settings s ON s.name = r.key
         WHERE w.status = 'current' AND s.value IS NOT r.value`),
     )
-    .bind(
-      job.id,
-      currentSchemaVersion(),
-      JSON.stringify(
-        Object.fromEntries(
-          Object.entries(settings).map(([name, value]) => [name, JSON.stringify(value)]),
-        ),
-      ),
-    ),
-];
+    .bind(jobId, currentSchemaVersion(), JSON.stringify(Object.fromEntries(values)));
 
 /** The job lasts longer by it. When all data were replaced in the meantime, there is no such job in the new ones yet. */
 const goOn = (db: D1Database, { id, sessionId, title }: Job, actor: string): D1PreparedStatement =>

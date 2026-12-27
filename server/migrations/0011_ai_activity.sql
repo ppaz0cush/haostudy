@@ -24,8 +24,8 @@ CREATE TABLE ai_changes (
   data_version INTEGER NOT NULL,         -- of the data format in which the records are written
   before TEXT,                           -- the record; for a text or drawing the batch that wrote this version; null: there was none
   after TEXT,                            -- the same for what the job has made of it; null: it was deleted
-  undone INTEGER NOT NULL DEFAULT 0,     -- 1 when nothing of it is left to be taken back
-  stayed TEXT,                           -- what was not taken back and why, as JSON
+  undone INTEGER NOT NULL DEFAULT 0,     -- 1: nothing of it is left to be taken back; 2: something has stayed
+  stayed TEXT,                           -- what that is, and why, as JSON
   PRIMARY KEY (workspace_id, table_name, record_id, first_revision)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX ai_changes_by_job ON ai_changes (workspace_id, job_id);
