@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import type { ActivityStay } from '@/contract';
 import { readJobChanges } from '../../activity/detail';
 import { listJobs } from '../../activity/list';
 import { jobFilter } from '../../activity/schema';
@@ -6,11 +7,18 @@ import { describeProgress } from '../../activity/stays';
 import { takeBack } from '../../activity/undo';
 import { actorOf } from '../../auth/access';
 import { pageQuery } from '../../http/schemas';
+import { nameInApi } from '../names';
 import { defineTool, type Tool } from '../tool';
 
 /** Even with long titles, so many fit into an answer. */
 const AT_ONCE = 20;
 const EXPLAINED = 25;
+
+/** With the names of the fields that the other tools take. */
+const inApi = (stay: ActivityStay): ActivityStay => ({
+  ...stay,
+  fields: stay.fields.map(nameInApi),
+});
 
 export const listAiActivityTool = defineTool({
   name: 'list_ai_activity',
@@ -30,8 +38,16 @@ With \`job\` you see everything in one of them: what was created, changed and de
     offset: pageQuery.offset,
   }),
   covers: ['GET /ai-activity', 'GET /ai-activity/{id}'],
-  run: ({ env }, { job, actor, record, ...page }) =>
-    job ? readJobChanges(env.DB, job, page) : listJobs(env.DB, page, { actor, record }),
+  async run({ env }, { job, actor, record, ...page }) {
+    if (!job) return listJobs(env.DB, page, { actor, record });
+    const changes = await readJobChanges(env.DB, job, page);
+    const items = changes.items.map(({ fields, stays, ...thing }) => ({
+      ...thing,
+      fields: fields.map((field) => ({ ...field, name: nameInApi(field.name) })),
+      stays: stays && inApi(stays),
+    }));
+    return { ...changes, items };
+  },
 });
 
 const undoInput = z.strictObject({
@@ -55,6 +71,7 @@ A large job takes several calls: call it again with the same input until \`left\
     const { job, bringBack } = undoInput.parse(input);
     const progress = await takeBack(env.DB, job, bringBack, actorOf(session));
     const answer = await describeProgress(env.DB, job, progress);
-    return { ...answer, stays: answer.stays.slice(0, EXPLAINED) };
+    const stays = answer.stays.slice(0, EXPLAINED);
+    return { ...answer, stays: stays.map((it) => ({ ...it, stays: inApi(it.stays) })) };
   },
 };

@@ -5,6 +5,7 @@ import type { AiJob } from '@/contract';
 import type { UndoDirection } from '@/data';
 import { routes } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
+import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { ChangeList } from './ChangeList';
@@ -111,7 +112,7 @@ function JobState({ job }: { job: AiJob }) {
     return (
       <p role="status" className="mt-1 animate-appear font-medium">
         {running.direction === 'undo' ? 'Undoing' : 'Bringing back'}…
-        {running.left !== null && ` ${running.left.toLocaleString('en')} steps to go`}
+        {running.left !== null && ` ${plural(running.left, 'step')} to go`}
       </p>
     );
   }

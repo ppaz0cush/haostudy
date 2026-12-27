@@ -1,7 +1,7 @@
 import type { ActivityStay, ActivityThing, ActivityType, AiJob } from '@/contract';
 import type { TakenBack, UndoDirection } from '@/data';
 import { sayAll } from '@/features/history';
-import { labelsOf, titleOf } from './fields';
+import { areTexts, forSentence, titleOf } from './fields';
 import { sayCounts, totalOf } from './kinds';
 
 /** "AI: Claude" is called Claude, and a program like its key. */
@@ -23,7 +23,7 @@ const shorten = (text: string): string => {
 };
 
 /** The same as somebody who has done something. */
-function nameOfDoer(job: Pick<AiJob, 'title' | 'actor'>): string {
+export function nameOfDoer(job: Pick<AiJob, 'title' | 'actor'>): string {
   const { name } = writerOf(job.actor);
   return job.title ? `${nameOfJob(job)} by ${name}` : name;
 }
@@ -34,6 +34,7 @@ function nameOfThing(thing: Pick<ActivityThing, 'type' | 'title'>): string {
   if (thing.type === 'document') return `the text of ${title}`;
   if (thing.type === 'drawing') return `a drawing in ${title}`;
   if (thing.type === 'node') return `the place of ${title}`;
+  if (thing.type === 'setting') return `the setting ${title}`;
   return title;
 }
 
@@ -48,26 +49,22 @@ export function causeOf(type: ActivityType, stay: ActivityStay): { who: string; 
   if (because === 'deleted') {
     return job
       ? { who: nameOfDoer(job), does: 'has deleted it since' }
-      : { who: 'it', does: 'was deleted since' };
+      : { who: 'it or what it belongs to', does: 'was deleted since' };
+  }
+  // Without a job it need not have been the user. The server only names one when that is certain.
+  const details = forSentence(type, fields);
+  if (areTexts(fields)) {
+    const where = `in ${sayAll(details)} since`;
+    return job
+      ? { who: nameOfDoer(job), does: `has written ${where}` }
+      : { who: 'something', does: `was written ${where}` };
   }
   const isText = type === 'document' || type === 'drawing';
-  const names = isText ? excerpts.map((excerpt) => `“${excerpt}”`) : labelsOf(type, fields);
-  const what = sayAll(names) || 'it';
-  const wasOrWere = names.length > 1 ? 'were' : 'was';
-  if (!job) {
-    // Another AI can have changed this paragraph before the user wrote somewhere else in the text.
-    return isText
-      ? { who: what, does: `${wasOrWere} changed since` }
-      : { who: 'you', does: `have changed ${what} since` };
-  }
-  const who = nameOfDoer(job);
-  // It has changed something of it, which need not be all.
-  if (isText && names.length > 0) {
-    return { who, does: `has changed the text since, and ${what} ${wasOrWere} changed` };
-  }
-  return names.length > 1
-    ? { who, does: `has changed at least one of these since: ${names.join(', ')}` }
-    : { who, does: `has changed ${what} since` };
+  const changed = isText ? excerpts.map((excerpt) => `“${excerpt}”`) : details;
+  const what = sayAll(changed) || 'it';
+  return job
+    ? { who: nameOfDoer(job), does: `has changed ${what} since` }
+    : { who: what, does: `${changed.length > 1 ? 'were' : 'was'} changed since` };
 }
 
 /** So many names, and so many reasons, can be read before a message disappears. */
@@ -77,7 +74,9 @@ const REASONS = 2;
 /** What has stayed and why, in short. Where the reason is the same, it is only said once. */
 function sayStays({ stays, stayCount }: TakenBack, not = 'Not undone'): string {
   const groups = Map.groupBy(stays, ({ type, stays: stay }) => {
-    const { who, does } = causeOf(type, { ...stay, fields: [], excerpts: [] });
+    // The details are in the list. That somebody has written in a text is what the user fears for.
+    const fields = areTexts(stay.fields) ? stay.fields : [];
+    const { who, does } = causeOf(type, { ...stay, fields, excerpts: [] });
     return `${who} ${does}`;
   });
   const shown = [...groups].slice(0, REASONS).map(([cause, things]) => {
