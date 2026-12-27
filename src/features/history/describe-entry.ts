@@ -10,6 +10,7 @@ const NOUNS: Record<CollectionName, [string, string]> = {
   questions: ['question', 'questions'],
   boards: ['board', 'boards'],
   topics: ['topic', 'topics'],
+  subpages: ['page', 'pages'],
   relationshipTypes: ['kind of connection', 'kinds of connection'],
   savedViews: ['view', 'views'],
   templates: ['template', 'templates'],
@@ -19,12 +20,13 @@ const NOUNS: Record<CollectionName, [string, string]> = {
   attempts: ['attempt', 'attempts'],
 };
 const TABLES = Object.keys(NOUNS) as CollectionName[];
-/** What belongs to something else. Only connections and attempts can also be deleted on their own. */
+/** What belongs to something else. Connections, attempts and views can also be deleted on their own. */
 const BELONGINGS: readonly CollectionName[] = [
   'relationships',
   'boardNodes',
   'questionReviews',
   'attempts',
+  'savedViews',
 ];
 
 const sayAll = (parts: readonly string[]): string =>
@@ -67,17 +69,19 @@ export function describeEntry(entry: TrashEntry): string {
     return `${what}, still missing: ${sayAll([...own, ...belongings])}`;
   }
 
+  const isPage = kinds.has('subpages');
   const isLabel = kinds.has('topics') || kinds.has('relationshipTypes');
-  // That a connection was hidden on a board is not worth mentioning, unlike the topic of a board.
+  // That a connection was hidden on a board is not worth mentioning, unlike the topic or the page of a board.
   const links = partsOf(
     changed,
-    TABLES.filter((table) => table !== 'boards' || isLabel),
+    TABLES.filter((table) => table !== 'boards' || isLabel || isPage),
   );
+  const verb = isLabel ? 'used by' : isPage ? 'for' : 'linked from';
   return capitalize(
     [
       itemCount === 1 && kind ? NOUNS[kind][0] : sayAll(own),
       ...(belongings.length > 0 ? [`with ${sayAll(belongings)}`] : []),
-      ...(links.length > 0 ? [`${isLabel ? 'used by' : 'linked from'} ${sayAll(links)}`] : []),
+      ...(links.length > 0 ? [`${verb} ${sayAll(links)}`] : []),
     ].join(', '),
   );
 }

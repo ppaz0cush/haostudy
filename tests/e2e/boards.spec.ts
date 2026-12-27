@@ -391,10 +391,9 @@ test.describe('boards', () => {
     await expect(target).toHaveCount(0);
   });
 
-  test('keys work right after opening a board from the sidebar', async ({ page }) => {
+  test('keys work right after opening a board from the list', async ({ page }) => {
     await page.goto('/boards');
-    const sidebar = page.getByRole('navigation', { name: 'Main' });
-    await sidebar.getByRole('link', { name: 'Redis Overview' }).click();
+    await page.getByRole('grid').getByRole('link', { name: 'Redis Overview' }).click();
     await expect(node(page, 'valkey')).toBeVisible();
     await page.keyboard.press('Control+a');
     await expect(page.locator('.react-flow__node:not(.selected)')).toHaveCount(0);
@@ -707,7 +706,7 @@ test.describe('boards', () => {
     await page.mouse.wheel(0, -400);
     await page.waitForTimeout(400);
     const before = await centerOf(node(page, 'redis'));
-    await page.getByRole('link', { name: 'Questions', exact: true }).click();
+    await page.getByRole('link', { name: 'Boards', exact: true }).click();
     await page.getByRole('link', { name: 'Redis Overview' }).click();
     await expect.poll(async () => (await centerOf(node(page, 'redis'))).x).toBeCloseTo(before.x, 0);
   });

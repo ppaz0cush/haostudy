@@ -112,7 +112,7 @@ function resolvePath(args: NavigateArgs, current: string = window.location.href)
     return target.pathname + target.search;
   }
   const id = args.id!;
-  const { concepts, questions, boards, topics } = useEntities.getState();
+  const { concepts, questions, boards, topics, subpages } = useEntities.getState();
   const type = concepts.has(id) ? 'concept' : questions.has(id) ? 'question' : null;
   if (type && args.view === 'graph') return routes.explore(id);
   if (type && args.view === 'side_panel') {
@@ -124,7 +124,9 @@ function resolvePath(args: NavigateArgs, current: string = window.location.href)
   if (type === 'question') return routes.question(id);
   if (boards.has(id)) return routes.board(id);
   if (topics.has(id)) return routes.topic(id);
-  throw new Error(`There is no concept, question, board or topic with the id "${id}".`);
+  const subpage = subpages.get(id);
+  if (subpage) return routes.subpage(subpage);
+  throw new Error(`There is no concept, question, board, topic or subpage with the id "${id}".`);
 }
 
 /**

@@ -95,6 +95,7 @@ for (let index = 0; index < 120; index++) {
     ...dated,
     title,
     topicIds: [],
+    subpageIds: [],
     status: 'new',
     priority: 'medium',
     archivedAt,
@@ -123,6 +124,7 @@ for (let index = 0; index < 120; index++) {
       name: title,
       description,
       topicIds: [],
+      subpageIds: [],
       hiddenRelationshipIds: [],
     });
   }

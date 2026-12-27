@@ -7,6 +7,7 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
+import type { SubpageScope } from '@/domain';
 import { routes } from '@/navigation';
 import { SHORTCUTS } from '@/shared/shortcuts';
 
@@ -17,12 +18,15 @@ export interface AppPage {
   command: string;
   icon: LucideIcon;
   shortcut?: string;
+  /** What it lists, if the user can put pages into it. */
+  scope?: SubpageScope;
 }
 
 /** The pages that the sidebar, the command palette and the shortcuts lead to, in this order. */
 export const MAIN_PAGES: readonly AppPage[] = [
   {
     path: routes.knowledge,
+    scope: 'concepts',
     label: 'Knowledge',
     command: 'Go to Knowledge',
     icon: BookOpen,
@@ -30,6 +34,7 @@ export const MAIN_PAGES: readonly AppPage[] = [
   },
   {
     path: routes.questions,
+    scope: 'questions',
     label: 'Questions',
     command: 'Go to Questions',
     icon: MessageCircleQuestion,
@@ -37,6 +42,7 @@ export const MAIN_PAGES: readonly AppPage[] = [
   },
   {
     path: routes.boards,
+    scope: 'boards',
     label: 'Boards',
     command: 'Go to Boards',
     icon: Workflow,

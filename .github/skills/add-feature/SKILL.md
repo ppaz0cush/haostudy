@@ -32,15 +32,16 @@ Follow `change-data-model` first. Then, each step is usable by itself:
 2. `…-actions.ts` of the feature: the wording, and Undo in a toast if something disappears.
 3. The menus. Nothing knows all of them, because the same concept can do different things in different places:
 
-   | Shown for                               | Written in                                             |
-   | --------------------------------------- | ------------------------------------------------------ |
-   | A concept in the table and on its page  | `conceptMenu` in `knowledge/concept-actions.ts`        |
-   | A concept on a board, one or several    | `nodeMenu`, `selectionMenu` in `boards/board-menus.ts` |
-   | A concept or question while exploring   | `exploration/exploration-menus.ts`                     |
-   | A question                              | `questionMenu` in `questions/question-actions.ts`      |
-   | A connection, everywhere                | `connectionMenu` in `knowledge/connection-actions.tsx` |
-   | A board, in the list and on the board   | `boardMenu` in `boards/board-actions.tsx`              |
-   | A topic, in the sidebar and on its page | `topicMenu` in `topics/topic-menu.ts`                  |
+   | Shown for                              | Written in                                             |
+   | -------------------------------------- | ------------------------------------------------------ |
+   | A concept in the table and on its page | `conceptMenu` in `knowledge/concept-actions.ts`        |
+   | A concept on a board, one or several   | `nodeMenu`, `selectionMenu` in `boards/board-menus.ts` |
+   | A concept or question while exploring  | `exploration/exploration-menus.ts`                     |
+   | A question                             | `questionMenu` in `questions/question-actions.ts`      |
+   | A connection, everywhere               | `connectionMenu` in `knowledge/connection-actions.tsx` |
+   | A board, in the list and on the board  | `boardMenu` in `boards/board-actions.tsx`              |
+   | A topic, on its page                   | `topicMenu` in `topics/topic-menu.ts`                  |
+   | A page of the user, in the sidebar too | `subpageMenu` in `subpages/subpage-menu.ts`            |
 
    The side panel has no menu of its own. `navigation/link-entries.ts` has the entries about links.
 

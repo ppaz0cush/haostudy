@@ -3,7 +3,8 @@ import { createId, nowIso } from '../ids';
 import type { Tx } from '../transaction';
 import { lastPlace } from './ordering';
 
-type Draft<V extends SavedView> = Pick<V, 'scope' | 'name' | 'filter' | 'layout'>;
+type Draft<V extends SavedView> = Pick<V, 'scope' | 'name' | 'filter' | 'layout'> &
+  Partial<Pick<V, 'subpageIds'>>;
 
 export function createSavedView(
   tx: Tx,
@@ -11,6 +12,7 @@ export function createSavedView(
 ): SavedView {
   const now = nowIso();
   const view: SavedView = {
+    subpageIds: [],
     ...draft,
     id: createId('viw'),
     order: lastPlace(tx.list('savedViews')),

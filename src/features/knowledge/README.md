@@ -19,6 +19,6 @@ Concepts: the table, the side panel, the full page, and everything for creating 
 - `new-concept.tsx` remembers the concept that was just created until its document has appeared, which then takes the keyboard.
 - “Mentioned in” is not in `concept-sections.ts`: it is not in memory, and there is no tab for it when nothing mentions the concept.
 - `openNewQuestion` lives here and not in `questions`, because concepts and boards create questions, too.
-- `ConceptTable` takes a `topicId` when it is part of a topic page.
+- `ConceptTable` takes a `topicId` when it is part of a topic page, and a `subpage` on a page in Knowledge (`features/subpages`).
 
 Spec: `openspec/specs/knowledge`. Tests: `tests/e2e/knowledge.spec.ts`.

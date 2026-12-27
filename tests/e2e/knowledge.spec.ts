@@ -434,13 +434,9 @@ test.describe('knowledge', () => {
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Undo' }).click();
-    const sidebar = page.getByRole('navigation', { name: 'Main' });
-    await sidebar
-      .getByRole('link', { name: /^Kafka/ })
-      .first()
-      .click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Delete topic' }).click();
     await page.goto('/topics/top_kafka');
+    await page.getByRole('button', { name: 'Topic actions' }).click();
+    await page.getByRole('menuitem', { name: 'Delete topic' }).click();
     await expect(page.getByText('This topic no longer exists')).toBeVisible();
   });
 

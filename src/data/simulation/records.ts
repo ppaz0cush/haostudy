@@ -6,16 +6,21 @@ import {
   createConcept,
   createQuestion,
   createRelationship,
+  createSubpage,
   createTopic,
   deleteAttempts,
   deleteBoard,
   deleteConcepts,
   deleteQuestions,
   deleteRelationships,
+  deleteSubpage,
   deleteTopic,
+  moveSubpage,
+  putOnSubpages,
   rateAttempt,
   recordReview,
   removeNodesFromBoard,
+  SUBPAGE_SCOPES,
   updateBoardNodes,
   updateConcepts,
   updateQuestions,
@@ -44,6 +49,9 @@ const pickBoard = ({ random }: World, { app }: OpenTab) =>
   random.pick(listsOf(app).boards.slice(0, 3));
 const pickTopic = ({ random }: World, { app }: OpenTab) =>
   random.pick(listsOf(app).topics.slice(0, 3));
+
+const pickSubpage = ({ random }: World, { app }: OpenTab) =>
+  random.pick(listsOf(app).subpages.slice(0, FEW));
 
 const placeOn = ({ below }: Random) => ({ x: below(500), y: below(500) });
 export const pickConfidence = ({ below }: Random) => (1 + below(5)) as Confidence;
@@ -81,6 +89,46 @@ export function addQuestion(world: World, tab: OpenTab): void {
 export function addTopic(world: World, tab: OpenTab): void {
   const name = world.words.invent('topic');
   change(world, tab, 'creates a topic', 'replaces', (tx) => createTopic(tx, { name }));
+}
+
+export function addSubpage(world: World, tab: OpenTab): void {
+  const parent = pickSubpage(world, tab);
+  const isInside = parent?.parentId === null && world.random.chance(0.6);
+  const place = isInside
+    ? { scope: parent.scope, parentId: parent.id }
+    : { scope: world.random.pick(SUBPAGE_SCOPES)!, parentId: null };
+  const name = world.words.invent('subpage');
+  change(world, tab, 'creates a subpage', 'replaces', (tx) =>
+    createSubpage(tx, { name, ...place }),
+  );
+}
+
+export function moveAnySubpage(world: World, tab: OpenTab): void {
+  const [subpage, parent] = [pickSubpage(world, tab), pickSubpage(world, tab)];
+  if (!subpage) return;
+  const parentId = parent && parent.id !== subpage.id ? parent.id : null;
+  change(world, tab, `moves ${subpage.id} into ${parentId}`, 'replaces', (tx) =>
+    moveSubpage(tx, subpage.id, parentId),
+  );
+}
+
+export function putOnSubpage(world: World, tab: OpenTab): void {
+  const subpage = pickSubpage(world, tab);
+  if (!subpage) return;
+  const { scope } = subpage;
+  const pick = { concepts: pickConcept, questions: pickQuestion, boards: pickBoard }[scope];
+  const record = pick(world, tab);
+  if (!record) return;
+  const isOn = record.subpageIds.includes(subpage.id);
+  const patch = isOn ? { remove: [subpage.id] } : { add: [subpage.id] };
+  const label = `${isOn ? 'takes' : 'puts'} ${record.id} ${isOn ? 'off' : 'on'} ${subpage.id}`;
+  change(world, tab, label, 'replaces', (tx) => putOnSubpages(tx, scope, [record.id], patch));
+}
+
+export function removeSubpage(world: World, tab: OpenTab): void {
+  const subpage = pickSubpage(world, tab);
+  if (!subpage) return;
+  change(world, tab, `deletes ${subpage.id}`, 'deletes', (tx) => deleteSubpage(tx, subpage.id));
 }
 
 export function addBoard(world: World, tab: OpenTab): void {

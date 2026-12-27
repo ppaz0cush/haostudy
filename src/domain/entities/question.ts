@@ -23,6 +23,8 @@ export interface Question extends EditableTimestamps, Archivable {
   note: string;
   answerDocumentId: Id | null;
   topicIds: readonly Id[];
+  /** The subpages of Questions that it was put on. */
+  subpageIds: readonly Id[];
   conceptIds: readonly Id[];
   /** Set by hand. How well the answer was recalled is the confidence. */
   status: Status;

@@ -21,6 +21,7 @@ export function createBoard(
   const board: Board = {
     description: '',
     topicIds: [],
+    subpageIds: [],
     hiddenRelationshipIds: [],
     ...draft,
     name: draft.name.trim(),

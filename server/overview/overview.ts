@@ -7,6 +7,8 @@ const MEANING = {
     'One piece of knowledge with a text. It exists once: topics, boards, questions and connections refer to it',
   topic:
     'An area of knowledge. Concepts, questions and boards can belong to several. Its fundamentals are what to learn first, in this order',
+  subpage:
+    'A page that the user has made in Knowledge, Questions or Boards for what belongs together, and put it there by hand. The app calls it a page. GET /subpages lists them',
   connection:
     'Says how two concepts relate, such as "Redis uses hash slots". It reads from both sides, "Hash slots are used by Redis". What it says is its kind, or its label when the kind is not precise enough',
   board:

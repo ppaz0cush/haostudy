@@ -11,7 +11,7 @@ import {
   type Id,
 } from '@/domain';
 import { createRecordingTx, type EntityChange, type RecordingTx } from './entity-store';
-import { isSame } from './merge';
+import { applyListChange, isSame } from './merge';
 
 export interface ChangeSet {
   changes: readonly EntityChange[];
@@ -124,7 +124,7 @@ function revertedFields<T extends Collections[CollectionName]>(
     else if (key === 'updatedAt' && !restoresDates) Object.assign(patch, { updatedAt: nowIso() });
     else if (isSame(current[key], after[key])) patch[key] = before[key];
     else if (isIdList(before[key]) && isIdList(after[key]) && isIdList(current[key])) {
-      patch[key] = revertedIds(before[key], after[key], current[key]) as T[keyof T];
+      patch[key] = applyListChange(after[key], before[key], current[key]) as T[keyof T];
     }
   }
   return patch;
@@ -132,9 +132,3 @@ function revertedFields<T extends Collections[CollectionName]>(
 
 const isIdList = (value: unknown): value is readonly Id[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
-
-/** Takes back what was added and returns what was removed, keeping additions made since. */
-const revertedIds = (before: readonly Id[], after: readonly Id[], current: readonly Id[]): Id[] => [
-  ...current.filter((id) => before.includes(id) || !after.includes(id)),
-  ...before.filter((id) => !after.includes(id) && !current.includes(id)),
-];

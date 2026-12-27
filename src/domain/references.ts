@@ -16,15 +16,21 @@ type FieldWithIds<K extends CollectionName> = Extract<
  */
 export const REFERENCES = {
   topics: { fundamentalConceptIds: 'concepts' },
-  concepts: { topicIds: 'topics', documentId: 'documents' },
+  subpages: { parentId: 'subpages' },
+  concepts: { topicIds: 'topics', subpageIds: 'subpages', documentId: 'documents' },
   relationshipTypes: {},
   relationships: { sourceId: 'concepts', targetId: 'concepts', typeId: 'relationshipTypes' },
-  boards: { topicIds: 'topics', hiddenRelationshipIds: 'relationships' },
+  boards: { topicIds: 'topics', subpageIds: 'subpages', hiddenRelationshipIds: 'relationships' },
   boardNodes: { boardId: 'boards', conceptId: 'concepts' },
-  questions: { answerDocumentId: 'documents', topicIds: 'topics', conceptIds: 'concepts' },
+  questions: {
+    answerDocumentId: 'documents',
+    topicIds: 'topics',
+    subpageIds: 'subpages',
+    conceptIds: 'concepts',
+  },
   questionReviews: { questionId: 'questions' },
   attempts: { questionId: 'questions', documentId: 'documents', reviewId: 'questionReviews' },
-  savedViews: {},
+  savedViews: { subpageIds: 'subpages' },
   templates: { documentId: 'documents' },
 } as const satisfies {
   [K in CollectionName]: Readonly<Record<FieldWithIds<K>, CollectionName | 'documents'>>;

@@ -381,6 +381,7 @@ describe('practice', () => {
     references: [],
     answerDocumentId: null,
     topicIds: ['redis'],
+    subpageIds: [],
     conceptIds: [],
     status: 'new',
     priority: 'medium',
@@ -425,7 +426,11 @@ describe('practice', () => {
       'fluent',
     ]);
     const equal = [question('medium'), question('high', { priority: 'high' }), question('later')];
-    const [first] = questionsForPractice(equal, { topicIds: [], focus: 'all', order: 'weakest' });
+    const [first] = questionsForPractice(equal, {
+      topicIds: [],
+      focus: 'all',
+      order: 'weakest',
+    });
     expect(first?.id).toBe('high');
   });
 

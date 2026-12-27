@@ -30,6 +30,7 @@ const LABELS = {
   priority: 'Priority',
   confidence: 'Confidence',
   topicIds: 'Topics',
+  subpageIds: 'Pages',
   conceptIds: 'Related knowledge',
   references: 'References',
   archivedAt: 'Archived',
@@ -42,7 +43,7 @@ export const FIELD_NAMES = Object.keys(LABELS) as FieldName[];
 
 export const fieldLabel = (field: FieldName): string => LABELS[field];
 
-type Names = Pick<EntityState, 'topics' | 'concepts'>;
+type Names = Pick<EntityState, 'topics' | 'subpages' | 'concepts'>;
 
 /** The value of a field in words. Empty when there is none. */
 export function describeValue(field: FieldName, details: Details, names: Names): string {
@@ -54,6 +55,8 @@ export function describeValue(field: FieldName, details: Details, names: Names):
       return confidenceLabel(details.confidence ?? null);
     case 'topicIds':
       return listOf(details.topicIds, (id) => names.topics.get(id)?.name ?? 'a deleted topic');
+    case 'subpageIds':
+      return listOf(details.subpageIds, (id) => names.subpages.get(id)?.name ?? 'a deleted page');
     case 'conceptIds':
       return listOf(
         details.conceptIds,

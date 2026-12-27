@@ -10,8 +10,9 @@ import {
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useEntities } from '@/data';
-import { filterQuestions, linksToInherit, type Id } from '@/domain';
+import { filterQuestions, linksToInherit, type Id, type Subpage } from '@/domain';
 import { openNewQuestion } from '@/features/knowledge';
+import { EMPTY_SUBPAGE, SubpageButtons, subpageActions } from '@/features/subpages';
 import { TableWorkspace, useTableView } from '@/features/table-views';
 import { routes, usePeek } from '@/navigation';
 import { SHORTCUTS } from '@/shared/shortcuts';
@@ -20,19 +21,34 @@ import { startPractice } from './practice-session';
 import { questionActions, questionMenu } from './question-actions';
 import {
   questionTableView,
+  subpageQuestionTableView,
   topicQuestionTableView,
   useQuestionColumns,
   useQuestionGroupings,
 } from './question-table';
 import { QuestionFilters } from './QuestionFilters';
 
-/** All questions, or those of one topic when the table is part of a topic page. */
-export function QuestionTable({ topicId }: { topicId?: Id }) {
+interface QuestionTableProps {
+  /** Only those of one topic, as part of its page. */
+  topicId?: Id;
+  /** Only what was put on this page in Questions. */
+  subpage?: Subpage | undefined;
+}
+
+/** All questions, or some of them. */
+export function QuestionTable({ topicId, subpage }: QuestionTableProps) {
+  const subpageId = subpage?.id;
   const navigate = useNavigate();
   const { open } = usePeek();
   const questions = useEntities((state) => state.questions);
   const topics = useEntities((state) => state.topics);
-  const view = useTableView(topicId ? topicQuestionTableView : questionTableView);
+  const view = useTableView(
+    topicId
+      ? topicQuestionTableView
+      : subpageId
+        ? subpageQuestionTableView(subpageId)
+        : questionTableView,
+  );
   const { filter } = view;
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
   const columns = useQuestionColumns({ renamingKey, onRenamed: () => setRenamingKey(null) });
@@ -41,10 +57,12 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
   const rows = useMemo(
     () =>
       filterQuestions(
-        questions.values(),
+        subpageId
+          ? [...questions.values()].filter(({ subpageIds }) => subpageIds.includes(subpageId))
+          : questions.values(),
         topicId ? { ...filter, topicIds: [topicId], topicMatch: 'any' } : filter,
       ),
-    [questions, filter, topicId],
+    [questions, filter, topicId, subpageId],
   );
   const { topicIds, topicMatch, conceptIds, conceptMatch, advanced } = filter;
   /** What a new question gets. */
@@ -55,7 +73,7 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
   const practice = (questionIds: readonly Id[]) => {
     const [first, ...others] = topicId ? [topicId] : inherited;
     const topic = others.length === 0 ? topics.get(first ?? '')?.name : undefined;
-    startPractice(topic ?? 'Selected questions', questionIds);
+    startPractice(subpage?.name ?? topic ?? 'Selected questions', questionIds);
     void navigate(routes.practice);
   };
 
@@ -73,9 +91,12 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
         openNewQuestion({
           topicIds: inherited,
           conceptIds: linksToInherit(conceptIds, conceptMatch, advanced, 'concepts'),
+          subpageId,
           open: openQuestion,
         })
       }
+      emptyTitle={subpage && EMPTY_SUBPAGE.title}
+      emptyDescription={subpage && EMPTY_SUBPAGE.describe('question', 'Questions')}
       renderActions={(orderedIds) => (
         <Button
           size="sm"
@@ -93,6 +114,7 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
           open: openQuestion,
           rename: () => setRenamingKey(key),
           navigate: (path) => void navigate(path),
+          subpage,
         })
       }
       rowKeys={{
@@ -103,6 +125,8 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
           questionActions.choosePriority(cell('priority'), [id], priority),
         [SHORTCUTS.tableConfidence.keys]: ({ id, confidence }, cell) =>
           questionActions.chooseConfidence(cell('confidence'), [id], confidence),
+        [SHORTCUTS.tableSubpages.keys]: ({ id }, cell) =>
+          subpageActions.choose('questions', cell('subpages'), [id]),
         [SHORTCUTS.tableTopics.keys]: ({ id }, cell) =>
           questionActions.chooseTopics(cell('topics'), [id]),
       }}
@@ -136,6 +160,7 @@ export function QuestionTable({ topicId }: { topicId?: Id }) {
           >
             Add topics
           </Button>
+          <SubpageButtons scope="questions" ids={ids} subpage={subpage} />
           <Button
             size="sm"
             icon={Lightbulb}

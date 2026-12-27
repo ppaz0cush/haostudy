@@ -8,7 +8,7 @@ published on 2026-12-27: every field can have several lines. The version before 
 ## What there is
 
 Everything in `openspec/specs` works, on the website and on a local server: knowledge, documents, drawings, boards, questions, practice, exploration,
-settings, sign-in, several tabs and computers, and taking over the data from the browser. Texts, drawings and details have a version
+pages in Knowledge, Questions and Boards with views of their own, settings, sign-in, several tabs and computers, and taking over the data from the browser. Texts, drawings and details have a version
 history, and what is deleted goes to the trash. Ctrl+K finds what is written inside of texts and drawings, "@" links a text to a concept or question,
 and "Mentioned in" shows where that was done. The tables of concepts, questions and boards can be filtered with
 conditions that are joined by "and" and "or". An empty text can start with a template, such as "Design problem", and long ones have an outline, boxes

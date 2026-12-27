@@ -9,6 +9,7 @@ import type {
   Relationship,
   RelationshipType,
   SavedView,
+  Subpage,
   Template,
   Topic,
 } from './entities';
@@ -16,6 +17,7 @@ import type {
 /** Every metadata collection. Documents, drawings and attachments are loaded on demand instead. */
 export interface Collections {
   topics: Topic;
+  subpages: Subpage;
   concepts: Concept;
   relationshipTypes: RelationshipType;
   relationships: Relationship;
@@ -32,6 +34,7 @@ export type CollectionName = keyof Collections;
 
 export const COLLECTION_NAMES = [
   'topics',
+  'subpages',
   'concepts',
   'relationshipTypes',
   'relationships',

@@ -32,12 +32,13 @@ import {
 } from '../shared/fields';
 import { listPage, type Page } from '../shared/pages';
 import { read } from '../shared/read';
-import { notFound, requireReferences } from '../shared/references';
+import { notFound, requireReferences, requireSubpages } from '../shared/references';
 import {
   belongsTo,
   matchesLinks,
   type Condition,
   none,
+  refersTo,
   select,
   type Subquery,
   withIds,
@@ -101,6 +102,7 @@ export async function listQuestions(
     table: 'questions',
     conditions: [
       ...hasState(filter.archived),
+      ...(filter.subpageId ? [refersTo('questions', 'subpageIds', [filter.subpageId])] : []),
       ...matchesLinks('questions', 'topicIds', filter.topicIds, filter.topicMatch),
       ...matchesLinks('questions', 'conceptIds', filter.conceptIds, filter.conceptMatch),
       ...hasOneOf('t.status', filter.status),
@@ -172,11 +174,13 @@ export const addQuestion = (
     load: [
       none('questions'),
       withIds('topics', draft.topicIds),
+      withIds('subpages', draft.subpageIds),
       withIds('concepts', draft.conceptIds),
       ...text.load,
     ],
     change: (copy) => {
       requireReferences(copy, 'topics', 'body.topicIds', draft.topicIds);
+      requireSubpages(copy, 'questions', draft.subpageIds);
       requireReferences(copy, 'concepts', 'body.conceptIds', draft.conceptIds);
       const { id } = createQuestion(copy, { ...draft, ...(accepted && { references: accepted }) });
       text.write(copy, 'questions', id);
@@ -193,9 +197,14 @@ export const changeQuestion = (
   editRecord(editor, {
     table: 'questions',
     id,
-    load: [withIds('topics', content.topicIds), withIds('concepts', content.conceptIds)],
+    load: [
+      withIds('topics', content.topicIds),
+      withIds('subpages', content.subpageIds),
+      withIds('concepts', content.conceptIds),
+    ],
     change: (copy, question) => {
       requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
+      requireSubpages(copy, 'questions', content.subpageIds);
       requireReferences(copy, 'concepts', 'body.conceptIds', content.conceptIds);
       const patch = differing(question, {
         ...content,

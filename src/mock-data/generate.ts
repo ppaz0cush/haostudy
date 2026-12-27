@@ -94,6 +94,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
         title,
         description: plain(content?.description ?? ''),
         topicIds: [topic, ...extraTopics].map(topicId),
+        subpageIds: [],
         status: content?.status ?? 'new',
         priority: content?.priority ?? 'medium',
         references: (content?.links ?? []).map((link, index) => ({
@@ -132,6 +133,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
         answerDocumentId: source.answer
           ? addDocument(`doc_answer-${key}`, source.answer, dates)
           : null,
+        subpageIds: [],
         topicIds: [...new Set([topic, ...(source.topics ?? [])])].map(topicId),
         conceptIds: [...new Set(conceptIds)],
         status: statusFrom(confidence),
@@ -156,6 +158,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
     name: board.name,
     description: board.description,
     topicIds: board.topics.map(topicId),
+    subpageIds: [],
     hiddenRelationshipIds: [],
     ...history(200),
     datesSetAt: null,
@@ -170,6 +173,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
         order,
         ...history(),
       })),
+      subpages: [],
       concepts,
       relationshipTypes: Object.entries(catalog.relationshipTypes).map(
         ([key, { inverse, ...type }], order) => ({
@@ -283,6 +287,7 @@ function createSavedViews(createdAt: string): SavedView[] {
         statuses: ['new', 'editing'],
       },
       layout: { ...layout, sorting: [{ id: 'status', desc: false }] },
+      subpageIds: [],
       order: 0,
       ...dates,
     },
@@ -292,6 +297,7 @@ function createSavedViews(createdAt: string): SavedView[] {
       name: 'By topic',
       filter: EMPTY_CONCEPT_FILTER,
       layout: { ...layout, groupBy: 'topic' },
+      subpageIds: [],
       order: 1,
       ...dates,
     },
@@ -307,6 +313,7 @@ function createSavedViews(createdAt: string): SavedView[] {
           { id: 'priority', desc: false },
         ],
       },
+      subpageIds: [],
       order: 0,
       ...dates,
     },
@@ -316,6 +323,7 @@ function createSavedViews(createdAt: string): SavedView[] {
       name: 'Redis interview',
       filter: { ...EMPTY_QUESTION_FILTER, topicIds: [topicId('redis')] },
       layout: { ...layout, groupBy: 'confidence' },
+      subpageIds: [],
       order: 1,
       ...dates,
     },

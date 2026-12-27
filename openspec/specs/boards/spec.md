@@ -196,9 +196,9 @@ The app SHALL undo and redo everything done on a board, including renaming and c
 
 The app SHALL apply the keys of a board wherever the focus is, except in the side panel, whose content they could be meant for, and where the user is typing or choosing something. Enter, Space and Tab stay with a focused button or link, and Tab leads out of the edge of the sidebar and into messages. Undo, redo and finding a concept on the board work from the side panel, too.
 
-#### Scenario: Board opened from the sidebar
+#### Scenario: Board opened from the list
 
-- **WHEN** the user opens a board from the sidebar and presses N
+- **WHEN** the user opens a board from the list of boards and presses N
 - **THEN** a concept can be added at once, without a click on the board
 
 #### Scenario: Focus in the panel

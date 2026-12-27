@@ -5,7 +5,7 @@ import {
   type TableName,
   type WireRecord,
 } from '@/contract';
-import type { Id } from '@/domain';
+import { SUBPAGE_SCOPES, type Id } from '@/domain';
 import { DEFINITIONS } from './definitions';
 import { SQL } from './statements';
 
@@ -95,6 +95,21 @@ const LEAVES: readonly TableName[] = [
 ];
 
 /**
+ * What is left on a subpage of records that do not exist, see `0007_subpages.sql`. Whatever exists and still names
+ * a deleted subpage stays, so that the database refuses it. Parameters: workspace, JSON list of ids of subpages.
+ */
+const LEFT_ON_SUBPAGES = ([...SUBPAGE_SCOPES, 'savedViews'] as const).flatMap((name) => {
+  const { table, fields } = DEFINITIONS[name];
+  const list = fields.subpageIds;
+  return list?.kind === 'ids'
+    ? [
+        `DELETE FROM ${list.table} WHERE workspace_id = ?1 AND ${list.item} IN (SELECT value FROM json_each(?2))
+         AND NOT EXISTS (SELECT 1 FROM ${table} t WHERE t.workspace_id = ?1 AND t.id = ${list.owner})`,
+      ]
+    : [];
+});
+
+/**
  * Stores and deletes records in an order in which no reference is ever broken. When a record refers to something
  * that does not exist afterwards, the database refuses the whole batch.
  */
@@ -129,6 +144,9 @@ export function writeRecords(
     ...LEAVES.flatMap(remove),
     ...inOrder.flatMap((table) => putRecords(target, table, stored.get(table)!)),
     ...inOrder.flatMap((table) => putLists(target, table, stored.get(table)!)),
+    ...(removed.get('subpages') ?? []).flatMap((list) =>
+      LEFT_ON_SUBPAGES.map((sql) => run(sql, list)),
+    ),
     ...PARENTS_FIRST.toReversed()
       .filter((table) => !LEAVES.includes(table))
       .flatMap(remove),

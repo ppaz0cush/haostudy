@@ -1,6 +1,8 @@
 import {
   buildAdjacency,
   indexBy,
+  SUBPAGE_SCOPES,
+  subpagesIn,
   type Adjacency,
   type Attempt,
   type BoardNode,
@@ -8,6 +10,7 @@ import {
   type Id,
   type Question,
   type QuestionReview,
+  type Subpage,
   type Template,
   type Topic,
 } from '@/domain';
@@ -74,6 +77,18 @@ const sortedTopics = memoizeLatest((topics: EntityState['topics']) =>
   [...topics.values()].toSorted((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
 );
 export const selectTopics = (state: EntityState): readonly Topic[] => sortedTopics(state.topics);
+
+/** As the sidebar shows them: each of the first level, followed by those in it. */
+const sortedSubpages = memoizeLatest((subpages: EntityState['subpages']) =>
+  SUBPAGE_SCOPES.flatMap((scope) =>
+    subpagesIn(subpages.values(), { scope, parentId: null }).flatMap((subpage) => [
+      subpage,
+      ...subpagesIn(subpages.values(), { scope, parentId: subpage.id }),
+    ]),
+  ),
+);
+export const selectSubpages = (state: EntityState): readonly Subpage[] =>
+  sortedSubpages(state.subpages);
 
 const sortedTemplates = memoizeLatest((templates: EntityState['templates']) =>
   [...templates.values()].toSorted((a, b) => a.order - b.order || a.name.localeCompare(b.name)),

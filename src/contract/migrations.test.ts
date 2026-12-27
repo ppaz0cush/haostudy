@@ -66,6 +66,7 @@ describe('upgrading data of an earlier version', () => {
         columnWidths: {},
         groupBy: 'status',
       },
+      subpageIds: [],
     });
     const withDifficulty = {
       id: 'b',
@@ -91,6 +92,7 @@ describe('upgrading data of an earlier version', () => {
         columnWidths: { note: 200 },
         groupBy: null,
       },
+      subpageIds: [],
     });
   });
 
@@ -107,6 +109,7 @@ describe('upgrading data of an earlier version', () => {
         columnWidths: {},
         groupBy: null,
       },
+      subpageIds: [],
       order: 1,
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
@@ -119,6 +122,14 @@ describe('upgrading data of an earlier version', () => {
     expect(migrateRecord('questions', old, 5)).toMatchObject({ ...old, status: 'new' });
     const recent = { id: 'a', status: 'editing' };
     expect(migrateRecord('questions', recent, 5)).toMatchObject(recent);
+  });
+
+  it('puts everything that was there before on no page', () => {
+    for (const table of ['concepts', 'questions', 'boards', 'savedViews'] as const) {
+      expect(migrateRecord(table, { id: 'a' }, 11)).toEqual({ id: 'a', subpageIds: [] });
+      const recent = { id: 'a', subpageIds: ['sub_1'] };
+      expect(migrateRecord(table, recent, 11)).toEqual(recent);
+    }
   });
 
   it('starts with empty tables for kinds of records that came later', () => {

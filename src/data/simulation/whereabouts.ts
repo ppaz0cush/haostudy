@@ -6,6 +6,7 @@ import { wordsIn } from './typed-words';
 
 export const TABLES = [
   'topics',
+  'subpages',
   'concepts',
   'concept_references',
   'relationships',

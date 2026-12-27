@@ -17,6 +17,8 @@ export interface Board extends EditableTimestamps {
   name: string;
   description: string;
   topicIds: readonly Id[];
+  /** The subpages of Boards that it was put on. */
+  subpageIds: readonly Id[];
   /** Global relationships the user chose not to draw on this board. */
   hiddenRelationshipIds: readonly Id[];
 }

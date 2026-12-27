@@ -66,6 +66,11 @@ stored. History and trash also keep old records with the names that their proper
 | Another meaning or values | A new property, which the migration fills from the old one. The old one stays as it is, and is not used |
 | Not needed any more       | Do not show it any more. The property and its column stay, as `questions.difficulty` did                |
 
+The lists of what is on a page (`concept_subpages`, `question_subpages`, `board_subpages`, `saved_view_subpages`) do not check whether what they name exists, because the version before pages
+(data format 11) could not delete one that is on a page otherwise. After going back to it, the views of all pages are tabs of the main ones, a backup that is
+made there lacks the pages, what is deleted there and restored later is on none,
+and earlier data that has pages cannot be deleted there.
+
 An unused column costs nothing; a lost one cannot be brought back. Going back to before the advanced filter
 (data format 9) leaves the conditions in the views, but that version does not show them, and "Update view" there saves a view without them. Views of boards (11) are not shown
 before that version, and a backup that it makes with them can only be restored from version 11 on. How to go back: [on the website](deployment.md#going-back),

@@ -27,6 +27,7 @@ const CHECKSUMS = {
   '0004_interview.sql': '6e5b64fff48230d19f664f85d6aed150f7745e697e07754d500b33a2d12ae151',
   '0005_link_match.sql': 'd887e4a0940b0ad6e5f55d9ed7265ae77975f53997967e59d19e65b972349f7c',
   '0006_advanced_filter.sql': '101e47453ee9dcfdfabd6f9dc8c179b616cc93797e42fe0386ce8ee077c49352',
+  '0007_subpages.sql': '08a65fe879b03e8c269ff57773f5c62136a745134936c316c1f674ab048dfc70',
 };
 
 interface Column {

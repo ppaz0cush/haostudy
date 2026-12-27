@@ -197,6 +197,7 @@ export function awkwardContent(): WorkspaceSnapshot {
     title,
     description: AWKWARD_TEXT[0]!,
     topicIds: ['top_2', 'top_1'],
+    subpageIds: ['sub_2', 'sub_1'],
     status: 'learning' as const,
     priority: 'high' as const,
     references: [
@@ -218,10 +219,30 @@ export function awkwardContent(): WorkspaceSnapshot {
         order: index + 0.5,
         ...dates,
       })),
+      subpages: [
+        {
+          id: 'sub_1',
+          scope: 'concepts',
+          parentId: 'sub_2',
+          name: 'In <b>?',
+          order: 0.5,
+          ...dates,
+        },
+        { id: 'sub_2', scope: 'concepts', parentId: null, name: '', order: 1, ...dates },
+        {
+          id: 'sub_q',
+          scope: 'questions',
+          parentId: null,
+          name: 'Company <A>',
+          order: 0,
+          ...dates,
+        },
+        { id: 'sub_b', scope: 'boards', parentId: null, name: 'Big', order: 0, ...dates },
+      ],
       concepts: [
         concept('cpt_1', 'Everything', 'doc_everything'),
         concept('cpt_2', ' CON/../ “Titel” <i>\u0000 日本語 ', 'doc_future'),
-        { ...concept('cpt_3', '', null), topicIds: [], archivedAt: AT },
+        { ...concept('cpt_3', '', null), topicIds: [], subpageIds: [], archivedAt: AT },
       ],
       relationshipTypes: [
         {
@@ -251,6 +272,7 @@ export function awkwardContent(): WorkspaceSnapshot {
           id: 'brd_1',
           name: 'Board',
           description: '',
+          subpageIds: ['sub_b'],
           topicIds: ['top_2', 'top_1'],
           hiddenRelationshipIds: ['rel_1'],
           ...editable,
@@ -277,6 +299,7 @@ export function awkwardContent(): WorkspaceSnapshot {
           title: 'Why?\n<b>Because</b>',
           note: AWKWARD_TEXT[5]!,
           answerDocumentId: 'doc_answer',
+          subpageIds: ['sub_q'],
           topicIds: ['top_1'],
           conceptIds: ['cpt_2', 'cpt_1'],
           status: 'new',
@@ -334,6 +357,7 @@ export function awkwardContent(): WorkspaceSnapshot {
             columnWidths: { title: 320.5 },
             groupBy: 'topics',
           },
+          subpageIds: ['sub_q'],
           order: 0.25,
           ...dates,
         },

@@ -33,6 +33,15 @@ describe('merging an unsaved change with a stored version', () => {
     expect(merge(local({ title: 'Mine' }, LATE), older)?.title).toBe('Mine');
   });
 
+  it('keeps the pages of both sides, whichever is later', () => {
+    const from = { ...base, subpageIds: ['java', 'redis'] };
+    const change = local({ subpageIds: ['redis', 'memory'] }, EARLY, from);
+    const stored = { ...from, subpageIds: ['java', 'redis', 'streams'], updatedAt: LATE };
+    const merged = merge(change, stored);
+    expect(merged?.subpageIds).toEqual(['redis', 'streams', 'memory']);
+    expect(losesEdit(change, merged as never)).toBe(false);
+  });
+
   it('does not resurrect a record that was deleted elsewhere', () => {
     expect(merge(local({ title: 'Mine' }), undefined)).toBeNull();
   });

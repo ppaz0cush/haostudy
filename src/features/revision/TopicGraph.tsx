@@ -46,7 +46,9 @@ export default function TopicGraph({ topic }: { topic: Topic }) {
                 Create one with its {plural(concepts.length, 'concept')}
               </Button>
             )}
-            <Button onClick={(event) => openNewBoard(event.currentTarget, show, [topic.id])}>
+            <Button
+              onClick={(event) => openNewBoard(event.currentTarget, show, { topicIds: [topic.id] })}
+            >
               Empty board
             </Button>
           </span>
@@ -82,7 +84,7 @@ export default function TopicGraph({ topic }: { topic: Topic }) {
             icon={Plus}
             size="sm"
             label={`New board for ${topic.name}`}
-            onClick={(event) => openNewBoard(event.currentTarget, show, [topic.id])}
+            onClick={(event) => openNewBoard(event.currentTarget, show, { topicIds: [topic.id] })}
           />
         </div>
       }

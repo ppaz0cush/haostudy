@@ -144,7 +144,7 @@ The app SHALL let the user edit the title and the description where they are sho
 
 ### Requirement: Topics
 
-The app SHALL let the user create a topic by typing its name wherever topics are chosen for an item, and rename, recolor and delete topics wherever they are listed: in that list, in the filter, in the sidebar, on the topic's page and in the settings.
+The app SHALL let the user create a topic by typing its name wherever topics are chosen for an item, and rename, recolor and delete topics wherever they are listed: in that list, in the filter, on the topic's page and in the settings.
 
 #### Scenario: Rename in a table
 

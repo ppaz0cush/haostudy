@@ -24,6 +24,8 @@ import {
   statusField,
   statusFilter,
   linkMatch,
+  subpageFilter,
+  subpageIdsField,
   topicFilter,
   topicIdsField,
 } from '../shared/fields';
@@ -41,6 +43,7 @@ const content = {
     description: 'What the user wants to remember for the next attempt, such as a weak point',
   }),
   topicIds: topicIdsField,
+  subpageIds: subpageIdsField,
   conceptIds: idList.meta({
     description:
       'The concepts that it is about. The list is replaced as a whole, so send all of them',
@@ -85,6 +88,7 @@ export const questionSchema = named(
     title: 'When does cache-aside return old data?',
     note: 'Forgot the race between a read and a write',
     topicIds: ['top_caching'],
+    subpageIds: [],
     conceptIds: ['cpt_cache_aside'],
     status: 'learning',
     priority: 'high',
@@ -105,6 +109,7 @@ export const questionQuery = z.strictObject({
   text: wordsFilter,
   topicIds: topicFilter,
   topicMatch: linkMatch('topicIds'),
+  subpageId: subpageFilter,
   conceptIds: listOf(z.string(), 'Ids of concepts that the question is about'),
   conceptMatch: linkMatch('conceptIds'),
   status: statusFilter,
@@ -258,6 +263,7 @@ export const toQuestion = ({ version, value }: Found<'questions'>): QuestionAnsw
     title: value.title,
     note: value.note,
     topicIds: [...value.topicIds],
+    subpageIds: [...value.subpageIds],
     conceptIds: [...value.conceptIds],
     status: value.status,
     priority: value.priority,

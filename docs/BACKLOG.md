@@ -4,7 +4,8 @@ Ordered by expected value. Remove an entry when it is done; its behavior then be
 
 ## Next
 
-_Empty until the user has given feedback._
+- **Dragging pages** in the sidebar, instead of the menu, if the user wants to order them often.
+- **Topics and pages.** If the user stops using topics after some weeks, Revision could practice by page instead. Ask him first.
 
 ## Later, when the need is confirmed
 
@@ -33,9 +34,11 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **Everywhere**
 
+- Whoever presses Enter in Ctrl+K within the same moment as the last letter runs what was first before, usually "New concept", because the results
+  follow a moment after the letters (`useDeferredValue` in `app/command-palette/CommandPalette.tsx`). Seen once in a scenario, on a busy computer.
 - "Sign in again" opens over somebody who is writing when his session has ended (after 30 days, or signed out elsewhere). No text is lost, but the letters
   of that moment land in the field for the password.
-- With the keyboard only, the sidebar comes before the page, about 60 Tab steps with many topics and boards. A link "Skip to content" would help.
+- With the keyboard only, the sidebar comes before the page, one or two Tab steps for each of the user's pages. A link "Skip to content" would help.
 
 **Boards and exploration**
 

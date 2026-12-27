@@ -2,6 +2,7 @@ import { Ellipsis, Hand, MousePointer2, Plus, Redo2, Search, Undo2, Waypoints } 
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { Board } from '@/domain';
+import { SubpageTags } from '@/features/subpages';
 import { TopicTags } from '@/features/topics';
 import { routes } from '@/navigation';
 import { plural } from '@/shared/lib/format';
@@ -59,6 +60,7 @@ export function BoardHeader({
           {!heading && (
             <span className="flex gap-1 @max-5xl:hidden">
               <TopicTags ids={board.topicIds} linked />
+              <SubpageTags ids={board.subpageIds} linked />
             </span>
           )}
           {plural(conceptCount, 'concept')}, {plural(connectionCount, 'connection')}

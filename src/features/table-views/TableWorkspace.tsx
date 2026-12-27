@@ -38,8 +38,10 @@ interface TableWorkspaceProps<T extends { id: Id }, F> {
   onCreate: (button: HTMLElement) => void;
   /** For rows that have no side panel, only a page. */
   onOpen?: (row: T) => void;
-  /** Explains what a row is while there is none. */
-  emptyDescription?: string;
+  /** Says that there is none in other words. */
+  emptyTitle?: string | undefined;
+  /** Explains what a row is, or where it comes from, while there is none. */
+  emptyDescription?: string | undefined;
   /** More buttons next to "New". `orderedIds` are the visible rows from top to bottom. */
   renderActions?: (orderedIds: readonly Id[]) => ReactNode;
   /** The table is part of another page: saved views are left out. */
@@ -65,6 +67,7 @@ export function TableWorkspace<T extends { id: Id }, F>({
   rowKeys,
   onCreate,
   onOpen,
+  emptyTitle,
   emptyDescription,
   renderActions,
   embedded,
@@ -187,7 +190,9 @@ export function TableWorkspace<T extends { id: Id }, F>({
           empty={
             <EmptyState
               icon={icon}
-              title={isFiltered ? `No ${noun} matches these filters` : `No ${noun}s yet`}
+              title={
+                isFiltered ? `No ${noun} matches these filters` : (emptyTitle ?? `No ${noun}s yet`)
+              }
               description={isFiltered ? undefined : emptyDescription}
               action={
                 isFiltered ? <Button onClick={clearFilter}>Clear filters</Button> : createButton

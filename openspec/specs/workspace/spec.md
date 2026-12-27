@@ -6,9 +6,19 @@ The frame around all capabilities: navigation, search, side panel, keyboard and 
 
 ## Requirements
 
+### Requirement: Sidebar
+
+The app SHALL lead to Knowledge, Questions, Boards and Revision in the sidebar, with the pages that the user has put into the first three as trees. It SHALL remember what is folded, and whether the sidebar is collapsed to icons. Topics and single boards are not listed there: they are found with Ctrl+K, under Revision and under Boards.
+
+#### Scenario: Where am I?
+
+- **WHEN** the user comes to one of his pages from somewhere else, such as Ctrl+K
+- **THEN** the tree shows it, and it is marked
+- **AND** when the user folds the tree above it, what is still visible above it is marked
+
 ### Requirement: Search and commands
 
-The app SHALL find concepts, topics, boards and questions from any page and run common commands, opened with Ctrl+K. It SHALL find them by
+The app SHALL find concepts, pages of the user, topics, boards and questions from any page and run common commands, opened with Ctrl+K. It SHALL find them by
 title, and by what is written in their texts, drawings, descriptions and notes, as people type words: upper or lower case, with or without
 accents, only the beginning of a word, several words in any order.
 
@@ -53,7 +63,7 @@ accents, only the beginning of a word, several words in any order.
 
 ### Requirement: Stable addresses
 
-The app SHALL give every concept, question, board, topic tab and exploration an address that survives renaming, reloads and the back button.
+The app SHALL give every concept, question, board, page of the user, topic tab and exploration an address that survives renaming, reloads and the back button.
 
 #### Scenario: Side panel
 

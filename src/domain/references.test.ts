@@ -10,6 +10,7 @@ import {
   deleteRelationships,
   deleteRelationshipType,
   deleteSavedView,
+  deleteSubpage,
   deleteTemplate,
   deleteTopic,
   ensureFallbackRelationshipType,
@@ -37,6 +38,7 @@ const linked = Object.fromEntries(
 
 const DELETE: Record<CollectionName, (tx: Tx, id: Id) => void> = {
   topics: deleteTopic,
+  subpages: deleteSubpage,
   concepts: (tx, id) => deleteConcepts(tx, [id]),
   relationshipTypes: deleteRelationshipType,
   relationships: (tx, id) => deleteRelationships(tx, [id]),

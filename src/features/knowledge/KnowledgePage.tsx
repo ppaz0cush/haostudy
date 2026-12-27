@@ -1,7 +1,9 @@
-import { useDocumentTitle } from '@/shared/hooks/use-document-title';
+import { SubpageFrame } from '@/features/subpages';
 import { ConceptTable } from './ConceptTable';
 
+/** All concepts, or those on a page that the user has put into Knowledge. */
 export function KnowledgePage() {
-  useDocumentTitle('Knowledge');
-  return <ConceptTable />;
+  return (
+    <SubpageFrame scope="concepts">{(subpage) => <ConceptTable subpage={subpage} />}</SubpageFrame>
+  );
 }

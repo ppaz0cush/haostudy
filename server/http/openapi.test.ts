@@ -105,7 +105,7 @@ describe('the description for programs', () => {
   });
 
   it('is small enough to be read as a whole', () => {
-    // About 35,000 tokens.
-    expect(JSON.stringify(document).length).toBeLessThan(150_000);
+    // About 37,000 tokens.
+    expect(JSON.stringify(document).length).toBeLessThan(160_000);
   });
 });

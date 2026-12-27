@@ -6,6 +6,7 @@ import type { Overview } from './schema';
 /** Where the overview tells about each kind of record. For a new kind, the compiler asks here. */
 const TOLD: Record<TableName, keyof Overview | keyof Overview['counts'] | 'not here'> = {
   topics: 'topics',
+  subpages: 'not here',
   concepts: 'concepts',
   relationshipTypes: 'connectionKinds',
   relationships: 'connections',

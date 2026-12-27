@@ -1,11 +1,13 @@
 import { Keyboard, Moon, PanelLeft, Plus, Sun, type LucideIcon } from 'lucide-react';
 import { useNavigate } from 'react-router';
+import type { SubpageScope } from '@/domain';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
 import { usePeek } from '@/navigation';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { MAIN_PAGES, OTHER_PAGES } from './pages';
 import { toggleSidebar, useDialogs } from './shell-store';
+import { useCurrentSubpage } from './SubpageLinks';
 
 export interface Command {
   id: string;
@@ -22,20 +24,31 @@ export function useCommands(): Command[] {
   const navigate = useNavigate();
   const { open } = usePeek();
   const theme = useResolvedTheme();
+  const subpage = useCurrentSubpage();
+  /** What is created goes onto the page that is shown, if it can be there. */
+  const onPage = (scope: SubpageScope) => (subpage?.scope === scope ? subpage.id : undefined);
   return [
     {
       id: 'new-concept',
       label: 'New concept',
       icon: Plus,
       shortcut: SHORTCUTS.newConcept.keys,
-      run: () => openNewConcept({ open: (id) => open({ type: 'concept', id }) }),
+      run: () =>
+        openNewConcept({
+          subpageId: onPage('concepts'),
+          open: (id) => open({ type: 'concept', id }),
+        }),
     },
     {
       id: 'new-question',
       label: 'New question',
       icon: Plus,
       shortcut: SHORTCUTS.newQuestion.keys,
-      run: () => openNewQuestion({ open: (id) => open({ type: 'question', id }) }),
+      run: () =>
+        openNewQuestion({
+          subpageId: onPage('questions'),
+          open: (id) => open({ type: 'question', id }),
+        }),
     },
     ...[...MAIN_PAGES, ...OTHER_PAGES].map(({ path, command, icon, shortcut }) => ({
       id: path,

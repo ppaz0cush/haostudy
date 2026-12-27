@@ -24,6 +24,10 @@ export const topicIdsField = idList.meta({
   description:
     'The topics it belongs to. The first one gives it its color. The list is replaced as a whole, so send all of them',
 });
+export const subpageIdsField = idList.meta({
+  description:
+    'The subpages that it is on. The user puts things there by hand, so ask before you change it. The list is replaced as a whole',
+});
 export const statusField = z.enum(STATUSES).meta({
   description:
     'How far the user is with it: new (only noted), editing (being written), learning, solid (known). The user sets it by hand; nothing changes it automatically',
@@ -34,6 +38,10 @@ export const priorityField = z
 export const archivedAtField = z.iso.datetime().nullable().meta({
   description:
     'Null, or since when it is archived. Something archived is kept with all its connections, but the app leaves it out of tables, search, exploration and practice',
+});
+
+export const subpageFilter = z.string().min(1).optional().meta({
+  description: 'Only what was put on this subpage, without what is on those in it',
 });
 
 /** Fields that only make sense when something is changed. */

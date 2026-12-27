@@ -33,6 +33,10 @@ const textsOfItems = (
 
 const noConditions: Conditions = NO_CONDITIONS;
 
+/** Not those of the pages in the main ones, which came later. */
+const viewsOfKnowledge = ({ savedViews }: WorkspaceSnapshot['collections']) =>
+  savedViews.filter(({ subpageIds }) => subpageIds.length === 0);
+
 /** What the user would miss if it was gone, without what only later versions know. */
 const outline = ({ collections, documents, attachments }: WorkspaceSnapshot) => {
   const titles = new Map(
@@ -84,7 +88,7 @@ const outline = ({ collections, documents, attachments }: WorkspaceSnapshot) => 
       review.previousConfidence,
     ]),
     // Without those of boards, which came with version 11.
-    views: collections.savedViews
+    views: viewsOfKnowledge(collections)
       .filter(({ scope }) => scope !== 'boards')
       .map(({ name, layout, filter }) => [
         name,
@@ -200,7 +204,7 @@ describe('data from earlier versions', () => {
 
   it.each(FILES)('%s: a view still shows what it showed', async (file) => {
     const { collections } = await (await openTab()).readBackup(backupIn(file));
-    const matches = collections.savedViews.map(({ name, filter }) => [
+    const matches = viewsOfKnowledge(collections).map(({ name, filter }) => [
       name,
       filter.topicMatch,
       'conceptMatch' in filter ? filter.conceptMatch : null,
@@ -211,6 +215,36 @@ describe('data from earlier versions', () => {
       ['Weak ones', 'any', 'any', versionOf(file) < 10 ? 0 : 2],
       ...(versionOf(file) < 11 ? [] : [['With Kafka', 'any', 'any', 0]]),
     ]);
+  });
+
+  it.each(FILES)('%s: pages have what was put on them', async (file) => {
+    const { collections } = await (await openTab()).readBackup(backupIn(file));
+    const { subpages, concepts, questions, boards, savedViews } = collections;
+    const names = new Map(subpages.map(({ id, name }) => [id, name]));
+    const onPages = (
+      records: readonly { title?: string; name?: string; subpageIds: readonly string[] }[],
+    ) =>
+      records.flatMap(({ title, name, subpageIds }) =>
+        subpageIds.length > 0 ? [[title ?? name, ...subpageIds.map((id) => names.get(id))]] : [],
+      );
+    const tree = subpages
+      .map(({ scope, name, parentId }) => [scope, name, names.get(parentId ?? '') ?? null])
+      .toSorted((a, b) => (a.join() < b.join() ? -1 : 1));
+    const isNew = versionOf(file) >= 12;
+    expect(tree).toEqual(
+      isNew
+        ? [
+            ['boards', 'Architecture', null],
+            ['concepts', 'Java', null],
+            ['concepts', 'Đa luồng', 'Java'],
+            ['questions', 'Company A', null],
+          ]
+        : [],
+    );
+    expect(onPages(concepts)).toEqual(isNew ? [['Kafka', 'Đa luồng', 'Java']] : []);
+    expect(onPages(questions)).toEqual(isNew ? [['Why is Redis fast?', 'Company A']] : []);
+    expect(onPages(boards)).toEqual(isNew ? [['Overview', 'Architecture']] : []);
+    expect(onPages(savedViews)).toEqual(isNew ? [['About locks', 'Đa luồng']] : []);
   });
 
   it.each(FILES)('%s: the data in a browser is imported completely', async (file) => {

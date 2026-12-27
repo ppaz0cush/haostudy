@@ -19,9 +19,11 @@ import {
   type Concept,
   type ConceptPatch,
   type Id,
+  type Subpage,
 } from '@/domain';
 import { openHistory } from '@/features/history';
 import { saveAsTemplate } from '@/features/templates';
+import { choosePagesEntry, takeOffEntries } from '@/features/subpages';
 import { openTopicPicker } from '@/features/topics';
 import { copyLink, openInNewTab, routes } from '@/navigation';
 import { live } from '@/shared/lib/live';
@@ -126,12 +128,14 @@ interface ConceptMenuOptions {
   anchor: PopupAnchor;
   addToBoard?: (ids: readonly Id[]) => void;
   rename?: (id: Id) => void;
+  /** The page in Knowledge that the concepts are shown on. */
+  subpage?: Subpage | undefined;
 }
 
 /** Context menu for one or several concepts outside of boards. */
 export function conceptMenu(
   concepts: readonly Concept[],
-  { open, navigate, anchor, addToBoard, rename }: ConceptMenuOptions,
+  { open, navigate, anchor, addToBoard, rename, subpage }: ConceptMenuOptions,
 ): MenuEntry[] {
   const [first] = concepts;
   if (!first) return [];
@@ -194,10 +198,12 @@ export function conceptMenu(
       icon: Tags,
       onSelect: () => conceptActions.chooseTopics(anchor, ids),
     },
+    choosePagesEntry('concepts', ids, anchor),
     ...(addToBoard
       ? [{ label: 'Add to board…', icon: CopyPlus, onSelect: () => addToBoard(ids) }]
       : []),
     { type: 'separator' },
+    ...takeOffEntries(ids, subpage),
     archived
       ? {
           label: 'Restore',

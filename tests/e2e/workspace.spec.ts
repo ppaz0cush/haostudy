@@ -143,7 +143,7 @@ test('the question mark lists the shortcuts, and typing never triggers one', asy
 test('the sidebar is collapsed to its icons, which is remembered', async ({ page }) => {
   await visit(page, '/knowledge');
   await page.getByRole('button', { name: 'Collapse sidebar' }).click();
-  await expect(sidebar(page).getByText('Topics')).toHaveCount(0);
+  await expect(sidebar(page).getByText('Knowledge')).toHaveCount(0);
   await waitUntilSaved(page);
   await expect(sidebar(page).getByRole('status')).toHaveText('Saved');
   await sidebar(page).getByRole('link', { name: 'Boards' }).click();
@@ -152,7 +152,7 @@ test('the sidebar is collapsed to its icons, which is remembered', async ({ page
   await page.reload();
   await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
   await page.keyboard.press('Control+\\');
-  await expect(sidebar(page).getByText('Topics')).toBeVisible();
+  await expect(sidebar(page).getByText('Knowledge')).toBeVisible();
 });
 
 test('the settings say which version is running', async ({ page }) => {

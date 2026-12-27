@@ -6,6 +6,7 @@
  */
 const COLLECTIONS = [
   'topics',
+  'subpages',
   'concepts',
   'relationshipTypes',
   'relationships',
@@ -148,7 +149,7 @@ export const TOOLS = {
       'Shows an item or a page to the user and returns the new screen. Changes only what is displayed, never the data. Refused while the user is writing or drawing in the app. Give either an id or a path.',
     changesData: false,
     inputSchema: object({
-      id: id('A concept, question, board or topic.'),
+      id: id('A concept, question, board, topic or subpage.'),
       view: {
         type: 'string',
         enum: ['page', 'side_panel', 'graph'],

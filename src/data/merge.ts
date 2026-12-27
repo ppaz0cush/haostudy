@@ -8,6 +8,7 @@ import {
   documentToPlainText,
   mergeBlocks,
   type Drawing,
+  type Id,
   type Question,
   type RichDocument,
 } from '@/domain';
@@ -57,6 +58,10 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
   const theirs = stored as unknown as Fields;
   const merged: Fields = { ...theirs };
   for (const key of Object.keys(mine)) {
+    if (COMBINED.has(key)) {
+      merged[key] = applyListChange(before[key] as Id[], mine[key] as Id[], theirs[key] as Id[]);
+      continue;
+    }
     const changedHere = !isSame(mine[key], before[key]);
     const changedThere = !isSame(theirs[key], before[key]);
     if (changedHere && (!changedThere || isNewer)) merged[key] = mine[key];
@@ -66,6 +71,19 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
   }
   return isSame(merged, mine) ? value : (merged as unknown as Row);
 }
+
+/** Lists of which both changes are kept: a concept that was put on different pages in two places is on both of them. */
+const COMBINED = new Set(['subpageIds']);
+
+/** Does to `current` what has turned the list `before` into `after`, and leaves everything else in it alone. */
+export const applyListChange = (
+  before: readonly Id[],
+  after: readonly Id[],
+  current: readonly Id[],
+): Id[] => [
+  ...current.filter((id) => after.includes(id) || !before.includes(id)),
+  ...after.filter((id) => !before.includes(id) && !current.includes(id)),
+];
 
 /** Kept up to date by the app itself. Nobody misses an earlier value. */
 const BOOKKEEPING = new Set(['updatedAt', 'datesSetAt', 'reviewCount', 'lastReviewedAt', 'order']);
@@ -82,7 +100,10 @@ export function losesEdit({ table, value, base }: UnsavedChange, resolved: Row |
   const result = resolved as unknown as Fields;
   return Object.keys(mine).some(
     (key) =>
-      !BOOKKEEPING.has(key) && !isSame(mine[key], before[key]) && !isSame(mine[key], result[key]),
+      !BOOKKEEPING.has(key) &&
+      !COMBINED.has(key) &&
+      !isSame(mine[key], before[key]) &&
+      !isSame(mine[key], result[key]),
   );
 }
 

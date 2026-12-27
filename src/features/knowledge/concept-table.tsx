@@ -6,7 +6,8 @@ import {
   useEntities,
 } from '@/data';
 import { EMPTY_CONCEPT_FILTER, type Concept, type ConceptView } from '@/domain';
-import { createTableViewStore } from '@/features/table-views';
+import { createTableViewStore, storeForEach } from '@/features/table-views';
+import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
 import { TopicTags, useTopicGrouping } from '@/features/topics';
 import { PeekLink } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
@@ -34,9 +35,23 @@ export const topicConceptTableView = createTableViewStore<ConceptView>(
   EMPTY_CONCEPT_FILTER,
   {
     sorting: [{ id: 'title', desc: false }],
-    hiddenColumns: ['topics', 'created', 'updated'],
+    hiddenColumns: ['topics', 'subpages', 'created', 'updated'],
   },
   'topic-concepts',
+);
+
+/** The concepts on a page in Knowledge. */
+export const subpageConceptTableView = storeForEach((subpageId) =>
+  createTableViewStore<ConceptView>(
+    'concepts',
+    EMPTY_CONCEPT_FILTER,
+    {
+      sorting: [{ id: 'title', desc: false }],
+      hiddenColumns: ['description', 'subpages', 'created'],
+    },
+    `subpage-${subpageId}`,
+    subpageId,
+  ),
 );
 
 const count = (value: number) => (value > 0 ? value : <span className="text-fg-faint">–</span>);
@@ -59,6 +74,7 @@ export function useConceptColumns({
   const connectionCount = ({ id }: Concept) => adjacency.get(id)?.length ?? 0;
   const questionCount = ({ id }: Concept) => questions.get(id)?.length ?? 0;
   const boardCount = ({ id }: Concept) => nodes.get(id)?.length ?? 0;
+  const subpageColumn = useSubpageColumn<Concept>('concepts');
   const topicNames = (concept: Concept) =>
     concept.topicIds.map((id) => topics.get(id)?.name ?? '').join(', ');
 
@@ -105,6 +121,7 @@ export function useConceptColumns({
       render: (concept) => <TopicTags ids={concept.topicIds} />,
       edit: (concept, anchor) => conceptActions.chooseTopics(anchor, [concept.id]),
     },
+    ...subpageColumn,
     {
       id: 'status',
       header: 'Status',
@@ -166,8 +183,10 @@ export function useConceptColumns({
 
 export function useConceptGroupings(): TableGrouping<Concept>[] {
   const byTopic = useTopicGrouping<Concept>();
+  const bySubpage = useSubpageGrouping<Concept>();
   return [
     byTopic,
+    bySubpage,
     {
       id: 'status',
       label: 'Status',

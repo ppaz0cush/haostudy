@@ -25,11 +25,13 @@ import {
   type Id,
   type Question,
   type QuestionPatch,
+  type Subpage,
   type Tx,
 } from '@/domain';
 import { openHistory } from '@/features/history';
 import { openConceptPicker, PRIORITY_CHOICES, STATUS_CHOICES } from '@/features/knowledge';
 import { saveAsTemplate } from '@/features/templates';
+import { choosePagesEntry, takeOffEntries } from '@/features/subpages';
 import { openTopicPicker } from '@/features/topics';
 import { copyLink, openInNewTab, routes } from '@/navigation';
 import { plural } from '@/shared/lib/format';
@@ -190,12 +192,14 @@ interface QuestionMenuOptions {
   anchor: PopupAnchor;
   rename?: (id: Id) => void;
   navigate: (path: string) => void;
+  /** The page in Questions that they are shown on. */
+  subpage?: Subpage | undefined;
 }
 
 /** Context menu for one or several questions. */
 export function questionMenu(
   questions: readonly Question[],
-  { open, anchor, rename, navigate }: QuestionMenuOptions,
+  { open, anchor, rename, navigate, subpage }: QuestionMenuOptions,
 ): MenuEntry[] {
   const [first] = questions;
   if (!first) return [];
@@ -264,12 +268,14 @@ export function questionMenu(
       icon: Tags,
       onSelect: () => questionActions.chooseTopics(anchor, ids),
     },
+    choosePagesEntry('questions', ids, anchor),
     {
       label: single ? 'Related knowledge…' : 'Add related knowledge…',
       icon: Lightbulb,
       onSelect: () => questionActions.chooseConcepts(anchor, ids),
     },
     { type: 'separator' },
+    ...takeOffEntries(ids, subpage),
     archived
       ? {
           label: 'Restore',

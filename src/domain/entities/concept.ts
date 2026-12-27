@@ -15,6 +15,8 @@ export interface Concept extends EditableTimestamps, Archivable {
   title: string;
   description: string;
   topicIds: readonly Id[];
+  /** The subpages of Knowledge that it was put on. It is always in Knowledge itself. */
+  subpageIds: readonly Id[];
   status: Status;
   priority: Priority;
   references: readonly ExternalReference[];

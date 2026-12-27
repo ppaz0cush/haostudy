@@ -2,7 +2,7 @@ import { useEntities } from '@/data';
 import type { Id } from '@/domain';
 import type { TableGrouping } from '@/shared/ui/data-table';
 
-/** Groups rows by topic, in the order of the sidebar. */
+/** Groups rows by topic, in the order of the settings. */
 export function useTopicGrouping<T extends { topicIds: readonly Id[] }>(): TableGrouping<T> {
   const topics = useEntities((state) => state.topics);
   return {

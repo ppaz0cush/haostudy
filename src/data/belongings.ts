@@ -13,8 +13,15 @@ import { persistence } from './persistence';
 import { publish } from './publish';
 import { revert } from './revert';
 
-/** These exist only as part of others and are deleted with them. */
-const PARTS: readonly TableName[] = ['relationships', 'boardNodes', 'questionReviews', 'attempts'];
+/** These can be part of others, and are deleted with them. */
+const PARTS: readonly TableName[] = [
+  'relationships',
+  'boardNodes',
+  'questionReviews',
+  'attempts',
+  'subpages',
+  'savedViews',
+];
 
 const isCollection = (table: TableName): boolean =>
   (COLLECTION_NAMES as readonly CollectionName[]).includes(table as CollectionName);

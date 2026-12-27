@@ -27,6 +27,7 @@ const concepts = Array.from({ length: 60 }, (_, index): WireRecords['concepts'] 
   title: `Concept ${index}`,
   description: '',
   topicIds: [],
+  subpageIds: [],
   status: 'new',
   priority: 'medium',
   references: [],

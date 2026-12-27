@@ -21,6 +21,7 @@ import {
   type Tx,
 } from '@/domain';
 import { openDatesEditor } from '@/features/knowledge';
+import { choosePagesEntry } from '@/features/subpages';
 import { openTopicPicker } from '@/features/topics';
 import { textIn } from '@/shared/lib/form-text';
 import { plural } from '@/shared/lib/format';
@@ -41,12 +42,12 @@ export const boardActions = {
   },
 
   duplicate(board: Board): Board {
-    const { name, description, topicIds, hiddenRelationshipIds } = board;
+    const { name, description, topicIds, subpageIds, hiddenRelationshipIds } = board;
     const nodes = selectNodesByBoard(useEntities.getState()).get(board.id) ?? [];
     return transact({ label: 'Duplicate board' }, (tx) =>
       createBoard(
         tx,
-        { name: `${name} (copy)`, description, topicIds, hiddenRelationshipIds },
+        { name: `${name} (copy)`, description, topicIds, subpageIds, hiddenRelationshipIds },
         new Map(nodes.map((node) => [node.conceptId, node])),
       ),
     );
@@ -162,6 +163,7 @@ export const boardMenu = (
     icon: Tags,
     onSelect: () => chooseBoardTopics(anchor, board.id, options.scope),
   },
+  choosePagesEntry('boards', [board.id], anchor, options.scope ?? boardScope(board.id)),
   {
     label: 'Change dates…',
     icon: CalendarClock,
@@ -190,7 +192,7 @@ export const boardMenu = (
 export function openNewBoard(
   anchor: PopupAnchor,
   onCreated: (board: Board) => void,
-  topicIds: readonly Id[] = [],
+  { topicIds = [], subpageIds = [] }: Pick<BoardPatch, 'topicIds' | 'subpageIds'> = {},
 ): void {
   openPopover(anchor, (close) => (
     <form
@@ -200,7 +202,15 @@ export function openNewBoard(
         const name = textIn(event.currentTarget, 'name');
         if (!name) return;
         close();
-        onCreated(transact({ label: 'Create board' }, (tx) => createBoard(tx, { name, topicIds })));
+        onCreated(
+          transact({ label: 'Create board' }, (tx) =>
+            createBoard(tx, {
+              name,
+              topicIds,
+              subpageIds: subpageIds.filter((id) => tx.get('subpages', id)),
+            }),
+          ),
+        );
       }}
     >
       <LineInput

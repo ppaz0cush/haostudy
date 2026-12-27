@@ -30,6 +30,8 @@ export function putBack(owner: DetailOwner, field: FieldName, earlier: Details):
   });
 }
 
+const LINKED = { topicIds: 'topics', subpageIds: 'subpages', conceptIds: 'concepts' } as const;
+
 /** `missing` counts the links that cannot come back, because they lead to something that is deleted. */
 function change(
   tx: Tx,
@@ -47,9 +49,9 @@ function change(
   const value = earlier[field];
   let patch: Details = { [field]: value };
   let missing = 0;
-  if (field === 'topicIds' || field === 'conceptIds') {
-    const target = field === 'topicIds' ? 'topics' : 'concepts';
-    const ids: readonly Id[] = earlier[field] ?? [];
+  if (field in LINKED) {
+    const target = LINKED[field as keyof typeof LINKED];
+    const ids: readonly Id[] = earlier[field as keyof typeof LINKED] ?? [];
     const existing = ids.filter((linked) => tx.get(target, linked));
     missing = ids.length - existing.length;
     if (missing > 0 && existing.length === 0) return { isDone: false, missing };

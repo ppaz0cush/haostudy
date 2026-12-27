@@ -117,3 +117,24 @@ it('says how much of what does not fit together was corrected', () => {
     { id: 'atm_3', documentId: null },
   ]);
 });
+
+it('pages that are too deep go to the first level, and the user is told', () => {
+  const complete = generateMockWorkspace(Date.parse('2026-12-01T12:00:00.000Z'));
+  const { createdAt, updatedAt } = complete.collections.concepts[0]!;
+  const page = (id: string, parentId: string | null) =>
+    ({ id, scope: 'concepts', parentId, name: id, order: 0, createdAt, updatedAt }) as const;
+  complete.collections.subpages = [
+    page('sub_a', null),
+    page('sub_b', 'sub_a'),
+    page('sub_c', 'sub_b'),
+  ];
+  const { snapshot, repairs } = fitSnapshot(complete);
+  expect(snapshot.collections.subpages.map(({ parentId }) => parentId)).toEqual([
+    null,
+    null,
+    'sub_b',
+  ]);
+  expect(repairs).toEqual([
+    '1 record with a reference to something that does not exist was corrected',
+  ]);
+});

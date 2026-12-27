@@ -60,6 +60,10 @@ export const viewSchema = named(
       version: versionField,
       name: z.string(),
       of: z.enum(['concepts', 'questions', 'boards']),
+      subpageIds: z.array(z.string()).meta({
+        description:
+          'The subpages that have it as a tab, for what is on them. Empty: it is about everything',
+      }),
       filter: filterSchema,
       ...dates,
     })
@@ -69,6 +73,7 @@ export const viewSchema = named(
     version: '412-3f9a1c07',
     name: 'Caching, still weak',
     of: 'questions',
+    subpageIds: [],
     filter: {
       text: '',
       topicIds: ['top_caching'],
@@ -94,12 +99,13 @@ export type ViewAnswer = z.output<typeof viewSchema>;
 export const viewPageSchema = pageOf(viewSchema);
 
 export const toView = ({ version, value }: Found<'savedViews'>): ViewAnswer => {
-  const { id, name, scope, filter, createdAt, updatedAt } = value;
+  const { id, name, scope, subpageIds, filter, createdAt, updatedAt } = value;
   return {
     id,
     version,
     name,
     of: scope,
+    subpageIds: [...subpageIds],
     filter: { ...filter, advanced: filter.advanced ?? NO_CONDITIONS },
     createdAt,
     updatedAt,

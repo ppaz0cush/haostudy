@@ -1,11 +1,12 @@
 import type { TableName, WireRecords } from '@/contract';
-import type { Id } from '@/domain';
+import type { Id, SubpageScope } from '@/domain';
 import { ApiError } from '../http/errors';
 import type { WorkingCopy } from './working-copy';
 
 /** What programs call the records, in singular. */
 export const NAMES = {
   topics: 'topic',
+  subpages: 'subpage',
   concepts: 'concept',
   relationshipTypes: 'connection kind',
   relationships: 'connection',
@@ -24,6 +25,7 @@ export const NAMES = {
 /** Where to find the ids of what does not exist under the given one. */
 const LISTS: Record<TableName, string> = {
   topics: 'GET /topics lists all',
+  subpages: 'GET /subpages lists all',
   concepts: 'GET /search finds concepts by their words',
   relationshipTypes: 'GET /connection-kinds lists all',
   relationships: 'GET /concepts/{id} lists the connections of a concept',
@@ -65,5 +67,20 @@ export function requireReferences(
   throw new ApiError(
     'inconsistent',
     `${field}: there is no ${NAMES[table]} "${missing}". ${LISTS[table]}`,
+  );
+}
+
+/** A question can only be on a subpage of Questions, and so on. */
+export function requireSubpages(
+  copy: WorkingCopy,
+  scope: SubpageScope,
+  ids: readonly Id[] | undefined,
+): void {
+  requireReferences(copy, 'subpages', 'body.subpageIds', ids);
+  const wrong = ids?.find((id) => copy.get('subpages', id)?.scope !== scope);
+  if (wrong === undefined) return;
+  throw new ApiError(
+    'inconsistent',
+    `body.subpageIds: the subpage "${wrong}" is not for ${scope}. ${LISTS.subpages}, and \`of\` says what each is for`,
   );
 }

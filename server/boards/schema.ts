@@ -11,7 +11,14 @@ import {
   pageQuery,
   versionField,
 } from '../http/schemas';
-import { changeOfDates, linkMatch, topicFilter, topicIdsField } from '../shared/fields';
+import {
+  changeOfDates,
+  linkMatch,
+  topicFilter,
+  subpageFilter,
+  subpageIdsField,
+  topicIdsField,
+} from '../shared/fields';
 import { advancedFilter, wordsFilter } from '../shared/conditions';
 import { conceptRefSchema, parseConceptRef, selectConceptRef } from '../shared/concept-ref';
 import type { Complete, Found, Selection } from '../shared/selection';
@@ -20,6 +27,7 @@ const content = {
   name: z.string().trim().min(1),
   description: z.string(),
   topicIds: topicIdsField,
+  subpageIds: subpageIdsField,
   hiddenConnectionIds: idList.meta({
     description:
       'A board draws every connection between its concepts, except these. The list is replaced as a whole',
@@ -38,6 +46,7 @@ export const boardSchema = named(
     name: 'Reading fast',
     description: 'What to do before buying a bigger database',
     topicIds: ['top_caching'],
+    subpageIds: [],
     hiddenConnectionIds: [],
     createdAt: '2026-12-01T09:30:00.000Z',
     updatedAt: '2026-12-20T17:05:12.000Z',
@@ -48,6 +57,7 @@ export const boardPageSchema = pageOf(boardSchema);
 
 export const boardQuery = z.strictObject({
   text: wordsFilter,
+  subpageId: subpageFilter,
   topicIds: topicFilter,
   topicMatch: linkMatch('topicIds'),
   conceptIds: listOf(z.string(), 'Ids of concepts that are on the board'),
@@ -209,6 +219,7 @@ export const toBoard = ({ version, value }: Found<'boards'>): BoardAnswer =>
     name: value.name,
     description: value.description,
     topicIds: [...value.topicIds],
+    subpageIds: [...value.subpageIds],
     hiddenConnectionIds: [...value.hiddenRelationshipIds],
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,

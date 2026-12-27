@@ -1,6 +1,7 @@
 import { CalendarClock, CircleDashed, Flag, Link2, SignalHigh, Tags } from 'lucide-react';
 import { confidenceLabel, type Question } from '@/domain';
 import { DateProperties, PriorityBadge, ReferenceList, StatusBadge } from '@/features/knowledge';
+import { SubpageProperty } from '@/features/subpages';
 import { TopicTags } from '@/features/topics';
 import { plural } from '@/shared/lib/format';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
@@ -21,6 +22,7 @@ export function QuestionProperties({ question }: { question: Question }) {
           )}
         </ValueButton>
       </Property>
+      <SubpageProperty scope="questions" record={question} />
       <Property icon={CircleDashed} label="Status">
         <ValueButton
           label="Status"

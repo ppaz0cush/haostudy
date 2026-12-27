@@ -13,6 +13,7 @@ Topic ─┬─ groups ──► Concept ◄── relates to ── Question �
 | Record             | Id     | What it is                                                                                             |
 | ------------------ | ------ | ------------------------------------------------------------------------------------------------------ |
 | `Topic`            | `top_` | A label with a color. Files concepts, questions and boards                                             |
+| `Subpage`          | `sub_` | A page that the user has put into Knowledge, Questions or Boards                                       |
 | `Concept`          | `cpt_` | Something to know. Has at most one text                                                                |
 | `RelationshipType` | `rlt_` | A kind of connection                                                                                   |
 | `Relationship`     | `rel_` | A connection from one concept to another                                                               |
@@ -32,6 +33,12 @@ Which property refers to what is in one table: `src/domain/references.ts`. Prefe
 
 **Concepts are global.** A concept exists once. Boards, questions and topics refer to it. Titles do not have to be
 unique, but the interface suggests existing ones first.
+
+**Pages** (`Subpage`) are places, while topics say what something is about. The user puts them into Knowledge, Questions or Boards (`scope`), each of which
+has its own. There are two levels, so whatever is in a page has none in it. A concept, question or board can be on several of its kind, was put there by hand
+(`subpageIds`), and is always on the main page as well. A page does not show what is only on one in it. It has views of its own
+(`SavedView.subpageIds`); a view without a page belongs to the main one. When two computers put pages into each other, one of them goes to the first level
+(`fitSubpage`), and when both put the same thing on pages, it is on all of them. A question does not follow its concepts onto a page.
 
 **Templates are not knowledge.** No table, search, number or practice contains them, but backups, history and trash do. Inserting one copies
 its text, so neither changes the other later. The four that everybody begins with are ordinary records from a migration
@@ -58,6 +65,7 @@ mentioned is not stored anywhere. The server looks it up in the texts whenever s
 | Delete a question     | Also deletes its reviews and attempts. Concepts stay                               |
 | Throw away an attempt | Its review stays                                                                   |
 | Delete a topic        | Deletes the label. Everything filed under it stays                                 |
+| Delete a page         | Also deletes the pages in it and their views. What is on them stays                |
 | Delete a board        | Deletes its nodes. Concepts and relationships stay                                 |
 | Delete a template     | Texts that were started with it stay as they are                                   |
 

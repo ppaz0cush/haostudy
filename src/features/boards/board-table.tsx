@@ -3,7 +3,8 @@ import { Link } from 'react-router';
 import { APP_SCOPE, selectNodesByBoard, useEntities } from '@/data';
 import { EMPTY_BOARD_FILTER, type Board, type BoardView } from '@/domain';
 import { dateColumns } from '@/features/knowledge';
-import { createTableViewStore } from '@/features/table-views';
+import { createTableViewStore, storeForEach } from '@/features/table-views';
+import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
 import { TopicTags, useTopicGrouping } from '@/features/topics';
 import { routes } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
@@ -14,6 +15,17 @@ import { boardActions, chooseBoardTopics } from './board-actions';
 export const boardTableView = createTableViewStore<BoardView>('boards', EMPTY_BOARD_FILTER, {
   sorting: [{ id: 'updated', desc: true }],
 });
+
+/** The boards on a page in Boards. */
+export const subpageBoardTableView = storeForEach((subpageId) =>
+  createTableViewStore<BoardView>(
+    'boards',
+    EMPTY_BOARD_FILTER,
+    { sorting: [{ id: 'updated', desc: true }], hiddenColumns: ['subpages'] },
+    `subpage-${subpageId}`,
+    subpageId,
+  ),
+);
 
 interface ColumnOptions {
   /** One place in the table, because the same board can be in several groups. */
@@ -27,6 +39,7 @@ export function useBoardColumns({
   onRenamed,
 }: ColumnOptions): DataTableColumn<Board>[] {
   const nodesByBoard = useEntities(selectNodesByBoard);
+  const subpageColumn = useSubpageColumn<Board>('boards', APP_SCOPE);
   const nodeCount = (board: Board) => nodesByBoard.get(board.id)?.length ?? 0;
 
   return [
@@ -81,6 +94,7 @@ export function useBoardColumns({
       render: (board) => <TopicTags ids={board.topicIds} />,
       edit: (board, anchor) => chooseBoardTopics(anchor, board.id, APP_SCOPE),
     },
+    ...subpageColumn,
     {
       id: 'concepts',
       header: 'Concepts',
@@ -94,4 +108,7 @@ export function useBoardColumns({
   ];
 }
 
-export const useBoardGroupings = (): TableGrouping<Board>[] => [useTopicGrouping<Board>()];
+export const useBoardGroupings = (): TableGrouping<Board>[] => [
+  useTopicGrouping<Board>(),
+  useSubpageGrouping<Board>(),
+];

@@ -1,7 +1,8 @@
-import { Hash, Lightbulb, MessageCircleQuestion, Workflow } from 'lucide-react';
+import { File, Hash, Lightbulb, MessageCircleQuestion, Workflow } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { selectTopics, useEntities, type FoundItem } from '@/data';
+import { selectSubpages, selectTopics, useEntities, type FoundItem } from '@/data';
 import { excerptOf, markHits, queryWords, rankByText } from '@/domain';
+import { PLACES } from '@/features/subpages';
 import { peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
 import { useCommands } from '../shell/commands';
 import type { Result } from './ResultRow';
@@ -16,6 +17,7 @@ const ICONS = {
   concept: Lightbulb,
   question: MessageCircleQuestion,
   topic: Hash,
+  subpage: File,
   board: Workflow,
 };
 
@@ -40,6 +42,7 @@ export function useTitleResults(query: string): Result[] {
   const { page, panel } = useOpening();
   const entities = useEntities();
   const topics = selectTopics(entities);
+  const subpages = selectSubpages(entities);
   const commands = useCommands().map((command): Result => ({ ...command, group: 'Commands' }));
 
   const topicName = (ids: readonly string[]) => entities.topics.get(ids[0] ?? '')?.name;
@@ -60,6 +63,16 @@ export function useTitleResults(query: string): Result[] {
       hint: topicName(concept.topicIds),
       icon: ICONS.concept,
       run: panel({ type: 'concept', id: concept.id }),
+    })),
+    ...rankByText(subpages, query, ({ name }) => name, 5).map((subpage): Result => ({
+      id: subpage.id,
+      group: 'Pages',
+      label: subpage.name,
+      hint: [PLACES[subpage.scope].name, entities.subpages.get(subpage.parentId ?? '')?.name]
+        .filter(Boolean)
+        .join(' / '),
+      icon: ICONS.subpage,
+      run: page(routes.subpage(subpage)),
     })),
     ...rankByText(topics, query, ({ name }) => name, 4).map((topic): Result => ({
       id: topic.id,

@@ -83,7 +83,10 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
     describe(removed('questionReviews'), 'review', 'of a question that does not exist', 'left out'),
     describe(removed('attempts'), 'attempt', 'at a question that does not exist', 'left out'),
     describe(
-      changes.filter(({ before, after }) => before && after && lacksIds(before, after)).length,
+      changes.filter(
+        ({ before, after }) =>
+          before && after && (lacksIds(before, after) || isMoved(before, after)),
+      ).length,
       'record',
       'with a reference to something that does not exist',
       'corrected',
@@ -149,6 +152,10 @@ const lacksIds = (before: object, after: object): boolean =>
     const kept: unknown = (after as Record<string, unknown>)[key];
     return Array.isArray(ids) && Array.isArray(kept) && ids.some((id) => !kept.includes(id));
   });
+
+/** Whether a subpage is not in another one any more, because that is missing or was in one itself. */
+const isMoved = (before: object, after: object): boolean =>
+  'parentId' in before && 'parentId' in after && before.parentId !== after.parentId;
 
 const describe = (count: number, what: string, which: string, done: string): string | null => {
   if (count <= 0) return null;

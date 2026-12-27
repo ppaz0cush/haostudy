@@ -27,6 +27,7 @@ export function fitRestored(tx: Tx, now: Lookup, restored: readonly RecordRef[])
   fitReviews(tx, now, idsOf('questionReviews'));
   recountReviews(tx, now, idsOf('questions'));
   for (const id of idsOf('attempts')) fitAttempt(tx, id);
+  for (const id of idsOf('subpages')) fitSubpage(tx, id);
   // Last, because a connection that was refused must not be hidden on a board either.
   for (const { collection, id } of restored) dropMissingIds(tx, collection, id);
 }
@@ -114,6 +115,20 @@ function fitAttempt(tx: Tx, id: Id): void {
 }
 
 /**
+ * There are two levels, so whatever is in a subpage has none in it. Where that is not so any more, for example because two
+ * computers have put two of them into each other, it goes to the first level, where it is found with all that is on it.
+ */
+function fitSubpage(tx: Tx, id: Id): void {
+  const subpage = tx.get('subpages', id);
+  if (!subpage?.parentId) return;
+  const parent = tx.get('subpages', subpage.parentId);
+  const isParent = tx.list('subpages').some((other) => other.parentId === id);
+  if (isParent || parent?.parentId !== null || parent.scope !== subpage.scope) {
+    tx.update('subpages', id, { parentId: null });
+  }
+}
+
+/**
  * Makes records fit together that were changed in different places at once, or come from data that did not have to
  * follow all rules. One tab gives a concept to a topic, for example, while another one deletes the topic. Afterwards
  * no record refers to something that does not exist, which the database would refuse. The first of `records` give way
@@ -148,6 +163,7 @@ export function repairReferences(tx: Tx, records: readonly RecordRef[]): void {
     if (!tx.get('questions', questionId)) tx.remove('questionReviews', id);
   }
   for (const { id } of existing('attempts')) fitAttempt(tx, id);
+  for (const { id } of existing('subpages')) fitSubpage(tx, id);
   for (const { collection, id } of records) dropMissingIds(tx, collection, id);
 }
 
@@ -183,11 +199,16 @@ export function afterDeletion<K extends CollectionName>(
   if (collection === 'attempts' && isDeleted('questionReviews', after.reviewId as Id)) {
     after.reviewId = null;
   }
+  if (collection === 'subpages' && isDeleted('subpages', after.parentId as Id)) {
+    after.parentId = null;
+  }
   return after as unknown as Collections[K];
 }
 
-/** The topics and concepts that a record is linked with. */
-export const linksOf = <K extends CollectionName>(collection: K, record: Collections[K]): Id[] =>
-  listsOf(collection).flatMap(([key, target]) =>
+/** The topics, subpages and concepts that a record is linked with. */
+export const linksOf = <K extends CollectionName>(collection: K, record: Collections[K]): Id[] => [
+  ...listsOf(collection).flatMap(([key, target]) =>
     target === 'relationships' ? [] : idsIn(record, key),
-  );
+  ),
+  ...(collection === 'subpages' ? idsIn(record, 'parentId') : []),
+];

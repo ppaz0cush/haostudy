@@ -25,6 +25,8 @@ export interface Migration {
 /** Keeps a value that is there: data put aside by an older version can contain newer records. */
 const addDatesSetAt = (record: object) => ({ datesSetAt: null, ...record });
 
+const addSubpageIds = (record: object) => ({ subpageIds: [], ...record });
+
 const NEW_STATUS_NAMES = new Map([
   ['not-started', 'new'],
   ['needs-review', 'editing'],
@@ -144,6 +146,16 @@ const MIGRATIONS: readonly Migration[] = [
     version: 11,
     description: 'Views of the boards can be saved as well',
     tables: {},
+  },
+  {
+    version: 12,
+    description: 'Knowledge, Questions and Boards have pages in them, with views of their own',
+    tables: {
+      concepts: addSubpageIds,
+      questions: addSubpageIds,
+      boards: addSubpageIds,
+      savedViews: addSubpageIds,
+    },
   },
 ];
 

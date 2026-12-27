@@ -28,7 +28,7 @@ export function TopicSettings() {
   return (
     <SettingGroup
       title="Topics"
-      description="Subjects that group concepts, questions and boards. Their order is the order in the sidebar."
+      description="Subjects that group concepts, questions and boards. Their order is the order in every list of topics."
     >
       <ul>
         {topics.map((topic, index) => (

@@ -10,6 +10,7 @@
  */
 const FEATURE_DEPENDENCIES = {
   topics: [],
+  subpages: ['history'],
   drawings: [],
   documents: ['drawings'],
   'table-views': [],
@@ -20,9 +21,17 @@ const FEATURE_DEPENDENCIES = {
   welcome: [],
   settings: ['topics', 'templates', 'ai-access', 'account'],
   'ai-access': ['knowledge', 'drawings'],
-  knowledge: ['topics', 'documents', 'table-views', 'history', 'templates'],
-  questions: ['topics', 'documents', 'table-views', 'history', 'templates', 'knowledge'],
-  boards: ['topics', 'knowledge', 'table-views', 'graph-canvas', 'history'],
+  knowledge: ['topics', 'subpages', 'documents', 'table-views', 'history', 'templates'],
+  questions: [
+    'topics',
+    'subpages',
+    'documents',
+    'table-views',
+    'history',
+    'templates',
+    'knowledge',
+  ],
+  boards: ['topics', 'subpages', 'knowledge', 'table-views', 'graph-canvas', 'history'],
   exploration: ['knowledge', 'questions', 'graph-canvas'],
   revision: ['topics', 'documents', 'history', 'knowledge', 'questions', 'boards'],
 };

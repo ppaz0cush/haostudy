@@ -12,6 +12,7 @@ export function createConcept(tx: Tx, draft: ConceptDraft): Concept {
   const concept: Concept = {
     description: '',
     topicIds: [],
+    subpageIds: [],
     status: 'new',
     priority: 'medium',
     references: [],

@@ -1,5 +1,11 @@
 import type { WorkspaceCollections } from '@/contract';
-import { attachmentIdFromUrl, COLLECTION_NAMES, type DocBlock, type Id } from '@/domain';
+import {
+  attachmentIdFromUrl,
+  COLLECTION_NAMES,
+  SUBPAGE_SCOPES,
+  type DocBlock,
+  type Id,
+} from '@/domain';
 import { runSql } from '../testing-server';
 import type { App } from '../testing-tabs';
 import { WORD } from './typed-words';
@@ -78,7 +84,7 @@ async function checkTab(
 
 /** Two changes that are both right can break these together. Then the app has to repair the result. */
 function checkRules(stored: WorkspaceCollections): string[] {
-  const { boardNodes, relationships, concepts } = stored;
+  const { boardNodes, relationships, concepts, subpages } = stored;
   const problems: string[] = [];
   const places = new Set<string>();
   for (const { boardId, conceptId } of boardNodes) {
@@ -89,6 +95,20 @@ function checkRules(stored: WorkspaceCollections): string[] {
   const existing = new Set(concepts.map(({ id }) => id));
   for (const { id, sourceId, targetId } of relationships) {
     if (!existing.has(sourceId) || !existing.has(targetId)) problems.push(`${id} leads nowhere`);
+  }
+  const pages = new Map(subpages.map((subpage) => [subpage.id, subpage]));
+  for (const { id, scope, parentId } of subpages) {
+    const parent = parentId && pages.get(parentId);
+    if (parent && (parent.parentId || parent.scope !== scope)) {
+      problems.push(`${id} cannot be in ${parentId}`);
+    }
+  }
+  for (const scope of SUBPAGE_SCOPES) {
+    for (const { id, subpageIds } of stored[scope]) {
+      if (subpageIds.some((subpageId) => pages.get(subpageId)?.scope !== scope)) {
+        problems.push(`${id} is on a page that is not for ${scope}`);
+      }
+    }
   }
   return problems;
 }

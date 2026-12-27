@@ -31,13 +31,14 @@ interface WorkingView<F> {
 /**
  * What the user currently sees in a table. It is kept across navigation and restarts, and is
  * independent of the saved view it started from until the user updates that view. Pass a `name`
- * when the same kind of rows is shown in a second place with its own filters.
+ * when the same kind of rows is shown in a second place with its own filters, and a `subpageId` when that has views of its own.
  */
 export function createTableViewStore<V extends SavedView>(
   scope: V['scope'],
   filter: V['filter'],
   layout: Partial<TableLayout> = {},
   name: string = scope,
+  subpageId: Id | null = null,
 ) {
   const initial: WorkingView<V['filter']> = {
     viewId: null,
@@ -60,12 +61,24 @@ export function createTableViewStore<V extends SavedView>(
       migrate: (old, version) => migrateRecord('savedViews', old as object, version),
     },
   );
-  return { name, scope, initial, store };
+  return { name, scope, subpageId, initial, store };
+}
+
+/** One for each page that the user has made, so that each remembers its own filters. */
+export function storeForEach<S>(create: (subpageId: Id) => S): (subpageId: Id) => S {
+  const stores = new Map<Id, S>();
+  return (subpageId) => {
+    const store = stores.get(subpageId) ?? create(subpageId);
+    stores.set(subpageId, store);
+    return store;
+  };
 }
 
 export type TableViewStore<F> = {
   name: string;
   scope: SavedView['scope'];
+  /** The page whose views these are. Null for the main page. */
+  subpageId: Id | null;
   initial: WorkingView<F>;
   store: ReturnType<typeof createPersistedStore<WorkingView<F>>>;
 };
@@ -73,13 +86,17 @@ export type TableViewStore<F> = {
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
-  const { name, scope, initial, store } = source;
+  const { name, scope, subpageId, initial, store } = source;
   const { viewId, filter: storedFilter, layout } = useStore(store);
   // Filters saved by an earlier version may lack newer properties.
   const filter: F = { ...initial.filter, ...storedFilter };
   const savedViews = useEntities((state) => state.savedViews);
   const views = [...savedViews.values()]
-    .filter((view) => view.scope === scope)
+    .filter(
+      (view) =>
+        view.scope === scope &&
+        (subpageId ? view.subpageIds.includes(subpageId) : view.subpageIds.length === 0),
+    )
     .toSorted((a, b) => a.order - b.order)
     .map((view) => ({ ...view, filter: view.filter as unknown as F }));
   const active = views.find((view) => view.id === viewId);
@@ -113,10 +130,15 @@ export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
       store.setState({ viewId: id, filter: view.filter, layout: view.layout });
     },
     saveAs: (viewName: string) => {
+      const subpageIds = subpageId ? [subpageId] : [];
       const view = transact({ label: `Save view “${viewName}”` }, (tx) =>
-        createSavedView(tx, { scope, name: viewName, filter, layout } as unknown as Parameters<
-          typeof createSavedView
-        >[1]),
+        createSavedView(tx, {
+          scope,
+          name: viewName,
+          filter,
+          layout,
+          subpageIds,
+        } as unknown as Parameters<typeof createSavedView>[1]),
       );
       store.setState({ viewId: view.id });
     },

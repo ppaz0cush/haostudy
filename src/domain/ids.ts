@@ -15,6 +15,7 @@ export type IdPrefix =
   | 'rev'
   | 'atm'
   | 'viw'
+  | 'sub'
   | 'tpl'
   | 'doc'
   | 'att'

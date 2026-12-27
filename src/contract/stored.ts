@@ -22,6 +22,7 @@ export const PARENTS_FIRST = [
   'drawings',
   'documents',
   'topics',
+  'subpages',
   'relationshipTypes',
   'concepts',
   'relationships',

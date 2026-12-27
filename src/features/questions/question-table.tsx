@@ -7,7 +7,8 @@ import {
   STATUS_CHOICES,
   StatusBadge,
 } from '@/features/knowledge';
-import { createTableViewStore } from '@/features/table-views';
+import { createTableViewStore, storeForEach } from '@/features/table-views';
+import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
 import { TopicTags, useTopicGrouping } from '@/features/topics';
 import { PeekLink } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
@@ -37,9 +38,23 @@ export const topicQuestionTableView = createTableViewStore<QuestionView>(
   EMPTY_QUESTION_FILTER,
   {
     sorting: [{ id: 'confidence', desc: false }],
-    hiddenColumns: ['topics', 'reviews', 'created', 'updated'],
+    hiddenColumns: ['topics', 'subpages', 'reviews', 'created', 'updated'],
   },
   'topic-questions',
+);
+
+/** The questions on a page in Questions. */
+export const subpageQuestionTableView = storeForEach((subpageId) =>
+  createTableViewStore<QuestionView>(
+    'questions',
+    EMPTY_QUESTION_FILTER,
+    {
+      sorting: [{ id: 'created', desc: true }],
+      hiddenColumns: ['subpages', 'concepts', 'reviews', 'updated'],
+    },
+    `subpage-${subpageId}`,
+    subpageId,
+  ),
 );
 
 const date = (iso: string | null) =>
@@ -61,6 +76,7 @@ export function useQuestionColumns({
 }: ColumnOptions): DataTableColumn<Question>[] {
   const topics = useEntities((state) => state.topics);
   const concepts = useEntities((state) => state.concepts);
+  const subpageColumn = useSubpageColumn<Question>('questions');
   const topicNames = (question: Question) =>
     question.topicIds.map((id) => topics.get(id)?.name ?? '').join(', ');
   const conceptTitles = (question: Question) =>
@@ -107,6 +123,7 @@ export function useQuestionColumns({
       render: (question) => <TopicTags ids={question.topicIds} />,
       edit: (question, anchor) => questionActions.chooseTopics(anchor, [question.id]),
     },
+    ...subpageColumn,
     {
       id: 'concepts',
       header: 'Related knowledge',
@@ -181,8 +198,10 @@ export function useQuestionColumns({
 
 export function useQuestionGroupings(): TableGrouping<Question>[] {
   const byTopic = useTopicGrouping<Question>();
+  const bySubpage = useSubpageGrouping<Question>();
   return [
     byTopic,
+    bySubpage,
     {
       id: 'status',
       label: 'Status',

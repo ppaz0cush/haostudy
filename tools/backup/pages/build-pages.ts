@@ -16,10 +16,17 @@ import type { Item, Page } from './page.ts';
 
 export const INDEX_PATH = 'index';
 
+const MAIN_PAGES = { concepts: 'Knowledge', questions: 'Questions', boards: 'Boards' } as const;
+
+const isOn =
+  (id: Id) =>
+  ({ subpageIds }: { subpageIds: readonly Id[] }) =>
+    subpageIds.includes(id);
+
 /** Pages for everything that has a text. `about` says on the first page what this is. */
 export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<string, Page> {
   const { collections, documents } = snapshot;
-  const { topics, concepts, questions, relationships, relationshipTypes } = collections;
+  const { topics, subpages, concepts, questions, relationships, relationshipTypes } = collections;
   const { attempts, questionReviews } = collections;
   const blocksOf = (id: Id | null) =>
     documents.find((document) => document.id === id)?.blocks ?? [];
@@ -27,6 +34,20 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
     ids
       .flatMap((id) => topics.filter((topic) => topic.id === id))
       .map(({ name }) => ({ text: name }));
+  /** With what it is in, as in "Knowledge / Java / Concurrency". */
+  const nameOfSubpage = (id: Id): Item[] => {
+    const subpage = subpages.find((other) => other.id === id);
+    const parent = subpages.find((other) => other.id === subpage?.parentId);
+    return subpage
+      ? [
+          {
+            text: [MAIN_PAGES[subpage.scope], parent?.name, subpage.name]
+              .filter(Boolean)
+              .join(' / '),
+          },
+        ]
+      : [];
+  };
   const conceptItems = (ids: readonly Id[]) =>
     ids.flatMap((id) => concepts.filter((concept) => concept.id === id)).map(itemForConcept);
 
@@ -37,7 +58,11 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
     pages.set(addressOfConcept(id), {
       path: `concepts/${nameOfConcept(title)}`,
       title,
-      facts: [{ name: 'Topics', items: topicNames(concept.topicIds) }, ...commonFacts(concept)],
+      facts: [
+        { name: 'Topics', items: topicNames(concept.topicIds) },
+        { name: 'Pages', items: concept.subpageIds.flatMap(nameOfSubpage) },
+        ...commonFacts(concept),
+      ],
       text: description,
       blocks: blocksOf(documentId),
       lists: [
@@ -71,6 +96,7 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
       title,
       facts: [
         { name: 'Topics', items: topicNames(question.topicIds) },
+        { name: 'Pages', items: question.subpageIds.flatMap(nameOfSubpage) },
         { name: 'Concepts', items: conceptItems(question.conceptIds) },
         ...commonFacts(question),
         { name: 'Confidence', items: [{ text: confidenceLabel(confidence) }] },
@@ -163,6 +189,18 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
           ...listsOf(`${name}: `, ({ topicIds }) => topicIds.includes(id)),
         ]),
       ...listsOf('Without a topic: ', inNoTopic),
+      ...subpages
+        .toSorted((a, b) => a.order - b.order)
+        .map(({ id }) => ({
+          title: `Page ${nameOfSubpage(id)[0]!.text}`,
+          text: '',
+          // A board has no page here, so it is only named.
+          items: [
+            ...concepts.filter(isOn(id)).map(itemForConcept),
+            ...questions.filter(isOn(id)).map(itemForQuestion),
+            ...collections.boards.filter(isOn(id)).map(({ name }) => ({ text: name })),
+          ],
+        })),
       {
         title: 'Templates',
         text: '',

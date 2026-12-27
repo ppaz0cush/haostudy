@@ -1,5 +1,6 @@
 import { CircleDashed, Flag, Link2, Tags } from 'lucide-react';
 import type { Concept } from '@/domain';
+import { SubpageProperty } from '@/features/subpages';
 import { TopicTags } from '@/features/topics';
 import { Property, ValueButton } from '@/shared/ui/Property';
 import { PriorityBadge, StatusBadge } from './badges';
@@ -20,6 +21,7 @@ export function ConceptProperties({ concept }: { concept: Concept }) {
           )}
         </ValueButton>
       </Property>
+      <SubpageProperty scope="concepts" record={concept} />
       <Property icon={CircleDashed} label="Status">
         <ValueButton
           label="Status"

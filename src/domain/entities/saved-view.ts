@@ -16,6 +16,8 @@ interface SavedViewBase extends Timestamps {
   id: Id;
   name: string;
   layout: TableLayout;
+  /** The subpages that it is a tab of. Empty: of the main page. */
+  subpageIds: readonly Id[];
   order: number;
 }
 

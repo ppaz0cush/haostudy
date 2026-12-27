@@ -21,7 +21,7 @@ import { edit, editRecord, type Editor } from '../shared/edit';
 import { changeDates, ORDERS } from '../shared/fields';
 import { listPage, type Page } from '../shared/pages';
 import { read } from '../shared/read';
-import { notFound, requireReferences } from '../shared/references';
+import { notFound, requireReferences, requireSubpages } from '../shared/references';
 import {
   all,
   allOf,
@@ -31,6 +31,7 @@ import {
   matchesLinks,
   CURRENT_WORKSPACE,
   none,
+  refersTo,
   select,
   withIds,
 } from '../shared/selection';
@@ -76,6 +77,7 @@ export async function listBoards(
     offset,
     table: 'boards',
     conditions: [
+      ...(filter.subpageId ? [refersTo('boards', 'subpageIds', [filter.subpageId])] : []),
       ...matchesLinks('boards', 'topicIds', filter.topicIds, filter.topicMatch),
       ...meetsConditions({ combinator: 'and', rules: [chosenConcepts(filter)] }, FACTS),
       ...(filter.text ? [hasWords('boards', filter.text)] : []),
@@ -157,11 +159,13 @@ export const addBoard = (
       none('boards'),
       none('boardNodes'),
       withIds('topics', draft.topicIds),
+      withIds('subpages', draft.subpageIds),
       withIds('concepts', conceptIds),
       select('relationships', isBetween(conceptIds)),
     ],
     change: (copy) => {
       requireReferences(copy, 'topics', 'body.topicIds', draft.topicIds);
+      requireSubpages(copy, 'boards', draft.subpageIds);
       requireReferences(copy, 'concepts', 'body.nodes', conceptIds);
       const { id } = createBoard(copy, draft, placeNodes(copy, [], nodes));
       return toBoard(copy.found('boards', id));
@@ -177,9 +181,14 @@ export const changeBoard = (
   editRecord(editor, {
     table: 'boards',
     id,
-    load: [withIds('topics', content.topicIds), withIds('relationships', hiddenConnectionIds)],
+    load: [
+      withIds('topics', content.topicIds),
+      withIds('subpages', content.subpageIds),
+      withIds('relationships', hiddenConnectionIds),
+    ],
     change: (copy, board) => {
       requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
+      requireSubpages(copy, 'boards', content.subpageIds);
       requireReferences(copy, 'relationships', 'body.hiddenConnectionIds', hiddenConnectionIds);
       const patch = differing(board, { ...content, hiddenRelationshipIds: hiddenConnectionIds });
       if (patch) updateBoard(copy, id, patch);

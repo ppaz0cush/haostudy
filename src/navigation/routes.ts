@@ -1,10 +1,15 @@
-import type { Direction, Id } from '@/domain';
+import type { Direction, Id, Subpage } from '@/domain';
 
 const at = (blockId: Id | undefined) => (blockId ? `#${encodeURIComponent(blockId)}` : '');
+
+/** Which page has these records. */
+const MAIN = { concepts: '/knowledge', questions: '/questions', boards: '/boards' } as const;
 
 /** Every internal URL is built here. Paths are stable: they contain ids, never titles. */
 export const routes = {
   knowledge: '/knowledge',
+  /** A page that the user has put into Knowledge, Questions or Boards. */
+  subpage: ({ scope, id }: Pick<Subpage, 'scope' | 'id'>) => `${MAIN[scope]}/pages/${id}`,
   /** With a block, the address of a passage in the text. */
   concept: (id: Id, blockId?: Id) => `/concepts/${id}${at(blockId)}`,
   questions: '/questions',
@@ -32,12 +37,14 @@ export const routes = {
 } as const;
 
 const FIRST_PARTS = new Set(
-  Object.values(routes).map(
-    (route) =>
-      (typeof route === 'string'
-        ? route
-        : (route as (id: SettingsSection) => string)('appearance')
-      ).split('/')[1],
+  Object.entries(routes).flatMap(([name, route]) =>
+    // Its pages are below the main ones.
+    name === 'subpage'
+      ? []
+      : (typeof route === 'string'
+          ? route
+          : (route as (id: SettingsSection) => string)('appearance')
+        ).split('/')[1],
   ),
 );
 

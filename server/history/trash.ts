@@ -8,8 +8,8 @@ const PAGE_SIZE = 100;
 /** An entry names this many of the things that were deleted. */
 const ITEMS_SHOWN = 5;
 
-/** What the user deletes on purpose comes first. Places on boards and reviews only ever belong to something. */
-const RANK = `CASE d.table_name WHEN 'relationships' THEN 1 WHEN 'attempts' THEN 1 WHEN 'boardNodes' THEN 2 WHEN 'questionReviews' THEN 2 ELSE 0 END`;
+/** What the user deletes on purpose comes first. Views can belong to a subpage. Places on boards and reviews only ever belong to something. */
+const RANK = `CASE d.table_name WHEN 'relationships' THEN 1 WHEN 'attempts' THEN 1 WHEN 'savedViews' THEN 1 WHEN 'boardNodes' THEN 2 WHEN 'questionReviews' THEN 2 ELSE 0 END`;
 
 interface EntryRow {
   step: string;

@@ -32,7 +32,7 @@ import {
 } from '../shared/fields';
 import { listPage, type Page } from '../shared/pages';
 import { read } from '../shared/read';
-import { notFound, requireReferences } from '../shared/references';
+import { notFound, requireReferences, requireSubpages } from '../shared/references';
 import {
   all,
   belongsTo,
@@ -85,6 +85,7 @@ export async function listConcepts(
     conditions: [
       ...hasState(filter.archived),
       ...matchesLinks('concepts', 'topicIds', filter.topicIds, filter.topicMatch),
+      ...(filter.subpageId ? [refersTo('concepts', 'subpageIds', [filter.subpageId])] : []),
       ...hasOneOf('t.status', filter.status),
       ...hasOneOf('t.priority', filter.priority),
       ...(document === 'any'
@@ -171,8 +172,14 @@ export const addConcept = (
   const text = firstText(document);
   const accepted = acceptReferences(references);
   return edit(editor, {
-    load: [none('concepts'), withIds('topics', draft.topicIds), ...text.load],
+    load: [
+      none('concepts'),
+      withIds('topics', draft.topicIds),
+      withIds('subpages', draft.subpageIds),
+      ...text.load,
+    ],
     change: (copy) => {
+      requireSubpages(copy, 'concepts', draft.subpageIds);
       requireReferences(copy, 'topics', 'body.topicIds', draft.topicIds);
       const { id } = createConcept(copy, { ...draft, ...(accepted && { references: accepted }) });
       text.write(copy, 'concepts', id);
@@ -189,8 +196,9 @@ export const changeConcept = (
   editRecord(editor, {
     table: 'concepts',
     id,
-    load: [withIds('topics', content.topicIds)],
+    load: [withIds('topics', content.topicIds), withIds('subpages', content.subpageIds)],
     change: (copy, concept) => {
+      requireSubpages(copy, 'concepts', content.subpageIds);
       requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
       const patch = differing(concept, {
         ...content,
