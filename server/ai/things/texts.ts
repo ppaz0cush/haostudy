@@ -1,0 +1,60 @@
+import { readDocument } from '../../documents/read';
+import { getDrawing, getDrawingContent } from '../../drawings/drawings';
+import type { DrawingAnswer } from '../../drawings/schema';
+import { getFile } from '../../files/attachments';
+import { readRecord } from '../../shared/read';
+import { PATHS } from '../addresses';
+import { describeDrawing } from './drawn';
+import { fieldsOf, markdownOf, paragraphs, type Reader } from './thing';
+
+export const readTemplate: Reader = async ({ DB: db }, id) => {
+  const [{ value }, text] = await Promise.all([
+    readRecord(db, 'templates', id),
+    markdownOf(db, id),
+  ]);
+  const { name, createdAt, updatedAt } = value;
+  return { title: name, text, path: PATHS.template(id), fields: { id, createdAt, updatedAt } };
+};
+
+/** A text that belongs to nothing any more. What belongs to something is read together with it. */
+export const readText: Reader = async ({ DB: db }, id) => {
+  const { markdown = '', ...text } = await readDocument(db, id, 'markdown');
+  return {
+    title: 'A text that belongs to nothing',
+    text: markdown,
+    path: '/trash',
+    fields: fieldsOf(text),
+  };
+};
+
+async function pathOf(db: D1Database, shownIn: DrawingAnswer['shownIn']): Promise<string> {
+  if (!shownIn) return '/';
+  if (shownIn.type !== 'attempt') return PATHS[shownIn.type](shownIn.id);
+  const { value } = await readRecord(db, 'attempts', shownIn.id);
+  return PATHS.attempt(value.questionId, value.id);
+}
+
+export const readDrawing: Reader = async ({ DB: db }, id) => {
+  const [drawing, content] = await Promise.all([getDrawing(db, id), getDrawingContent(db, id)]);
+  const { text: _, ...fields } = fieldsOf(drawing);
+  const { shownIn, picture } = fields;
+  return {
+    title: shownIn ? `Drawing in "${shownIn.title}"` : 'Drawing that no text shows',
+    text: paragraphs(
+      describeDrawing(content),
+      picture && `get_file with "${picture.fileId}" has the picture itself, as SVG.`,
+    ),
+    path: await pathOf(db, shownIn),
+    fields,
+  };
+};
+
+export const readFile: Reader = async ({ DB: db }, id) => {
+  const file = await getFile(db, id);
+  return {
+    title: file.name,
+    text: `A file of the kind ${file.mimeType} with ${file.size} bytes. get_file has what is in it.`,
+    path: PATHS.file(id),
+    fields: { ...file },
+  };
+};

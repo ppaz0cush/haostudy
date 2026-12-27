@@ -9,7 +9,7 @@ import { ApiError } from '../http/errors';
 import { describeDeletion, type Deletion } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import { hasOneOf } from '../shared/fields';
-import { listPage, type Page, type PageRequest } from '../shared/pages';
+import { listPage, type Page } from '../shared/pages';
 import { read } from '../shared/read';
 import { notFound, requireReferences } from '../shared/references';
 import {
@@ -31,6 +31,7 @@ import {
   toConnection,
   type ConnectionAnswer,
   type ConnectionChange,
+  type ConnectionFilter,
   type NewConnection,
 } from './schema';
 
@@ -41,11 +42,6 @@ export const touches = (conceptIds: readonly Id[]): Condition =>
 /** Connections that begin and end at one of these concepts. */
 export const isBetween = (conceptIds: readonly Id[] | Subquery): Condition =>
   allOf([belongsTo(conceptIds, 'relationships_by_source'), isOneOf('t.target_id', conceptIds)]);
-
-interface ConnectionFilter extends PageRequest {
-  conceptIds?: Id[] | undefined;
-  kindIds?: Id[] | undefined;
-}
 
 export async function listConnections(
   db: D1Database,

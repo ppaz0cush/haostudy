@@ -1,22 +1,12 @@
 import { env, exports } from 'cloudflare:workers';
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { changePermission, createSession } from '../auth/sessions';
+import { connectAi } from '../testing/ai';
 import { startProgram, type Program } from '../testing/program';
+import { callTool } from './mcp';
+import { TOOLS } from './tools';
 
 const ADDRESS = 'http://localhost/mcp';
-
-/** A real client, as AIs use it. */
-async function connect(token: string) {
-  const client = new Client({ name: 'test', version: '1' });
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL(ADDRESS), {
-      fetch: (input, init) => exports.default.fetch(new Request(input, init)),
-      requestInit: { headers: { Authorization: `Bearer ${token}` } },
-    }),
-  );
-  return client;
-}
 
 const post = (body: unknown, headers: Record<string, string> = {}) =>
   exports.default.fetch(
@@ -54,7 +44,7 @@ describe('the address for AIs', () => {
 
   it('answers a client of the standard, and names what each tool does', async () => {
     const { token } = await createSession(env.DB, 'key', 'Reader', 'read');
-    const client = await connect(token);
+    const client = await connectAi(token);
     const { tools } = await client.listTools();
     expect(tools.find(({ name }) => name === 'search')?.annotations).toMatchObject({
       readOnlyHint: true,
@@ -71,6 +61,21 @@ describe('the address for AIs', () => {
     expect(wrong.isError).toBe(true);
     await client.close();
   });
+});
+
+it('sends neither too much, nor what has gone wrong inside', async () => {
+  const { session } = await createSession(env.DB, 'key', 'Reader', 'read');
+  const call = async (run: () => Promise<object>) => {
+    const tool = { ...TOOLS[0]!, run };
+    const { content, isError } = await callTool(tool, { env, session, origin: '' }, {});
+    return { isError, text: (content[0] as { text: string }).text };
+  };
+  const long = await call(() => Promise.resolve({ text: 'Đọc 🚀'.repeat(10_000) }));
+  expect(long.isError).toBe(true);
+  expect(long.text).toMatch(/^The answer would have \d+ characters, .* Ask for less/);
+  const broken = await call(() => Promise.reject(new Error('His own words')));
+  expect(broken.isError).toBe(true);
+  expect(broken.text).not.toContain('His own words');
 });
 
 it('a key that may only read is refused by the API as soon as it wants to change something', async () => {

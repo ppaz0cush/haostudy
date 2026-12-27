@@ -1,0 +1,210 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { TableName } from '@/contract';
+import {
+  CHOICES,
+  type BoardFilter,
+  type ConceptFilter,
+  type Conditions,
+  type QuestionFilter,
+} from '@/domain';
+import { startAi } from '../../testing/ai';
+import { ONE_OF_EACH, storeOneOfEach } from '../../testing/one-of-each';
+import { readApi, type Api } from '../../testing/openapi';
+import { startProgram } from '../../testing/program';
+import { filterOf, LISTS, type ListKind } from '../lists';
+import { isTold, nameInApi } from '../names';
+import { TOOLS } from '../tools';
+import { NO_OUTPUT, NOT_CHANGEABLE } from './exceptions';
+
+type Answer = Record<string, unknown>;
+const TABLES = Object.keys(ONE_OF_EACH) as TableName[];
+
+/** How list_records is asked for each kind of record. The compiler asks for a new one. Texts belong to something else. */
+const LISTED: Record<TableName, ({ kind: ListKind } & Answer) | null> = {
+  concepts: { kind: 'concepts', archived: 'any' },
+  questions: { kind: 'questions', archived: 'any' },
+  topics: { kind: 'topics' },
+  subpages: { kind: 'subpages' },
+  relationships: { kind: 'connections' },
+  relationshipTypes: { kind: 'connection_kinds' },
+  boards: { kind: 'boards' },
+  boardNodes: { kind: 'board_nodes', boardId: 'brd_1' },
+  questionReviews: { kind: 'reviews', questionId: 'qst_1' },
+  attempts: { kind: 'attempts', questionId: 'qst_1' },
+  savedViews: { kind: 'views' },
+  templates: { kind: 'templates' },
+  drawings: { kind: 'drawings' },
+  attachments: { kind: 'files' },
+  documents: null,
+};
+
+/** Where the API changes each kind of record. Null: nowhere, and NOT_CHANGEABLE says why. */
+const CHANGED_AT: Record<TableName, string | null> = {
+  concepts: '/concepts',
+  questions: '/questions',
+  topics: '/topics',
+  subpages: '/subpages',
+  relationships: '/connections',
+  relationshipTypes: '/connection-kinds',
+  boards: '/boards',
+  boardNodes: '/boards/{id}/nodes',
+  questionReviews: '/questions/{id}/reviews',
+  documents: '/documents/{id}',
+  attempts: null,
+  savedViews: null,
+  templates: null,
+  drawings: null,
+  attachments: null,
+};
+
+/** What an AI finds under another name than in the API. */
+const SAID_AS: Readonly<Record<string, string>> = {
+  sourceId: 'source',
+  targetId: 'target',
+  content: 'text',
+  preview: 'picture',
+  conflicts: 'otherVersions',
+};
+
+/** Something to ask each tool, so that its answer has everything that it can have. */
+const EXAMPLES: Readonly<Record<string, readonly object[]>> = {
+  get_overview: [{}],
+  search: [{ query: 'cache' }],
+  fetch: TABLES.map((table) => ({ id: ONE_OF_EACH[table].id })),
+  list_records: [
+    ...Object.values(LISTED).flatMap((input) => input ?? []),
+    { kind: 'mentions', of: 'cpt_2' },
+  ],
+  read_text: [{ id: 'cpt_1' }, { id: 'cpt_1', format: 'blocks' }],
+  get_graph: [{ of: 'cpt_1' }],
+  get_file: [{ id: 'att_1' }],
+  get_history: [{ id: 'cpt_1' }],
+  list_trash: [{}],
+  get_settings: [{}],
+};
+
+let api: Api;
+let ai: Awaited<ReturnType<typeof startAi>>;
+beforeAll(async () => {
+  api = await readApi();
+  await storeOneOfEach(await startProgram());
+  ai = await startAi();
+});
+
+describe('every property', () => {
+  it('of a record can be read by an AI', async () => {
+    const forgotten: string[] = [];
+    for (const table of TABLES) {
+      const { id } = ONE_OF_EACH[table];
+      const { metadata, ...fetched } = await ai.ask('fetch', { id });
+      const { items = [] } = LISTED[table] ? await ai.ask('list_records', LISTED[table]) : {};
+      const listed = (items as Answer[]).find((item) => item['id'] === id);
+      const text = LISTED[table] ? {} : await ai.ask('read_text', { id, format: 'blocks' });
+      const told = { ...fetched, ...metadata, ...listed, ...text };
+      forgotten.push(
+        ...Object.keys(ONE_OF_EACH[table])
+          .filter((field) => isTold(table, field))
+          .filter((field) => !((SAID_AS[field] ?? nameInApi(field)) in told))
+          .map((field) => `${table}.${field}`),
+      );
+    }
+    expect(
+      forgotten,
+      `The app keeps this, and an AI never hears of it. Let the API answer it (server/<kind>/schema.ts), then list_records has it too, and tell it in fetch (server/ai/things).
+Only if it means nothing to the user, write the reason in NOT_TOLD (server/ai/names.ts)`,
+    ).toEqual([]);
+  });
+
+  it('of a record can be changed over the API, or has a reason why not', () => {
+    const wrong = TABLES.flatMap((table) => {
+      const changing = api.all.filter(({ route }) => {
+        const [method, path] = route.split(' ');
+        return (
+          method !== 'GET' && CHANGED_AT[table] && `${path}/`.startsWith(`${CHANGED_AT[table]}/`)
+        );
+      });
+      const names = new Set(changing.flatMap(api.inputsOf));
+      return Object.keys(ONE_OF_EACH[table])
+        .filter(
+          (field) => isTold(table, field) && !['id', 'createdAt', 'updatedAt'].includes(field),
+        )
+        .filter((field) => names.has(nameInApi(field)) === field in (NOT_CHANGEABLE[table] ?? {}))
+        .map((field) => `${table}.${field}`);
+    });
+    expect(
+      wrong,
+      `The app can change this, and the API cannot. Let a route change it, and the tool that covers the route.
+If nobody ever changes it, write the reason in NOT_CHANGEABLE (server/ai/complete/exceptions.ts). And if it stands there although it can be changed, take it away`,
+    ).toEqual([]);
+  });
+
+  it('that the API answers is in the answer of a tool as well', async () => {
+    const answers = Object.entries(EXAMPLES).flatMap(([name, inputs]) =>
+      inputs.map((input) => ai.ask(name, input)),
+    );
+    const said = JSON.stringify(await Promise.all(answers));
+    expect(said, 'An AI has tools, and no routes').not.toMatch(/\b(GET|POST|PATCH|PUT|DELETE) \//);
+    const covered: readonly string[] = TOOLS.flatMap(({ covers }) => covers);
+    const missing = api.all
+      .filter(({ route }) => covered.includes(route))
+      .flatMap((operation) => {
+        const names = new Set(api.outputsOf(operation));
+        return [...names]
+          .filter((name) => !said.includes(`"${SAID_AS[name] ?? name}":`) && !(name in NO_OUTPUT))
+          .map((name) => `${operation.route}: ${name}`);
+      });
+    expect(
+      missing,
+      `The API says this, and no tool does. Let the tool that covers the route say it, with an example in EXAMPLES that shows it.
+Or write in NO_OUTPUT (server/ai/complete/exceptions.ts) why an AI does not need it`,
+    ).toEqual([]);
+  });
+});
+
+it('every setting is told, with what can be chosen', async () => {
+  const { settings } = await ai.ask('get_settings');
+  expect((settings as Answer[]).map(({ name }) => name)).toEqual(Object.keys(CHOICES));
+});
+
+it('every filter of a saved view is one that list_records has', () => {
+  const advanced: Conditions<'topics'> = {
+    combinator: 'and',
+    rules: [{ field: 'topics', operator: 'filled', value: [], muted: false }],
+  };
+  const shared = { text: 'x', topicIds: ['x'], topicMatch: 'none' as const, advanced };
+  // The compiler asks for a new filter.
+  const chosen: {
+    concepts: Required<ConceptFilter>;
+    questions: Required<QuestionFilter>;
+    boards: Required<BoardFilter>;
+  } = {
+    concepts: {
+      ...shared,
+      archived: true,
+      statuses: ['new'],
+      priorities: ['low'],
+      document: 'with',
+      connections: 'isolated',
+    },
+    questions: {
+      ...shared,
+      archived: true,
+      conceptIds: ['x'],
+      conceptMatch: 'none',
+      statuses: ['new'],
+      priorities: ['low'],
+      confidences: [0],
+      notReviewedForDays: 7,
+      answer: 'with',
+    },
+    boards: { ...shared, conceptIds: ['x'], conceptMatch: 'none' },
+  };
+  const lost = Object.entries(chosen).flatMap(([kind, filter]) => {
+    const names = Object.keys(filterOf({ filter, subpageIds: ['x'] }));
+    return names.filter((name) => !LISTS[kind as ListKind].filters.includes(name));
+  });
+  expect(
+    lost,
+    'An AI cannot see what such a view shows. Say in filterOf (server/ai/lists.ts) what this filter is called in the API',
+  ).toEqual([]);
+});

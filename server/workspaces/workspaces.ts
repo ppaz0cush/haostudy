@@ -38,6 +38,10 @@ export const isRefusedByGuard = (error: unknown): boolean =>
 export const findWorkspace = (db: D1Database, id: string): Promise<WorkspaceRow | null> =>
   db.prepare('SELECT * FROM workspaces WHERE id = ?1').bind(id).first<WorkspaceRow>();
 
+/** Null before there is any data. */
+export const findCurrentWorkspace = (db: D1Database): Promise<WorkspaceRow | null> =>
+  db.prepare("SELECT * FROM workspaces WHERE status = 'current'").first<WorkspaceRow>();
+
 /** Any workspace, also one that was put aside. */
 export async function requireWorkspace(db: D1Database, id: string): Promise<WorkspaceRow> {
   const workspace = await findWorkspace(db, id);

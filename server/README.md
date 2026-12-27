@@ -19,6 +19,7 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them              |
 | `templates/`                                                                                         | What the user wants texts to start with. Its text is changed like any other                                |
 | `overview/`, `search/`, `graph/`, `mentions/`                                                        | Finding one's way. The app uses `search/` and `mentions/` as well, for what is inside of texts             |
+| `ai/`                                                                                                | The tools of all AIs that are connected. They use the services above. [How](ai/README.md)                  |
 | `shared/`                                                                                            | What these areas have in common: selecting, reading and changing records                                   |
 | `http/`                                                                                              | Errors, routes, headers and the OpenAPI document, the same everywhere. Refuses addresses that are not safe |
 | `testing/`                                                                                           | Helpers for tests, which run inside of the Workers runtime                                                 |
@@ -52,7 +53,7 @@ create and to change follows from `content`. Nothing reports these:
 - words that the search should find: `SOURCES` in `search/texts.ts`, and `FORM` there has to be raised
 
 **A new kind of record.** A folder like `topics/`, added in `app.ts`. The compiler asks for its names (`shared/references.ts`), for its place
-in the overview (`overview/overview.test.ts`) and for the tools of assistants. Saving, history and the trash work by themselves. Nothing
+in the overview (`overview/overview.test.ts`) and for how AIs read it (`ai/things/`). Saving, history and the trash work by themselves. Nothing
 reports:
 
 - the search: `FOUND_TYPES` in `src/contract/search.ts`, and `SOURCES` in `search/texts.ts`
