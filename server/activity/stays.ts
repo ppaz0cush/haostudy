@@ -11,11 +11,11 @@ const EXCERPTS = 3;
 const EXPLAINED = 100;
 
 /**
- * What has stayed of one thing. There can be a reason in each of the notes about it, and the first is named. A job is only
- * named when it is the same in all of them.
+ * What has stayed of one thing. There can be a reason in each of the notes about it, and the first is named, but rather what
+ * is still there than what was deleted. A job is only named when it is the same in all of them.
  */
 export function mergeStays(stays: readonly Remainder[]): Remainder | null {
-  const [first] = stays;
+  const first = stays.find(({ because }) => because !== 'deleted') ?? stays[0];
   if (!first) return null;
   const all = (list: (stay: Remainder) => string[] | undefined) => [
     ...new Set(stays.flatMap((stay) => list(stay) ?? [])),

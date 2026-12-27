@@ -162,6 +162,8 @@ export function openNotes({ notes }: Outline): { open: Note[]; isRest: boolean }
 /** What there is to do, apart from settings. For everything else that was noted, nothing has to be done. */
 export function thingsToTakeBack({ notes }: Outline, open: readonly Note[]): Thing[] {
   const texts = createdTexts(notes);
+  const isDone = ({ table, undone }: Note) => table === 'documents' && undone === 1;
+  const done = Map.groupBy(notes.filter(isDone), ({ id }) => id);
   return groupNotes(open).flatMap((history): Thing[] => {
     const { table, id, now, isThere, questionId, documentId } = history[0]!;
     if (table === 'settings' || table === 'attachments') return [];
@@ -173,8 +175,9 @@ export function thingsToTakeBack({ notes }: Outline, open: readonly Note[]): Thi
         ? []
         : history.filter((it) => it.isThere && (it.wasThere || table === 'documents'));
       if (isGone || changes.length === 0) return [];
-      const cost = costOf(changes);
-      return [{ ...thing, notes: changes, isCreated: false, isDeleted: false, cost }];
+      // What is done is looked at once more: words that were there before the first change have to be there afterwards.
+      const all = [...changes, ...(done.get(id) ?? [])].toSorted((a, b) => b.first - a.first);
+      return [{ ...thing, notes: all, isCreated: false, isDeleted: false, cost: costOf(all) }];
     }
     const isCreated = !history.at(-1)!.wasThere;
     // Somebody has deleted it, unless the job has, after somebody had worked on it.

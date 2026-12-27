@@ -4,16 +4,11 @@ import { referencedDrawingIds } from '../document/drawings';
 import { withUniqueIds } from '../document/merge-blocks';
 import { isEmptyDocument } from '../document/plain-text';
 import { isSameContent } from '../document/same-content';
-
-const byId = (blocks: readonly DocBlock[]) => new Map(blocks.map((block) => [block.id, block]));
-
-/** All blocks, also those inside of others. */
-const allOf = (blocks: readonly DocBlock[]): DocBlock[] =>
-  blocks.flatMap((block) => [block, ...allOf(block.children)]);
+import { allOf, byId, isSameAlone } from './text-blocks';
+import { outermost, withMissingWords, withWordsOfOthers, writtenBetween } from './text-remains';
+import { rescueWords } from './text-words';
 
 const idsOf = (blocks: readonly DocBlock[]): Id[] => allOf(blocks).map(({ id }) => id);
-
-const withoutChildren = (block: DocBlock): DocBlock => ({ ...block, children: [] });
 
 /** Blocks without some that are somewhere else already, wherever they are inside of others. */
 const without = (blocks: readonly DocBlock[], ids: ReadonlySet<Id>): DocBlock[] =>
@@ -22,37 +17,51 @@ const without = (blocks: readonly DocBlock[], ids: ReadonlySet<Id>): DocBlock[] 
     .map((block) => ({ ...block, children: without(block.children, ids) }));
 
 interface Options {
+  /** The text when somebody has asked for it, if some of it was taken back already. */
+  pressed?: readonly DocBlock[];
   /** Drawings that somebody else has changed. A block that shows one of them stays. */
   touchedDrawings?: ReadonlySet<Id>;
   /** What an earlier attempt could not take back. Everything else is done, and may have been written since. */
   only?: ReadonlySet<Id> | null;
 }
 
+export interface TextTakenBack {
+  blocks: DocBlock[];
+  /** The blocks in it that are not as they were before, because somebody else has written in them or needs them. */
+  stayed: Id[];
+  /** As they were before: blocks that the change has written anew, and that somebody has deleted since. Their words are nowhere. */
+  deleted: DocBlock[];
+}
+
 /**
  * Takes back what has turned the text `from` into `to`, although others have written in it since. A block is one piece with
  * everything inside of it, and it goes back only if it is still as it was left. So nothing that somebody else has written is
- * ever lost, and what was there before is there again. `stayed` names the blocks that both have changed.
+ * ever lost, and what was there before is there again. Whatever is not as it was before is named.
  */
 export function takeBackText(
   from: readonly DocBlock[],
   to: readonly DocBlock[],
   now: readonly DocBlock[],
-  { touchedDrawings, only = null }: Options = {},
-): { blocks: DocBlock[]; stayed: Id[] } {
+  { pressed = now, touchedDrawings, only = null }: Options = {},
+): TextTakenBack {
   // Otherwise, one of two blocks with the same id would be forgotten.
   const before = withUniqueIds(from);
   const after = withUniqueIds(to);
   const current = withUniqueIds(now);
+  const versions = { before, after, current, had: byId(allOf(before)), left: byId(allOf(after)) };
   const [old, left] = [byId(before), byId(after)];
-  const stayed = new Set<Id>();
+  const isOpen = (block: DocBlock) => !only || allOf([block]).some(({ id }) => only.has(id));
   const blocks = new Map<Id, DocBlock>();
   const returning = new Set<Id>();
+  /** Both have changed something in them. */
+  const shared = new Set<Id>();
+  /** Somebody else has written these, and what is taken back is beside them. */
   const copied = new Set<Id>();
 
   for (const block of current) {
     const { id } = block;
     const [original, changed] = [old.get(id), left.get(id)];
-    if (only && !only.has(id)) blocks.set(id, block);
+    if (!isOpen(block)) blocks.set(id, block);
     else if (!changed) {
       const source = sourceOfCopy(block, old, left);
       if (source) copied.add(source);
@@ -61,47 +70,34 @@ export function takeBackText(
     else if (!isSameContent(block, changed)) {
       blocks.set(id, block);
       const isAllHis = !original && isEmptyDocument([changed]);
-      if (!isAllHis && !isSameContent(block, original)) stayed.add(id);
+      if (!isAllHis && !isSameContent(block, original)) shared.add(id);
     } else if (original) returning.add(id);
     else if (referencedDrawingIds([block]).some((drawing) => touchedDrawings?.has(drawing))) {
       blocks.set(id, block);
-      stayed.add(id);
     }
   }
-  // The other version of it was written by somebody else, and the one that is taken back has just gone.
-  for (const id of copied) stayed.delete(id);
 
-  const written = writtenBy(before, after);
-  for (const block of blocks.values()) {
-    if (only ? only.has(block.id) : !stayed.has(block.id)) {
-      if (allOf([block]).some(written)) stayed.add(block.id);
-    }
-  }
   const present = new Set(idsOf([...blocks.values()]));
-  for (const id of returning) {
-    if (present.has(id)) continue;
-    blocks.set(id, { ...old.get(id)!, children: without(old.get(id)!.children, present) });
+  for (const id of [...returning, ...copied]) {
+    const original = old.get(id);
+    if (!original || present.has(id)) continue;
+    blocks.set(id, { ...original, children: without(original.children, present) });
   }
 
   for (const id of idsOf([...blocks.values()])) present.add(id);
-  const [known, seen] = [new Set(idsOf(after)), new Set(idsOf(current))];
+  const seen = new Set(idsOf(current));
   /** What has disappeared by the change or by taking it back, but not because somebody else has deleted it. */
-  const missingIn = (
-    candidates: readonly DocBlock[],
-    parent?: 'outermost' | 'returns',
-  ): DocBlock[] =>
+  const missingIn = (candidates: readonly DocBlock[], isInside = false): DocBlock[] =>
     candidates.flatMap((block) => {
       const { id, children } = block;
       if (present.has(id)) return missingIn(children);
-      if (parent === 'returns') return missingIn(children, 'returns');
-      if (!seen.has(id) && (parent !== 'outermost' || only || known.has(id))) {
-        return missingIn(children);
-      }
+      if (isInside) return missingIn(children, true);
+      if (!seen.has(id) && (only || versions.left.has(id))) return missingIn(children);
       const back = { ...block, children: without(children, present) };
-      return [back, ...missingIn(children, 'returns')];
+      return [back, ...missingIn(children, true)];
     });
   const order = before.flatMap((block) => {
-    const missing = missingIn([block], 'outermost');
+    const missing = missingIn([block]);
     for (const one of missing) blocks.set(one.id, one);
     return [...new Set([block.id, ...missing.map(({ id }) => id)])];
   });
@@ -118,17 +114,40 @@ export function takeBackText(
           order,
         ),
       );
-  return { blocks: ids.flatMap((id) => blocks.get(id) ?? []), stayed: [...stayed] };
-}
+  const rescued = rescueWords(
+    versions,
+    pressed,
+    ids.flatMap((id) => blocks.get(id) ?? []),
+  );
+  const result = ids.flatMap((id) => [
+    ...[blocks.get(id) ?? []].flat(),
+    ...(rescued.get(id) ?? []),
+  ]);
 
-/** Tells of a block whether its own words are those that `after` has brought, without looking at what is inside of it. */
-function writtenBy(before: readonly DocBlock[], after: readonly DocBlock[]) {
-  const [had, has] = [byId(allOf(before)), byId(allOf(after))];
-  return (block: DocBlock): boolean => {
-    const [original, changed] = [had.get(block.id), has.get(block.id)];
-    if (!changed || !isSameContent(withoutChildren(block), withoutChildren(changed))) return false;
-    if (!original) return !isEmptyDocument([withoutChildren(changed)]);
-    return !isSameContent(withoutChildren(original), withoutChildren(changed));
+  const isWritten = writtenBetween(versions);
+  const looked = result.filter(isOpen);
+  const missing = withMissingWords(versions, result).filter(({ id }) => !only || only.has(id));
+  const isThere = byId(allOf(result));
+  const stayed = new Set([
+    ...looked
+      .flatMap((block) => {
+        // Beside a copy that is gone, only what the change has written is still from it.
+        const isHis = copied.has(block.id);
+        const concerned = outermost(
+          [block],
+          (one) => isWritten(one) && (!isHis || isSameAlone(one, versions.left.get(one.id))),
+        );
+        return concerned.length > 0 || isHis || !shared.has(block.id) ? concerned : [block];
+      })
+      .map(({ id }) => id),
+    ...withWordsOfOthers(versions, looked),
+    ...missing.map(({ id }) => id).filter((id) => isThere.has(id)),
+    ...[...rescued.values()].flat().map(({ id }) => id),
+  ]);
+  return {
+    blocks: result,
+    stayed: [...stayed],
+    deleted: missing.filter(({ id }) => !isThere.has(id)),
   };
 }
 

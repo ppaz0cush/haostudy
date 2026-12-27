@@ -23,8 +23,10 @@ import { openJob } from './jobs';
 import { takeBack, type Progress } from './undo';
 
 let program: Program;
+let session: Awaited<ReturnType<typeof createSession>>['session'];
 beforeEach(async () => {
   program = await startProgram();
+  ({ session } = await createSession(env.DB, 'key', 'Claude'));
 });
 
 /** An AI does something that the user has asked it for. */
@@ -45,7 +47,6 @@ const connect = (sourceId: string, targetId: string, job?: string) =>
 
 /** The user does something, or an AI for him that can do more than the routes offer. */
 async function change<T>(job: string | null, action: (copy: WorkingCopy) => T): Promise<T> {
-  const { session } = await createSession(env.DB, 'key', 'Claude');
   let result: T;
   await edit(
     {
@@ -196,6 +197,35 @@ describe('undoing on the server', () => {
     expect(await undo()).toEqual([]);
     expect(await textOf(id)).toBe('Trang một 📄\nTrang hai `code`');
     expect(await column('concepts', 'document_id')).toContain(id);
+  });
+
+  it('keeps his sentences when the AI has divided a paragraph, and names what he has deleted since', async () => {
+    const paragraph = (id: string, words: string) => ({
+      id,
+      type: 'paragraph',
+      props: {},
+      content: [{ type: 'text', text: words, styles: {} }],
+      children: [],
+    });
+    const save = (job: string | null, ...paragraphs: [id: string, words: string][]) =>
+      change(job, (copy) => {
+        const blocks = JSON.stringify(paragraphs.map(([id, words]) => paragraph(id, words)));
+        const plainText = paragraphs.map(([, words]) => words).join('\n');
+        copy.put('documents', { ...copy.get('documents', 'doc_a')!, blocks, plainText });
+      });
+    const [first, second] = ['Kafka lưu sự kiện theo thứ tự.', 'Tôi hay quên `offset` 🙂'];
+    await save(null, ['one', `${first} ${second}`], ['two', 'Hai ba']);
+    await save('Work', ['one', first], ['new', second], ['two', 'Hai']);
+    await save(null, ['new', second], ['two', 'Hai']);
+    await save('Work', ['new', second], ['two', 'Hai'], ['more', 'Của AI']);
+    await save(null, ['new', second], ['more', 'Của AI']);
+    expect(await undo()).toEqual([`documents: changed "${second}" "Hai ba"`]);
+    expect(await textOf('doc_a')).toBe(second);
+
+    await save('Other', ['new', 'Tôi hay quên']);
+    await save(null, ['mine', 'Của tôi']);
+    expect(await undo('Other')).toEqual([`documents: deleted "${second}"`]);
+    expect(await textOf('doc_a')).toBe('Của tôi');
   });
 
   it('keeps something new only when somebody has worked in it, not when a browser has added a picture', async () => {

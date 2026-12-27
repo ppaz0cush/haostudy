@@ -88,11 +88,15 @@ the user or another AI has done since stays, with everything that this needs:
 - **What it deleted** comes back, unless it is there again.
 - **What it created** goes into the trash as one entry, unless somebody has worked on it, in its text or in a drawing in it, or something that stays
   needs it: a connection, a place on a board, a question, or a link in a text. New dates are no work, and neither is arranging things on a board that is new as well.
-- **A text** goes back block by block, and a toggle with everything in it is one block. What the user has written stays, once, and so does a block that both have changed. That a
-  concept has a text is not taken back, because he may have gone on writing there. No text, drawing or file is ever deleted.
+- **A text** goes back block by block, and a toggle with everything in it is one block. What the user has written stays, and so does a block that both have
+  changed. Above all of this is one promise: **every word that was in the text before the job or was written by somebody else since, and that is there when he
+  undoes the job, is there afterwards**. So when an AI has divided a paragraph and he has deleted one half, the other half stays, or his own version returns
+  beside it. Rather twice than never. Only a single word that the AI has used once more elsewhere, such as "is", does not hold on to a text. That a concept
+  has a text is not taken back, because he may have gone on writing there. No text, drawing or file is ever deleted.
 - **A drawing** only goes back as a whole. **A setting** goes back if it still has the value from the AI. **Practice** goes as if it had never been.
 
-What stays is named with its reason: it was changed since, something needs it, it is gone, or an earlier version is missing. When it is certain that
+What stays is named with its reason: it was changed since, something needs it, it is gone, or an earlier version is missing. A job is only undone when nothing
+is named: every block of a text that is not as it was before is, too. When it is certain that
 another job is the only reason, that one is named and can be undone first, and then the rest of this one. Bringing back undoes the undoing, by the same rules.
 
 **Drawings** belong to the documents that show them. Copying or pasting a drawing creates an independent one. Its images are

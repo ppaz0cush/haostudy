@@ -3,7 +3,7 @@ import { markdownToBlocks } from '../document/markdown-parser';
 import type { DocBlock } from '../entities/document';
 import { takeBackText } from './text';
 
-/** "a:text" is a paragraph with the id "a"; "a[b c]" has two others inside of it. */
+/** "a:some_text" is a paragraph with the id "a"; "a[b c]" has two others inside of it. */
 const text = (source: string): DocBlock[] => {
   const items = source.match(/[^\s[\]]+(?:\[[^[\]]*(?:\[[^[\]]*\][^[\]]*)*\])?/g) ?? [];
   return items.map((item) => {
@@ -13,7 +13,7 @@ const text = (source: string): DocBlock[] => {
       id,
       type: 'paragraph',
       props: {},
-      content: words ? [{ type: 'text', text: words, styles: {} }] : [],
+      content: words ? [{ type: 'text', text: words.replaceAll('_', ' '), styles: {} }] : [],
       children: text(inside),
     };
   });
@@ -22,20 +22,29 @@ const show = (blocks: readonly DocBlock[]): string =>
   blocks
     .map(({ id, content, children }) => {
       const [first] = content as { text: string }[];
-      const own = first?.text === id ? id : `${id}:${first?.text ?? ''}`;
+      const own = first?.text === id ? id : `${id}:${first?.text.replaceAll(' ', '_') ?? ''}`;
       return children.length > 0 ? `${own}[${show(children)}]` : own;
     })
     .join(' ');
 
-/** What the text looks like afterwards, and which blocks stay as they are. */
+/** What the text looks like afterwards, which blocks stay as they are, and which were deleted since. */
 function takeBack(
   before: string,
   after: string,
   current: string,
   options?: Parameters<typeof takeBackText>[3],
 ): string {
-  const { blocks, stayed } = takeBackText(text(before), text(after), text(current), options);
-  return [show(blocks), ...(stayed.length > 0 ? [`stayed: ${stayed.join(' ')}`] : [])].join(' | ');
+  const { blocks, stayed, deleted } = takeBackText(
+    text(before),
+    text(after),
+    text(current),
+    options,
+  );
+  return [
+    show(blocks),
+    ...(stayed.length > 0 ? [`stayed: ${stayed.join(' ')}`] : []),
+    ...(deleted.length > 0 ? [`deleted: ${deleted.map(({ id }) => id).join(' ')}`] : []),
+  ].join(' | ');
 }
 
 describe('taking back a text', () => {
@@ -71,7 +80,7 @@ describe('taking back a text', () => {
     expect(takeBack('a', 'a x', 'a x:mine')).toBe('a x:mine | stayed: x');
     // Somebody has taken it back already, or has deleted it.
     expect(takeBack('a b', 'a:new b:new', 'a b:new')).toBe('a b');
-    expect(takeBack('a b', 'a:new b x', 'b')).toBe('b');
+    expect(takeBack('a b', 'a:new b x', 'b')).toBe('b | deleted: a');
     // Only the one who has written since has changed this one.
     expect(takeBack('a b', 'a b:new', 'a:mine b:new')).toBe('a:mine b');
     // Nothing is left of an empty line in which somebody has written.
@@ -81,8 +90,8 @@ describe('taking back a text', () => {
   it('treats a block as one piece with everything inside of it', () => {
     expect(takeBack('a', 'a t[x y]', 'a t[x mine y]')).toBe('a t[x mine y] | stayed: t');
     // Moved into something else that was written since, and out of what is taken back.
-    expect(takeBack('a', 'a x', 'a mine[x]')).toBe('a mine[x] | stayed: mine');
-    expect(takeBack('a b', 'a:new b', 'mine[a:new] b')).toBe('mine[a:new] b | stayed: mine');
+    expect(takeBack('a', 'a x', 'a mine[x]')).toBe('a mine[x] | stayed: x');
+    expect(takeBack('a b', 'a:new b', 'mine[a:new] b')).toBe('mine[a:new] b | stayed: a');
     expect(takeBack('a b', 'a b x', 'mine[a b] x')).toBe('mine[a b]');
     expect(takeBack('a', 'a[x]', 'a x')).toBe('a x | stayed: x');
   });
@@ -123,6 +132,57 @@ describe('taking back a text', () => {
     );
     expect(result.blocks.map(({ id }) => id)).toEqual(['two']);
     expect(result.stayed).toEqual(['two']);
+  });
+
+  it('keeps his words when a paragraph was divided or joined, and he has changed or deleted a part', () => {
+    const [before, divided] = ['p:Bộ_nhớ_đệm_🧠_nhanh', 'p:Bộ_nhớ q:đệm_🧠_nhanh'];
+    expect(takeBack(before, divided, divided)).toBe(before);
+    expect(takeBack(before, divided, 'p:mine q:đệm_🧠_nhanh')).toBe(
+      'p:mine q:đệm_🧠_nhanh | stayed: p q',
+    );
+    expect(takeBack(before, divided, 'q:đệm_🧠_nhanh')).toBe('q:đệm_🧠_nhanh | stayed: q');
+    // The second part also has words of the change: then the earlier version returns beside his.
+    expect(takeBack(before, 'p:Bộ_nhớ q:đệm_🧠_rất_nhanh', 'p:mine q:đệm_🧠_rất_nhanh')).toBe(
+      `p:mine p-2:${before.slice(2)} | stayed: p p-2`,
+    );
+    expect(takeBack('a:one b:two', 'a:one_two', 'a:one_two_mine')).toBe(
+      'a:one_two_mine b:two | stayed: a',
+    );
+    expect(takeBack('a:one b:two', 'a:one_two', 'mine')).toBe('mine b:two');
+  });
+
+  it('gives back the earlier version when he has decided for the one that is taken back', () => {
+    expect(takeBack('p:old', 'p:old_new', 'p-2:old_new')).toBe('p:old');
+    expect(takeBack('t[p:old]', 't[p:old_new]', 't-2:t[p-2:old_new]')).toBe('t[p:old]');
+  });
+
+  it('gives back what was taken out of a block that he has deleted since', () => {
+    expect(takeBack('t[x:his]', 't y:his', 'y:his')).toBe('x:his');
+    expect(takeBack('t[x:his]', 't y:his', 't:mine y:his')).toBe('t:mine x:his | stayed: t');
+  });
+
+  it('does not hold on to a text because of single words that everybody uses', () => {
+    const his = 'a:TCP_is_reliable';
+    expect(takeBack(his, `${his} x:UDP_is_fast`, 'x:UDP_is_fast')).toBe('');
+    // All of it, said again.
+    expect(takeBack(his, `${his} x:TCP_is_reliable`, 'x:TCP_is_reliable')).toBe(
+      'x:TCP_is_reliable | stayed: x',
+    );
+  });
+
+  it('names exactly what is not as it was before', () => {
+    // A point that both have changed, in a list that was moved since.
+    expect(takeBack('t[n:old] z', 't[n:new] z', 'z t[n:new_mine]')).toBe(
+      'z t[n:new_mine] | stayed: n',
+    );
+    // He has put a paragraph of the change into one of his.
+    expect(takeBack('a', 'a x:new', 'a:a_new')).toBe('a:a_new | stayed: a');
+    // A word that is gone with the paragraph that he has deleted.
+    expect(takeBack('a:one_two b', 'a:one b', 'b')).toBe('b | deleted: a');
+    expect(takeBack('a:one_two b', 'a:one b', 'b', { only: new Set(['b']) })).toBe('b');
+    // A paragraph that the change has deleted, and that came back with less or more in it.
+    expect(takeBack('a:one_two b', 'b', 'a:one b')).toBe('a:one b | stayed: a');
+    expect(takeBack('a:one b', 'b', 'a:one_mine b')).toBe('a:one_mine b');
   });
 
   it('looks a second time only at what has stayed', () => {

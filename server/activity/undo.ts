@@ -94,7 +94,7 @@ async function takeBackPortion(
   const later = new Set(left);
   const done = new Set(portion.flatMap((it) => (later.has(it) ? [] : it.notes)));
   const marks: Marks = new Map(
-    open.flatMap((note): [Note, Remainder | null | 'later'][] => {
+    [...new Set([...open, ...done])].flatMap((note): [Note, Remainder | null | 'later'][] => {
       if (isLast || done.has(note)) return [[note, stays.get(note) ?? null]];
       return isRest ? [[note, 'later']] : [];
     }),

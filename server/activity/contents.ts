@@ -206,6 +206,7 @@ function takeBackDocument(
   const found = contents('documents', id, now);
   if (!found) throw overtaken();
   let text: typeof EMPTY = found;
+  const pressed = toBlocks(found);
   for (const note of notes) {
     const before = note.wasThere ? contents('documents', id, note.before) : EMPTY;
     const after = contents('documents', id, note.after);
@@ -213,21 +214,25 @@ function takeBackDocument(
       stays.set(note, { because: 'missing' });
       continue;
     }
-    const only = note.stayed?.blocks;
+    const only = note.undone === 1 ? [] : note.stayed?.blocks;
     if (text.blocks === after.blocks && touchedDrawings.size === 0 && !only) {
       text = before;
       continue;
     }
-    const { blocks, stayed } = takeBackText(toBlocks(before), toBlocks(after), toBlocks(text), {
-      touchedDrawings,
-      only: only ? new Set(only) : null,
-    });
+    const { blocks, stayed, deleted } = takeBackText(
+      toBlocks(before),
+      toBlocks(after),
+      toBlocks(text),
+      { pressed, touchedDrawings, only: only ? new Set(only) : null },
+    );
     text = { blocks: JSON.stringify(blocks), plainText: documentToPlainText(blocks) };
-    if (stayed.length > 0) {
+    if (stayed.length + deleted.length > 0) {
+      const gone = deleted.map((block) => ({ ...block, children: [] }));
+      const ids = [...stayed, ...gone.map((block) => block.id)];
       stays.set(note, {
-        because: 'changed',
-        blocks: stayed,
-        excerpts: excerptsOf(blocks, new Set(stayed)),
+        because: stayed.length > 0 ? 'changed' : 'deleted',
+        blocks: ids,
+        excerpts: excerptsOf([...blocks, ...gone], new Set(ids)),
       });
     }
   }

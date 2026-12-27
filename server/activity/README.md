@@ -39,6 +39,8 @@ else has changed it: how it was before, and how it is after it (`ai_changes`). W
 - **Nothing is guessed.** When an earlier version of a text is not there any more, the text stays as it is and the answer says so. Another job is only
   named when all that stays comes from it. In a text this is certain when nobody else has written in it since; who wrote which block is not
   looked up, because that takes reading two more versions for each job.
+- **A text loses no word of the user.** The rules check that at the end (`src/domain/undoing/text-words.ts`), in no matter which case. So all that the job has
+  written in a text goes there together, also what was taken back by an earlier request.
 - An undone job gets no more changes. When the same AI goes on, that is a new one.
 - **Jobs belong to the data that they are about.** When all data are replaced, the list is empty, and it is there again when the user goes back to those from before.
 
@@ -52,4 +54,4 @@ new kind belongs in the list (`RANKS` in `things.ts`). Nothing reports:
 - a field that only follows from others, and tells nothing about somebody having worked on it (`UNSEEN` in `src/domain/undoing/record.ts`)
 
 Tests: `npx vitest run --project server server/activity`, and for the rules `npx vitest run src/domain/undoing`. The two with `random` in their name try out
-thousands of histories. Whoever changes a rule lets them run with a hundred times as many (`seed <`).
+thousands of histories. Whoever changes a rule lets them run with many more, for texts with `SEEDS=300000`: some mistakes are in one of a million.
