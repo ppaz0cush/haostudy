@@ -5,7 +5,7 @@ import type { AiJob, AiJobChanges, AiJobPage, UndoProgress } from '@/contract';
 import { createSession } from '../auth/sessions';
 import { edit } from '../shared/edit';
 import { createClient, signedInClient } from '../testing/client';
-import { concept, drawing, removal, text } from '../testing/records';
+import { concept, drawing, question, removal, text } from '../testing/records';
 import { startProgram, type Program } from '../testing/program';
 import { openJob } from './jobs';
 
@@ -221,6 +221,24 @@ describe('the details of a job', () => {
       ['connection', 'Người đọc – Kafka', at],
     ]);
     expect(items[1]!.versions).toEqual({ from: null, to: expect.any(Number) });
+  });
+
+  it('leaves out what has only got a new date because of its text or its practice', async () => {
+    await program.store([concept('cpt_c'), question('qst_1', { confidence: 3 })]);
+    await ai('POST', '/documents/cpt_c/blocks', { markdown: 'Phần đầu' });
+    await ai('POST', '/documents/doc_a/blocks', { markdown: 'Thêm `code` 👍' });
+    await ai('POST', '/questions/qst_1/reviews', { confidence: 3 });
+    const { items } = await detail();
+    expect(items.map(({ did, type, of }) => [did, type, of?.id])).toEqual([
+      ['created', 'document', 'cpt_c'],
+      ['changed', 'document', 'cpt_a'],
+      ['created', 'review', 'qst_1'],
+    ]);
+    expect(await find()).toMatchObject({
+      created: { document: 1, review: 1 },
+      changed: { document: 1 },
+    });
+    expect(await undo()).toMatchObject({ left: 0, stays: [], job: { state: 'undone' } });
   });
 
   it('comes in pages', async () => {
