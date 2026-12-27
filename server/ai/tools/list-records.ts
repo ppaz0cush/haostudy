@@ -3,7 +3,7 @@ import { PRIORITIES, QUESTION_FIELDS, STATUSES } from '@/domain';
 import { conceptQuery } from '../../concepts/schema';
 import { pageQuery } from '../../http/schemas';
 import { questionQuery } from '../../questions/schema';
-import { LIST_KINDS, LISTS } from '../lists';
+import { LIST_KINDS, LISTS, type ListKind } from '../lists';
 import { fitting, MAX_ANSWER, withShortTexts } from '../size';
 import { defineTool } from '../tool';
 import { whatIsMissing } from './search';
@@ -52,13 +52,14 @@ const FILTERS = {
   sort: choice(inApi.sort),
 };
 
-/** Says before each filter which kinds have it, so that an AI does not have to try. */
-const FILTERS_WITH_KINDS = Object.fromEntries(
-  Object.entries(FILTERS).map(([name, field]) => {
-    const kinds = LIST_KINDS.filter((kind) => LISTS[kind].filters.includes(name));
-    return [name, described(field, `For ${kinds.join(', ')}. ${field.description}`)];
-  }),
-) as typeof FILTERS;
+/** Says before each filter which of these kinds have it, so that an AI does not have to try. */
+export const filtersOf = (kinds: readonly ListKind[]) =>
+  Object.fromEntries(
+    Object.entries(FILTERS).map(([name, field]) => {
+      const having = kinds.filter((kind) => LISTS[kind].filters.includes(name));
+      return [name, described(field, `For ${having.join(', ')}. ${field.description}`)];
+    }),
+  ) as typeof FILTERS;
 
 /** Enough to see what there is, when it is much. */
 const TITLES = new Set(['id', 'type', 'title', 'name', 'reads', 'archivedAt']);
@@ -68,13 +69,13 @@ export const listRecordsTool = defineTool({
   title: 'Lists',
   description: `Lists everything of one kind, or what fits all of the filters: for example the questions that need practice, the concepts of a topic, or the boards that show a concept. If you look for something by its words, search is better, because it also reads the texts.
 
-The kinds are concepts, questions (for interviews), boards (canvases with concepts), topics, subpages (where the user has sorted concepts, questions or boards), connections (between two concepts), connection_kinds, templates (what texts start with), views (selections that the user has saved, with their filters), drawings, files, and what belongs to one thing: reviews (each time that he rated an answer) and attempts (what he wrote from memory) of a question, board_nodes (where each concept stands on a board), and mentions (texts that link to a concept or question).
+The kinds are concepts, questions (for interviews), boards (canvases with concepts), topics, subpages (where the user has sorted concepts, questions or boards), connections (between two concepts), connection_kinds, templates (what texts start with), views (selections that the user has saved, with their filters and columns), drawings, files, and what belongs to one thing: reviews (each time that he rated an answer) and attempts (what he wrote from memory) of a question, board_nodes (where each concept stands on a board), and mentions (texts that link to a concept or question).
 
 What to practice: \`kind\` questions with \`needsPractice\` true and \`sort\` practice. What is archived is left out unless you ask for it. Items have no texts; fetch reads one of them completely.`,
   effect: 'reads',
   input: z.strictObject({
     kind: described(z.enum(LIST_KINDS), 'What to list. The description of the tool explains each'),
-    ...FILTERS_WITH_KINDS,
+    ...filtersOf(LIST_KINDS),
     onlyTitles: described(
       z.boolean().optional(),
       'true: only ids and titles, for an overview of up to 200 at once',

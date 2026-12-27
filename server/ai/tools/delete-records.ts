@@ -14,6 +14,7 @@ import { within } from '../../shared/steps';
 import { removalOfSubpages } from '../../subpages/subpages';
 import { removalOfTemplates } from '../../templates/templates';
 import { removalOfTopics } from '../../topics/topics';
+import { removalOfViews } from '../../views/views';
 import { defineChange } from '../tool';
 import { MOST_AT_ONCE } from './saving';
 
@@ -25,6 +26,8 @@ const REMOVALS = {
   questions: removalOfQuestions,
   boards: removalOfBoards,
   topics: removalOfTopics,
+  // Before the subpages, which take theirs along.
+  savedViews: removalOfViews,
   subpages: removalOfSubpages,
   templates: removalOfTemplates,
 } satisfies Partial<Record<TableName, (ids: readonly Id[]) => Removal>>;
@@ -42,6 +45,7 @@ export const deleteRecordsTool = defineChange({
 - a topic: its concepts, questions and boards stay, without this topic
 - a subpage takes the subpages in it along; what is on them stays
 - a kind of connection: its connections stay, as "related to", the only kind that cannot be deleted
+- a view: what it shows stays; the last one of a page cannot be deleted
 - a template: the texts that were started with it stay
 To take a concept off a board, use save_board. To put a concept or question out of sight without deleting it, set \`archived\` with save_concepts or save_questions. Everything stays in the trash until the user empties it, and he can restore it there.`,
   effect: 'deletes',
@@ -65,6 +69,7 @@ To take a concept off a board, use save_board. To put a concept or question out 
     'DELETE /boards/{id}',
     'DELETE /topics/{id}',
     'DELETE /subpages/{id}',
+    'DELETE /views/{id}',
     'DELETE /templates/{id}',
   ],
   run({ editor, origin }, { records }) {

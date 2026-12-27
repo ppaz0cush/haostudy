@@ -1,11 +1,11 @@
 import { Settings2 } from 'lucide-react';
 import { Fragment } from 'react';
-import type { TableLayout } from '@/domain';
+import { orderColumns, type TableLayout } from '@/domain';
 import { useLive, type Live } from '@/shared/lib/live';
 import { setPreferences, usePreferences } from '@/shared/preferences';
 import { Button } from '@/shared/ui/Button';
 import { Segmented, Switch } from '@/shared/ui/controls';
-import { orderColumns, type DataTableColumn, type TableGrouping } from '@/shared/ui/data-table';
+import type { DataTableColumn, TableGrouping } from '@/shared/ui/data-table';
 import { openPopover } from '@/shared/ui/overlays';
 
 interface ViewOptionsProps<T> {

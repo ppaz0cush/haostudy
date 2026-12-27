@@ -13,7 +13,7 @@ on this folder; it depends on nothing.
 
 `references.ts` names every property with which a record refers to another one, and is the quickest way to see how the data belongs
 together. `preferences.ts` has every choice in Settings with what applies until the user has chosen: the app, the server and AIs use the
-same list.
+same list. `tables.ts` is the same for the tables: which columns, groupings and filters each has, and how it looks at first.
 
 `Tx` (`transaction.ts`) is the only way operations touch data. The data layer implements it, which gives
 every operation atomicity, undo and saving for free.

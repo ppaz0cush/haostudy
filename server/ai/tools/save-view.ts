@@ -1,0 +1,76 @@
+import { z } from '@hono/zod-openapi';
+import { SUBPAGE_SCOPES } from '@/domain';
+import { edit } from '../../shared/edit';
+import { placed } from '../../shared/steps';
+import { newViewSchema, viewChangeSchema } from '../../views/schema';
+import { newView, viewChange } from '../../views/views';
+import { PATHS } from '../addresses';
+import { filterOf, viewFilterOf } from '../lists';
+import { defineChange } from '../tool';
+import { filtersOf } from './list-records';
+import { saveOne, which } from './saving';
+
+const inLists = filtersOf(SUBPAGE_SCOPES);
+const filters = {
+  text: inLists.text,
+  topicIds: inLists.topicIds,
+  topicMatch: inLists.topicMatch,
+  conceptIds: inLists.conceptIds,
+  conceptMatch: inLists.conceptMatch,
+  status: inLists.status,
+  priority: inLists.priority,
+  confidence: inLists.confidence,
+  notReviewedForDays: inLists.notReviewedForDays,
+  document: inLists.document,
+  answer: inLists.answer,
+  isolated: inLists.isolated,
+  archived: z.enum(['no', 'yes']).optional().meta({
+    description: 'For concepts, questions. yes: only what is archived. Otherwise only what is not',
+  }),
+  advanced: inLists.advanced,
+};
+const { filter: _, ...others } = newViewSchema.partial().shape;
+
+export const saveViewTool = defineChange({
+  name: 'save_view',
+  title: 'Save a view',
+  description: `Creates a view, or changes one that exists: with \`id\`, only the fields that you send. A view is a tab above the table in Knowledge (concepts), Questions or Boards. It keeps filters, columns, sorting and grouping under a name, and always shows what fits them at that moment. Only do this when the user asks for it.
+
+1. Look for the ids of topics and concepts (search, list_records).
+2. Try the filters with list_records: \`kind\` is what \`of\` is here, and they have the same names. What it lists is what the view will show. \`needsPractice\` is not possible in a view; \`confidence\` [0,1,2,3] says the same.
+3. Save them here. A filter that you do not send stays as it is; an empty list, an empty text or 0 takes it away.
+
+Only questions are practiced, not concepts. So "everything about Kafka that I have not practiced for a month" is a view of questions with \`topicIds\` of Kafka and \`notReviewedForDays\` 30, which includes those never practiced. Tell the user when you had to choose questions instead of concepts.
+
+A page without saved views shows one with the name "All". It stays beside the first one that you save; to change it, save one with this name. \`of\` and \`subpageId\` cannot change later. A tab that is open keeps what the user sees until he comes back to it. delete_records deletes a view.`,
+  effect: 'changes',
+  input: z.strictObject({ ...which, ...others, ...filters }),
+  covers: ['POST /views', 'PATCH /views/{id}'],
+  run({ editor, origin }, { id, version, ...given }) {
+    const { load, change } = placed('', () => {
+      const [asked, fields] = [true, false].map((isFilter) =>
+        Object.fromEntries(Object.entries(given).filter(([name]) => name in filters === isFilter)),
+      );
+      const filter = viewFilterOf(asked!);
+      return saveOne(
+        { id, version, ...fields, ...(filter && { filter }) },
+        { fields: newViewSchema, step: newView },
+        { fields: viewChangeSchema, step: viewChange },
+      );
+    });
+    return edit(editor, {
+      load,
+      change: (copy) => {
+        const view = change(copy);
+        return {
+          id: view.id,
+          version: view.version,
+          name: view.name,
+          filter: filterOf(view),
+          columns: view.columns,
+          url: origin + PATHS.view(view),
+        };
+      },
+    });
+  },
+});

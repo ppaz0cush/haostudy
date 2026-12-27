@@ -67,9 +67,21 @@ const partsOfBlocks = [
 );
 const AS_MARKDOWN = 'A new text is Markdown, and edit_text adds what that cannot say';
 
+const partsOfFilters = ['POST /views', 'PATCH /views/{id}'].flatMap((route) => [
+  ...['filter', 'statuses', 'priorities', 'confidences', 'connections'].map((name) => [
+    `${route} ${name}`,
+    'save_view has an input for each filter, with the names of list_records',
+  ]),
+  ...['combinator', 'rules', 'field', 'operator', 'value', 'muted'].map((name) => [
+    `${route} ${name}`,
+    'save_view takes `advanced` as JSON, like list_records',
+  ]),
+]);
+
 /** What a route can be asked, and its tool cannot. */
 export const NO_INPUT: Readonly<Record<string, string>> = {
   ...Object.fromEntries(partsOfBlocks),
+  ...Object.fromEntries(partsOfFilters),
   'POST /concepts document': 'save_concepts calls the text `markdown`',
   'POST /concepts blocks': AS_MARKDOWN,
   'POST /questions markdown': 'save_questions calls the text `answer`',
@@ -190,9 +202,11 @@ export const OPERATIONS: Readonly<Record<string, string>> = {
   moveBy: FINDS,
   reorder: 'PATCH /topics/{id}',
 
-  createSavedView: STEP_3,
-  updateSavedView: STEP_3,
-  deleteSavedView: STEP_3,
+  createSavedView: 'POST /views',
+  updateSavedView: 'PATCH /views/{id}',
+  deleteSavedView: 'DELETE /views/{id}',
+  plainView: FINDS,
+  ensureFirstView: 'Saving a view does it by itself, so that "All" stays',
   firstViewId: FINDS,
   viewsOf: FINDS,
   createTemplate: 'POST /templates',
@@ -229,7 +243,7 @@ export const NOT_CHANGEABLE: Fields = {
     plannedMinutes: FOR_ATTEMPTS,
     seconds: FOR_ATTEMPTS,
   },
-  savedViews: { scope: STEP_3, name: STEP_3, filter: STEP_3, subpageIds: STEP_3 },
+  savedViews: { subpageIds: 'It stays on the page for which it was saved (`subpageId`)' },
   drawings: {
     content: STEP_3,
     preview: STEP_3,

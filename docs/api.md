@@ -70,6 +70,8 @@ api POST /connections -d '{"sourceId":"cpt_…","kindId":"rlt_uses","targetId":"
 api POST /boards/brd_…/nodes -d '{"nodes":[{"conceptId":"cpt_…"}]}'
 api POST /questions -d '{"title":"What can get lost?","conceptIds":["cpt_…"],"answer":{"markdown":"Whatever was not written yet."}}'
 api PATCH /concepts/cpt_… -d '{"status":"learning"}'    # everything else stays as it is
+api POST /views -d '{"name":"Redis, long ago","of":"questions","filter":{"topicIds":["top_redis"],"notReviewedForDays":30}}'
+api POST /templates -d '{"name":"Incident","markdown":"## What happened\n\n## Why"}'
 ```
 
 **One paragraph of a text**, without touching the others:

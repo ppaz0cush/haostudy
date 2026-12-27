@@ -20,6 +20,7 @@ import { saveQuestionsTool } from './save-questions';
 import { saveSubpageTool } from './save-subpage';
 import { saveTemplateTool } from './save-template';
 import { saveTopicTool } from './save-topic';
+import { saveViewTool } from './save-view';
 import { searchTool } from './search';
 import { getSettingsTool } from './settings';
 import { listTrashTool } from './trash';
@@ -47,6 +48,7 @@ export const TOOLS: readonly Tool[] = [
   saveTopicTool,
   saveSubpageTool,
   saveConnectionKindTool,
+  saveViewTool,
   saveTemplateTool,
   recordPracticeTool,
   uploadFileTool,

@@ -2,13 +2,17 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import type { TableLayout } from '@/domain';
 import { DataTable } from './DataTable';
-import {
-  arrangeRows,
-  DEFAULT_TABLE_LAYOUT,
-  type DataTableColumn,
-  type TableGrouping,
-} from './table-model';
+import { arrangeRows, type DataTableColumn, type TableGrouping } from './table-model';
+
+const LAYOUT: TableLayout = {
+  sorting: [],
+  hiddenColumns: [],
+  columnOrder: [],
+  columnWidths: {},
+  groupBy: null,
+};
 
 interface Row {
   id: string;
@@ -42,7 +46,7 @@ type TableProps = Partial<Pick<ComponentProps<typeof DataTable<Row>>, 'onOpen' |
 };
 
 function Table({ onOpen, onRowKey, shown = rows, groupBy, collapsed }: TableProps) {
-  const [layout, setLayout] = useState({ ...DEFAULT_TABLE_LAYOUT, groupBy: groupBy ?? null });
+  const [layout, setLayout] = useState({ ...LAYOUT, groupBy: groupBy ?? null });
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   return (
     <>

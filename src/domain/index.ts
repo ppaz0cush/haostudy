@@ -10,5 +10,6 @@ export * from './queries';
 export * from './references';
 export * from './same';
 export * from './starting-templates';
+export * from './tables';
 export * from './transaction';
 export * from './undoing';

@@ -18,7 +18,7 @@ const remember = (state: object) =>
     'haostudy:table-concepts',
     JSON.stringify({ state, version: currentSchemaVersion() }),
   );
-const createView = () => createTableViewStore<ConceptView>('concepts', EMPTY_CONCEPT_FILTER);
+const createView = () => createTableViewStore<ConceptView>('concepts');
 
 it('continues with what an earlier version was showing', () => {
   const layout = {
@@ -49,7 +49,7 @@ it('keeps the columns of the boards from before their table had filters', () => 
     groupBy: null,
   };
   localStorage.setItem('haostudy:table-boards', JSON.stringify({ state: { layout }, version: 1 }));
-  const { store } = createTableViewStore<BoardView>('boards', EMPTY_BOARD_FILTER);
+  const { store } = createTableViewStore<BoardView>('boards');
   expect(store.getState()).toEqual({ viewId: null, filter: EMPTY_BOARD_FILTER, layout });
 });
 

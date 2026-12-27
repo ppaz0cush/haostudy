@@ -3,7 +3,7 @@ import { read, readRecord } from '../../shared/read';
 import { all, withIds } from '../../shared/selection';
 import { getSubpage, listSubpages } from '../../subpages/subpages';
 import { getTopic } from '../../topics/topics';
-import { toView } from '../../views/schema';
+import { getView } from '../../views/views';
 import { PATHS } from '../addresses';
 import { LISTS, filterOf, type Filter } from '../lists';
 import { fieldsOf, listed, namesOf, paragraphs, type Reader } from './thing';
@@ -117,7 +117,7 @@ export const readSubpage: Reader = async ({ DB: db }, id) => {
 };
 
 export const readView: Reader = async ({ DB: db }, id) => {
-  const view = toView(await readRecord(db, 'savedViews', id));
+  const view = await getView(db, id);
   const { name, subpageIds, filter: _, ...fields } = fieldsOf(view);
   const filter = filterOf(view);
   const [subpages, found] = await Promise.all([

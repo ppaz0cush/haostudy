@@ -11,7 +11,8 @@ import { startAi } from '../../testing/ai';
 import { ONE_OF_EACH, storeOneOfEach } from '../../testing/one-of-each';
 import { readApi, type Api } from '../../testing/openapi';
 import { startProgram } from '../../testing/program';
-import { filterOf, LISTS, type ListKind } from '../lists';
+import { filterOf, LISTS, viewFilterOf, type ListKind } from '../lists';
+import { saveViewTool } from '../tools/save-view';
 import { isTold, nameInApi } from '../names';
 import { TOOLS } from '../tools';
 import { NO_OUTPUT, NOT_CHANGEABLE } from './exceptions';
@@ -51,7 +52,7 @@ const CHANGED_AT: Record<TableName, string | null> = {
   questionReviews: '/questions/{id}/reviews',
   documents: '/documents/{id}',
   attempts: null,
-  savedViews: null,
+  savedViews: '/views',
   templates: '/templates',
   drawings: null,
   attachments: null,
@@ -218,4 +219,9 @@ it('every filter of a saved view is one that list_records has', () => {
     lost,
     'An AI cannot see what such a view shows. Say in filterOf (server/ai/lists.ts) what this filter is called in the API',
   ).toEqual([]);
+  for (const filter of Object.values(chosen)) {
+    const told = filterOf({ filter, subpageIds: [] });
+    expect(viewFilterOf(told), 'Let viewFilterOf and save_view know this filter').toEqual(filter);
+    expect(Object.keys(told).filter((name) => !(name in saveViewTool.input.shape))).toEqual([]);
+  }
 });

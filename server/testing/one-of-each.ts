@@ -171,7 +171,7 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
       },
     },
     layout: {
-      sorting: [],
+      sorting: [{ id: 'reviewed', desc: false }],
       hiddenColumns: [],
       columnOrder: [],
       columnWidths: {},

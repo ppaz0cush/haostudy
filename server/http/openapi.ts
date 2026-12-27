@@ -29,6 +29,7 @@ const TAGS = {
   Connections: 'How concepts relate to each other, and the kinds of connection there are',
   Questions: 'What the user practices, with the answers and how well it went',
   Boards: 'Arrangements of concepts. A concept can be on many boards and stays the same one',
+  Views: 'The selections of concepts, questions and boards that the user looks at often',
   Documents: 'The long texts: those of concepts, the answers to questions, and attempts at them',
   Templates: 'The headings that the user starts such a text with',
   Drawings: 'Drawings inside of texts. They can only be read here; the user draws in the app',

@@ -604,6 +604,97 @@
       "isRequired": true
     }
   },
+  "save_view": {
+    "id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "columns": {
+      "type": "string[]"
+    },
+    "sorting": {
+      "type": "object[]"
+    },
+    "sorting[].column": {
+      "type": "string",
+      "isRequired": true
+    },
+    "sorting[].descending": {
+      "type": "boolean",
+      "isRequired": true
+    },
+    "groupBy": {
+      "type": "string null"
+    },
+    "order": {
+      "type": "number"
+    },
+    "name": {
+      "type": "string"
+    },
+    "of": {
+      "type": "string",
+      "values": "concepts questions boards"
+    },
+    "subpageId": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string"
+    },
+    "topicIds": {
+      "type": "string[]"
+    },
+    "topicMatch": {
+      "type": "string",
+      "values": "any none empty filled"
+    },
+    "conceptIds": {
+      "type": "string[]"
+    },
+    "conceptMatch": {
+      "type": "string",
+      "values": "any none empty filled"
+    },
+    "status": {
+      "type": "string[]",
+      "values": "new editing learning solid"
+    },
+    "priority": {
+      "type": "string[]",
+      "values": "high medium low"
+    },
+    "confidence": {
+      "type": "integer[]"
+    },
+    "notReviewedForDays": {
+      "type": "integer"
+    },
+    "document": {
+      "type": "string",
+      "values": "any with without"
+    },
+    "answer": {
+      "type": "string",
+      "values": "any with without"
+    },
+    "isolated": {
+      "type": "boolean"
+    },
+    "archived": {
+      "type": "string",
+      "values": "no yes"
+    },
+    "advanced": {
+      "type": "string"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
   "save_template": {
     "id": {
       "type": "string"
@@ -723,7 +814,7 @@
     "records[].type": {
       "type": "string",
       "isRequired": true,
-      "values": "connection connection kind concept question board topic subpage template"
+      "values": "connection connection kind concept question board topic view subpage template"
     },
     "records[].id": {
       "type": "string",

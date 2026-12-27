@@ -1,43 +1,55 @@
 import { z } from '@hono/zod-openapi';
 import { conditionsSchema, type TableName } from '@/contract';
 import {
-  countConditions,
+  CONDITION_VALUES,
   foldConditions,
-  isGroup,
   MOST_CONDITIONS,
   operatorsOf,
   queryWords,
+  rulesIn,
   type Conditions,
   type ConditionField,
   type Rule,
 } from '@/domain';
 import { CURRENT_WORKSPACE, matchesLinks, isOneOf, type Condition } from './selection';
 
-/** The advanced filter of the app as a parameter of an address. */
+function problemIn({ field, operator, value }: Rule<ConditionField>): string | undefined {
+  if (!operatorsOf(field).includes(operator)) {
+    return `${field} cannot be compared with ${operator}, but with ${operatorsOf(field).join(', ')}`;
+  }
+  const known = CONDITION_VALUES[field];
+  const wrong = value.find((one) => known && !known.includes(one));
+  if (wrong !== undefined) return `${field} cannot be "${wrong}", but ${known?.join(', ')}`;
+  if (field === 'reviewed' && !(Number(value[0] ?? 0) >= 0)) {
+    return 'reviewed is compared with a number of days, such as [30]';
+  }
+  return undefined;
+}
+
+/** The advanced filter of the app, only with what it can ask for. */
+export const conditionsFor = <F extends ConditionField>(fields: readonly F[]) =>
+  conditionsSchema(fields).superRefine((conditions, context) => {
+    const rules = rulesIn(conditions);
+    const [problem] =
+      rules.length > MOST_CONDITIONS
+        ? [`can have ${MOST_CONDITIONS} conditions at most`]
+        : rules.flatMap((rule) => problemIn(rule) ?? []);
+    if (problem) context.addIssue({ code: 'custom', message: problem });
+  });
+
+export const jsonText = z.string().transform((text, context): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    context.addIssue({ code: 'custom', message: 'has to be JSON' });
+    return z.NEVER;
+  }
+});
+
+/** The advanced filter as a parameter of an address. */
 export const advancedFilter = <F extends ConditionField>(fields: readonly F[]) =>
-  z
-    .string()
-    .transform((text, context): unknown => {
-      try {
-        return JSON.parse(text);
-      } catch {
-        context.addIssue({ code: 'custom', message: 'has to be JSON' });
-        return z.NEVER;
-      }
-    })
-    .pipe(
-      conditionsSchema(fields)
-        .refine((conditions) => countConditions(conditions).all <= MOST_CONDITIONS, {
-          error: `can have ${MOST_CONDITIONS} conditions at most`,
-        })
-        .refine(
-          ({ rules }) =>
-            rules
-              .flatMap((rule) => (isGroup(rule) ? rule.rules : [rule]))
-              .every(({ field, operator }) => operatorsOf(field).includes(operator)),
-          { error: 'compares a field in a way that does not fit' },
-        ),
-    )
+  jsonText
+    .pipe(conditionsFor(fields))
     .optional()
     .openapi({
       description: `Conditions that apply in addition, as JSON in the form that \`filter.advanced\` of a view has, for example {"combinator":"and","rules":[{"field":"topics","operator":"none","value":["top_spring"],"muted":false}]}. A rule can also be a group with a combinator and rules of its own. Fields: ${fields.join(', ')}. Operators: any and none compare with \`value\`, empty and filled ask whether there is something. The value of words is one text, that of reviewed a number of days, that of confidence can be 0 for "not rated"`,
@@ -59,9 +71,7 @@ export const hasWords = (table: TableName, text: string): Condition => ({
 });
 
 export const asksForWords = (conditions: Conditions | undefined): boolean =>
-  conditions?.rules
-    .flatMap((rule) => (isGroup(rule) ? rule.rules : [rule]))
-    .some(({ field }) => field === 'words') ?? false;
+  rulesIn(conditions).some(({ field }) => field === 'words');
 
 /** The two questions that can be asked of a field, see `Fact` in the domain. */
 export interface SqlFact {

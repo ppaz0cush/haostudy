@@ -1,5 +1,5 @@
 import { useEntities } from '@/data';
-import { confidenceLabel, EMPTY_QUESTION_FILTER, type Question, type QuestionView } from '@/domain';
+import { confidenceLabel, type Question, type QuestionView } from '@/domain';
 import {
   dateColumns,
   PRIORITY_CHOICES,
@@ -22,39 +22,20 @@ import { RATING_CHOICES } from './labels';
 import { questionActions } from './question-actions';
 import { openNoteEditor } from './QuestionNote';
 
-export const questionTableView = createTableViewStore<QuestionView>(
-  'questions',
-  EMPTY_QUESTION_FILTER,
-  {
-    // Not by modification date: rows would jump away while their properties are edited.
-    sorting: [{ id: 'created', desc: true }],
-    hiddenColumns: ['concepts', 'reviews', 'updated'],
-  },
-);
+export const questionTableView = createTableViewStore<QuestionView>('questions');
 
 /** The questions of one topic, on its page. */
-export const topicQuestionTableView = createTableViewStore<QuestionView>(
-  'questions',
-  EMPTY_QUESTION_FILTER,
-  {
+export const topicQuestionTableView = createTableViewStore<QuestionView>('questions', {
+  name: 'topic-questions',
+  layout: {
     sorting: [{ id: 'confidence', desc: false }],
     hiddenColumns: ['topics', 'subpages', 'reviews', 'created', 'updated'],
   },
-  'topic-questions',
-);
+});
 
 /** The questions on a page in Questions. */
 export const subpageQuestionTableView = storeForEach((subpageId) =>
-  createTableViewStore<QuestionView>(
-    'questions',
-    EMPTY_QUESTION_FILTER,
-    {
-      sorting: [{ id: 'created', desc: true }],
-      hiddenColumns: ['subpages', 'concepts', 'reviews', 'updated'],
-    },
-    `subpage-${subpageId}`,
-    subpageId,
-  ),
+  createTableViewStore<QuestionView>('questions', { subpageId }),
 );
 
 const date = (iso: string | null) =>

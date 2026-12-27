@@ -1,56 +1,93 @@
 import { z } from '@hono/zod-openapi';
-import { conditionsSchema } from '@/contract';
 import {
+  CONCEPT_FIELDS,
   LINK_MATCHES,
   NO_CONDITIONS,
   PRIORITIES,
   QUESTION_FIELDS,
-  CONCEPT_FIELDS,
+  shownColumns,
+  sortableColumns,
   STATUSES,
+  SUBPAGE_SCOPES,
+  TABLES,
+  type SubpageScope,
 } from '@/domain';
 import { dates, named, pageOf, versionField } from '../http/schemas';
+import { conditionsFor } from '../shared/conditions';
 import type { Complete, Found } from '../shared/selection';
 
 const ids = z.array(z.string());
-const filterSchema = z
-  .object({
-    text: z.string().meta({
-      description: 'Words in the title or description. GET /search finds what has them',
-    }),
-    topicIds: ids,
-    topicMatch: z.enum(LINK_MATCHES),
-    conceptIds: ids.optional().meta({ description: 'Only for questions and boards' }),
-    conceptMatch: z
-      .enum(LINK_MATCHES)
-      .optional()
-      .meta({ description: 'Only for questions and boards' }),
-    statuses: z.array(z.enum(STATUSES)).optional().meta({ description: 'Not for boards' }),
-    priorities: z.array(z.enum(PRIORITIES)).optional().meta({ description: 'Not for boards' }),
-    confidences: z.array(z.int()).optional().meta({
-      description: 'Only for questions. 0 stands for "not rated"',
-    }),
-    notReviewedForDays: z.number().nullable().optional().meta({
-      description: 'Only for questions. Those never reviewed are included',
-    }),
-    document: z.enum(['any', 'with', 'without']).optional().meta({
-      description: 'Only for concepts: whether there is a text',
-    }),
-    answer: z.enum(['any', 'with', 'without']).optional().meta({
-      description: 'Only for questions: whether there is an answer',
-    }),
-    connections: z.enum(['any', 'isolated']).optional().meta({
-      description: 'Only for concepts. isolated: those without any connection',
-    }),
-    archived: z.boolean().optional().meta({ description: 'Not for boards' }),
-    advanced: conditionsSchema([...new Set([...QUESTION_FIELDS, ...CONCEPT_FIELDS])]).meta({
-      description:
-        'Conditions that apply in addition. Send them as they are, as JSON, in the parameter `advanced` of GET /concepts, GET /questions or GET /boards',
-    }),
-  })
-  .meta({
+const filterFields = {
+  text: z.string().meta({
+    description: 'Words in the title or description. GET /search finds what has them',
+  }),
+  topicIds: ids,
+  topicMatch: z.enum(LINK_MATCHES),
+  conceptIds: ids.optional().meta({ description: 'Only for questions and boards' }),
+  conceptMatch: z
+    .enum(LINK_MATCHES)
+    .optional()
+    .meta({ description: 'Only for questions and boards' }),
+  statuses: z.array(z.enum(STATUSES)).optional().meta({ description: 'Not for boards' }),
+  priorities: z.array(z.enum(PRIORITIES)).optional().meta({ description: 'Not for boards' }),
+  confidences: z.array(z.int().min(0).max(5)).optional().meta({
+    description: 'Only for questions. 0 stands for "not rated"',
+  }),
+  notReviewedForDays: z.int().min(1).nullable().optional().meta({
+    description: 'Only for questions. Those never reviewed are included. Null: no matter when',
+  }),
+  document: z.enum(['any', 'with', 'without']).optional().meta({
+    description: 'Only for concepts: whether there is a text',
+  }),
+  answer: z.enum(['any', 'with', 'without']).optional().meta({
+    description: 'Only for questions: whether there is an answer',
+  }),
+  connections: z.enum(['any', 'isolated']).optional().meta({
+    description: 'Only for concepts. isolated: those without any connection',
+  }),
+  archived: z.boolean().optional().meta({
+    description: 'Not for boards. true: only what is archived, false: only what is not',
+  }),
+  advanced: conditionsFor([...new Set([...QUESTION_FIELDS, ...CONCEPT_FIELDS])]).meta({
     description:
-      'What the table shows. An empty list means "all". GET /concepts, GET /questions and GET /boards have the same filters, with the names status, priority, confidence and isolated for statuses, priorities, confidences and connections',
-  });
+      'Conditions that apply in addition. Send them as they are, as JSON, in the parameter `advanced` of GET /concepts, GET /questions or GET /boards',
+  }),
+};
+const SHOWN =
+  'What the table shows. An empty list means "all". GET /concepts, GET /questions and GET /boards have the same filters, with the names status, priority, confidence and isolated for statuses, priorities, confidences and connections';
+
+const forEach = (namesOf: (scope: SubpageScope) => readonly string[]) =>
+  SUBPAGE_SCOPES.map((scope) => `${scope}: ${namesOf(scope).join(', ')}`).join('; ');
+
+const table = {
+  columns: z.array(z.string()).meta({
+    description: `The columns from left to right. The first one of these is always there. For ${forEach((scope) => TABLES[scope].columns)}`,
+  }),
+  sorting: z.array(z.strictObject({ column: z.string(), descending: z.boolean() })).meta({
+    description: `By what the rows are sorted, the most important first. Possible for ${forEach(sortableColumns)}`,
+  }),
+  groupBy: z
+    .string()
+    .nullable()
+    .meta({
+      description: `What the rows are grouped by, or null. Possible for ${forEach((scope) => TABLES[scope].groupings)}`,
+    }),
+  order: z.number().meta({
+    description: 'The place among the tabs, lowest first. Can be a decimal',
+  }),
+};
+const name = z.string().trim().min(1).meta({ description: 'What the tab says, such as "Weak"' });
+const of = z.enum(SUBPAGE_SCOPES).meta({
+  description: 'What it shows, and so whether it is a tab in Knowledge, Questions or Boards',
+});
+
+const EXAMPLE = {
+  name: 'Caching, still weak',
+  of: 'questions' as const,
+  columns: ['title', 'topics', 'confidence', 'reviewed'],
+  sorting: [{ column: 'confidence', descending: false }],
+  groupBy: null,
+};
 
 export const viewSchema = named(
   'View',
@@ -58,21 +95,21 @@ export const viewSchema = named(
     .object({
       id: z.string(),
       version: versionField,
-      name: z.string(),
-      of: z.enum(['concepts', 'questions', 'boards']),
-      subpageIds: z.array(z.string()).meta({
+      name,
+      of,
+      subpageIds: ids.meta({
         description:
           'The subpages that have it as a tab, for what is on them. Empty: it is about everything',
       }),
-      filter: filterSchema,
+      filter: z.object(filterFields).meta({ description: SHOWN }),
+      ...table,
       ...dates,
     })
     .meta({ description: 'A selection of concepts, questions or boards that the user has saved' }),
   {
+    ...EXAMPLE,
     id: 'viw_weak',
     version: '412-3f9a1c07',
-    name: 'Caching, still weak',
-    of: 'questions',
     subpageIds: [],
     filter: {
       text: '',
@@ -91,6 +128,7 @@ export const viewSchema = named(
         rules: [{ field: 'topics', operator: 'none', value: ['top_spring'], muted: false }],
       },
     },
+    order: 1,
     createdAt: '2026-12-01T09:30:00.000Z',
     updatedAt: '2026-12-20T17:05:12.000Z',
   },
@@ -98,16 +136,54 @@ export const viewSchema = named(
 export type ViewAnswer = z.output<typeof viewSchema>;
 export const viewPageSchema = pageOf(viewSchema);
 
+const changeable = {
+  ...table,
+  filter: z
+    .strictObject(filterFields)
+    .partial()
+    .meta({ description: `${SHOWN}. Only the filters that are sent are set` }),
+};
+
+export const newViewSchema = named(
+  'NewView',
+  z
+    .strictObject(changeable)
+    .partial()
+    .extend({
+      name,
+      of,
+      subpageId: z.string().optional().meta({
+        description: 'The subpage that gets it as a tab. Without it: the main page',
+      }),
+    }),
+  { ...EXAMPLE, filter: { topicIds: ['top_caching'], confidences: [0, 1, 2, 3] } },
+);
+export type NewView = z.output<typeof newViewSchema>;
+
+export const viewChangeSchema = named(
+  'ViewChange',
+  z
+    .strictObject({ name, ...changeable })
+    .partial()
+    .meta({ description: 'Only what is sent changes' }),
+  { filter: { notReviewedForDays: 30 } },
+);
+export type ViewChange = z.output<typeof viewChangeSchema>;
+
 export const toView = ({ version, value }: Found<'savedViews'>): ViewAnswer => {
-  const { id, name, scope, subpageIds, filter, createdAt, updatedAt } = value;
+  const { id, scope, subpageIds, filter, layout, order, createdAt, updatedAt } = value;
   return {
     id,
     version,
-    name,
+    name: value.name,
     of: scope,
     subpageIds: [...subpageIds],
     filter: { ...filter, advanced: filter.advanced ?? NO_CONDITIONS },
+    columns: shownColumns(scope, layout),
+    sorting: layout.sorting.map(({ id: column, desc: descending }) => ({ column, descending })),
+    groupBy: layout.groupBy,
+    order,
     createdAt,
     updatedAt,
-  } satisfies Complete<'savedViews', 'scope' | 'layout' | 'order'>;
+  } satisfies Complete<'savedViews', 'scope' | 'layout'>;
 };

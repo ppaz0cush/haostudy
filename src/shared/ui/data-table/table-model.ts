@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { shownLines, type ColorName, type TableLayout } from '@/domain';
+import { orderColumns, shownLines, type ColorName, type TableLayout } from '@/domain';
 
 export interface DataTableColumn<T> {
   id: string;
@@ -42,14 +42,6 @@ export type TableItem<T> =
   | { kind: 'group'; key: string; group: GroupKey; count: number; collapsed: boolean }
   | { kind: 'row'; key: string; row: T };
 
-export const DEFAULT_TABLE_LAYOUT: TableLayout = {
-  sorting: [],
-  hiddenColumns: [],
-  columnOrder: [],
-  columnWidths: {},
-  groupBy: null,
-};
-
 export function visibleColumns<T>(
   columns: readonly DataTableColumn<T>[],
   layout: TableLayout,
@@ -57,17 +49,6 @@ export function visibleColumns<T>(
   return orderColumns(columns, layout).filter(
     (column) => column.hideable === false || !layout.hiddenColumns.includes(column.id),
   );
-}
-
-/** Columns the saved order does not know (added in a later version) keep their default place. */
-export function orderColumns<T>(
-  columns: readonly DataTableColumn<T>[],
-  { columnOrder }: Pick<TableLayout, 'columnOrder'>,
-): DataTableColumn<T>[] {
-  const known = columns
-    .filter((column) => columnOrder.includes(column.id))
-    .toSorted((a, b) => columnOrder.indexOf(a.id) - columnOrder.indexOf(b.id));
-  return columns.map((column) => (columnOrder.includes(column.id) ? known.shift()! : column));
 }
 
 export function sortRows<T>(
