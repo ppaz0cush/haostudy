@@ -133,10 +133,11 @@ a board with 300 nodes). Median and worst time from the input event to the frame
 **The server.** Writing for 15 seconds sends 3 requests, dragging a node five times sends one. A usual request needs 0.3 to 2 ms of CPU here,
 an answer for an AI 0.5 to 2.5 ms, and the two largest 3.5 ms (300 concepts of a graph, a board with 300 nodes).
 
-An AI that writes needs more: 3 to 4 ms for a usual graph with 12 concepts, and about 5 ms for the most that it can send at once (20 concepts with
+An AI that writes needs more: 3 to 4 ms for a usual graph with 12 concepts, and 5 to 6 ms for the most that it can send at once (20 concepts with
 40 connections, 30,000 characters of text, or a board with 100 concepts to put in order). That is why there is not more in one call: 40 concepts with
 long texts needed 12 ms here. The usual graph is close to the limit of 4 ms in `server.spec`: when other programs are busy it can fail, so repeat it alone.
-Undoing what an AI has done needs up to 4 ms for each of its requests: one for a graph of 40 concepts, seven for 20 changed texts.
+Undoing what an AI has done needs up to 4 ms for each of its requests: one for a graph of 40 concepts, seven for 20 changed texts, ten for 1,000 new
+concepts. With 2,000 it is 20 requests of up to 9 ms, and nobody has tried yet whether Cloudflare allows that.
 Restoring a board from the trash needs 2 ms with 100 nodes and 4 ms with 300. 500 connections need 6 to 7 ms and 1,000 need 11 to 13, so a program can
 restore 500 records at once.
 

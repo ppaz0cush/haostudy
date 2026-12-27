@@ -150,7 +150,8 @@ what is reserved for the user.
 | 32  | ⚪ LOW    | fixed | "Undone" is said although words of the AI are still there                                            | `src/domain/undoing/text-remains.ts` |
 | 33  | ⚪ LOW    | fixed | A call that is on its way during "Undo all" goes into the job that was just undone, and more like it | `server/activity`, `server/ai/tools` |
 
-23, 25 and 26 were tried again with the reviewer's own test: in 1,791 random undos, no word of the user was missing. Before, 17 of them had lost one.
+23, 25 and 26 were tried again with the reviewer's own test: in 1,791 random undos, no word of the user was missing. Before, 17 of them had lost one. 28 is measured only on this computer: a job
+that has created more than about 1,000 things may still need too much computing for one request at Cloudflare. Nothing is lost then, but "Undo all" does not get further.
 
 What stays as it is: a key that may write can change every setting, also the date of the last backup (it is in "AI activity" and can be undone). Whoever works offline in something that an AI has made,
 while the same job is undone on another computer, finds it in the trash. And the reminder of a missing backup starts with the first change that is made in the app, not with one of an AI.

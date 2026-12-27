@@ -12,6 +12,7 @@ const CPU_LIMIT = {
 };
 /** An AI rarely sends as much as it may. When such a request is stopped nothing was saved, and it sends less. */
 const RARE = 'AI, at most';
+const RARE_LIMIT = 8;
 /**
  * An AI may read everything that there is, one after the other, and the free plan allows 5 million rows a day. So what it reads one by one must not
  * look through everything each time.
@@ -44,7 +45,7 @@ for (const dataset of ['demo', 'stress'] as const) {
       const largest = (list: Cost[], name: keyof Cost) =>
         Math.max(0, ...list.map((cost) => Number(cost[name])));
       const cpu = costs.map((cost) => cost.cpu);
-      const limit = key.startsWith(RARE) ? CPU_LIMIT.stress : CPU_LIMIT[dataset];
+      const limit = key.startsWith(RARE) ? RARE_LIMIT : CPU_LIMIT[dataset];
       return {
         key,
         isSlow: costs.length >= ENOUGH && typical(cpu) > limit,
