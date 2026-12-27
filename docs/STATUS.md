@@ -2,8 +2,8 @@
 
 _Last updated: 2026-12-27. It only has what is true now, because Git has the history. A test limits its length._
 
-**Phase:** published for the user on 2026-12-26, on his own Cloudflare account, and in use. The website runs `c4ee6f2`. `main` is
-one step ahead since 2026-12-27: every field can have several lines, which is not published yet. The version before the server, which kept everything in the browser, is the tag `before-server`.
+**Phase:** published for the user on 2026-12-26, on his own Cloudflare account, and in use. The website runs `bda0e51`,
+published on 2026-12-27: every field can have several lines. The version before the server, which kept everything in the browser, is the tag `before-server`.
 
 ## What there is
 
