@@ -40,8 +40,8 @@ else has changed it: how it was before, and how it is after it (`ai_changes`). W
 - **Nothing is guessed.** When an earlier version of a text is not there any more, the text stays as it is and the answer says so. Another job is only
   named when all that stays comes from it. In a text this is certain when nobody else has written in it since; who wrote which block is not
   looked up, because that takes reading two more versions for each job.
-- **A text loses no word of the user.** The rules check that at the end (`src/domain/undoing/text-words.ts`), in no matter which case. So all that the job has
-  written in a text goes there together, also what was taken back by an earlier request.
+- **A text loses no passage of the user.** The rules check that at the end (`src/domain/undoing/text-rescue.ts`), in no matter which case. So all that the job
+  has written in a text goes there together, also what was taken back by an earlier request.
 - **An undone job gets no more changes.** When the same AI goes on, that is a new one. A change that was on its way when he pressed "Undo all" is refused
   by the database (`goOn` in `notes.ts`), and the answer tells the AI why, so that nothing appears again right after he has taken everything back.
 - **Practice, and what the user has undone himself, are his** (`requireAllowed` in `undo.ts`). Otherwise an AI could change past practice, or take back his

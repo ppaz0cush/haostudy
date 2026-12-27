@@ -90,10 +90,13 @@ the user or another AI has done since stays, with everything that this needs:
 - **What it created** goes into the trash as one entry, unless somebody has worked on it, in its text or in a drawing in it, or something that stays
   needs it: a connection, a place on a board, a question, or a link in a text. New dates are no work, and neither is arranging things on a board that is new as well.
 - **A text** goes back block by block, and a toggle with everything in it is one block. What the user has written stays, and so does a block that both have
-  changed. Above all of this is one promise: **every word that was in the text before the job or was written by somebody else since, and that is there when he
-  undoes the job, is there afterwards**. So when an AI has divided a paragraph and he has deleted one half, the other half stays, or his own version returns
-  beside it. Rather twice than never. Only a single word that the AI has used once more elsewhere, such as "is", does not hold on to a text. That a concept
-  has a text is not taken back, because he may have gone on writing there. No text, drawing or file is ever deleted.
+  changed. Above all of this is one promise: **every passage that was in the text before the job or was written by somebody else since, and that is there when
+  he undoes the job, is there afterwards**, wherever it stands. A passage is a sentence, a line or a table cell, or five words in a row of it. So when an AI
+  has divided a paragraph and he has deleted one half, the other half stays. And when only one of his sentences would go, exactly that one returns beside what
+  there is now, as it looked; from tables, code and pictures all of it returns. Rather twice than never, and all of this is named. What the AI has made of a
+  sentence is not his. A sentence that he has deleted stays away when the AI has only touched its paragraph. When the AI has moved, joined, divided or
+  rewritten the paragraph, his own version comes back complete, also with that sentence. That a concept has a text is not taken back, because he may have
+  gone on writing there. No text, drawing or file is ever deleted.
 - **A drawing** only goes back as a whole. **A setting** goes back if it still has the value from the AI. **Practice** goes as if it had never been.
 
 What stays is named with its reason: it was changed since, something needs it, it is gone, or an earlier version is missing. A job is only undone when nothing

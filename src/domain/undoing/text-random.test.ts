@@ -17,9 +17,13 @@ function startRolling(seed: number) {
   return { below, oneOf: <T>(list: readonly T[]): T => list[below(list.length)]! };
 }
 type Dice = ReturnType<typeof startRolling>;
+/** So many words belong together, or they make sentences. */
+type Kind = 1 | 5 | 'sentences';
 
+/** What a story is made of: a word that exists once, or a sentence out of words that are everywhere. */
+const BETWEEN = / (?=(?:he|A|B|C)\d)|(?<=\.) /;
 const wordsOf = (block: DocBlock): string[] =>
-  (block.content as { text: string }[]).flatMap(({ text }) => text.split(' ').filter(Boolean));
+  (block.content as { text: string }[]).flatMap(({ text }) => text.split(BETWEEN).filter(Boolean));
 const allWords = (blocks: readonly DocBlock[]) => allOf(blocks).flatMap(wordsOf);
 const withWords = (block: DocBlock, words: readonly string[]): DocBlock => ({
   ...block,
@@ -46,16 +50,37 @@ const show = (blocks: readonly DocBlock[]): string =>
     })
     .join('  ');
 
+const COMMON = ['TTL', 'cache', 'đọc', 'chậm', 'nhanh', 'database', 'không', 'mới', 'x=1', '🧠'];
+
 /**
  * Everything that people and AIs do to a text. A word says who has written it, and exists once. `size` words belong together
- * and are never separated.
+ * and are never separated. With "sentences", each one exists once, but its words are also in many others.
  */
-function startWriting({ below, oneOf }: Dice, size: number) {
+function startWriting({ below, oneOf }: Dice, kind: Kind) {
+  const size = kind === 'sentences' ? 1 : kind;
   let count = 0;
   const id = () => `b${(count += 1)}`;
+  const authors = new Map<string, string>();
+  const add = (word: string, who: string) => {
+    if (!authors.has(word)) authors.set(word, who);
+    return word;
+  };
   const sayAs = (who: string) => {
     count += 1;
-    return Array.from({ length: size }, (_, index) => `${who}${count}${'abcde'[index]}`);
+    if (kind !== 'sentences') {
+      return Array.from({ length: size }, (_, index) =>
+        add(`${who}${count}${'abcde'[index]}`, who),
+      );
+    }
+    let sentence = '';
+    do {
+      sentence = `${Array.from({ length: 2 + below(7) }, () => oneOf(COMMON)).join(' ')}.`;
+    } while (authors.has(sentence));
+    return [add(sentence, who)];
+  };
+  const correct = (sentence: string, who: string) => {
+    const words = sentence.slice(0, -1).split(' ');
+    return add(`${words.toSpliced(below(words.length), below(2), oneOf(COMMON)).join(' ')}.`, who);
   };
   const cut = (words: readonly string[]) => size * below(words.length / size + 1);
   const some = (words: readonly string[], percent: number) =>
@@ -71,7 +96,7 @@ function startWriting({ below, oneOf }: Dice, size: number) {
     const isInside = new Set(allOf([block]).map((one) => one.id));
     const others = all.filter((one) => !isInside.has(one.id));
     const put = (...by: DocBlock[]) => replace(blocks, block.id, () => by);
-    switch (below(15)) {
+    switch (below(16)) {
       case 0: {
         const place = cut(words);
         return put(withWords(block, words.toSpliced(place, 0, ...sayAs(who))));
@@ -123,6 +148,11 @@ function startWriting({ below, oneOf }: Dice, size: number) {
         const source = below(3) ? block : oneOf([...earlier, block]);
         return put(block, paragraph(id(), wordsOf(source)));
       }
+      case 14: {
+        if (kind !== 'sentences' || words.length === 0) return blocks;
+        const place = below(words.length);
+        return put(withWords(block, words.with(place, correct(words[place]!, who))));
+      }
       default: {
         if (below(4) > 0) return blocks;
         const kept = some(allWords(blocks), 60);
@@ -133,7 +163,7 @@ function startWriting({ below, oneOf }: Dice, size: number) {
       }
     }
   }
-  return { change };
+  return { change, isBy: (word: string, who: string) => authors.get(word) === who };
 }
 
 interface Note {
@@ -188,11 +218,20 @@ function repeatedBy(notes: readonly Note[]): string[] {
   );
 }
 
-function tell(seed: number, size: number): void {
+/** Whether a text says this: a few words only when they are a sentence, and more of them also as a part of one. */
+function has(blocks: readonly DocBlock[]) {
+  const words = new Set(allWords(blocks));
+  const text = [...words].map((word) => ` ${word.replace(/\.$/, '')} `).join('|');
+  return (word: string) =>
+    words.has(word) || (isPassage(word) && text.includes(` ${word.slice(0, -1)} `));
+}
+const isPassage = (word: string): boolean => word.split(' ').length >= 5;
+
+function tell(seed: number, kind: Kind): void {
   const dice = startRolling(seed);
   const { below, oneOf } = dice;
-  const { change } = startWriting(dice, size);
-  const story: string[] = [`seed ${seed}, ${size} words at once`];
+  const { change, isBy } = startWriting(dice, kind);
+  const story: string[] = [`seed ${seed}, told in ${kind}`];
   let text: DocBlock[] = [];
   for (let step = 0; step < 3 + below(5); step += 1) text = change(text, HIM, []);
   story.push(`${HIM}: ${show(text)}`);
@@ -221,10 +260,10 @@ function tell(seed: number, size: number): void {
   ) => {
     story.push(`${what} ${who}: ${show(text)}`, `stayed: ${stayed.join(' ')}`);
     const where = story.join('\n');
-    const has = new Set(allWords(text));
-    // This is the promise: nobody loses a word that he has written.
+    const isThere = has(text);
+    // This is the promise: nobody loses what he has written.
     const lost = allWords(pressed).filter(
-      (word) => !word.startsWith(who) && !has.has(word) && !mayGo.has(word),
+      (word) => !isBy(word, who) && !isThere(word) && !mayGo.has(word),
     );
     expect(lost, where).toEqual([]);
     const ids = allOf(text).map(({ id }) => id);
@@ -237,7 +276,7 @@ function tell(seed: number, size: number): void {
     const own = notes.filter((note) => note.who === who);
     if (own.length === 0) continue;
     const brought = broughtBy(own);
-    if (size === 1) for (const word of repeatedBy(own)) brought.add(word);
+    if (kind === 1) for (const word of repeatedBy(own)) brought.add(word);
     const pressed = text;
     const first = takeBack(own, who, pressed);
     ({ text } = first);
@@ -246,9 +285,9 @@ function tell(seed: number, size: number): void {
     if (own.length === 1 && own[0]!.after === pressed) {
       expect(show(text), story.join('\n')).toBe(show(own[0]!.before));
     }
-    if (size > 1 && first.stayed.length === 0) {
+    if (kind !== 1 && first.stayed.length === 0) {
       // Then it is as if the job had never been.
-      const has = allWords(text);
+      const isThere = has(text);
       const where = story.join('\n');
       const said = new Set(
         own.flatMap(({ before, after }) => {
@@ -257,7 +296,9 @@ function tell(seed: number, size: number): void {
         }),
       );
       expect(
-        has.filter((word) => word.startsWith(who) && said.has(word)),
+        allWords(text).filter(
+          (word) => isBy(word, who) && said.has(word) && (kind === 5 || isPassage(word)),
+        ),
         where,
       ).toEqual([]);
       const placed = new Set<string>();
@@ -275,23 +316,26 @@ function tell(seed: number, size: number): void {
         const later = versions.slice(versions.indexOf(after) + 1).flatMap(allOf);
         const isHis = (id: string) =>
           id.includes('-') || later.some((one) => one.id.startsWith(`${id}-`));
-        // They were there again, and it was not the job that has deleted them then.
-        const wasBack = new Set(later.flatMap(wordsOf));
+        // They were there again, perhaps with more words, and it was not the job that has deleted them then.
+        const again = allWords(later).join(' ');
+        const wasBack = (word: string) => again.includes(word.replace(/\.$/, ''));
         return [...had.values()]
           .filter(({ id }) => !isHis(id))
           .flatMap((block) => wordsOf(block).filter((word) => !placed.has(`${block.id} ${word}`)))
-          .filter((word) => !left.has(word) && !wasBack.has(word));
+          .filter((word) => !left.has(word) && !wasBack(word));
       });
       expect(
-        removed.filter((word) => !word.startsWith(who) && !has.includes(word)),
+        removed.filter((word) => !isBy(word, who) && !isThere(word)),
         where,
       ).toEqual([]);
     }
 
-    // Asking again takes back no more than what was kept twice, and then nothing.
-    const again = takeBack(own, who, text);
-    text = again.text;
-    check(who, pressed, 'undo again', again.stayed, brought);
+    // Asking again takes back no more than what was kept twice, one of them each time, and then nothing.
+    for (let time = 0; time < 4; time += 1) {
+      const again = takeBack(own, who, text);
+      text = again.text;
+      check(who, pressed, 'undo again', again.stayed, brought);
+    }
     expect(show(takeBack(own, who, text).text), story.join('\n')).toBe(show(text));
 
     if (below(2)) {
@@ -303,7 +347,7 @@ function tell(seed: number, size: number): void {
       // The job has removed these, and does so again.
       const removed = new Set(allWords(undone));
       for (const word of allWords(pressed)) removed.delete(word);
-      if (size === 1) {
+      if (kind === 1) {
         const taking = { who, before: pressed, after: undone, only: null, isDone: false };
         for (const word of repeatedBy([taking])) removed.add(word);
       }
@@ -325,5 +369,5 @@ function tell(seed: number, size: number): void {
 it('never loses a word that somebody else has written, and says when it is not all undone', () => {
   const start = Number(process.env.FROM ?? 0);
   for (let seed = start; seed < start + SEEDS; seed += 1)
-    for (const size of [1, 5]) tell(seed, size);
+    for (const kind of [1, 5, 'sentences'] as const) tell(seed, kind);
 });
