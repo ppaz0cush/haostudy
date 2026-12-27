@@ -123,13 +123,50 @@ export async function findWorkedOn(
     latest!.table === 'drawings' && !untouched.has(latest!.id) ? latest!.id : [],
   );
   const texts = [...owners.keys()];
+  const returned = await findReturned(db, workspace.id, notes, things);
   // Somebody else has begun those that are not known here.
-  const changed = texts.filter((id) => !untouched.has(id));
+  const changed = texts.filter((id) => !untouched.has(id) && !returned.has(id));
   const showing = await findShowing(db, workspace.id, texts, drawings);
   return {
     drawings: new Set(drawings),
     texts: new Set([...changed, ...showing].map((id) => owners.get(id)!)),
   };
+}
+
+/** The texts with which something has come back, when nobody else has written in them or drawn in their drawings since. */
+async function findReturned(
+  db: D1Database,
+  workspaceId: Id,
+  notes: readonly Note[],
+  things: readonly Thing[],
+): Promise<ReadonlySet<Id>> {
+  const histories = new Map(groupNotes(notes).map((history) => [history[0]!.id, history]));
+  const returned = new Map(
+    things.filter(exists).flatMap((thing) => {
+      const { documentId, first } = thing.notes.at(-1)!;
+      const wasWritten = documentId && (histories.get(documentId)?.at(-1)!.wasThere ?? true);
+      return wasWritten && documentId === thing.documentId ? [[documentId, first]] : [];
+    }),
+  );
+  if (returned.size === 0) return new Set();
+  const { results } = await db
+    .prepare(
+      `WITH texts AS MATERIALIZED (
+         SELECT t.id, t.revision, t.blocks, r.value->>1 AS since FROM json_each(?2) r
+         CROSS JOIN documents t ON t.workspace_id = ?1 AND t.id = r.value->>0)
+       SELECT id AS text, id, since FROM texts WHERE revision > since
+       UNION ALL SELECT t.id, d.id, t.since FROM texts t CROSS JOIN json_tree(t.blocks) part
+         CROSS JOIN drawings d ON d.workspace_id = ?1 AND d.id = part.value
+         WHERE part.key = 'drawingId' AND d.revision > t.since`,
+    )
+    .bind(workspaceId, JSON.stringify([...returned]))
+    .all<{ text: Id; id: Id; since: number }>();
+  for (const { text, id, since } of results) {
+    const history = histories.get(id);
+    const isOwn = history && isAsLeft(history) && Number(history[0]!.before) <= since;
+    if (!isOwn) returned.delete(text);
+  }
+  return new Set(returned.keys());
 }
 
 /** Those of the texts that show one of the drawings. */

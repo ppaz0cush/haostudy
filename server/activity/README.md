@@ -48,7 +48,7 @@ A new field and a new kind of record are noted and taken back without any work h
 new kind belongs in the list (`RANKS` in `things.ts`). Nothing reports:
 
 - how it is called when it has no title or name, and where the user finds it (`NAMED_AFTER` and `FOUND_AT` in `names.ts`)
-- that it cannot exist without something else (`OWNERS` in `src/domain/undoing/job.ts`)
+- that it cannot exist without something else (`OWNERS` in `src/domain/undoing/owners.ts`)
 - a field that only follows from others, and tells nothing about somebody having worked on it (`UNSEEN` in `src/domain/undoing/record.ts`)
 
 Tests: `npx vitest run --project server server/activity`, and for the rules `npx vitest run src/domain/undoing`. The two with `random` in their name try out

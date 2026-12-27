@@ -492,6 +492,30 @@ describe('undoing on the server', () => {
     expect(await textOf('doc_a')).toBe('Mới viết\nFrom the AI');
   });
 
+  it('puts back into the trash what has returned with its text, unless somebody has worked in that since', async () => {
+    await program.store(
+      ['drawn', 'written'].flatMap((id) => [
+        drawing(`drw_${id}`, '{"elements":[1]}'),
+        text(`doc_${id}`, id, [`drw_${id}`]),
+        concept(`cpt_${id}`, { title: id, documentId: `doc_${id}` }),
+      ]),
+    );
+    for (const id of ['cpt_a', 'cpt_b', 'cpt_drawn', 'cpt_written'])
+      await ai('DELETE', `/concepts/${id}`);
+    expect(await undo()).toEqual([]);
+    expect(await titles()).toEqual(['Kafka', 'Redis', 'drawn', 'written']);
+    await program.store([
+      drawing('drw_drawn', '{"elements":[2]}'),
+      text('doc_written', 'Của tôi', ['drw_written']),
+    ]);
+    expect(await bringBack()).toEqual([
+      'concepts: changed documentId',
+      'concepts: changed documentId',
+    ]);
+    expect(await titles()).toEqual(['drawn', 'written']);
+    expect(await textOf('doc_a')).toBe('Chữ của tôi 🙂');
+  });
+
   it('keeps a setting that the user has chosen since', async () => {
     const choose = (theme: string, job = 'Work') =>
       ai('POST', '/settings', { settings: { 'preferences.theme': theme } }, job);
