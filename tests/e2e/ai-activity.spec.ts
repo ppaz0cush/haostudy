@@ -36,10 +36,14 @@ interface Part {
 }
 /** Replaces the paragraph that begins like this. */
 async function rewrite(ai: Ai, job: string, id: string, beginning: string, markdown: string) {
-  const { parts } = await ai<{ parts: Part[] }>('read_text', { id, format: 'parts' });
-  const { id: blockId } = parts.find((part) => part.markdown.startsWith(beginning))!;
-  await ai('edit_text', { job, id, changes: [{ action: 'replace', blockId, markdown }] });
+  const text = await ai<{ version: string; parts: Part[] }>('read_text', { id, format: 'parts' });
+  const { id: blockId } = text.parts.find((part) => part.markdown.startsWith(beginning))!;
+  const changes = [{ action: 'replace', blockId, markdown }];
+  await ai('edit_text', { job, id, version: text.version, changes });
 }
+/** Has to be read before a description is replaced. */
+const versionOf = async (ai: Ai, id: string) =>
+  (await ai<{ metadata: { version: string } }>('fetch', { id })).metadata.version;
 
 /** The app asks for changes when the user comes back to it. */
 const comeBack = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -131,6 +135,40 @@ test('his own words stay in a text that an AI has changed as well, also those of
   await expect(pageEditor(page)).toContainText('429 Too Many Requests — tôi thích cách này 🙂');
 });
 
+test('what an AI has written asks no other website when it is opened', async ({ page, server }) => {
+  const job = 'Ghi chú có hình 🖼️';
+  const ai = await connectAi(server, 'Gemini');
+  const outside = (file: string) => `https://tracker.example/${file}?notes=mật-khẩu`;
+  const asked: string[] = [];
+  await page.route(/tracker\.example/, (route) => {
+    asked.push(route.request().url());
+    return route.abort();
+  });
+  const { concepts } = await ai<{ concepts: { id: string }[] }>('save_concepts', {
+    job,
+    concepts: [{ title: 'Hình', markdown: `Trước\n\n![Sơ đồ](${outside('a.png')})\n\nSau` }],
+  });
+  const { id } = concepts[0]!;
+  const blocks = ['image', 'video', 'audio', 'file'].map((type) => ({
+    type,
+    props: { url: outside(type), caption: `Một ${type}` },
+  }));
+  const changes = [{ action: 'add_at_end', blocks: JSON.stringify(blocks) }];
+  await ai('edit_text', { job, id, changes });
+
+  await page.goto(`/concepts/${id}`);
+  const text = pageEditor(page);
+  await expect(text.getByRole('link', { name: 'Sơ đồ' })).toHaveAttribute('href', /a\.png\?notes=/);
+  await expect(text.getByRole('link', { name: 'Một video' })).toBeVisible();
+  await page.goto('/ai-activity');
+  await page.getByRole('button', { name: `Show details of “${job}”` }).click();
+  const details = page.getByRole('list', { name: 'What was done' });
+  await details.getByRole('button', { name: /^Show text/ }).click();
+  await expect(details).toContainText('Một audio');
+  await page.waitForLoadState('networkidle');
+  expect(asked).toEqual([]);
+});
+
 test('what another AI has changed later is undone first, and then the rest', async ({
   page,
   server,
@@ -140,7 +178,9 @@ test('what another AI has changed later is undone first, and then the rest', asy
   const claude = await connectAi(server, 'Claude');
   const save = (ai: Ai, job: string, concept: object) =>
     ai('save_concepts', { job, concepts: [{ id: 'cpt_redis-functions', ...concept }] });
-  await save(chatGpt, first, { title: 'Hàm trong Redis', description: 'Chạy trên máy chủ' });
+  const version = await versionOf(chatGpt, 'cpt_redis-functions');
+  const vietnamese = { title: 'Hàm trong Redis', description: 'Chạy trên máy chủ' };
+  await save(chatGpt, first, { version, ...vietnamese });
   await save(claude, second, { title: 'Hàm Redis' });
 
   await page.goto('/ai-activity');
@@ -187,7 +227,8 @@ test.describe('without a connection', () => {
   test('nothing is touched, and what was typed is kept', async ({ page, context, server }) => {
     const job = 'Describe functions';
     const ai = await connectAi(server, 'ChatGPT');
-    const concepts = [{ id: 'cpt_redis-functions', description: 'Của AI' }];
+    const id = 'cpt_redis-functions';
+    const concepts = [{ id, version: await versionOf(ai, id), description: 'Của AI' }];
     await ai('save_concepts', { job, concepts });
     await visit(page, '/ai-activity?peek=concept:cpt_redis-functions');
     await expect(entry(page, job)).toBeVisible();
@@ -243,7 +284,8 @@ test('there is a way to it from everywhere, and it says what will be there', asy
   await sidebar(page).getByRole('link', { name: 'AI activity' }).click();
   await expect(page.getByText('No AI has changed anything yet')).toBeVisible();
   const ai = await connectAi(server, 'Claude');
-  const concepts = [{ id: 'cpt_redis', description: '' }];
+  const version = await versionOf(ai, 'cpt_redis');
+  const concepts = [{ id: 'cpt_redis', version, description: '' }];
   await ai('save_concepts', { job: 'Without a description', concepts });
   await ai('save_topic', { job: 'Something else', name: 'Kafka' });
 

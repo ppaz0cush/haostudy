@@ -30,14 +30,14 @@ describe('concepts', () => {
     ai.use<{ concepts: Saved[] }>('save_concepts', { concepts });
 
   it('are created with their texts and changed in one step', async () => {
-    const old = await program.create('/concepts', {
+    const { id: old, version } = await program.ask<ConceptAnswer>('POST', '/concepts', {
       title: 'Old',
       description: 'My words',
       document: { markdown: 'My text' },
     });
     const { concepts } = await save(
       { title: 'Bộ nhớ đệm 🎉', description: 'Giữ dữ liệu gần.', markdown: LONG },
-      { id: old, title: 'New name', priority: 'high' },
+      { id: old, version, title: 'New name', priority: 'high' },
       { title: 'With code', markdown: CODE },
       { title: 'Without text', markdown: '  \n' },
     );
@@ -72,6 +72,8 @@ describe('concepts', () => {
       [{ title: 'x', archived: true }, 'concepts.1.archived: only for one that exists'],
       [{ id, name: 'x' }, 'name'],
     ];
+    const twice = await save({ id, title: 'A' }, { title: 'New' }, { id, title: 'B' });
+    expect(twice.error).toContain(`concepts.2.id: "${id}" is there twice`);
     for (const [concept, message] of wrong) {
       expect((await save({ title: 'Right' }, concept)).error).toContain(message);
     }
@@ -95,6 +97,35 @@ describe('concepts', () => {
   });
 });
 
+it('says that something with the same title exists already, and creates it all the same', async () => {
+  const lock = await program.create('/concepts', { title: 'Ổ khoá' });
+  await program.ask('PATCH', `/concepts/${lock}`, { archived: true });
+  await program.create('/concepts', { title: 'Ổ khoa' });
+  interface Answer {
+    concepts: Saved[];
+    notes?: string[];
+  }
+  const save = (...titles: string[]) =>
+    ai.use<Answer>('save_concepts', { concepts: titles.map((title) => ({ title })) });
+  const { concepts, notes } = await save('ổ  KHOÁ', 'Cache 🎉', 'cache 🎉', 'Other');
+  expect(concepts).toHaveLength(4);
+  expect(notes).toEqual([
+    expect.stringMatching(/There are 2 with the title "ổ {2}KHOÁ" now/),
+    expect.stringContaining(`${concepts[1]!.id}, ${concepts[2]!.id}`),
+  ]);
+  expect(notes![0]).toContain(`${lock} (archived)`);
+  expect((await save('New')).notes).toBeUndefined();
+
+  const topicId = await program.create('/topics', { name: 'Java' });
+  const topic = await ai.use<{ notes?: string[] }>('save_topic', { name: 'JAVA', color: 'teal' });
+  expect(topic.notes).toEqual([expect.stringContaining(topicId)]);
+  const questionId = await program.create('/questions', { title: 'Why?' });
+  const question = await ai.use<{ notes?: string[] }>('save_questions', {
+    questions: [{ title: 'why?' }],
+  });
+  expect(question.notes).toEqual([expect.stringContaining(questionId)]);
+});
+
 it('questions come with an answer and what they are about', async () => {
   const conceptId = await program.create('/concepts', { title: 'Redis' });
   const { questions } = await ai.use<{ questions: Saved[] }>('save_questions', {
@@ -111,7 +142,7 @@ it('questions come with an answer and what they are about', async () => {
     reviewCount: 0,
   });
   const again = await ai.use('save_questions', {
-    questions: [{ id: second!.id, note: '', archived: true }],
+    questions: [{ id: second!.id, version: second!.version, note: '', archived: true }],
   });
   expect(again.error).toBeUndefined();
   expect(await program.ask('GET', `/questions/${second!.id}`)).toMatchObject({

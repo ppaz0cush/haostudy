@@ -8,6 +8,7 @@ import { newConceptSchema, type ConceptAnswer } from '../../concepts/schema';
 import { listTitles } from '../../concepts/titles';
 import { connect, loadToConnect } from '../../connections/connections';
 import { newConnectionSchema } from '../../connections/schema';
+import type { NewText } from '../../documents/schema';
 import { ApiError } from '../../http/errors';
 import { edit } from '../../shared/edit';
 import { read } from '../../shared/read';
@@ -17,7 +18,7 @@ import { ofRecord, placed, together, within, type Step } from '../../shared/step
 import { PATHS } from '../addresses';
 import { defineChange } from '../tool';
 import { resolveNames } from './graph-names';
-import { firstText, MOST_CHARACTERS, requireShortEnough, textFrom } from './saving';
+import { firstText, MOST_CHARACTERS, requireShortEnough, textFrom, withNotes } from './saving';
 
 const MOST_CONCEPTS = 20;
 const MOST_CONNECTIONS = 40;
@@ -115,10 +116,14 @@ The board is arranged for you, from top to bottom by the direction of the connec
     ]);
     const usedAgain = titles.filter(({ id }) => named.has(id));
     const usedIds = usedAgain.map(({ id }) => id);
+    const notes = usedAgain.length > 0 ? [UNCHANGED] : [];
     const creation = together(
-      graph.concepts.flatMap((concept, index) =>
-        existing[index] ? [] : [placed(`concepts.${index}`, () => creationOf(concept, graph))],
-      ),
+      graph.concepts.flatMap((concept, index) => {
+        const place = `concepts.${index}`;
+        if (existing[index]) return [];
+        const document = textFrom(concept.markdown, `${place}.markdown`, notes);
+        return [placed(place, () => creationOf(concept, graph, document))];
+      }),
     );
 
     return edit(editor, {
@@ -149,10 +154,10 @@ The board is arranged for you, from top to bottom by the direction of the connec
         const board = boardWith(graph, [...created.map(({ id }) => id), ...usedIds]).change(copy);
         const connectionIds = [...new Set(drawn)];
         const isOld = (id: Id) => before.has(id);
-        return {
+        const answer = {
           board: { ...board, url: origin + PATHS.board(board.id) },
           created: {
-            concepts: created.map(({ id, title: name }) => ({ id, title: name })),
+            concepts: created.map(({ id, version, title: name }) => ({ id, version, title: name })),
             connections: connectionIds.filter((id) => !isOld(id)).length,
           },
           usedAgain: {
@@ -163,8 +168,8 @@ The board is arranged for you, from top to bottom by the direction of the connec
             })),
             connections: connectionIds.filter(isOld).length,
           },
-          ...(usedAgain.length > 0 && { note: UNCHANGED }),
         };
+        return withNotes(answer, notes);
       },
     });
   },
@@ -174,22 +179,23 @@ const UNCHANGED =
   'The concepts in usedAgain existed already and are as they were: nothing that you have sent for them was saved. To add something to one of them, use edit_text';
 
 const creationOf = (
-  { title: name = '', description: about = '', markdown, references }: Graph['concepts'][number],
+  { title: name = '', description: about = '', references }: Graph['concepts'][number],
   { topicIds = [] }: Graph,
+  document: NewText | undefined,
 ): Step<ConceptAnswer> =>
   newConcept({
     title: name,
     description: about,
     topicIds,
     references,
-    document: textFrom(markdown),
+    document,
   });
 
 /** What it loads depends only on concepts that exist, so the new ones can be missing until they have an id. */
 function boardWith(
   { newBoard: name = '', boardId, topicIds = [] }: Graph,
   conceptIds: readonly Id[],
-): Step<{ id: Id; name: string; isNew: boolean }> {
+): Step<{ id: Id; version?: string; name: string; isNew: boolean }> {
   const nodes = conceptIds.map((conceptId) => ({ conceptId }));
   if (boardId === undefined) {
     const { load, change } = newBoard({ name, topicIds, nodes });
@@ -197,7 +203,7 @@ function boardWith(
       load,
       change: (copy) => {
         const board = change(copy);
-        return { id: board.id, name: board.name, isNew: true };
+        return { id: board.id, version: board.version, name: board.name, isNew: true };
       },
     };
   }

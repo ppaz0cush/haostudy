@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import type { DocBlock } from '@/domain';
+import { isEmptyDocument, type DocBlock } from '@/domain';
 import {
   blockRemoval,
   blockReplacement,
@@ -8,13 +8,14 @@ import {
   textReplacement,
   type TextChange,
 } from '../../documents/documents';
+import { comparedBlocks } from '../../documents/parts';
 import { newTextSchema, replacementSchema, type NewText } from '../../documents/schema';
 import { ApiError } from '../../http/errors';
 import { edit } from '../../shared/edit';
 import { within } from '../../shared/steps';
 import { PATHS } from '../addresses';
 import { defineChange } from '../tool';
-import { MOST_CHARACTERS, requireShortEnough } from './saving';
+import { aboutLinks, MOST_CHARACTERS, requireShortEnough, withNotes } from './saving';
 
 const MOST_CHANGES = 50;
 /** Enough to go on with. The rest can be read. */
@@ -25,13 +26,13 @@ const textChange = z.strictObject({
     .enum(['add_at_end', 'add_at_start', 'add_after', 'replace', 'remove', 'replace_everything'])
     .meta({
       description:
-        'add_after, replace and remove are about the block `blockId`. A block that is replaced keeps its id and what is nested below it. replace_everything is the whole text and needs `version`',
+        'add_after, replace and remove are about the block `blockId`. A block that is replaced keeps its id and what is nested below it; one that is removed takes that along. replace_everything is the whole text. Everything that replaces or removes needs `version`',
     }),
   blockId: z.string().optional().meta({ description: 'From read_text with format "parts"' }),
   markdown: newTextSchema.shape.markdown,
   blocks: z.string().optional().meta({
     description:
-      'Instead of `markdown`, only for what Markdown cannot express: a list of blocks as JSON, in the form that read_text gives with format "blocks". A block with the id of an existing one takes its place and keeps what you leave out',
+      'Instead of `markdown`, only for what Markdown cannot express: a list of blocks as JSON, in the form that read_text gives with format "blocks". A block with the id of an existing one takes its place and keeps what you leave out, such as its colors or `children`; "default" takes a color away, and [] what is nested',
   }),
   discardFormatting: replacementSchema.shape.discardFormatting,
 });
@@ -42,15 +43,18 @@ export const editTextTool = defineChange({
   title: 'Edit a text',
   description: `Changes the text of a concept, or the answer to a question: up to ${MOST_CHANGES} changes in one step with ${MOST_CHARACTERS} characters together, all of them or none. It also writes the first text of something that has none. A text consists of blocks: paragraphs, headings, points of lists, code and so on.
 
-To add something, "add_at_end" needs nothing else. For everything in the middle, first read the text with read_text and format "parts": it has the id of each block and the version. Send this \`version\` along, so that nothing is saved if the user has written something meanwhile.
+To add something, "add_at_end" needs nothing else. For everything in the middle, first read the text with read_text and format "parts": it has the id of each block and the \`version\`. Whatever replaces or removes something needs this version, so that nothing gets lost that the user has written meanwhile. The answer has the next one: with that, go on without reading again.
 
 Change as little as possible: replace the one paragraph and not the whole text. These are the user's words, so do not correct or rephrase what he has not asked you to change, and add new knowledge where it belongs, in his language and style. With "replace_everything", everything that is not in your text disappears.
 
-Some texts have formatting that Markdown cannot express, such as colors or drawings. A change that would destroy it is refused and says what to do. The changes are made one after the other, and each sees the result of the ones before. The user can take everything back. What he has written while he practiced a question (attempts) can only be read.`,
+Some texts have formatting that Markdown cannot express, such as colors or drawings. A change that would destroy it is refused and says what to do. An image has to be stored with upload_file first, which answers with the \`markdown\` for the text; one from another website becomes a link. The changes are made one after the other, and each sees the result of the ones before. The user can take everything back. What he has written while he practiced a question (attempts) can only be read.`,
   effect: 'changes',
   input: z.strictObject({
     id: z.string().meta({ description: 'Of the concept, the question or the text itself' }),
-    version: z.string().optional().meta({ description: 'The version of the text that you read' }),
+    version: z.string().optional().meta({
+      description:
+        'The `version` from read_text, `textVersion` from fetch, or the one from the last answer of edit_text. Needed to replace or remove something',
+    }),
     changes: z
       .array(textChange)
       .min(1)
@@ -70,26 +74,28 @@ Some texts have formatting that Markdown cannot express, such as colors or drawi
       id,
       changes.map((given, index) => {
         const place = `changes.${index}`;
-        const { sent, isWholeText, change: apply } = within(place, () => toChange(given));
-        return { sent, isWholeText, change: (before) => within(place, () => apply(before)) };
+        const { change: apply, ...rest } = within(place, () => toChange(given));
+        return { ...rest, change: (current) => within(place, () => apply(current)) };
       }),
-      seen,
+      { version: seen },
     );
     return edit(editor, {
       load,
       change: (copy) => {
-        const { id: documentId, version, owner, written, removed } = change(copy);
-        const isReplaced = (old: DocBlock) => written.some((block) => block.id === old.id);
-        return {
+        const { id: documentId, version, owner, before, after, linked } = change(copy);
+        const { written, removed } = comparedBlocks(before, after);
+        const answer = {
           id: documentId,
-          version,
+          // As in `saveOne`: only for who knows what was there.
+          version: seen !== undefined || isEmptyDocument(before) ? version : undefined,
           title: owner?.title,
           ...((owner?.table === 'concepts' || owner?.table === 'questions') && {
             url: origin + PATHS[owner.table === 'concepts' ? 'concept' : 'question'](owner.id),
           }),
           written: name(written),
-          removed: name(removed.filter((block) => !isReplaced(block))),
+          removed: name(removed),
         };
+        return withNotes(answer, aboutLinks(linked));
       },
     });
   },
@@ -109,11 +115,11 @@ function toChange({ action, blockId, discardFormatting, ...text }: Given): TextC
     case 'add_after':
       return textAddition({ ...contentOf(text), after: needed(blockId) });
     case 'replace':
-      return blockReplacement(needed(blockId), { ...contentOf(text), discardFormatting });
+      return blockReplacement(needed(blockId), { ...contentOf(text), discardFormatting }, true);
     case 'remove':
       return blockRemoval(needed(blockId));
     case 'replace_everything':
-      return textReplacement({ ...contentOf(text), discardFormatting });
+      return textReplacement({ ...contentOf(text), discardFormatting }, true);
   }
 }
 

@@ -20,8 +20,17 @@ function refuse(place: string, problem: string): never {
   throw new ApiError('bad_request', `body.${place}: ${problem}`);
 }
 
-export const blocksById = (blocks: readonly DocBlock[]): Map<string, DocBlock> =>
-  new Map(blocks.flatMap((block) => [[block.id, block], ...blocksById(block.children)]));
+/** Also those that are nested below others. */
+export function blocksById(
+  blocks: readonly DocBlock[],
+  found = new Map<string, DocBlock>(),
+): Map<string, DocBlock> {
+  for (const block of blocks) {
+    found.set(block.id, block);
+    blocksById(block.children, found);
+  }
+  return found;
+}
 
 /**
  * Turns blocks that somebody has sent into blocks that the app can edit. A block that is in the document already and was

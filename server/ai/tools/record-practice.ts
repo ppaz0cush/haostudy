@@ -10,7 +10,7 @@ export const recordPracticeTool = defineChange({
   name: 'record_practice',
   title: 'Record practice',
   description:
-    'Notes how well the user has just answered questions, up to 50 in one step. Use it when you practice with him: ask the question without showing the answer, let him answer, compare it with the answer that is saved, and agree with him on the confidence. It counts as practiced now, and decides what he practices next. Never record something that he has not answered in this conversation. What was recorded before can be read, but not changed. When he says what he has missed or forgotten, also add that to the `note` of the question with save_questions, in a few words and without replacing what is there: he sees it the next time.',
+    'Notes how well the user has just answered questions, up to 50 in one step. Use it when you practice with him: ask the question without showing the answer, let him answer, compare it with the answer that is saved, and agree with him on the confidence. It counts as practiced now, and decides what he practices next. Never record something that he has not answered in this conversation. What was recorded before can be read, but not changed. When he says what he has missed or forgotten, first add that to the `note` of the question with save_questions, in a few words and together with what is there: he sees it the next time. Do this before you record, because that gives the question another `version`.',
   effect: 'changes',
   input: z.strictObject({
     answers: z

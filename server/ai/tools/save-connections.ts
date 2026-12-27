@@ -8,7 +8,7 @@ import {
 import { edit } from '../../shared/edit';
 import { placed, together } from '../../shared/steps';
 import { defineChange } from '../tool';
-import { MOST_AT_ONCE, saveOne, which } from './saving';
+import { MOST_AT_ONCE, requireOnce, saveOne, which } from './saving';
 
 const connection = z.strictObject({
   ...which,
@@ -39,6 +39,7 @@ With \`id\`, only the fields that you send change. The two concepts stay: delete
   }),
   covers: ['POST /connections', 'PATCH /connections/{id}'],
   run({ editor }, { connections }) {
+    requireOnce('connections', connections);
     const added = connections.filter(({ id }) => id === undefined);
     const ends = added.flatMap(({ sourceId, targetId }) => [sourceId, targetId]);
     const { load, change } = together(
