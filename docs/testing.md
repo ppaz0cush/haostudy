@@ -125,7 +125,8 @@ a board with 300 nodes). Median and worst time from the input event to the frame
 ¹ With 150 ms of delay for every request, as if the server was far away.
 ² The app waits 50 ms before it asks, in case another letter follows.
 
-**The server.** Writing for 15 seconds sends 3 requests, dragging a node five times sends one. A usual request needs 0.3 to 2 ms of CPU here.
+**The server.** Writing for 15 seconds sends 3 requests, dragging a node five times sends one. A usual request needs 0.3 to 2 ms of CPU here. Undoing what an AI has done
+needs up to 4 ms for each of its requests: one for a graph of 40 concepts, seven for 20 changed texts.
 
 **At Cloudflare,** the limit of the free plan is 10 ms, and its computers are 3 to 4 times slower. Measured on the website on 2026-12-26 with
 `wrangler tail`, in 110 requests: median 3 ms, nine of ten below 9 ms, the worst 17 ms. None was stopped, because Cloudflare tolerates exceptions.

@@ -80,6 +80,21 @@ created in the same step. Dates do not count as a change.
 anything that is gone, a connection whose kind was deleted becomes "related to", and a connection does not return, or get its former
 kind back, when the two concepts are connected in that way again.
 
+**What an AI has done** for one request of the user (a job) can be taken back at once, also weeks later (`src/domain/undoing`). All of it goes, and whatever
+the user or another AI has done since stays, with everything that this needs:
+
+- **A field** goes back if it still has the value from the AI. In a list, what the AI added goes, what it removed comes back, and the rest stays. The place
+  on a board is one value.
+- **What it deleted** comes back, unless it is there again.
+- **What it created** goes into the trash as one entry, unless somebody has worked on it, in its text or in a drawing in it, or something that stays
+  needs it: a connection, a place on a board, a question, or a link in a text. New dates are no work, and neither is arranging things on a board that is new as well.
+- **A text** goes back block by block, and a toggle with everything in it is one block. What the user has written stays, once, and so does a block that both have changed. That a
+  concept has a text is not taken back, because he may have gone on writing there. No text, drawing or file is ever deleted.
+- **A drawing** only goes back as a whole. **A setting** goes back if it still has the value from the AI. **Practice** goes as if it had never been.
+
+What stays is named with its reason: it was changed since, something needs it, it is gone, or an earlier version is missing. When another job is the reason, that
+one can be undone first, and then the rest of this one. Bringing back undoes the undoing, by the same rules.
+
 **Drawings** belong to the documents that show them. Copying or pasting a drawing creates an independent one. Its images are
 shared, because files never change. When a drawing was changed in two places at the same time, both versions are kept until
 the user has chosen.
