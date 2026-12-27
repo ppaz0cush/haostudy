@@ -85,6 +85,9 @@ export function resolveNames(
 const noConcept = (place: string, name: string) =>
   `${place}: "${name}" is no concept of this graph, and no id or title of one that exists`;
 
+/** One line of plain letters is as long as its `titleKey`. */
+const IS_PLAIN = /^[!-~]+(?: [!-~]+)*$/;
+
 /** Those that the graph may mean. There can be thousands of others, which only cost time. */
 function wantedTitles(
   concepts: readonly GivenConcept[],
@@ -97,7 +100,11 @@ function wantedTitles(
   ];
   const ids = new Set(given);
   const names = new Set(given.map(titleKey));
-  return titles.filter(({ id, title }) => ids.has(id) || names.has(titleKey(title)));
+  const lengths = new Set([...names].map(({ length }) => length));
+  const isPossible = (title: string) => lengths.has(title.length) || !IS_PLAIN.test(title);
+  return titles.filter(
+    ({ id, title }) => ids.has(id) || (isPossible(title) && names.has(titleKey(title))),
+  );
 }
 
 function findTitles(titles: readonly KnownTitle[], problems: string[]) {

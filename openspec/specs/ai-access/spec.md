@@ -206,11 +206,18 @@ The user SHALL be able to undo a whole job with "Undo all", without a question b
 - **WHEN** something was changed since, or is needed by something that stays
 - **THEN** it stays, the page names it with the reason, and with the other job only when that is certain
 - **AND** the job is "partly undone", and "Undo the rest" goes on after the reason is gone
+- **AND** it is only "undone" when nothing of the job is left, apart from fewer than five words in a row that somebody has moved into another paragraph
 
 #### Scenario: It stops in the middle
 
 - **WHEN** a large job is undone in several requests, and the connection is lost
 - **THEN** what is done is complete in itself, and "Undo the rest" goes on where it stopped
+- **AND** what the job had created is one entry in the trash, however much it was
+
+#### Scenario: The AI is still at work
+
+- **WHEN** an AI changes something at the moment in which the user undoes the job
+- **THEN** that is refused with this reason, and what the AI does afterwards belongs to a new job
 
 #### Scenario: Without a connection
 

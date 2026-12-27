@@ -9,7 +9,7 @@ fields, and a trash for everything that was deleted.
 
 ### Requirement: Earlier versions of a text
 
-The app SHALL keep earlier versions of the text of every concept, question, attempt and template, and show them by date with their author, their size and a preview, from the menu of what it belongs to. A version SHALL be kept about every ten minutes while somebody writes, before somebody else writes, before every change by a program, and before more than half of a text disappears.
+The app SHALL keep earlier versions of the text of every concept, question, attempt and template, and show them by date with their author, their size and a preview, from the menu of what it belongs to. A version SHALL be kept about every ten minutes while somebody writes, before somebody else writes, before the first change of each job of a program and then about every ten minutes while it goes on with its own text, and before more than half of a text disappears.
 
 #### Scenario: Look at an earlier version
 
@@ -18,8 +18,8 @@ The app SHALL keep earlier versions of the text of every concept, question, atte
 
 #### Scenario: A program changes a text several times
 
-- **WHEN** a program changes three paragraphs with three requests within a second
-- **THEN** the text before each of them is a version
+- **WHEN** a program changes three paragraphs for one request of the user, with three requests within a second
+- **THEN** the text before the first of them is a version, and the one after the last is one as soon as somebody else writes
 
 ### Requirement: Fewer versions with age
 
