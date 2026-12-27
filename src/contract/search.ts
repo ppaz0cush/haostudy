@@ -26,4 +26,6 @@ export interface FoundPage {
   total: number;
   /** The `offset` of the next page. */
   next: number | null;
+  /** Some texts are not prepared for the search yet, so something can be missing. Asking again goes on with them. */
+  isIncomplete?: true;
 }

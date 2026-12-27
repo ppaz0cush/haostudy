@@ -97,6 +97,8 @@ says what the user knew on that day.
 - **Errors** say what to do differently. A request that was refused has changed nothing.
 - **A search result says where** the words are (`foundIn`) and names the block (`blockId`). `/concepts/<id>#<blockId>` in the app opens it, and
   `/documents/<id>/blocks/<blockId>` changes it.
+- **A search or a list with words can be incomplete** when many texts have changed, such as after an import. The answer then has `isIncomplete`. Ask
+  the same again, at once, until it is gone: each request prepares some of the texts. With `/search?partial=no` that is faster.
 - An open app shows changes within half a minute, and at once when the user comes back to it.
 
 ## Taking back
@@ -118,7 +120,8 @@ On your own computer there are no such limits. At Cloudflare:
   1010, before the app hears of the request.
 - **A search looks through everything**, and the free plan allows 5 million rows a day. When they are used up, the app does not open either until
   midnight UTC. With 500 concepts and 1,000 questions, a search costs 3,000 to 8,000 rows, and so do `/overview`, `/mentions` and two steps in `/graph`:
-  500 a day are fine. The first search after an import costs up to 20,000 rows, once. A search and `/overview` grow with the content, so with five times as much, stay below 100. Keep the ids that you
-  have found instead of searching for them again, because one concept or question costs a few hundred rows at most.
+  500 a day are fine. After an import, preparing all texts costs about 70,000 rows, once. A search and `/overview` grow with the content, so with five
+  times as much, stay below 100. Keep the ids that you have found instead of searching for them again, because one concept or question costs a few
+  hundred rows at most.
 - **Very long texts** (more than about 300 paragraphs, or 20 pages) can take more time than the free plan allows for a request. Read
   them with `format=text` or `format=blocks`, which reach three times as far. A change that was stopped has changed nothing.

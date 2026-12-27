@@ -3,6 +3,7 @@ import { CONFIDENCE_LEVELS, QUESTION_FIELDS } from '@/domain';
 import { documentSchema, newTextSchema } from '../documents/schema';
 import {
   dates,
+  foundPageOf,
   idList,
   includeQuery,
   listOf,
@@ -103,7 +104,7 @@ export const questionSchema = named(
   },
 );
 export type QuestionAnswer = z.output<typeof questionSchema>;
-export const questionPageSchema = pageOf(questionSchema);
+export const questionPageSchema = foundPageOf(questionSchema);
 
 export const questionQuery = z.strictObject({
   text: wordsFilter,

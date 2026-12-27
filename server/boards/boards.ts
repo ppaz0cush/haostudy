@@ -71,11 +71,13 @@ export async function listBoards(
   db: D1Database,
   { sort, limit, offset, ...filter }: BoardFilter,
 ): Promise<Page<BoardAnswer>> {
-  if (filter.text || asksForWords(filter.advanced)) await prepareTexts(db);
+  const asksWords = filter.text || asksForWords(filter.advanced);
+  const isComplete = !asksWords || (await prepareTexts(db));
   return listPage(db, {
     limit,
     offset,
     table: 'boards',
+    isComplete,
     conditions: [
       ...(filter.subpageId ? [refersTo('boards', 'subpageIds', [filter.subpageId])] : []),
       ...matchesLinks('boards', 'topicIds', filter.topicIds, filter.topicMatch),

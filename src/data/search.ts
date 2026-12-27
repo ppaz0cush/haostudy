@@ -2,6 +2,9 @@ import { LONGEST_QUERY, MOST_WORDS, type FoundPage } from '@/contract';
 import { queryWords } from '@/domain';
 import { getGateway, persistence, useSaveStatus } from './persistence';
 
+/** Far more than the texts of many years need. It only keeps a mistake from asking forever. */
+const MOST_REQUESTS = 1000;
+
 export type { FoundItem, FoundPage } from '@/contract';
 
 /**
@@ -12,5 +15,10 @@ export async function searchTexts(query: string, limit: number): Promise<FoundPa
   // What was written a moment ago has to be found as well. While saving fails, trying again would only take time.
   if (useSaveStatus.getState().phase !== 'error') await persistence.flush();
   const words = queryWords(query).slice(0, MOST_WORDS).join(' ').slice(0, LONGEST_QUERY);
-  return getGateway().searchTexts(words, limit);
+  // Each request prepares some of the texts that have changed. After an import, that takes several.
+  for (let count = 0; count < MOST_REQUESTS; count++) {
+    const page = await getGateway().searchTexts(words, limit);
+    if (!page.isIncomplete) return page;
+  }
+  throw new Error('The texts could not be prepared for the search');
 }

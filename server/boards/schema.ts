@@ -3,11 +3,11 @@ import { BOARD_FIELDS, COLORS, MIN_NODE_SIZE, NODE_SHAPES } from '@/domain';
 import { connectionSchema } from '../connections/schema';
 import {
   dates,
+  foundPageOf,
   idList,
   includeQuery,
   listOf,
   named,
-  pageOf,
   pageQuery,
   versionField,
 } from '../http/schemas';
@@ -53,7 +53,7 @@ export const boardSchema = named(
   },
 );
 export type BoardAnswer = z.output<typeof boardSchema>;
-export const boardPageSchema = pageOf(boardSchema);
+export const boardPageSchema = foundPageOf(boardSchema);
 
 export const boardQuery = z.strictObject({
   text: wordsFilter,

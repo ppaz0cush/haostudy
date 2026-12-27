@@ -11,7 +11,9 @@ import { getOverview } from '../overview/overview';
 import { getQuestion, removeQuestion } from '../questions/questions';
 import { addReview } from '../questions/reviews';
 import { search } from '../search/search';
+import { prepareTexts } from '../search/texts';
 import { startProgram } from '../testing/program';
+import { prepareAllTexts } from '../testing/search';
 import { saveChanges } from '../workspaces/save';
 import { describeCurrentWorkspace } from '../workspaces/workspaces';
 import type { Editor } from './edit';
@@ -150,9 +152,10 @@ beforeAll(async () => {
   ]);
 });
 
-/** The database, and how many rows it has read. */
+/** The database, and how many rows it has read and written. */
 function counted() {
-  let rows = 0;
+  let read = 0;
+  let written = 0;
   const db: Pick<D1Database, 'prepare' | 'batch'> = {
     // Whatever is asked for alone counts as well.
     prepare: (sql) => {
@@ -164,7 +167,10 @@ function counted() {
     },
     batch: async <T>(statements: D1PreparedStatement[]) => {
       const results = await env.DB.batch<T>(statements);
-      for (const { meta } of results) rows += meta.rows_read;
+      for (const { meta } of results) {
+        read += meta.rows_read;
+        written += meta.rows_written;
+      }
       return results;
     },
   };
@@ -173,12 +179,12 @@ function counted() {
     return Object.assign(statement, {
       all: async <T>() => {
         const result = await all<T>();
-        rows += result.meta.rows_read;
+        read += result.meta.rows_read;
         return result;
       },
     });
   };
-  return { db: db as D1Database, rowsRead: () => rows };
+  return { db: db as D1Database, rowsRead: () => read, rowsWritten: () => written };
 }
 
 const editor = (db: D1Database): Editor => ({
@@ -209,7 +215,7 @@ it.each([
   ['a few records', 'drawing 1', 13],
   ['many records', 'question', MANY],
 ])('to find %s, each text is read once', async (_, query, hits) => {
-  await searchFor(env.DB, query);
+  await prepareAllTexts();
   const { db, rowsRead } = counted();
   const { total } = await searchFor(db, query);
   expect(total).toBe(hits);
@@ -225,11 +231,22 @@ it('to find what mentions a concept, each text and its owner are read once', asy
 });
 
 it('to prepare a change for the search, only what has changed is read', async () => {
-  await searchFor(env.DB, 'nowhere');
+  await prepareAllTexts();
   await changeConcept(editor(env.DB), 'cpt_3', { title: 'Overselling' });
   const { db, rowsRead } = counted();
   expect(await searchFor(db, 'overselling')).toMatchObject({ total: 1 });
   expect(rowsRead()).toBeLessThan(SEARCHED + MANY / 2);
+});
+
+// Rows that are written are what the free plan has least of. The old texts are deleted, and the new ones put into their place.
+it('to prepare everything for the search in portions, each text is written once', async () => {
+  await env.DB.prepare('DELETE FROM search_progress').run();
+  const { db, rowsRead, rowsWritten } = counted();
+  let portions = 1;
+  while (!(await prepareTexts(db))) portions++;
+  expect(portions).toBeGreaterThan(10);
+  expect(rowsWritten()).toBeLessThan(2 * SEARCHED + 5 * portions);
+  expect(rowsRead()).toBeLessThan(20 * SEARCHED);
 });
 
 it('for the overview, each record is read once, and once more for each of its topics', async () => {

@@ -136,7 +136,7 @@ a board with 300 nodes). Median and worst time from the input event to the frame
 | Save a text of 100 pages (680 kB)     | 6 to 13 ms                                                         |
 | Search                                | 3 to 4 ms, up to 17 ms when several very long texts have the words |
 | The first request after a pause       | 8 to 17 ms, because the server has to start                        |
-| The first search after an import      | More than that, once: it prepares all texts                        |
+| The first search after an import      | 1 to 2 ms of preparing in each of about 40 requests (4 to 8 there) |
 
 On the website, importing the demo content took 22 s, the first start with everything 2.3 s, later ones 0.4 s, and a search 0.4 to 0.8 s. The import writes
 27,000 of the 100,000 rows that are free per day.

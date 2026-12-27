@@ -1,7 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import { FOUND_TYPES, LONGEST_QUERY, MOST_WORDS } from '@/contract';
 import { queryWords } from '@/domain';
-import { listOf, named, pageOf, pageQuery } from '../http/schemas';
+import { foundPageOf, listOf, named, pageQuery } from '../http/schemas';
 
 export const searchQuery = z.strictObject({
   query: z
@@ -25,6 +25,9 @@ export const searchQuery = z.strictObject({
   titles: z.enum(['yes', 'no']).default('yes').meta({
     description:
       '"no" leaves out what has all of the words in its title, for somebody who knows the titles already',
+  }),
+  partial: z.enum(['yes', 'no']).optional().meta({
+    description: '"no" finds nothing while `isIncomplete`, which is faster if you ask again anyway',
   }),
   ...pageQuery,
   limit: pageQuery.limit.unwrap().max(50).default(20).meta({
@@ -67,4 +70,4 @@ const foundSchema = named(
     blockId: 'b_4f1c',
   },
 );
-export const foundPageSchema = pageOf(foundSchema);
+export const foundPageSchema = foundPageOf(foundSchema);

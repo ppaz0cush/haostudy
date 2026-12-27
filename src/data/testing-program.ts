@@ -1,4 +1,4 @@
-import type { WorkspaceSnapshot } from '@/contract';
+import type { FoundPage, WorkspaceSnapshot } from '@/contract';
 import type { Concept } from '@/domain';
 
 /** Asks the server like a program with a key, and returns the answer. */
@@ -27,6 +27,13 @@ export function programActions(
     ['Program: what there is', () => ask('GET', '/overview')],
     ['Program: a page of concepts', () => ask('GET', '/concepts?limit=50')],
     ['Program: a concept with everything', () => ask('GET', `/concepts/${first.id}`)],
+    [
+      'Program: first search',
+      async () => {
+        // Each request prepares some of the texts, until all of them are ready.
+        while ((await ask<FoundPage>('GET', '/search?query=cache&partial=no')).isIncomplete);
+      },
+    ],
     ['Program: search', () => ask('GET', '/search?query=cache')],
     [
       'Program: find a passage in the longest document',
