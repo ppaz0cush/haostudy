@@ -34,7 +34,8 @@ one that the app uses.
 GitHub, or when GitHub has not checked it with success.
 Then it builds the app, copies the database into `haostudy-backups`, applies the migrations, publishes the app, and opens it like a visitor: is it
 the expected version, is it protected, does it refuse strangers? It says what it does and prints nothing private. All of it takes about a minute. The
-last part of that is waiting: for some seconds, only a part of Cloudflare's computers has the new version.
+last part of that is waiting: for some seconds, only a part of Cloudflare's computers has the new version. Single files can need up to a minute
+longer. A page that stays empty in that minute works as soon as it is loaded again, because no browser remembers that a file was missing.
 
 Every step starts only when the one before has worked. When one fails, the message says what is true now and how to go back. Nothing goes
 back by itself, because only you know whether something was written since.
