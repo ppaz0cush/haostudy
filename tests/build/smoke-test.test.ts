@@ -74,6 +74,13 @@ it('waits until Cloudflare does not answer with the earlier version any more', a
   expect(asked).toBe(inTurns.length + 10);
 });
 
+it('waits for the files of a new version, which can come later than its server', async () => {
+  let asked = 0;
+  const script = (): Answer => (++asked < 4 ? [404, ''] : healthy['/assets/index-1a2b.js']!);
+  await checkServer(await start({ '/assets/index-1a2b.js': script }), { commit: COMMIT, pause: 0 });
+  expect(asked).toBe(4);
+});
+
 it('mentions that there is no password yet', async () => {
   const account = JSON.stringify({ canSetUp: false, password: null });
   expect(await check({ '/api/v1/account': [200, account] })).toHaveLength(2);
@@ -99,6 +106,11 @@ it.each<[string, Record<string, Answer>, string]>([
     'the page may be kept without asking',
     { '/': [200, PAGE, { ...PROTECTED, 'Cache-Control': 'max-age=3600' }] },
     'may be kept without asking',
+  ],
+  [
+    'the page has a script that never comes',
+    { '/assets/': [404, ''], '/assets/index-1a2b.js': [404, ''] },
+    'The script of the page is missing',
   ],
   ['a missing file is answered with the page', { '/assets/': [200, PAGE] }, 'answered with 200'],
   [

@@ -9,6 +9,8 @@ const HEADERS = { 'User-Agent': 'HaoStudy smoke test' };
 const ATTEMPTS = 60;
 const PAUSE = 1_000;
 const IN_A_ROW = 10;
+/** The files of a version can arrive a moment after the server that names them. */
+const FILE_ATTEMPTS = 20;
 
 interface Health {
   commit: string;
@@ -76,7 +78,7 @@ export async function checkServer(
 
   const script = /src="(\/assets\/[^"]+\.js)"/.exec(page)?.[1];
   if (script) {
-    const { headers, status } = await get(script);
+    const { headers, status } = await askUntilThere(() => get(script), pause);
     const type = headers.get('Content-Type') ?? '';
     expect(status === 200 && type.includes('javascript'), 'The script of the page is missing');
     const caching = headers.get('Cache-Control') ?? '';
@@ -129,6 +131,15 @@ async function waitForVersion(
   throw new Error(
     `The server does not run the expected version. The last answer that was wrong: ${problem}`,
   );
+}
+
+async function askUntilThere(ask: () => Promise<Response>, pause: number): Promise<Response> {
+  let answer = await ask();
+  for (let attempt = 1; answer.status !== 200 && attempt < FILE_ATTEMPTS; attempt++) {
+    await wait(pause);
+    answer = await ask();
+  }
+  return answer;
 }
 
 /** What the server says about itself, or what came instead of that. */
