@@ -137,8 +137,9 @@ An AI that writes needs more: 3 to 4 ms for a usual graph with 12 concepts, and 
 40 connections, 30,000 characters of text, or a board with 100 concepts to put in order). That is why there is not more in one call: 40 concepts with
 long texts needed 12 ms here. The usual graph is close to the limit of 4 ms in `server.spec`: when other programs are busy it can fail, so repeat it alone.
 Undoing what an AI has done needs up to 4 ms for each of its requests: one for a graph of 40 concepts, seven for 20 changed texts, ten for 1,000 new
-concepts. With 2,000 it is 20 requests of up to 9 ms, and nobody has tried yet whether Cloudflare allows that. A text of 100 paragraphs that both have changed
-needs 1 to 4 ms, one of 1,000 paragraphs 6 to 32.
+concepts. With 2,000 it is 20 requests of up to 9 ms, and nobody has tried yet whether Cloudflare allows that. A note that both have changed takes longer, because
+none of the user's sentences may get lost: with 36 words in each paragraph 4 to 8 ms for 50 paragraphs, 7 to 11 for 100 and 21 for 200. If Cloudflare ever stops that, look at
+`rescueWords` (`src/domain/undoing/text-rescue.ts`).
 Restoring a board from the trash needs 2 ms with 100 nodes and 4 ms with 300. 500 connections need 6 to 7 ms and 1,000 need 11 to 13, so a program can
 restore 500 records at once.
 

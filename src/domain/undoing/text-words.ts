@@ -17,49 +17,75 @@ function sentencesIn(text: string): string[] {
   return sentences;
 }
 
-/** The sentences of a block without those of the blocks inside of it. A file or drawing that it shows counts as one. */
-export function sentencesOf({ content, props, ...block }: DocBlock): string[] {
-  const texts = isTable(content)
-    ? content.rows.flatMap(({ cells }) => cells.map((cell) => inlineToText(cellContent(cell))))
-    : linesOf({ content, props, ...block });
-  const shown = ['url', 'drawingId'].filter((name) => props[name]);
-  return [...texts.flatMap(sentencesIn), ...shown.map((name) => `${name} ${props[name]}`)];
-}
-
 /** Words that follow each other. A break is where a mark, a line or a sentence is between them, or nothing. */
 export interface Row {
-  words: string[];
-  breaks: Set<number>;
+  words: readonly string[];
+  breaks: ReadonlySet<number>;
 }
 
-export function rowOf(sentences: readonly string[]): Row {
+export interface Sentence extends Row {
+  text: string;
+}
+
+/** Nearly all words, and none of them needs a closer look. */
+const IS_PLAIN = /^[\p{L}\p{N}]+$/u;
+
+function toSentence(text: string): Sentence {
   const words: string[] = [];
   const breaks = new Set([0]);
-  for (const sentence of sentences) {
-    for (const part of sentence.normalize('NFC').toLowerCase().split(/\s+/)) {
-      const word = part.replace(AROUND_WORDS, '');
-      const isWord = HAS_LETTER.test(word);
-      if (part && (!isWord || !part.startsWith(word))) breaks.add(words.length);
-      if (!isWord) continue;
-      words.push(word);
-      if (!part.endsWith(word)) breaks.add(words.length);
+  for (const part of text.normalize('NFC').toLowerCase().split(/\s+/)) {
+    if (IS_PLAIN.test(part)) {
+      words.push(part);
+      continue;
     }
-    breaks.add(words.length);
+    const word = part.replace(AROUND_WORDS, '');
+    const isWord = HAS_LETTER.test(word);
+    if (part && (!isWord || !part.startsWith(word))) breaks.add(words.length);
+    if (!isWord) continue;
+    words.push(word);
+    if (!part.endsWith(word)) breaks.add(words.length);
   }
-  return { words, breaks };
+  breaks.add(words.length);
+  return { text, words, breaks };
 }
 
+/** Finding them takes the longest, and each version of a text is searched several times. */
+const sentences = new WeakMap<DocBlock, readonly Sentence[]>();
 const rows = new WeakMap<DocBlock, Row>();
 
-/** The words of a block. Finding them takes the longest, and each version of a text is searched several times. */
-export function rowOfBlock(block: DocBlock): Row {
-  const row = rows.get(block) ?? rowOf(sentencesOf(block));
+/** The sentences of a block without those of the blocks inside of it. A file or drawing that it shows counts as one. */
+export function sentencesOf(block: DocBlock): readonly Sentence[] {
+  const known = sentences.get(block);
+  if (known) return known;
+  const { content, props } = block;
+  const texts = isTable(content)
+    ? content.rows.flatMap(({ cells }) => cells.map((cell) => inlineToText(cellContent(cell))))
+    : linesOf(block);
+  const shown = ['url', 'drawingId'].filter((name) => props[name]);
+  const found = [
+    ...texts.flatMap(sentencesIn),
+    ...shown.map((name) => `${name} ${props[name]}`),
+  ].map(toSentence);
+  sentences.set(block, found);
+  return found;
+}
+
+export function rowOf(block: DocBlock): Row {
+  const known = rows.get(block);
+  if (known) return known;
+  const words: string[] = [];
+  const breaks = new Set([0]);
+  for (const sentence of sentencesOf(block)) {
+    for (const at of sentence.breaks) breaks.add(words.length + at);
+    for (const word of sentence.words) words.push(word);
+  }
+  const row = { words, breaks };
   rows.set(block, row);
   return row;
 }
 
-export const wordsOf = (block: DocBlock | undefined): string[] =>
-  block ? rowOfBlock(block).words : [];
+export const wordsOf = (block: DocBlock | undefined): readonly string[] =>
+  block ? rowOf(block).words : [];
 
 /** The words of `had` that are not in `has`, or not as often. */
 export function takenFrom(had: readonly string[], has: readonly string[]): string[] {

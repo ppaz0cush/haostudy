@@ -9,8 +9,6 @@ Ordered by expected value. Remove an entry when it is done; its behavior then be
 
 ## Later, when the need is confirmed
 
-- **AI assistants that write through MCP.** With a key, they can do that through the API already ([api.md](api.md)). MCP would make it easier for
-  assistants without a terminal. To decide: which changes need a confirmation, and how the user sees what was changed.
 - **Diagrams from text** (Mermaid) as another kind of block, when drawing them is too slow.
 - **Spaced repetition.** Suggest due questions from the review history (`QuestionReview`), which is recorded already.
 - **AI assistance.** Suggest connections, missing concepts and questions. The user reviews every suggestion.
@@ -58,10 +56,20 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 - The column "Note" of the questions is narrow, and "Topics" says the same in every row while one topic is filtered. Both can be changed under "View",
   for each view on its own. If the user does that every time, other defaults would be better (`features/questions/question-table.tsx`).
 
+**AIs**
+
+- The reminder of a missing backup starts with the first change that is made in the app, not with one of an AI (`data/last-backup.ts`). The user writes nearly every day,
+  so it hardly matters.
+- "Undo all" for a job with more than about 1,000 new things, and for a text of 1,000 paragraphs, needs more computing here than Cloudflare allows for one request. If it ever stops
+  one, nothing is lost, but it does not get further: each request reads the list of the whole job again (`server/activity/outline.ts`).
+- Reading one drawing looks through all texts, to say which one shows it: 2,770 rows with the demo content (`server/drawings/drawings.ts`). An index of only those texts that show
+  a drawing would help, when there are hundreds of drawings.
+- An AI sees that a drawing has other versions from another computer, but cannot read or choose them.
+- After "Undo all" of something that an AI has restored, the trash does not say "linked from 5 questions" any more. Restoring brings the links back nevertheless.
+- After a very large import, an AI is told several times to search again until all texts are prepared (`server/search/texts.ts`), and may give up before.
+
 ## Technical debt
 
-- The first search after an import prepares all texts in one request: 16 ms here with the demo content, 89 ms with five times as much, and 3 to 4 times that at
-  Cloudflare, which allows 10 and tolerates exceptions. If it ever stops that one, prepare the texts part by part (`server/search/texts.ts`).
 - `npm start` takes the part that starts and updates versions from the folder of the project (`tools/versions`), not from the version in use. Half finished changes there can keep
   the app on the own computer from starting. The website is not affected.
 - A kind of record with a text of its own is named in about ten lists (`server/README.md`, "A new kind of record"). One list from which types, SQL and wording follow

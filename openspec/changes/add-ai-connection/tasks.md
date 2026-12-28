@@ -21,12 +21,12 @@ Each step is merged and published when all of it is done. Whoever has done somet
 - [x] Writing tools for everything that a key can change
 - [x] `create_graph`
 - [x] Tried with Copilot CLI: writing, changing the permission, undoing, disconnecting
-- [ ] Security review of writing
+- [x] Security review of writing
 - [ ] Specs, documents, status; published
 
 ## 3. The gaps
 
-- [ ] Templates and saved views: routes and tools
-- [ ] Restoring from the trash, earlier versions and values
-- [ ] Drawings: creating and changing, never an old picture
+- [x] Templates and saved views: routes and tools
+- [x] Restoring from the trash, earlier versions and values
+- [x] Drawings: creating and changing, never an old picture
 - [ ] Specs, documents, status; published

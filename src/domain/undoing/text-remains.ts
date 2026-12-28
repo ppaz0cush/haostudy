@@ -3,7 +3,7 @@ import type { DocBlock } from '../entities/document';
 import { isEmptyDocument } from '../document/plain-text';
 import { allOf, byId, isSameAlone, type TextVersions } from './text-blocks';
 import { countRuns, PASSAGE, passagesOf, passagesOfSentence } from './text-passages';
-import { rowOf, sentencesOf, takenFrom, wordsOf } from './text-words';
+import { sentencesOf, takenFrom, wordsOf } from './text-words';
 
 /** Tells of a block whether the change has written it, and it is not again as it was before. */
 export function writtenBetween({ had, left }: TextVersions) {
@@ -48,17 +48,18 @@ export function withWordsOfOthers(
   const now = byId(allOf(versions.current));
   const sources = [...left.values()].filter(writtenBetween(versions));
   const passages = new Set(sources.flatMap((block) => passagesOf(wordsOf(block))));
+  const taken = own.map((block) => passagesOf(wordsOf(block)).filter((run) => passages.has(run)));
+  const known = countRuns(had.values(), taken.flat(), true);
   const joined = sources.filter(({ id }) => !now.has(id)).map((block) => inOneLine(wordsOf(block)));
-  let old: string[] | undefined;
+  let lines: string[] | undefined;
   const isNew = (part: string) => {
-    old ??= [...had.values()].map((block) => inOneLine(wordsOf(block)));
-    return !old.some((it) => it.includes(part));
+    lines ??= [...had.values()].map((block) => inOneLine(wordsOf(block)));
+    return !lines.some((line) => line.includes(part));
   };
-  return own.flatMap((block) => {
-    const words = wordsOf(block);
-    const hasPassage = passagesOf(words).some((run) => passages.has(run) && isNew(` ${run} `));
-    const line = inOneLine(words);
+  return own.flatMap((block, index) => {
+    const line = inOneLine(wordsOf(block));
     const was = left.has(block.id) ? inOneLine(wordsOf(left.get(block.id))) : line;
+    const hasPassage = taken[index]!.some((run) => known.get(run) === 0);
     const hasBlock = joined.some(
       (it) => it.trim() && line.includes(it) && !was.includes(it) && isNew(it),
     );
@@ -80,13 +81,12 @@ export function withMissingWords(
     const { id } = block;
     if (got.has(id) === left.has(id) || isSameAlone(block, got.get(id))) return [];
     const [written, version = got.get(id)!] = [left.get(id), left.get(id)];
-    const own = new Set(sentencesOf(version).map((sentence) => rowOf([sentence]).words.join(' ')));
+    const own = new Set(sentencesOf(version).map(({ words }) => words.join(' ')));
     const isIn = (words: readonly string[]) =>
       written
         ? own.has(words.join(' '))
         : [...countRuns([version], passagesOf(words)).values()].every(Boolean);
-    return sentencesOf(block).flatMap((sentence) => {
-      const { words } = rowOf([sentence]);
+    return sentencesOf(block).flatMap(({ words }) => {
       if (isIn(words)) return [];
       const rest = takenFrom(words, wordsOf(version));
       return { block, whole: passagesOfSentence(words), rest: passagesOfSentence(rest) };

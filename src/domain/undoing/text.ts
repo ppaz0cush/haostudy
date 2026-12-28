@@ -12,9 +12,29 @@ const idsOf = (blocks: readonly DocBlock[]): Id[] => allOf(blocks).map(({ id }) 
 
 /** Blocks without some that are somewhere else already, wherever they are inside of others. */
 const without = (blocks: readonly DocBlock[], ids: ReadonlySet<Id>): DocBlock[] =>
-  blocks
-    .filter(({ id }) => !ids.has(id))
-    .map((block) => ({ ...block, children: without(block.children, ids) }));
+  blocks.filter(({ id }) => !ids.has(id)).map((block) => withChildren(block, ids));
+
+/** A block with those of its children that are not somewhere else already. */
+const withChildren = (block: DocBlock, ids: ReadonlySet<Id>): DocBlock =>
+  block.children.length > 0 ? { ...block, children: without(block.children, ids) } : block;
+
+/**
+ * Most blocks are the same in all versions of a text. They become the same object, because taking the words out of a block
+ * takes the longest, and is only done once for each.
+ */
+const sharing = (
+  blocks: readonly DocBlock[],
+  ...versions: readonly ReadonlyMap<Id, DocBlock>[]
+): DocBlock[] =>
+  blocks.map((block) => {
+    const written = JSON.stringify(block);
+    const same = versions
+      .map((version) => version.get(block.id))
+      .find((other) => other && JSON.stringify(other) === written);
+    if (same) return same;
+    if (block.children.length === 0) return block;
+    return { ...block, children: sharing(block.children, ...versions) };
+  });
 
 interface Options {
   /** The text when somebody has asked for it, if some of it was taken back already. */
@@ -46,10 +66,12 @@ export function takeBackText(
 ): TextTakenBack {
   // Otherwise, one of two blocks with the same id would be forgotten.
   const before = withUniqueIds(from);
-  const after = withUniqueIds(to);
-  const current = withUniqueIds(now);
+  const had = byId(allOf(before));
+  const after = sharing(withUniqueIds(to), had);
+  const written = byId(allOf(after));
+  const current = sharing(withUniqueIds(now), written, had);
   const atFirst = pressed === now ? current : pressed;
-  const versions = { before, after, current, had: byId(allOf(before)), left: byId(allOf(after)) };
+  const versions = { before, after, current, had, left: written };
   const [old, left] = [byId(before), byId(after)];
   const isOpen = (block: DocBlock) => !only || allOf([block]).some(({ id }) => only.has(id));
   const blocks = new Map<Id, DocBlock>();
@@ -82,7 +104,7 @@ export function takeBackText(
   for (const id of [...returning, ...copied]) {
     const original = old.get(id);
     if (!original || present.has(id)) continue;
-    blocks.set(id, { ...original, children: without(original.children, present) });
+    blocks.set(id, withChildren(original, present));
   }
 
   for (const id of idsOf([...blocks.values()])) present.add(id);
@@ -94,7 +116,7 @@ export function takeBackText(
       if (present.has(id)) return missingIn(children);
       if (isInside) return missingIn(children, true);
       if (!seen.has(id) && (only || versions.left.has(id))) return missingIn(children);
-      const back = { ...block, children: without(children, present) };
+      const back = withChildren(block, present);
       return [back, ...missingIn(children, true)];
     });
   const order = before.flatMap((block) => {

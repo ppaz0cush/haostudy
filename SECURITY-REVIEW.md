@@ -155,3 +155,25 @@ that has created more than about 1,000 things may still need too much computing 
 
 What stays as it is: a key that may write can change every setting, also the date of the last backup (it is in "AI activity" and can be undone). Whoever works offline in something that an AI has made,
 while the same job is undone on another computer, finds it in the trash. And the reminder of a missing backup starts with the first change that is made in the app, not with one of an AI.
+
+## The repairs of writing, and step 3, 2026-12-28
+
+A third independent agent checked the repairs above with tests of its own, and everything that step 3 adds: drawings, templates, saved views and restoring (commit `1eeefe8`). After the
+repairs it checked again (`4fc1c0f`, `c7904c9`).
+
+**Result: 10 findings.** None of them lost anything for good. In 153,864 random presses of "Undo all" and "Undo the rest" after the repairs, no sentence of the user with three words or more was missing.
+
+| #   | Severity  | State    | Finding                                                                                                              | Where                                   |
+| --- | --------- | -------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 34  | 🟠 HIGH   | fixed    | 23 was only half repaired: a sentence whose words are all somewhere else in the text could still go without a word   | `src/domain/undoing/text-rescue.ts`     |
+| 35  | 🟡 MEDIUM | fixed    | `restore` puts an earlier text over what the user has written since the AI has looked                                | The tool `restore`                      |
+| 36  | 🟡 MEDIUM | fixed    | A saved view with an enormous number of days keeps the page Questions from opening, also after "Undo all"            | `src/domain/queries/question-filter.ts` |
+| 37  | ⚪ LOW    | fixed    | "Nothing stays" is said although a sentence of the AI is in another paragraph (a very rare case is left)             | `src/domain/undoing/text-remains.ts`    |
+| 38  | ⚪ LOW    | accepted | What the user has undone, an AI can bring back with `restore`. It is told not to, and he sees it as a job of its own | The tool `restore`                      |
+| 39  | ⚪ LOW    | fixed    | Changing a very large drawing needs more computing than the free plan allows                                         | Changing drawings                       |
+| 40  | ⚪ LOW    | fixed    | "AI activity" says that it is too long ago to bring something back, when nothing was undone                          | `src/features/ai-activity/JobEntry.tsx` |
+| 41  | ⚪ LOW    | **open** | The reminder of a missing backup can stay silent: when only AIs write, or when a key sets its date                   | `src/data/last-backup.ts`               |
+| 42  | ⚪ LOW    | **open** | Reading one drawing looks through all texts, to say which one shows it                                               | `server/drawings/drawings.ts`           |
+| 43  | ⚪ LOW    | fixed    | Undoing in a long note took twice the computing after 34 was repaired. It is faster now, but not tried at Cloudflare | `src/domain/undoing/text-passages.ts`   |
+
+Not covered: the real Cloudflare.

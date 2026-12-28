@@ -12,7 +12,7 @@ import {
   piecesOf,
   type Run,
 } from './text-passages';
-import { rowOf, rowOfBlock, sentencesOf, type Row } from './text-words';
+import { rowOf, sentencesOf, type Row, type Sentence } from './text-words';
 
 const isWord = (run: Run): boolean => !run.includes(' ') && !run.endsWith('.');
 
@@ -20,19 +20,18 @@ const isWord = (run: Run): boolean => !run.includes(' ') && !run.endsWith('.');
  * What some sentences have in common with a text, and whether it is a passage: a sentence, or five words of it. The rest is
  * less certain: a few words of a sentence that are a sentence there, because it was divided, and single words.
  */
-function sharedBy(sentences: readonly string[], blocks: readonly DocBlock[]): Map<Run, boolean> {
-  const rows = sentences.map((sentence) => rowOf([sentence]));
-  const pieces = new Set(blocks.flatMap((block) => piecesOf(rowOfBlock(block))));
+function sharedBy(sentences: readonly Sentence[], blocks: readonly DocBlock[]): Map<Run, boolean> {
+  const pieces = new Set(blocks.flatMap((block) => piecesOf(rowOf(block))));
   const wanted = lookFor(pieces);
   const shared = new Map<Run, boolean>();
-  for (const row of rows) {
-    eachRun(row, wanted, (run) => {
+  for (const sentence of sentences) {
+    eachRun(sentence, wanted, (run) => {
       if (pieces.has(run)) shared.set(run, false);
     });
   }
-  const passages = rows.map(({ words }) => passagesOfSentence(words));
+  const passages = sentences.map(({ words }) => passagesOfSentence(words));
   const found = countRuns(blocks, passages.flat(), true);
-  for (const [index, { words }] of rows.entries()) {
+  for (const [index, { words }] of sentences.entries()) {
     for (const run of passages[index]!) if (found.get(run)! > 0) shared.set(run, words.length > 1);
   }
   return shared;
@@ -136,25 +135,21 @@ export function rescueWords(
     });
 
   const got = byId(allOf(result));
-  const partsOf = (block: DocBlock) =>
-    sentencesOf(block).flatMap((sentence) => passagesOf(rowOf([sentence]).words));
-  const going = allOf(current).filter(
-    (block) => !got.has(block.id) && isMissing(rowOfBlock(block)),
-  );
+  const partsOf = (block: DocBlock) => sentencesOf(block).flatMap(({ words }) => passagesOf(words));
+  const going = allOf(current).filter((block) => !got.has(block.id) && isMissing(rowOf(block)));
   const own = countRuns(had.values(), going.flatMap(partsOf), true);
   const his = new Set(going.filter((block) => partsOf(block).every((run) => own.get(run)! > 0)));
   const takeBlock = (block: DocBlock): DocBlock | null => {
-    const row = rowOfBlock(block);
+    const row = rowOf(block);
     if (!his.has(block) || !isMissing(row)) return null;
     take(row);
     return block;
   };
   const takeSentences = (block: DocBlock): DocBlock | null => {
-    if (!isMissing(rowOfBlock(block))) return null;
+    if (!isMissing(rowOf(block))) return null;
     return cutOut(block, (sentence) => {
-      const row = rowOf([sentence]);
-      const isWanted = isMissing(row);
-      if (isWanted) take(row);
+      const isWanted = isMissing(sentence);
+      if (isWanted) take(sentence);
       return isWanted;
     });
   };
