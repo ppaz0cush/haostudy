@@ -30,6 +30,9 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
   `two-editors.test.tsx`, and none of 9000 rounds lost text. The history of ProseMirror silently skips the half of a step whose place is
   gone. Only a history of our own could undo a step completely or not at all.
 
+- After the canvas of a drawing was closed, the drawing is sometimes not selected any more, so Ctrl+C copies nothing until it is selected again: about 1 of 60 times in a scenario
+  that presses keys without any pause (`rememberCursor` in `features/drawings/DrawingHost.tsx`).
+
 **Everywhere**
 
 - Whoever presses Enter in Ctrl+K within the same moment as the last letter runs what was first before, usually "New concept", because the results

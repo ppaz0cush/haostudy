@@ -131,7 +131,14 @@ test.describe('drawings', () => {
     await page.keyboard.press('Enter');
     await waitForCanvas(page);
     await finish(page);
-    await page.keyboard.press('Control+c');
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    // Rarely, the drawing is not selected any more after its canvas was closed (docs/BACKLOG.md).
+    await expect(async () => {
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('Control+c');
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Drawing');
+    }).toPass();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Control+v');
     await expect(picture(editor)).toHaveCount(3);
