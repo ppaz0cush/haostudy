@@ -12,7 +12,7 @@ Each step is merged and published when all of it is done. Whoever has done somet
 - [x] The search prepares its texts in portions
 - [x] Tried with Copilot CLI, and as ChatGPT, Claude and Grok sign in; several processes at once
 - [x] Security review of signing in and permissions
-- [ ] Decision 0015, specs, `AGENTS.md`, status; published
+- [x] Decision 0015, specs, `AGENTS.md`, status; published
 
 ## 2. Write
 
@@ -22,11 +22,11 @@ Each step is merged and published when all of it is done. Whoever has done somet
 - [x] `create_graph`
 - [x] Tried with Copilot CLI: writing, changing the permission, undoing, disconnecting
 - [x] Security review of writing
-- [ ] Specs, documents, status; published
+- [x] Specs, documents, status; published
 
 ## 3. The gaps
 
 - [x] Templates and saved views: routes and tools
 - [x] Restoring from the trash, earlier versions and values
 - [x] Drawings: creating and changing, never an old picture
-- [ ] Specs, documents, status; published
+- [x] Specs, documents, status; published

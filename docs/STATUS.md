@@ -1,9 +1,9 @@
 # Status
 
-_Last updated: 2026-12-27. It only has what is true now, because Git has the history. A test limits its length._
+_Last updated: 2026-12-28. It only has what is true now, because Git has the history. A test limits its length._
 
-**Phase:** published for the user on 2026-12-26, on his own Cloudflare account, and in use. The website runs `0b90a25`,
-published on 2026-12-27: Knowledge, Questions and Boards have pages in them, and every view can be changed. The version before the server, which kept everything in the browser, is the tag `before-server`.
+**Phase:** published for the user on 2026-12-26, on his own Cloudflare account, and in use. Since then every version that is finished goes there; the newest one lets
+AIs do everything that the user can do in the app, and takes back whatever they have done. The version before the server, which kept everything in the browser, is the tag `before-server`.
 
 ## What there is
 
@@ -13,7 +13,8 @@ history, and what is deleted goes to the trash. Ctrl+K finds what is written ins
 and "Mentioned in" shows where that was done. The tables of concepts, questions and boards can be filtered with
 conditions that are joined by "and" and "or". An empty text can start with a template, such as "Design problem", and long ones have an outline, boxes
 and parts that fold. Text from Notion and similar websites keeps its form when it is pasted. A complete interview problem can be practised with a
-clock, and the attempt stays with its review. Programs and AI agents can use everything with a key ([api.md](api.md)).
+clock, and the attempt stays with its review. Every AI that speaks the open standard MCP can be connected with the password, to read everything, or to change it as well ([ai.md](ai.md)). "AI activity" lists what each has done, with "Undo all". Programs can use
+everything with a key ([api.md](api.md)).
 
 `npm start` runs the same app on the user's computer, with its data in `~/.haostudy`, and tools look into the data of both, back it up and bring it back
 ([maintenance.md](maintenance.md)). GitHub runs all checks and browser scenarios after every push.
@@ -25,9 +26,11 @@ repository is public. `/api/v1/health` there says which commit runs. `npm run re
 
 **Next:**
 
-1. The user starts with his real notes, on the website only. He said on 2026-12-26 that he has none in the version before, and emptied the website himself.
+1. As soon as the user has connected an AI: look with `wrangler tail` at how much computing a new graph and "Undo all" in a long note need at Cloudflare. Nobody could try that before
+   ([testing.md](testing.md#performance)).
+2. The user starts with his real notes, on the website only. He said on 2026-12-26 that he has none in the version before, and emptied the website himself.
    Fix what he finds first.
-2. A backup every night, before he has written much: at GitHub it needs a token that only he can create, on his computer a key of the app
+3. A backup every night, before he has written much: at GitHub it needs a token that only he can create, on his computer a key of the app
    ([deployment-setup.md](deployment-setup.md#backup-every-night)). The budget alert at Cloudflare is not set up either.
 
 What was built: [tasks](../openspec/changes/add-backend/tasks.md). Why it is built this way: [decision 0010](decisions/0010-server.md) and the
@@ -37,10 +40,14 @@ nothing was lost. What goes wrong on the server is under Observability at Cloudf
 
 ## Known limitations
 
-- Two findings of the security review are open: [SECURITY-REVIEW.md](../SECURITY-REVIEW.md). Both concern only the tools on the user's computer: check or
-  restore only backups that you have made yourself.
+- Six findings of the security reviews are open: [SECURITY-REVIEW.md](../SECURITY-REVIEW.md). Two concern only the tools on the user's computer: check or
+  restore only backups that you have made yourself. The other two are about connecting AIs (16, 17): the user knows them, and decided on 2026-12-28 to
+  publish without repairing them. Only repair them when he asks for it. The last two (41, 42) hardly matter today.
 - The layout is made for a desktop window. It adapts down to about 1,000 pixels; phones are not supported.
-- AI assistants that use MCP only reach the app while it is open in a tab, and cannot change data. With a key, the API can do both.
+- Only on the own computer can an AI see what is on the screen. An open page shows a change of an AI within 10 seconds, or at once when the user comes back to it; until then, also the
+  old picture of a drawing.
+- "Undo all" can need more computing than Cloudflare allows for one request, when a job has created more than about 1,000 things, or in a note of more than about 100 paragraphs that
+  the user has changed since as well. Nothing is lost then, but it does not get further. The version history of the note has the earlier text.
 - Texts above about 20 pages can take programs too long on Cloudflare's free plan ([api.md](api.md)). In the app, saving one of 100 pages comes close
   to the limit, and Cloudflare has tolerated it ([testing.md](testing.md#performance)). On the own computer there is no such limit.
 - On the free plan, the published app can store about 33,000 records a day. Restoring a larger backup goes on the next day, when the same file is

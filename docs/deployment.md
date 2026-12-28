@@ -51,7 +51,7 @@ _Rollback_. This takes seconds, and the last 100 versions are there. The earlier
 migration leaves room for the version directly before it ([database.md](database.md)). Before you go back further, ask an agent whether
 that fits, and never go back to a version from before a change of the database id: it would open the old database.
 
-It does not end the connections of AIs. The version before 2026-12-27 refuses them and does not show them, and they work again when the newer one is back. Whoever goes
+It does not end the connections of AIs. Versions from before 2026-12-28 refuse them and do not show them, and they work again when the newer one is back. Whoever goes
 back because he does not trust an AI disconnects it first, in _Settings, AI access_.
 
 Before that, every open tab has to say that everything is saved: when the newer version stores more, the earlier one cannot read what a tab had not saved yet, and
