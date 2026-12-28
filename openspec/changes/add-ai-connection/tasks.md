@@ -10,9 +10,9 @@ Each step is merged and published when all of it is done. Whoever has done somet
 - [x] Reading tools; `published-tools.json`; the test that notices what was forgotten; a page for the user about it in `docs`
 - [x] The own computer: `get_screen` and `navigate`
 - [x] The search prepares its texts in portions
-- [ ] Tried with Copilot CLI, and as ChatGPT, Claude and Grok sign in; several processes at once
-- [ ] Security review of signing in and permissions
-- [ ] Decision 0015, specs, `AGENTS.md`, status; published
+- [x] Tried with Copilot CLI, and as ChatGPT, Claude and Grok sign in; several processes at once
+- [x] Security review of signing in and permissions
+- [x] Decision 0015, specs, `AGENTS.md`, status; published
 
 ## 2. Write
 

@@ -60,8 +60,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 ## Technical debt
 
-- The first search after an import prepares all texts in one request: 16 ms here with the demo content, 89 ms with five times as much, and 3 to 4 times that at
-  Cloudflare, which allows 10 and tolerates exceptions. If it ever stops that one, prepare the texts part by part (`server/search/texts.ts`).
 - `npm start` takes the part that starts and updates versions from the folder of the project (`tools/versions`), not from the version in use. Half finished changes there can keep
   the app on the own computer from starting. The website is not affected.
 - A kind of record with a text of its own is named in about ten lists (`server/README.md`, "A new kind of record"). One list from which types, SQL and wording follow
