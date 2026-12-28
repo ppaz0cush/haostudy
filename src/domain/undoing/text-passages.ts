@@ -1,5 +1,5 @@
 import type { DocBlock } from '../entities/document';
-import { rowOfBlock, type Row } from './text-words';
+import { rowOf, type Row } from './text-words';
 
 /** So many words in a row are not the same by chance. */
 export const PASSAGE = 5;
@@ -41,34 +41,48 @@ export function piecesOf({ words, breaks }: Row): Run[] {
 
 const wordsIn = (run: Run): string[] => run.replace(/\.$/, '').split(' ');
 
-/** What is looked for: how many words, by the first one, and what is longer than a passage by its first five words. */
+/** What is looked for: single words, how long the others are, and what is longer than a passage by its first five words. */
 interface Wanted {
-  lengths: ReadonlyMap<string, ReadonlySet<number>>;
+  words: ReadonlySet<string>;
+  /** By the first two words, which rule out nearly every place in a text. */
+  lengths: ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<number>>>;
   longer: ReadonlyMap<Run, readonly Run[]>;
 }
 
 export function lookFor(runs: Iterable<Run>): Wanted {
-  const lengths = new Map<string, Set<number>>();
+  const single = new Set<string>();
+  const lengths = new Map<string, Map<string, Set<number>>>();
   const longer = new Map<Run, Run[]>();
   for (const run of new Set(runs)) {
     const words = wordsIn(run);
-    const own = lengths.get(words[0]!) ?? new Set();
-    lengths.set(words[0]!, own.add(Math.min(words.length, PASSAGE)));
+    const [first, second] = words;
+    if (second === undefined) {
+      single.add(first!);
+      continue;
+    }
+    const following = lengths.get(first!) ?? new Map<string, Set<number>>();
+    lengths.set(first!, following);
+    const own = following.get(second) ?? new Set();
+    following.set(second, own.add(Math.min(words.length, PASSAGE)));
     if (words.length <= PASSAGE) continue;
     const start = words.slice(0, PASSAGE).join(' ');
     longer.set(start, [...(longer.get(start) ?? []), run]);
   }
-  return { lengths, longer };
+  return { words: single, lengths, longer };
 }
 
 /** Calls `see` for everything in a row that is looked for, and for some that is not. */
 export function eachRun({ words, breaks }: Row, wanted: Wanted, see: (run: Run) => void): void {
+  const seeRun = (run: Run, from: number, to: number) => {
+    see(run);
+    if (breaks.has(from) && breaks.has(to)) see(`${run}.`);
+  };
   for (const [from, word] of words.entries()) {
-    for (const length of wanted.lengths.get(word) ?? []) {
+    if (wanted.words.has(word)) seeRun(word, from, from + 1);
+    for (const length of wanted.lengths.get(word)?.get(words[from + 1]!) ?? []) {
       if (from + length > words.length) continue;
       const run = words.slice(from, from + length).join(' ');
-      see(run);
-      if (breaks.has(from) && breaks.has(from + length)) see(`${run}.`);
+      seeRun(run, from, from + length);
       if (length < PASSAGE) continue;
       for (const long of wanted.longer.get(run) ?? []) {
         if (words.slice(from, from + wordsIn(long).length).join(' ') === long) see(long);
@@ -88,7 +102,7 @@ export function countRuns(
   let open = counts.size;
   for (const block of blocks) {
     if (open === 0 && (isOnceEnough || counts.size === 0)) break;
-    eachRun(rowOfBlock(block), wanted, (run) => {
+    eachRun(rowOf(block), wanted, (run) => {
       const count = counts.get(run);
       if (count === undefined) return;
       if (count === 0) open -= 1;

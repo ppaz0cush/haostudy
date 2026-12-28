@@ -1,6 +1,6 @@
 import type { DocBlock, DocInline } from '../entities/document';
 import { inlineContent, inlineToText } from '../document/plain-text';
-import { sentencesOf } from './text-words';
+import { sentencesOf, type Sentence } from './text-words';
 
 /** The text from one place to another, as it looks. */
 function slice(content: readonly DocInline[], from: number, to: number): DocInline[] {
@@ -17,7 +17,10 @@ function slice(content: readonly DocInline[], from: number, to: number): DocInli
 }
 
 /** A block with only those of its sentences that are wanted, or null. Tables, code and pictures are of no use in parts. */
-export function cutOut(block: DocBlock, isWanted: (sentence: string) => boolean): DocBlock | null {
+export function cutOut(
+  block: DocBlock,
+  isWanted: (sentence: Sentence) => boolean,
+): DocBlock | null {
   const sentences = sentencesOf(block);
   const wanted = sentences.map(isWanted);
   if (!wanted.includes(true)) return null;
@@ -26,14 +29,12 @@ export function cutOut(block: DocBlock, isWanted: (sentence: string) => boolean)
   const kept: DocInline[] = [];
   let from = 0;
   let to = 0;
-  for (const [index, sentence] of sentences.entries()) {
-    to += sentence.length;
+  for (const [index, { text }] of sentences.entries()) {
+    to += text.length;
     if (wanted[index] && wanted[index + 1]) continue;
     if (wanted[index]) {
       const isLast = !wanted.includes(true, index + 1);
-      kept.push(
-        ...slice(content, from, isLast ? to - sentence.length + sentence.trimEnd().length : to),
-      );
+      kept.push(...slice(content, from, isLast ? to - text.length + text.trimEnd().length : to));
     }
     from = to;
   }
