@@ -72,7 +72,7 @@ Settings at GitHub and Cloudflare, attacks against a running app, and most scree
 An independent agent read how AIs and keys get in and what they may do: `server/connect`, `server/auth`, `server/ai`, `server/open-tab`, the page `/connect` and the settings (commit
 `74306c1`, before anything of it was published). What is meant to protect them is in [server/connect](server/connect/README.md#what-protects-against-what).
 
-**Result: 2 findings, both open.** It found no way in without the password, and no way from "Read only" to changing something.
+**Result: 2 findings, both open.** The user decided on 2026-12-28 to publish without repairing them. It found no way in without the password, and no way from "Read only" to changing something.
 
 | #   | Severity  | State    | Finding                                                                   | Where                                   | Confidence |
 | --- | --------- | -------- | ------------------------------------------------------------------------- | --------------------------------------- | ---------- |
