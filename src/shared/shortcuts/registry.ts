@@ -44,6 +44,8 @@ export const SHORTCUTS = {
   boardFind: { keys: 'mod+f', label: 'Find on board', group: 'Boards' },
   boardFit: { keys: 'shift+1', label: 'Fit to screen', group: 'Boards' },
   boardSelectAll: { keys: 'mod+a', label: 'Select all', group: 'Boards' },
+  boardCopy: { keys: 'mod+c', label: 'Copy selected concepts', group: 'Boards' },
+  boardPaste: { keys: 'mod+v', label: 'Paste them on this board', group: 'Boards' },
   boardRename: { keys: 'f2', label: 'Rename selected concept', group: 'Boards' },
   boardRemove: { keys: 'delete', label: 'Remove from board', group: 'Boards' },
   boardConnect: { keys: 'r', label: 'Connect to another concept', group: 'Boards' },

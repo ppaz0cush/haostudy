@@ -7,6 +7,7 @@ import {
   createRelationship,
   deleteBoard,
   forceLayout,
+  pasteConcepts,
   removeNodesFromBoard,
   setRelationshipsHidden,
   suggestNodeSize,
@@ -15,9 +16,11 @@ import {
   type Board,
   type BoardPatch,
   type Concept,
+  type CopiedConcepts,
   type Id,
   type NodePatch,
   type NodePlacement,
+  type PastedConcepts,
   type Tx,
 } from '@/domain';
 import { openDatesEditor } from '@/features/knowledge';
@@ -293,6 +296,19 @@ export function createNodeActions(boardId: Id) {
         updateBoardNodes(tx, boardId, moved);
         return added.flatMap((item) => placeWithin(tx, item) ?? []);
       });
+    },
+
+    /** Places what was copied, here or on another board, around this point. */
+    paste(
+      copied: CopiedConcepts,
+      center: { x: number; y: number },
+      suggestions: Parameters<typeof pasteConcepts>[4],
+    ): PastedConcepts {
+      const label =
+        copied.nodes.length === 1 ? 'Paste concept' : `Paste ${copied.nodes.length} concepts`;
+      return transact({ label, scope }, (tx) =>
+        pasteConcepts(tx, boardId, copied, center, suggestions),
+      );
     },
 
     update(patches: readonly NodePatch[], label: string, mergeKey?: string): void {

@@ -66,6 +66,8 @@ export function BoardWorkspace(props: BoardWorkspaceProps) {
 function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
   const flow = useReactFlow<ConceptNode, RelationshipEdge>();
   const container = useRef<HTMLDivElement>(null);
+  /** Null while it is not above the canvas. */
+  const pointer = useRef<{ x: number; y: number } | null>(null);
   const tool = usePreferences((state) => state.boardTool);
   const [view, setView] = useState<BoardView>(ALL);
   const [suggestions, setSuggestions] = useState<readonly Suggestion[]>([]);
@@ -136,6 +138,7 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
     nodes,
     selectedEdgeId: shownEdgeId,
     canvasCenter,
+    pointer: () => pointer.current ?? canvasCenter(),
     onFind: () => setSearching(true),
     isTemporary,
     clearSelection: () => selectEdge(null),
@@ -235,6 +238,12 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
       <div
         ref={container}
         className="relative min-h-0 flex-1"
+        onPointerMove={({ clientX: x, clientY: y }) => {
+          pointer.current = { x, y };
+        }}
+        onPointerLeave={() => {
+          pointer.current = null;
+        }}
         onDoubleClick={(event) => {
           if ((event.target as Element).classList.contains('react-flow__pane')) {
             commands.addConceptAt({ x: event.clientX, y: event.clientY });

@@ -3,14 +3,17 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { boardScope, selectAdjacency, selectNodesByBoard, useEntities } from '@/data';
 import {
+  copyConcepts,
   DEFAULT_NODE_SIZE,
   findFreeCenter,
   forceLayout,
   hiddenNeighbors,
+  pasteConcepts,
   suggestNodeSize,
   withRoomForLines,
   type Board,
   type BoardNode,
+  type CopiedConcepts,
   type Id,
 } from '@/domain';
 import {
@@ -21,11 +24,17 @@ import {
   type ConceptNode,
   type RelationshipEdge,
 } from '@/features/graph-canvas';
-import { openConnectionPicker, openNewQuestionFor, showConceptTab } from '@/features/knowledge';
+import {
+  openBoardPicker,
+  openConnectionPicker,
+  openNewQuestionFor,
+  showConceptTab,
+} from '@/features/knowledge';
 import { routes, usePeek } from '@/navigation';
 import { createNodeActions } from './board-actions';
 import type { BoardCommands } from './board-menus';
 import { ALL, MAX_SUGGESTIONS, type BoardView, type Suggestion } from './board-view';
+import { tellAboutPasted } from './copied-concepts';
 
 export interface AddRequest {
   /** Center of the new node on the canvas. */
@@ -116,6 +125,13 @@ export function useBoardCommands({
     return conceptIds.map((conceptId) => ({ conceptId, from, ...layout.get(conceptId)! }));
   };
 
+  /** As they stand here. Null without any. */
+  const copy = (nodeIds: readonly Id[]): CopiedConcepts | null => {
+    const { boards, boardNodes } = useEntities.getState();
+    const nodes = nodeIds.flatMap((id) => boardNodes.get(id) ?? []);
+    return nodes.length > 0 ? copyConcepts(boards.get(board.id) ?? board, nodes) : null;
+  };
+
   /** The side panel makes the canvas narrower, and must not cover the concept that it is about. */
   const keepInView = (conceptId: Id) => {
     const node = storedNodes().find((candidate) => candidate.conceptId === conceptId);
@@ -189,6 +205,15 @@ export function useBoardCommands({
         'Change appearance',
       ),
     arrange: (kind, nodeIds) => void arrange(kind, nodeIds),
+    copyToBoard: (nodeIds) => {
+      const copied = copy(nodeIds);
+      if (!copied) return;
+      const conceptIds = copied.nodes.map(({ conceptId }) => conceptId);
+      openBoardPicker(elementOf(conceptIds[0]!), conceptIds, {
+        except: board.id,
+        place: (tx, boardId) => void pasteConcepts(tx, boardId, copied),
+      });
+    },
     remove: actions.remove,
     addConceptAt: (client) => setAdding({ center: flow.screenToFlowPosition(client) }),
     addConceptNear: (client) => {
@@ -230,6 +255,22 @@ export function useBoardCommands({
   return {
     ...commands,
     actions,
+    copy,
+    /** Places what was copied around this point of the window, and selects it. */
+    paste: (copied: CopiedConcepts, client: { x: number; y: number }) => {
+      const pasted = actions.paste(copied, flow.screenToFlowPosition(client), suggestions);
+      const nodeIds = [...pasted.placed, ...pasted.present];
+      const conceptIds = new Set(copied.nodes.map(({ conceptId }) => conceptId));
+      setSuggestions(suggestions.filter(({ conceptId }) => !conceptIds.has(conceptId)));
+      // Otherwise they could be hidden, and the user would paste them again.
+      if (view.kind !== 'all') setView(ALL);
+      select(nodeIds);
+      revealBoxes(
+        flow,
+        storedNodes().filter(({ id }) => nodeIds.includes(id)),
+      );
+      tellAboutPasted(pasted);
+    },
     /** Where a new concept goes that was asked for with `center`. Its size depends on its title. */
     centerFor: ({ center, avoidsOthers }: AddRequest, title: string) =>
       avoidsOthers ? freeCenter(center, suggestNodeSize(title)) : center,

@@ -81,6 +81,36 @@ The app SHALL connect concepts by dragging from one to another, and SHALL offer 
 - **THEN** it remains part of the knowledge and visible elsewhere
 - **AND** drawing it again on that board shows it again
 
+### Requirement: Copying to another board
+
+The app SHALL copy concepts from one board to another with the keys of the clipboard, also between tabs, and from the menu to a board that exists or a new one. They are the same concepts: only their places, sizes, shapes and colors are new, and belong to the other board from then on.
+
+#### Scenario: Copy and paste
+
+- **WHEN** the user copies several concepts with Ctrl+C and presses Ctrl+V on another board
+- **THEN** they stand there in the same arrangement, around the pointer, or in the middle of the view when it is somewhere else
+- **AND** the connections between them are drawn, except those that were hidden on the first board
+
+#### Scenario: Something is there
+
+- **WHEN** they would cover something
+- **THEN** all of them move together to the nearest free place
+
+#### Scenario: Already on the board
+
+- **WHEN** some of them are on the board already
+- **THEN** these stay as they are, everything that was pasted is selected, and the app says so
+
+#### Scenario: Undo pasting
+
+- **WHEN** the user presses Ctrl+Z after pasting
+- **THEN** all of them are gone from this board in one step, and the first board and the concepts are untouched
+
+#### Scenario: Fields and the side panel
+
+- **WHEN** the user copies or pastes in a field or in the side panel
+- **THEN** that is about the text there. Pasting copied concepts into a text gives their titles
+
 ### Requirement: Removing is not deleting
 
 The app SHALL distinguish removing a concept from a board from deleting it everywhere.

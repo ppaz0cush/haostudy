@@ -1,31 +1,44 @@
 import { transact, undoHandle, useEntities } from '@/data';
-import { addConceptToBoard, createBoard, findFreeSpots, type Id } from '@/domain';
+import { addConceptToBoard, createBoard, findFreeSpots, type Id, type Tx } from '@/domain';
 import { plural } from '@/shared/lib/format';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker, type Option } from '@/shared/ui/OptionPicker';
 import { openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 
+interface BoardPickerOptions {
+  onAdded?: ((boardId: Id) => void) | undefined;
+  /** Places them. Without it, they stand in rows. */
+  place?: ((tx: Tx, boardId: Id) => void) | undefined;
+  /** The board that they come from is not offered. */
+  except?: Id | undefined;
+}
+
 /** Adds concepts to a chosen or new board, beneath what is already there. */
 export function openBoardPicker(
   anchor: PopupAnchor,
   conceptIds: readonly Id[],
-  onAdded?: (boardId: Id) => void,
+  options: BoardPickerOptions = {},
 ): void {
   openPopover(anchor, (close) => (
-    <BoardPicker conceptIds={conceptIds} onDone={close} onAdded={onAdded} />
+    <BoardPicker conceptIds={conceptIds} onDone={close} {...options} />
   ));
 }
+
+const placeInRows = (tx: Tx, boardId: Id, conceptIds: readonly Id[]) => {
+  const existing = tx.list('boardNodes').filter((node) => node.boardId === boardId);
+  findFreeSpots(existing, conceptIds.length).forEach((spot, index) => {
+    addConceptToBoard(tx, boardId, conceptIds[index]!, spot);
+  });
+};
 
 function BoardPicker({
   conceptIds,
   onDone,
   onAdded,
-}: {
-  conceptIds: readonly Id[];
-  onDone: () => void;
-  onAdded?: (boardId: Id) => void;
-}) {
+  place,
+  except,
+}: BoardPickerOptions & { conceptIds: readonly Id[]; onDone: () => void }) {
   const boards = useEntities((state) => state.boards);
   const nodes = useEntities((state) => state.boardNodes);
   const wanted = new Set(conceptIds);
@@ -39,10 +52,8 @@ function BoardPicker({
       const chosen =
         typeof target === 'string' ? tx.get('boards', target) : createBoard(tx, target);
       if (!chosen) return null;
-      const existing = tx.list('boardNodes').filter((node) => node.boardId === chosen.id);
-      findFreeSpots(existing, conceptIds.length).forEach((spot, index) => {
-        addConceptToBoard(tx, chosen.id, conceptIds[index]!, spot);
-      });
+      if (place) place(tx, chosen.id);
+      else placeInRows(tx, chosen.id, conceptIds);
       return chosen;
     });
     if (!board) return;
@@ -59,6 +70,7 @@ function BoardPicker({
       placeholder="Find or create a board…"
       multiple={false}
       options={[...boards.values()]
+        .filter(({ id }) => id !== except)
         .toSorted((a, b) => a.name.localeCompare(b.name))
         .map((board): Option => ({
           value: board.id,

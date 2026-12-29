@@ -184,6 +184,8 @@ export const OPERATIONS: Readonly<Record<string, string>> = {
   setRelationshipsHidden: 'PATCH /boards/{id}',
   deleteBoard: 'DELETE /boards/{id}',
   addConceptToBoard: 'POST /boards/{id}/nodes',
+  copyConcepts: FINDS,
+  pasteConcepts: 'POST /boards/{id}/nodes',
   updateBoardNodes: 'PATCH /boards/{id}/nodes',
   removeNodesFromBoard: 'DELETE /boards/{id}/nodes/{conceptId}',
 

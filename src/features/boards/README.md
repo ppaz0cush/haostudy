@@ -13,6 +13,7 @@ connections belong to the workspace and appear on many boards.
 | Keyboard                               | `use-board-shortcuts.ts`                                |
 | From data to nodes and lines           | `use-board-graph.ts`                                    |
 | Highlighting and suggestions           | `board-view.ts`, `ViewBar.tsx`                          |
+| What is in the clipboard               | `copied-concepts.ts`                                    |
 | Changes to stored data, `boardMenu`    | `board-actions.tsx`                                     |
 | Undo and redo                          | `board-history.ts`                                      |
 
@@ -26,6 +27,8 @@ connections belong to the workspace and appear on many boards.
 - Either concepts or one connection are selected. The selected connection only counts while it is drawn: "Delete" deletes it
   everywhere.
 - One gesture is one transaction, and so one undo step: `placeWithin` is for placing a concept as a part of something else.
+- Copying goes through the `copy` and `paste` events of the browser (`useClipboard`), because everything else asks for a permission. Where
+  pasted concepts go is decided by `pasteConcepts` in the domain.
 - Zoom and position are remembered per board on this device only.
 
-Spec: `openspec/specs/boards`. Tests: `tests/e2e/boards.spec.ts`.
+Spec: `openspec/specs/boards`. Tests: `tests/e2e/boards.spec.ts`, `tests/e2e/copying.spec.ts`.

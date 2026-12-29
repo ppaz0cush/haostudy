@@ -39,7 +39,7 @@ export function openSaveMenu(
     {
       label: 'Add to an existing board…',
       icon: CopyPlus,
-      onSelect: () => openBoardPicker(anchor, [...placement.keys()], onSaved),
+      onSelect: () => openBoardPicker(anchor, [...placement.keys()], { onAdded: onSaved }),
     },
   ]);
 }

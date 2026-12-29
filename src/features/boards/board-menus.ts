@@ -1,6 +1,7 @@
 import {
   CircleHelp,
   Compass,
+  Copy,
   EyeOff,
   Focus,
   Grid3x3,
@@ -55,6 +56,8 @@ export interface BoardCommands {
   dismissSuggestions: (conceptIds: readonly Id[]) => void;
   restyle: (nodeIds: readonly Id[], style: Partial<Pick<BoardNode, 'shape' | 'color'>>) => void;
   arrange: (kind: 'layered' | 'organic', nodeIds?: readonly Id[]) => void;
+  /** Asks for a board, and places them there as they stand here. */
+  copyToBoard: (nodeIds: readonly Id[]) => void;
   remove: (nodeIds: readonly Id[]) => void;
   addConceptAt: (client: { x: number; y: number }) => void;
   /** At the nearest place where the new one covers nothing. */
@@ -96,6 +99,12 @@ function appearanceMenu(
     },
   ];
 }
+
+const copyEntry = (nodeIds: readonly Id[], { copyToBoard }: BoardCommands): MenuEntry => ({
+  label: 'Copy to board…',
+  icon: Copy,
+  onSelect: () => copyToBoard(nodeIds),
+});
 
 export function nodeMenu(node: BoardNode, commands: BoardCommands): MenuEntry[] {
   const { conceptId } = node;
@@ -179,6 +188,7 @@ export function nodeMenu(node: BoardNode, commands: BoardCommands): MenuEntry[] 
       ],
     },
     { type: 'separator' },
+    copyEntry([node.id], commands),
     {
       label: 'Remove from board',
       icon: X,
@@ -203,6 +213,7 @@ export function selectionMenu(nodes: readonly BoardNode[], commands: BoardComman
     ...appearanceMenu(nodeIds, commands),
     arrangeMenu(commands, nodeIds),
     { type: 'separator' },
+    copyEntry(nodeIds, commands),
     {
       label: 'Remove from board',
       icon: X,
