@@ -67,6 +67,7 @@ there would push the content down, so filters that are not in use become icons.
   loading or broken.
 - **Everything** can also be done by an AI that is connected: with a tool (`server/ai/README.md`), under a name that the user knows from the screen. Changes that an AI makes
   can be taken back as one.
+- **Everything is in Draft as well,** the second workspace, without any work, unless it is about questions, practice or revision: then it asks `HAS_QUESTIONS` before it shows itself (`src/shared/config/space.ts`).
 - **What only the server knows,** such as the history, says that it needs a connection. Everything else goes on without one.
 
 ## Keyboard

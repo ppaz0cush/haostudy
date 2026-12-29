@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import type { DocBlock, DocInline, DocText } from '@/domain';
 import { colors } from './block-look';
-import { useFollowLink } from '@/navigation';
+import { hrefOf, useFollowLink } from '@/navigation';
 
 /** The text of a block with its links and formatting. */
 export function InlineContent({ content }: { content: DocBlock['content'] }) {
@@ -15,7 +15,7 @@ export function InlineContent({ content }: { content: DocBlock['content'] }) {
         return (
           <a
             key={index}
-            href={item.href}
+            href={hrefOf(item.href)}
             onClick={(event) => {
               event.preventDefault();
               follow(item.href, event);

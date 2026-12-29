@@ -14,13 +14,17 @@ interface ShellState {
 }
 
 /** Remembered layout of the window. */
-export const useShell = createPersistedStore<ShellState>('shell', {
-  sidebarCollapsed: z.boolean().catch(false),
-  sidebarWidth: z.number().catch(UI.sidebar.width),
-  peekWidth: z.number().catch(UI.peekPanel.width),
-  foldedScopes: z.array(z.enum(SUBPAGE_SCOPES)).catch([]),
-  expandedSubpages: z.array(z.string()).catch([]),
-});
+export const useShell = createPersistedStore<ShellState>(
+  'shell',
+  {
+    sidebarCollapsed: z.boolean().catch(false),
+    sidebarWidth: z.number().catch(UI.sidebar.width),
+    peekWidth: z.number().catch(UI.peekPanel.width),
+    foldedScopes: z.array(z.enum(SUBPAGE_SCOPES)).catch([]),
+    expandedSubpages: z.array(z.string()).catch([]),
+  },
+  { isShared: true },
+);
 
 export const useDialogs = create<{ open: 'palette' | 'shortcuts' | null }>()(() => ({
   open: null,

@@ -14,13 +14,14 @@ import type { WorkingCopy } from '../shared/working-copy';
 export async function changeAs<T>(
   by: { session: Session; job: string } | null,
   action: (copy: WorkingCopy) => T,
+  db = env.DB,
 ): Promise<T> {
   let result: T;
   await edit(
     {
-      db: env.DB,
+      db,
       actor: by ? actorOf(by.session) : 'browser',
-      job: by && (await openJob(env.DB, by.session, by.job)),
+      job: by && (await openJob(db, by.session, by.job)),
       expected: null,
       repeatable: null,
     },

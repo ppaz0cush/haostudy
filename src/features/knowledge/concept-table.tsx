@@ -12,6 +12,7 @@ import { createTableViewStore, storeForEach } from '@/features/table-views';
 import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
 import { topicDefaultEntry, TopicTags, useTopicGrouping } from '@/features/topics';
 import { PeekLink } from '@/navigation';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
 import { choiceEntries, choiceGroup, compareChoices } from '@/shared/ui/choices';
 import { CELL_TEXT, type DataTableColumn, type TableGrouping } from '@/shared/ui/data-table';
@@ -58,7 +59,7 @@ export function useConceptColumns({
   const topicNames = (concept: Concept) =>
     concept.topicIds.map((id) => topics.get(id)?.name ?? '').join(', ');
 
-  return [
+  const columns: DataTableColumn<Concept>[] = [
     {
       id: 'title',
       header: 'Concept',
@@ -180,6 +181,7 @@ export function useConceptColumns({
     },
     ...dateColumns<Concept>('concepts'),
   ];
+  return columns.filter(({ id }) => HAS_QUESTIONS || id !== 'questions');
 }
 
 export function useConceptGroupings(): TableGrouping<Concept>[] {

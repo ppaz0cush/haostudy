@@ -1,5 +1,6 @@
 import { currentSchemaVersion, type Position, type WorkspaceCollections } from '@/contract';
 import { COLLECTION_NAMES } from '@/domain';
+import { BASE } from '@/shared/config/space';
 
 /**
  * The metadata of the workspace as the server had it at one moment. With it, a start only has to ask for what has
@@ -26,7 +27,7 @@ export interface CopyStore {
 }
 
 const CACHE = 'haostudy-copy';
-const ADDRESS = '/copy-of-the-workspace';
+const ADDRESS = `${BASE}/copy-of-the-workspace`;
 
 /** One text is faster to store and to read than thousands of records in a database. */
 export const browserCopy: CopyStore = {

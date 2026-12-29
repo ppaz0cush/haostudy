@@ -36,6 +36,7 @@ const CHECKSUMS = {
   '0013_board_priority.sql': 'b2e06fd778a88ce1b3480eec4987b38a580b88cbd570d3007f700b1d210c4d2a',
   '0014_board_frames.sql': '412f3590a8429cd5c2df59882a800505ddf1862b0932696708c8a05e6a2b11d2',
   '0015_board_drawings.sql': '76025b192e390ed24e6e843587a4109b7637f38e6a5d1abf33f07678aa34a211',
+  '0016_draft.sql': '01eeb07f6db1c424574db832a03f153c422fd2dbac9a350f73014ec492ebd140',
 };
 
 interface Column {
@@ -112,7 +113,11 @@ function tryWithData(migrations: string[]): void {
     for (const [table, rows] of Object.entries(before)) expect(rows, table).not.toEqual([]);
 
     apply(database, migrations.slice(seen));
-    expect(readAll(database, columns)).toEqual(before);
+    const after = readAll(database, columns);
+    for (const [table, rows] of Object.entries(before)) {
+      // What everybody should have from the beginning can be new.
+      expect(after[table], table).toEqual(expect.arrayContaining(rows));
+    }
     expect(database.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   }
 }

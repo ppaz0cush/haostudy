@@ -49,6 +49,7 @@ import { openHistory } from '@/features/history';
 import { openDatesEditor, PRIORITY_CHOICES } from '@/features/knowledge';
 import { choosePagesEntry } from '@/features/subpages';
 import { openTopicPicker } from '@/features/topics';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import { textIn } from '@/shared/lib/form-text';
 import { plural, reasonOf } from '@/shared/lib/format';
 import { live } from '@/shared/lib/live';
@@ -304,7 +305,9 @@ const BOARD_TYPES = [
 ] as const;
 const ABOUT = {
   graph: 'Concepts, and the connections between them.',
-  drawing: 'Shapes, words and arrows. Any of them can open a concept or question.',
+  drawing: HAS_QUESTIONS
+    ? 'Shapes, words and arrows. Any of them can open a concept or question.'
+    : 'Shapes, words and arrows. Any of them can open a concept.',
 };
 
 function NewBoardForm({

@@ -1,7 +1,8 @@
 import type { PageRequest } from '@/contract';
 import { useEntities } from '@/data';
 import { currentDrawing } from '@/features/drawings';
-import { isPage, routes } from '@/navigation';
+import { isPage, pathOf, routes } from '@/navigation';
+import { SPACE } from '@/shared/config/space';
 
 export type Navigate = (path: string) => void | Promise<void>;
 
@@ -30,15 +31,16 @@ function findOccupation(): 'drawing' | 'writing' | null {
 }
 
 /** The address inside of the app that shows what was asked for. */
-function findPath({ id, view, path }: PageRequest): string {
+function findPath({ id, view, path, space = SPACE }: PageRequest): string {
   if ((id === undefined) === (path === undefined)) throw new Error('Give either an id or a path');
   if (id !== undefined) return findPathOf(id, view);
-  const { origin } = window.location;
-  const target = URL.parse(path!, origin);
-  if (target?.origin !== origin || !isPage(target.pathname)) {
-    throw new Error(`"${path}" is not a page of the app`);
+  const inWorkspace = space === SPACE ? pathOf(path!) : null;
+  if (inWorkspace === null || !isPage(inWorkspace.replace(/[?#].*/, ''))) {
+    throw new Error(
+      `"${path}" is not a page of the app, or not one of the workspace that is open: ${SPACE}. Only the user goes to the other one`,
+    );
   }
-  return target.pathname + target.search + target.hash;
+  return inWorkspace;
 }
 
 function findPathOf(id: string, view: PageRequest['view']): string {
@@ -46,7 +48,8 @@ function findPathOf(id: string, view: PageRequest['view']): string {
   const type = concepts.has(id) ? 'concept' : questions.has(id) ? 'question' : null;
   if (type && view === 'graph') return routes.explore(id);
   if (type && view === 'side_panel') {
-    const { pathname, searchParams } = new URL(window.location.href);
+    const { origin, href } = window.location;
+    const { pathname, searchParams } = new URL(pathOf(href)!, origin);
     searchParams.set('peek', `${type}:${id}`);
     return `${pathname}?${searchParams.toString().replaceAll('%3A', ':')}`;
   }

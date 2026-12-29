@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { selectSubpages, selectTopics, useEntities, type FoundItem } from '@/data';
 import { excerptOf, markHits, queryWords, rankByText } from '@/domain';
 import { PLACES } from '@/features/subpages';
-import { peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
+import { openTab, peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
 import { useCommands } from '../shell/commands';
 import type { Result } from './ResultRow';
 import type { TextSearch } from './text-search';
@@ -27,11 +27,11 @@ function useOpening() {
   const { open } = usePeek();
   return {
     page: (path: string) => (newTab: boolean) => {
-      if (newTab) window.open(path, '_blank');
+      if (newTab) openTab(path);
       else void navigate(path);
     },
     panel: (target: PeekTarget) => (newTab: boolean) => {
-      if (newTab) window.open(peekHref(target), '_blank');
+      if (newTab) openTab(peekHref(target));
       else open(target);
     },
   };

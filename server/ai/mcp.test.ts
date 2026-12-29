@@ -85,7 +85,11 @@ it('sends neither too much, nor what has gone wrong inside', async () => {
   const { session } = await createSession(env.DB, 'key', 'Reader', 'read');
   const call = async (run: () => Promise<object>) => {
     const tool = { ...TOOLS[0]!, run };
-    const { content, isError } = await callTool(tool, { env, session, origin: '' }, {});
+    const { content, isError } = await callTool(
+      tool,
+      { env, session, origin: '', space: 'main' },
+      {},
+    );
     return { isError, text: (content[0] as { text: string }).text };
   };
   const long = await call(() => Promise.resolve({ text: 'Đọc 🚀'.repeat(10_000) }));
@@ -101,7 +105,7 @@ it('writes down what has failed on the server, but not what the AI has asked for
   const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const fail = (error: Error) => {
     const tool = { ...TOOLS[0]!, run: () => Promise.reject(error) };
-    return callTool(tool, { env, session, origin: '' }, {});
+    return callTool(tool, { env, session, origin: '', space: 'main' }, {});
   };
   await fail(new ApiError('bad_request', 'id: is needed'));
   await fail(new ApiError('not_found', 'It is gone'));

@@ -16,6 +16,7 @@ import {
 import { Link } from 'react-router';
 import { readOwnerless, readTrash, useEntities, type TrashEntry } from '@/data';
 import { routes } from '@/navigation';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { useLoaded } from '@/shared/hooks/use-loaded';
 import { usePages } from '@/shared/hooks/use-pages';
@@ -106,8 +107,11 @@ export function TrashPage() {
                 Texts and drawings without an owner
               </h2>
               <p className="mt-0.5 text-fg-muted">
-                They belong to no concept and no question, for example a drawing that was removed
-                from its text. Restoring gives them a place again.
+                {HAS_QUESTIONS
+                  ? 'They belong to no concept and no question,'
+                  : 'They belong to no concept,'}{' '}
+                for example a drawing that was removed from its text. Restoring gives them a place
+                again.
               </p>
               <ul className="mt-1">
                 {lost.items.map((content) => (

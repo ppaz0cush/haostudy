@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router';
 import { replaceWorkspace, startingSnapshot, useEntities, type WorkspaceSnapshot } from '@/data';
 import { routes } from '@/navigation';
+import { HAS_QUESTIONS, SPACE } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
@@ -18,8 +19,13 @@ export function DataSettings() {
       <StorageSettings />
       <BackupSettings />
       <EarlierData />
-      <BrowserDataSettings />
-      <ReplaceSettings />
+      {/* Draft has never been anywhere else, and is emptied with “Clean up”. */}
+      {SPACE === 'main' && (
+        <>
+          <BrowserDataSettings />
+          <ReplaceSettings />
+        </>
+      )}
     </>
   );
 }
@@ -38,7 +44,12 @@ function StorageSettings() {
     >
       <SettingRow
         label="Content"
-        description={`${plural(concepts, 'concept')}, ${plural(relationships, 'connection')}, ${plural(questions, 'question')}, ${plural(boards, 'board')}`}
+        description={[
+          plural(concepts, 'concept'),
+          plural(relationships, 'connection'),
+          ...(HAS_QUESTIONS ? [plural(questions, 'question')] : []),
+          plural(boards, 'board'),
+        ].join(', ')}
       />
       <StorageUseRows />
       <SettingRow

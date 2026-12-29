@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { selectTemplates, transact, useDocument, useEntities } from '@/data';
 import { moveBy, reorder, type Id } from '@/domain';
 import { routes } from '@/navigation';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { openMenu } from '@/shared/ui/overlays';
 import { SettingGroup } from '@/shared/ui/SettingRow';
@@ -26,7 +27,7 @@ function TemplateList() {
   return (
     <SettingGroup
       title="Templates"
-      description="What a new text can start with. An empty concept or answer offers them in this order, and “/” inserts one anywhere. Changing a template does not change the texts that were started with it."
+      description={`What a new text can start with. An empty ${HAS_QUESTIONS ? 'concept or answer' : 'concept'} offers them in this order, and “/” inserts one anywhere. Changing a template does not change the texts that were started with it.`}
     >
       <ul>
         {templates.map((template, index) => (

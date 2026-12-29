@@ -1,6 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { selectConceptsByTopic, selectQuestionsByTopic, useEntities } from '@/data';
 import { COLORS, type Id } from '@/domain';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import { capitalize, plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
@@ -46,7 +47,8 @@ export function TopicEditor({ topicId, onDone, onDeleted, backLabel }: TopicEdit
         optionClassName="flex size-6 items-center justify-center rounded-md hover:bg-hover data-checked:bg-active"
       />
       <p className="px-3 py-2 text-xs text-fg-faint">
-        {plural(concepts, 'concept')}, {plural(questions, 'question')}
+        {plural(concepts, 'concept')}
+        {HAS_QUESTIONS && `, ${plural(questions, 'question')}`}
       </p>
       <div className="border-t border-line p-1">
         <Button

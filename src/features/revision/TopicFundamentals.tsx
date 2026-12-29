@@ -16,6 +16,7 @@ import {
   StatusBadge,
 } from '@/features/knowledge';
 import { PeekLink, setPeekList, usePeek } from '@/navigation';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import { live } from '@/shared/lib/live';
 import { plural } from '@/shared/lib/format';
 import { Button, IconButton } from '@/shared/ui/Button';
@@ -49,7 +50,11 @@ export function TopicFundamentals({ topic }: { topic: Topic }) {
       <EmptyState
         icon={ListPlus}
         title={`Choose the fundamentals of ${topic.name}`}
-        description="Pick the concepts to read before an interview. They are shown here as one text."
+        description={
+          HAS_QUESTIONS
+            ? 'Pick the concepts to read before an interview. They are shown here as one text.'
+            : 'Pick the concepts to begin with. They are shown here as one text.'
+        }
         action={
           <span className="flex gap-2">
             {important.length > 0 && (

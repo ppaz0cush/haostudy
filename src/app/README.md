@@ -12,6 +12,8 @@ Puts the features together. Nothing imports from here.
 - `shell/` is the frame: sidebar, side panel, save state, app-wide shortcuts. `pages.ts` lists the pages for sidebar, command
   palette and shortcuts, and `commands.ts` what else can be done from everywhere. `StartupError.tsx` and `RouteError.tsx` appear when
   something is broken. They must not need what may be the reason, and always offer to download the data (`RescueButton.tsx`).
+- `shell/switch-workspace.ts` goes to the [other workspace](../../docs/decisions/0018-draft.md), and `WorkspaceSwitcher.tsx` shows both. That loads the page anew, which ends whatever is still on its way, such as an image that is being
+  downloaded: whoever starts something like that says so (`finishBeforeLeaving` in `shared/lib/unfinished.ts`). Every page of the router exists in both, except those in `aboutQuestions` (`router.tsx`).
 - `command-palette/` searches and runs commands. Titles are in memory and appear at once (`results.ts`). Texts are searched by the server
   (`text-search.ts`) and arrive later, so they come last, and nothing that was seen moves. A hit in an answer or a note never shows its
   words: `describe` in `results.ts` decides that.

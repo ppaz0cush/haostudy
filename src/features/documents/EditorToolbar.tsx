@@ -1,11 +1,18 @@
 import {
+  DeleteLinkButton,
+  EditLinkButton,
   FileDownloadButton,
   FormattingToolbar,
   FormattingToolbarController,
   getFormattingToolbarItems,
+  LinkToolbar,
+  LinkToolbarController,
+  OpenLinkButton,
   useBlockNoteEditor,
   useSelectedBlocks,
+  type LinkToolbarProps,
 } from '@blocknote/react';
+import { hrefOf } from '@/navigation';
 import { BlockTypeSelect } from './BlockTypeSelect';
 import { fromEditor } from './editor-schema';
 import { isStoredFile, saveStoredFile } from './stored-files';
@@ -26,6 +33,21 @@ function Toolbar() {
         return item.key === 'fileDownloadButton' ? <DownloadButton key={item.key} /> : item;
       })}
     </FormattingToolbar>
+  );
+}
+
+/** BlockNote's toolbar for a link. It would open what is written in the text, which does not say so when that is in Draft. */
+export function LinkBar() {
+  return <LinkToolbarController linkToolbar={LinkButtons} />;
+}
+
+function LinkButtons(props: LinkToolbarProps) {
+  return (
+    <LinkToolbar {...props}>
+      <EditLinkButton {...props} />
+      <OpenLinkButton url={hrefOf(props.url)} />
+      <DeleteLinkButton {...props} />
+    </LinkToolbar>
   );
 }
 

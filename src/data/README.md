@@ -29,6 +29,7 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 | `search.ts`                                              | Searching in texts, which only the server has completely. Saves before it asks        |
 | `mentions.ts`                                            | What links to a concept or question. Saves before it asks, and says when to ask again |
 | `history.ts`                                             | Earlier versions of a text or drawing, earlier values, and putting them back          |
+| `linked-concepts.ts`                                     | Which concepts the drawings of High boards lead to, for "Clean up" in Draft           |
 | `trash.ts`, `ownerless.ts`                               | What was deleted, texts without an owner, restoring, and deleting for good            |
 | `ai-activity.ts`                                         | What AIs have done, and taking it back. Saves before it asks, and shows the result    |
 | `publish.ts`                                             | Shows changes and queues them, as one step when something is deleted                  |
@@ -93,6 +94,8 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 
 **Replacing everything**
 
+- This tab has one workspace, the main one or Draft, from its address (`SPACE` in `src/shared/config/space.ts`). What this browser remembers of Draft has a name of its own (`draft` in `lib/persisted-store.ts`,
+  `sync.ts`, `server/copy.ts`), and the journal has the id of the workspace anyway. Whatever else is kept in the browser needs that, too, unless it is the same for both.
 - A workspace has an id. After it was replaced, tabs that still show the old one cannot write into the new one. They finish saving into the
   data that was put aside, in the normal way (`finishLate`), and start again. Two states of a workspace must never share an id.
 - What a closed tab has left for data that was put aside stays in its journal, and is recovered when the user has brought that data back.

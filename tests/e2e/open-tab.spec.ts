@@ -69,6 +69,23 @@ test('an AI sees what was typed a moment ago, and opens pages', async ({ page, s
   await waitUntilSaved(page);
 });
 
+test('an AI opens nothing of the other workspace, whose things do not exist in this one', async ({
+  page,
+  server,
+}) => {
+  await visit(page, '/draft/knowledge');
+  const ai = await connectAi(server);
+  await seesAt(ai, '/draft/knowledge');
+  await ai.call('navigate', { path: '/boards' });
+  await expect(page).toHaveURL('/draft/boards');
+  await ai.call('navigate', { path: `${server.url}/draft/trash` });
+  await expect(page).toHaveURL('/draft/trash');
+  await expect(ai.call('navigate', { path: `${server.url}/concepts/cpt_redis` })).rejects.toThrow(
+    'not one of the workspace that is open: draft',
+  );
+  await expect(page).toHaveURL('/draft/trash');
+});
+
 test('an AI knows what is selected on a board, and opens what it has just created', async ({
   page,
   server,

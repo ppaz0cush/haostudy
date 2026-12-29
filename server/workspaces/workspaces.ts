@@ -12,9 +12,12 @@ import { ApiError } from '../http/errors';
 import { DERIVED_TABLES } from '../maintenance/tables';
 import { DEFINITIONS, UNUSED_LISTS } from '../records/definitions';
 
+type Status = 'importing' | 'current' | 'kept';
+
 export interface WorkspaceRow {
   id: string;
-  status: 'importing' | 'current' | 'kept';
+  /** For Draft, see `draft.ts`. */
+  status: Status | `draft-${Status}`;
   revision: number;
   head: string;
   log_revision: number;
@@ -26,6 +29,10 @@ export interface WorkspaceRow {
 }
 
 export const positionOf = ({ revision, head }: WorkspaceRow): Position => ({ revision, head });
+type WithStatus = Pick<WorkspaceRow, 'status'>;
+export const isCurrent = ({ status }: WithStatus): boolean => status.endsWith('current');
+export const isPutAside = ({ status }: WithStatus): boolean => status.endsWith('kept');
+export const isOfDraft = ({ status }: WithStatus): boolean => status.startsWith('draft-');
 
 /**
  * There are no transactions in which one could look first and then decide. Instead, the first statement of a
@@ -35,8 +42,14 @@ export const positionOf = ({ revision, head }: WorkspaceRow): Position => ({ rev
 export const isRefusedByGuard = (error: unknown): boolean =>
   String(error).includes('NOT NULL constraint failed: workspaces.');
 
+/** For a request about Draft, there are only those of Draft, and the other way round. */
 export const findWorkspace = (db: D1Database, id: string): Promise<WorkspaceRow | null> =>
-  db.prepare('SELECT * FROM workspaces WHERE id = ?1').bind(id).first<WorkspaceRow>();
+  db
+    .prepare(
+      "SELECT * FROM workspaces WHERE id = ?1 AND status IN ('current', 'kept', 'importing')",
+    )
+    .bind(id)
+    .first<WorkspaceRow>();
 
 /** Null before there is any data. */
 export const findCurrentWorkspace = (db: D1Database): Promise<WorkspaceRow | null> =>
@@ -123,7 +136,7 @@ export async function activateWorkspace(
   counts: Partial<Record<TableName, number>> = {},
 ): Promise<void> {
   const workspace = await requireWorkspace(db, id);
-  if (workspace.status === 'current') return;
+  if (isCurrent(workspace)) return;
   const found = await countRecords(db, id);
   const wrong = TABLE_NAMES.filter(
     (table) => counts[table] !== undefined && counts[table] !== found[table],
@@ -193,7 +206,9 @@ export async function deleteWorkspace(db: D1Database, id: string): Promise<void>
   try {
     await db.batch([
       db
-        .prepare("UPDATE workspaces SET head = iif(status <> 'current', head, NULL) WHERE id = ?1")
+        .prepare(
+          "UPDATE workspaces SET head = iif(status IN ('kept', 'importing'), head, NULL) WHERE id = ?1",
+        )
         .bind(id),
       ...WORKSPACE_TABLES.map((table) =>
         db.prepare(`DELETE FROM ${table} WHERE workspace_id = ?1`).bind(id),

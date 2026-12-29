@@ -13,6 +13,7 @@ import {
   type QuestionReview,
 } from '@/domain';
 import { currentSchemaVersion, type Position } from '@/contract';
+import { BASE } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
 import { keepBelongings, mentions } from './belongings';
 import { isDocumentKnown, receiveDocument } from './documents';
@@ -35,9 +36,9 @@ import { keyOf } from './record-key';
 
 /**
  * Only tabs with the same version of the data format talk to each other: one that was opened before an update could not show
- * the records of the new version. It hears from the server that it has to be loaded again.
+ * the records of the new version. It hears from the server that it has to be loaded again. Each workspace has a channel of its own.
  */
-const CHANNEL = `haostudy-sync-${currentSchemaVersion()}`;
+const CHANNEL = `haostudy-sync-${currentSchemaVersion()}${BASE}`;
 
 type Message = { workspaceId: string } &
   /** Saves another request for tabs that know everything up to `previous`. */

@@ -13,3 +13,4 @@ export * from './placement';
 export * from './practice';
 export * from './question-filter';
 export * from './text';
+export * from './tidying';

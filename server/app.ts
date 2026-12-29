@@ -1,5 +1,7 @@
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
+import { getPath } from 'hono/utils/url';
+import { DRAFT_PATH, spaceAt } from '@/domain';
 import {
   API_PATH,
   CONNECT_PATH,
@@ -39,6 +41,7 @@ import { templateRoutes } from './templates/routes';
 import { subpageRoutes } from './subpages/routes';
 import { topicRoutes } from './topics/routes';
 import { viewRoutes } from './views/routes';
+import { inDraft } from './workspaces/draft';
 import { workspaceRoutes } from './workspaces/routes';
 
 /** A tab that was opened before an update would store records in a form that is outdated. */
@@ -79,10 +82,10 @@ const NO_PAGE = /^\/((api|assets|excalidraw|oauth|\.well-known)\/|mcp$)/;
  * script would keep it in place of the script, and an AI that looks for the way to sign in would take it for an answer.
  */
 const sendPage = createMiddleware<AppEnv>(async (context, next) => {
-  const { pathname, origin } = new URL(context.req.url);
-  if (NO_PAGE.test(pathname)) return next();
-  const page = await context.env.ASSETS.fetch(new Request(`${origin}/`, context.req.raw));
-  if (pathname !== CONNECT_PATH) return page;
+  const { path, url, raw } = context.req;
+  if (NO_PAGE.test(path)) return next();
+  const page = await context.env.ASSETS.fetch(new Request(`${new URL(url).origin}/`, raw));
+  if (path !== CONNECT_PATH) return page;
   const answer = new Response(page.body, page);
   // An AI on the internet opens it in a small window and waits for that. With the policy of all other pages, the browser would cut the connection
   // between both, and the AI would believe that the user has closed the window.
@@ -90,8 +93,21 @@ const sendPage = createMiddleware<AppEnv>(async (context, next) => {
   return answer;
 });
 
+/** Draft has the same routes below a path of its own. A second table of them would take twice as long to prepare whenever the server starts. */
+function routeOf(request: Request): string {
+  const path = getPath(request);
+  return path.startsWith(`${DRAFT_PATH}${API_PATH}/`) ? path.slice(DRAFT_PATH.length) : path;
+}
+
+/** From here on, a request about Draft knows nothing else. */
+const chooseWorkspace = createMiddleware<AppEnv>(async (context, next) => {
+  if (spaceAt(getPath(context.req.raw)) === 'draft') context.env = inDraft(context.env);
+  await next();
+});
+
 export function createApp() {
   const api = createRouter();
+  api.use(chooseWorkspace);
   api.route('/', healthRoutes);
   describeApi(api);
   api.route('/', signInRoutes);
@@ -123,7 +139,7 @@ export function createApp() {
   api.route('/', activityRoutes);
   api.route('/', backupRoutes);
 
-  const app = createRouter();
+  const app = createRouter({ getPath: routeOf });
   app.get('*', sendPage);
   app.use(sendHeaders, requireSafeAddress);
   app.route(API_PATH, api);

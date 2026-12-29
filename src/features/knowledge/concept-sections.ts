@@ -6,6 +6,7 @@ import {
   type EntityState,
 } from '@/data';
 import type { Concept, Id } from '@/domain';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import type { ConceptTab } from './concept-tab';
 import { ConceptBoards } from './ConceptBoards';
 import { ConnectionList } from './ConnectionList';
@@ -19,8 +20,7 @@ interface ConceptSection {
   Content: ComponentType<{ concept: Concept }>;
 }
 
-/** What belongs to a concept besides its document. The page shows one below the other, the side panel has tabs. */
-export const CONCEPT_SECTIONS: readonly ConceptSection[] = [
+const SECTIONS: readonly ConceptSection[] = [
   {
     tab: 'connections',
     title: 'Connections',
@@ -40,3 +40,6 @@ export const CONCEPT_SECTIONS: readonly ConceptSection[] = [
     Content: ConceptBoards,
   },
 ];
+
+/** What belongs to a concept besides its document. The page shows one below the other, the side panel has tabs. */
+export const CONCEPT_SECTIONS = SECTIONS.filter(({ tab }) => HAS_QUESTIONS || tab !== 'questions');

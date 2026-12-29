@@ -4,7 +4,7 @@ import { removeConnection } from '@/features/knowledge';
 import { setPreferences } from '@/shared/preferences';
 import { SHORTCUTS, useClipboard, useShortcut } from '@/shared/shortcuts';
 import { redoOnBoard, undoOnBoard } from './board-history';
-import { readCopied, writeCopied } from './copied-concepts';
+import { readCopied, tellAboutElsewhere, writeCopied } from './copied-concepts';
 import { isSuggestionNode } from './use-board-graph';
 import type { useBoardCommands } from './use-board-commands';
 
@@ -61,7 +61,8 @@ export function useBoardShortcuts({
     },
     onPaste: (data) => {
       const copied = readCopied(data);
-      if (copied) commands.paste(copied, pointer());
+      if (copied === 'elsewhere') tellAboutElsewhere();
+      else if (copied) commands.paste(copied, pointer());
       return copied !== null;
     },
   });

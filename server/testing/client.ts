@@ -23,10 +23,17 @@ interface Options {
   origin?: string;
   key?: string;
   address?: string;
+  /** What comes before the path of the API: nothing, or that of Draft. */
+  base?: string;
 }
 
 /** Something that talks to the server like the app in a browser, and remembers what both of them would. */
-export function createClient({ origin = 'http://localhost', key, address }: Options = {}) {
+export function createClient({
+  origin = 'http://localhost',
+  key,
+  address,
+  base = '',
+}: Options = {}) {
   let cookies = new Map<string, string>();
   let half: string | null = null;
   const remember = async (response: Response) => {
@@ -46,7 +53,7 @@ export function createClient({ origin = 'http://localhost', key, address }: Opti
     headers: Record<string, string> = {},
   ) => {
     const response = await exports.default.fetch(
-      new Request(`${new URL(origin).origin}${API_PATH}${path}`, {
+      new Request(`${new URL(origin).origin}${base}${API_PATH}${path}`, {
         method,
         headers: {
           Origin: origin,

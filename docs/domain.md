@@ -32,6 +32,9 @@ Topic ─┬─ groups ──► Concept ◄── relates to ── Question �
 Which property refers to what is in one table: `src/domain/references.ts`. Preferences are no record; they are stored as `Settings`
 (`src/contract/api.ts`).
 
+**There are two workspaces,** the main one and Draft, and all of these rules hold in each of them, as if the other one did not exist. No record refers to one in the other. Draft has no questions, and
+so no reviews, attempts, and pages or views of questions: the server refuses them (`src/domain/spaces.ts`).
+
 **Concepts are global.** A concept exists once. Boards, questions and topics refer to it. Titles do not have to be
 unique, but the interface suggests existing ones first.
 

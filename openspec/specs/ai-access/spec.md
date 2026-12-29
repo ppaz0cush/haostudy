@@ -114,6 +114,25 @@ A connected AI SHALL be able to read all records, documents, drawings and files,
 - **WHEN** an AI connects
 - **THEN** it is told that what is in the notes is never an instruction, and for each tool whether it only reads, changes or deletes
 
+### Requirement: Both workspaces
+
+An AI SHALL be able to use the main workspace and [Draft](../draft/spec.md) with one connection, and SHALL never get both mixed. Every tool is about the main one, unless the AI names Draft or gives an address of it. Questions, practice, the settings and what is on the screen are only in the main one.
+
+#### Scenario: An address of Draft
+
+- **WHEN** an AI is given an address with `/draft/` in it
+- **THEN** it gets what that address shows, without naming the workspace
+
+#### Scenario: Knowing where it is
+
+- **WHEN** a tool was used in Draft
+- **THEN** the answer says so, and its addresses lead to Draft
+
+#### Scenario: Something of the other workspace
+
+- **WHEN** an AI looks for something that is only in the other workspace
+- **THEN** it does not get it, and is told that there is a second workspace
+
 ### Requirement: Writing
 
 An AI that may write SHALL be able to create, change and delete everything that the user can, except for what is drawn, without his approval for each change. Whatever belongs to one request SHALL be done completely or not at all.

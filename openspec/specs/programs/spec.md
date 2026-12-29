@@ -37,6 +37,11 @@ The server SHALL let a program with a key read and search everything, and create
 - **THEN** the app shows it within 10 seconds, or at once when the user comes back to it, and the history names the key as the author
 - **AND** the user finds it in "AI activity", and can take it back there
 
+#### Scenario: Draft
+
+- **WHEN** a program puts `/draft` in front of the path of a route
+- **THEN** the route is about [Draft](../draft/spec.md), and knows nothing of the main workspace
+
 ### Requirement: Understandable without anything else
 
 The server SHALL offer an OpenAPI document that explains every route, parameter and field to somebody who has never seen the app, with examples, and SHALL say in every error what to do differently.

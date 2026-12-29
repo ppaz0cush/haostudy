@@ -12,6 +12,7 @@ import { hasCurrentPreview, readAttachment, retryDrawing, useDrawing } from '@/d
 import { MAX_RECORD_BYTES } from '@/contract';
 import type { Drawing, DrawingContent, Id } from '@/domain';
 import { useLoaded } from '@/shared/hooks/use-loaded';
+import { finishBeforeLeaving } from '@/shared/lib/unfinished';
 import { whenIdle } from '@/shared/lib/when-idle';
 import { useResolvedTheme } from '@/shared/preferences';
 import { keyOf } from '@/shared/shortcuts';
@@ -305,8 +306,13 @@ function useImages() {
   const giveUp = useEffectEvent(settle);
   useEffect(() => {
     if (!isBusy) return;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    finishBeforeLeaving(promise);
     const timer = setTimeout(giveUp, LONGEST_WAIT);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      resolve();
+    };
   }, [isBusy]);
   return {
     isBusy,

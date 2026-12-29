@@ -1,7 +1,7 @@
 import type { Id } from '@/domain';
 
 /** The kinds of content that other records refer to by their id. */
-const PREFIXES = { document: 'doc', drawing: 'drw', file: 'att' };
+const PREFIXES = { document: 'doc', drawing: 'drw', file: 'att', concept: 'cpt' };
 
 /**
  * All ids of these kinds in the text of some records. Unlike a query, this also works with records that

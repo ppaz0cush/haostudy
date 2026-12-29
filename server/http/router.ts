@@ -24,8 +24,11 @@ function describe(target: string, issue: z.core.$ZodIssue): string {
 }
 
 /** Every module makes one with its routes, and `app.ts` puts them together. */
-export const createRouter = (): OpenAPIHono<AppEnv> =>
+export const createRouter = (
+  options: ConstructorParameters<typeof OpenAPIHono<AppEnv>>[0] = {},
+): OpenAPIHono<AppEnv> =>
   new OpenAPIHono<AppEnv>({
+    ...options,
     defaultHook: (result) => {
       if (result.success) return;
       // Several at once save a program from finding them one request after the other.
