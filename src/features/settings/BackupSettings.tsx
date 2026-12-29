@@ -1,6 +1,7 @@
 import { Download, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { fitSnapshot, readBackup, useComputer, useLastBackup } from '@/data';
+import { SPACE } from '@/shared/config/space';
 import { formatDateTime, reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { toast } from '@/shared/ui/toast';
@@ -17,7 +18,14 @@ async function planRestore(file: File): Promise<ImportPlan> {
   return { snapshot, source, settings, notes: [...missing, ...repairs] };
 }
 
+const ABOUT = {
+  main: 'One file with everything: concepts, documents, drawings, images, questions, reviews, boards and settings. It is a ZIP archive that you can also open without this app. Draft has a backup of its own, which you download there.',
+  draft:
+    'One file with everything in Draft: concepts, documents, drawings, images and boards. It is a ZIP archive that you can also open without this app.',
+} as const;
+
 function describeDownload(isMadeDaily: boolean, lastAt: string | null): string {
+  if (SPACE === 'draft') return 'The backup of the main workspace does not contain Draft.';
   if (isMadeDaily) return 'To keep one yourself, or to move to another computer.';
   return lastAt ? `The last backup is from ${formatDateTime(lastAt)}` : 'There is no backup yet.';
 }
@@ -48,11 +56,8 @@ export function BackupSettings() {
   };
 
   return (
-    <SettingGroup
-      title="Backup"
-      description="One file with everything: concepts, documents, drawings, images, questions, reviews, boards and settings. It is a ZIP archive that you can also open without this app."
-    >
-      <DailyBackup />
+    <SettingGroup title="Backup" description={ABOUT[SPACE]}>
+      {SPACE === 'main' && <DailyBackup />}
       <SettingRow label="Download a backup" description={describeDownload(isMadeDaily, at)}>
         <Button
           icon={Download}

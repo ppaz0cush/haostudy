@@ -2,7 +2,14 @@ import { ChevronDown, ChevronUp, ExternalLink, Maximize2, X } from 'lucide-react
 import { lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router';
 import { ConceptPanel } from '@/features/knowledge';
-import { peekHref, usePeek, usePeekList, type PassageTarget, type PeekTarget } from '@/navigation';
+import {
+  openTab,
+  peekHref,
+  usePeek,
+  usePeekList,
+  type PassageTarget,
+  type PeekTarget,
+} from '@/navigation';
 import { UI } from '@/shared/config/ui-config';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { IconButton } from '@/shared/ui/Button';
@@ -63,7 +70,7 @@ function OpenPanel({ target, passage }: { target: PeekTarget; passage: PassageTa
         <IconButton
           icon={ExternalLink}
           label="Open in new tab"
-          onClick={() => window.open(peekHref(target), '_blank')}
+          onClick={() => openTab(peekHref(target))}
         />
         {position >= 0 && (
           <>

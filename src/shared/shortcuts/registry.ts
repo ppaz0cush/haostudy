@@ -3,6 +3,8 @@ export interface Shortcut {
   keys: string;
   label: string;
   group: 'General' | 'Go to' | 'Tables' | 'Boards' | 'Practice';
+  /** Draft has none, see `HAS_QUESTIONS`. Everything in the group "Practice" is about them anyway. */
+  isAboutQuestions?: true;
 }
 
 /** Every keyboard shortcut in the app. The help dialog lists this object. */
@@ -10,7 +12,7 @@ export const SHORTCUTS = {
   search: { keys: 'mod+k', label: 'Search and commands', group: 'General' },
   help: { keys: 'shift+?', label: 'Keyboard shortcuts', group: 'General' },
   newConcept: { keys: 'c', label: 'New concept', group: 'General' },
-  newQuestion: { keys: 'q', label: 'New question', group: 'General' },
+  newQuestion: { keys: 'q', label: 'New question', group: 'General', isAboutQuestions: true },
   save: { keys: 'mod+s', label: 'Save now', group: 'General' },
   undo: { keys: 'mod+z', label: 'Undo', group: 'General' },
   redo: { keys: 'mod+shift+z', label: 'Redo', group: 'General' },
@@ -23,10 +25,11 @@ export const SHORTCUTS = {
   editOption: { keys: 'f2', label: 'Edit a topic or view in its list', group: 'General' },
 
   goKnowledge: { keys: 'g k', label: 'Knowledge', group: 'Go to' },
-  goQuestions: { keys: 'g q', label: 'Questions', group: 'Go to' },
+  goQuestions: { keys: 'g q', label: 'Questions', group: 'Go to', isAboutQuestions: true },
   goBoards: { keys: 'g b', label: 'Boards', group: 'Go to' },
-  goRevision: { keys: 'g r', label: 'Revision', group: 'Go to' },
+  goRevision: { keys: 'g r', label: 'Revision', group: 'Go to', isAboutQuestions: true },
   goSettings: { keys: 'g s', label: 'Settings', group: 'Go to' },
+  switchWorkspace: { keys: 'g d', label: 'Draft, or back from it', group: 'Go to' },
 
   tableFilter: { keys: '/', label: 'Focus the filter', group: 'Tables' },
   tableEnter: { keys: 'arrowdown', label: 'Go to the rows', group: 'Tables' },
@@ -38,7 +41,12 @@ export const SHORTCUTS = {
   tablePriority: { keys: 'p', label: 'Set priority', group: 'Tables' },
   tableTopics: { keys: 't', label: 'Set topics', group: 'Tables' },
   tableSubpages: { keys: 'a', label: 'Add to pages', group: 'Tables' },
-  tableConfidence: { keys: 'r', label: 'Set confidence (questions)', group: 'Tables' },
+  tableConfidence: {
+    keys: 'r',
+    label: 'Set confidence (questions)',
+    group: 'Tables',
+    isAboutQuestions: true,
+  },
 
   boardAdd: { keys: 'n', label: 'Add concept', group: 'Boards' },
   boardFrame: { keys: 'shift+f', label: 'Add frame, around what is selected', group: 'Boards' },

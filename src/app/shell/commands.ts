@@ -1,13 +1,25 @@
-import { Bot, Keyboard, Moon, PanelLeft, Plus, Sun, type LucideIcon } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Bot,
+  Keyboard,
+  Moon,
+  PanelLeft,
+  Plus,
+  Sun,
+  type LucideIcon,
+} from 'lucide-react';
 import { useNavigate } from 'react-router';
 import type { SubpageScope } from '@/domain';
+import { DRAFT_ACTIONS } from '@/features/draft';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
 import { routes, usePeek } from '@/navigation';
+import { HAS_QUESTIONS, SPACE } from '@/shared/config/space';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { MAIN_PAGES, OTHER_PAGES } from './pages';
 import { toggleSidebar, useDialogs } from './shell-store';
 import { useCurrentSubpage } from './SubpageLinks';
+import { OTHER, switchWorkspace, WORKSPACES } from './switch-workspace';
 
 export interface Command {
   id: string;
@@ -39,17 +51,21 @@ export function useCommands(): Command[] {
           open: (id) => open({ type: 'concept', id }),
         }),
     },
-    {
-      id: 'new-question',
-      label: 'New question',
-      icon: Plus,
-      shortcut: SHORTCUTS.newQuestion.keys,
-      run: () =>
-        openNewQuestion({
-          subpageId: onPage('questions'),
-          open: (id) => open({ type: 'question', id }),
-        }),
-    },
+    ...(HAS_QUESTIONS
+      ? [
+          {
+            id: 'new-question',
+            label: 'New question',
+            icon: Plus,
+            shortcut: SHORTCUTS.newQuestion.keys,
+            run: () =>
+              openNewQuestion({
+                subpageId: onPage('questions'),
+                open: (id) => open({ type: 'question', id }),
+              }),
+          },
+        ]
+      : []),
     ...[...MAIN_PAGES, ...OTHER_PAGES].map(({ path, command, icon, shortcut }) => ({
       id: path,
       label: command,
@@ -57,6 +73,21 @@ export function useCommands(): Command[] {
       shortcut,
       run: () => void navigate(path),
     })),
+    {
+      id: 'switch-workspace',
+      label: `Go to ${WORKSPACES[OTHER].name}`,
+      icon: ArrowLeftRight,
+      shortcut: SHORTCUTS.switchWorkspace.keys,
+      run: () => void switchWorkspace(),
+    },
+    ...(SPACE === 'draft'
+      ? DRAFT_ACTIONS.map(({ id, label, icon, run }) => ({
+          id,
+          label,
+          icon,
+          run: () => void run(),
+        }))
+      : []),
     {
       id: 'ai-access',
       label: 'Open AI access',

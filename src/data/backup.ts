@@ -17,6 +17,7 @@ import {
   type WorkspaceCollections,
   type WorkspaceSnapshot,
 } from '@/contract';
+import { SPACE } from '@/shared/config/space';
 import type { CompleteSnapshot } from './gateway/types';
 import { getGateway } from './persistence';
 import { currentSettings } from './settings';
@@ -32,6 +33,8 @@ const content = {
   app: z.literal(APP),
   schemaVersion: z.number(),
   exportedAt: z.string(),
+  /** Which workspace it is from. Files from before there were two do not say it. */
+  space: z.enum(['main', 'draft']).default('main'),
   collections: z.record(z.string(), records),
   documents: records,
   /** Since data version 2. */
@@ -64,13 +67,16 @@ export async function createBackup(): Promise<Backup & { at: IsoDateTime }> {
   let failures = 0;
   const snapshot = await currentSnapshot(() => failures++);
   const problems = misfits(failures);
-  const settings = await currentSettings().catch(() => {
+  const settings = await settingsOfApp().catch(() => {
     // Knowledge matters more than the theme.
     problems.push('Settings such as the theme could not be read');
     return {};
   });
   return { ...(await createChecked({ ...snapshot, settings }, problems)), at };
 }
+
+/** They are the same for both workspaces, and belong to the main one. Restoring Draft must not change how that looks, or when it was backed up. */
+const settingsOfApp = async (): Promise<Settings> => (SPACE === 'draft' ? {} : currentSettings());
 
 /** Data that was put aside. */
 export const createBackupOfKept = async (keptId: string): Promise<Backup> =>
@@ -131,6 +137,7 @@ export async function writeBackup(
     app: APP,
     schemaVersion,
     exportedAt: nowIso(),
+    ...(SPACE === 'draft' && { space: SPACE }),
     collections,
     documents,
     drawings,
@@ -165,6 +172,10 @@ export async function readBackup(backup: Blob): Promise<RestoredBackup> {
   if (data.schemaVersion > currentSchemaVersion()) {
     throw new Error('This backup was made by a newer version of HaoStudy.');
   }
+  if (data.space !== SPACE) {
+    const origin = data.space === 'draft' ? 'Draft' : 'the main workspace';
+    throw new Error(`This backup is from ${origin}. Go there to restore it.`);
+  }
   const migrated = migrateSnapshot(
     {
       collections: data.collections as unknown as WorkspaceCollections,
@@ -182,19 +193,24 @@ export async function readBackup(backup: Blob): Promise<RestoredBackup> {
     drawings: checkAll('drawings', drawingSchema, migrated.drawings),
     attachments: migrated.attachments,
     missingFiles,
-    settings: {
-      ...Object.fromEntries(
-        Object.entries(data.settings).filter(
-          ([name, value]) => settingsSchema.safeParse({ [name]: value }).success,
-        ),
-      ),
-      // The file was made before it could say so: once it is restored, everything is in a backup, which is this one.
-      'last-backup.at': data.exportedAt,
-      'last-backup.changedSince': null,
-    },
+    settings: SPACE === 'draft' ? {} : settingsIn(data),
     source: `backup:${data.exportedAt}`,
   };
 }
+
+const settingsIn = ({
+  settings,
+  exportedAt,
+}: Pick<z.output<typeof archive>, 'settings' | 'exportedAt'>): Settings => ({
+  ...Object.fromEntries(
+    Object.entries(settings).filter(
+      ([name, value]) => settingsSchema.safeParse({ [name]: value }).success,
+    ),
+  ),
+  // The file was made before it could say so: once it is restored, everything is in a backup, which is this one.
+  'last-backup.at': exportedAt,
+  'last-backup.changedSince': null,
+});
 
 async function readArchive(backup: Blob) {
   const files = await openZip(backup).catch(() => {
