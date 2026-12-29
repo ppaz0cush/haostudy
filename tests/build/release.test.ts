@@ -132,12 +132,16 @@ function fakeCloudflare({
 
 async function run(
   cloudflare: ReturnType<typeof fakeCloudflare>,
-  { migrations = [FIRST, SECOND], checkServer = async () => {} } = {},
+  {
+    migrations = [FIRST, SECOND],
+    sql = 'CREATE TABLE IF NOT EXISTS more (id INTEGER PRIMARY KEY);',
+    checkServer = async () => {},
+  } = {},
 ) {
   const told: string[] = [];
   const failure = await release({
     commit: COMMIT,
-    migrations,
+    migrations: migrations.map((name) => ({ name, sql })),
     startedAt: new Date('2027-01-02T03:04:05Z'),
     production: createProduction(cloudflare.wrangler, 0),
     checkServer: async () => {
@@ -189,6 +193,20 @@ describe('a release', () => {
     const { failure, changes } = await run(fakeCloudflare({ exports: ["VALUES ('as stor')"] }));
     expect(failure).toContain('not the same as the database, in: notes');
     expect(new Set(changes)).toEqual(new Set(['d1 export haostudy']));
+  });
+
+  it('tries what is new with a copy first, and changes nothing when something would be lost', async () => {
+    const tried = await run(fakeCloudflare());
+    expect(tried.told).toContain('Tried with a copy of the data: everything in it is still there');
+    for (const [sql, reason] of [
+      ["UPDATE notes SET text = 'as I like it';", 'loses or changes 1 rows of notes.'],
+      ['CREATE TABLE notes (id INTEGER PRIMARY KEY);', 'cannot be applied: table notes already'],
+    ] as const) {
+      const { failure, changes } = await run(fakeCloudflare(), { sql });
+      expect(failure).toContain(`${SECOND} ${reason}`);
+      expect(failure).toContain('This happened with a copy of the data. Nothing was changed.');
+      expect(changes.at(-1)).toContain('r2 object put');
+    }
   });
 
   it('needs no backup of an empty database', async () => {

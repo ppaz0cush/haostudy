@@ -11,6 +11,7 @@ import {
   type WorkspaceSnapshot,
 } from '@/contract';
 import { openZip } from '@/data/zip';
+import { applyWithoutLoss } from '../../tools/release/try-migrations';
 import { readRecords, readStored, readWorkspaces } from '../../tools/stored/records';
 
 const files = readdirSync('server/migrations').toSorted();
@@ -91,14 +92,6 @@ function fill(database: DatabaseSync): void {
   }
 }
 
-const readAll = (database: DatabaseSync, columns: Column[]) =>
-  Object.fromEntries(
-    byTable(columns).map(([table, own]) => {
-      const names = own!.map(({ name }) => `"${name}"`).join(', ');
-      return [table, database.prepare(`SELECT ${names} FROM "${table}" ORDER BY ${names}`).all()];
-    }),
-  );
-
 /** Every database that is in use somewhere has seen the first few migrations, and gets all others later. */
 function tryWithData(migrations: string[]): void {
   for (let seen = 1; seen < migrations.length; seen++) {
@@ -108,18 +101,35 @@ function tryWithData(migrations: string[]): void {
     fill(database);
     database.exec('PRAGMA foreign_keys = ON');
     expect(database.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
-    const columns = listColumns(database);
-    const before = readAll(database, columns);
-    for (const [table, rows] of Object.entries(before)) expect(rows, table).not.toEqual([]);
-
-    apply(database, migrations.slice(seen));
-    const after = readAll(database, columns);
-    for (const [table, rows] of Object.entries(before)) {
-      // What everybody should have from the beginning can be new.
-      expect(after[table], table).toEqual(expect.arrayContaining(rows));
+    for (const [table] of byTable(listColumns(database))) {
+      const { rows } = database.prepare(`SELECT count(*) AS rows FROM "${table}"`).get()!;
+      expect(rows, table).not.toBe(0);
     }
-    expect(database.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+    migrations.slice(seen).forEach((sql, index) => {
+      applyWithoutLoss(database, { name: files[seen + index] ?? 'The next one', sql });
+    });
   }
+}
+
+/** The tables that are new in a migration and refer to older ones, each as "new -> old". */
+function newReferences(migrations: string[]): string[] {
+  const database = new DatabaseSync(':memory:');
+  const found: string[] = [];
+  let known: string[] = [];
+  for (const sql of migrations) {
+    apply(database, [sql]);
+    const tables = byTable(listColumns(database)).map(([table]) => table);
+    for (const table of tables.filter((one) => known.length > 0 && !known.includes(one))) {
+      const references = database
+        .prepare('SELECT DISTINCT "table" AS target FROM pragma_foreign_key_list(?)')
+        .all(table);
+      for (const { target } of references) {
+        if (known.includes(String(target))) found.push(`${table} -> ${String(target)}`);
+      }
+    }
+    known = tables;
+  }
+  return found.toSorted();
 }
 
 /**
@@ -253,6 +263,16 @@ describe('migrations', () => {
       expectOnlyAdditions(example);
     });
 
+    it.each(complete)('are let through by a release that has the database of $file', ({ sql }) => {
+      const database = new DatabaseSync(':memory:');
+      database.exec(sql);
+      const applied = database.prepare('SELECT name FROM d1_migrations').all();
+      const waiting = all.filter(({ file }) => !applied.some(({ name }) => name === file));
+      for (const { file, sql: next } of waiting) {
+        applyWithoutLoss(database, { name: file, sql: next });
+      }
+    });
+
     it('may add a property, and not change or rename one', () => {
       const change = (questions: (record: object) => object): Migration[] => [
         { version: currentSchemaVersion() + 1, description: 'A change', tables: { questions } },
@@ -319,6 +339,32 @@ describe('migrations', () => {
 
   it('may add something', () => {
     expect(() => tryWithData([...released, add, rebuild('name, value, updated_at')])).not.toThrow();
+  });
+
+  it('may only take away what they name', () => {
+    const drop = 'DROP TABLE concept_references;';
+    expect(() => tryWithData([...released, drop])).toThrow(
+      'The next one loses or changes the table concept_references',
+    );
+    const named = `-- loses: concept_references, questions.difficulty\n${drop}
+      ALTER TABLE questions DROP COLUMN difficulty;`;
+    expect(() => tryWithData([...released, named])).not.toThrow();
+  });
+
+  it('leave a database in which the version before can still delete everything', () => {
+    // It does not know a table that is new, and the database refuses to delete what somebody still refers to. Leave out REFERENCES, as `board_frames`
+    // does. If that is impossible, say in docs/database.md what does not work after going back.
+    expect(newReferences(released)).toEqual([
+      'attempts -> documents',
+      'attempts -> question_reviews',
+      'attempts -> questions',
+      'attempts -> workspaces',
+      'board_drawings -> drawings',
+      'question_references -> questions',
+      'subpages -> workspaces',
+      'templates -> documents',
+      'templates -> workspaces',
+    ]);
   });
 
   it.each([

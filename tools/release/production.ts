@@ -18,6 +18,8 @@ const PAUSE = 15_000;
 
 export interface StoredBackup {
   path: string;
+  /** What is in it, as SQL. */
+  statements: readonly string[];
   tables: number;
   rows: number;
 }
@@ -95,6 +97,7 @@ export function createProduction(wrangler: Wrangler, pause = PAUSE) {
         const tables = checks.slice(1).map(({ answer }) => answer);
         return {
           path,
+          statements,
           tables: tables.length,
           rows: tables.reduce((sum, { rows }) => sum + rows, 0),
         };

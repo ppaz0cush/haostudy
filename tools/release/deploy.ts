@@ -56,7 +56,8 @@ try {
       commit,
       migrations: readdirSync('server/migrations')
         .filter((name) => name.endsWith('.sql'))
-        .toSorted(),
+        .toSorted()
+        .map((name) => ({ name, sql: readFileSync(`server/migrations/${name}`, 'utf8') })),
       startedAt: new Date(),
       production: createProduction(wranglerWith(COMPLETE)),
       checkServer: async () => (await checkServer(settings.address, { commit })).forEach(tell),
