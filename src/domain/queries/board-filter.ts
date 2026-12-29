@@ -1,9 +1,10 @@
 import type { Board } from '../entities/board';
-import type { Id } from '../entities/common';
+import type { Id, Priority } from '../entities/common';
 import {
   linkFact,
   matchConditions,
   NO_CONDITIONS,
+  valueFact,
   type BoardField,
   type Conditions,
   type Fact,
@@ -18,6 +19,7 @@ export interface BoardFilter {
   /** The concepts on the board. */
   conceptIds: Id[];
   conceptMatch: LinkMatch;
+  priorities: Priority[];
   advanced: Conditions<BoardField>;
 }
 
@@ -27,6 +29,7 @@ export const EMPTY_BOARD_FILTER: BoardFilter = {
   topicMatch: 'any',
   conceptIds: [],
   conceptMatch: 'any',
+  priorities: [],
   advanced: NO_CONDITIONS,
 };
 
@@ -37,6 +40,7 @@ const wordsOf = ({ name, description }: Board) => `${name} ${description}`;
 const factsWith = (conceptsOn: ConceptsOn): Record<BoardField, Fact<Board>> => ({
   topics: linkFact(({ topicIds }) => topicIds),
   concepts: linkFact(({ id }) => conceptsOn(id)),
+  priority: valueFact(({ priority }) => priority),
   words: {
     has: ([text]) => {
       const words = queryWords(String(text));
@@ -45,7 +49,7 @@ const factsWith = (conceptsOn: ConceptsOn): Record<BoardField, Fact<Board>> => (
   },
 });
 
-/** Different properties must all match, and so must the advanced filter. */
+/** Values inside one property are alternatives; different properties must all match, and so must the advanced filter. */
 export function filterBoards(
   boards: Iterable<Board>,
   filter: BoardFilter,
@@ -59,6 +63,7 @@ export function filterBoards(
     (board) =>
       hasTopics(board.topicIds) &&
       hasConcepts(conceptsOn(board.id)) &&
+      (filter.priorities.length === 0 || filter.priorities.includes(board.priority)) &&
       containsWords(wordsOf(board), words) &&
       meetsConditions(board),
   );

@@ -152,6 +152,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
     description: board.description,
     topicIds: board.topics.map(topicId),
     subpageIds: [],
+    priority: board.priority ?? 'low',
     hiddenRelationshipIds: [],
     ...history(200),
     datesSetAt: null,

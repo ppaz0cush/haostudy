@@ -259,6 +259,15 @@ const MIGRATIONS: readonly Migration[] = [
     description: 'Concepts and questions have no references to other websites any more',
     tables: { concepts: withoutReferences, questions: withoutReferences },
   },
+  {
+    version: 15,
+    description: 'Boards have a priority, and their views a filter for it',
+    tables: {
+      boards: (record: object) => ({ priority: 'low', ...record }),
+      savedViews: (view: { scope?: string; filter?: object }) =>
+        view.scope === 'boards' ? { ...view, filter: { priorities: [], ...view.filter } } : view,
+    },
+  },
 ];
 
 const INITIAL_SCHEMA_VERSION = 1;

@@ -119,6 +119,7 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     description: value('description'),
     topicIds: ids('board_topics', 'board_id', 'topic_id'),
     subpageIds: ids('board_subpages', 'board_id', 'subpage_id'),
+    priority: value('priority'),
     hiddenRelationshipIds: ids('board_hidden_relationships', 'board_id', 'relationship_id'),
     ...timestamps,
     datesSetAt,

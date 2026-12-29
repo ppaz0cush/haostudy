@@ -430,6 +430,10 @@
     "subpageIds": {
       "type": "string[]"
     },
+    "priority": {
+      "type": "string",
+      "values": "high medium low"
+    },
     "hiddenConnectionIds": {
       "type": "string[]"
     },

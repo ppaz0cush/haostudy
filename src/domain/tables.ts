@@ -64,9 +64,9 @@ export const TABLES: Readonly<Record<SubpageScope, Table>> = {
     hiddenOnSubpages: ['subpages', 'concepts', 'reviews', 'updated'],
   },
   boards: {
-    columns: ['name', 'description', 'topics', 'subpages', 'concepts', ...DATES],
+    columns: ['name', 'description', 'topics', 'subpages', 'priority', 'concepts', ...DATES],
     unsorted: ['description', 'topics'],
-    groupings: ['topic', 'subpage'],
+    groupings: ['topic', 'subpage', 'priority'],
     filter: EMPTY_BOARD_FILTER,
     sorting: [{ id: 'updated', desc: true }],
     hiddenColumns: [],

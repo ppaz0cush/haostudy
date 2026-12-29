@@ -1,5 +1,6 @@
-import { CalendarClock, CopyPlus, Tags, Text, Trash2 } from 'lucide-react';
+import { CalendarClock, CopyPlus, Flag, Tags, Text, Trash2 } from 'lucide-react';
 import {
+  APP_SCOPE,
   boardScope,
   createNewBoard,
   createNewConcept,
@@ -27,17 +28,18 @@ import {
   type NodePlacement,
   type Tx,
 } from '@/domain';
-import { openDatesEditor } from '@/features/knowledge';
+import { openDatesEditor, PRIORITY_CHOICES } from '@/features/knowledge';
 import { choosePagesEntry } from '@/features/subpages';
 import { openTopicPicker } from '@/features/topics';
 import { textIn } from '@/shared/lib/form-text';
 import { plural } from '@/shared/lib/format';
 import { live } from '@/shared/lib/live';
 import { usePreferences } from '@/shared/preferences';
+import { choiceEntries } from '@/shared/ui/choices';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { LineInput } from '@/shared/ui/Input';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
-import { openPopover } from '@/shared/ui/overlays';
+import { openMenu, openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 
 const NONE: readonly Id[] = [];
@@ -49,12 +51,19 @@ export const boardActions = {
   },
 
   duplicate(board: Board): Board {
-    const { name, description, topicIds, subpageIds, hiddenRelationshipIds } = board;
+    const { name, description, topicIds, subpageIds, priority, hiddenRelationshipIds } = board;
     const nodes = selectNodesByBoard(useEntities.getState()).get(board.id) ?? [];
     return transact({ label: 'Duplicate board' }, (tx) =>
       createBoard(
         tx,
-        { name: `${name} (copy)`, description, topicIds, subpageIds, hiddenRelationshipIds },
+        {
+          name: `${name} (copy)`,
+          description,
+          topicIds,
+          subpageIds,
+          priority,
+          hiddenRelationshipIds,
+        },
         new Map(nodes.map((node) => [node.conceptId, node])),
       ),
     );
@@ -95,6 +104,16 @@ export const boardActions = {
     });
   },
 
+  /** Without a scope, for one board on its own page: its own undo history. */
+  choosePriority(
+    anchor: PopupAnchor,
+    ids: readonly Id[],
+    current?: Board['priority'],
+    scope?: string,
+  ): void {
+    openMenu(anchor, priorityEntries(ids, current, scope));
+  },
+
   /** Adds the topics that are chosen to all of these boards. */
   addTopics(anchor: PopupAnchor, ids: readonly Id[]): void {
     openTopicPicker(anchor, { get: () => NONE, subscribe: () => () => {} }, (added) => {
@@ -111,6 +130,23 @@ export const boardActions = {
     });
   },
 };
+
+const priorityEntries = (
+  ids: readonly Id[],
+  current?: Board['priority'],
+  scope = ids.length === 1 ? boardScope(ids[0]!) : APP_SCOPE,
+) =>
+  choiceEntries(PRIORITY_CHOICES, current, (priority) => {
+    transact({ label: 'Set priority', scope }, (tx) => {
+      for (const id of ids) updateBoard(tx, id, { priority });
+    });
+    if (ids.length > 1) {
+      toast({
+        title: `Set priority for ${plural(ids.length, 'board')}`,
+        action: { label: 'Undo', onClick: undoHandle(scope) },
+      });
+    }
+  });
 
 export const chooseBoardTopics = (anchor: PopupAnchor, boardId: Id, scope?: string) =>
   openTopicPicker(
@@ -166,6 +202,12 @@ export const boardMenu = (
     label: 'Edit description…',
     icon: Text,
     onSelect: () => openDescriptionEditor(anchor, board.id, options.scope),
+  },
+  {
+    type: 'submenu',
+    label: 'Priority',
+    icon: Flag,
+    items: priorityEntries([board.id], board.priority, options.scope),
   },
   {
     label: 'Topics…',

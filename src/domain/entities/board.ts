@@ -1,5 +1,5 @@
 import { shownLines } from '../lines';
-import type { ColorName, EditableTimestamps, Id, Timestamps } from './common';
+import type { ColorName, EditableTimestamps, Id, Priority, Timestamps } from './common';
 
 export const NODE_SHAPES = [
   'rounded',
@@ -19,6 +19,7 @@ export interface Board extends EditableTimestamps {
   topicIds: readonly Id[];
   /** The subpages of Boards that it was put on. */
   subpageIds: readonly Id[];
+  priority: Priority;
   /** Global relationships the user chose not to draw on this board. */
   hiddenRelationshipIds: readonly Id[];
 }

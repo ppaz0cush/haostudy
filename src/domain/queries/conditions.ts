@@ -76,6 +76,7 @@ export type ConceptField = (typeof CONCEPT_FIELDS)[number];
 export const BOARD_FIELDS = [
   'topics',
   'concepts',
+  'priority',
   'words',
 ] as const satisfies readonly ConditionField[];
 export type BoardField = (typeof BOARD_FIELDS)[number];

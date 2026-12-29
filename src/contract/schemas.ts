@@ -129,6 +129,7 @@ export const COLLECTION_SCHEMAS = {
     description: z.string(),
     topicIds: ids,
     subpageIds: ids,
+    priority: z.enum(PRIORITIES),
     hiddenRelationshipIds: ids,
     ...editableTimestamps,
   }),
@@ -220,6 +221,8 @@ export const COLLECTION_SCHEMAS = {
         topicMatch: z.enum(LINK_MATCHES),
         conceptIds: z.array(id),
         conceptMatch: z.enum(LINK_MATCHES),
+        // The version before this filter saves views without it, if somebody goes back to that one.
+        priorities: z.array(z.enum(PRIORITIES)).default([]),
         advanced: advanced(BOARD_FIELDS),
       }),
     }),

@@ -208,6 +208,16 @@ describe('data from earlier versions', () => {
     ]);
   });
 
+  it.each(FILES)(
+    '%s: a board has the lowest priority until somebody has chosen one',
+    async (file) => {
+      const { boards } = (await (await openTab()).readBackup(backupIn(file))).collections;
+      expect(boards.map(({ priority }) => priority)).toEqual([
+        versionOf(file) < 15 ? 'low' : 'high',
+      ]);
+    },
+  );
+
   it.each(FILES)('%s: pages have what was put on them', async (file) => {
     const { collections } = await (await openTab()).readBackup(backupIn(file));
     const { subpages, concepts, questions, boards, savedViews } = collections;

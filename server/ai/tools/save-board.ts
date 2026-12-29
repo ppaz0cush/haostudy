@@ -61,7 +61,7 @@ export const saveBoardTool = defineChange({
   title: 'Save a board',
   description: `Creates a board, or changes one that exists. A board is a picture that the user arranges: some of his concepts, and every connection between them, which it draws by itself. A concept is on a board at most once and can be on many.
 
-Without \`id\` it is a new board, which needs a name. List the concepts in \`nodes\` without x and y: they are arranged from top to bottom by the direction of their connections, so connect them first (save_connections). To create concepts, connections and the board together, use create_graph.
+Without \`id\` it is a new board, which needs a name. List the concepts in \`nodes\` without x and y: they are arranged from top to bottom by the direction of their connections, so connect them first (save_connections). Leave out priority unless the user has said it. To create concepts, connections and the board together, use create_graph.
 
 With \`id\`, only the fields that you send change. \`nodes\` puts more concepts on the board, below what is there, and moves or restyles those that you send with a place or look. Everything else stays where the user has put it: do not rearrange his boards unless he asks for it. \`arrange\` puts the whole board in order. \`hiddenConnectionIds\` are connections that this board does not draw. This list, topicIds, subpageIds and the description are replaced as a whole: read the board first (fetch), and send its \`version\` along.`,
   effect: 'changes',

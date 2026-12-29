@@ -138,9 +138,33 @@ The app SHALL let the user write, change and empty the description of a board fr
 - **WHEN** the user presses Escape while editing the description
 - **THEN** it stays as it was before
 
+### Requirement: Priority of a board
+
+The app SHALL let the user give a board the priority High, Medium or Low, as for concepts and questions: in the list, for one board or for all that are selected, with P or from the menu, and in the header of an open board. A new board SHALL begin with Low unless the user has chosen another default.
+
+#### Scenario: Boards from before
+
+- **WHEN** the user opens or restores boards from before there was a priority
+- **THEN** all of them have Low, and nothing else about them is different, including when they were modified
+
+#### Scenario: Most important first
+
+- **WHEN** the user sorts or groups the list by priority
+- **THEN** the order is High, Medium, Low, not that of the alphabet
+
+#### Scenario: On an open board
+
+- **WHEN** the user clicks the priority in the header and chooses another one
+- **THEN** it is saved, and Ctrl+Z on that board takes it back
+
+#### Scenario: Copy
+
+- **WHEN** the user duplicates a board
+- **THEN** the copy has the same priority
+
 ### Requirement: List of boards
 
-The app SHALL list all boards in a table with the same features as that of the concepts: filtered by words, by topic, by the concepts on them and with the advanced filter, sorted, grouped by topic, and with views that are saved for boards alone.
+The app SHALL list all boards in a table with the same features as that of the concepts: filtered by words, by topic, by priority, by the concepts on them and with the advanced filter, sorted, grouped by topic or priority, and with views that are saved for boards alone.
 
 #### Scenario: Boards that show something
 
@@ -155,7 +179,7 @@ The app SHALL list all boards in a table with the same features as that of the c
 #### Scenario: Several boards
 
 - **WHEN** the user selects several boards
-- **THEN** topics are added to all of them, or all are deleted, in one step that can be undone as one
+- **THEN** topics are added to all of them, all get the same priority, or all are deleted, in one step that can be undone as one
 - **AND** the menu of a board is about that board alone, also while others are selected
 
 ### Requirement: Undo per board
@@ -189,7 +213,7 @@ The app SHALL undo and redo everything done on a board, including renaming and c
 
 #### Scenario: Undo in the list of boards
 
-- **WHEN** the user renames a board, chooses its topics or describes it in the list of boards, and presses Ctrl+Z there
+- **WHEN** the user renames a board, chooses its topics or priority, or describes it in the list of boards, and presses Ctrl+Z there
 - **THEN** that change is taken back, and nothing older
 
 ### Requirement: Keys on a board

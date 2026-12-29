@@ -2,6 +2,7 @@ import { Ellipsis, Hand, MousePointer2, Plus, Redo2, Search, Undo2, Waypoints } 
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { Board } from '@/domain';
+import { PriorityBadge } from '@/features/knowledge';
 import { SubpageTags } from '@/features/subpages';
 import { TopicTags } from '@/features/topics';
 import { routes } from '@/navigation';
@@ -12,6 +13,7 @@ import { Button, IconButton } from '@/shared/ui/Button';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { ValueButton } from '@/shared/ui/Property';
 import { boardActions, boardMenu } from './board-actions';
 import { redoOnBoard, undoOnBoard, useBoardHistory } from './board-history';
 import { arrangeMenu, hiddenConnectionsMenu, type BoardCommands } from './board-menus';
@@ -63,7 +65,18 @@ export function BoardHeader({
               <SubpageTags ids={board.subpageIds} linked />
             </span>
           )}
-          {plural(conceptCount, 'concept')}, {plural(connectionCount, 'connection')}
+          {!heading && (
+            <ValueButton
+              label="Priority"
+              onOpen={(anchor) => boardActions.choosePriority(anchor, [board.id], board.priority)}
+            >
+              <PriorityBadge priority={board.priority} />
+            </ValueButton>
+          )}
+          <span>
+            {plural(conceptCount, 'concept')}
+            <span className="@max-4xl:hidden">, {plural(connectionCount, 'connection')}</span>
+          </span>
         </span>
       }
       actions={

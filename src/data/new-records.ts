@@ -19,7 +19,7 @@ import { createPersistedStore, inParts, z } from '@/shared/lib/persisted-store';
 interface NewRecordDefaults {
   concepts: Pick<Concept, 'status' | 'priority' | 'topicIds'>;
   questions: Pick<Question, 'status' | 'priority' | 'confidence' | 'topicIds'>;
-  boards: Pick<Board, 'topicIds'>;
+  boards: Pick<Board, 'priority' | 'topicIds'>;
 }
 
 const status = z.enum(STATUSES);
@@ -32,13 +32,16 @@ export const useNewRecordDefaults = createPersistedStore<NewRecordDefaults>(
   {
     concepts: inParts<NewRecordDefaults['concepts']>(
       { status, priority, topicIds },
-      { status: 'new', priority: 'medium', topicIds: [] },
+      { status: 'new', priority: 'low', topicIds: [] },
     ),
     questions: inParts<NewRecordDefaults['questions']>(
       { status, priority, confidence: z.literal(CONFIDENCE_LEVELS).nullable(), topicIds },
       { status: 'new', priority: 'medium', confidence: null, topicIds: [] },
     ),
-    boards: inParts<NewRecordDefaults['boards']>({ topicIds }, { topicIds: [] }),
+    boards: inParts<NewRecordDefaults['boards']>(
+      { priority, topicIds },
+      { priority: 'low', topicIds: [] },
+    ),
   },
   // Otherwise a tab that was open before would bring back the old ones with its next change.
   { syncTabs: true },
@@ -75,4 +78,12 @@ export const createNewBoard = (
   draft: Parameters<typeof createBoard>[1],
   concepts?: Parameters<typeof createBoard>[2],
 ): Board =>
-  createBoard(tx, { ...draft, topicIds: topicsFor(tx, draft.topicIds, 'boards') }, concepts);
+  createBoard(
+    tx,
+    {
+      ...useNewRecordDefaults.getState().boards,
+      ...draft,
+      topicIds: topicsFor(tx, draft.topicIds, 'boards'),
+    },
+    concepts,
+  );

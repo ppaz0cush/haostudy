@@ -116,6 +116,7 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     description: 'Overview',
     subpageIds: ['sub_3'],
     topicIds,
+    priority: 'high',
     hiddenRelationshipIds: ['rel_1'],
     datesSetAt,
     ...stamps,

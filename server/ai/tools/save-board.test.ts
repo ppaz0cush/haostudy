@@ -104,3 +104,27 @@ it('changes nothing when a part of it is wrong, or when somebody was faster', as
     nodes: [{ conceptId: a, x: 10, y: 20 }],
   });
 });
+
+it('gives a board the lowest priority unless one is said, and finds it by its priority', async () => {
+  const plain = await save({ name: 'Plain' });
+  const urgent = await save({ name: 'Khẩn 🔥', priority: 'high' });
+  expect((await read(plain.id)).priority).toBe('low');
+  expect((await read(urgent.id)).priority).toBe('high');
+  const named = async (priority: string[]) =>
+    (
+      await ai.use<{ items: { name: string }[] }>('list_records', {
+        kind: 'boards',
+        priority,
+        job: undefined,
+      })
+    ).items.map(({ name }) => name);
+  expect(await named(['high'])).toEqual(['Khẩn 🔥']);
+
+  await save({ id: plain.id, version: plain.version, priority: 'medium' });
+  expect(await named(['medium'])).toEqual(['Plain']);
+  expect(await named(['low'])).toEqual([]);
+  // What is not sent stays.
+  const { version } = await read(urgent.id);
+  await save({ id: urgent.id, version, name: 'Renamed' });
+  expect(await named(['high'])).toEqual(['Renamed']);
+});

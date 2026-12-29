@@ -270,6 +270,7 @@ export function awkwardContent(): WorkspaceSnapshot {
           description: '',
           subpageIds: ['sub_b'],
           topicIds: ['top_2', 'top_1'],
+          priority: 'high',
           hiddenRelationshipIds: ['rel_1'],
           ...editable,
         },

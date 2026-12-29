@@ -14,7 +14,7 @@ export function createConcept(tx: Tx, draft: ConceptDraft): Concept {
     topicIds: [],
     subpageIds: [],
     status: 'new',
-    priority: 'medium',
+    priority: 'low',
     documentId: null,
     archivedAt: null,
     ...draft,

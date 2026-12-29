@@ -1,4 +1,4 @@
-import { EMPTY_QUESTION_FILTER, NO_CONDITIONS } from '@/domain';
+import { EMPTY_BOARD_FILTER, EMPTY_QUESTION_FILTER, NO_CONDITIONS } from '@/domain';
 import { describe, expect, it } from 'vitest';
 import {
   currentSchemaVersion,
@@ -117,6 +117,45 @@ describe('upgrading data of an earlier version', () => {
     expect(filter.advanced).toEqual(NO_CONDITIONS);
   });
 
+  it('gives boards the lowest priority, and only their views a filter for it', () => {
+    expect(migrateRecord('boards', { id: 'a', updatedAt: 'then' }, 13)).toEqual({
+      id: 'a',
+      updatedAt: 'then',
+      priority: 'low',
+    });
+    expect(migrateRecord('boards', { id: 'a', priority: 'high' }, 13)).toMatchObject({
+      priority: 'high',
+    });
+    const view = (scope: string) => ({ id: 'a', scope, filter: { text: 'x' } });
+    expect(migrateRecord('savedViews', view('boards'), 13)).toEqual({
+      ...view('boards'),
+      filter: { text: 'x', priorities: [] },
+    });
+    expect(migrateRecord('savedViews', view('concepts'), 13)).toEqual(view('concepts'));
+  });
+
+  it('accepts a view of boards without priorities, as the version before saves it after going back', () => {
+    const { priorities: _, ...filter } = EMPTY_BOARD_FILTER;
+    const view = COLLECTION_SCHEMAS.savedViews.parse({
+      id: 'viw_1',
+      name: 'Mine',
+      scope: 'boards',
+      filter,
+      layout: {
+        sorting: [],
+        hiddenColumns: [],
+        columnOrder: [],
+        columnWidths: {},
+        groupBy: null,
+      },
+      subpageIds: [],
+      order: 0,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    expect(view.filter).toEqual(EMPTY_BOARD_FILTER);
+  });
+
   it('gives questions the status "new"', () => {
     const old = { id: 'a', title: 'Why?', confidence: 5 };
     expect(migrateRecord('questions', old, 5)).toMatchObject({ ...old, status: 'new' });
@@ -126,9 +165,9 @@ describe('upgrading data of an earlier version', () => {
 
   it('puts everything that was there before on no page', () => {
     for (const table of ['concepts', 'questions', 'boards', 'savedViews'] as const) {
-      expect(migrateRecord(table, { id: 'a' }, 11)).toEqual({ id: 'a', subpageIds: [] });
+      expect(migrateRecord(table, { id: 'a' }, 11)).toMatchObject({ id: 'a', subpageIds: [] });
       const recent = { id: 'a', subpageIds: ['sub_1'] };
-      expect(migrateRecord(table, recent, 11)).toEqual(recent);
+      expect(migrateRecord(table, recent, 11)).toMatchObject(recent);
     }
   });
 
