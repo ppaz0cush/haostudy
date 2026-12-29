@@ -32,10 +32,11 @@ export async function release(plan: Plan): Promise<void> {
 
   let bookmark: string | null = null;
   if (applied.length > 0) {
-    bookmark = await production.bookmark();
     const time = plan.startedAt.toISOString().slice(0, 19).replaceAll(':', '-');
     const backup = await production.backUp(`before-release/${time}-${commit.slice(0, 7)}`);
     tell(`Backup of the database: ${backup.path} (tables: ${backup.tables}, rows: ${backup.rows})`);
+    // Only now: copying can take minutes, and what the user writes meanwhile must not be missing after going back.
+    bookmark = await production.bookmark();
     tell(`State of the database before the release, for Time Travel: ${bookmark}`);
   }
 

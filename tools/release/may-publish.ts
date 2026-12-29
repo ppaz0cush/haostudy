@@ -11,14 +11,12 @@ export interface Request {
   commit: string;
   /** The branch from which the workflow was started. */
   startedFrom: string;
-  /** The user has ticked "Publish without asking again". */
-  isConfirmed: boolean;
+  /** Nobody has started it: "Check" has passed on main. */
+  isAutomatic: boolean;
 }
 
-const SETUP = 'See docs/deployment-setup.md.';
-
-/** Fails with a reason in words for the user. */
-export async function findCommit(request: Request, ask: AskGitHub): Promise<string> {
+/** Fails with a reason in words for the user. Null when nothing has to be done, because a newer commit will be published. */
+export async function findCommit(request: Request, ask: AskGitHub): Promise<string | null> {
   if (request.startedFrom !== 'refs/heads/main') {
     throw new Error('Start this workflow from the branch "main", which has the checked versions.');
   }
@@ -26,7 +24,7 @@ export async function findCommit(request: Request, ask: AskGitHub): Promise<stri
   if (wanted !== 'main' && !/^[0-9a-f]{7,40}$/.test(wanted)) {
     throw new Error(`"${wanted}" is not the name of a commit, which looks like 1a2b3c4.`);
   }
-  await requireApproval(request, ask);
+  await requireProtection(ask);
 
   const found = (await ask(`/commits/${wanted}`)) as { sha: string } | null;
   if (!found) throw new Error(`There is no commit ${wanted}.`);
@@ -35,13 +33,15 @@ export async function findCommit(request: Request, ask: AskGitHub): Promise<stri
   if (!['identical', 'behind'].includes(difference?.status ?? '')) {
     throw new Error(`The commit ${wanted} is not on the branch "main".`);
   }
+  // The checks of an earlier commit can end after those of a later one, and would bring the website back to it.
+  if (request.isAutomatic && difference?.status !== 'identical') return null;
   await requireChecks(sha, ask);
   return sha;
 }
 
 async function requireChecks(sha: string, ask: AskGitHub): Promise<void> {
   const answer = (await ask(
-    `/actions/workflows/check.yml/runs?event=push&head_sha=${sha}&per_page=1`,
+    `/actions/workflows/check.yml/runs?event=push&branch=main&head_sha=${sha}&per_page=1`,
   )) as { workflow_runs: { status: string; conclusion: string | null }[] } | null;
   const latest = answer?.workflow_runs[0];
   if (latest?.conclusion === 'success') return;
@@ -53,38 +53,35 @@ async function requireChecks(sha: string, ask: AskGitHub): Promise<void> {
   throw new Error(`The checks of the commit ${sha.slice(0, 7)} ${state}. See "Check" in Actions.`);
 }
 
-/**
- * GitHub asks for an approval only in public repositories, unless somebody pays. In a private one, starting the workflow
- * by hand and ticking the box has to be enough.
- */
-async function requireApproval({ isConfirmed }: Request, ask: AskGitHub): Promise<void> {
+/** In a public repository, only the settings of GitHub keep the access to Cloudflare away from other branches. */
+async function requireProtection(ask: AskGitHub): Promise<void> {
   const environment = (await ask('/environments/production')) as {
-    protection_rules?: { type: string }[];
     deployment_branch_policy: { custom_branch_policies: boolean } | null;
   } | null;
-  const asks = environment?.protection_rules?.some(({ type }) => type === 'required_reviewers');
-  // Not "Protected branches only": while no branch is protected, that allows all of them.
-  if (asks && environment?.deployment_branch_policy?.custom_branch_policies) return;
+  // Not "Protected branches only": without a protected branch of the old kind, that allows all of them.
+  if (environment?.deployment_branch_policy?.custom_branch_policies) return;
   const repository = (await ask('')) as { private: boolean };
-  if (!repository.private) {
-    throw new Error(
-      `GitHub has to ask you before anything is published, and must give the access to Cloudflare to the branch "main" only. The environment "production" needs a required reviewer, and "Selected branches and tags" with the branch "main". ${SETUP}`,
-    );
-  }
-  if (!isConfirmed) {
-    throw new Error(
-      'GitHub cannot ask for an approval in this private repository. If you really want to publish, start the workflow again and tick "Publish without asking again".',
-    );
-  }
+  if (repository.private) return;
+  throw new Error(
+    'GitHub must give the access to Cloudflare to the branch "main" only. The environment "production" needs "Selected branches and tags" with the branch "main". See docs/deployment-setup.md.',
+  );
 }
 
 if (process.argv[1] === import.meta.filename) {
-  const { COMMIT = '', CONFIRMED, GITHUB_REF = '', GITHUB_OUTPUT } = process.env;
+  const { COMMIT = '', IS_AUTOMATIC, GITHUB_REF = '', GITHUB_OUTPUT } = process.env;
   try {
-    const request = { commit: COMMIT, startedFrom: GITHUB_REF, isConfirmed: CONFIRMED === 'true' };
+    const request = {
+      commit: COMMIT,
+      startedFrom: GITHUB_REF,
+      isAutomatic: IS_AUTOMATIC === 'true',
+    };
     const commit = await findCommit(request, askGitHub);
-    tell(`The commit ${commit} may be published.`);
-    if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `commit=${commit}\n`);
+    tell(
+      commit
+        ? `The commit ${commit} may be published.`
+        : 'Nothing to do: "main" has a newer commit, which is published when its checks have passed.',
+    );
+    if (commit && GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `commit=${commit}\n`);
   } catch (error) {
     tellFailure(error);
   }

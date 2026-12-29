@@ -108,7 +108,7 @@ Nothing has to be set. An option such as `--port` or `--data` counts more than i
 | `HAOSTUDY_STATE`                     | Set by `start` and `dev` to tell Vite where the data is. Never set it yourself                        |
 | `X_LOCAL_OBSERVABILITY`              | `true` lets Cloudflare's runtime record every request again. Off, because nothing deletes the records |
 
-Those of a release exist only at GitHub ([deployment](deployment-setup.md#github)).
+Those of a release are at GitHub ([deployment](deployment-setup.md#the-environment-production)).
 
 ## Files that nothing uses
 

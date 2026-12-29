@@ -1,8 +1,7 @@
 # The website
 
 How HaoStudy gets to the internet, on Cloudflare's free plan, and how to go back. Cloudflare runs the app and its server, keeps the database (D1)
-and the files (R2). GitHub checks every version. An agent publishes one from the computer of the user when the user says so. What was needed once, and what is
-prepared but not switched on: [deployment-setup.md](deployment-setup.md).
+and the files (R2). GitHub checks every version, and publishes what comes to `main`. What was needed for that once: [deployment-setup.md](deployment-setup.md).
 
 **Where it is.** The address and the numbers of the account and the database are in `~/.config/haostudy/website.env` on the computer of the user, and
 not here, because this repository is public. Wrangler, Cloudflare's tool, is signed in there for all projects of the user.
@@ -30,18 +29,24 @@ one that the app uses.
 
 ## How a release works
 
-`npm run release` publishes the present commit. It refuses when something is not committed, when the commit is not on `main` at
-GitHub, or when GitHub has not checked it with success.
-Then it builds the app, copies the database into `haostudy-backups`, applies the migrations, publishes the app, and opens it like a visitor: is it
-the expected version, is it protected, does it refuse strangers? It says what it does and prints nothing private. All of it takes about a minute. The
+**Merging into `main` publishes, and nobody is asked again.** When "Check" has passed there, the workflow "Deploy" starts by itself. When it has not, nothing is
+published and the website stays as it is. When several changes arrive together, only the newest is published, with all of them in it. A change is finished
+when "Deploy" is green as well, about three minutes after the merge.
+
+It builds the app, copies the database into `haostudy-backups`, applies the migrations, publishes the app, and opens it like a visitor: is it
+the expected version, is it protected, does it refuse strangers? It says what it does and prints nothing private. All of it takes one to two minutes. The
 last part of that is waiting: for some seconds, only a part of Cloudflare's computers has the new version. Single files can need up to a minute
 longer. A page that stays empty in that minute works as soon as it is loaded again, because no browser remembers that a file was missing.
 
 Every step starts only when the one before has worked. When one fails, the message says what is true now and how to go back. Nothing goes
 back by itself, because only you know whether something was written since.
 
-Close the app in all browsers during a release. A copy of the database that is different from the database stops the release, and while
-Cloudflare copies it, the app has to wait.
+The app can stay open. While Cloudflare copies the database, saving waits for a moment. When something is saved during the copy, it is not exact and is made
+again, for up to some minutes; whoever writes without any pause for that long stops the release, and nothing has changed then. An open page goes on working, and
+asks to be loaded again when it needs something that the new version does not have. What was written is still there afterwards.
+
+**By hand:** _Actions, Deploy, Run workflow_ at GitHub publishes the newest commit once more, for example after a failure. `npm run release` does the same from the
+computer of the user when GitHub cannot. It refuses what is not on `main`, or was not checked with success.
 
 ## Going back
 
@@ -56,7 +61,8 @@ It does not end the connections of AIs. Versions from before 2026-12-28 refuse t
 back because he does not trust an AI disconnects it first, in _Settings, AI access_.
 
 Before that, every open tab has to say that everything is saved: when the newer version stores more, the earlier one cannot read what a tab had not saved yet, and
-keeps it aside until the newer one is back. And the next release brings back what you went away from, so `docs/STATUS.md` has to say that it was taken back, and why.
+keeps it aside until the newer one is back. And the next merge publishes again what you went away from, so take it back on `main` as well before anything else is merged. A migration and what is stored have to stay, or every release is refused:
+[how](maintenance.md#going-back-when-an-update-was-bad).
 
 **An earlier state of the data** removes everything that was saved since. Only when data is damaged or gone, and first look at the _History_
 of the document and at _Earlier data_ in the settings. Download a backup of the present state before.
@@ -65,7 +71,7 @@ of the document and at _Earlier data_ in the settings. Download a backup of the 
 | ---------------------------- | ------------------------------- | -------------------------------------------- |
 | Time Travel at Cloudflare    | Every minute of the last 7 days | The database, in its place. It can be undone |
 | `before-release/` in storage | Every release, for good         | The database, as a new one next to the old\* |
-| `scheduled/` in storage      | Every night, when switched on   | The same                                     |
+| `by-hand/` in storage        | When an agent made one          | The same                                     |
 | Backups from the settings    | When you made one               | Everything including images, on any computer |
 
 \* What it writes counts for the [daily limit](#costs-and-limits), about two rows for each one in the copy: 32,675 rows wrote 66,841. More than
@@ -83,7 +89,7 @@ says otherwise.
 
 **What cannot be guessed:**
 
-- Only `npm run release` publishes. `wrangler deploy` would leave out the backup and the checks. `node tools/release/smoke-test.ts https://<address>` checks any
+- Only "Deploy" and `npm run release` publish. `wrangler deploy` would leave out the backup and the checks. `node tools/release/smoke-test.ts https://<address>` checks any
   address, and `node tools/release/back-up.ts` stores a copy at any time.
 - Wrangler is signed in on the user's computer for all of his projects, so never sign it out. Run it in an empty folder outside of the project and with
   `--name haostudy`: inside, it reads `wrangler.jsonc`, whose database id leads nowhere on purpose. Without a terminal, it answers its own questions with yes.
@@ -93,7 +99,7 @@ says otherwise.
   writes no rows. Browsers notice it and load everything again.
 - **A stored copy:** get it with `wrangler r2 object get haostudy-backups/before-release/<name>.sql.gz --remote`, unpack it, and put it into a new database with
   `wrangler d1 execute <name> --remote --file backup.sql`. `npm run tool -- integrity --from backup.sql` looks for damage before. Then the new id goes into
-  `website.env`, and a release follows. An import that a daily limit has stopped does not go on: `wrangler d1 info <database>` says how much each project has written
+  `website.env` and into the secret at GitHub, and a release follows. An import that a daily limit has stopped does not go on: `wrangler d1 info <database>` says how much each project has written
   today.
 - **Which database is in use:** `haostudy`, until a stored copy was restored. `wrangler versions view <version> --name haostudy --json` shows its id.
 - `wrangler d1 export` is no backup: it damages texts with a line break and the characters `\n`, which is common in code, and long ones cannot be read back.

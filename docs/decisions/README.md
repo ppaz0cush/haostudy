@@ -21,3 +21,4 @@ context, decision, consequences.
 | [0013](0013-finished-versions.md)               | Only what is on `main` opens the user's data               |
 | [0014](0014-expectations.md)                    | Agents get expectations, not instructions                  |
 | [0015](0015-ai-connection.md)                   | AIs connect with the server, by the open standard          |
+| [0016](0016-merging-publishes.md)               | Merging publishes, and there is no backup every night      |

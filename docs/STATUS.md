@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-28. It only has what is true now, because Git has the history. A test limits its length._
+_Last updated: 2026-12-29. It only has what is true now, because Git has the history. A test limits its length._
 
 **Phase:** published for the user on 2026-12-26, on his own Cloudflare account, and in use. Since then every version that is finished goes there; the newest one lets
 AIs do everything that the user can do in the app, and takes back whatever they have done. The version before the server, which kept everything in the browser, is the tag `before-server`.
@@ -22,7 +22,8 @@ everything with a key ([api.md](api.md)).
 ## Now
 
 **The website.** Its address and the numbers of the account are in `~/.config/haostudy/website.env` on the user's computer, and not here, because this
-repository is public. `/api/v1/health` there says which commit runs. `npm run release` publishes, only when the user asks for it ([publishing](deployment.md)).
+repository is public. `/api/v1/health` there says which commit runs. What is merged into `main` is published by itself when its
+checks have passed ([publishing](deployment.md)).
 
 **Next:**
 
@@ -30,8 +31,7 @@ repository is public. `/api/v1/health` there says which commit runs. `npm run re
    ([testing.md](testing.md#performance)).
 2. The user starts with his real notes, on the website only. He said on 2026-12-26 that he has none in the version before, and emptied the website himself.
    Fix what he finds first.
-3. A backup every night, before he has written much: at GitHub it needs a token that only he can create, on his computer a key of the app
-   ([deployment-setup.md](deployment-setup.md#backup-every-night)). The budget alert at Cloudflare is not set up either.
+3. The budget alert at Cloudflare is not set up ([deployment-setup.md](deployment-setup.md#at-cloudflare)).
 
 What was built: [tasks](../openspec/changes/add-backend/tasks.md). Why it is built this way: [decision 0010](decisions/0010-server.md) and the
 README of `src/data`. Four independent audits, two security reviews and a review of the whole project have looked at it. Their findings are fixed or
@@ -54,8 +54,8 @@ nothing was lost. What goes wrong on the server is under Observability at Cloudf
   chosen again. A program should stay below 500 searches a day.
 - Undo history ends when the app is closed. Ctrl+Z does not undo restoring an earlier text; the message and the history do.
 - Files that nothing uses any more are only deleted by a command (`npm run tool -- clean-files`), and not in the published app.
-- The website makes no backup on its own, except for a copy before each release. Cloudflare can go back to every minute of the last 7 days, and the app reminds of
-  downloading one after a week. One every night needs the user ([deployment.md](deployment-setup.md#backup-every-night)).
+- The website is copied before each release, and Cloudflare can go back to every minute of the last 7 days. The app reminds of downloading a backup after a week.
+  The user has decided on 2026-12-29 that this is enough: do not propose a backup every night ([decision 0016](decisions/0016-merging-publishes.md)).
 - The demo content for topics other than Redis was written by a smaller model and only spot-checked. Do not
   learn from it without verifying.
 

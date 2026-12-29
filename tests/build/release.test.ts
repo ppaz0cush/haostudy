@@ -139,7 +139,7 @@ async function run(
     commit: COMMIT,
     migrations,
     startedAt: new Date('2027-01-02T03:04:05Z'),
-    production: createProduction(cloudflare.wrangler),
+    production: createProduction(cloudflare.wrangler, 0),
     checkServer: async () => {
       cloudflare.asked.push('smoke test');
       await checkServer();
@@ -157,8 +157,14 @@ async function run(
 
 describe('a release', () => {
   it('makes a backup before it changes anything, and looks at the result', async () => {
-    const { told, failure, changes } = await run(fakeCloudflare());
+    const cloudflare = fakeCloudflare();
+    const { told, failure, changes } = await run(cloudflare);
     expect(failure).toBeNull();
+    const at = (command: string) =>
+      cloudflare.asked.findIndex((asked) => asked.startsWith(command));
+    // The user may write while the database is copied, and going back must not remove that.
+    expect(at('d1 time-travel')).toBeGreaterThan(at('r2 object put'));
+    expect(at('d1 time-travel')).toBeLessThan(at('d1 migrations apply'));
     expect(changes).toEqual([
       'd1 export haostudy',
       'r2 object put haostudy-backups/before-release/2027-01-02T03-04-05-0123456.sql.gz',
@@ -172,10 +178,11 @@ describe('a release', () => {
   });
 
   it('copies the database again when the user has saved something at the same time', async () => {
-    const exports = ["VALUES ('before')", "VALUES ('as stored')"];
+    // He goes on writing for a while, because nobody has told him about the release.
+    const exports = [...Array<string>(9).fill("VALUES ('before')"), "VALUES ('as stored')"];
     const { failure, changes } = await run(fakeCloudflare({ exports }));
     expect(failure).toBeNull();
-    expect(changes.filter((change) => change === 'd1 export haostudy')).toHaveLength(2);
+    expect(changes.filter((change) => change === 'd1 export haostudy')).toHaveLength(10);
   });
 
   it('changes nothing when the backup is not the same as the database', async () => {

@@ -14,7 +14,7 @@ function listen(): () => string {
   return () => said.mock.calls.map(([text]) => String(text)).join('');
 }
 
-it('reads what a release or the nightly backup has stored, without a warning', async () => {
+it('reads what a release has stored, without a warning', async () => {
   const folder = await filledData();
   const file = join(temporaryFolder().path, 'backup.sql');
   const heard = listen();
