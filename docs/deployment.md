@@ -33,7 +33,7 @@ one that the app uses.
 published and the website stays as it is. When several changes arrive together, only the newest is published, with all of them in it. A change is finished
 when the website has it, about three minutes after the merge: "Deploy" is green, and `/api/v1/health` there names its commit or a later one.
 
-It builds the app, copies the database into `haostudy-backups`, applies the migrations, publishes the app, and opens it like a visitor: is it
+It builds the app, copies the database into `haostudy-backups`, tries the migrations with that copy, applies them, publishes the app, and opens it like a visitor: is it
 the expected version, is it protected, does it refuse strangers? It says what it does and prints nothing private. All of it takes one to two minutes. The
 last part of that is waiting: for some seconds, only a part of Cloudflare's computers has the new version. Single files can need up to a minute
 longer. A page that stays empty in that minute works as soon as it is loaded again, because no browser remembers that a file was missing.
@@ -124,12 +124,14 @@ website. For the demo content, this took half a minute.
 ## When a migration fails
 
 The new version was not published, and the app keeps running as before. Your data is as it was, so there is nothing to go back to. The message
-of the release says which of these two it was:
+of the release says which of these it was:
 
+- **"This happened with a copy of the data."** The database itself was not touched. The file cannot be applied to your data, or would lose or change something in it, and
+  the message says what.
 - **"All migrations were applied, only the answer got lost."** The connection broke at the last moment. Start the release again.
 - **It names a file that failed.** Nothing of that one was applied. If several were waiting, the ones before it stay.
 
-For the second, an agent finds the cause with a copy of the real data: the backup of this release, which the message names. Migrations that only fail with
+For the first and the last, an agent finds the cause with a copy of the real data: the backup of this release, which the message names. Migrations that only fail with
 real data are the reason why the backup comes first. A file that was never applied may be corrected ([database.md](database.md)).
 
 ## Investigating problems

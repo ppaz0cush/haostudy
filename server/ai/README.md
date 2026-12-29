@@ -79,6 +79,9 @@ curl -s "$(cat .wrangler/address)mcp" -H "Authorization: Bearer $KEY" -H 'Conten
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"query":"redis"}}}'
 ```
 
+**There, an AI can also `draw`** ([server/testing/draw-tool.ts](../testing/draw-tool.ts)): whoever tries out boards needs some with something on them, and has no hands. It makes boards of both types, puts drawings into texts, and changes a
+drawing as somebody on another computer would. It is test code, and no build contains it.
+
 ## How it stays complete
 
 An AI has to be able to do whatever the user can do, except drawing. So the tests compare the app with the tools and name everything that no tool has:
