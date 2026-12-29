@@ -4,6 +4,7 @@ import {
   type Id,
   type Relationship,
 } from '../entities';
+import { frameOf, isInside } from '../queries/frames';
 import { indexBy } from '../queries/indexes';
 import { idsIn, linkFieldsOf } from '../references';
 import type { CollectionName, Collections, Tx } from '../transaction';
@@ -25,7 +26,9 @@ export function fitRestored(tx: Tx, now: Lookup, restored: readonly RecordRef[])
     restored.filter((record) => record.collection === collection).map(({ id }) => id);
 
   fitRelationships(tx, now, idsOf('relationships'));
+  for (const id of idsOf('boardFrames')) fitFrame(tx, id);
   fitBoardNodes(tx, now, idsOf('boardNodes'));
+  for (const id of idsOf('boardFrames')) refillFrame(tx, now, id);
   fitReviews(tx, now, idsOf('questionReviews'));
   recountReviews(tx, now, idsOf('questions'));
   for (const id of idsOf('attempts')) fitAttempt(tx, id);
@@ -67,6 +70,7 @@ function fitBoardNodes(tx: Tx, now: Lookup, ids: readonly Id[]): void {
   if (ids.length === 0) return;
   const byConcept = indexBy(tx.list('boardNodes'), ({ conceptId }) => [conceptId]);
   for (const id of ids) {
+    dropMissingFrame(tx, id);
     const node = tx.get('boardNodes', id);
     if (!node || now.get('boardNodes', id)) continue;
     const { boardId, conceptId } = node;
@@ -80,6 +84,31 @@ function fitBoardNodes(tx: Tx, now: Lookup, ids: readonly Id[]): void {
       tx.remove('boardNodes', id);
     }
   }
+}
+
+function fitFrame(tx: Tx, id: Id): void {
+  const frame = tx.get('boardFrames', id);
+  if (frame && !tx.get('boards', frame.boardId)) tx.remove('boardFrames', id);
+}
+
+/**
+ * A frame that returns to its board is as if it was drawn again: what is inside and in no other frame belongs to it. Those that
+ * were in it say so themselves, unless it was drawn and deleted before anything was saved. Then nobody has noted it.
+ */
+function refillFrame(tx: Tx, now: Lookup, id: Id): void {
+  const frame = tx.get('boardFrames', id);
+  if (!frame || now.get('boardFrames', id) || !now.get('boards', frame.boardId)) return;
+  const frames = { get: (frameId: Id) => tx.get('boardFrames', frameId) };
+  for (const node of tx.list('boardNodes')) {
+    if (node.boardId !== frame.boardId || !isInside(frame, node) || frameOf(node, frames)) continue;
+    tx.update('boardNodes', node.id, { frameId: id });
+  }
+}
+
+function dropMissingFrame(tx: Tx, nodeId: Id): void {
+  const frameId = tx.get('boardNodes', nodeId)?.frameId;
+  if (frameId && !tx.get('boardFrames', frameId))
+    tx.update('boardNodes', nodeId, { frameId: null });
 }
 
 function fitReviews(tx: Tx, now: Lookup, ids: readonly Id[]): void {
@@ -150,6 +179,7 @@ export function repairReferences(tx: Tx, records: readonly RecordRef[]): void {
       tx.update('relationships', id, { typeId: FALLBACK_RELATIONSHIP_TYPE_ID });
     }
   }
+  for (const { id } of existing('boardFrames')) fitFrame(tx, id);
   const nodes = existing('boardNodes');
   const placeOf = ({ boardId, conceptId }: BoardNode) => `${boardId} ${conceptId}`;
   const byPlace = nodes.length > 0 ? indexBy(tx.list('boardNodes'), (it) => [placeOf(it)]) : null;
@@ -159,7 +189,7 @@ export function repairReferences(tx: Tx, records: readonly RecordRef[]): void {
       ?.some(({ id }) => id !== node.id && tx.get('boardNodes', id));
     if (isThere || !tx.get('boards', node.boardId) || !tx.get('concepts', node.conceptId)) {
       tx.remove('boardNodes', node.id);
-    }
+    } else dropMissingFrame(tx, node.id);
   }
   for (const { id, questionId } of existing('questionReviews')) {
     if (!tx.get('questions', questionId)) tx.remove('questionReviews', id);
@@ -197,6 +227,9 @@ export function afterDeletion<K extends CollectionName>(
   }
   if (collection === 'relationships' && isDeleted('relationshipTypes', after.typeId as Id)) {
     after.typeId = FALLBACK_RELATIONSHIP_TYPE_ID;
+  }
+  if (collection === 'boardNodes' && isDeleted('boardFrames', after.frameId as Id)) {
+    after.frameId = null;
   }
   if (collection === 'attempts' && isDeleted('questionReviews', after.reviewId as Id)) {
     after.reviewId = null;

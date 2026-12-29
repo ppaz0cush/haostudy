@@ -7,6 +7,7 @@ const OWNERS: Partial<Record<CollectionName, readonly [field: string, owner: Col
     ['sourceId', 'concepts'],
     ['targetId', 'concepts'],
   ],
+  boardFrames: [['boardId', 'boards']],
   boardNodes: [
     ['boardId', 'boards'],
     ['conceptId', 'concepts'],

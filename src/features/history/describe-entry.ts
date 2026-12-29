@@ -15,14 +15,16 @@ export const NOUNS: Record<CollectionName, [string, string]> = {
   savedViews: ['view', 'views'],
   templates: ['template', 'templates'],
   relationships: ['connection', 'connections'],
+  boardFrames: ['frame', 'frames'],
   boardNodes: ['place on a board', 'places on boards'],
   questionReviews: ['review', 'reviews'],
   attempts: ['attempt', 'attempts'],
 };
 const TABLES = Object.keys(NOUNS) as CollectionName[];
-/** What belongs to something else. Connections, attempts and views can also be deleted on their own. */
+/** What belongs to something else. Connections, attempts, frames and views can also be deleted on their own. */
 const BELONGINGS: readonly CollectionName[] = [
   'relationships',
+  'boardFrames',
   'boardNodes',
   'questionReviews',
   'attempts',

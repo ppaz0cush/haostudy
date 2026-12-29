@@ -268,6 +268,11 @@ const MIGRATIONS: readonly Migration[] = [
         view.scope === 'boards' ? { ...view, filter: { priorities: [], ...view.filter } } : view,
     },
   },
+  {
+    version: 16,
+    description: 'Boards have frames, and a concept on a board can be in one of them',
+    tables: { boardNodes: (node: object) => ({ frameId: null, ...node }) },
+  },
 ];
 
 const INITIAL_SCHEMA_VERSION = 1;

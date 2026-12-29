@@ -90,6 +90,7 @@ const LEAVES: readonly TableName[] = [
   'savedViews',
   'attempts',
   'boardNodes',
+  'boardFrames',
   'relationships',
   'templates',
 ];

@@ -3,6 +3,7 @@ import {
   Compass,
   EyeOff,
   Focus,
+  Frame,
   Grid3x3,
   Maximize,
   MessageCircleQuestion,
@@ -20,11 +21,20 @@ import {
   Waypoints,
   X,
 } from 'lucide-react';
-import { boardScope, selectQuestionsByConcept, transact, useEntities } from '@/data';
 import {
+  boardScope,
+  selectFramesByBoard,
+  selectNodesByBoard,
+  selectQuestionsByConcept,
+  transact,
+  useEntities,
+} from '@/data';
+import {
+  frameOf,
   NODE_SHAPES,
   setRelationshipsHidden,
   type Board,
+  type BoardFrame,
   type BoardNode,
   type ColorName,
   type Id,
@@ -36,6 +46,7 @@ import { capitalize, plural } from '@/shared/lib/format';
 import { setPreferences, usePreferences } from '@/shared/preferences';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { colorEntries } from '@/shared/ui/color-menu';
+import { sayBoth } from './board-actions';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 
 /** What the menus can do; implemented by the canvas. */
@@ -54,8 +65,14 @@ export interface BoardCommands {
   keepSuggestions: (conceptIds: readonly Id[]) => void;
   dismissSuggestions: (conceptIds: readonly Id[]) => void;
   restyle: (nodeIds: readonly Id[], style: Partial<Pick<BoardNode, 'shape' | 'color'>>) => void;
-  arrange: (kind: 'layered' | 'organic', nodeIds?: readonly Id[]) => void;
-  remove: (nodeIds: readonly Id[]) => void;
+  /** Of a frame, everything in it. */
+  arrange: (kind: 'layered' | 'organic', ids?: readonly Id[]) => void;
+  remove: (nodeIds: readonly Id[], frameIds?: readonly Id[]) => void;
+  /** Around these nodes, or with its corner at a place on the screen. Its title is typed next. */
+  addFrame: (around: readonly Id[] | { x: number; y: number }) => void;
+  recolorFrames: (frameIds: readonly Id[], color: ColorName) => void;
+  putInFrame: (nodeIds: readonly Id[], frameId: Id | null) => void;
+  select: (nodeIds: readonly Id[]) => void;
   addConceptAt: (client: { x: number; y: number }) => void;
   /** At the nearest place where the new one covers nothing. */
   addConceptNear: (client: { x: number; y: number }) => void;
@@ -93,6 +110,92 @@ function appearanceMenu(
         checked: current?.shape === shape,
         onSelect: () => commands.restyle(nodeIds, { shape }),
       })),
+    },
+  ];
+}
+
+/** Which of the frames of the board these nodes are in. */
+function frameMenu(nodes: readonly BoardNode[], commands: BoardCommands): MenuEntry {
+  const state = useEntities.getState();
+  const frames = selectFramesByBoard(state).get(nodes[0]?.boardId ?? '') ?? [];
+  const nodeIds = nodes.map(({ id }) => id);
+  const current = new Set(nodes.map((node) => frameOf(node, state.boardFrames)?.id ?? null));
+  const isInAny = [...current].some((id) => id !== null);
+  return {
+    type: 'submenu',
+    label: 'Frame',
+    icon: Frame,
+    items: [
+      ...frames
+        .toSorted((a, b) => a.title.localeCompare(b.title))
+        .map(({ id, title, color }) => ({
+          label: title,
+          tone: color,
+          checked: current.size === 1 && current.has(id),
+          onSelect: () => commands.putInFrame(nodeIds, id),
+        })),
+      ...(frames.length > 0 ? [{ type: 'separator' } as const] : []),
+      {
+        label: 'New frame around it',
+        icon: Plus,
+        shortcut: SHORTCUTS.boardFrame.keys,
+        onSelect: () => commands.addFrame(nodeIds),
+      },
+      {
+        label: 'Take out of frame',
+        icon: X,
+        disabled: !isInAny,
+        onSelect: () => commands.putInFrame(nodeIds, null),
+      },
+    ],
+  };
+}
+
+const frameColorMenu = (
+  frames: readonly BoardFrame[],
+  commands: Pick<BoardCommands, 'recolorFrames'>,
+): MenuEntry => ({
+  type: 'submenu',
+  label: 'Background',
+  icon: Palette,
+  items: colorEntries(frames.length === 1 ? frames[0]!.color : undefined, (color) =>
+    commands.recolorFrames(
+      frames.map(({ id }) => id),
+      color,
+    ),
+  ),
+});
+
+/** For a frame itself. */
+export function frameItselfMenu(frame: BoardFrame, commands: BoardCommands): MenuEntry[] {
+  const state = useEntities.getState();
+  const inside = (selectNodesByBoard(state).get(frame.boardId) ?? [])
+    .filter((node) => frameOf(node, state.boardFrames)?.id === frame.id)
+    .map(({ id }) => id);
+  return [
+    {
+      label: 'Rename',
+      icon: Pencil,
+      shortcut: SHORTCUTS.boardRename.keys,
+      onSelect: () => commands.rename(frame.id),
+    },
+    frameColorMenu([frame], commands),
+    { type: 'separator' },
+    {
+      label: 'Select what is in it',
+      icon: MousePointer2,
+      hint: plural(inside.length, 'concept'),
+      disabled: inside.length === 0,
+      onSelect: () => commands.select(inside),
+    },
+    ...(inside.length > 1 ? [arrangeMenu(commands, inside, 'Arrange what is in it')] : []),
+    { type: 'separator' },
+    {
+      label: 'Remove frame',
+      icon: X,
+      hint: 'keeps its concepts',
+      shortcut: SHORTCUTS.boardRemove.keys,
+      onSelect: () => commands.remove([], [frame.id]),
     },
   ];
 }
@@ -163,6 +266,7 @@ export function nodeMenu(node: BoardNode, commands: BoardCommands): MenuEntry[] 
     },
     { type: 'separator' },
     ...appearanceMenu([node.id], commands, node),
+    frameMenu([node], commands),
     {
       type: 'submenu',
       label: 'Interview questions',
@@ -194,20 +298,41 @@ export function nodeMenu(node: BoardNode, commands: BoardCommands): MenuEntry[] 
   ];
 }
 
-export function selectionMenu(nodes: readonly BoardNode[], commands: BoardCommands): MenuEntry[] {
+export function selectionMenu(
+  nodes: readonly BoardNode[],
+  frames: readonly BoardFrame[],
+  commands: BoardCommands,
+): MenuEntry[] {
   const nodeIds = nodes.map((node) => node.id);
+  const frameIds = frames.map((frame) => frame.id);
+  const label: MenuEntry = { type: 'label', label: sayBoth(nodes.length, frames.length) };
+  if (nodes.length === 0) {
+    return [
+      label,
+      frameColorMenu(frames, commands),
+      { type: 'separator' },
+      {
+        label: 'Remove frames',
+        icon: X,
+        hint: 'keeps their concepts',
+        shortcut: SHORTCUTS.boardRemove.keys,
+        onSelect: () => commands.remove([], frameIds),
+      },
+    ];
+  }
   const conceptIds = nodes.map((node) => node.conceptId);
   return [
-    { type: 'label', label: plural(nodes.length, 'concept') },
+    label,
     { label: 'Highlight connections', icon: Focus, onSelect: () => commands.focus(conceptIds, 1) },
     ...appearanceMenu(nodeIds, commands),
-    arrangeMenu(commands, nodeIds),
+    ...(frames.length > 0 ? [frameColorMenu(frames, commands)] : [frameMenu(nodes, commands)]),
+    arrangeMenu(commands, [...nodeIds, ...frameIds]),
     { type: 'separator' },
     {
       label: 'Remove from board',
       icon: X,
       shortcut: SHORTCUTS.boardRemove.keys,
-      onSelect: () => commands.remove(nodeIds),
+      onSelect: () => commands.remove(nodeIds, frameIds),
     },
     {
       label: 'Delete concepts everywhere',
@@ -244,21 +369,22 @@ export function suggestionMenu(
 
 export const arrangeMenu = (
   commands: Pick<BoardCommands, 'arrange'>,
-  nodeIds?: readonly Id[],
+  ids?: readonly Id[],
+  label = ids ? 'Arrange selection' : 'Arrange all',
 ): MenuEntry => ({
   type: 'submenu',
-  label: nodeIds ? 'Arrange selection' : 'Arrange all',
+  label,
   icon: Waypoints,
   items: [
     {
       label: 'In layers',
       hint: 'follows directions',
-      onSelect: () => commands.arrange('layered', nodeIds),
+      onSelect: () => commands.arrange('layered', ids),
     },
     {
       label: 'By closeness',
       hint: 'groups related',
-      onSelect: () => commands.arrange('organic', nodeIds),
+      onSelect: () => commands.arrange('organic', ids),
     },
   ],
 });
@@ -288,6 +414,12 @@ export function paneMenu(
       icon: Plus,
       hint: 'double-click',
       onSelect: () => commands.addConceptAt(client),
+    },
+    {
+      label: 'Add frame here',
+      icon: Frame,
+      shortcut: SHORTCUTS.boardFrame.keys,
+      onSelect: () => commands.addFrame(client),
     },
     { type: 'separator' },
     arrangeMenu(commands),

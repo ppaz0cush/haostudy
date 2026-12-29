@@ -1,5 +1,6 @@
 import {
   File,
+  Frame,
   FileText,
   Hash,
   Lightbulb,
@@ -31,6 +32,7 @@ const ICONS: Partial<Record<TrashEntry['items'][number]['table'], LucideIcon>> =
   questions: MessageCircleQuestion,
   attempts: Timer,
   boards: Workflow,
+  boardFrames: Frame,
   topics: Hash,
   subpages: File,
   relationships: Spline,

@@ -1,5 +1,6 @@
 export * from './attempts';
 export * from './boards';
+export * from './frames';
 export * from './concepts';
 export * from './dates';
 export * from './ordering';

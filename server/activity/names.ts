@@ -30,6 +30,7 @@ const NAMED_AFTER: { readonly [K in Ref['table']]?: readonly string[] } = {
 /** Where the user finds what has no page of its own. */
 const FOUND_AT: { readonly [K in Ref['table']]?: string } = {
   relationships: 'sourceId',
+  boardFrames: 'boardId',
   boardNodes: 'boardId',
   questionReviews: 'questionId',
   attempts: 'questionId',

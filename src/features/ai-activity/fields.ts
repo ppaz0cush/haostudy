@@ -4,6 +4,7 @@ import {
   confidenceLabel,
   type Attempt,
   type Board,
+  type BoardFrame,
   type BoardNode,
   type Concept,
   type Confidence,
@@ -69,6 +70,15 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     line: 'Line',
     order: 'Order',
   } satisfies LabelsOf<RelationshipType>,
+  frame: {
+    boardId: 'Board',
+    title: 'Title',
+    color: 'Color',
+    x: 'Position',
+    y: 'Position',
+    width: 'Size',
+    height: 'Size',
+  } satisfies LabelsOf<BoardFrame>,
   node: {
     boardId: 'Board',
     conceptId: 'Concept',
@@ -78,6 +88,7 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     height: 'Size',
     shape: 'Shape',
     color: 'Color',
+    frameId: 'Frame',
   } satisfies LabelsOf<BoardNode>,
   review: {
     questionId: 'Question',
@@ -132,6 +143,7 @@ const labelOf = (type: ActivityType, name: string): string =>
 const IN_SENTENCES: Readonly<Record<string, string>> = {
   archivedAt: 'whether it is archived',
   parentId: 'the page that it is in',
+  frameId: 'the frame that it is in',
   sourceId: 'where it begins',
   targetId: 'where it ends',
   directed: 'its direction',

@@ -1,5 +1,5 @@
 import { createNewBoard, transact, undoHandle, useEntities } from '@/data';
-import { addConceptToBoard, findFreeSpots, type Id } from '@/domain';
+import { addConceptToBoard, findFreeSpots, withTitle, type Id } from '@/domain';
 import { plural } from '@/shared/lib/format';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker, type Option } from '@/shared/ui/OptionPicker';
@@ -40,7 +40,10 @@ function BoardPicker({
         typeof target === 'string' ? tx.get('boards', target) : createNewBoard(tx, target);
       if (!chosen) return null;
       const existing = tx.list('boardNodes').filter((node) => node.boardId === chosen.id);
-      findFreeSpots(existing, conceptIds.length).forEach((spot, index) => {
+      // Not into a frame, which he does not see from here.
+      const frames = tx.list('boardFrames').filter((frame) => frame.boardId === chosen.id);
+      const taken = [...existing, ...frames.map(withTitle)];
+      findFreeSpots(taken, conceptIds.length).forEach((spot, index) => {
         addConceptToBoard(tx, chosen.id, conceptIds[index]!, spot);
       });
       return chosen;

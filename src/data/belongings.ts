@@ -16,6 +16,7 @@ import { revert } from './revert';
 /** These can be part of others, and are deleted with them. */
 const PARTS: readonly TableName[] = [
   'relationships',
+  'boardFrames',
   'boardNodes',
   'questionReviews',
   'attempts',

@@ -26,6 +26,8 @@ type Values = Readonly<Record<string, unknown>>;
 const FIXED = ['id', 'updatedAt', 'datesSetAt', 'reviewCount', 'lastReviewedAt', 'scope'];
 const FIXED_IN: { [K in CollectionName]?: readonly string[] } = {
   boardNodes: ['boardId', 'conceptId'],
+  // What is in it would have to move as well.
+  boardFrames: ['boardId', 'x', 'y', 'width', 'height'],
 };
 
 /** Gives some fields the values that they had before a change. `seen` is the present version that the caller has read. */

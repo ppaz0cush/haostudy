@@ -1,9 +1,12 @@
 import { getViewportForBounds, type ReactFlowInstance } from '@xyflow/react';
 import type { Box } from './geometry';
-import type { ConceptNode, RelationshipEdge } from './types';
+import type { CanvasNode, RelationshipEdge } from './types';
 import { FIT_VIEW } from './fit-view';
 
-type Flow = ReactFlowInstance<ConceptNode, RelationshipEdge>;
+type Flow = Pick<
+  ReactFlowInstance<CanvasNode, RelationshipEdge>,
+  'setViewport' | 'getViewport' | 'flowToScreenPosition' | 'fitBounds'
+>;
 
 function boundsOf(boxes: readonly Box[]): Box {
   const x = Math.min(...boxes.map((box) => box.x));

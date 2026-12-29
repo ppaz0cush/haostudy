@@ -139,7 +139,7 @@ export function measureInteractions({ board, boardName, nodes, questions }: Size
       requestAnimationFrame(loop);
       (window as { frameTimes?: number[] }).frameTimes = frames;
     });
-    const gesture = async (from: { x: number; y: number }) => {
+    const gesture = async (from: { x: number; y: number }, down = -1) => {
       await page.evaluate(
         () => void ((window as { frameTimes?: number[] }).frameTimes!.length = 0),
       );
@@ -148,7 +148,7 @@ export function measureInteractions({ board, boardName, nodes, questions }: Size
       for (let step = 1; step <= 90; step++) {
         await page.mouse.move(
           from.x + Math.sin(step / 8) * 160,
-          from.y - Math.abs(Math.sin(step / 11)) * 200,
+          from.y + down * Math.abs(Math.sin(step / 11)) * 200,
         );
       }
       await page.mouse.up();
@@ -156,10 +156,24 @@ export function measureInteractions({ board, boardName, nodes, questions }: Size
         (window as unknown as { frameTimes: number[] }).frameTimes.slice(1),
       );
     };
-    for (const [name, frames] of [
+    const moved: [string, number[]][] = [
       ['Pan the canvas (frame time)', await gesture(start)],
       ['Drag a node (frame time)', await gesture(await centerOf(node(page, 'redis')))],
-    ] as const) {
+    ];
+    // Around everything, which is the most that can be dragged at once.
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Shift+F');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Shift+1');
+    await page.waitForTimeout(600);
+    // Close to the edge, the canvas would move as well.
+    for (let step = 0; step < 2; step++) {
+      await page.getByRole('button', { name: 'Zoom out' }).click();
+      await page.waitForTimeout(200);
+    }
+    const title = await centerOf(page.locator('.canvas-frame-title'));
+    moved.push(['Drag a frame with all nodes (frame time)', await gesture(title, 1)]);
+    for (const [name, frames] of moved) {
       report(name, frames, 17.5);
       const slow = frames.filter((time) => time > 34).length;
       expect(slow / frames.length, `${name}: share of dropped frames`).toBeLessThan(0.05);

@@ -110,7 +110,12 @@ export function saveOne<
 }
 
 /** Lists that only say what to add or to take off. */
-const ADDS: ReadonlySet<string> = new Set(['nodes', 'removeConceptIds']);
+const ADDS: ReadonlySet<string> = new Set([
+  'nodes',
+  'removeConceptIds',
+  'frames',
+  'removeFrameIds',
+]);
 const TEXTS: ReadonlySet<string> = new Set(['description', 'note']);
 
 /** The user may have added a sentence or a topic since the AI has read it. A new title or status replaces nothing that he would miss. */
@@ -125,7 +130,11 @@ function requireNothingReplaced(given: object): void {
   );
 }
 
-function accept<S extends z.ZodType>(schema: S, given: object, wrongPlace: string): z.output<S> {
+export function accept<S extends z.ZodType>(
+  schema: S,
+  given: object,
+  wrongPlace: string,
+): z.output<S> {
   const { success, data, error } = schema.safeParse(given);
   if (success) return data;
   const [issue] = error.issues;

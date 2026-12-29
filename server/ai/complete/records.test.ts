@@ -29,6 +29,7 @@ const LISTED: Record<TableName, ({ kind: ListKind } & Answer) | null> = {
   relationships: { kind: 'connections' },
   relationshipTypes: { kind: 'connection_kinds' },
   boards: { kind: 'boards' },
+  boardFrames: { kind: 'board_frames', boardId: 'brd_1' },
   boardNodes: { kind: 'board_nodes', boardId: 'brd_1' },
   questionReviews: { kind: 'reviews', questionId: 'qst_1' },
   attempts: { kind: 'attempts', questionId: 'qst_1' },
@@ -48,6 +49,7 @@ const CHANGED_AT: Record<TableName, string | null> = {
   relationships: '/connections',
   relationshipTypes: '/connection-kinds',
   boards: '/boards',
+  boardFrames: '/boards/{id}/frames',
   boardNodes: '/boards/{id}/nodes',
   questionReviews: '/questions/{id}/reviews',
   documents: '/documents/{id}',
@@ -104,7 +106,13 @@ it('everything that a tool can change says its version, without which the tool r
     if (!('version' in metadata)) without.push(table);
   }
   // Files, practice and attempts stay as they are, and places on a board are changed with the board.
-  expect(without.toSorted()).toEqual(['attachments', 'attempts', 'boardNodes', 'questionReviews']);
+  expect(without.toSorted()).toEqual([
+    'attachments',
+    'attempts',
+    'boardFrames',
+    'boardNodes',
+    'questionReviews',
+  ]);
 });
 
 describe('every property', () => {

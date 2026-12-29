@@ -56,6 +56,7 @@ describe('list_records', () => {
     const questionId = await program.create('/questions', { title: 'Question' });
     const needed: Record<string, object> = {
       board_nodes: { boardId },
+      board_frames: { boardId },
       reviews: { questionId },
       attempts: { questionId },
       mentions: { of: questionId },

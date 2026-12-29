@@ -11,6 +11,7 @@ export type IdPrefix =
   | 'rel'
   | 'brd'
   | 'nod'
+  | 'frm'
   | 'qst'
   | 'rev'
   | 'atm'

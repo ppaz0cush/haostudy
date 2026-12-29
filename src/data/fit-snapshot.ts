@@ -80,6 +80,7 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
       'that is taken or belongs to nothing',
       'left out',
     ),
+    describe(removed('boardFrames'), 'frame', 'on a board that does not exist', 'left out'),
     describe(removed('questionReviews'), 'review', 'of a question that does not exist', 'left out'),
     describe(removed('attempts'), 'attempt', 'at a question that does not exist', 'left out'),
     describe(
@@ -153,9 +154,12 @@ const lacksIds = (before: object, after: object): boolean =>
     return Array.isArray(ids) && Array.isArray(kept) && ids.some((id) => !kept.includes(id));
   });
 
-/** Whether a subpage is not in another one any more, because that is missing or was in one itself. */
+/** Whether a subpage or a node is not in another one or in its frame any more, because that is missing or does not fit. */
 const isMoved = (before: object, after: object): boolean =>
-  'parentId' in before && 'parentId' in after && before.parentId !== after.parentId;
+  ['parentId', 'frameId'].some(
+    (field) =>
+      (before as Record<string, unknown>)[field] !== (after as Record<string, unknown>)[field],
+  );
 
 const describe = (count: number, what: string, which: string, done: string): string | null => {
   if (count <= 0) return null;

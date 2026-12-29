@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { BoardDetail } from '../../boards/schema';
 import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
@@ -127,4 +127,90 @@ it('gives a board the lowest priority unless one is said, and finds it by its pr
   const { version } = await read(urgent.id);
   await save({ id: urgent.id, version, name: 'Renamed' });
   expect(await named(['high'])).toEqual(['Renamed']);
+});
+
+describe('frames', () => {
+  const framesOf = async (id: string) =>
+    (await program.ask<BoardDetail>('GET', `/boards/${id}?include=nodes,frames`)).frames!;
+  const contentOf = async (id: string) =>
+    Object.fromEntries((await framesOf(id)).map(({ title, conceptIds }) => [title, conceptIds]));
+
+  it('of a new board are arranged with what is in them, side by side with everything else', async () => {
+    await program.create('/connections', { sourceId: b, targetId: a });
+    const { id } = await save({
+      name: 'Mới',
+      nodes: [{ conceptId: a }, { conceptId: b }, { conceptId: c }],
+      frames: [
+        { title: 'Khoá 🔒', color: 'blue', conceptIds: [a] },
+        { title: 'Rest', conceptIds: [b] },
+      ],
+    });
+    expect(await contentOf(id)).toEqual({ 'Khoá 🔒': [a], Rest: [b] });
+    const [first, second] = await framesOf(id);
+    expect(first!.y + first!.height).toBeLessThanOrEqual(second!.y);
+    expect((await read(id)).nodes!.find(({ conceptId }) => conceptId === c)!.frameId).toBeNull();
+  });
+
+  it('are drawn around concepts where they are, unless something else is there', async () => {
+    const { id } = await save({
+      name: 'Mine',
+      nodes: [
+        { conceptId: a, x: 0, y: 0 },
+        { conceptId: b, x: 300, y: 0 },
+        { conceptId: c, x: 600, y: 0 },
+      ],
+    });
+    await save({ id, frames: [{ title: 'Near', conceptIds: [a, b] }] });
+    expect(await placesOf(id)).toMatchObject({ [a]: { x: 0, y: 0 }, [b]: { x: 300, y: 0 } });
+    await save({ id, frames: [{ title: 'Around the middle', conceptIds: [a, c] }] });
+    expect(await contentOf(id)).toEqual({ Near: [b], 'Around the middle': [a, c] });
+    const places = await placesOf(id);
+    expect(places[b]).toEqual({ x: 300, y: 0 });
+    expect(places[a]!.y).toBeGreaterThan(60);
+  });
+
+  it('change, take in more, give back and go in one call each, and undo takes all of it back', async () => {
+    const { id } = await save({
+      name: 'Mine',
+      nodes: [
+        { conceptId: a, x: 0, y: 0 },
+        { conceptId: b, x: 900, y: 0 },
+      ],
+      frames: [{ title: 'One', x: -50, y: -50, width: 300, height: 150 }],
+    });
+    const [{ id: frameId } = { id: '' }] = await framesOf(id);
+    await save({
+      id,
+      frames: [{ id: frameId, title: 'Two', color: 'green', x: 50, conceptIds: [b] }],
+    });
+    expect(await contentOf(id)).toEqual({ Two: [a, b] });
+    expect((await placesOf(id))[a]).toEqual({ x: 100, y: 0 });
+    await save({
+      id,
+      nodes: [
+        { conceptId: a, frameId: null },
+        { conceptId: c, frameId },
+      ],
+    });
+    expect(await contentOf(id)).toEqual({ Two: [b, c] });
+    const places = await placesOf(id);
+    await save({ id, removeFrameIds: [frameId] });
+    expect(await framesOf(id)).toEqual([]);
+    expect(await placesOf(id)).toEqual(places);
+  });
+
+  it('refuse what does not fit, and say why', async () => {
+    const { id } = await save({
+      name: 'Mine',
+      nodes: [{ conceptId: a, x: 0, y: 0 }],
+      frames: [{ title: 'One', x: 500, y: 500 }],
+    });
+    const [{ id: frameId } = { id: '' }] = await framesOf(id);
+    const refused = async (board: object) => (await ai.use('save_board', { id, ...board })).error;
+    expect(await refused({ frames: [{ color: 'red' }] })).toContain('frames.0.title');
+    expect(await refused({ frames: [{ title: 'X', conceptIds: [b] }] })).toContain('not on this');
+    expect(await refused({ frames: [{ id: 'frm_none', title: 'X' }] })).toContain('no frame');
+    expect(await refused({ nodes: [{ conceptId: a, x: 0, y: 0, frameId }] })).toContain('middle');
+    expect(await contentOf(id)).toEqual({ One: [] });
+  });
 });

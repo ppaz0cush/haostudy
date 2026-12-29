@@ -2,9 +2,12 @@ import type { NodeChangeset } from '@xyflow/react';
 import { useState } from 'react';
 import type { Id } from '@/domain';
 import { isSameEdge, reuseUnchanged, shallowEqual } from './build-graph';
-import type { ConceptNode, RelationshipEdge } from './types';
+import { positionOf } from './positions';
+import type { CanvasNode, RelationshipEdge } from './types';
 
-const isSameNode = (a: ConceptNode, b: ConceptNode): boolean =>
+const isSameNode = (a: CanvasNode, b: CanvasNode): boolean =>
+  a.parentId === b.parentId &&
+  a.selectable === b.selectable &&
   a.position.x === b.position.x &&
   a.position.y === b.position.y &&
   a.width === b.width &&
@@ -15,12 +18,20 @@ const isSameNode = (a: ConceptNode, b: ConceptNode): boolean =>
   shallowEqual(a.data, b.data);
 
 /** Takes over new data but keeps what only the canvas knows: selection, drag and measurements. */
-function mergeNodes(
-  next: readonly ConceptNode[],
-  current: readonly ConceptNode[],
+function mergeNodes<N extends CanvasNode>(
+  next: readonly N[],
+  current: readonly N[],
   select: ReadonlySet<string> | null,
-): ConceptNode[] {
+): N[] {
   const byId = new Map(current.map((node) => [node.id, node]));
+  const nextById = new Map(next.map((node) => [node.id, node]));
+  /** While it is dragged it stays under the pointer, also when its frame has gone or changed meanwhile. */
+  const draggedTo = (old: N, node: N) => {
+    if (old.parentId === node.parentId) return old.position;
+    const { x, y } = positionOf(old, (id) => byId.get(id));
+    const from = positionOf({ ...node, position: { x: 0, y: 0 } }, (id) => nextById.get(id));
+    return { x: x - from.x, y: y - from.y };
+  };
   const merged = next.map((node) => {
     const old = byId.get(node.id);
     const selected = select ? select.has(node.id) : (old?.selected ?? false);
@@ -30,7 +41,7 @@ function mergeNodes(
       selected,
       measured: old.measured,
       dragging: old.dragging,
-      position: old.dragging ? old.position : node.position,
+      position: old.dragging ? draggedTo(old, node) : node.position,
     };
   });
   return reuseUnchanged(merged, current, isSameNode);
@@ -40,7 +51,10 @@ function mergeNodes(
  * The canvas works on its own copy of the nodes, so dragging does not touch stored data until
  * it ends. Whenever stored data changes, the copy is updated during the same render.
  */
-export function useCanvasState(graph: { nodes: ConceptNode[]; edges: RelationshipEdge[] }) {
+export function useCanvasState<N extends CanvasNode>(graph: {
+  nodes: N[];
+  edges: RelationshipEdge[];
+}) {
   const [nodes, setNodes] = useState(graph.nodes);
   const [edges, setEdges] = useState(graph.edges);
   const [seen, setSeen] = useState(graph);
@@ -56,8 +70,7 @@ export function useCanvasState(graph: { nodes: ConceptNode[]; edges: Relationshi
   return {
     nodes,
     edges,
-    onNodesChange: (changes: NodeChangeset<ConceptNode>) =>
-      setNodes((current) => changes.applyTo(current)),
+    onNodesChange: (changes: NodeChangeset<N>) => setNodes((current) => changes.applyTo(current)),
     /** Selects exactly these nodes, including ones that are about to appear. */
     select: (nodeIds: readonly Id[]) => {
       const wanted = new Set(nodeIds);

@@ -5,9 +5,11 @@ import type { Board, Id } from '@/domain';
 import {
   CanvasActionsContext,
   GraphCanvas,
+  isConceptNode,
+  positionOf,
   useCanvasState,
   ZoomControls,
-  type ConceptNode,
+  type CanvasNode,
   type RelationshipEdge,
 } from '@/features/graph-canvas';
 import {
@@ -21,7 +23,14 @@ import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 import { usePreferences } from '@/shared/preferences';
 import { openMenu } from '@/shared/ui/overlays';
 import { anotherConnectionMenu } from './another-connection-menu';
-import { edgeMenu, nodeMenu, paneMenu, selectionMenu, suggestionMenu } from './board-menus';
+import {
+  edgeMenu,
+  frameItselfMenu,
+  nodeMenu,
+  paneMenu,
+  selectionMenu,
+  suggestionMenu,
+} from './board-menus';
 import { ALL, type BoardView, type Suggestion } from './board-view';
 import { BoardHeader } from './BoardHeader';
 import { BoardSearch } from './BoardSearch';
@@ -64,7 +73,7 @@ export function BoardWorkspace(props: BoardWorkspaceProps) {
 }
 
 function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
-  const flow = useReactFlow<ConceptNode, RelationshipEdge>();
+  const flow = useReactFlow<CanvasNode, RelationshipEdge>();
   const container = useRef<HTMLDivElement>(null);
   const tool = usePreferences((state) => state.boardTool);
   const [view, setView] = useState<BoardView>(ALL);
@@ -75,6 +84,8 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
   const [adding, setAdding] = useState<(AddRequest & { left: number; top: number }) | null>(null);
   const [searching, setSearching] = useState(false);
   const [ready, setReady] = useState(false);
+  /** Where the selection begins that is being drawn. */
+  const [selectionStart, setSelectionStart] = useState<{ x: number; y: number } | null>(null);
   const [savedViewport] = useState(() => useViewports.getState().byBoard[board.id]);
   // Otherwise the first concept of an empty board would jump from the pointer into the middle.
   const [startedEmpty] = useState(() => !selectNodesByBoard(useEntities.getState()).has(board.id));
@@ -83,17 +94,22 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
     () => new Set(selectedKey.split(' ').filter(Boolean)),
     [selectedKey],
   );
-  const graph = useBoardGraph(board, view, suggestions, selectedConceptIds);
+  const graph = useBoardGraph(
+    board,
+    view,
+    suggestions,
+    selectedConceptIds,
+    selectionStart !== null,
+  );
   const canvas = useCanvasState(graph);
   const { nodes, select } = canvas;
-  const nextKey = nodes
+  const conceptNodes = nodes.filter(isConceptNode);
+  const nextKey = conceptNodes
     .filter((node) => node.selected)
     .map((node) => node.data.conceptId)
     .join(' ');
-  if (nextKey !== selectedKey) {
-    setSelectedKey(nextKey);
-    if (nextKey) setSelectedEdgeId(null);
-  }
+  if (nextKey !== selectedKey) setSelectedKey(nextKey);
+  if (selectedEdgeId && nodes.some((node) => node.selected)) setSelectedEdgeId(null);
   // It may have been hidden, deleted or left without its concepts since. Keys must not act on it then.
   const shownEdgeId = graph.edges.some(({ id }) => id === selectedEdgeId) ? selectedEdgeId : null;
   const selectEdge = (id: Id | null) => {
@@ -130,6 +146,13 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
     return { x: left + width / 2, y: top + height / 2 };
   };
 
+  /** Around the concepts that are selected, or in the middle. */
+  const addFrame = () => {
+    const chosen = conceptNodes.filter((node) => node.selected && !isSuggestionNode(node.id));
+    if (chosen.length > 0) commands.addFrame(chosen.map(({ id }) => id));
+    else commands.addFrameNear(canvasCenter());
+  };
+
   useBoardShortcuts({
     board,
     commands,
@@ -137,35 +160,35 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
     selectedEdgeId: shownEdgeId,
     canvasCenter,
     onFind: () => setSearching(true),
+    onAddFrame: addFrame,
     isTemporary,
     clearSelection: () => selectEdge(null),
   });
 
   const revealFocus = useEffectEvent((conceptId: Id) => {
-    const node = nodes.find((candidate) => candidate.data.conceptId === conceptId);
+    const node = conceptNodes.find((candidate) => candidate.data.conceptId === conceptId);
     if (node) commands.reveal(node.id);
   });
   useEffect(() => {
     if (ready && focusConceptId) revealFocus(focusConceptId);
   }, [ready, focusConceptId]);
 
-  const conceptOf = (nodeId: string) => nodes.find((node) => node.id === nodeId)?.data.conceptId;
+  const conceptOf = (nodeId: string) =>
+    conceptNodes.find((node) => node.id === nodeId)?.data.conceptId;
   const storedNode = (nodeId: string) => useEntities.getState().boardNodes.get(nodeId);
 
-  const onDragStop = (moved: readonly ConceptNode[]) => {
-    const own = moved.filter((node) => !isSuggestionNode(node.id));
-    const changed = own.filter((node) => {
-      const stored = storedNode(node.id);
-      return stored && (stored.x !== node.position.x || stored.y !== node.position.y);
-    });
+  const storedFrame = (frameId: string) => useEntities.getState().boardFrames.get(frameId);
+
+  const onDragStop = (moved: readonly CanvasNode[]) => {
+    const places = commands.placesOf(moved.filter((node) => !isSuggestionNode(node.id)));
+    const isMoved = ({ id, x, y }: { id: Id; x: number; y: number }) => {
+      const stored = storedNode(id) ?? storedFrame(id);
+      return stored && (Math.round(stored.x) !== x || Math.round(stored.y) !== y);
+    };
     // Moving a suggestion means that it is wanted: it becomes part of the board.
-    const adopted = moved.filter((node) => isSuggestionNode(node.id));
+    const adopted = moved.filter(isConceptNode).filter((node) => isSuggestionNode(node.id));
     const placed = actions.drop(
-      changed.map((node) => ({
-        id: node.id,
-        x: Math.round(node.position.x),
-        y: Math.round(node.position.y),
-      })),
+      { nodes: places.nodes.filter(isMoved), frames: places.frames.filter(isMoved) },
       adopted.map((node) => ({
         conceptId: node.data.conceptId,
         center: {
@@ -178,6 +201,21 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
     const adoptedIds = new Set(adopted.map((node) => node.data.conceptId));
     setSuggestions(suggestions.filter(({ conceptId }) => !adoptedIds.has(conceptId)));
     select(placed);
+  };
+
+  /** Whatever the rectangle touches is selected, but a frame only when all of it is inside. */
+  const onSelectionEnd = (event: { clientX: number; clientY: number }) => {
+    if (!selectionStart) return;
+    setSelectionStart(null);
+    const end = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const [left, right] = [selectionStart.x, end.x].toSorted((a, b) => a - b) as [number, number];
+    const [top, bottom] = [selectionStart.y, end.y].toSorted((a, b) => a - b) as [number, number];
+    const enclosed = nodes.filter(
+      ({ type, position: { x, y }, width = 0, height = 0 }) =>
+        type === 'frame' && x >= left && y >= top && x + width <= right && y + height <= bottom,
+    );
+    if (enclosed.length === 0) return;
+    select([...conceptNodes.filter((node) => node.selected), ...enclosed].map(({ id }) => id));
   };
 
   /** Dropping a connection on a concept connects it; on empty space it asks for a new one. */
@@ -226,10 +264,11 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
       <BoardHeader
         board={board}
         heading={heading}
-        conceptCount={graph.nodes.length - suggestions.length}
+        conceptCount={graph.nodes.filter(isConceptNode).length - suggestions.length}
         connectionCount={graph.edges.length}
         commands={commands}
         onAdd={() => commands.addConceptNear(canvasCenter())}
+        onAddFrame={addFrame}
         onFind={() => setSearching(true)}
       />
       <div
@@ -245,6 +284,10 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
           value={{
             renamingId,
             onRename: (nodeId, title) => {
+              if (storedFrame(nodeId)) {
+                commands.actions.updateFrames([{ id: nodeId, title }], 'Rename frame');
+                return;
+              }
               const conceptId = conceptOf(nodeId);
               if (!conceptId) return;
               const scope = boardScope(board.id);
@@ -254,12 +297,22 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
             onResizeEnd: (nodeId, box) => {
               const drawn = graph.nodes.find(({ id }) => id === nodeId);
               const height = Math.round(box.height);
+              if (drawn?.type === 'frame') {
+                const { x, y } = box;
+                const place = { x: Math.round(x), y: Math.round(y) };
+                const frame = { id: nodeId, ...place, width: Math.round(box.width), height };
+                actions.updateFrames([frame], 'Resize frame');
+                return;
+              }
+              const place = positionOf({ position: box, parentId: drawn?.parentId }, (id) =>
+                graph.nodes.find((node) => node.id === id),
+              );
               actions.update(
                 [
                   {
                     id: nodeId,
-                    x: Math.round(box.x),
-                    y: Math.round(box.y),
+                    x: Math.round(place.x),
+                    y: Math.round(place.y),
                     width: Math.round(box.width),
                     // What only the lines of the title need goes away with them.
                     ...(height !== drawn?.height && { height }),
@@ -294,9 +347,15 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
               setSelectedEdgeId(null);
             }}
             onNodeDoubleClick={(_, node) => {
-              if (renamingId !== node.id) commands.open(node.data.conceptId);
+              if (renamingId === node.id) return;
+              if (isConceptNode(node)) commands.open(node.data.conceptId);
+              else commands.rename(node.id);
             }}
             onNodeDragStop={(_, __, moved) => onDragStop(moved)}
+            onSelectionStart={({ clientX: x, clientY: y }) =>
+              setSelectionStart(flow.screenToFlowPosition({ x, y }))
+            }
+            onSelectionEnd={onSelectionEnd}
             onSelectionDragStop={(_, moved) => onDragStop(moved)}
             onConnectEnd={onConnectEnd}
             connectOnClick={false}
@@ -311,18 +370,23 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
                 ({ selected: isSelected, id }) => isSelected && !isSuggestionNode(id),
               );
               const stored = storedNode(node.id);
+              const frame = storedFrame(node.id);
               if (node.selected && selected.length > 1) {
                 openMenu(
                   point,
                   selectionMenu(
                     selected.flatMap(({ id }) => storedNode(id) ?? []),
+                    selected.flatMap(({ id }) => storedFrame(id) ?? []),
                     commands,
                   ),
                 );
+              } else if (frame) {
+                select([node.id]);
+                openMenu(point, frameItselfMenu(frame, commands));
               } else if (stored) {
                 select([node.id]);
                 openMenu(point, nodeMenu(stored, commands));
-              } else {
+              } else if (isConceptNode(node)) {
                 const all = suggestions.map(({ conceptId }) => conceptId);
                 openMenu(point, suggestionMenu(node.data.conceptId, all, commands));
               }
@@ -330,7 +394,11 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
             onSelectionContextMenu={(event, selected) => {
               event.preventDefault();
               const stored = selected.flatMap(({ id }) => storedNode(id) ?? []);
-              openMenu({ x: event.clientX, y: event.clientY }, selectionMenu(stored, commands));
+              const frames = selected.flatMap(({ id }) => storedFrame(id) ?? []);
+              openMenu(
+                { x: event.clientX, y: event.clientY },
+                selectionMenu(stored, frames, commands),
+              );
             }}
             onPaneContextMenu={(event) => {
               event.preventDefault();
@@ -357,14 +425,18 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
           onClear={commands.clearView}
         />
         {searching && (
-          <BoardSearch nodes={nodes} onShow={commands.reveal} onClose={() => setSearching(false)} />
+          <BoardSearch
+            nodes={conceptNodes}
+            onShow={commands.reveal}
+            onClose={() => setSearching(false)}
+          />
         )}
         {adding && (
           <div className="absolute z-20" style={{ left: adding.left, top: adding.top }}>
             <ConceptQuickAdd
               placeholder={adding.connectFrom ? 'Connected concept' : 'Concept name'}
               getHint={(concept) =>
-                nodes.some((node) => node.data.conceptId === concept.id)
+                conceptNodes.some((node) => node.data.conceptId === concept.id)
                   ? 'on this board'
                   : undefined
               }

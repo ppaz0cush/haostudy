@@ -4,6 +4,7 @@ import {
   correctReview,
   createBoard,
   createConcept,
+  createFrame,
   createQuestion,
   createRelationship,
   createSubpage,
@@ -11,6 +12,7 @@ import {
   deleteAttempts,
   deleteBoard,
   deleteConcepts,
+  deleteFrames,
   deleteQuestions,
   deleteRelationships,
   deleteSubpage,
@@ -23,6 +25,7 @@ import {
   SUBPAGE_SCOPES,
   updateBoardNodes,
   updateConcepts,
+  updateFrames,
   updateQuestions,
   updateRelationship,
   type Confidence,
@@ -250,6 +253,39 @@ export function removeNode(world: World, tab: OpenTab): void {
   if (!node) return;
   change(world, tab, `takes ${node.id} from its board`, 'deletes', (tx) =>
     removeNodesFromBoard(tx, node.boardId, [node.id]),
+  );
+}
+
+export function drawFrame(world: World, tab: OpenTab): void {
+  const board = pickBoard(world, tab);
+  if (!board) return;
+  const title = world.words.invent('frame');
+  const look = { title, color: 'blue' as const, width: 400, height: 300 };
+  const place = placeOn(world.random);
+  change(world, tab, `draws a frame on ${board.id}`, 'replaces', (tx) =>
+    createFrame(tx, board.id, { ...look, ...place }),
+  );
+}
+
+const pickFrame = (world: World, tab: OpenTab) =>
+  world.random.pick(listsOf(tab.app).boardFrames.slice(0, FEW));
+
+/** Moves it with everything in it, or makes it larger. */
+export function changeFrame(world: World, tab: OpenTab): void {
+  const frame = pickFrame(world, tab);
+  if (!frame) return;
+  const size = world.random.below(2) > 0 ? { width: frame.width + 100 } : {};
+  const patch = { id: frame.id, ...placeOn(world.random), ...size };
+  change(world, tab, `changes ${frame.id}`, 'replaces', (tx) =>
+    updateFrames(tx, frame.boardId, [patch]),
+  );
+}
+
+export function removeFrame(world: World, tab: OpenTab): void {
+  const frame = pickFrame(world, tab);
+  if (!frame) return;
+  change(world, tab, `takes ${frame.id} away`, 'deletes', (tx) =>
+    deleteFrames(tx, frame.boardId, [frame.id]),
   );
 }
 

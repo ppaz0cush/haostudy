@@ -41,10 +41,11 @@ export const SHORTCUTS = {
   tableConfidence: { keys: 'r', label: 'Set confidence (questions)', group: 'Tables' },
 
   boardAdd: { keys: 'n', label: 'Add concept', group: 'Boards' },
+  boardFrame: { keys: 'shift+f', label: 'Add frame, around what is selected', group: 'Boards' },
   boardFind: { keys: 'mod+f', label: 'Find on board', group: 'Boards' },
   boardFit: { keys: 'shift+1', label: 'Fit to screen', group: 'Boards' },
   boardSelectAll: { keys: 'mod+a', label: 'Select all', group: 'Boards' },
-  boardRename: { keys: 'f2', label: 'Rename selected concept', group: 'Boards' },
+  boardRename: { keys: 'f2', label: 'Rename selected concept or frame', group: 'Boards' },
   boardRemove: { keys: 'delete', label: 'Remove from board', group: 'Boards' },
   boardConnect: { keys: 'r', label: 'Connect to another concept', group: 'Boards' },
   boardFocus: { keys: 'f', label: 'Highlight connections', group: 'Boards' },

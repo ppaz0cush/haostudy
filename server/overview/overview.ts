@@ -12,7 +12,7 @@ const MEANING = {
   connection:
     'Says how two concepts relate, such as "Redis uses hash slots". It reads from both sides, "Hash slots are used by Redis". What it says is its kind, or its label when the kind is not precise enough',
   board:
-    'Concepts arranged by hand on a surface. A node is the place of one concept on it. A board shows the connections between its concepts by itself',
+    'Concepts arranged by hand on a surface. A node is the place of one concept on it. A board shows the connections between its concepts by itself. A frame is a titled, colored area on one board around some of its concepts, and says nothing about them anywhere else',
   question:
     'An interview question with an answer, about any number of concepts. Its note is what the user wants to remember for the next attempt, often a weak point',
   review: 'One time that the user has practiced a question, with the confidence of that time',
