@@ -88,8 +88,14 @@ export async function openTab(network?: Network) {
 /** Opens the app in a tab. `control` breaks or delays its connection. */
 export async function openApp({
   on = 1,
+  startsLater = false,
   ...settings
-}: Partial<Network> & { /** Which computer. */ on?: number } = {}) {
+}: Partial<Network> & {
+  /** Which computer. */
+  on?: number;
+  /** The test calls `startWorkspace(app.disturbed)` itself. */
+  startsLater?: boolean;
+} = {}) {
   const control: Network = {
     isOffline: false,
     losesAnswers: false,
@@ -101,7 +107,7 @@ export async function openApp({
   const place = createTab(computerWith(on));
   const tab = await runIn(place, async () => {
     const opened = await openTab(control);
-    await opened.startWorkspace(opened.disturbed);
+    if (!startsLater) await opened.startWorkspace(opened.disturbed);
     return opened;
   });
   const app = {

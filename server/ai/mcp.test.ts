@@ -1,7 +1,8 @@
 import { env, exports } from 'cloudflare:workers';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { changePermission, createSession } from '../auth/sessions';
 import { connectAi } from '../testing/ai';
+import { ApiError } from '../http/errors';
 import { startProgram, type Program } from '../testing/program';
 import { callTool } from './mcp';
 import { TOOLS } from './tools';
@@ -97,6 +98,28 @@ it('sends neither too much, nor what has gone wrong inside', async () => {
   const broken = await call(() => Promise.reject(new Error('His own words')));
   expect(broken.isError).toBe(true);
   expect(broken.text).not.toContain('His own words');
+});
+
+it('writes down what has failed on the server, but not what the AI has asked for', async () => {
+  const { session } = await createSession(env.DB, 'key', 'Reader', 'read');
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const fail = (error: Error) => {
+    const tool = { ...TOOLS[0]!, run: () => Promise.reject(error) };
+    return callTool(tool, { env, session, origin: '', space: 'main' }, {});
+  };
+  await fail(new ApiError('bad_request', 'id: is needed'));
+  await fail(new ApiError('not_found', 'It is gone'));
+  expect(log).not.toHaveBeenCalled();
+  const { content } = await fail(new Error("D1_ERROR: You've exceeded the daily row read limit"));
+  expect(content).toMatchObject([{ text: expect.stringContaining('today’s is used up') }]);
+  expect(log).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(log.mock.lastCall))).toMatchObject({
+    event: 'tool_failed',
+    tool: TOOLS[0]!.name,
+    code: 'quota',
+    stack: expect.any(String),
+  });
+  log.mockRestore();
 });
 
 it('a key that may only read is refused by the API as soon as it wants to change something', async () => {

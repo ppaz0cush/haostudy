@@ -24,7 +24,7 @@ export async function findProblems(world: World): Promise<string[]> {
     ...(await findLostWords(world)),
     ...tabs.flat(),
     ...checkRules(stored),
-    ...(await findWrongCounts()),
+    ...(await findWrongCounts(world)),
     ...(await checkTexts(world)),
   ];
 }
@@ -123,7 +123,7 @@ function checkRules(stored: WorkspaceCollections): string[] {
 }
 
 /** Each review counts once, wherever it was made. That is also true for data that was put aside. */
-async function findWrongCounts(): Promise<string[]> {
+async function findWrongCounts({ aheadOfReviews }: World): Promise<string[]> {
   const rows = await runSql(
     `SELECT q.id, w.status, q.review_count AS shown, q.last_reviewed_at AS shownLast,
        COUNT(r.id) AS found, MAX(r.reviewed_at) AS foundLast
@@ -133,7 +133,9 @@ async function findWrongCounts(): Promise<string[]> {
      GROUP BY q.workspace_id, q.id
      HAVING shown <> found OR shownLast IS NOT foundLast`,
   );
-  return rows.map((row) => `The reviews of a question are counted wrongly: ${JSON.stringify(row)}`);
+  return rows
+    .filter(({ id }) => !aheadOfReviews.has(String(id)))
+    .map((row) => `The reviews of a question are counted wrongly: ${JSON.stringify(row)}`);
 }
 
 interface StoredText {

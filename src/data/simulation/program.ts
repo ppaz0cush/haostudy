@@ -69,8 +69,14 @@ export async function programEditsText(world: World): Promise<void> {
   await world.wait(random.below(200));
   const block = `${path}/blocks/${part.id}`;
   world.noteAuthor(text.id, 'program');
-  if (random.chance(0.3)) await ask(world, 'DELETE', block);
-  else await ask(world, 'PUT', block, { markdown: words.invent('text') });
+  const answer = random.chance(0.3)
+    ? await ask<{ removed: object }>(world, 'DELETE', block)
+    : await ask<{ removed: object }>(world, 'PUT', block, { markdown: words.invent('text') });
+  // Going on with a text of its own leaves no version each time. What anybody else has written has to stay.
+  const own = [...wordsIn(answer?.removed)].filter(
+    (word) => words.originOf(word)?.writer === 'program',
+  );
+  words.release(own);
 }
 
 export async function programAddsReview(world: World): Promise<void> {

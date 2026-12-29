@@ -60,6 +60,8 @@ export class World {
   readonly drawings = new Set<Id>();
   /** Files that need not be found: added right before a crash, or not part of a backup that was restored. */
   readonly lostFiles = new Set<Id>();
+  /** Questions that count reviews which came too late for a backup that was restored. */
+  readonly aheadOfReviews = new Set<Id>();
   backup: WorkspaceSnapshot | null = null;
   #tabCount = 0;
 

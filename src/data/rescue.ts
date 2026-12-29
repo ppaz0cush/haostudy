@@ -1,18 +1,33 @@
 import { currentSchemaVersion } from '@/contract';
 import { tryToRestore, writeBackup, type Backup } from './backup';
-import { getGateway, journal } from './persistence';
+import { getGateway, journal, persistence } from './persistence';
 import { currentSettings } from './settings';
 import { emptySnapshot } from './snapshot';
 
 /**
  * Everything on the server as a backup file, for when the app cannot start or breaks. It comes with the unsaved
- * changes in this browser exactly as they were written, because combining them may be what does not work.
+ * changes in this browser exactly as they were written, because combining them may be what does not work. Those of this tab
+ * come from its memory as well: the journal lacks what there was no space for, and files.
  */
 export async function rescueData(): Promise<Backup> {
-  const unsaved = journal.readRaw().map(({ text }, index) => ({
-    path: `unsaved/${index + 1}.json`,
-    content: new Blob([text]),
-  }));
+  const waiting = persistence.pending();
+  const texts = [
+    ...journal.readRaw().map(({ text }) => text),
+    ...(waiting.length > 0
+      ? [JSON.stringify({ version: currentSchemaVersion(), entries: waiting })]
+      : []),
+  ];
+  const unsaved = [
+    ...texts.map((text, index) => ({
+      path: `unsaved/${index + 1}.json`,
+      content: new Blob([text]),
+    })),
+    ...waiting.flatMap(({ table, value }) =>
+      table === 'attachments' && value
+        ? [{ path: `unsaved/files/${value.id} ${value.name}`, content: value.blob }]
+        : [],
+    ),
+  ];
   const problems: string[] = [];
   const { missingFiles: missing, ...snapshot } = await getGateway()
     .exportAll()

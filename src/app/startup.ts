@@ -3,15 +3,20 @@ import {
   connection,
   createServerGateway,
   readAccount,
+  rescueData,
   SignedOutError,
   startSettings,
   startWorkspace,
   useAccess,
+  useUnreadable,
   watchComputer,
   watchForChanges,
   withSimulation,
 } from '@/data';
+import { downloadBrowserData } from '@/features/settings';
 import { SPACE } from '@/shared/config/space';
+import { plural } from '@/shared/lib/format';
+import { toast } from '@/shared/ui/toast';
 import { reportFailures } from './report-failures';
 
 /** What to show first. */
@@ -53,6 +58,22 @@ export async function startApp(): Promise<StartState> {
   reportFailures();
   window.addEventListener('vite:preloadError', () => void askToReload().catch(console.warn));
   return { step: 'ready' };
+}
+
+/** Rare: it was written by a newer version, or is damaged. It stays in this browser, and nobody would know otherwise. */
+export function announceUnreadable(): void {
+  const { count } = useUnreadable.getState();
+  if (count === 0) return;
+  toast({
+    id: 'unreadable',
+    title: `${plural(count, 'unsaved change')} in this browser could not be read`,
+    description:
+      'Nothing was deleted. A newer version of HaoStudy may be able to read it. You can download it, and show it to whoever repairs HaoStudy.',
+    action: {
+      label: 'Download',
+      onClick: () => void downloadBrowserData(rescueData, 'haostudy-unsaved-changes'),
+    },
+  });
 }
 
 /**

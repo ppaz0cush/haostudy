@@ -8,7 +8,6 @@ import {
   currentSchemaVersion,
   DATA_VERSION_HEADER,
   type ErrorBody,
-  type ErrorCode,
 } from '@/contract';
 import { activityRoutes } from './activity/routes';
 import { aiRoutes } from './ai/routes';
@@ -26,7 +25,7 @@ import { fileRoutes } from './files/routes';
 import { graphRoutes } from './graph/routes';
 import { restoringRoutes } from './history/restoring/routes';
 import { historyRoutes } from './history/routes';
-import { ApiError, explainDatabaseError, explainRefusal } from './http/errors';
+import { ApiError, explainDatabaseError, explainRefusal, logFailure } from './http/errors';
 import { describeApi } from './http/openapi';
 import { requireSafeAddress, sendHeaders } from './http/protection';
 import { createRouter, type AppEnv } from './http/router';
@@ -54,31 +53,12 @@ const requireCurrentApp = createMiddleware<AppEnv>(async (context, next) => {
   await next();
 });
 
-/** Something is wrong with the server or with a client. The others are part of daily life. */
-const WORTH_LOGGING: readonly ErrorCode[] = [
-  'bad_request',
-  'refused',
-  'inconsistent',
-  'too_large',
-  'too_many_attempts',
-  'quota',
-  'storage_full',
-  'unavailable',
-  'internal',
-];
-
 function handleError(error: Error, context: Context<AppEnv>): Response {
   const requestId = context.get('requestId');
   const refusal = error instanceof ApiError ? error : explainRefusal(error);
   const known = refusal ?? explainDatabaseError(error);
-  if (!known || WORTH_LOGGING.includes(known.code)) {
-    // Never the content of a request: it is the user's knowledge.
-    const { method, path } = context.req;
-    const code = known?.code ?? 'internal';
-    const entry = { requestId, method, path, code, message: error.message };
-    // What the server refuses on purpose explains itself. For everything else, only the stack says where it is from.
-    console.error(JSON.stringify(refusal ? entry : { ...entry, stack: error.stack }));
-  }
+  const { method, path } = context.req;
+  logFailure(error, { requestId, method, path }, { refusal, known });
   const explained =
     known ?? new ApiError('internal', 'Something unexpected happened on the server');
   if (context.req.path.startsWith('/oauth/')) return toOAuthAnswer(explained);

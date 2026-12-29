@@ -48,6 +48,11 @@ async function exportEverything(world: World, tab: OpenTab): Promise<WorkspaceSn
   for (const id of idsIn(['file'], data.documents)) {
     if (waiting.has(id) && !included.has(id)) world.lostFiles.add(id);
   }
+  // After failures, a tab saves in small portions. Between two of them, a question is stored already and its reviews are not.
+  const reviews = Map.groupBy(data.collections.questionReviews, ({ questionId }) => questionId);
+  for (const { id, reviewCount } of data.collections.questions) {
+    if (reviewCount > (reviews.get(id)?.length ?? 0)) world.aheadOfReviews.add(id);
+  }
   return data;
 }
 

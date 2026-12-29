@@ -4,7 +4,7 @@ import {
   ProtocolErrorCode,
   Server,
 } from '@modelcontextprotocol/server';
-import { ApiError, explainDatabaseError } from '../http/errors';
+import { ApiError, explainDatabaseError, logFailure } from '../http/errors';
 import { describeTool } from './describe';
 import { INSTRUCTIONS } from './instructions';
 import { describeIssues } from './issues';
@@ -25,7 +25,11 @@ const prepare = (tools: readonly Tool[]) => ({
   byName: new Map(tools.map((tool) => [tool.name, tool])),
 });
 const ON_WEBSITE = prepare(TOOLS);
-const ON_OWN_COMPUTER = prepare([...TOOLS, ...OPEN_TAB_TOOLS]);
+const FOR_OPEN_TABS = prepare(OPEN_TAB_TOOLS);
+const ON_OWN_COMPUTER: typeof ON_WEBSITE = {
+  list: [...ON_WEBSITE.list, ...FOR_OPEN_TABS.list],
+  byName: new Map([...ON_WEBSITE.byName, ...FOR_OPEN_TABS.byName]),
+};
 
 interface Result {
   content: Content[];
@@ -70,12 +74,15 @@ export async function callTool(tool: Tool, context: ToolContext, given: unknown)
       ...(tool.output && { structuredContent: value as Record<string, unknown> }),
     };
   } catch (error) {
-    const known = error instanceof ApiError ? error : explainDatabaseError(error);
-    if (known) return problem(known.message);
-    // Never what was asked for: it is the user's knowledge.
-    const { message, stack } = error as Error;
-    console.error(JSON.stringify({ event: 'tool_failed', tool: tool.name, message, stack }));
-    return problem('Something unexpected happened on the server. Trying again may help');
+    const refusal = error instanceof ApiError ? error : null;
+    const known = refusal ?? explainDatabaseError(error);
+    // A wrong input is part of daily life here: the AI is told, and tries again.
+    if (known?.code !== 'bad_request') {
+      logFailure(error as Error, { event: 'tool_failed', tool: tool.name }, { refusal, known });
+    }
+    return problem(
+      known?.message ?? 'Something unexpected happened on the server. Trying again may help',
+    );
   }
 }
 

@@ -96,6 +96,7 @@ export {
 export { adoptOwnerless, readOwnerless } from './ownerless';
 export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readAttachment, readContent } from './read-content';
+export { useUnreadable } from './recovery';
 export { rescueData } from './rescue';
 export { searchTexts, type FoundItem, type FoundPage } from './search';
 export { browserCopy } from './server/copy';

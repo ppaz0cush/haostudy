@@ -30,6 +30,8 @@ interface Together {
   job?: Id | null;
   /** What has to be stored together with them or not at all. */
   alongside?: readonly D1PreparedStatement[];
+  /** The caller has just read it, which saves a trip to the database. When somebody was faster since, the guard notices. */
+  known?: WorkspaceRow;
 }
 
 /**
@@ -41,9 +43,9 @@ export async function saveChanges(
   workspaceId: string,
   { since, batch, changes, lost, late }: SaveRequest,
   actor: string,
-  { job = null, alongside = [] }: Together = {},
+  { job = null, alongside = [], known }: Together = {},
 ): Promise<Position> {
-  const workspace = await findWorkspace(db, workspaceId);
+  const workspace = known ?? (await findWorkspace(db, workspaceId));
   if (!workspace || !(isCurrent(workspace) || (late && isPutAside(workspace)))) {
     throw new ApiError('workspace_replaced', 'All data was replaced since then');
   }

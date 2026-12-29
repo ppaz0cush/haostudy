@@ -5,10 +5,14 @@ import { changeBoard, getBoard } from '../boards/boards';
 import { addConcept, changeConcept, getConcept } from '../concepts/concepts';
 import { addText } from '../documents/documents';
 import { getGraph } from '../graph/graph';
+import { readHistory } from '../history/records';
+import { tidyUp } from '../history/retention';
+import { readEntry, readTrash } from '../history/trash';
 import { findMentions } from '../mentions/mentions';
 import { getOverview } from '../overview/overview';
 import { getQuestion, removeQuestion } from '../questions/questions';
 import { addReview } from '../questions/reviews';
+import { findRecords } from '../records/read';
 import { search } from '../search/search';
 import { prepareTexts } from '../search/texts';
 import { startProgram } from '../testing/program';
@@ -26,6 +30,10 @@ const dates = { createdAt: '2026-01-02T03:04:05.678Z', updatedAt: '2026-01-02T03
 
 const TOPICS = 4;
 const DRAWINGS = 40;
+/** What has happened to the questions, one after the other, for two hundred days. Half of it is older than what the log keeps. */
+const LOG = 10 * MANY;
+/** What was deleted long ago: a connection, and then both of its concepts. */
+const DELETED = 20;
 
 const each = (
   table: TableName,
@@ -150,6 +158,27 @@ beforeAll(async () => {
       ...dates,
     })),
   ]);
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO changes (workspace_id, revision, table_name, record_id, kind, batch_id, step_id, at, actor, data_version, before)
+       WITH RECURSIVE one (i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM one WHERE i < ?1 - 1)
+       SELECT ?2, 100 + i, 'questions', 'qst_' || (i % CAST(?3 AS INTEGER)), 'update', 'b' || i, NULL,
+         strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-' || (200 - 200.0 * i / ?1) || ' days'), 'browser', 1, '{"title":"Before"}'
+       FROM one`,
+    ).bind(LOG, program.workspaceId, MANY),
+    env.DB.prepare(
+      `INSERT INTO changes (workspace_id, revision, table_name, record_id, kind, batch_id, step_id, at, actor, data_version, before)
+       WITH RECURSIVE one (i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM one WHERE i < ?1 - 1)
+       SELECT ?2, 100 + i, r.value->>0, r.value->>1 || '_' || i, 'delete', 'b' || i, r.value->>2 || '_' || i, ?3, 'browser', 1,
+         iif(r.value->>1 = 'gone', json_object('sourceId', 'first_' || i, 'targetId', 'second_' || i), '{"title":"Gone"}')
+       FROM one CROSS JOIN json_each('[["relationships","gone","cut"],["concepts","first","step"],["concepts","second","step"]]') r`,
+    ).bind(DELETED, program.workspaceId, dates.createdAt),
+    env.DB.prepare('UPDATE workspaces SET revision = ?1, head = ?2 WHERE id = ?3').bind(
+      100 + LOG - 1,
+      `b${LOG - 1}`,
+      program.workspaceId,
+    ),
+  ]);
 });
 
 /** The database, and how many rows it has read and written. */
@@ -186,6 +215,8 @@ function counted() {
   };
   return { db: db as D1Database, rowsRead: () => read, rowsWritten: () => written };
 }
+
+const current = async () => (await describeCurrentWorkspace(env.DB))!;
 
 const editor = (db: D1Database): Editor => ({
   db,
@@ -293,9 +324,40 @@ it.each<[string, (db: D1Database) => Promise<unknown>]>([
         ['concepts', 'cpt_40'],
       ),
   ],
+  [
+    'read the history of a question',
+    async (db) => readHistory(db, (await current()).id, 'questions', 'qst_7'),
+  ],
+  [
+    'find what was deleted elsewhere',
+    async (db) => findRecords(db, (await current()).id, [{ table: 'concepts', id: 'first_3' }]),
+  ],
+  ['open an entry of the trash', async (db) => readEntry(db, (await current()).id, 'step_3')],
 ])('to %s, only a few rows are read', async (_, act) => {
   const { db, rowsRead } = counted();
   await act(db);
   expect(rowsRead()).toBeGreaterThan(0);
   expect(rowsRead()).toBeLessThan(MANY / 2);
+});
+
+it('to list the trash, only what was deleted is read', async () => {
+  const { db, rowsRead } = counted();
+  const { entries } = await readTrash(db, await current(), undefined);
+  expect(entries.flatMap(({ items }) => items.map(({ name }) => name))).toContain('Gone – Gone');
+  expect(rowsRead()).toBeLessThan(LOG);
+});
+
+// It happens with the first change of each day. When every old change looked through all later ones, a year of work would use up
+// what may be read in a day, and the app would stop until the next one.
+it('to tidy up once a day, each change is read only a few times', async () => {
+  const { id } = await current();
+  await env.DB.prepare(
+    `INSERT INTO ai_changes (workspace_id, job_id, table_name, record_id, first_revision, revision, data_version, undone)
+     SELECT ?1, 'job_1/undo', 'concepts', 'nowhere_' || value, 1, 1, 1, 1 FROM json_each(?2)`,
+  )
+    .bind(id, JSON.stringify(Array.from({ length: 100 }, (_, index) => index)))
+    .run();
+  const { db, rowsRead } = counted();
+  await db.batch(tidyUp(db, { id, tidied_at: null }));
+  expect(rowsRead()).toBeLessThan(10 * LOG);
 });

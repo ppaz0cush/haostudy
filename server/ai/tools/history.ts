@@ -32,7 +32,7 @@ import { defineTool } from '../tool';
 const pastTableOf = (db: D1Database, id: Id): Promise<TableName | null> =>
   db
     .prepare(
-      `SELECT table_name FROM changes WHERE workspace_id = ${CURRENT_WORKSPACE}
+      `SELECT table_name FROM changes INDEXED BY changes_by_record WHERE workspace_id = ${CURRENT_WORKSPACE}
          AND table_name IN (SELECT value FROM json_each(?2)) AND record_id = ?1 AND before IS NOT NULL
        UNION ALL
        SELECT table_name FROM content_versions WHERE workspace_id = ${CURRENT_WORKSPACE}
