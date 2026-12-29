@@ -29,9 +29,10 @@ export interface WorkspaceRow {
 }
 
 export const positionOf = ({ revision, head }: WorkspaceRow): Position => ({ revision, head });
-export const isCurrent = ({ status }: WorkspaceRow): boolean => status.endsWith('current');
-export const isPutAside = ({ status }: WorkspaceRow): boolean => status.endsWith('kept');
-export const isOfDraft = ({ status }: WorkspaceRow): boolean => status.startsWith('draft-');
+type WithStatus = Pick<WorkspaceRow, 'status'>;
+export const isCurrent = ({ status }: WithStatus): boolean => status.endsWith('current');
+export const isPutAside = ({ status }: WithStatus): boolean => status.endsWith('kept');
+export const isOfDraft = ({ status }: WithStatus): boolean => status.startsWith('draft-');
 
 /**
  * There are no transactions in which one could look first and then decide. Instead, the first statement of a

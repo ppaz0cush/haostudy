@@ -7,8 +7,8 @@ To read it, unpack the whole archive first and open index.html. Nothing has to b
   concepts, questions    One page for each
   documents              Texts that belong to nothing any more
   files                  Images, drawings and other files, as they were added
-  data.json              All present data
-  database.sql           All data, also earlier versions, for any program that knows SQLite:
+  data.json              All present data, except for Draft
+  database.sql           All data, also Draft and earlier versions, for any program that knows SQLite:
                          sqlite3 haostudy.sqlite < database.sql
   other-files            Files that only earlier versions use. Their name is their SHA-256
   manifest.json          What is in here, with the size and the SHA-256 of every file

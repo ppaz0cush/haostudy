@@ -8,6 +8,7 @@ import {
 } from '@/contract';
 import { fromWire } from '@/data/server/wire';
 import { DEFINITIONS, type Field } from '../../server/records/definitions.ts';
+import type { WorkspaceRow as StoredWorkspace } from '../../server/workspaces/workspaces.ts';
 import { quoteName } from './tables.ts';
 
 type Row = Record<string, SQLOutputValue>;
@@ -16,13 +17,12 @@ type Parts = Extract<Field, { kind: 'ids' }>;
 /** Everything in one workspace, as the API sends it. */
 export type WireTables = { [T in TableName]: WireRecords[T][] };
 
-export interface WorkspaceRow {
-  id: string;
-  status: 'importing' | 'current' | 'kept';
+export interface WorkspaceRow extends Pick<StoredWorkspace, 'id' | 'status'> {
   createdAt: string;
   keptAt: string | null;
 }
 
+/** Those of the main workspace and of Draft. */
 export const readWorkspaces = (db: DatabaseSync): WorkspaceRow[] =>
   (
     db

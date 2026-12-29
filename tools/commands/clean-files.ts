@@ -17,10 +17,12 @@ import {
   findUnusedRecords,
   findUsedFiles,
   isLongAgo,
+  keyOfRecord,
   type FileRecord,
 } from '../stored/unused-files.ts';
 import { formatTable } from '../text.ts';
 import { LOAD_AGAIN } from '../../server/workspaces/delta.ts';
+import { isCurrent } from '../../server/workspaces/workspaces.ts';
 
 export const cleanFiles: Command = {
   name: 'clean-files',
@@ -80,8 +82,8 @@ interface WaitingFile extends FileRecord {
 interface UnusedFile extends StoredFile {
   /** Null when no record has it any more. */
   name: string | null;
-  /** The records in the present data that have this content. */
-  ids: string[];
+  /** The keys of the records in the present data that have this content. */
+  records: string[];
 }
 
 const describeWaiting = (waiting: readonly WaitingFile[]): string => {
@@ -98,20 +100,18 @@ async function findUnused(
     : [];
   const source = await openLocal(folder);
   try {
-    const present = readWorkspaces(source.db).find(({ status }) => status === 'current');
-    const unused = present ? findUnusedRecords(source.db, present.id) : [];
-    const since = noteUnused(
-      folder,
-      unused.map(({ id }) => id),
-    );
+    const unused = readWorkspaces(source.db)
+      .filter(isCurrent)
+      .flatMap(({ id }) => findUnusedRecords(source.db, id));
+    const since = noteUnused(folder, unused.map(keyOfRecord));
     const now = Date.now();
     const [old, waiting] = [true, false].map((isOld) =>
       unused
-        .map((record) => ({ ...record, unusedSince: since.get(record.id)! }))
+        .map((record) => ({ ...record, unusedSince: since.get(keyOfRecord(record))! }))
         .filter(({ unusedSince }) => isLongAgo(unusedSince, now) === isOld),
     ) as [WaitingFile[], WaitingFile[]];
     const usages = [
-      { where: 'the data', ...findUsedFiles(source.db, new Set(old.map(({ id }) => id))) },
+      { where: 'the data', ...findUsedFiles(source.db, new Set(old.map(keyOfRecord))) },
       ...copies.map((name) => ({
         where: `the copy ${name}`,
         ...readDatabase(join(folder.copies, name), (db) => findUsedFiles(db)),
@@ -126,7 +126,7 @@ async function findUnused(
     const used = new Set(usages.flatMap((usage) => [...usage.used]));
     const files = findUnusedFiles((await source.listFiles()) ?? [], used, now).map((file) => {
       const records = old.filter(({ sha256 }) => sha256 === file.sha256);
-      return { ...file, name: records[0]?.name ?? null, ids: records.map(({ id }) => id) };
+      return { ...file, name: records[0]?.name ?? null, records: records.map(keyOfRecord) };
     });
     return { files, waiting };
   } finally {
@@ -141,16 +141,17 @@ async function deleteFiles(folder: DataFolder, files: readonly UnusedFile[]): Pr
     await db.batch([
       db
         .prepare(
-          `DELETE FROM attachments WHERE id IN (SELECT value FROM json_each(?1))
-           AND workspace_id = (SELECT id FROM workspaces WHERE status = 'current')`,
+          "DELETE FROM attachments WHERE workspace_id || ' ' || id IN (SELECT value FROM json_each(?1))",
         )
-        .bind(JSON.stringify(files.flatMap(({ ids }) => ids))),
+        .bind(JSON.stringify(files.flatMap(({ records }) => records))),
       db
         .prepare('DELETE FROM files WHERE sha256 IN (SELECT value FROM json_each(?1))')
         .bind(JSON.stringify(files.map(({ sha256 }) => sha256))),
       // Open tabs still believe that the files are there. Data that was put aside has not changed, and with a new head
       // it would refuse what a tab has not saved there yet.
-      db.prepare(`${LOAD_AGAIN} AND status = 'current'`).bind(`clean-files-${crypto.randomUUID()}`),
+      db
+        .prepare(`${LOAD_AGAIN} AND status LIKE '%current'`)
+        .bind(`clean-files-${crypto.randomUUID()}`),
     ]);
     for (const { sha256 } of files) await contents.delete(keyOfFile(sha256));
   } finally {
