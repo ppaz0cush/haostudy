@@ -61,8 +61,8 @@ there would push the content down, so filters that are not in use become icons.
 
 - **What can be done with a thing can be done wherever it is shown:** in the table, on its page, on a board and while exploring. With the keyboard when it is
   frequent, for several at once where that makes sense, and always with a way back.
-- **A property** is seen and changed in the table, on the page and in the side panel. It can be filtered, sorted and grouped where that helps, and programs can read
-  and change it. `priority` is an example.
+- **A property** is seen and changed in the table, on the page and in the side panel. It can be filtered, sorted and grouped, and have a default for new ones, where that
+  helps. Copies keep it, and programs can read and change it. `priority` is an example: `git log --stat --grep 'boards have a priority'` names every file.
 - **A page** has an address of its own, can be reached with the keyboard, opens without a connection, and says something sensible while it is empty,
   loading or broken.
 - **Everything** can also be done by an AI that is connected: with a tool (`server/ai/README.md`), under a name that the user knows from the screen. Changes that an AI makes

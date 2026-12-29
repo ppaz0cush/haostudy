@@ -74,7 +74,7 @@ How something is stored comes first: [docs/database.md](../docs/database.md#what
 **A new field.** `schema.ts` of its area: `to…` for reading and `content` for writing, both reported by the compiler. What can be sent to
 create and to change follows from `content`. Nothing reports these:
 
-- a filter: the query in `schema.ts`, the condition in `list…`, and a line in `shared/filters.test.ts`
+- a filter: the condition in `list…`, and a line in `shared/filters.test.ts`. That the query in `schema.ts` lacks it is only reported when saved views have it
 - one that nobody may set, because it never changes or follows from something else: `FIXED` in `history/restoring/values.ts`, or an earlier value could be put back
 - words that the search should find: `SOURCES` in `search/waiting.ts`, and `FORM` in `search/texts.ts` has to be raised
 

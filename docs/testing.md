@@ -9,7 +9,7 @@
 | `npx vitest run <path>`          | unit tests of one module                                                                              | 1 s   |
 | `npx vitest run --project tools` | the tools, with databases and backups in temporary folders. Not part of `check`, but GitHub runs them | 90 s  |
 
-The times are those of a computer with nothing else to do. With two workers on a busy one, the scenarios take ten minutes.
+The times are those of a computer with nothing else to do. On a busy one, `check` takes two to three minutes with four workers, and the scenarios ten with two.
 
 `check` runs by itself before every commit and merge, and refuses it when something fails (`.githooks`, switched on by
 `npm install`). It looks at the files as they are, not only at what is part of the commit. When nothing but Markdown has changed, only what
@@ -96,13 +96,13 @@ tabs and other things that take time are waited for by their effect, never for a
   the build from before, when only a test has changed. The filter applies to the whole path, so `boards` alone runs everything in a
   folder with that name.
 
-**Ports.** 5180 is the user's own app and data; never test there. 5181 is `npm run dev`; a second worktree needs its own `PORT`. The
-tests take any free port.
+**Ports.** 5180 is the user's own app and data; never test there. `npm run dev` takes 5181 or the next one that is free, and says which, because the others belong to
+other agents. Starting it again tells the address as well. The tests take any free port.
 
 **Folders.** `npm start` builds the user's app next to the user's data (`~/.haostudy/versions`), the tests build into `dist-test`, and
 `npm run build` into `dist`. A running server delivers whatever is in its folder, so never build into one that belongs to somebody else.
-`npm run dev` keeps its data in `.wrangler`; delete that folder to begin again. To try the real `npm start`, give it both a folder and a port:
-`npm start -- --data <empty folder> --port 5190`.
+`npm run dev` keeps its data in `.wrangler`; delete that folder to begin again. To try the real `npm start`, give it a folder, and it takes a free port:
+`npm start -- --data <empty folder>`. Scripts and pictures for a moment belong into `.tmp`, which Git ignores: `/tmp` is shared by all agents.
 Within one worktree, Vite allows one development server, and two test runs at once delete each other's results.
 
 ## Looking at the app

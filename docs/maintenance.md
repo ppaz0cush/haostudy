@@ -99,7 +99,7 @@ Nothing has to be set. An option such as `--port` or `--data` counts more than i
 
 | Variable                             | What it does                                                                                          |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `PORT`                               | Another port for `start` (5180) or `dev` (5181)                                                       |
+| `PORT`                               | Another port for `start` (5180) or `dev` (5181, or the next one that is free)                         |
 | `HAOSTUDY_DATA`                      | Another data folder for `start` and all commands                                                      |
 | `HAOSTUDY_KEY`                       | The key for reading a published app with `--from https://…`                                           |
 | `VITEST_MAX_WORKERS`, `E2E_WORKERS`  | How many tests run at once, when others need the computer as well. Scenarios: 6 unless told           |
@@ -158,7 +158,7 @@ This protects the data: an app that starts with an empty database looks as if ev
 - **"bad option" or "Unknown file extension .ts":** this terminal finds a Node.js that is too old. The README says which one is needed.
 - **"The newest version cannot be used",** or in the app **"The new version cannot be used":** the app runs with the version from before, and the data is
   as it was. The message says what failed; in Settings, _Updates_, a button copies it. Correct it on `main`, and the app offers the result by itself. To
-  try it without the user's data: `npm start -- --data <empty folder> --port 5190`.
+  try it without the user's data: `npm start -- --data <empty folder>`, which takes a free port.
 - **"is still a version that cannot run on its own":** the branch `main` is from before December 2026. Merge the present state into it.
 
 ### The database is damaged
@@ -217,7 +217,7 @@ npm start -- --update
 ## Rules for agents
 
 - The folder `~/.haostudy` and port 5180 are the user's real data. Look at it with the commands above only when the user asks for it. For
-  trying things out, use `npm run dev`, or `--data <new folder>` and `--port`.
+  trying things out, use `npm run dev`, or `npm start -- --data <new folder>`. Both say at which address.
 - Never change the database with SQL while the app runs. When it has to be, [database.md](database.md#changing-data-with-sql) says what
   every open tab needs to notice it.
 - To look at the data with SQL, use a copy: `npm run tool -- backup`, and `database.sql` in it.

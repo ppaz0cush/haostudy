@@ -41,14 +41,14 @@ says what a record looks like (`MIGRATIONS` in `src/contract/migrations.ts`).
 - **A new kind of block** in a text needs no version: an app that does not know it shows the text without editing it, and loses nothing. Its place in the menu, in
   Markdown (`src/domain/document`), in readable backups (`tools/backup/pages`) and in the description for programs (`server/documents/schema.ts`) is not
   reported by any test.
-- **Whoever reads a backup without the app** finds what is new: `tests/tools/pages.test.ts` asks for it.
+- **Whoever reads a backup without the app** finds what is new in a topic, concept, question or template: `tests/tools/pages.test.ts` asks for it. Boards have no page there.
 - **An open tab from before the update** cannot save in the old form. It is asked to reload, and what it had not saved is upgraded.
 
 ## Migrations of the database
 
 - Wrangler applies each file once, in the order of their numbers, completely or not at all, and notes it in the table `d1_migrations`.
-- They only add a new table, or a column with a default. Both are instant and cannot lose anything, and `tests/build/migrations.test.ts` refuses everything else. The
-  next section says why.
+- They only add: a table, a column with a default, what everybody should have from the beginning, or what saved views lack since there is a new filter
+  (`0013_board_priority.sql`). That is instant and cannot lose anything. `tests/build/migrations.test.ts` refuses whatever changes or loses a value. The next section says why.
 - There is no `ON DELETE CASCADE`. Rebuilding a table would silently delete the rows that refer to it.
 - There is no CHECK for lists of allowed values such as statuses. The application checks them, because SQLite can only change a CHECK by rebuilding the table.
 - `BEGIN` in a trigger has to be in capitals. Cloudflare splits the file into statements by looking for exactly that word, so `begin` works everywhere else and
@@ -137,7 +137,7 @@ Nothing of the file that failed was applied, and those before it stay.
 
 **On the user's computer,** `npm start` says why, and does not start. When it was the disk or a sudden end, the next start goes on. When it is
 the migration, correct the file, because it was never applied, and try it with a copy first: `npm run tool -- restore <backup> --data <empty folder>`,
-then `npm start -- --data <that folder> --port 5190`. The user is not affected: a new version is tried with a copy of the data first, and the version
+then `npm start -- --data <that folder>`. The user is not affected: a new version is tried with a copy of the data first, and the version
 before keeps running with the data as it was.
 
 **On the website,** the release names the file. When it says that only the answer got lost, change no file and start the release again.

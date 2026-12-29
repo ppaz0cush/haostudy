@@ -27,8 +27,8 @@ checks have passed ([publishing](deployment.md)).
 
 **Next:**
 
-1. As soon as the user has connected an AI: look with `wrangler tail` at how much computing a new graph and "Undo all" in a long note need at Cloudflare. Nobody could try that before
-   ([testing.md](testing.md#performance)).
+1. An AI is connected to the website since 2026-12-28. When the user next lets one create a graph, or uses "Undo all" in a long note, look with `wrangler tail` at how much computing
+   that needs at Cloudflare ([testing.md](testing.md#performance)). Create nothing there only to measure it.
 2. The user starts with his real notes, on the website only. He said on 2026-12-26 that he has none in the version before, and emptied the website himself.
    Fix what he finds first.
 3. The budget alert at Cloudflare is not set up ([deployment-setup.md](deployment-setup.md#at-cloudflare)).

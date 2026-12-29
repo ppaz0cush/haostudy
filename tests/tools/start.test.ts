@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readDatabase, requireAllData } from '../../tools/data/check.ts';
 import { copyDatabase } from '../../tools/data/copies.ts';
 import { databaseIn } from '../../tools/data/folder.ts';
@@ -194,6 +194,8 @@ describe('a copy of the database', () => {
 });
 
 describe('changing data', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it('needs the app to be stopped', async () => {
     const folder = temporaryFolder();
     const release = takeLock(folder)!;
@@ -202,6 +204,16 @@ describe('changing data', () => {
     release();
     expect(await whileStopped(folder, async () => 'done')).toBe('done');
     expect(await whileStopped(folder, async () => 'done')).toBe('done');
+  });
+
+  it('never leads somebody who tries something out to the app of the user', async () => {
+    const folder = temporaryFolder();
+    const release = takeLock(folder)!;
+    const advice = () => whileStopped(folder, async () => 'done').catch(String);
+    expect(await advice()).not.toContain('5180');
+    vi.stubEnv('HAOSTUDY_DATA', folder.path);
+    expect(await advice()).toContain('5180');
+    release();
   });
 
   it('notices a program that has the database open without taking the lock', async () => {

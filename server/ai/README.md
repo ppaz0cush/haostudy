@@ -67,6 +67,14 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 Then try it with a real AI, best with a small and cheap one: what it understands, all understand. Look at which tools it calls. A long way to a simple answer means
 that a description or an answer lacks something.
 
+**Never with HaoStudy tools that you have yourself:** they lead to the website, with the user's notes. The app of `npm run dev` is another one, at `/mcp` of its own address. A key for
+it comes from its Settings, _AI access_, or while it is stopped from `npm run --silent tool -- create-key <name> --data .wrangler`. One call, as an AI makes it:
+
+```bash
+curl -s http://localhost:5181/mcp -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"query":"redis"}}}'
+```
+
 ## How it stays complete
 
 An AI has to be able to do whatever the user can do. So the tests compare the app with the tools and name everything that no tool has:

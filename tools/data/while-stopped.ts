@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { Refusal } from '../command.ts';
 import { isDamage } from './damage.ts';
 import { databaseIn, type DataFolder } from './folder.ts';
+import { userFolder } from './home.ts';
 import { isLocked, takeLock } from './lock.ts';
 
 /** Whether another program has opened the database, also one that knows nothing about the lock. */
@@ -29,8 +30,13 @@ export async function whileStopped<T>(folder: DataFolder, change: () => Promise<
   const release = takeLock(folder);
   if (!release || isOpenElsewhere(databaseIn(folder.state))) {
     release?.();
+    // Whoever tries something out with other data must not be told to stop the app of the user.
+    const withoutWindow =
+      folder.path === userFolder()
+        ? ', or use “fuser -k -TERM 5180/tcp” when it has no window'
+        : '';
     throw new Refusal(
-      `HaoStudy is running with the data in ${folder.path}. Stop it first: press Ctrl+C where it was started, or use “fuser -k -TERM 5180/tcp” when it has no window.`,
+      `HaoStudy is running with the data in ${folder.path}. Stop it first: press Ctrl+C where it was started${withoutWindow}.`,
     );
   }
   try {

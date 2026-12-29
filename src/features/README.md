@@ -39,7 +39,7 @@ of another, export that component from its `index.ts` and add the dependency the
 | To build …                             | Look at                                                           |
 | -------------------------------------- | ----------------------------------------------------------------- |
 | a table with filters and saved views   | `knowledge`: `ConceptTable.tsx`, `concept-table.tsx`              |
-| a small table without them             | `boards/BoardsPage.tsx`                                           |
+| the smallest one                       | `boards`: `BoardsPage.tsx`, `board-table.tsx`                     |
 | a page and a side panel for one record | `knowledge`: `ConceptPage.tsx`, `ConceptPanel.tsx`                |
 | a canvas                               | `exploration`, which is smaller than `boards`                     |
 | a list that comes from the server      | `history/VersionBrowser.tsx`; a long one: `history/TrashPage.tsx` |

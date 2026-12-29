@@ -33,6 +33,9 @@ one that the app uses.
 published and the website stays as it is. When several changes arrive together, only the newest is published, with all of them in it. A change is finished
 when "Deploy" is green as well, about three minutes after the merge.
 
+**The commit on `main` gets its text at the merge:** `gh pr merge --squash --subject 'feat(boards): …' --body '…'`. Otherwise GitHub makes it from the messages of all commits
+of the branch, and when one of them contains `[skip ci]`, nothing is checked and nothing is published.
+
 It builds the app, copies the database into `haostudy-backups`, applies the migrations, publishes the app, and opens it like a visitor: is it
 the expected version, is it protected, does it refuse strangers? It says what it does and prints nothing private. All of it takes one to two minutes. The
 last part of that is waiting: for some seconds, only a part of Cloudflare's computers has the new version. Single files can need up to a minute
