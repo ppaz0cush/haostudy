@@ -9,7 +9,8 @@ export const isLocked = (error: unknown): boolean => String(error).includes('dat
  * takes such a lock back when the process ends, however that happens. Returns null when somebody else has it.
  */
 export function takeLock({ path }: { path: string }): (() => void) | null {
-  mkdirSync(path, { recursive: true });
+  // Other accounts on this computer cannot read what is in it.
+  mkdirSync(path, { recursive: true, mode: 0o700 });
   const lock = new DatabaseSync(join(path, 'in-use'));
   try {
     lock.exec('BEGIN EXCLUSIVE');

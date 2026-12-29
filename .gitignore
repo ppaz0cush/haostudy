@@ -3,10 +3,8 @@ node_modules
 /dist/
 /dist-test/
 /.wrangler/
-coverage/
 playwright-report/
 test-results/
-.playwright-cli/
 *.tsbuildinfo
 *.local
 .DS_Store

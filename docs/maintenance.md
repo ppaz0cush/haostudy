@@ -158,7 +158,6 @@ This protects the data: an app that starts with an empty database looks as if ev
 - **"The newest version cannot be used",** or in the app **"The new version cannot be used":** the app runs with the version from before, and the data is
   as it was. The message says what failed; in Settings, _Updates_, a button copies it. Correct it on `main`, and the app offers the result by itself. To
   try it without the user's data: `npm start -- --data <empty folder>`, which takes a free port.
-- **"is still a version that cannot run on its own":** the branch `main` is from before December 2026. Merge the present state into it.
 
 ### The database is damaged
 
@@ -199,7 +198,7 @@ npm run check
 
 - What the user has written into the new property stays stored, and is there again when the feature returns. Tabs that are still open save as usual.
 - If one of these files also has the mistake itself, correct it by hand. Never remove a migration or lower a version: the app would not start.
-- Of a new kind of block, take only the entry in the menu away (`src/features/documents/BlockMenu.tsx`). Without the block, the texts that have one
+- Of a new kind of block, take only its entry in the menu away (`src/features/documents/block-types.ts`). Without the block, the texts that have one
   could only be read.
 - If the migration itself has written something wrong, correct it with another migration. The history (`changes.before`) and the
   copy from before the update have the old values.

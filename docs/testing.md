@@ -14,13 +14,13 @@ The times are those of a computer with nothing else to do. On a busy one, `check
 `check` runs by itself before every commit and merge, and refuses it when something fails (`.githooks`, switched on by
 `npm install`). It looks at the files as they are, not only at what is part of the commit. When nothing but Markdown has changed, only what
 reads documents is checked (`check:docs`): a new test of that kind has to be named there. Git does not ask it for commits that
-`rebase`, `cherry-pick` and `revert` make. It contains no scenario and no test of the tools. GitHub runs those after every push, and nobody runs
-`test:perf`.
+`rebase`, `cherry-pick` and `revert` make. It contains no scenario and no test of the tools. GitHub runs those after every push. `test:perf` never runs by itself.
 
 **Do not wait twice.** After a push, GitHub runs everything except `test:perf`, on seven computers at once. Before pushing, run what belongs to the change (below);
 running all scenarios here as well only repeats that. When a branch has passed and comes to `main` with exactly the same files, the
 "Check" of `main` takes over the result in less than a minute (`tools/release/already-checked.ts`). So bring the newest `main` into the branch
 before its last push. When the files differ, or the result is older than a day, everything runs. "Re-run all jobs" always runs everything.
+Several pull requests can wait at the same time when each branch begins with the one before: after one is merged, bring `main` into the next, and its files are those that have passed.
 
 ## Which tests belong to what
 
@@ -52,8 +52,11 @@ topics are in `knowledge.spec` and `questions.spec`, `table-views` too and in `c
 - **Everything is slow, and different tests fail each time** with "Timeout starting cloudflare-pool runner", "Test timed out" or a page that
   still says "Opening your workspace…": the computer has too much to do. Tests take a worker for every processor, which is too much when
   several agents work at once. Give each of them a few: `export VITEST_MAX_WORKERS=4 E2E_WORKERS=2`.
-- **A test fails now and then** although the computer has nothing else to do: that is a mistake in the test or in the app. Find it. A longer
-  wait or a second attempt only hides it.
+- **A test fails now and then,** or only at GitHub, where the computers are slower: that is a mistake in the test or in the app. Find it. A longer
+  wait or a second attempt only hides it. Twice it was the app: Enter came before the list in Ctrl+K, and a click was forgotten in the moment in which an image was stored. `gh run download <run>` brings the
+  recording, with every step and request in it (`npx playwright show-trace`).
+- **An empty page in `npm run dev`** with "504 Outdated Optimize Dep" means that a library is imported for the first time. Start it again.
+- **The copy for development refuses the password:** its data have another one. Stop it and delete `.wrangler/state` and `.wrangler/copies`, which only have demo content.
 
 ## What is tested where
 
@@ -74,8 +77,8 @@ topics are in `knowledge.spec` and `questions.spec`, `table-views` too and in `c
   database with data, the steps of `tools/release` and what happens when one fails, and the rules for the workflows of GitHub.
 - **The tools:** `tests/tools`, with real databases in temporary folders. Backup and restore are compared value by value, with everything
   that a document can contain (`awkward-content.ts`). Add new kinds of content there.
-- **What the user does:** `tests/e2e`, the safety net for refactoring. Each spec in `openspec/specs` has a file with its name. Some subjects have
-  one of their own: `accidents`, `copying`, `dates`, `documents-in-several-places`, `drawings`, `drawn-boards`, `open-tab`, `search`, `security`, `settings`, `start`.
+- **What the user does:** `tests/e2e`, the safety net for refactoring. Each spec in `openspec/specs` has a file with its name (`pages` is `subpages.spec.ts`), and some subjects have
+  one of their own.
 
 Unit tests get a clock that only goes forward (`src/shared/testing/steady-clock.ts`), because the one of WSL may jump back. Tests
 of the server run where that does not help: their clock can jump by ten seconds in both directions, so leave a margin. Messages between
@@ -110,8 +113,40 @@ Within one worktree, Vite allows one development server, and two test runs at on
 
 What is visible has to look right in both themes, in a window of 1,000 pixels, and with the side panel open (`?peek=concept:cpt_redis`). Good places in the
 demo content: `/concepts/cpt_redis-cluster` (a long text with image, table and code), `/boards/brd_interview-big-picture` (100 nodes),
-`/explore/cpt_rate-limiting`, `/topics/top_redis`, and `/settings/developer`, which simulates failures. Before signing in, the console reports 401 and 404: that
-is right. Boards with something else on them can be drawn by an AI there, with the tool `draw` ([how](../server/ai/README.md#adding-something)).
+`/explore/cpt_rate-limiting`, `/topics/top_redis`, and `/settings/developer`, which simulates failures. Boards with something else on them can be drawn by an AI there, with the tool
+`draw` ([how](../server/ai/README.md#adding-something)). A beginning for a script in `.tmp`, for which `npm run dev` has to run:
+
+```js
+// node .tmp/look.mjs $(cat .wrangler/address)
+import { chromium } from '@playwright/test';
+const address = new URL(process.argv[2]).origin;
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+// Before signing in, it reports 401 and 404. That is right.
+page.on('console', (message) => message.type() === 'error' && console.log(message.text()));
+page.on('pageerror', (error) => console.log(error.stack));
+
+// Every run is a new browser. The first one chooses the password and the demo content, and later ones sign in.
+await page.goto(address);
+await page.getByRole('textbox', { name: /password/i }).fill('only for development');
+await page.keyboard.press('Enter');
+const demo = page.getByRole('button', { name: /demo content/ });
+const knowledge = page.getByRole('link', { name: 'Knowledge', exact: true });
+await demo.or(knowledge).first().waitFor();
+if (await demo.isVisible()) await demo.click();
+await knowledge.waitFor({ timeout: 120_000 });
+
+await page.goto(`${address}/boards/brd_redis-overview`);
+await page.locator('.react-flow__node').first().waitFor();
+await page.screenshot({ path: '.tmp/dark.png' });
+await page.getByRole('button', { name: 'Use light theme' }).click();
+await page.screenshot({ path: '.tmp/light.png' });
+await page.getByRole('button', { name: 'Use dark theme' }).click();
+await browser.close();
+```
+
+A scenario only does what its author has thought of, so use what is new the wrong way as well: type without a click into the field first, press Enter too early and Escape in the middle, write ordinary
+sentences with the characters that it reacts to, do it twice, go back, reload. "@" once created concepts that nobody wanted, and all tests had passed.
 
 ## Performance
 

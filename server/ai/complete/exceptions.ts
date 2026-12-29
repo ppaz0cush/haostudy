@@ -4,8 +4,7 @@ import type { Route } from '../tool';
 /**
  * What no tool does, with the reason. The tests beside it ask for a tool for everything else, and say when something here is not true any more.
  *
- * An AI has to be able to do whatever the user can do in the app, except drawing. So "nobody has made a tool yet" is no reason, except for what is planned in
- * openspec/changes/add-ai-connection.
+ * An AI has to be able to do whatever the user can do in the app, except drawing. So "nobody has made a tool yet" is no reason.
  */
 
 /** Boards and what is on them, drawings, and connections. An AI sees all of it. */

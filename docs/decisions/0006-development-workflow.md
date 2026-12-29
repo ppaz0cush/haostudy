@@ -1,6 +1,6 @@
 # 0006 Specs, agent instructions, skills
 
-_What it says about agent instructions and skills was replaced by [0014](0014-expectations.md) on 2026-12-26._
+_What it says about agent instructions and skills was replaced by [0014](0014-expectations.md) on 2026-12-26. A development server chooses a free port by itself now._
 
 **Context.** Different AI agents maintain the project without shared memory. Documentation that is long or duplicated will be
 wrong soon.

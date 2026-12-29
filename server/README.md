@@ -6,26 +6,26 @@ The backend: one Cloudflare Worker with a database (D1) and a store for files (R
 request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts of a module ─► its services ─► records/ ─► D1
 ```
 
-| Folder                                                                                               | Responsibility                                                                                               |
-| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `migrations/`                                                                                        | The database, as plain SQL. The rules for changing it are at the top of the first file                       |
-| `records/`                                                                                           | How records map to tables. `definitions.ts` is the only place that knows both; all SQL is made from it       |
-| `workspaces/`                                                                                        | Saving, catching up, loading, importing, switching to other data. `draft.ts`: the [second workspace](#draft) |
-| `history/`                                                                                           | Earlier versions of texts, drawings and fields, the trash, how long they are kept, and `restoring/` them     |
-| `activity/`                                                                                          | What each AI has changed, undoing all of it, and bringing it back. Has a README of its own                   |
-| `files/`                                                                                             | Images and other files. Space is reserved before a file arrives, because beyond 10 GB they cost money        |
-| `auth/`                                                                                              | Password, sessions, keys for programs, limit of attempts. `access.ts` says who may do what                   |
-| `connect/`                                                                                           | Lets an AI in: signing in by the open standard (OAuth 2.1), and what protects that                           |
-| `settings/`                                                                                          | What the user has chosen, and how much space is used                                                         |
-| `maintenance/`                                                                                       | Health, and everything that is stored, for a backup over the internet (`tools/stored/remote.ts`)             |
-| `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them                |
-| `templates/`                                                                                         | What the user wants texts to start with. Its text is changed like any other                                  |
-| `overview/`, `search/`, `graph/`, `mentions/`                                                        | Finding one's way. The app uses `search/` and `mentions/` as well, for what is inside of texts               |
-| `ai/`                                                                                                | The tools of all AIs that are connected. They use the services above. [How](ai/README.md)                    |
-| `open-tab/`                                                                                          | What the user sees in an open tab, for AIs. Only on the user's own computer, see [below](#open-tabs)         |
-| `shared/`                                                                                            | What these areas have in common: selecting, reading and changing records                                     |
-| `http/`                                                                                              | Errors, routes, headers and the OpenAPI document, the same everywhere. Refuses addresses that are not safe   |
-| `testing/`                                                                                           | Helpers for tests, which run inside of the Workers runtime                                                   |
+| Folder                                                                                                            | Responsibility                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `migrations/`                                                                                                     | The database, as plain SQL. [What has to be true after a change](../docs/database.md)                        |
+| `records/`                                                                                                        | How records map to tables. `definitions.ts` is the only place that knows both; all SQL is made from it       |
+| `workspaces/`                                                                                                     | Saving, catching up, loading, importing, switching to other data. `draft.ts`: the [second workspace](#draft) |
+| `history/`                                                                                                        | Earlier versions of texts, drawings and fields, the trash, how long they are kept, and `restoring/` them     |
+| `activity/`                                                                                                       | What each AI has changed, undoing all of it, and bringing it back. Has a README of its own                   |
+| `files/`                                                                                                          | Images and other files. Space is reserved before a file arrives, because beyond 10 GB they cost money        |
+| `auth/`                                                                                                           | Password, sessions, keys for programs, limit of attempts. `access.ts` says who may do what                   |
+| `connect/`                                                                                                        | Lets an AI in: signing in by the open standard (OAuth 2.1), and what protects that                           |
+| `settings/`                                                                                                       | What the user has chosen, and how much space is used                                                         |
+| `maintenance/`                                                                                                    | Health, and everything that is stored, for a backup over the internet (`tools/stored/remote.ts`)             |
+| `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/`, `subpages/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them                |
+| `templates/`                                                                                                      | What the user wants texts to start with. Its text is changed like any other                                  |
+| `overview/`, `search/`, `graph/`, `mentions/`                                                                     | Finding one's way. The app uses `search/` and `mentions/` as well, for what is inside of texts               |
+| `ai/`                                                                                                             | The tools of all AIs that are connected. They use the services above. [How](ai/README.md)                    |
+| `open-tab/`                                                                                                       | What the user sees in an open tab, for AIs. Only on the user's own computer, see [below](#open-tabs)         |
+| `shared/`                                                                                                         | What these areas have in common: selecting, reading and changing records                                     |
+| `http/`                                                                                                           | Errors, routes, headers and the OpenAPI document, the same everywhere. Refuses addresses that are not safe   |
+| `testing/`                                                                                                        | Helpers for tests, which run inside of the Workers runtime                                                   |
 
 ## The API for programs
 
@@ -87,7 +87,8 @@ create and to change follows from `content`. Nothing reports these:
 
 - a filter: the condition in `list…`, and a line in `shared/filters.test.ts`. That the query in `schema.ts` lacks it is only reported when saved views have it
 - one that nobody may set, because it never changes or follows from something else: `FIXED` in `history/restoring/values.ts`, or an earlier value could be put back
-- words that the search should find: `SOURCES` in `search/waiting.ts`, and `FORM` in `search/texts.ts` has to be raised
+- words that the search should find: `SOURCES` in `search/waiting.ts`, and `FORM` in `search/texts.ts` has to be raised. Until now there is one text for each table, besides the title. A second one also has to be joined in `TEXT` and `SIZE` there, and `toResult` in `search/search.ts` has to say
+  where the words were found: it would name the description
 
 **A new kind of record.** A folder like `topics/`, added in `app.ts`. The compiler asks for its names (`shared/references.ts`), for its place
 in the overview (`overview/overview.test.ts`) and for how AIs read it (`ai/things/`). Saving, history and the trash work by themselves. Nothing
@@ -95,8 +96,9 @@ reports:
 
 - the search: `FOUND_TYPES` in `src/contract/search.ts`, and `SOURCES` in `search/waiting.ts`
 - what the word means: `MEANING` in `overview/overview.ts`, "How things belong together" in `http/openapi.ts`, and `docs/api.md`
-- the order of saving: `LEAVES` in `records/write.ts` are deleted first, because nothing refers to them. Whatever something refers to from now on
+- the order of saving: in `PARENTS_FIRST` (`src/contract/stored.ts`) it comes after everything that it refers to. The compiler only asks for it to be there. `LEAVES` in `records/write.ts` are deleted first, because nothing refers to them. Whatever something refers to from now on
   has to leave that list, and what refers to others has to enter it
+- whether Draft has it: what is about questions is named in `src/domain/spaces.ts`, and refused there
 - how it is called in the AI activity when it has no title, and what it cannot exist without (`activity/README.md`)
 - how it is called in the trash, and whether it is named on its own or with what it belongs to: `RANK` and `NAME` in `history/trash.ts`, `BELONGINGS`
   in `src/features/history/describe-entry.ts`, `ICONS` in its `TrashPage.tsx`
@@ -162,4 +164,4 @@ The app can be published (`docs/deployment.md`). The free plan has limits that t
 - **Whoever is not signed in must not be expensive,** because anybody can send requests. So look first at what costs nothing, and count in
   one statement, because many requests can arrive at the same moment (`auth/attempts.ts`).
 
-Tests: `npx vitest run --project server`. How saving works and why: `openspec/changes/add-backend/design.md`.
+Tests: `npx vitest run --project server`. How saving works: [src/data](../src/data/README.md), and why: [decision 0010](../docs/decisions/0010-server.md).

@@ -1,5 +1,7 @@
 # 0008 AI access through the open tab
 
+_Replaced by [0015](0015-ai-connection.md) on 2026-12-28: an AI asks the server, and no tab has to be open. Only on the own computer can it still see and move what is on the screen._
+
 **Context.** The user wants AI assistants to read everything in the app: knowledge, settings, and what is on the screen. All data is
 in the browser, where no other program can reach it.
 

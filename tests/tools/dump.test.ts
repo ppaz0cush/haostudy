@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
@@ -87,4 +87,21 @@ it('leaves no key in what Wrangler has exported', () => {
     file,
   );
   expect(readFileSync(file).includes('hash-of-a-key')).toBe(false);
+});
+
+it('refuses SQL that reaches for other databases, and leaves them as they are', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'haostudy-tools-'));
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  const notes = new DatabaseSync(join(folder, 'notes.sqlite'));
+  onTestFinished(() => notes.close());
+  notes.exec("CREATE TABLE documents (id TEXT); INSERT INTO documents VALUES ('mine')");
+
+  for (const sql of [
+    `ATTACH '${join(folder, 'notes.sqlite')}' AS notes; DELETE FROM notes.documents;`,
+    `CREATE TABLE a (b TEXT); VACUUM INTO '${join(folder, 'new.sqlite')}';`,
+  ]) {
+    expect(() => loadDump(sql, join(folder, 'database.sqlite'))).toThrow('authoriz');
+  }
+  expect(notes.prepare('SELECT id FROM documents').all()).toEqual([{ id: 'mine' }]);
+  expect(existsSync(join(folder, 'new.sqlite'))).toBe(false);
 });

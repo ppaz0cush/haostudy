@@ -1,3 +1,4 @@
-export { AdvancedFilter, type ConditionFieldChoice } from './AdvancedFilter';
+export { AdvancedFilter } from './AdvancedFilter';
+export type { ConditionFieldChoice, ConditionFields } from './ConditionEditor';
 export { TableWorkspace } from './TableWorkspace';
 export { createTableViewStore, storeForEach, useTableView, type TableView } from './use-table-view';

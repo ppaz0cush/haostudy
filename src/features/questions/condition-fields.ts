@@ -6,24 +6,22 @@ import {
   useTopicCondition,
   wordsCondition,
 } from '@/features/knowledge';
-import type { ConditionFieldChoice } from '@/features/table-views';
+import type { ConditionFields } from '@/features/table-views';
 import { RATING_CHOICES } from './labels';
 
 const DAYS = [3, 7, 14, 30, 90].map((days) => ({ value: days, label: `${days} days` }));
 
-export const useQuestionConditions = (): ConditionFieldChoice<QuestionField>[] => [
-  useTopicCondition(),
-  useKnowledgeCondition(),
-  STATUS_CONDITION,
-  PRIORITY_CONDITION,
-  {
-    field: 'confidence',
+export const useQuestionConditions = (): ConditionFields<QuestionField> => ({
+  topics: useTopicCondition(),
+  concepts: useKnowledgeCondition(),
+  status: STATUS_CONDITION,
+  priority: PRIORITY_CONDITION,
+  confidence: {
     label: 'Confidence',
     operators: PRIORITY_CONDITION.operators,
     input: { kind: 'several', choices: RATING_CHOICES },
   },
-  {
-    field: 'reviewed',
+  reviewed: {
     label: 'Reviewed',
     operators: [
       { value: 'none', label: 'not in the last' },
@@ -33,13 +31,12 @@ export const useQuestionConditions = (): ConditionFieldChoice<QuestionField>[] =
     ],
     input: { kind: 'one', choices: DAYS },
   },
-  {
-    field: 'answer',
+  answer: {
     label: 'Answer',
     operators: [
       { value: 'filled', label: 'is written' },
       { value: 'empty', label: 'is missing' },
     ],
   },
-  wordsCondition('In question or note'),
-];
+  words: wordsCondition('In question or note'),
+});
