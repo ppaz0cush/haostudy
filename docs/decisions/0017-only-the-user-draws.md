@@ -24,3 +24,6 @@ of Cloudflare are three to four times slower. And the user learns by drawing: wh
 
 **Consequences.** 0015 holds, except that an AI cannot change what is drawn. A test makes sure that everything else he can do has a tool, and that the reason is written down for what has none
 (`server/ai/complete/exceptions.ts`).
+
+**Since 2026-12-30** there is one exception, which he has asked for: in the copy of the app for development (`npm run dev`), an AI can draw, to try out the app. The tool `draw`
+is test code and uses what the tests draw with (`server/testing`). No build contains it, so neither the website nor the app on his computer has it.

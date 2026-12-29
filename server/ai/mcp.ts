@@ -25,10 +25,12 @@ const prepare = (tools: readonly Tool[]) => ({
   byName: new Map(tools.map((tool) => [tool.name, tool])),
 });
 const ON_WEBSITE = prepare(TOOLS);
-const FOR_OPEN_TABS = prepare(OPEN_TAB_TOOLS);
+/** Only `npm run dev` has the one for drawing. When something is built, nothing of it is left. */
+const FOR_TESTING = import.meta.env.DEV ? [(await import('../testing/draw-tool')).drawTool] : [];
+const ONLY_ON_OWN_COMPUTER = prepare([...OPEN_TAB_TOOLS, ...FOR_TESTING]);
 const ON_OWN_COMPUTER: typeof ON_WEBSITE = {
-  list: [...ON_WEBSITE.list, ...FOR_OPEN_TABS.list],
-  byName: new Map([...ON_WEBSITE.byName, ...FOR_OPEN_TABS.byName]),
+  list: [...ON_WEBSITE.list, ...ONLY_ON_OWN_COMPUTER.list],
+  byName: new Map([...ON_WEBSITE.byName, ...ONLY_ON_OWN_COMPUTER.byName]),
 };
 
 interface Result {

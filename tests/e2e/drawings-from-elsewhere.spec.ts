@@ -145,6 +145,8 @@ test('an AI sees what he has drawn by hand, and cannot change it', async ({ page
   const change = ai('save_drawing', { job: 'Vẽ', id, elements: [{ id: 'new', kind: 'box' }] });
   await expect(change).rejects.toThrow(/Only the user .* draws/);
   expect(await readElements(server, id)).toEqual(before);
+  // Only the copy of the app for development has it, and never what is built.
+  await expect(ai('draw', { job: 'Draw', shapes: [] })).rejects.toThrow('Unknown tool: draw');
 });
 
 test('two computers change a drawing at the same time, and nothing is lost', async ({

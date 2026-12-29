@@ -111,7 +111,7 @@ Within one worktree, Vite allows one development server, and two test runs at on
 What is visible has to look right in both themes, in a window of 1,000 pixels, and with the side panel open (`?peek=concept:cpt_redis`). Good places in the
 demo content: `/concepts/cpt_redis-cluster` (a long text with image, table and code), `/boards/brd_interview-big-picture` (100 nodes),
 `/explore/cpt_rate-limiting`, `/topics/top_redis`, and `/settings/developer`, which simulates failures. Before signing in, the console reports 401 and 404: that
-is right.
+is right. Boards with something else on them can be drawn by an AI there, with the tool `draw` ([how](../server/ai/README.md#adding-something)).
 
 ## Performance
 
