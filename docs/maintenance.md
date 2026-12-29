@@ -90,8 +90,7 @@ In `~/.haostudy`, outside of the project, so that nothing that happens to the pr
 | `app`        | The app as it was built last by a start with `--data`. Can be deleted at any time                                                                                |
 | `errors.log` | Warnings and errors of the server with their time, also from before the last start. Above 1 MB, the next start renames it to `errors.log.1` and begins a new one |
 
-To move to another computer, make a backup and restore it there. Data of a version from before December 2026 is not in this folder but in the
-browser; the app offers to take it over when it is opened there.
+To move to another computer, make a backup and restore it there.
 
 ## Variables
 

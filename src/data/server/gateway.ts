@@ -17,6 +17,7 @@ import {
   type WorkspaceInfo,
 } from '@/contract';
 import { COLLECTION_NAMES, type Attachment, type Id } from '@/domain';
+import { whenIdle } from '@/shared/lib/when-idle';
 import {
   UnsuitableBatchError,
   WorkspaceReplacedError,
@@ -127,7 +128,7 @@ export function createServerGateway(
       const loadedAt = (known && copy?.loadedAt) ?? Date.now();
       const isOld = Math.abs(Date.now() - loadedAt) > DAY;
       if (copies && (isOld || position.head !== copy?.position.head)) {
-        whenIdle(async () => {
+        const copyAgain = async () => {
           // Once a day from scratch, so that a mistake in the copy could not last.
           const fresh = isOld ? await readCurrent(COLLECTION_NAMES) : read;
           if (!fresh) return;
@@ -137,7 +138,8 @@ export function createServerGateway(
             collections: fresh.tables,
             loadedAt: isOld ? Date.now() : loadedAt,
           });
-        });
+        };
+        whenIdle(() => void copyAgain().catch(console.warn));
       }
       return { id, createdAt, source, position, kept, collections };
     },
@@ -225,13 +227,6 @@ export function createServerGateway(
     saveSettings: async (settings) =>
       (await connection.send<SettingsAnswer>('POST', '/settings', { settings })).settings,
   };
-}
-
-/** For work that must not delay the start. */
-function whenIdle(task: () => Promise<void>): void {
-  const run = () => void task().catch(console.warn);
-  if ('requestIdleCallback' in globalThis) requestIdleCallback(run, { timeout: 10_000 });
-  else setTimeout(run);
 }
 
 /** Nobody works with earlier data, so its tables do not have to be read at the same moment. */

@@ -85,7 +85,7 @@ export function BackupSettings() {
         <Button icon={Upload} aria-busy={isReading} onClick={() => input.current?.click()}>
           {isReading ? 'Checking…' : 'Choose file…'}
         </Button>
-        {plan && <ImportDialog from="backup" plan={plan} onClose={() => setPlan(null)} />}
+        {plan && <ImportDialog plan={plan} onClose={() => setPlan(null)} />}
       </SettingRow>
     </SettingGroup>
   );

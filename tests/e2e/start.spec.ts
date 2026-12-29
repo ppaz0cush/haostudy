@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { fillBrowser, oldConcept, storedConcepts } from './earlier-version';
+import { backupWithMistake, CORRECTION } from './backup-with-mistake';
 import { expect, test, waitUntilSaved } from './fixtures';
 
 const PASSWORD = 'correct horse battery';
@@ -45,64 +45,43 @@ test.describe('the first start', () => {
     await other.context().close();
   });
 
-  test('takes over what an earlier version has stored in this browser', async ({ page }) => {
-    await fillBrowser(page);
-    await page.goto('/knowledge');
-    await choosePassword(page);
-    const choice = page.getByRole('button', { name: /Take over the data from this browser/ });
-    await expect(choice).toContainText('1 concept, 0 questions and 0 boards');
-    await choice.click();
-    await expect(page.getByText('Everything was copied')).toBeVisible();
-    await expect(page.getByRole('listitem')).toHaveText(
-      '2 records with a reference to something that does not exist were corrected',
-    );
-    await page.getByRole('button', { name: 'Continue' }).click();
-
-    await expect(page.getByRole('row', { name: /Never stored/ })).toBeVisible();
-    await expect(page.getByRole('row', { name: /Years of notes/ })).toContainText('Editing');
-    await page.goto('/concepts/cpt_old');
-    await expect(page.locator('.bn-editor strong')).toHaveText('Written long ago');
-    await expect(page.locator('.bn-editor img')).toHaveJSProperty('naturalWidth', 40);
-    // The original is still there, exactly as it was.
-    expect(await storedConcepts(page)).toEqual([oldConcept]);
-  });
-
   test('a tab that still offers to begin does not put aside what was written since', async ({
     page,
     context,
   }) => {
-    await fillBrowser(page);
     await page.goto('/knowledge');
     await choosePassword(page);
     const [asked, returned] = [await context.newPage(), await context.newPage()];
-    const choiceOf = (tab: Page) => tab.getByRole('button', { name: /Take over the data/ });
+    const choiceOf = (tab: Page) => tab.getByRole('button', { name: /Start empty/ });
     for (const tab of [asked, returned]) {
       await tab.goto('/knowledge');
       await expect(choiceOf(tab)).toBeVisible();
     }
 
     await choiceOf(page).click();
-    await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByRole('button', { name: 'New concept' }).first().click();
-    await page.keyboard.type('Written after the move');
+    await page.keyboard.type('Written since then');
     await page.keyboard.press('Enter');
     await waitUntilSaved(page);
 
     await choiceOf(asked).click();
     await returned.evaluate(() => window.dispatchEvent(new Event('focus')));
     for (const tab of [asked, returned]) {
-      await expect(tab.getByRole('row', { name: /Written after the move/ })).toBeVisible();
+      await expect(tab.getByRole('row', { name: /Written since then/ })).toBeVisible();
     }
   });
 
-  test('restores a backup of an earlier version', async ({ page }) => {
+  test('restores a backup of an earlier version, and says what was corrected', async ({ page }) => {
     await page.goto('/knowledge');
     await choosePassword(page);
     await page
       .getByLabel('Backup file')
       .setInputFiles({ name: 'notes.json', mimeType: 'text/plain', buffer: Buffer.from('{}') });
     await expect(page.getByRole('alert')).toContainText('not a HaoStudy backup');
-    await page.getByLabel('Backup file').setInputFiles('src/data/earlier-versions/version-2.json');
+    await page.getByLabel('Backup file').setInputFiles(backupWithMistake());
+    await expect(page.getByText('Everything was copied')).toBeVisible();
+    await expect(page.getByRole('listitem')).toHaveText(CORRECTION);
+    await page.getByRole('button', { name: 'Continue' }).click();
     await expect(page.getByRole('row', { name: /Kafka/ })).toBeVisible();
   });
 });

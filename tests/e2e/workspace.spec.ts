@@ -42,6 +42,22 @@ test.describe('search and commands', () => {
     expect(await editor.textContent()).toBe(text);
   });
 
+  test('open what was typed, also when Enter is faster than the list', async ({ page }) => {
+    await visit(page, '/knowledge');
+    await page.keyboard.press('Control+k');
+    await expect(input(page)).toBeFocused();
+    // Both in the same moment, as on a computer that is busy. Until then, the first of the list is the command "New concept".
+    await input(page).evaluate((field: HTMLInputElement) => {
+      const { set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+      set!.call(field, 'Redis Functions');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
+    await expect(panel(page, 'Concept').getByLabel('Title')).toHaveValue('Redis Functions');
+    await expect(input(page)).toHaveCount(0);
+    await expect(page.getByPlaceholder('New concept')).toHaveCount(0);
+  });
+
   test('open boards and topics as a page', async ({ page }) => {
     await search(page, 'redis overview');
     await result(page, 'Redis Overview').click();

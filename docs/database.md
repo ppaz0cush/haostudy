@@ -21,7 +21,7 @@ says what a record looks like (`MIGRATIONS` in `src/contract/migrations.ts`).
 | Files that are not saved yet                                            | IndexedDB `haostudy-unsaved`                       | None: a changed `Attachment` would need one     | -                                                                                        | -                                               |
 | Copy of all records for a fast start                                    | Cache `haostudy-copy`                              | `version`                                       | Ignored, and loaded again                                                                | Ignored, and loaded again                       |
 | Preferences, columns of tables, the running practice                    | `localStorage`, `haostudy:<name>`                  | `version`; that of the data format for tables   | Every value is checked when it is read. What does not fit gets its default               | The same                                        |
-| Data of the version before the server (December 2026)                   | IndexedDB `haostudy`                               | Data format × 10                                | The app offers to take it over, and never changes it (`src/data/legacy`)                 | Refused                                         |
+| Data of the version before the server (December 2026)                   | IndexedDB `haostudy`                               | Data format × 10                                | Nothing reads it any more. Tag `before-server` does, and its backups open                | -                                               |
 
 ## What has to be true after a change
 
@@ -58,8 +58,10 @@ still filling is `importing`. [Draft](decisions/0018-draft.md) has the same thre
 
 - Wrangler applies each file once, in the order of their numbers, completely or not at all, and notes it in the table `d1_migrations`.
 - They only add: a table, a column with a default, what everybody should have from the beginning, or what saved views lack since there is a new filter
-  (`0013_board_priority.sql`). That is instant and cannot lose anything. `tests/build/migrations.test.ts` tries them with data of every version, and fails when a value there is changed or
-  lost. The next section says why.
+  (`0013_board_priority.sql`). That is instant and cannot lose anything. The next section says why.
+- **Every value from before has to be there afterwards.** `tests/build/migrations.test.ts` looks at that with invented data of every version, and a release with a copy of the user's data, before the
+  original is touched (`tools/release/try-migrations.ts`). What goes on purpose is named in the file: `-- loses: concept_references, questions.difficulty`.
+- **A new table does not refer to an older one** (`REFERENCES`). The version before does not know it, and could not delete what it refers to. The same test names the few that do.
 - There is no `ON DELETE CASCADE`. Rebuilding a table would silently delete the rows that refer to it.
 - There is no CHECK for lists of allowed values such as statuses. The application checks them, because SQLite can only change a CHECK by rebuilding the table.
 - `BEGIN` in a trigger has to be in capitals. Cloudflare splits the file into statements by looking for exactly that word, so `begin` works everywhere else and
@@ -89,7 +91,7 @@ After going back to data format 12, the first view of a page is there twice: the
 
 The links of concepts and questions to other websites (`references`, until data format 13) are the one exception to the rule: nobody had used them, and the user wanted them gone
 everywhere, so format 14 takes them out of every record, backup and earlier version. Their tables stay, because the version before reads them (`UNUSED_LISTS` in
-`server/records/definitions.ts`). After going back to 13, a concept or question that was deleted in the meantime can only be restored once the newer version is
+`server/records/definitions.ts`). They can go in two releases: one whose code does not mention them any more, and a later one whose migration drops them. After going back to 13, a concept or question that was deleted in the meantime can only be restored once the newer version is
 back, and the same is true for undoing such a deletion of an AI.
 
 After going back to a version without AI activity (before `0011_ai_activity.sql`), nothing is noted there, and earlier versions of texts are thinned out although a note needs them. When the newer version is

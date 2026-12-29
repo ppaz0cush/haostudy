@@ -201,6 +201,12 @@ An AI SHALL see everything that is drawn, and SHALL NOT draw: it cannot create b
 - **WHEN** an AI wants to draw or to connect concepts, also with a tool that it knows from before
 - **THEN** nothing is changed, and it is told that only the user does this and how it can help him
 
+#### Scenario: Trying out the app
+
+- **WHEN** an AI is connected to the copy of the app for development, whose content belongs to nobody
+- **THEN** it can draw there, so that boards can be tried out
+- **AND** neither the website nor the app on the computer of the user has this tool
+
 #### Scenario: What is said about a board
 
 - **WHEN** the user asks an AI to rename a board, or to change its description, priority, topics or pages, or to delete it

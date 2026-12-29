@@ -1,8 +1,6 @@
 import {
-  closeLegacyTabs,
   createWorkspace,
   fitSnapshot,
-  prepareBrowserData,
   readBackup,
   startingSnapshot,
   type WorkspaceSnapshot,
@@ -11,13 +9,6 @@ import { nowIso } from '@/domain';
 
 /** Where the first data can come from. Each one returns what the user should know about it. */
 type OnProgress = (done: number) => void;
-
-export async function importFromBrowser(onProgress: OnProgress): Promise<string[]> {
-  await closeLegacyTabs();
-  const { snapshot, source, notes } = await prepareBrowserData();
-  await createWorkspace(snapshot, { source, onProgress });
-  return notes;
-}
 
 export async function importBackup(file: File, onProgress: OnProgress): Promise<string[]> {
   const { missingFiles, settings, source, ...backup } = await readBackup(file);

@@ -14,6 +14,7 @@ import {
   useEffect,
   useEffectEvent,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent,
@@ -23,7 +24,7 @@ import { useLoaded } from '@/shared/hooks/use-loaded';
 import { keyOf } from '@/shared/shortcuts';
 import { Loading } from '@/shared/ui/feedback';
 import type { DrawingEditorProps, DrawingView, DrawnSelection, ReadFile } from '../engine';
-import { describeSelection, elementAt, nameLinks } from './links';
+import { createDescriber, elementAt, nameLinks } from './links';
 import { loadFile, readScene, toDraft } from './scene';
 
 /** Clean lines and a readable font instead of the sketched look. */
@@ -123,6 +124,7 @@ function Canvas({
   theme,
   onChange,
   onBusy,
+  onWriting,
   onClose,
   onLink,
   onPage,
@@ -132,8 +134,11 @@ function Canvas({
   /** Excalidraw also reports scrolling and selecting, which are not worth saving. */
   const known = useRef<string | null>(null);
   const isReceiving = useRef(false);
+  const wasWriting = useRef(false);
+  const [isLoaded, setLoaded] = useState(false);
   const shown = useRef(loaded);
   const selection = useRef<DrawnSelection | null>(null);
+  const [describeSelection] = useState(createDescriber);
   const seen = useRef<DrawingView | null>(null);
   /** Whether the key that is pressed goes on to the app. */
   const isForApp = useRef(false);
@@ -160,10 +165,13 @@ function Canvas({
     const files = await loadFiles(next, readFile);
     if (files.length > 0) api.current?.addFiles(files);
   });
-  useEffect(() => void receive(content), [content]);
+  // What arrives while Excalidraw is still loading waits until then. Whatever is drawn on something older would replace it without a word, so no
+  // key or click may come between knowing it and showing it.
+  useLayoutEffect(() => {
+    if (isLoaded) void receive(content);
+  }, [content, isLoaded]);
 
   const focusId = onPage?.focusId ?? null;
-  const [isLoaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!focusId || !isLoaded) return;
     const found = api.current
@@ -289,6 +297,7 @@ function Canvas({
           if (state.activeTool.type === 'freedraw') {
             api.current?.setActiveTool({ type: 'selection' });
           }
+          const version = versionOf(elements, state.viewBackgroundColor);
           if (onPage) {
             const { scrollX: x, scrollY: y, zoom } = state;
             const place = { x, y, zoom: zoom.value };
@@ -296,20 +305,24 @@ function Canvas({
               seen.current = place;
               onPage.onView(place);
             }
-            const selected = describeSelection(elements, state);
+            const selected = describeSelection(elements, state, version);
             if (!isSame(selected, selection.current)) {
               selection.current = selected;
               onPage.onSelect(selected);
             }
           }
-          const version = versionOf(elements, state.viewBackgroundColor);
           const isNew = known.current !== null && !isReceiving.current;
           isReceiving.current = false;
-          if (version === known.current) return;
-          known.current = version;
-          setLoaded(true);
-          if (isNew) onChange(() => toDraft(elements, state, files));
-          onBusy(elements.some(isWaitingForImage));
+          if (version !== known.current) {
+            known.current = version;
+            setLoaded(true);
+            if (isNew) onChange(() => toDraft(elements, state, files));
+            onBusy(elements.some(isWaitingForImage));
+          }
+          const isWriting = state.editingTextElement !== null;
+          if (isWriting === wasWriting.current) return;
+          wasWriting.current = isWriting;
+          onWriting(isWriting);
         }}
       >
         <MainMenu>

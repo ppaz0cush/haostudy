@@ -18,8 +18,7 @@ npm ci
 npm start          # http://localhost:5180, until Ctrl+C
 ```
 
-At the first opening, the app asks for a new password and where your data comes from: a backup, nothing, demo content, or what a version from
-before December 2026 has stored in this browser. For that last one, use the same browser and address as before.
+At the first opening, the app asks for a new password and where your data comes from: a backup, nothing, or demo content.
 
 - **Together with Windows:** double-click `tools/windows/Start with Windows.cmd` once ([where it is](docs/maintenance.md#starting-the-app)). From then on the
   app is always there, without a window. `Do not start with Windows.cmd` takes it back. `HaoStudy.cmd` starts it only for now, in a window.

@@ -1,5 +1,13 @@
 import { Search } from 'lucide-react';
-import { useDeferredValue, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  useDeferredValue,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Dialog } from '@/shared/ui/Dialog';
 import { Loading } from '@/shared/ui/feedback';
 import { ResultRow, type Result } from './ResultRow';
@@ -34,6 +42,14 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
     setTimeout(() => result.run(newTab));
   };
 
+  /** Enter was pressed while the list was still that of the words before. The first one there is something else, such as a command. */
+  const [waiting, setWaiting] = useState<{ newTab: boolean } | null>(null);
+  const isCurrent = query === input.trim();
+  const runFirst = useEffectEvent((newTab: boolean) => run(results[index], newTab));
+  useEffect(() => {
+    if (waiting && isCurrent) runFirst(waiting.newTab);
+  }, [waiting, isCurrent]);
+
   return (
     <Dialog
       open
@@ -58,6 +74,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
           onChange={(event) => {
             setInput(event.target.value);
             setActiveId(null);
+            setWaiting(null);
           }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
@@ -68,7 +85,9 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
               setActiveId(next?.id ?? null);
             } else if (event.key === 'Enter') {
               event.preventDefault();
-              run(results[index], event.ctrlKey || event.metaKey);
+              const newTab = event.ctrlKey || event.metaKey;
+              if (isCurrent) run(results[index], newTab);
+              else setWaiting({ newTab });
             }
           }}
           className="h-11 min-w-0 flex-1 bg-transparent text-lg outline-none"

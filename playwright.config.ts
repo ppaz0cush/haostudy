@@ -16,7 +16,8 @@ export default defineConfig({
   },
   projects: [
     { name: 'e2e', testDir: 'tests/e2e' },
-    { name: 'perf', testDir: 'tests/perf', fullyParallel: false },
+    // One after the other and without a recording, because both take more time than what is measured.
+    { name: 'perf', testDir: 'tests/perf', workers: 1, use: { trace: 'off' } },
   ],
   // Every worker starts a server of its own (`tests/e2e/server.ts`).
   globalSetup: './tests/e2e/build.ts',

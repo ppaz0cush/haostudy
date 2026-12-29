@@ -9,8 +9,6 @@ import {
   type Conditions,
 } from '@/domain';
 import { currentSchemaVersion, type WorkspaceSnapshot } from '@/contract';
-import { prepareBrowserData } from './legacy/browser-data';
-import { createLegacyDatabase, versionOf } from './legacy/testing';
 import { openApp, openTab, resetBrowser } from './testing-tabs';
 
 /**
@@ -21,6 +19,7 @@ import { openApp, openTab, resetBrowser } from './testing-tabs';
 const FOLDER = `${import.meta.dirname}/earlier-versions`;
 const FILES = readdirSync(FOLDER).toSorted();
 const backupIn = (file: string) => new Blob([readFileSync(`${FOLDER}/${file}`)]);
+const versionOf = (file: string): number => Number(/^version-(\d+)\b/.exec(file)?.[1]);
 
 beforeEach(resetBrowser);
 
@@ -284,18 +283,14 @@ describe('data from earlier versions', () => {
     expect(found).toEqual(versionOf(file) < 16 ? [] : [['Hàng đợi 📨', 'teal', 'Kafka']]);
   });
 
-  it.each(FILES)('%s: the data in a browser is imported completely', async (file) => {
-    const name = `import-${file}`;
-    await createLegacyDatabase(name, file, backupIn(file));
-    const { snapshot, notes } = await prepareBrowserData(name);
-    expect(notes).toEqual([]);
-    expect(outline(snapshot)).toEqual(EXPECTED);
-
+  it.each(FILES)('%s: is stored as completely as it was read', async (file) => {
     const app = await openApp();
+    const { missingFiles: _, ...restored } = await app.readBackup(backupIn(file));
+    const { snapshot, repairs } = app.fitSnapshot(restored);
+    expect(repairs).toEqual([]);
     await app.gateway.replaceAll(snapshot);
     const { missingFiles, ...stored } = await app.gateway.exportAll();
     expect(missingFiles).toEqual([]);
-    const { missingFiles: _, ...restored } = await app.readBackup(backupIn(file));
     const byId = <T extends { id: string }>(list: readonly T[]) =>
       list.toSorted((a, b) => (a.id < b.id ? -1 : 1));
     for (const [table, records] of Object.entries(restored.collections)) {
