@@ -67,6 +67,7 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
 | ------------------------------------------- | ------------------------------------- | -------------------------------------- |
 | Current page, side panel, exploration       | URL                                   | reload, back button, new tabs, sharing |
 | Filters, column layout, board zoom, session | `createPersistedStore` (localStorage) | belongs to this device                 |
+| Defaults for new records                    | `createPersistedStore` (localStorage) | the user wanted it without the server  |
 | Saved views                                 | workspace data                        | belongs to the user's knowledge        |
 | Highlights, suggestions, selection          | component state                       | temporary by definition                |
 

@@ -71,7 +71,7 @@ The app SHALL keep an answer hidden until the user asks for it, every time a que
 
 ### Requirement: Status
 
-The app SHALL show how far a question is with the same values as for concepts: New, Editing, Learning or Solid. The user sets it by hand in the table, for one or many questions, among the properties, and while practicing. A new question is New.
+The app SHALL show how far a question is with the same values as for concepts: New, Editing, Learning or Solid. The user sets it by hand in the table, for one or many questions, among the properties, and while practicing. A new question is New unless the user has chosen another default.
 
 #### Scenario: Practice
 

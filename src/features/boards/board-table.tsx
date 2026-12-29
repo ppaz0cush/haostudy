@@ -5,7 +5,7 @@ import type { Board, BoardView } from '@/domain';
 import { dateColumns } from '@/features/knowledge';
 import { createTableViewStore, storeForEach } from '@/features/table-views';
 import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
-import { TopicTags, useTopicGrouping } from '@/features/topics';
+import { topicDefaultEntry, TopicTags, useTopicGrouping } from '@/features/topics';
 import { routes } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { CELL_TEXT, type DataTableColumn, type TableGrouping } from '@/shared/ui/data-table';
@@ -85,6 +85,7 @@ export function useBoardColumns({
       width: 240,
       render: (board) => <TopicTags ids={board.topicIds} />,
       edit: (board, anchor) => chooseBoardTopics(anchor, board.id, APP_SCOPE),
+      defaultEntry: (anchor) => topicDefaultEntry('boards', anchor),
     },
     ...subpageColumn,
     {

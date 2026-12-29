@@ -85,6 +85,13 @@ export {
   type TrashEntry,
 } from '@/contract';
 export { findMentions, useMentionsVersion, type Mention } from './mentions';
+export {
+  createNewBoard,
+  createNewConcept,
+  createNewQuestion,
+  setNewRecordDefaults,
+  useNewRecordDefaults,
+} from './new-records';
 export { adoptOwnerless, readOwnerless } from './ownerless';
 export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readAttachment, readContent } from './read-content';

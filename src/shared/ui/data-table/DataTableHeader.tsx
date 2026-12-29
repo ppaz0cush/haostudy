@@ -147,6 +147,9 @@ export function DataTableHeader<T>({
         onSelect: () => onLayoutChange({ hiddenColumns: [...layout.hiddenColumns, column.id] }),
       });
     }
+    if (column.defaultEntry) {
+      entries.push({ type: 'separator' }, column.defaultEntry(anchor));
+    }
     openMenu(anchor, entries);
   };
 

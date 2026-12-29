@@ -99,12 +99,31 @@ The app SHALL keep any number of named views per table, each with its filters an
 
 ### Requirement: Status
 
-The app SHALL show how far a concept is as New, Editing, Learning or Solid. The user sets it by hand, and a new concept is New.
+The app SHALL show how far a concept is as New, Editing, Learning or Solid. The user sets it by hand, and a new concept is New unless the user has chosen another default.
 
 #### Scenario: Data from before these names
 
 - **WHEN** the app opens or restores data with the earlier names
 - **THEN** "Not started" has become New and "Needs review" Editing, in concepts and in the filters of views
+
+### Requirement: Defaults for new records
+
+The app SHALL let the user choose what new concepts, questions and boards begin with, in the menu of the column header: status, priority and topics of concepts, these and the confidence of questions, and the topics of boards. Only this browser remembers it. What exists already, saved views, copies, and what AIs and programs create stay as they are.
+
+#### Scenario: Choosing a default
+
+- **WHEN** the user right-clicks the header of a column and chooses a value under "Default for new concepts"
+- **THEN** every concept that is created in the app from then on has it, also in other tabs and after a reload
+
+#### Scenario: Topics from the place
+
+- **WHEN** a page, a filter, a board or a linked concept already gives the new record topics
+- **THEN** it gets those, and not the default ones
+
+#### Scenario: Nothing as default
+
+- **WHEN** the user removes all default topics, or chooses "Not rated" as confidence
+- **THEN** new records have none, while status and priority always have a value
 
 ### Requirement: Editing in place
 

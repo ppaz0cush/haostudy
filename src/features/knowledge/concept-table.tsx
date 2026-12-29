@@ -1,17 +1,19 @@
-import { FileText } from 'lucide-react';
+import { FileText, ListPlus } from 'lucide-react';
 import {
   selectAdjacency,
   selectNodesByConcept,
   selectQuestionsByConcept,
+  setNewRecordDefaults,
   useEntities,
+  useNewRecordDefaults,
 } from '@/data';
 import type { Concept, ConceptView } from '@/domain';
 import { createTableViewStore, storeForEach } from '@/features/table-views';
 import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
-import { TopicTags, useTopicGrouping } from '@/features/topics';
+import { topicDefaultEntry, TopicTags, useTopicGrouping } from '@/features/topics';
 import { PeekLink } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
-import { choiceGroup, compareChoices } from '@/shared/ui/choices';
+import { choiceEntries, choiceGroup, compareChoices } from '@/shared/ui/choices';
 import { CELL_TEXT, type DataTableColumn, type TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { PriorityBadge, StatusBadge } from './badges';
@@ -98,6 +100,7 @@ export function useConceptColumns({
       compare: (a, b) => topicNames(a).localeCompare(topicNames(b)),
       render: (concept) => <TopicTags ids={concept.topicIds} />,
       edit: (concept, anchor) => conceptActions.chooseTopics(anchor, [concept.id]),
+      defaultEntry: (anchor) => topicDefaultEntry('concepts', anchor),
     },
     ...subpageColumn,
     {
@@ -107,6 +110,16 @@ export function useConceptColumns({
       compare: (a, b) => compareChoices(STATUS_CHOICES, a.status, b.status),
       render: (concept) => <StatusBadge status={concept.status} />,
       edit: (concept, anchor) => conceptActions.chooseStatus(anchor, [concept.id], concept.status),
+      defaultEntry: () => ({
+        type: 'submenu',
+        label: 'Default for new concepts',
+        icon: ListPlus,
+        items: choiceEntries(
+          STATUS_CHOICES,
+          useNewRecordDefaults.getState().concepts.status,
+          (status) => setNewRecordDefaults('concepts', { status }),
+        ),
+      }),
     },
     {
       id: 'priority',
@@ -116,6 +129,16 @@ export function useConceptColumns({
       render: (concept) => <PriorityBadge priority={concept.priority} />,
       edit: (concept, anchor) =>
         conceptActions.choosePriority(anchor, [concept.id], concept.priority),
+      defaultEntry: () => ({
+        type: 'submenu',
+        label: 'Default for new concepts',
+        icon: ListPlus,
+        items: choiceEntries(
+          PRIORITY_CHOICES,
+          useNewRecordDefaults.getState().concepts.priority,
+          (priority) => setNewRecordDefaults('concepts', { priority }),
+        ),
+      }),
     },
     {
       id: 'description',

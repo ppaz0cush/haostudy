@@ -1,5 +1,5 @@
-import { transact, useEntities } from '@/data';
-import { createQuestion, onOneLine, topicsOfConcepts, type Id } from '@/domain';
+import { createNewQuestion, transact, useEntities } from '@/data';
+import { onOneLine, topicsOfConcepts, type Id } from '@/domain';
 import { textIn } from '@/shared/lib/form-text';
 import { LineInput } from '@/shared/ui/Input';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
@@ -44,7 +44,7 @@ export function openNewQuestion({
         const { topics, concepts } = useEntities.getState();
         const about = conceptIds.filter((id) => concepts.has(id));
         const question = transact({ label: 'Add question' }, (tx) =>
-          createQuestion(tx, {
+          createNewQuestion(tx, {
             title,
             conceptIds: about,
             subpageIds: subpage && tx.get('subpages', subpage.id) ? [subpage.id] : [],

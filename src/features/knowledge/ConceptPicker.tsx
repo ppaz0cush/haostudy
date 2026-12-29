@@ -1,5 +1,5 @@
-import { transact, useEntities } from '@/data';
-import { createConcept, type Id } from '@/domain';
+import { createNewConcept, transact, useEntities } from '@/data';
+import type { Id } from '@/domain';
 import { useLive, type Live } from '@/shared/lib/live';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
@@ -44,7 +44,7 @@ export function ConceptPicker({ value, onChange, canCreate = true, topicIds }: C
         canCreate
           ? (title) => {
               const concept = transact({ label: 'Create concept' }, (tx) =>
-                createConcept(tx, { title, topicIds }),
+                createNewConcept(tx, { title, topicIds }),
               );
               onChange([...chosen, concept.id]);
             }

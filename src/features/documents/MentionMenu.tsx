@@ -8,8 +8,8 @@ import { closeHistory } from '@tiptap/pm/history';
 import type { Transaction } from '@tiptap/pm/state';
 import { Plus } from 'lucide-react';
 import { flushSync } from 'react-dom';
-import { transact, useEntities } from '@/data';
-import { createConcept, onOneLine, type Id } from '@/domain';
+import { createNewConcept, transact, useEntities } from '@/data';
+import { onOneLine, type Id } from '@/domain';
 import { peekHref } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { Kbd } from '@/shared/ui/Kbd';
@@ -91,7 +91,8 @@ function insertLink(editor: DocumentEditor, option: Linkable, ownerId: Id): void
 function createInSameTopics(title: string, ownerId: Id): Id {
   const { concepts, questions } = useEntities.getState();
   const topicIds = (concepts.get(ownerId) ?? questions.get(ownerId))?.topicIds;
-  return transact({ label: 'Create concept' }, (tx) => createConcept(tx, { title, topicIds })).id;
+  return transact({ label: 'Create concept' }, (tx) => createNewConcept(tx, { title, topicIds }))
+    .id;
 }
 
 function MentionOptions({ items, selectedIndex, onItemClick }: SuggestionMenuProps<MentionOption>) {
