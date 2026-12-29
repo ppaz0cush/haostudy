@@ -13,6 +13,7 @@ import { QuestionTable } from '@/features/questions';
 import { TrashLink } from '@/features/history';
 import { topicMenu } from '@/features/topics';
 import { routes, TOPIC_TABS, type TopicTab } from '@/navigation';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
@@ -38,7 +39,11 @@ export function TopicPage() {
       <EmptyState
         icon={TagIcon}
         title="This topic no longer exists"
-        description="Its concepts and questions are still available under Knowledge and Questions."
+        description={
+          HAS_QUESTIONS
+            ? 'Its concepts and questions are still available under Knowledge and Questions.'
+            : 'Its concepts are still available under Knowledge.'
+        }
         action={<TrashLink />}
         className="flex-1"
       />
@@ -47,8 +52,9 @@ export function TopicPage() {
   return <Topic key={topic.id} topic={topic} tab={parseTab(tab)} />;
 }
 
+const TABS = TOPIC_TABS.filter((tab) => HAS_QUESTIONS || tab !== 'questions');
 const parseTab = (value: string | undefined): TopicTab =>
-  TOPIC_TABS.find((tab) => tab === value) ?? 'fundamentals';
+  TABS.find((tab) => tab === value) ?? 'fundamentals';
 
 function Topic({ topic, tab }: { topic: Topic; tab: TopicTab }) {
   const navigate = useNavigate();
@@ -109,18 +115,18 @@ function Topic({ topic, tab }: { topic: Topic; tab: TopicTab }) {
         onValueChange={(next) => void navigate(routes.topic(topic.id, next))}
         items={[
           {
-            value: 'fundamentals',
+            value: 'fundamentals' as const,
             label: 'Fundamentals',
             count: topic.fundamentalConceptIds.length,
           },
           {
-            value: 'graph',
+            value: 'graph' as const,
             label: 'Boards',
             count: topicBoards(topic.id, boards.values(), nodesByBoard).length,
           },
-          { value: 'questions', label: 'Questions', count: questions.length },
-          { value: 'concepts', label: 'Concepts', count: concepts.length },
-        ]}
+          { value: 'questions' as const, label: 'Questions', count: questions.length },
+          { value: 'concepts' as const, label: 'Concepts', count: concepts.length },
+        ].filter(({ value }) => TABS.includes(value))}
         className="px-3"
       />
       {tab === 'fundamentals' && <TopicFundamentals topic={topic} />}

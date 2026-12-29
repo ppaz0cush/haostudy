@@ -160,7 +160,7 @@ The app SHALL export the complete workspace into one file that can also be opene
 
 ### Requirement: Reminder of backups
 
-The app SHALL mention in the sidebar when changes that are older than a week are in no backup, and on the user's computer also at once when the backup of the day has failed.
+The app SHALL mention in the sidebar when changes in the main workspace that are older than a week are in no backup, and on the user's computer also at once when the backup of the day has failed.
 
 #### Scenario: A week without a backup
 

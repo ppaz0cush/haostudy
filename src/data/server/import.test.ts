@@ -99,8 +99,9 @@ describe('an import that was interrupted', () => {
   };
 
   const statuses = async () =>
-    (await runSql('SELECT status, source FROM workspaces ORDER BY created_at, status')).map(
-      (workspace) => `${String(workspace.status)} ${String(workspace.source)}`,
+    (await runSql('SELECT status, source FROM workspaces ORDER BY created_at, status')).flatMap(
+      ({ status, source: from }) =>
+        String(status).startsWith('draft-') ? [] : [`${String(status)} ${String(from)}`],
     );
 
   async function expectStored(

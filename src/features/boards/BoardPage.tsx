@@ -2,6 +2,7 @@ import { Workflow } from 'lucide-react';
 import { useParams, useSearchParams } from 'react-router';
 import { useEntities } from '@/data';
 import { TrashLink } from '@/features/history';
+import { SPACE } from '@/shared/config/space';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { EmptyState } from '@/shared/ui/feedback';
 import { BoardWorkspace } from './BoardWorkspace';
@@ -16,7 +17,11 @@ export function BoardPage() {
       <EmptyState
         icon={Workflow}
         title="This board no longer exists"
-        description="Its concepts are still available in Knowledge."
+        description={
+          SPACE === 'draft'
+            ? 'If it was cleaned up, it is in the trash together with its concepts.'
+            : 'Its concepts are still available in Knowledge.'
+        }
         action={<TrashLink />}
         className="flex-1"
       />

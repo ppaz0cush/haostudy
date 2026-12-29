@@ -19,21 +19,26 @@ export interface Database {
 /** What the cookie of a session is called at an address, see `cookieName` in server/auth/access.ts. */
 export const cookieNameAt = (origin: string): string => `haostudy_session_${new URL(origin).port}`;
 
-export interface TestServer {
+/** What other programs and computers do, in one of the two workspaces. */
+export interface Elsewhere {
+  /** Uses the API as a program with a key does. */
+  request: <T>(method: string, path: string, body?: object) => Promise<T>;
+  /** Saves as the app in another browser does. Programs are not allowed to. */
+  saveFromBrowser: (path: string, body: object) => Promise<void>;
+}
+
+export interface TestServer extends Elsewhere {
   url: string;
   db: Database;
+  inDraft: Elsewhere;
   /** Everything as after the first start with the demo content. Returns the cookie of a browser that is signed in. */
   reset: () => Promise<string>;
   /** Removes the password, all sessions and all data. */
   clear: () => Promise<void>;
   /** Changes the password without asking, as the tools of the project can. */
   setPassword: (password: string) => Promise<void>;
-  /** Uses the API as a program with a key does. */
-  request: <T>(method: string, path: string, body?: object) => Promise<T>;
   /** A key for an AI. */
   createKey: (permission: 'read' | 'write', name?: string) => Promise<string>;
-  /** Saves as the app in another browser does. Programs are not allowed to. */
-  saveFromBrowser: (path: string, body: object) => Promise<void>;
   stop: () => Promise<void>;
 }
 
@@ -75,6 +80,10 @@ export async function startTestServer(
   }>('src/data/testing-demo.ts');
   const { token: session } = await createSession(db, 'browser', 'Test');
   const template = await fillServer(origin, `${cookieNameAt(origin)}=${session}`, dataset);
+  const { results: drafts } = await db
+    .prepare("SELECT id FROM workspaces WHERE status = 'draft-current'")
+    .all();
+  const draft = String(drafts[0]!.id);
   const { results: tables } = await db
     .prepare(
       `SELECT m.name, (SELECT group_concat(name) FROM pragma_table_info(m.name) WHERE name <> 'workspace_id') AS columns
@@ -99,55 +108,84 @@ export async function startTestServer(
       ...tables
         .toReversed()
         .map(({ name }) =>
-          db.prepare(`DELETE FROM ${String(name)} WHERE workspace_id <> ?1`).bind(template),
+          db
+            .prepare(`DELETE FROM ${String(name)} WHERE workspace_id NOT IN (?1, ?2)`)
+            .bind(template, draft),
         ),
-      db.prepare('DELETE FROM workspaces WHERE id <> ?1').bind(template),
+      db.prepare('DELETE FROM workspaces WHERE id NOT IN (?1, ?2)').bind(template, draft),
     ]);
+  /** Something for one test, which it may change. */
+  const copyOf = (original: string, status: string) => {
+    const id = `wsp_${crypto.randomUUID()}`;
+    return [
+      db
+        .prepare(
+          `INSERT INTO workspaces (id, status, revision, head, log_revision, log_head, created_at)
+           SELECT ?1, ?3, revision, head, log_revision, log_head, created_at FROM workspaces WHERE id = ?2`,
+        )
+        .bind(id, original, status),
+      ...tables.map(({ name, columns }) =>
+        db
+          .prepare(
+            `INSERT INTO ${String(name)} (workspace_id, ${String(columns)})
+             SELECT ?1, ${String(columns)} FROM ${String(name)} WHERE workspace_id = ?2`,
+          )
+          .bind(id, original),
+      ),
+    ];
+  };
   let resets = 0;
-  const ask = async (
-    method: string,
-    resource: string,
-    body: object | undefined,
-    headers: object,
-  ) => {
-    const response = await fetch(`${origin}/api/v1${resource}`, {
-      method,
-      headers: { ...headers, 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : null,
-    });
-    if (!response.ok) throw new Error(`${method} ${resource}: ${await response.text()}`);
-    return response.json();
+  const at = (base: string): Elsewhere => {
+    const ask = async (
+      method: string,
+      resource: string,
+      body: object | undefined,
+      headers: object,
+    ) => {
+      const response = await fetch(`${origin}${base}/api/v1${resource}`, {
+        method,
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : null,
+      });
+      if (!response.ok) throw new Error(`${method} ${resource}: ${await response.text()}`);
+      return response.json();
+    };
+    return {
+      async request<T>(method: string, resource: string, body?: object) {
+        const { token } = await createSession(db, 'key', 'Another program');
+        return (await ask(method, resource, body, { Authorization: `Bearer ${token}` })) as T;
+      },
+      async saveFromBrowser(resource, body) {
+        const { token } = await createSession(db, 'browser', 'Another computer');
+        const headers = { Cookie: `${cookieNameAt(origin)}=${token}`, Origin: origin };
+        await ask('POST', resource, body, headers);
+      },
+    };
   };
 
   return {
+    ...at(''),
+    inDraft: at('/draft'),
     url: origin,
     db,
     async reset() {
       if (++resets % KEPT_TESTS === 0) await deleteEarlier();
-      const id = `wsp_${crypto.randomUUID()}`;
       await db.batch([
         // Copying in the order of the tables is enough then.
         db.prepare('PRAGMA defer_foreign_keys = on'),
         ...hideAll(),
-        db
-          .prepare(
-            `INSERT INTO workspaces (id, status, revision, head, log_revision, log_head, created_at)
-             SELECT ?1, 'current', revision, head, log_revision, log_head, created_at FROM workspaces WHERE id = ?2`,
-          )
-          .bind(id, template),
-        ...tables.map(({ name, columns }) =>
-          db
-            .prepare(
-              `INSERT INTO ${String(name)} (workspace_id, ${String(columns)})
-               SELECT ?1, ${String(columns)} FROM ${String(name)} WHERE workspace_id = ?2`,
-            )
-            .bind(id, template),
-        ),
+        ...copyOf(template, 'current'),
+        ...copyOf(draft, 'draft-current'),
       ]);
       return (await createSession(db, 'browser', 'Test')).token;
     },
     async clear() {
-      await db.batch(hideAll());
+      await db.batch([
+        db.prepare('PRAGMA defer_foreign_keys = on'),
+        ...hideAll(),
+        // It is there from the beginning.
+        ...copyOf(draft, 'draft-current'),
+      ]);
     },
     async setPassword(password) {
       const parameters = createPasswordParameters();
@@ -155,17 +193,8 @@ export async function startTestServer(
       await db.prepare('DELETE FROM credentials').run();
       await setFirstPassword(db, { ...parameters, proof });
     },
-    async request<T>(method: string, resource: string, body?: object) {
-      const { token } = await createSession(db, 'key', 'Another program');
-      return (await ask(method, resource, body, { Authorization: `Bearer ${token}` })) as T;
-    },
     createKey: async (permission, name = 'AI') =>
       (await createSession(db, 'key', name, permission)).token,
-    async saveFromBrowser(resource, body) {
-      const { token } = await createSession(db, 'browser', 'Another computer');
-      const headers = { Cookie: `${cookieNameAt(origin)}=${token}`, Origin: origin };
-      await ask('POST', resource, body, headers);
-    },
     stop: () => harness.close(),
   };
 }

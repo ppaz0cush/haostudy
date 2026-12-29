@@ -2,9 +2,11 @@ import { lazy, Suspense } from 'react';
 import { Outlet } from 'react-router';
 import { persistence, redo, undo } from '@/data';
 import { AccessDialog } from '@/features/account';
+import { CleanUpDialog } from '@/features/draft';
 import { DrawingHost, useOpenDrawing } from '@/features/drawings';
 import { HistoryHost } from '@/features/history';
 import { useOpenTab } from '@/features/open-tab';
+import { SPACE } from '@/shared/config/space';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { OverlayHost } from '@/shared/ui/OverlayHost';
@@ -47,6 +49,7 @@ export function AppShell() {
       <DrawingHost notice={<SaveErrorBar />} />
       <OverlayHost />
       <HistoryHost />
+      {SPACE === 'draft' && <CleanUpDialog />}
       <AccessDialog />
       <ErrorBoundary inDialog onClose={closeDialog}>
         {/* Never loaded on demand: what is typed until it appears would end up in the document behind it. */}

@@ -111,7 +111,8 @@ describe('a backup', () => {
     expect(verification.passed).toHaveLength(5);
     expect(verification.problems).toEqual([]);
     expect(verification.findings.filter(({ isProblem }) => isProblem)).toEqual([]);
-    expect(manifest.counts).toMatchObject({ workspaces: 2, settings: 1, content_versions: 3 });
+    // The present data, what was put aside, and Draft.
+    expect(manifest.counts).toMatchObject({ workspaces: 3, settings: 1, content_versions: 3 });
     expect(manifest.counts).not.toHaveProperty('sessions');
     expect(manifest.counts).not.toHaveProperty('search_texts');
 

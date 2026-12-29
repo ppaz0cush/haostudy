@@ -31,10 +31,15 @@ const STATE = `SELECT w.id, ${IS_KNOWN} AS isKnown, p.revision < w.revision AS i
 
 const PROGRESS = 'FROM search_progress WHERE workspace_id = ?1';
 
-/** Every step looks at what is there itself, because another search can have done the same a moment ago. */
-const FORGET_UNKNOWN = `DELETE FROM search_progress WHERE workspace_id <> ?1 OR NOT EXISTS (
+/**
+ * Every step looks at what is there itself, because another search can have done the same a moment ago. The main workspace and Draft both keep their texts, whichever
+ * is searched. Otherwise all of them would be prepared again after each change between the two.
+ */
+const FORGET_UNKNOWN = `DELETE FROM search_progress WHERE workspace_id NOT IN (
+    SELECT id FROM workspaces WHERE status LIKE '%current'
+  ) OR (workspace_id = ?1 AND NOT EXISTS (
     SELECT 1 FROM workspaces w JOIN search_progress p ON p.workspace_id = w.id WHERE w.id = ?1 AND ${IS_KNOWN}
-  )`;
+  ))`;
 
 const recordsOf = (tables: string[]) =>
   tables
@@ -43,7 +48,8 @@ const recordsOf = (tables: string[]) =>
 
 const BEGIN_ANEW = [
   FORGET_UNKNOWN,
-  `DELETE FROM search_texts WHERE NOT EXISTS (SELECT 1 ${PROGRESS})`,
+  // The database refuses a value that no statement asks for.
+  `DELETE FROM search_texts WHERE ?1 IS NOT NULL AND workspace_id NOT IN (SELECT workspace_id FROM search_progress)`,
   // D1 refuses more than five in one union.
   note(`SELECT * FROM (${recordsOf(TABLES.slice(0, 3))}) WHERE NOT EXISTS (SELECT 1 ${PROGRESS})
     UNION ALL SELECT * FROM (${recordsOf(TABLES.slice(3))}) WHERE NOT EXISTS (SELECT 1 ${PROGRESS})`),

@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import type { Position } from '@/contract';
+import { inDraft } from '../workspaces/draft';
 import {
   activateWorkspace,
   createWorkspace,
@@ -18,10 +19,22 @@ export async function resetDatabase(): Promise<void> {
   ]);
 }
 
+interface Started {
+  id: string;
+  known: Position;
+}
+
 /** An empty current workspace. */
-export async function startWorkspace(): Promise<{ id: string; known: Position }> {
+export async function startWorkspace(): Promise<Started> {
   await resetDatabase();
-  await activateWorkspace(env.DB, await createWorkspace(env.DB, null));
-  const { id, revision, head } = (await describeCurrentWorkspace(env.DB))!;
+  return begin(env.DB);
+}
+
+/** An empty Draft beside it. */
+export const startDraft = (): Promise<Started> => begin(inDraft(env).DB);
+
+async function begin(db: D1Database): Promise<Started> {
+  await activateWorkspace(db, await createWorkspace(db, null));
+  const { id, revision, head } = (await describeCurrentWorkspace(db))!;
   return { id, known: { revision, head } };
 }

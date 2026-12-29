@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readDatabase, requireAllData } from '../../tools/data/check.ts';
 import { copyDatabase } from '../../tools/data/copies.ts';
-import { databaseIn } from '../../tools/data/folder.ts';
+import { databaseIn, type DataFolder } from '../../tools/data/folder.ts';
 import { takeLock } from '../../tools/data/lock.ts';
 import { updateDatabase } from '../../tools/data/update.ts';
 import { whileStopped } from '../../tools/data/while-stopped.ts';
@@ -21,13 +21,15 @@ const FILE = '9ba2b04bf514d9facfd57ed57d849e77241a7adc99d1c1545d06688b43d84248.s
 
 const countIn = (file: string, table: string) =>
   readDatabase(file, (db) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get()!.n);
+/** Without Draft, which is there from the beginning. */
+const MAIN = "workspaces WHERE status = 'current'";
 
 describe('the place of the data', () => {
   it('never changes, for Wrangler and for the runtime', async () => {
     const folder = await temporaryData();
     expect(basename(databaseIn(folder.state))).toBe(FILE);
     await addWorkspace(folder);
-    expect(countIn(databaseIn(folder.state), 'workspaces')).toBe(1);
+    expect(countIn(databaseIn(folder.state), MAIN)).toBe(1);
     expect(readdirSync(dirname(databaseIn(folder.state))).filter((name) => name === FILE)).toEqual([
       FILE,
     ]);
@@ -39,25 +41,33 @@ describe('starting', () => {
     const folder = temporaryFolder();
     await requireAllData(folder);
     await updateDatabase(folder);
-    expect(countIn(databaseIn(folder.state), 'workspaces')).toBe(0);
+    expect(countIn(databaseIn(folder.state), MAIN)).toBe(0);
     expect(existsSync(folder.copies)).toBe(false);
     await requireAllData(folder);
   });
 
-  it('refuses when the database would be empty although there is data under another name', async () => {
-    const folder = await temporaryData();
-    await addWorkspace(folder);
-    const file = databaseIn(folder.state);
-    const other = join(dirname(file), 'from-another-id.sqlite');
-    // What was written last is in a file next to it.
-    for (const end of ['', '-wal', '-shm']) renameSync(`${file}${end}`, `${other}${end}`);
-    await expect(requireAllData(folder)).rejects.toThrow(other);
-    // Also when the runtime has already created the empty one.
-    await updateDatabase(folder);
-    await expect(requireAllData(folder)).rejects.toThrow(
-      'it would be empty although there is data',
-    );
-  });
+  it.each<[string, (folder: DataFolder) => unknown]>([
+    ['in the main workspace', addWorkspace],
+    ['only in Draft', (folder) => changeByHand(folder, 'UPDATE workspaces SET revision = 2')],
+  ])(
+    'refuses when it would be empty although there is data under another name, %s',
+    async (_, addData) => {
+      const folder = await temporaryData();
+      await addData(folder);
+      const file = databaseIn(folder.state);
+      const other = join(dirname(file), 'from-another-id.sqlite');
+      // What was written last is in a file next to it.
+      for (const end of ['', '-wal', '-shm'].filter((name) => existsSync(`${file}${name}`))) {
+        renameSync(`${file}${end}`, `${other}${end}`);
+      }
+      await expect(requireAllData(folder)).rejects.toThrow(other);
+      // Also when the runtime has already created the empty one.
+      await updateDatabase(folder);
+      await expect(requireAllData(folder)).rejects.toThrow(
+        'it would be empty although there is data',
+      );
+    },
+  );
 
   it('refuses when the database knows files, but the runtime has none', async () => {
     const folder = await temporaryData();
@@ -119,7 +129,7 @@ describe('updating the database', () => {
       { text: 'Do not lose me' },
     ]);
     expect(() => countIn(copy, 'workspaces')).toThrow('no such table');
-    expect([countIn(file, 'notes'), countIn(file, 'workspaces')]).toEqual([1, 0]);
+    expect([countIn(file, 'notes'), countIn(file, MAIN)]).toEqual([1, 0]);
 
     await updateDatabase(folder);
     expect(readdirSync(folder.copies).toSorted()).toEqual(copies);

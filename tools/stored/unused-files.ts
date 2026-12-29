@@ -14,11 +14,16 @@ export const dayOfDeletion = (unusedSince: Date): string =>
   new Date(unusedSince.getTime() + KEPT_DAYS * DAY).toISOString().slice(0, 10);
 
 export interface FileRecord {
+  workspaceId: string;
   id: string;
   name: string;
   size: number;
   sha256: string;
 }
+
+/** The same backup may have been restored in both workspaces, and then only one of them may still need the file. */
+export const keyOfRecord = ({ workspaceId, id }: Pick<FileRecord, 'workspaceId' | 'id'>): string =>
+  `${workspaceId} ${id}`;
 
 /**
  * The files of a workspace that nothing mentions. The app never deletes their records, so they are left when an image
@@ -29,7 +34,10 @@ export const findUnusedRecords = (db: DatabaseSync, workspaceId: string): FileRe
     db,
     workspaceId,
     db
-      .prepare('SELECT id, name, size, sha256 FROM attachments WHERE workspace_id = ? ORDER BY id')
+      .prepare(
+        `SELECT workspace_id AS workspaceId, id, name, size, sha256 FROM attachments
+         WHERE workspace_id = ? ORDER BY id`,
+      )
       .all(workspaceId) as unknown as FileRecord[],
   );
 
@@ -42,47 +50,45 @@ export interface Usage {
 
 /**
  * Which files a database needs: those in its records, in the data that was put aside, in deleted records and in earlier
- * versions of documents and drawings. The records in `without`, which are in the present data, do not count.
+ * versions of documents and drawings. The records whose keys are in `without` do not count.
  */
 export function findUsedFiles(db: DatabaseSync, without: ReadonlySet<string> = new Set()): Usage {
   const contentOf = new Set<string>();
   const used = new Set<string>();
-  const add = (workspace: unknown, id: unknown, sha256: unknown) => {
-    contentOf.add(`${workspace as string} ${id as string}`);
-    used.add(sha256 as string);
+  const add = (key: string, sha256: string) => {
+    contentOf.add(key);
+    used.add(sha256);
   };
   const records = db
-    .prepare(
-      `SELECT a.workspace_id, a.id, a.sha256, w.status FROM attachments a
-       LEFT JOIN workspaces w ON w.id = a.workspace_id`,
-    )
-    .all();
-  for (const { workspace_id, id, sha256, status } of records) {
-    if (status !== 'current' || !without.has(String(id))) add(workspace_id, id, sha256);
+    .prepare('SELECT workspace_id AS workspaceId, id, sha256 FROM attachments')
+    .all() as unknown as FileRecord[];
+  for (const record of records) {
+    const key = keyOfRecord(record);
+    if (!without.has(key)) add(key, record.sha256);
   }
   const changed = db
     .prepare(
-      `SELECT workspace_id, record_id, before FROM changes
+      `SELECT workspace_id AS workspaceId, record_id AS id, before FROM changes
        WHERE table_name = 'attachments' AND before IS NOT NULL`,
     )
-    .all();
-  for (const { workspace_id, record_id, before } of changed) {
-    add(workspace_id, record_id, (JSON.parse(String(before)) as { sha256: string }).sha256);
+    .all() as { workspaceId: string; id: string; before: string }[];
+  for (const { before, ...record } of changed) {
+    add(keyOfRecord(record), (JSON.parse(before) as { sha256: string }).sha256);
   }
   const versions = db
     .prepare(
-      `SELECT v.workspace_id AS workspace, v.table_name AS kind, v.record, id.value AS id
+      `SELECT v.workspace_id AS workspaceId, v.table_name AS kind, v.record, id.value AS id
        FROM content_versions v, json_each(v.refers_to) id WHERE id.value LIKE 'att%'`,
     )
     .iterate() as Iterable<{
-    workspace: string;
+    workspaceId: string;
     kind: string;
     record: Uint8Array | string;
     id: string;
   }>;
   const unresolved = new Set<string>();
-  for (const { workspace, kind, record, id } of versions) {
-    if (contentOf.has(`${workspace} ${id}`)) continue;
+  for (const { workspaceId, kind, record, id } of versions) {
+    if (contentOf.has(keyOfRecord({ workspaceId, id }))) continue;
     if (kind === 'drawings' && pictureOf(record) === id) continue;
     unresolved.add(id);
   }

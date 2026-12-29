@@ -14,6 +14,7 @@ import {
 import { selectNodesByConcept, selectQuestionsByConcept, useEntities } from '@/data';
 import type { Id } from '@/domain';
 import { openInNewTab, routes } from '@/navigation';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import type { MenuEntry } from '@/shared/ui/menu-types';
 
@@ -105,13 +106,17 @@ export function conceptNodeMenu(
         ]
       : []),
     { label: 'Add to board…', icon: CopyPlus, onSelect: () => commands.addToBoard(conceptId) },
-    {
-      label: 'Related questions',
-      icon: CircleHelp,
-      hint: String(questions),
-      disabled: questions === 0,
-      onSelect: () => commands.openQuestions(conceptId),
-    },
+    ...(HAS_QUESTIONS
+      ? [
+          {
+            label: 'Related questions',
+            icon: CircleHelp,
+            hint: String(questions),
+            disabled: questions === 0,
+            onSelect: () => commands.openQuestions(conceptId),
+          },
+        ]
+      : []),
   ];
 }
 

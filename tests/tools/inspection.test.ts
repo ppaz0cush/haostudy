@@ -87,6 +87,18 @@ describe('integrity', () => {
     expect(await problemsOf(folder)).toContain(problem);
   });
 
+  it('looks into Draft as well, and says that it is there', async () => {
+    const folder = await filledData();
+    changeByHand(
+      folder,
+      `UPDATE relationship_types SET line = 'odd' WHERE id = 'rlt_uses' AND ${CURRENT.replace('current', 'draft-current')}`,
+    );
+    const problems = (await check(folder)).filter(({ isProblem }) => isProblem);
+    expect(problems.map(({ title }) => title)).toEqual([
+      'Records do not have the form that the app expects in Draft',
+    ]);
+  });
+
   it('does not say that a text belongs to nothing when its question is in the trash', async () => {
     const folder = await filledData();
     await withRuntime(folder, (runtime) =>

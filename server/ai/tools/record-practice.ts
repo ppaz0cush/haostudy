@@ -24,6 +24,7 @@ export const recordPracticeTool = defineChange({
       .max(MOST_AT_ONCE)
       .meta({ description: 'Each question that he has answered, with how well he knew it' }),
   }),
+  isOnlyForMain: true,
   covers: ['POST /questions/{id}/reviews'],
   run({ editor }, { answers }) {
     const { load, change } = together(

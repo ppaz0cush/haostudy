@@ -17,19 +17,21 @@ import {
   type WorkspaceCollections,
   type WorkspaceSnapshot,
 } from '@/contract';
+import { SPACE } from '@/shared/config/space';
 import type { CompleteSnapshot } from './gateway/types';
 import { getGateway } from './persistence';
 import { currentSettings } from './settings';
 import { currentSnapshot } from './snapshot';
 import { createZip, isZip, openZip, type ZipEntry } from './zip';
 
-const APP = 'haostudy';
+/** Who has made it. Draft has a name of its own, so that a version from before there was Draft refuses it, instead of replacing everything with it. */
+const APPS = { main: 'haostudy', draft: 'haostudy-draft' } as const;
 const DATA_PATH = 'data.json';
 
 const records = z.array(z.looseObject({ id: z.string() }));
 const attachment = { id: z.string(), name: z.string(), mimeType: z.string(), size: z.number() };
 const content = {
-  app: z.literal(APP),
+  app: z.enum(APPS),
   schemaVersion: z.number(),
   exportedAt: z.string(),
   collections: z.record(z.string(), records),
@@ -64,13 +66,16 @@ export async function createBackup(): Promise<Backup & { at: IsoDateTime }> {
   let failures = 0;
   const snapshot = await currentSnapshot(() => failures++);
   const problems = misfits(failures);
-  const settings = await currentSettings().catch(() => {
+  const settings = await settingsOfApp().catch(() => {
     // Knowledge matters more than the theme.
     problems.push('Settings such as the theme could not be read');
     return {};
   });
   return { ...(await createChecked({ ...snapshot, settings }, problems)), at };
 }
+
+/** They are the same for both workspaces, and belong to the main one. Restoring Draft must not change how that looks, or when it was backed up. */
+const settingsOfApp = async (): Promise<Settings> => (SPACE === 'draft' ? {} : currentSettings());
 
 /** Data that was put aside. */
 export const createBackupOfKept = async (keptId: string): Promise<Backup> =>
@@ -128,7 +133,7 @@ export async function writeBackup(
     return { entry: { ...entry, path: `files/${entry.id}${extension}` }, blob };
   });
   const data = {
-    app: APP,
+    app: APPS[SPACE],
     schemaVersion,
     exportedAt: nowIso(),
     collections,
@@ -165,6 +170,10 @@ export async function readBackup(backup: Blob): Promise<RestoredBackup> {
   if (data.schemaVersion > currentSchemaVersion()) {
     throw new Error('This backup was made by a newer version of HaoStudy.');
   }
+  if (data.app !== APPS[SPACE]) {
+    const origin = data.app === APPS.draft ? 'Draft' : 'the main workspace';
+    throw new Error(`This backup is from ${origin}. Go there to restore it.`);
+  }
   const migrated = migrateSnapshot(
     {
       collections: data.collections as unknown as WorkspaceCollections,
@@ -182,19 +191,24 @@ export async function readBackup(backup: Blob): Promise<RestoredBackup> {
     drawings: checkAll('drawings', drawingSchema, migrated.drawings),
     attachments: migrated.attachments,
     missingFiles,
-    settings: {
-      ...Object.fromEntries(
-        Object.entries(data.settings).filter(
-          ([name, value]) => settingsSchema.safeParse({ [name]: value }).success,
-        ),
-      ),
-      // The file was made before it could say so: once it is restored, everything is in a backup, which is this one.
-      'last-backup.at': data.exportedAt,
-      'last-backup.changedSince': null,
-    },
+    settings: SPACE === 'draft' ? {} : settingsIn(data),
     source: `backup:${data.exportedAt}`,
   };
 }
+
+const settingsIn = ({
+  settings,
+  exportedAt,
+}: Pick<z.output<typeof archive>, 'settings' | 'exportedAt'>): Settings => ({
+  ...Object.fromEntries(
+    Object.entries(settings).filter(
+      ([name, value]) => settingsSchema.safeParse({ [name]: value }).success,
+    ),
+  ),
+  // The file was made before it could say so: once it is restored, everything is in a backup, which is this one.
+  'last-backup.at': exportedAt,
+  'last-backup.changedSince': null,
+});
 
 async function readArchive(backup: Blob) {
   const files = await openZip(backup).catch(() => {

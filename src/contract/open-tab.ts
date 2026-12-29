@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Space } from '@/domain';
 
 /** Where a tab asks for a ticket. The connection itself is below it, at the address with the ticket (`server/open-tab`). */
 export const OPEN_TAB_PATH = '/open-tab';
@@ -8,6 +9,8 @@ export interface PageRequest {
   id?: string | undefined;
   view?: 'page' | 'side_panel' | 'graph' | undefined;
   path?: string | undefined;
+  /** The workspace that a whole address leads to. A path alone is one of the workspace that is open. */
+  space?: Space | undefined;
 }
 
 export type MessageToTab =

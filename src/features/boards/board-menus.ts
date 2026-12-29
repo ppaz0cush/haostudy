@@ -45,6 +45,7 @@ import { conceptActions, connectionMenu } from '@/features/knowledge';
 import { openInNewTab, routes } from '@/navigation';
 import { capitalize, plural } from '@/shared/lib/format';
 import { setPreferences, usePreferences } from '@/shared/preferences';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { colorEntries } from '@/shared/ui/color-menu';
 import { sayBoth } from './board-actions';
@@ -276,21 +277,29 @@ export function nodeMenu(node: BoardNode, commands: BoardCommands): MenuEntry[] 
     { type: 'separator' },
     ...appearanceMenu([node.id], commands, node),
     frameMenu([node], commands),
-    {
-      type: 'submenu',
-      label: 'Interview questions',
-      icon: MessageCircleQuestion,
-      items: [
-        {
-          label: 'Show related questions',
-          icon: CircleHelp,
-          hint: String(questions),
-          disabled: questions === 0,
-          onSelect: () => commands.openQuestions(conceptId),
-        },
-        { label: 'Add question…', icon: Plus, onSelect: () => commands.addQuestion(conceptId) },
-      ],
-    },
+    ...(HAS_QUESTIONS
+      ? [
+          {
+            type: 'submenu' as const,
+            label: 'Interview questions',
+            icon: MessageCircleQuestion,
+            items: [
+              {
+                label: 'Show related questions',
+                icon: CircleHelp,
+                hint: String(questions),
+                disabled: questions === 0,
+                onSelect: () => commands.openQuestions(conceptId),
+              },
+              {
+                label: 'Add question…',
+                icon: Plus,
+                onSelect: () => commands.addQuestion(conceptId),
+              },
+            ],
+          },
+        ]
+      : []),
     { type: 'separator' },
     copyEntry([node.id], commands),
     {

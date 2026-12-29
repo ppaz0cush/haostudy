@@ -21,6 +21,7 @@ const FEATURE_DEPENDENCIES = {
   account: [],
   connect: ['account'],
   'open-tab': ['drawings'],
+  draft: [],
   welcome: [],
   settings: ['topics', 'templates', 'account'],
   knowledge: ['topics', 'subpages', 'documents', 'table-views', 'history', 'templates'],

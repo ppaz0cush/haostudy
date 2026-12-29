@@ -1,4 +1,4 @@
-import type { Id } from '@/domain';
+import { DRAFT_PATH, spaceAt, type Id } from '@/domain';
 
 interface Page {
   title: string;
@@ -122,18 +122,21 @@ export function readAddress(given: string, origin: string): Address | null {
   }
   const url = URL.parse(text, `${origin}/`);
   if (!url) return null;
-  const parts = url.pathname.split('/').filter(Boolean).map(decoded);
+  // Both workspaces have the same pages, and `origin` leads to the right one.
+  const isInDraft = spaceAt(url.pathname) === 'draft';
+  const path = isInDraft ? url.pathname.slice(DRAFT_PATH.length) || '/' : url.pathname;
+  const parts = path.split('/').filter(Boolean).map(decoded);
   if (parts.length === 0) parts.push('knowledge');
   // What answers have for the content of a file: /api/v1/files/<id>/content
   if (parts[0] === 'api') return parts[3] ? { id: parts[3], blockId: null, page: null } : null;
   const found = findPage(parts);
   if (!found) return null;
-  const page = { ...found.page, path: url.pathname };
+  const page = { ...found.page, path };
   const [panel, inPanel, ...block] = url.searchParams.get('peek')?.split(':') ?? [];
   if (inPanel && (panel === 'concept' || panel === 'question')) {
     return { id: inPanel, blockId: block.join(':') || null, page };
   }
-  if (!found.id && url.origin !== origin) return null;
+  if (!found.id && url.origin !== new URL(origin).origin) return null;
   return { id: found.id, blockId: decoded(url.hash.slice(1)) || null, page };
 }
 

@@ -164,6 +164,10 @@ describe('a backup', () => {
     await expect(
       tab.readBackup(new Blob([JSON.stringify({ ...backup, schemaVersion: 99 })])),
     ).rejects.toThrow('newer version');
+    // This tab shows the main workspace.
+    await expect(
+      tab.readBackup(new Blob([JSON.stringify({ ...backup, app: 'haostudy-draft' })])),
+    ).rejects.toThrow('This backup is from Draft');
   });
 
   it('is available when the app is broken, with the changes that this browser could not save', async () => {

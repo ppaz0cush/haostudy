@@ -10,12 +10,19 @@ import { unknownContent } from '@/domain/document/unknown-content';
 import { formatSize, plural } from '@/shared/lib/format';
 import { ApiError } from '../../server/http/errors.ts';
 import { requireValid } from '../../server/records/validate.ts';
+import { isCurrent, isOfDraft, isPutAside } from '../../server/workspaces/workspaces.ts';
 import { sha256Of } from '../checksum.ts';
 import { findDamageIn } from '../data/damage.ts';
 import { withoutMention } from './mentions.ts';
 import { findMissingRows } from './missing-rows.ts';
 import { nameFiles, nameOwners } from './owners.ts';
-import { readRecords, readStored, readWorkspaces, type WireTables } from './records.ts';
+import {
+  readRecords,
+  readStored,
+  readWorkspaces,
+  type WireTables,
+  type WorkspaceRow,
+} from './records.ts';
 import { drawingsInBlocks, filesInBlocks, filesInDrawing } from './references.ts';
 import type { Source } from './source.ts';
 import { findUnusedRecords } from './unused-files.ts';
@@ -36,17 +43,24 @@ export async function checkIntegrity(source: Source): Promise<Finding[]> {
   if (findings.some(({ check }) => check === 'database')) return findings;
   const { files, sizes } = await checkFiles(source);
   findings.push(...files, checkVersions(source));
-  for (const { id, status } of readWorkspaces(source.db)) {
+  for (const workspace of readWorkspaces(source.db)) {
     // What an import has not finished is neither complete nor in use.
-    if (status === 'importing') continue;
-    const where = status === 'kept' ? ` in the data that was put aside (${id})` : '';
+    if (!isCurrent(workspace) && !isPutAside(workspace)) continue;
+    const { id } = workspace;
     const records = readRecords(source.db, id);
-    for (const finding of checkRecords(records, sizes)) {
-      findings.push({ ...finding, title: `${finding.title}${where}` });
-    }
-    if (status === 'current') findings.push(...findUnused(source, id, records));
+    const found = checkRecords(records, sizes);
+    if (isCurrent(workspace)) found.push(...findUnused(source, id, records));
+    const where = placeOf(workspace);
+    findings.push(...found.map((finding) => ({ ...finding, title: `${finding.title}${where}` })));
   }
   return findings.filter(({ items }) => items.length > 0);
+}
+
+/** Nothing for the present data of the main workspace, where almost everything is. */
+function placeOf(workspace: WorkspaceRow): string {
+  const isDraft = isOfDraft(workspace);
+  if (isCurrent(workspace)) return isDraft ? ' in Draft' : '';
+  return ` in ${isDraft ? 'data of Draft' : 'the data'} that was put aside (${workspace.id})`;
 }
 
 function checkDatabase({ db }: Source): Finding[] {

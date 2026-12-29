@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { readAttachment } from '@/data';
 import type { Drawing } from '@/domain';
+import { hrefOf } from '@/navigation';
 import { useResolvedTheme } from '@/shared/preferences';
 import { DrawingHeader } from './DrawingHeader';
 import { closeDrawing, noteBusy } from './drawing-session';
@@ -33,7 +34,7 @@ export function DrawingCanvas({ drawing, engine: { Editor }, actions }: DrawingC
           onBusy={noteBusy}
           onClose={closeDrawing}
           // Going there would leave the text that the drawing is a part of.
-          onLink={(link) => window.open(link, '_blank', 'noopener')}
+          onLink={(link) => window.open(hrefOf(link), '_blank', 'noopener')}
         />
       </div>
     </>

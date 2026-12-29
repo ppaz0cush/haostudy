@@ -84,6 +84,7 @@ export {
   type Settings,
   type TrashEntry,
 } from '@/contract';
+export { readLinkedConcepts } from './linked-concepts';
 export { findMentions, useMentionsVersion, type Mention } from './mentions';
 export {
   createNewBoard,

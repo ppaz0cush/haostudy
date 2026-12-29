@@ -10,7 +10,7 @@ const REMEMBERED = Object.fromEntries(
  * The same on all computers: `src/data` exchanges them with the server. This copy in the browser is what the first
  * screen is shown with.
  */
-export const usePreferences = createPersistedStore('preferences', REMEMBERED);
+export const usePreferences = createPersistedStore('preferences', REMEMBERED, { isShared: true });
 
 export const setPreferences = (patch: Partial<Preferences>): void => usePreferences.setState(patch);
 

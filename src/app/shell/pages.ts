@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { SubpageScope } from '@/domain';
 import { routes } from '@/navigation';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
 
 export interface AppPage {
@@ -23,8 +24,10 @@ export interface AppPage {
   scope?: SubpageScope;
 }
 
-/** The pages that the sidebar, the command palette and the shortcuts lead to, in this order. */
-export const MAIN_PAGES: readonly AppPage[] = [
+const ABOUT_QUESTIONS: readonly string[] = [routes.questions, routes.revision];
+
+/** What the sidebar, the command palette and the shortcuts lead to, in this order. */
+const PAGES: readonly AppPage[] = [
   {
     path: routes.knowledge,
     scope: 'concepts',
@@ -57,6 +60,9 @@ export const MAIN_PAGES: readonly AppPage[] = [
     shortcut: SHORTCUTS.goRevision.keys,
   },
 ];
+export const MAIN_PAGES = PAGES.filter(
+  ({ path }) => HAS_QUESTIONS || !ABOUT_QUESTIONS.includes(path),
+);
 
 /** At the bottom of the sidebar, as icons. */
 export const OTHER_PAGES: readonly AppPage[] = [

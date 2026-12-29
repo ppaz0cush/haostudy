@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { SPACE } from '../config/space';
 
 // As in src/contract/schemas.ts. This file can be the first one that checks something.
 z.config({ jitless: true });
@@ -42,7 +43,8 @@ export const inParts = <T extends object>(
 };
 
 /**
- * A store for view state and preferences, kept in localStorage. Knowledge never goes here.
+ * A store for view state and preferences, kept in localStorage. Knowledge never goes here. Each workspace has its own, because filters, zoom and the like name what is
+ * in it.
  *
  * It outlives the code: a later version finds what an earlier one has written, and the other way round after going
  * back. So everything is checked when it is read, and a key that is missing, damaged or unknown to this version gets
@@ -57,9 +59,11 @@ export function createPersistedStore<T extends object>(
     migrate?: (old: unknown, version: number) => unknown;
     /** Changes made in one tab apply in all others at once. By default they do after a reload. */
     syncTabs?: boolean;
+    /** The same in both workspaces: for how the app looks, and what it is about. */
+    isShared?: boolean;
   } = {},
 ): UseBoundStore<StoreApi<T>> {
-  const key = `haostudy:${name}`;
+  const key = `haostudy:${SPACE === 'draft' && !options.isShared ? 'draft:' : ''}${name}`;
   const checked = z.object(remembered) as unknown as z.ZodType<T>;
   const store = create<T>()(
     persist(() => checked.parse({}), {

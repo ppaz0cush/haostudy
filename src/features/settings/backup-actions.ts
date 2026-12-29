@@ -8,13 +8,20 @@ import {
   type KeptWorkspace,
 } from '@/data';
 import type { Id } from '@/domain';
+import { HAS_QUESTIONS, SPACE } from '@/shared/config/space';
 import { downloadFile } from '@/shared/lib/download';
 import { capitalize, plural, reasonOf } from '@/shared/lib/format';
 import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 
+const NAME = SPACE === 'draft' ? 'haostudy-draft' : 'haostudy-backup';
+
 export const describeSize = ({ concepts, questions, boards }: KeptWorkspace['counts']): string =>
-  [plural(concepts, 'concept'), plural(questions, 'question'), plural(boards, 'board')].join(', ');
+  [
+    plural(concepts, 'concept'),
+    ...(HAS_QUESTIONS ? [plural(questions, 'question')] : []),
+    plural(boards, 'board'),
+  ].join(', ');
 
 /** "One image" is worth a few words, two hundred are not. */
 export const describeMissing = (names: readonly string[]): string =>
@@ -49,8 +56,10 @@ async function offer(backup: Backup, name: string): Promise<boolean> {
 export async function downloadBackup(): Promise<void> {
   try {
     const backup = await createBackup();
-    const isReliable = await offer(backup, 'haostudy-backup');
-    if (isReliable) useLastBackup.setState({ at: backup.at, changedSince: null });
+    const isReliable = await offer(backup, NAME);
+    if (isReliable && SPACE === 'main') {
+      useLastBackup.setState({ at: backup.at, changedSince: null });
+    }
   } catch (error) {
     if (useSaveStatus.getState().unsaved > 0) return downloadUnsaved(error);
     toast({ title: 'The backup could not be created', description: reasonOf(error) });
@@ -72,7 +81,7 @@ async function downloadUnsaved(reason: unknown): Promise<void> {
 
 export async function downloadEarlierData(keptId: Id): Promise<void> {
   try {
-    await offer(await createBackupOfKept(keptId), 'haostudy-earlier-data');
+    await offer(await createBackupOfKept(keptId), `${NAME}-earlier-data`);
   } catch (error) {
     toast({ title: 'The earlier data could not be downloaded', description: reasonOf(error) });
   }
