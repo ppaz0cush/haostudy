@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { gzipSync } from 'node:zlib';
 import { makeImportable, type ImportableBackup, type Size } from './importable.ts';
 import type { Wrangler } from './wrangler.ts';
@@ -8,8 +9,12 @@ import type { Wrangler } from './wrangler.ts';
 const DATABASE = 'haostudy';
 /** Private, and apart from the files of the app. */
 const BACKUPS = 'haostudy-backups';
-/** The user may save something between the export and the comparison. */
-const ATTEMPTS = 3;
+/**
+ * The user may save something between the export and the comparison. Nobody tells him that a release begins, so he goes on
+ * writing: within some minutes, there is a pause that is long enough.
+ */
+const ATTEMPTS = 15;
+const PAUSE = 15_000;
 
 export interface StoredBackup {
   path: string;
@@ -18,7 +23,7 @@ export interface StoredBackup {
 }
 
 /** Everything that a release does and asks at Cloudflare. */
-export function createProduction(wrangler: Wrangler) {
+export function createProduction(wrangler: Wrangler, pause = PAUSE) {
   async function ask<T>(...questions: string[]): Promise<T[][]> {
     const sql = questions.join(';\n');
     const said = await wrangler('d1', 'execute', DATABASE, '--remote', '--json', '--command', sql);
@@ -40,9 +45,10 @@ export function createProduction(wrangler: Wrangler) {
       if (attempt === ATTEMPTS) {
         const names = different.map(({ answer }) => answer.name).join(', ');
         throw new Error(
-          `The copy of the database is not the same as the database, in: ${names}. Close the app in every browser, so that nothing is saved during a release, and start the release again.`,
+          `The copy of the database is not the same as the database, in: ${names}. Somebody was probably writing all the time. Nothing was changed. Start the release again in a quiet moment.`,
         );
       }
+      await wait(pause);
     }
   }
 

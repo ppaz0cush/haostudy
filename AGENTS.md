@@ -41,17 +41,17 @@ do not report its absence as a problem. A desktop window down to about 1,000 pix
 
 ## Only when he asks for it
 
-Publishing, going back, pushing, merging into `main`, touching his real data, spending money, and showing anything to others that is private now. A question such
+Merging into `main`, which publishes, going back, pushing, touching his real data, spending money, and showing anything to others that is private now. A question such
 as "can we go back?" is not an order yet.
 
 ## What you cannot know
 
 - **His real data** can be on the website, at port 5180 of his browser and in the folder `~/.haostudy`; [status](docs/STATUS.md) says where it is now. Try nothing out in any
   of them. `npm run dev` has data of its own, at port 5181 or at the one in `PORT`.
-- **`main` is the truth.** The website only ever gets what is on it, and `npm run release` refuses everything else. Start every piece of work from the
+- **`main` is the truth.** Whatever comes to it is published by itself as soon as its checks have passed. Start every piece of work from the
   newest `main`, on a branch of its own, and bring it back when he wants it. The version without a server is only the tag `before-server`.
-- **The website:** its address and account numbers are in `~/.config/haostudy/website.env` on his computer. `npm run release` publishes a commit that
-  GitHub has checked, and makes a copy of his data before ([publishing](docs/deployment.md)).
+- **The website:** its address and account numbers are in `~/.config/haostudy/website.env` on his computer. GitHub publishes with the
+  workflow "Deploy", and makes a copy of his data before. After a merge, wait until it is green, and tell him what is different now ([publishing](docs/deployment.md)).
 - **This repository is public.** No secrets, no personal details and not the address of the website, neither in files nor in commits.
 - **The free plan** allows 10 ms of computing for each request, and 100,000 written rows a day for all his projects together
   ([limits](docs/deployment.md#costs-and-limits)).

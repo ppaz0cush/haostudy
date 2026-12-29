@@ -11,7 +11,7 @@ import { wranglerWith } from './wrangler.ts';
 
 /**
  * Publishes what `npm run build` has made: with `npm run release` on the computer of the user, or in the workflow "Deploy"
- * at GitHub. Only when the user has asked for it. See docs/deployment.md.
+ * at GitHub. The workflow does it after every merge. See docs/deployment.md.
  *
  *   node tools/release/deploy.ts            publishes
  *   node tools/release/deploy.ts --check    only checks the settings and the build
@@ -25,7 +25,7 @@ const git = (...args: string[]) => run('git', ...args);
 
 /** The workflow has looked at that, and at the branch, before it comes here. */
 function requireChecks(commit: string): void {
-  const which = ['--commit', commit, '--workflow', 'check.yml', '--limit', '1'];
+  const which = ['--commit', commit, '--branch', 'main', '--workflow', 'check.yml', '--limit', '1'];
   const [check] = JSON.parse(run('gh', 'run', 'list', ...which, '--json', 'conclusion')) as {
     conclusion: string;
   }[];

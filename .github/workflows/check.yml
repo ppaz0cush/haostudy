@@ -1,10 +1,10 @@
 name: Check
 
-# What has to be true before a version may reach the user. "Deploy" accepts only a commit that has passed here.
+# What has to be true before a version may reach the user. When a commit on main has passed here, "Deploy" publishes it.
+# A pull request shows the result of its branch. It starts nothing itself: GitHub would count a check that it skips as passed.
 on:
   push:
     branches: ['**']
-  pull_request:
 
 permissions: {}
 
@@ -16,8 +16,6 @@ concurrency:
 jobs:
   known:
     name: Have these files passed already?
-    # A pull request from a branch of this repository was already checked when the branch was pushed.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -127,3 +125,17 @@ jobs:
           name: scenarios, ${{ matrix.part.name }}
           path: playwright-report/
           retention-days: 3
+
+  # GitHub lets nothing into main without this one (docs/deployment-setup.md). It also runs after a failure, because a job that
+  # is skipped would count as passed.
+  passed:
+    name: Everything has passed
+    needs: [known, code, tools, scenarios]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: '[ "$PASSED_ALREADY" = true ] || [ "$RESULTS" = "success success success success" ]'
+        env:
+          PASSED_ALREADY: ${{ needs.known.outputs.passed }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}

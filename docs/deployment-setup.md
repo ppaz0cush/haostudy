@@ -1,6 +1,6 @@
 # Setting up the website
 
-What has to be done once for another account or computer, and two things that are prepared and not switched on. The website of the user is set up since
+What has to be done once for another account or computer. The website of the user is set up since
 2026-12-26, except for the budget alert. How it is used, and how to go back: [deployment.md](deployment.md).
 
 ## At Cloudflare
@@ -25,7 +25,7 @@ What has to be done once for another account or computer, and two things that ar
 
 ## The first release
 
-`npm run release`, see [How a release works](deployment.md#how-a-release-works). It creates the tables and publishes the app.
+`npm run release` on the computer, see [How a release works](deployment.md#how-a-release-works). It creates the tables and publishes the app.
 
 Then [the first password](deployment.md#the-first-password) and [your data](deployment.md#your-data).
 
@@ -35,14 +35,13 @@ The domain has to be at Cloudflare. Open _Workers & Pages, haostudy, Settings, D
 _Always Use HTTPS_ for the domain. Then change `HAOSTUDY_URL` in the file above and publish again: the address at `workers.dev` stops
 working, so that there is only one.
 
-## Releases from GitHub
+## Publishing from GitHub
 
-Not set up. It is another way to the same steps, for when nobody is signed in on a computer, and needed for a backup every night. It costs some
-minutes at Cloudflare and GitHub, once.
+Set up since 2026-12-29: whatever comes to `main` is published when its checks have passed ([how](deployment.md#how-a-release-works)). It needs three things.
 
 ### A token
 
-**Manage account, Settings, Access management, Account API tokens:** create a token named `HaoStudy release`, from scratch, with the scope _Entire
+**Manage account, Settings, Access management, Account API tokens** at Cloudflare: create a token named `HaoStudy release`, from scratch, with the scope _Entire
 Account_ and these permissions. It is shown only once. Let it end after a year, and then replace it in the same way.
 
 | Permission         | Access | For                             |
@@ -52,15 +51,16 @@ Account_ and these permissions. It is shown only once. Let it end after a year, 
 | Workers R2 Storage | Edit   | Storing the backup of a release |
 | Account Settings   | Read   | Finding the account             |
 
-### GitHub
+It belongs into the secret `CLOUDFLARE_API_TOKEN` below, and nowhere else.
 
-In the repository, open **Settings, Environments** and create `production`:
+### The environment `production`
 
-- _Required reviewers:_ yourself. Leave _Prevent self-review_ off, because nobody else could approve.
-- _Allow administrators to bypass configured protection rules:_ off.
-- _Deployment branches and tags:_ _Selected branches and tags_, and add the branch `main`. The release refuses _Protected branches only_,
-  because that means every branch as long as none is protected.
-- _Environment secrets_, also the two that are no real secrets, because GitHub then hides them in its logs:
+In the repository at GitHub, under **Settings, Environments**:
+
+- _Deployment branches and tags:_ _Selected branches and tags_, with the branch `main`. The release refuses _Protected branches only_, because that means
+  every branch as long as none is protected in the old way.
+- _Required reviewers:_ none, or GitHub waits for an approval each time.
+- _Environment secrets_, also the three that are no real secrets, because GitHub then hides them in its logs:
 
   | Name                    | Value                                                             |
   | ----------------------- | ----------------------------------------------------------------- |
@@ -69,36 +69,17 @@ In the repository, open **Settings, Environments** and create `production`:
   | `HAOSTUDY_DATABASE_ID`  | The id of the database                                            |
   | `HAOSTUDY_URL`          | `https://haostudy.<name>.workers.dev`, with nothing after the end |
 
-**When the repository is private,** GitHub offers environments and approvals only in paid plans, and it ignores those that were set up
-while it was public. Enter the same four under _Settings, Secrets and variables, Actions_ as repository secrets, and tick _Publish
-without asking again_ when you start a release. The release still only starts by hand.
+When the database or the address changes, `website.env` and these secrets have to change together.
 
-### Publishing there
+**When the repository is private,** GitHub offers environments and rules only in paid plans. Enter the same four under _Settings, Secrets and variables,
+Actions_ as repository secrets.
 
-1. A push to GitHub starts **Check**: all tests, all scenarios in the browser, the production build, all migrations, known
-   vulnerabilities. It publishes nothing.
-2. To publish, open **Actions, Deploy, Run workflow**. Leave the commit empty for the latest version. GitHub refuses it when it is not on
-   `main` or its checks have not passed.
-3. GitHub asks you for the approval: _Review deployments_, `production`, _Approve and deploy_. If you do not want this release any more, choose
-   _Reject_ there or cancel the run. As long as it waits, it holds up the next one.
-4. It does the same as `npm run release`. The page of the run says what was done.
+### The rule for `main`
 
-## Backup every night
+Under **Settings, Rules, Rulesets**, the rule `main has passed` holds for the branch `main` and for everybody:
 
-Prepared, but off. It copies the database into `haostudy-backups`, compares the copy with the database, and puts nothing into GitHub, where
-everybody could download it from a public repository. To switch it on:
+- _Require status checks to pass:_ `Everything has passed`, from GitHub Actions, with _Require branches to be up to date before merging_. So exactly what was checked
+  comes to `main`, and "Check" there only has to take over the result.
+- _Block force pushes_ and _Restrict deletions_, because the website would follow `main` back to an earlier version.
 
-1. At Cloudflare, create a second token `HaoStudy backup` in the same place and with the same scope as the first, but only with the permissions D1
-   _Edit_ and Workers R2 Storage _Edit_. It cannot publish.
-   Cloudflare has no smaller permission for copying a database.
-2. At GitHub, create the environment `backup`, without a reviewer, only for the branch `main`, with the secrets `CLOUDFLARE_API_TOKEN` (the new
-   one), `CLOUDFLARE_ACCOUNT_ID` and `HAOSTUDY_DATABASE_ID`. In a private repository, the backup uses the repository secrets
-   from above, and needs no second token.
-3. Start it once by hand: _Actions, Backup, Run workflow_.
-4. Under _Settings, Secrets and variables, Actions, Variables_, create the repository variable `NIGHTLY_BACKUP` with the value `on`.
-5. Copies stay until you delete them. To have that done after 90 days, open the bucket `haostudy-backups` at Cloudflare, _Settings, Object
-   Lifecycle Rules, Add rule_: only for the prefix `scheduled/`, delete after 90 days.
-6. Look at _Actions, Backup_ the next morning. The job of the night has to be green. Grey means that it was skipped and nothing was copied:
-   then the variable of step 4 is missing or has another value.
-
-GitHub stops schedules in public repositories after 60 days without a change, and tells you by e-mail.
+GitHub says "out of date" when `main` has gone on: bring it into the branch, push, and wait for its check.

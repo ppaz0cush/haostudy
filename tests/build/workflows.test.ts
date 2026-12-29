@@ -14,9 +14,16 @@ const startsOf = (workflow: string): string[] =>
   );
 
 describe('the workflows on GitHub', () => {
-  it('publish only when the user starts it and has approved it', () => {
+  it('publish only what has passed on main, in one place', () => {
     const deploy = workflows['deploy.yml']!;
-    expect(startsOf(deploy)).toEqual(['workflow_dispatch']);
+    expect(parse(deploy)).toMatchObject({
+      on: { workflow_run: { workflows: ['Check'], branches: ['main'] } },
+      concurrency: { group: 'production', 'cancel-in-progress': false, queue: 'max' },
+      jobs: { publish: { needs: 'decide' } },
+    });
+    expect(startsOf(deploy)).toEqual(['workflow_run', 'workflow_dispatch']);
+    expect(deploy).toContain("workflow_run.conclusion == 'success'");
+    expect(deploy).toContain("workflow_run.event == 'push'");
     expect(deploy).toContain('    environment: production\n');
     const publishing = Object.keys(workflows).filter((name) =>
       /release\/deploy\.ts|wrangler deploy(?! --dry-run)/.test(workflows[name]!),
@@ -24,9 +31,19 @@ describe('the workflows on GitHub', () => {
     expect(publishing).toEqual(['deploy.yml']);
   });
 
-  it('check every push and every proposal, without any key', () => {
-    expect(startsOf(workflows['check.yml']!)).toEqual(['push', 'pull_request']);
+  it('check every push, without any key', () => {
+    expect(startsOf(workflows['check.yml']!)).toEqual(['push']);
     expect(workflows['check.yml']).not.toContain('secrets.');
+  });
+
+  it('let nothing into main as long as one part has not passed', () => {
+    const { jobs } = parse(workflows['check.yml']!) as {
+      jobs: Record<string, { name: string; needs?: string[]; if?: string }>;
+    };
+    const { passed, ...others } = jobs;
+    // The rule at GitHub knows this name.
+    expect(passed).toMatchObject({ name: 'Everything has passed', if: 'always()' });
+    expect(passed!.needs).toEqual(Object.keys(others));
   });
 
   it('leave out no scenario when several computers share them', () => {
