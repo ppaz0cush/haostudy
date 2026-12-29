@@ -4,6 +4,7 @@ export {
   type DrawingHandle,
   type DrawingMode,
   type DrawnSelection,
+  type SelectedShapes,
 } from './DrawingOnPage';
 export { DrawingPicture } from './DrawingPicture';
 export { DrawingView } from './DrawingView';

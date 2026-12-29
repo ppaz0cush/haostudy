@@ -77,19 +77,27 @@ function DrawingBlock({
   onCopy,
 }: DrawingBlockProps) {
   const frame = useRef<HTMLDivElement>(null);
+  /** While it is dragged. Each movement would be a change of the text otherwise. */
+  const [draggedTo, setDraggedTo] = useState<number | null>(null);
   const [shownWidth, setShownWidth] = useState(0);
   // It is not wider than the text, whatever was chosen, and resizing starts from what is visible.
-  const measure = () => setShownWidth(frame.current?.offsetWidth ?? 0);
-  useLayoutEffect(measure, [width]);
+  const measure = () =>
+    setShownWidth((frame.current?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0);
+  useLayoutEffect(measure, [width, draggedTo]);
   return (
     <figure className="doc-drawing group/drawing max-w-full" contentEditable={false}>
       <div
         ref={frame}
         onPointerEnter={measure}
         onFocus={measure}
-        className="relative w-fit max-w-full"
+        // The buttons stand beside a very small picture. On top of it, a click would never reach it.
+        className="relative w-fit max-w-full min-w-40"
       >
-        <DrawingView id={drawingId} caption={caption} width={width} />
+        <DrawingView
+          id={drawingId}
+          caption={caption}
+          width={draggedTo === null ? width : draggedTo || undefined}
+        />
         <div className="absolute top-1.5 right-1.5 flex gap-1 opacity-0 group-focus-within/drawing:opacity-100 group-hover/drawing:opacity-100">
           <IconButton
             icon={CopyPlus}
@@ -114,7 +122,11 @@ function DrawingBlock({
           min={120}
           max={1200}
           defaultWidth={0}
-          onResize={(next) => onChange({ width: next || undefined })}
+          onResize={setDraggedTo}
+          onResized={(next) => {
+            onChange({ width: next || undefined });
+            setDraggedTo(null);
+          }}
         />
       </div>
       <input

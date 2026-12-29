@@ -1,5 +1,6 @@
+import type { Locator, Page } from '@playwright/test';
 import { centerOf, emptySpot, expect, node, openBoard, test, visit } from '../e2e/fixtures';
-import { report, RUNS, timeToFrame } from './measure';
+import { report, RUNS, scriptPerStep, timeToFrame } from './measure';
 
 interface Size {
   /** The key and the name of a board, and how many nodes it has. */
@@ -7,10 +8,30 @@ interface Size {
   boardName: string;
   nodes: number;
   questions: number;
+  /** How many milliseconds scripts may take for one step of a movement. */
+  script: number;
+}
+
+/** Close to the edge, the canvas would move along with what is dragged. */
+async function nodeInTheMiddle(page: Page): Promise<Locator> {
+  const id = await page.evaluate(() => {
+    const middleOf = (element: Element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    };
+    const middle = middleOf(document.querySelector('.react-flow')!);
+    const distance = (element: Element) => {
+      const { x, y } = middleOf(element);
+      return Math.hypot(x - middle.x, y - middle.y);
+    };
+    const nodes = [...document.querySelectorAll('.react-flow__node:not(.react-flow__node-frame)')];
+    return nodes.toSorted((a, b) => distance(a) - distance(b))[0]!.getAttribute('data-id');
+  });
+  return page.locator(`.react-flow__node[data-id="${id}"]`);
 }
 
 /** The interactions that must feel immediate, with as much data as `size` says. */
-export function measureInteractions({ board, boardName, nodes, questions }: Size): void {
+export function measureInteractions({ board, boardName, nodes, questions, script }: Size): void {
   test('creating a concept on a board', async ({ page }) => {
     await openBoard(page, board);
     const canvas = (await page.locator('.react-flow').boundingBox())!;
@@ -125,9 +146,22 @@ export function measureInteractions({ board, boardName, nodes, questions }: Size
     report(`Restore a board with ${nodes} nodes`, times, 100);
   });
 
+  test('scrolling in a table', async ({ page }) => {
+    await page.goto('/questions');
+    const grid = page.getByRole('grid', { name: 'Questions' });
+    await expect(grid.getByRole('row').nth(5)).toBeVisible();
+    const { x, y } = await centerOf(grid);
+    await page.mouse.move(x, y);
+    const times: number[] = [];
+    for (let run = 0; run < RUNS; run++) {
+      const down = run % 2 === 0 ? 40 : -40;
+      times.push(await scriptPerStep(page, 30, () => page.mouse.wheel(0, down)));
+    }
+    report(`Scroll a table with ${questions} rows (script)`, times, script);
+  });
+
   test('moving the canvas', async ({ page }) => {
     await openBoard(page, board);
-    const start = await emptySpot(page);
     await page.evaluate(() => {
       const frames: number[] = [];
       let previous = performance.now();
@@ -139,43 +173,51 @@ export function measureInteractions({ board, boardName, nodes, questions }: Size
       requestAnimationFrame(loop);
       (window as { frameTimes?: number[] }).frameTimes = frames;
     });
-    const gesture = async (from: { x: number; y: number }, down = -1) => {
+    const gesture = async (from: { x: number; y: number }, moved: Locator) => {
       await page.evaluate(
         () => void ((window as { frameTimes?: number[] }).frameTimes!.length = 0),
       );
       await page.mouse.move(from.x, from.y);
       await page.mouse.down();
-      for (let step = 1; step <= 90; step++) {
-        await page.mouse.move(
+      const before = await moved.boundingBox();
+      const time = await scriptPerStep(page, 90, (step) =>
+        page.mouse.move(
           from.x + Math.sin(step / 8) * 160,
-          from.y + down * Math.abs(Math.sin(step / 11)) * 200,
-        );
-      }
+          from.y + Math.abs(Math.sin(step / 11)) * 200,
+        ),
+      );
+      // Otherwise it has measured how fast nothing happens.
+      expect(await moved.boundingBox()).not.toEqual(before);
       await page.mouse.up();
-      return page.evaluate(() =>
+      const frames = await page.evaluate(() =>
         (window as unknown as { frameTimes: number[] }).frameTimes.slice(1),
       );
+      return { frames, time };
     };
-    const moved: [string, number[]][] = [
-      ['Pan the canvas (frame time)', await gesture(start)],
-      ['Drag a node (frame time)', await gesture(await centerOf(node(page, 'redis')))],
+    const dragged = await nodeInTheMiddle(page);
+    const moved: [string, Awaited<ReturnType<typeof gesture>>, limit: number][] = [
+      ['Drag a node', await gesture(await centerOf(dragged), dragged), script],
+      ['Pan the canvas', await gesture(await emptySpot(page), dragged), script],
     ];
-    // Around everything, which is the most that can be dragged at once.
+    // Everything in a frame, which is the most that can be dragged at once.
     await page.keyboard.press('Control+a');
     await page.keyboard.press('Shift+F');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Shift+1');
     await page.waitForTimeout(600);
-    // Close to the edge, the canvas would move as well.
     for (let step = 0; step < 2; step++) {
       await page.getByRole('button', { name: 'Zoom out' }).click();
       await page.waitForTimeout(200);
     }
-    const title = await centerOf(page.locator('.canvas-frame-title'));
-    moved.push(['Drag a frame with all nodes (frame time)', await gesture(title, 1)]);
-    for (const [name, frames] of moved) {
-      report(name, frames, 17.5);
-      const slow = frames.filter((time) => time > 34).length;
+    await page.locator('.react-flow').focus();
+    await page.keyboard.press('Control+a');
+    const handle = await nodeInTheMiddle(page);
+    const everything = await gesture(await centerOf(handle), handle);
+    moved.push(['Drag everything', everything, 4 * script]);
+    for (const [name, { frames, time }, limit] of moved) {
+      report(`${name} (frame time)`, frames, 17.5);
+      report(`${name} (script)`, [time], limit);
+      const slow = frames.filter((duration) => duration > 34).length;
       expect(slow / frames.length, `${name}: share of dropped frames`).toBeLessThan(0.05);
     }
   });

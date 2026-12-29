@@ -6,4 +6,5 @@ measureInteractions({
   boardName: 'Interview Big Picture',
   nodes: 100,
   questions: 1000,
+  script: 4,
 });
