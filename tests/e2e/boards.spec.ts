@@ -711,6 +711,28 @@ test.describe('boards', () => {
     await expect.poll(async () => (await centerOf(node(page, 'redis'))).x).toBeCloseTo(before.x, 0);
   });
 
+  test('the name is complete and every button can be reached, also in a small window beside the panel', async ({
+    page,
+  }) => {
+    const name = page.getByRole('textbox', { name: 'Board name' });
+    const isCut = () => name.evaluate((field) => field.scrollWidth > field.clientWidth);
+    await openBoard(page, 'interview-big-picture');
+    await expect(page.getByRole('main').getByText('Distributed Systems')).toBeVisible();
+    expect(await isCut()).toBe(false);
+
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await page.goto('/boards/brd_interview-big-picture?peek=concept:cpt_redis');
+    await expect(page.getByRole('complementary', { name: 'Concept' })).toBeVisible();
+    expect(await isCut()).toBe(false);
+    const main = (await page.getByRole('main').boundingBox())!;
+    for (const label of ['Undo', 'Find on board', 'Board actions', 'Add concept']) {
+      const button = page.getByRole('main').getByRole('button', { name: label, exact: true });
+      const { x, width } = (await button.boundingBox())!;
+      expect(x, label).toBeGreaterThanOrEqual(main.x);
+      expect(x + width, label).toBeLessThanOrEqual(main.x + main.width);
+    }
+  });
+
   test('looking around in one tab does not change the view of a board in another', async ({
     page,
     context,

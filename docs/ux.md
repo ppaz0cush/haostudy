@@ -55,7 +55,8 @@ Otherwise the text ends up in the next record.
 
 Nothing moves while the user is busy with something else. What comes and goes, such as "Update view", has its space reserved, and
 a number that changes with every keystroke does not stand next to tabs. Opening the side panel makes the page narrower: what wraps
-there would push the content down, so filters that are not in use become icons.
+there would push the content down, so filters that are not in use become icons. Only in a small window do the buttons of a page go on below: what cannot be reached is worse. A title is complete as long as there is room, and what stands
+behind it gives way first (`PageHeader`).
 
 ## What everything new has
 

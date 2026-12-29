@@ -142,7 +142,7 @@ export function BoardName({ board }: { board: Board }) {
 export function BoardTags({ board }: { board: Board }) {
   return (
     <>
-      <span className="flex gap-1 @max-5xl:hidden">
+      <span className="flex gap-1 overflow-hidden @max-5xl:hidden">
         <TopicTags ids={board.topicIds} linked />
         <SubpageTags ids={board.subpageIds} linked />
       </span>
