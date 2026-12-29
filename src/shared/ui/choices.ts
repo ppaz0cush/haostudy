@@ -10,7 +10,7 @@ export interface Choice<T> {
   tone?: ColorName;
 }
 
-type Choices<T> = readonly Choice<T>[];
+export type Choices<T> = readonly Choice<T>[];
 
 export const choiceOf = <T>(choices: Choices<T>, value: T): Choice<T> =>
   choices.find((choice) => choice.value === value) ?? choices[0]!;

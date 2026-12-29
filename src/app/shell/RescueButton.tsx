@@ -1,7 +1,7 @@
 import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { persistence, rescueData } from '@/data';
-import { downloadFile } from '@/shared/lib/download';
+import { downloadArchive } from '@/shared/lib/download';
 import { reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 
@@ -11,7 +11,7 @@ async function rescue(): Promise<string> {
     // What is not saved yet is read from the copy that this makes.
     persistence.secure();
     const { file, problem, missingFiles } = await rescueData();
-    downloadFile(file, 'haostudy-backup', 'zip');
+    downloadArchive(file, 'haostudy-backup');
     return [
       problem
         ? `Downloaded. The file contains everything that could be read, but this version could not restore it as it is: ${reasonOf(problem)} Keep it until that is repaired.`

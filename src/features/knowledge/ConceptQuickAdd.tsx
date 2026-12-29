@@ -7,8 +7,7 @@ import { Dot } from '@/shared/ui/Tag';
 
 interface ConceptQuickAddProps {
   onPick: (concept: Concept) => void;
-  /** Leave out to only allow existing concepts. */
-  onCreate?: (title: string) => void;
+  onCreate: (title: string) => void;
   onCancel?: () => void;
   /** Short remark next to a suggestion, e.g. "on this board". */
   getHint?: (concept: Concept) => string | undefined;
@@ -49,13 +48,13 @@ export function ConceptQuickAdd({
     : [];
   const hasExactMatch = matches[0] && isSameName(matches[0].title, name);
   const existing: Item[] = matches.map((concept) => ({ kind: 'existing', concept }));
-  const create: Item[] = onCreate && name ? [{ kind: 'create' }] : [];
+  const create: Item[] = name ? [{ kind: 'create' }] : [];
   const items = hasExactMatch ? [...existing, ...create] : [...create, ...existing];
 
   const choose = (item: Item | undefined) => {
     if (!item) return;
     if (item.kind === 'existing') onPick(item.concept);
-    else onCreate?.(name);
+    else onCreate(name);
   };
 
   return (

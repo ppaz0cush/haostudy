@@ -1,22 +1,12 @@
-import {
-  Archive,
-  CalendarClock,
-  CircleDashed,
-  FileText,
-  Flag,
-  Lightbulb,
-  SignalHigh,
-} from 'lucide-react';
+import { Archive, CalendarClock, CircleDashed, FileText, Flag, SignalHigh } from 'lucide-react';
 import { useRef } from 'react';
-import { useEntities } from '@/data';
-import type { Id, QuestionFilter } from '@/domain';
-import { ConceptPicker, PRIORITY_CHOICES, STATUS_CHOICES } from '@/features/knowledge';
+import type { QuestionFilter } from '@/domain';
+import { KnowledgeFilter, PRIORITY_CHOICES, STATUS_CHOICES } from '@/features/knowledge';
 import { AdvancedFilter, type TableView } from '@/features/table-views';
 import { TopicFilter } from '@/features/topics';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { ChoiceFilter, FilterButton } from '@/shared/ui/FilterButton';
 import { SearchInput } from '@/shared/ui/Input';
-import { LinkFilter } from '@/shared/ui/LinkFilter';
 import { openChoices } from '@/shared/ui/choices';
 import { useQuestionConditions } from './condition-fields';
 import { RATING_CHOICES } from './labels';
@@ -31,10 +21,8 @@ const AGES = [3, 7, 14, 30, 90].map((days) => ({ value: days, label: `Not in ${d
 
 export function QuestionFilters({ view, embedded }: QuestionFiltersProps) {
   const { filter, setFilter, liveFilter } = view;
-  const concepts = useEntities((state) => state.concepts);
   const conditionFields = useQuestionConditions();
   const search = useRef<HTMLInputElement>(null);
-  const chooseConcepts = (conceptIds: Id[]) => setFilter({ conceptIds });
   useShortcut(SHORTCUTS.tableFilter.keys, () => search.current?.select());
 
   return (
@@ -89,21 +77,11 @@ export function QuestionFilters({ view, embedded }: QuestionFiltersProps) {
         }
         onClear={() => setFilter({ notReviewedForDays: null })}
       />
-      <LinkFilter
-        icon={Lightbulb}
-        label="Knowledge"
+      <KnowledgeFilter
         value={liveFilter('conceptIds')}
         match={liveFilter('conceptMatch')}
-        onChange={chooseConcepts}
+        onChange={(conceptIds) => setFilter({ conceptIds })}
         onMatchChange={(conceptMatch) => setFilter({ conceptMatch })}
-        nameOf={(id) => concepts.get(id)?.title ?? 'Deleted concept'}
-        picker={
-          <ConceptPicker
-            value={liveFilter('conceptIds')}
-            onChange={chooseConcepts}
-            canCreate={false}
-          />
-        }
       />
       <FilterButton
         icon={FileText}

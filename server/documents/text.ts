@@ -10,6 +10,7 @@ import {
   updateTemplate,
   type DocBlock,
   type Id,
+  type TextCollection,
 } from '@/domain';
 import { ApiError } from '../http/errors';
 import { withIds, type Selection } from '../shared/selection';
@@ -52,7 +53,7 @@ export const loadShown = (
 ];
 
 interface Owner {
-  table: 'concepts' | 'questions' | 'attempts' | 'templates';
+  table: TextCollection;
   id: Id;
 }
 

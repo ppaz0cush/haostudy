@@ -24,9 +24,9 @@ import {
 import { openHistory } from '@/features/history';
 import { saveAsTemplate } from '@/features/templates';
 import { choosePagesEntry, takeOffEntries } from '@/features/subpages';
-import { openTopicPicker } from '@/features/topics';
+import { addToAll, openTopicPicker } from '@/features/topics';
 import { copyLink, openInNewTab, routes } from '@/navigation';
-import { live } from '@/shared/lib/live';
+import { live, NOTHING_CHOSEN } from '@/shared/lib/live';
 import { plural } from '@/shared/lib/format';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { choiceEntries } from '@/shared/ui/choices';
@@ -89,18 +89,16 @@ export const conceptActions = {
       );
       return;
     }
-    openTopicPicker(anchor, { get: () => NONE, subscribe: () => () => {} }, (added) => {
-      transact({ label: 'Add topic' }, (tx) => {
-        for (const conceptId of ids) {
-          const topicIds = tx.get('concepts', conceptId)?.topicIds ?? NONE;
-          updateConcepts(tx, [conceptId], { topicIds: [...new Set([...topicIds, ...added])] });
-        }
-      });
-      toast({
-        title: `Added topic to ${plural(ids.length, 'concept')}`,
-        action: { label: 'Undo', onClick: undoHandle() },
-      });
-    });
+    openTopicPicker(
+      anchor,
+      NOTHING_CHOSEN,
+      addToAll(ids, {
+        what: 'topic',
+        noun: 'concept',
+        linksOf: (tx, conceptId) => tx.get('concepts', conceptId)?.topicIds,
+        setLinks: (tx, conceptId, topicIds) => updateConcepts(tx, [conceptId], { topicIds }),
+      }),
+    );
   },
 };
 

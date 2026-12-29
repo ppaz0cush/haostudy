@@ -1,4 +1,4 @@
-import { documentIdFor, type Id } from '@/domain';
+import { documentIdFor, type Id, type TextCollection } from '@/domain';
 import {
   allOf,
   CURRENT_WORKSPACE,
@@ -10,15 +10,10 @@ import {
 } from '../shared/selection';
 
 /** Selects one document and whose it is. */
-interface Target {
-  documents: Selection<'documents'>;
-  concepts: Selection<'concepts'>;
-  questions: Selection<'questions'>;
-  attempts: Selection<'attempts'>;
-  templates: Selection<'templates'>;
+type Target = { [K in 'documents' | TextCollection]: Selection<K> } & {
   /** Selects the ids of the document, for the use in other conditions. */
   documentIds: Subquery;
-}
+};
 
 const is = (column: string, id: Id): Condition => ({ sql: `${column} = ?`, values: [id] });
 

@@ -1,7 +1,9 @@
 import { FileX, Paperclip } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { resolveAttachmentUrl } from '@/data';
 import type { DocBlock } from '@/domain';
+import { useLoaded } from '@/shared/hooks/use-loaded';
+import { Button } from '@/shared/ui/Button';
 import { position } from './block-look';
 import { fileName, isStoredFile } from './stored-files';
 
@@ -36,28 +38,25 @@ interface ContentProps {
 }
 
 function Content({ kind, url, name, isStored, width }: ContentProps) {
-  const [source, setSource] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let current = true;
-    resolveAttachmentUrl(url).then(
-      (resolved) => {
-        if (current) setSource(resolved);
-      },
-      () => {
-        if (current) setFailed(true);
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [url]);
-  const onError = () => setFailed(true);
+  const { value: source, problem, reload } = useLoaded(url, resolveAttachmentUrl);
+  const [isBroken, setBroken] = useState(false);
+  const onError = () => setBroken(true);
 
-  if (failed) {
+  if (isBroken || (problem && !source)) {
     return (
-      <div className="flex min-h-14 items-center justify-center gap-2 rounded-md border border-dashed border-line px-4 text-fg-faint">
-        <FileX size={16} aria-hidden /> {name} is not available
+      <div className="flex min-h-14 flex-wrap items-center justify-center gap-2 rounded-md border border-dashed border-line px-4 py-2 text-fg-muted">
+        <FileX size={16} aria-hidden />
+        <span>{name} is not available</span>
+        {problem && <span className="text-fg-faint">{problem}</span>}
+        <Button
+          size="sm"
+          onClick={() => {
+            setBroken(false);
+            reload();
+          }}
+        >
+          Try again
+        </Button>
       </div>
     );
   }

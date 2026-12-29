@@ -13,7 +13,7 @@ import {
   type SubpageScope,
 } from '@/domain';
 import { plural } from '@/shared/lib/format';
-import { live } from '@/shared/lib/live';
+import { live, NOTHING_CHOSEN } from '@/shared/lib/live';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionEditor } from '@/shared/ui/OptionEditor';
 import { openPopover } from '@/shared/ui/overlays';
@@ -90,7 +90,7 @@ export const subpageActions = {
   choose(scope: SubpageScope, anchor: PopupAnchor, ids: readonly Id[], undoScope?: string): void {
     const [id] = ids;
     if (ids.length !== 1 || !id) {
-      openSubpagePicker(scope, anchor, { get: () => NONE, subscribe: () => () => {} }, (added) => {
+      openSubpagePicker(scope, anchor, NOTHING_CHOSEN, (added) => {
         for (const subpageId of added) subpageActions.putOn(scope, ids, subpageId, undoScope);
       });
       return;

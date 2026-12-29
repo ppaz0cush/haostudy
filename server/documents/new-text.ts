@@ -1,4 +1,4 @@
-import type { Id } from '@/domain';
+import type { Id, TextCollection } from '@/domain';
 import { none, type Selection } from '../shared/selection';
 import type { WorkingCopy } from '../shared/working-copy';
 import type { NewText } from './schema';
@@ -6,7 +6,7 @@ import { loadShown, referencesIn, toBlocks, writeText } from './text';
 
 interface FirstText {
   load: readonly Selection[];
-  write: (copy: WorkingCopy, table: 'concepts' | 'questions' | 'templates', id: Id) => void;
+  write: (copy: WorkingCopy, table: Exclude<TextCollection, 'attempts'>, id: Id) => void;
 }
 
 /** The text that a concept, question or template gets while it is created. */

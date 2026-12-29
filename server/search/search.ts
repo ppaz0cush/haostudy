@@ -10,7 +10,7 @@ import {
 import { toPage } from '../shared/pages';
 import { CURRENT_WORKSPACE } from '../shared/selection';
 import type { SearchRequest } from './schema';
-import { prepareTexts } from './texts';
+import { askForState, prepareTexts, type State } from './texts';
 
 type FoundType = FoundItem['type'];
 
@@ -51,30 +51,42 @@ interface Row {
 }
 
 export async function search(db: D1Database, request: SearchRequest): Promise<FoundPage> {
-  const isComplete = await prepareTexts(db);
-  if (!isComplete && request.partial === 'no') return toPage([], 0, 0, isComplete);
-  const { items, total } = await find(db, request);
+  // Both at once, because nearly always nothing has changed since the last search, and each trip to the database takes longer than the search.
+  const question = askFor(db, request);
+  const [states, found] = await db.batch([askForState(db), question]);
+  const [state] = states!.results as State[];
+  let rows = found!.results as Row[];
+  let isComplete = true;
+  if (state && !state.isComplete) {
+    isComplete = await prepareTexts(db, state);
+    if (!isComplete && request.partial === 'no') return toPage([], 0, 0, isComplete);
+    rows = (await question.all<Row>()).results;
+  }
   // Every row says how many there are, but a page beyond the last one has none.
-  const isBeyond = total === undefined && request.offset > 0;
-  const { total: all } = isBeyond ? await find(db, { ...request, limit: 1, offset: 0 }) : { total };
-  return toPage(items, all ?? 0, request.offset, isComplete);
+  if (rows.length === 0 && request.offset > 0) {
+    const first = await askFor(db, { ...request, limit: 1, offset: 0 }).first<Row>();
+    return toPage([], first?.total ?? 0, request.offset, isComplete);
+  }
+  const words = queryWords(request.query);
+  // Without a title, it was deleted in this very moment.
+  const items = rows.flatMap(({ title, ...row }) =>
+    title === null ? [] : [toResult({ ...row, title }, words)],
+  );
+  return toPage(items, rows[0]?.total ?? 0, request.offset, isComplete);
 }
 
 /**
  * Titles that match come first, because they say more than a word somewhere in a text. The database looks through
  * everything, and only what is on this page comes out of it.
  */
-async function find(
-  db: D1Database,
-  request: SearchRequest,
-): Promise<{ items: FoundItem[]; total: number | undefined }> {
+function askFor(db: D1Database, request: SearchRequest): D1PreparedStatement {
   const words = queryWords(request.query);
   const phrase = `?${words.length + 1}`;
   const all = (test: (word: string) => string) =>
     words.map((_, index) => test(`?${index + 1}`)).join(' AND ');
   const inTitle = all((word) => `instr(title, ${word}) > 0`);
   const tables = (request.types ?? FOUND_TYPES).map((type) => `'${TABLES[type]}'`).join(', ');
-  const { results } = await db
+  return db
     .prepare(
       `WITH items AS (
          SELECT i.table_name, i.record_id, i.title, i.document_id, ${DRAWING_IDS} AS drawing_ids, ${EVERYTHING} AS everything
@@ -116,13 +128,7 @@ async function find(
        LEFT JOIN documents d ON d.workspace_id = ${CURRENT_WORKSPACE} AND d.id = p.document_id
        ORDER BY p.rank, p.rarity, p.title, p.record_id`,
     )
-    .bind(...words, words.join(' '), request.limit, request.offset)
-    .all<Row>();
-  // Without a title, it was deleted in this very moment.
-  const items = results.flatMap(({ title, ...row }) =>
-    title === null ? [] : [toResult({ ...row, title }, words)],
-  );
-  return { items, total: results[0]?.total };
+    .bind(...words, words.join(' '), request.limit, request.offset);
 }
 
 /** Topics and boards cannot be archived. */

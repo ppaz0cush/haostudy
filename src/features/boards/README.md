@@ -17,7 +17,8 @@ changes. `BoardWorkspace.tsx` shows one or the other, and everything in the firs
 | From data to nodes and lines           | `use-board-graph.ts`                                    |
 | Highlighting and suggestions           | `board-view.ts`, `ViewBar.tsx`                          |
 | What is in the clipboard               | `copied-concepts.ts`                                    |
-| Changes to stored data, `boardMenu`    | `board-actions.tsx`                                     |
+| Changes to boards, `boardMenu`         | `board-actions.tsx`                                     |
+| Changes to what is on a board          | `node-actions.ts`                                       |
 | Undo and redo                          | `board-history.ts`                                      |
 
 | Of drawings                                       | File                 |

@@ -8,26 +8,17 @@ import {
   type Permission,
 } from '@/contract';
 import { connectAi } from '@/data';
-import { PasswordInput, useSubmit, UsernameForManagers } from '@/features/account';
+import {
+  PasswordInput,
+  PermissionChoice,
+  useSubmit,
+  UsernameForManagers,
+} from '@/features/account';
 import { Button } from '@/shared/ui/Button';
-import { RadioGroup } from '@/shared/ui/RadioGroup';
 import { StartPanel } from '@/shared/ui/StartPanel';
 import { useAttention } from './use-attention';
 
 export type Decision = 'connected' | 'cancelled';
-
-const CHOICES: readonly { value: Permission; label: string; hint: string }[] = [
-  {
-    value: 'read',
-    label: 'Read only',
-    hint: 'Sees everything, also settings, history and the trash. Changes nothing.',
-  },
-  {
-    value: 'write',
-    label: 'Read and write',
-    hint: 'Also adds, changes and deletes. Only you can draw, delete for good, change the password and connect AIs.',
-  },
-];
 
 interface ConnectFormProps {
   request: ConnectRequest;
@@ -72,28 +63,9 @@ export function ConnectForm({ request, location, onDecision }: ConnectFormProps)
       }
     >
       <form onSubmit={submit}>
-        <RadioGroup
-          label="What it may do"
-          value={permission}
-          onValueChange={setPermission}
-          options={CHOICES.map(({ value, label, hint }) => ({
-            value,
-            label: (
-              <>
-                <span
-                  aria-hidden
-                  className="mt-0.75 size-3.5 shrink-0 rounded-full border border-line-strong group-data-checked:border-4 group-data-checked:border-accent"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="font-medium">{label}</span>
-                  <span className="block text-xs text-fg-muted">{hint}</span>
-                </span>
-              </>
-            ),
-          }))}
-          className="mb-4 flex flex-col gap-1.5"
-          optionClassName="group flex items-start gap-2.5 rounded-md border border-line px-3 py-2 text-left hover:bg-hover data-checked:border-accent data-checked:bg-accent-soft"
-        />
+        <div className="mb-4">
+          <PermissionChoice value={permission} onValueChange={setPermission} />
+        </div>
         <UsernameForManagers />
         <PasswordInput
           ref={input}

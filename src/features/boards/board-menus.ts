@@ -48,7 +48,7 @@ import { setPreferences, usePreferences } from '@/shared/preferences';
 import { HAS_QUESTIONS } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { colorEntries } from '@/shared/ui/color-menu';
-import { sayBoth } from './board-actions';
+import { sayBoth } from './node-actions';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 
 /** What the menus can do; implemented by the canvas. */

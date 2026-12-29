@@ -100,9 +100,9 @@ reports:
 - how it is called in the AI activity when it has no title, and what it cannot exist without (`activity/README.md`)
 - how it is called in the trash, and whether it is named on its own or with what it belongs to: `RANK` and `NAME` in `history/trash.ts`, `BELONGINGS`
   in `src/features/history/describe-entry.ts`, `ICONS` in its `TrashPage.tsx`
-- a text of its own. `src/domain/references.ts` protects it, and the compiler asks for it there. Whose text it is, is also written in
-  `documents/`, `drawings/drawings.ts`, `tools/stored/owners.ts`, `tools/backup/pages/build-pages.ts`, and in `ownerless.ts` and `history.ts`
-  of `src/data`: without that, it is shown as a text that belongs to nothing
+- a text of its own. The compiler asks for it in `src/domain/references.ts`, and from there (`TextCollection`) in most places of `documents/` and `src/data`. Whose text it is, is also
+  written in `textOf` (`documents/read.ts`), `drawings/drawings.ts`, `tools/stored/owners.ts`, `tools/backup/pages/build-pages.ts`, `adoptText` in `src/domain/operations/restoring.ts`, and in
+  `ownerless.ts` and `history.ts` of `src/data`: without that, it is shown as a text that belongs to nothing
 
 **A new question about everything**, such as "which texts link to this concept". Texts are only on the server, so a question about them is
 a route with one query, such as `mentions/`. The app asks it through `src/data`, after `persistence.flush()`, because the server does not know

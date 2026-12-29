@@ -42,6 +42,7 @@ export function BoardSearch({ nodes, onShow, onClose }: BoardSearchProps) {
           setActive(0);
         }}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
           if (event.key === 'Escape') {
             event.stopPropagation();
             onClose();

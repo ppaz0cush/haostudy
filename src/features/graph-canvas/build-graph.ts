@@ -10,7 +10,6 @@ interface BuildEdgesOptions {
   types: ReadonlyMap<Id, RelationshipType>;
   /** Maps a concept to its node on this canvas; undefined when it is not shown. */
   nodeIdOf: (conceptId: Id) => string | undefined;
-  isHidden?: (relationship: Relationship) => boolean;
   isDimmed?: (relationship: Relationship) => boolean;
   /** Concepts whose connections are emphasized. */
   activeIds: ReadonlySet<Id>;
@@ -22,7 +21,6 @@ export function buildEdges({
   relationships,
   types,
   nodeIdOf,
-  isHidden,
   isDimmed,
   activeIds,
   labels,
@@ -34,7 +32,7 @@ export function buildEdges({
   for (const relationship of relationships) {
     const source = nodeIdOf(relationship.sourceId);
     const target = nodeIdOf(relationship.targetId);
-    if (!source || !target || isHidden?.(relationship)) continue;
+    if (!source || !target) continue;
     visible.push({ relationship, source, target });
     const pair = pairOf(relationship);
     pairs.set(pair, (pairs.get(pair) ?? 0) + 1);

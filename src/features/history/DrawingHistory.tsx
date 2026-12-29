@@ -1,4 +1,4 @@
-import { readVersion, useDrawing } from '@/data';
+import { readVersion, retryDrawing, useDrawing } from '@/data';
 import type { Id } from '@/domain';
 import { DrawingPicture } from '@/features/drawings';
 import { Button } from '@/shared/ui/Button';
@@ -57,7 +57,10 @@ function VersionsOfDrawing({ id }: { id: Id }) {
         if (revision !== null) return <EarlierDrawing key={revision} id={id} revision={revision} />;
         if (present.status === 'ready') return <DrawingPicture content={present.value.content} />;
         if (present.status === 'loading') return <Loading />;
-        return <EmptyState title="The drawing could not be loaded" />;
+        if (present.status === 'missing') {
+          return <EmptyState title="This drawing is no longer stored" />;
+        }
+        return <LoadProblem reason={present.message} onRetry={() => retryDrawing(id)} />;
       }}
     </VersionBrowser>
   );

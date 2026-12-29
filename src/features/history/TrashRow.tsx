@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { formatDateTime, formatRelative } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
+import { RelativeTime } from '@/shared/ui/RelativeTime';
 
 interface TrashRowProps {
   icon: LucideIcon;
@@ -34,11 +34,7 @@ export function TrashRow(props: TrashRowProps) {
         <p className="line-clamp-2 font-medium break-words">{title}</p>
         <p className="text-fg-muted">{description}</p>
         <p className="text-xs text-fg-faint">
-          {verb}{' '}
-          <time dateTime={at} title={formatDateTime(at)}>
-            {formatRelative(at)}
-          </time>{' '}
-          by {actor}
+          {verb} <RelativeTime at={at} /> by {actor}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">

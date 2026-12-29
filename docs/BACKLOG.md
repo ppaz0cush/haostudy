@@ -77,8 +77,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 - `npm start` takes the part that starts and updates versions from the folder of the project (`tools/versions`), not from the version in use. Half finished changes there can keep
   the app on the own computer from starting. The website is not affected.
-- A kind of record with a text of its own is named in about ten lists (`server/README.md`, "A new kind of record"). One list from which types, SQL and wording follow
-  would make the next one easier.
 - `npm run check` does not run the tests of the tools, because they take two minutes. GitHub does.
 - Never tried for real: pasting from the user's own Notion and Google Docs, the start together with Windows, installing the app as a window, and a second folder in OneDrive.
 - Changing one thing at a time in the code, to see which mistake no test notices, was done for `src/domain` and `src/data`, for the server only as a
