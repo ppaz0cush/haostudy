@@ -1,29 +1,18 @@
 import { Link2, Plus, Unlink } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useEntities } from '@/data';
 import type { Board } from '@/domain';
-import type { DrawnSelection } from '@/features/drawings';
+import type { DrawnSelection, SelectedShapes } from '@/features/drawings';
 import { linkTarget, routes } from '@/navigation';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { conceptNamed, createLinkedConcept } from './link-picker';
-
-interface LinkBarProps {
-  board: Board;
-  selection: DrawnSelection;
-  /** Null takes the link away. */
-  onLink: (link: string | null) => void;
-  onCreated: (link: string) => void;
-  onOpen: (link: string) => void;
-  onChoose: () => void;
-}
 
 const GAP = 12;
 /** Room for the tools of the canvas along its upper and lower edge. */
 const EDGE = { top: 68, bottom: 60, side: 8 };
 
-/** What is selected leads to a concept or question, or can. It stands below it, or above when there is no room. */
-export function LinkBar({ board, selection, ...actions }: LinkBarProps) {
-  const { box } = selection;
+/** Stands below what is selected, or above when there is no room, and follows it in every frame. So its content must not change with that. */
+export function LinkBar({ box, children }: { box: DrawnSelection['box']; children: ReactNode }) {
   const [room, setRoom] = useState({ width: 0, height: 0, right: 0, bottom: 0 });
   const below = box.bottom + GAP;
   const above = box.top - GAP - room.height;
@@ -54,21 +43,32 @@ export function LinkBar({ board, selection, ...actions }: LinkBarProps) {
         visibility: room.width === 0 ? 'hidden' : undefined,
       }}
     >
-      <LinkActions board={board} selection={selection} {...actions} />
+      {children}
     </div>
   );
 }
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
 
-function LinkActions({
+interface LinkActionsProps {
+  board: Board;
+  shapes: SelectedShapes;
+  /** Null takes the link away. */
+  onLink: (link: string | null) => void;
+  onCreated: (link: string) => void;
+  onOpen: (link: string) => void;
+  onChoose: () => void;
+}
+
+/** What is selected leads to a concept or question, or can. */
+export function LinkActions({
   board,
-  selection: { words, link },
+  shapes: { words, link },
   onLink,
   onCreated,
   onOpen,
   onChoose,
-}: LinkBarProps) {
+}: LinkActionsProps) {
   const concepts = useEntities((state) => state.concepts);
   const questions = useEntities((state) => state.questions);
   if (link) {

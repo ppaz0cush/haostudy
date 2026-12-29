@@ -15,6 +15,7 @@ import {
 } from '@/data';
 import { downloadBrowserData } from '@/features/settings';
 import { plural } from '@/shared/lib/format';
+import { whenIdle } from '@/shared/lib/when-idle';
 import { toast } from '@/shared/ui/toast';
 import { reportFailures } from './report-failures';
 
@@ -98,6 +99,5 @@ export function preloadFeatures(): void {
       import('@/features/documents').then(({ loadEditor }) => loadEditor()),
       import('./shell/ShortcutsDialog'),
     ]);
-  if ('requestIdleCallback' in window) window.requestIdleCallback(load, { timeout: 4000 });
-  else setTimeout(load, 1500);
+  whenIdle(load, 4000);
 }

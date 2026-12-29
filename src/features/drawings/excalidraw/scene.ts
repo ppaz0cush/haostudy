@@ -8,6 +8,7 @@ import type { AppState, BinaryFileData, BinaryFiles, DataURL } from '@excalidraw
 import type { DrawingContent, JsonValue } from '@/domain';
 import { toDataUrl } from '@/shared/lib/data-url';
 import type { DrawingDraft, ReadFile } from '../engine';
+import { createCopies } from './copies';
 
 declare global {
   interface Window {
@@ -28,14 +29,21 @@ interface StoredScene {
 export const readScene = ({ scene }: DrawingContent): Pick<StoredScene, 'elements' | 'appState'> =>
   scene === null ? { elements: [] } : (scene as unknown as StoredScene);
 
+/** Files are stored as attachments, so the scene is written without them. */
+const write = (elements: readonly ExcalidrawElement[], appState: Partial<AppState>) =>
+  JSON.parse(serializeAsJSON(elements, appState, {}, 'local')) as StoredScene;
+
+const copyElements = createCopies((elements: readonly ExcalidrawElement[]) =>
+  elements.length === 0 ? [] : write(elements, {}).elements,
+);
+
 export function toDraft(
   elements: readonly ExcalidrawElement[],
   appState: AppState,
   files: BinaryFiles,
 ): DrawingDraft {
   const visible = elements.filter((element) => !element.isDeleted);
-  // Files are stored as attachments, so the scene is written without them.
-  const scene = JSON.parse(serializeAsJSON(visible, appState, {}, 'local')) as StoredScene;
+  const scene: StoredScene = { ...write([], appState), elements: copyElements(visible) };
   const fileIds = visible.flatMap((element) =>
     element.type === 'image' && element.fileId ? [element.fileId] : [],
   );

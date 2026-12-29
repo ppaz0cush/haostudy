@@ -23,7 +23,7 @@ import { useLoaded } from '@/shared/hooks/use-loaded';
 import { keyOf } from '@/shared/shortcuts';
 import { Loading } from '@/shared/ui/feedback';
 import type { DrawingEditorProps, DrawingView, DrawnSelection, ReadFile } from '../engine';
-import { describeSelection, elementAt, nameLinks } from './links';
+import { createDescriber, elementAt, nameLinks } from './links';
 import { loadFile, readScene, toDraft } from './scene';
 
 /** Clean lines and a readable font instead of the sketched look. */
@@ -134,6 +134,7 @@ function Canvas({
   const isReceiving = useRef(false);
   const shown = useRef(loaded);
   const selection = useRef<DrawnSelection | null>(null);
+  const [describeSelection] = useState(createDescriber);
   const seen = useRef<DrawingView | null>(null);
   /** Whether the key that is pressed goes on to the app. */
   const isForApp = useRef(false);
@@ -289,6 +290,7 @@ function Canvas({
           if (state.activeTool.type === 'freedraw') {
             api.current?.setActiveTool({ type: 'selection' });
           }
+          const version = versionOf(elements, state.viewBackgroundColor);
           if (onPage) {
             const { scrollX: x, scrollY: y, zoom } = state;
             const place = { x, y, zoom: zoom.value };
@@ -296,13 +298,12 @@ function Canvas({
               seen.current = place;
               onPage.onView(place);
             }
-            const selected = describeSelection(elements, state);
+            const selected = describeSelection(elements, state, version);
             if (!isSame(selected, selection.current)) {
               selection.current = selected;
               onPage.onSelect(selected);
             }
           }
-          const version = versionOf(elements, state.viewBackgroundColor);
           const isNew = known.current !== null && !isReceiving.current;
           isReceiving.current = false;
           if (version === known.current) return;

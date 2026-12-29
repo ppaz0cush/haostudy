@@ -1,5 +1,5 @@
 import { Ellipsis } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { transact, useEntities } from '@/data';
 import { updateBoard, type Board, type Id } from '@/domain';
@@ -8,8 +8,11 @@ import {
   type DrawingHandle,
   type DrawingMode,
   type DrawnSelection,
+  type SelectedShapes,
 } from '@/features/drawings';
 import { linkTarget, routes, useFollowLink } from '@/navigation';
+import { UI } from '@/shared/config/ui-config';
+import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { IconButton } from '@/shared/ui/Button';
 import { Segmented } from '@/shared/ui/controls';
@@ -19,7 +22,7 @@ import { boardMenu } from './board-actions';
 import { redoOnBoard, undoOnBoard } from './board-history';
 import { useViewports } from './board-viewports';
 import { BoardName, BoardTags, UndoButtons } from './BoardHeader';
-import { LinkBar } from './LinkBar';
+import { LinkActions, LinkBar } from './LinkBar';
 import { openLinkPicker } from './link-picker';
 
 /** Drawing counts as changing the board; once a minute is precise enough. */
@@ -42,6 +45,12 @@ export function DrawnBoard({
   const area = useRef<HTMLDivElement>(null);
   const follow = useFollowLink();
   const [view] = useState(() => useViewports.getState().byBoard[board.id]);
+  const rememberView = useDebouncedCallback(
+    (next: { x: number; y: number; zoom: number }) =>
+      useViewports.setState(({ byBoard }) => ({ byBoard: { ...byBoard, [board.id]: next } })),
+    UI.viewportSaveDelay,
+    { isInput: false },
+  );
   // While the canvas has the focus and is being drawn on, it keeps these keys for itself.
   useShortcut(SHORTCUTS.undo.keys, () => undoOnBoard(board.id));
   useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => redoOnBoard(board.id));
@@ -50,24 +59,22 @@ export function DrawnBoard({
     follow(link, event);
     if (elementId && linkTarget(link)) canvas.current?.reveal(elementId);
   };
-  const setLink = ({ ids }: DrawnSelection, link: string | null) => {
+  const setLink = ({ ids }: SelectedShapes, link: string | null) => {
     canvas.current?.setLink(ids, link);
     canvas.current?.focus();
   };
-  const choose = (selection: DrawnSelection) => {
+  const openFrom = ({ ids }: SelectedShapes, link: string) => open(link, ids[0]);
+  const leadTo = ({ ids }: SelectedShapes, link: string) => {
+    canvas.current?.setLink(ids, link);
+    open(link, ids[0]);
+  };
+  const choose = ({ shapes, box }: DrawnSelection) => {
     const { left = 0, top = 0 } = area.current?.getBoundingClientRect() ?? {};
-    const { box } = selection;
     openLinkPicker(
       { x: left + Math.max(8, box.left), y: top + Math.max(8, box.bottom + 8) },
       board,
-      selection.words,
-      {
-        onChosen: (link) => setLink(selection, link),
-        onCreated: (link) => {
-          canvas.current?.setLink(selection.ids, link);
-          open(link, selection.ids[0]);
-        },
-      },
+      shapes.words,
+      { onChosen: (link) => setLink(shapes, link), onCreated: (link) => leadTo(shapes, link) },
     );
   };
 
@@ -77,9 +84,7 @@ export function DrawnBoard({
         key={drawingId}
         id={drawingId}
         view={view}
-        onView={(next) =>
-          useViewports.setState(({ byBoard }) => ({ byBoard: { ...byBoard, [board.id]: next } }))
-        }
+        onView={rememberView.call}
         nameOfLink={nameOfLink}
         focusId={focusConceptId}
         onLink={(link, event, elementId) => open(link, elementId, event)}
@@ -91,20 +96,52 @@ export function DrawnBoard({
         handle={canvas}
         renderHeader={(mode) => <Header board={board} heading={heading} mode={mode} />}
         renderSelection={(selection) => (
-          <LinkBar
+          <SelectionBar
             board={board}
             selection={selection}
-            onLink={(link) => setLink(selection, link)}
-            onCreated={(link) => {
-              canvas.current?.setLink(selection.ids, link);
-              open(link, selection.ids[0]);
-            }}
-            onOpen={(link) => open(link, selection.ids[0])}
-            onChoose={() => choose(selection)}
+            onLink={setLink}
+            onCreated={leadTo}
+            onOpen={openFrom}
+            onChoose={choose}
           />
         )}
       />
     </div>
+  );
+}
+
+/** Below what is selected. While the canvas moves, only its place changes. */
+function SelectionBar({
+  board,
+  selection,
+  onLink,
+  onCreated,
+  onOpen,
+  onChoose,
+}: {
+  board: Board;
+  selection: DrawnSelection;
+  onLink: (shapes: SelectedShapes, link: string | null) => void;
+  onCreated: (shapes: SelectedShapes, link: string) => void;
+  onOpen: (shapes: SelectedShapes, link: string) => void;
+  onChoose: (selection: DrawnSelection) => void;
+}) {
+  const { shapes, box } = selection;
+  const latest = useRef(selection);
+  useEffect(() => {
+    latest.current = selection;
+  });
+  return (
+    <LinkBar box={box}>
+      <LinkActions
+        board={board}
+        shapes={shapes}
+        onLink={(link) => onLink(shapes, link)}
+        onCreated={(link) => onCreated(shapes, link)}
+        onOpen={(link) => onOpen(shapes, link)}
+        onChoose={() => onChoose(latest.current)}
+      />
+    </LinkBar>
   );
 }
 

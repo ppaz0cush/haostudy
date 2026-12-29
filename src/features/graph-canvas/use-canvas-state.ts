@@ -1,5 +1,5 @@
 import type { NodeChangeset } from '@xyflow/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Id } from '@/domain';
 import { isSameEdge, reuseUnchanged, shallowEqual } from './build-graph';
 import { positionOf } from './positions';
@@ -59,6 +59,11 @@ export function useCanvasState<N extends CanvasNode>(graph: {
   const [edges, setEdges] = useState(graph.edges);
   const [seen, setSeen] = useState(graph);
   const [toSelect, setToSelect] = useState<ReadonlySet<string> | null>(null);
+  /** For `select`. It would be another function in every frame of a drag otherwise, and every concept on the canvas would be drawn again. */
+  const shown = useRef(nodes);
+  useEffect(() => {
+    shown.current = nodes;
+  });
 
   if (seen.nodes !== graph.nodes || seen.edges !== graph.edges) {
     setSeen(graph);
@@ -81,7 +86,8 @@ export function useCanvasState<N extends CanvasNode>(graph: {
             : { ...node, selected: wanted.has(node.id) },
         ),
       );
-      if (nodeIds.some((id) => !nodes.some((node) => node.id === id))) setToSelect(wanted);
+      const isShown = (id: Id) => shown.current.some((node) => node.id === id);
+      if (!nodeIds.every(isShown)) setToSelect(wanted);
     },
   };
 }

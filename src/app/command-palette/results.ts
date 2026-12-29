@@ -41,9 +41,12 @@ function useOpening() {
 export function useTitleResults(query: string): Result[] {
   const { page, panel } = useOpening();
   const entities = useEntities();
+  // All hooks come first. With other work between them, React Compiler does not remember the results, and everything would be ranked
+  // again with every key. Nothing reports that.
+  const allCommands = useCommands();
   const topics = selectTopics(entities);
   const subpages = selectSubpages(entities);
-  const commands = useCommands().map((command): Result => ({ ...command, group: 'Commands' }));
+  const commands = allCommands.map((command): Result => ({ ...command, group: 'Commands' }));
 
   const topicName = (ids: readonly string[]) => entities.topics.get(ids[0] ?? '')?.name;
   const isActive = (entity: { archivedAt: string | null }) => entity.archivedAt === null;

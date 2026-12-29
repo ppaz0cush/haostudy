@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useStore } from 'zustand';
 import { COLLECTION_SCHEMAS } from '@/contract';
 import { currentSchemaVersion, migrateRecord, transact, undoHandle, useEntities } from '@/data';
@@ -94,8 +95,11 @@ const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(
 export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
   const { name, scope, subpageId, initial, store } = source;
   const { viewId, filter: storedFilter, layout } = useStore(store);
-  // Filters saved by an earlier version may lack newer properties.
-  const filter: F = { ...initial.filter, ...storedFilter };
+  // Filters saved by an earlier version may lack newer properties. It stays the same object, because tables only filter again when it changes.
+  const filter = useMemo(
+    (): F => ({ ...initial.filter, ...storedFilter }),
+    [initial.filter, storedFilter],
+  );
   const savedViews = useEntities((state) => state.savedViews);
   const saved = viewsOf(savedViews.values(), scope, subpageId).map(
     ({ id, name: viewName, filter: viewFilter, layout: viewLayout }) => ({

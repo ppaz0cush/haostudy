@@ -3,6 +3,7 @@ import { PARENTS_FIRST, type TableName } from '@/contract';
 import type { Subpage } from '@/domain';
 import { UI } from '@/shared/config/ui-config';
 import { handOverInput, hasWaitingInput } from '@/shared/lib/waiting-input';
+import { letBrowserDraw } from '@/shared/lib/when-idle';
 import {
   ServerFailureError,
   UnsuitableBatchError,
@@ -216,7 +217,7 @@ export function createPersistenceQueue({
       const isMoreToCome = waiting.size > 0 && failures === 0 && hasWaitingInput();
       if (isMoreToCome && !hasWaitedLong()) return schedule(persistDelay);
       if (waiting.size === 0) retryRefused();
-      void saveNow();
+      void saveNow(true);
     }, delay);
   };
   const retryRefused = () => {
@@ -252,7 +253,7 @@ export function createPersistenceQueue({
    * Saves everything that waits. When the server cannot store a batch, smaller ones are tried until the change is
    * found that is the reason. It is put aside, and the others are saved.
    */
-  const attempt = async (): Promise<void> => {
+  const attempt = async (isInBackground: boolean): Promise<void> => {
     const repaired = new Set<string>();
     let conflicts = 0;
     let failuresInARow = 0;
@@ -289,6 +290,8 @@ export function createPersistenceQueue({
       const isComplete = waiting.size === 0 && noted.length === lost.length;
       // Before it is sent: if the page closes now, the next start must recognize what was stored.
       secure();
+      // Writing down and sending a large drawing takes several frames each. Whoever leaves the page has no time for that.
+      if (isInBackground) await letBrowserDraw();
       let result: SaveResult;
       try {
         result = await save(id, batch, noted);
@@ -329,12 +332,12 @@ export function createPersistenceQueue({
     limit = MAX_BATCH;
   };
 
-  const run = async (): Promise<boolean> => {
+  const run = async (isInBackground: boolean): Promise<boolean> => {
     // While this waited for its turn, everything may have been replaced.
     if (paused) return false;
     publish({ phase: 'saving' });
     try {
-      await attempt();
+      await attempt(isInBackground);
       failures = 0;
       secure();
       settle({ lastSavedAt: Date.now() });
@@ -351,7 +354,7 @@ export function createPersistenceQueue({
     }
   };
 
-  const saveNow = async (): Promise<boolean> => {
+  const saveNow = async (isInBackground = false): Promise<boolean> => {
     clearTimeout(timer);
     if (running) {
       await running;
@@ -359,7 +362,7 @@ export function createPersistenceQueue({
     }
     if (isIdle()) return refused.size === 0;
     if (paused) return false;
-    running = exclusive(run);
+    running = exclusive(() => run(isInBackground));
     try {
       return await running;
     } finally {

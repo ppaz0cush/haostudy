@@ -10,6 +10,7 @@ measureInteractions({
   boardName: 'Everything at once',
   nodes: 300,
   questions: 5000,
+  script: 6,
 });
 
 test('typing in a very long document', async ({ page }) => {

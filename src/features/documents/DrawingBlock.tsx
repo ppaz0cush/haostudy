@@ -77,10 +77,12 @@ function DrawingBlock({
   onCopy,
 }: DrawingBlockProps) {
   const frame = useRef<HTMLDivElement>(null);
+  /** While it is dragged. Each movement would be a change of the text otherwise. */
+  const [draggedTo, setDraggedTo] = useState<number | null>(null);
   const [shownWidth, setShownWidth] = useState(0);
   // It is not wider than the text, whatever was chosen, and resizing starts from what is visible.
   const measure = () => setShownWidth(frame.current?.offsetWidth ?? 0);
-  useLayoutEffect(measure, [width]);
+  useLayoutEffect(measure, [width, draggedTo]);
   return (
     <figure className="doc-drawing group/drawing max-w-full" contentEditable={false}>
       <div
@@ -89,7 +91,11 @@ function DrawingBlock({
         onFocus={measure}
         className="relative w-fit max-w-full"
       >
-        <DrawingView id={drawingId} caption={caption} width={width} />
+        <DrawingView
+          id={drawingId}
+          caption={caption}
+          width={draggedTo === null ? width : draggedTo || undefined}
+        />
         <div className="absolute top-1.5 right-1.5 flex gap-1 opacity-0 group-focus-within/drawing:opacity-100 group-hover/drawing:opacity-100">
           <IconButton
             icon={CopyPlus}
@@ -114,7 +120,11 @@ function DrawingBlock({
           min={120}
           max={1200}
           defaultWidth={0}
-          onResize={(next) => onChange({ width: next || undefined })}
+          onResize={setDraggedTo}
+          onResized={(next) => {
+            onChange({ width: next || undefined });
+            setDraggedTo(null);
+          }}
         />
       </div>
       <input

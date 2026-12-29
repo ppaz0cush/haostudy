@@ -2,7 +2,6 @@ import {
   useEffect,
   useEffectEvent,
   useImperativeHandle,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -11,8 +10,9 @@ import {
 import { useBlocker } from 'react-router';
 import { hasCurrentPreview, readAttachment, retryDrawing, useDrawing } from '@/data';
 import { MAX_RECORD_BYTES } from '@/contract';
-import type { Drawing, Id } from '@/domain';
+import type { Drawing, DrawingContent, Id } from '@/domain';
 import { useLoaded } from '@/shared/hooks/use-loaded';
+import { whenIdle } from '@/shared/lib/when-idle';
 import { useResolvedTheme } from '@/shared/preferences';
 import { keyOf } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
@@ -20,7 +20,13 @@ import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
 import { toast } from '@/shared/ui/toast';
 import { noteDrawingOnPage } from './drawing-session';
-import type { DrawingEditorProps, DrawingHandle, DrawnSelection, OnPageProps } from './engine';
+import type {
+  DrawingEditorProps,
+  DrawingHandle,
+  DrawnSelection,
+  OnPageProps,
+  SelectedShapes,
+} from './engine';
 import { loadEngine } from './engines';
 import { OtherVersion } from './OtherVersion';
 import { updatePicture } from './picture';
@@ -159,10 +165,7 @@ function Canvas({
     });
   };
 
-  const isNearlyFull = useMemo(
-    () => new Blob([JSON.stringify(drawing.content)]).size > NEARLY_FULL,
-    [drawing.content],
-  );
+  const isNearlyFull = useIsNearlyFull(drawing.content);
 
   // The keys are for the canvas now, and not for the button that was pressed.
   useEffect(() => {
@@ -241,6 +244,16 @@ function Canvas({
       {isHolding && <StayWhile isBusy={isBusy} onDone={letGo} />}
     </div>
   );
+}
+
+/** Counting takes several frames for a large drawing, so it waits until the browser has nothing else to do. */
+function useIsNearlyFull(content: DrawingContent): boolean {
+  const [isNearlyFull, setNearlyFull] = useState(false);
+  useEffect(
+    () => whenIdle(() => setNearlyFull(new Blob([JSON.stringify(content)]).size > NEARLY_FULL)),
+    [content],
+  );
+  return isNearlyFull;
 }
 
 /** Gives a key that the canvas must not get to the rest of the app. */
@@ -326,4 +339,4 @@ function StayWhile({ isBusy, onDone }: { isBusy: boolean; onDone: () => void }) 
   return null;
 }
 
-export type { DrawingHandle, DrawnSelection };
+export type { DrawingHandle, DrawnSelection, SelectedShapes };

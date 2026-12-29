@@ -232,6 +232,12 @@ The app SHALL ask for the type of a new board, a graph or a drawing, and SHALL s
 
 A drawing SHALL open for looking, and an empty one for drawing. While looking, nothing SHALL be changed by accident, and several tabs SHALL be able to show it. While drawing, everything SHALL work as in Excalidraw and be saved by itself.
 
+#### Scenario: Begin at once
+
+- **WHEN** the user chooses "Edit" for a drawing that he sees, with or without a connection
+- **THEN** he can draw at once, without waiting for the server
+- **AND** what is newer on the server appears a moment later, like every change from elsewhere
+
 #### Scenario: Two tabs
 
 - **WHEN** a drawing is being edited in one tab, and the user chooses "Edit" in another

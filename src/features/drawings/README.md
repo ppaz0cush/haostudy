@@ -20,7 +20,12 @@ part of the page (`features/boards/DrawnBoard.tsx`).
 - Documents store a drawing's id, never anything of the library. Storage is in `src/data/drawings.ts`.
 - `content.scene` belongs to the engine. Nothing outside of its folder looks into it; `null` means empty. The server has a folder for
   Excalidraw as well, so that AIs know what is drawn: `server/drawings/excalidraw`.
-- One tab draws at a time (`reserveDrawing`). It gives the drawing back once everything is saved.
+- One tab draws at a time (`reserveDrawing`). It gives the drawing back once everything is saved. Drawing begins at once, also without a connection, because
+  this is only between the tabs of one browser: what the server has in addition arrives a moment later.
+- **Almost nothing may happen in every frame.** Excalidraw reports a change for each one while the canvas only moves. The user's screen shows 200 a second,
+  which leaves 5 ms, and Excalidraw needs most of them. So what is selected is only looked up again when it has changed (`createDescriber`), only
+  changed shapes are copied for saving (`copies.ts`), the view is stored when it rests, and long work waits until the browser has time
+  (`src/shared/lib/when-idle.ts`). `tests/perf/drawing.spec.ts` measures it.
 - The canvas appears only with everything that belongs to it, and closes only when a pasted image has arrived (`onBusy`). In both cases,
   something that the user has just drawn or pasted was lost before.
 - Every drawing has an SVG for a light background with fonts and images inside, so it stays readable even without
