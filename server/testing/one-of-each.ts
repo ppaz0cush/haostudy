@@ -1,8 +1,7 @@
 import { env } from 'cloudflare:workers';
 import type { RecordChange, TableName, WireRecords } from '@/contract';
-import { EMPTY_QUESTION_FILTER, type DocBlock } from '@/domain';
+import { EMPTY_DRAWING, EMPTY_QUESTION_FILTER, type DocBlock } from '@/domain';
 import { changeContent } from '../drawings/excalidraw/change';
-import { EMPTY_DRAWING } from '../drawings/excalidraw/scene';
 import type { Program } from './program';
 
 const createdAt = '2026-01-02T03:04:05.678Z';
@@ -12,14 +11,25 @@ const archivedAt = updatedAt;
 const datesSetAt = updatedAt;
 const topicIds = ['top_1'];
 
-const drawing = changeContent(EMPTY_DRAWING, {
-  elements: [
-    { id: 'server', kind: 'frame', words: 'Máy chủ' },
-    { id: 'cache', kind: 'box', words: 'Cache', color: 'blue', inside: 'server' },
-    { id: 'client', kind: 'ellipse', words: 'Client' },
-    { id: 'get', kind: 'arrow', words: 'GET', from: 'client', to: 'cache' },
-  ],
-});
+const drawing = changeContent(
+  EMPTY_DRAWING,
+  {
+    elements: [
+      { id: 'server', kind: 'frame', words: 'Máy chủ' },
+      {
+        id: 'cache',
+        kind: 'box',
+        words: 'Cache',
+        color: 'blue',
+        inside: 'server',
+        linkTo: 'cpt_1',
+      },
+      { id: 'client', kind: 'ellipse', words: 'Client' },
+      { id: 'get', kind: 'arrow', words: 'GET', from: 'client', to: 'cache' },
+    ],
+  },
+  (id) => `/concepts/${id}`,
+);
 
 const paragraph = (words: string, ...children: DocBlock[]): DocBlock => ({
   id: 'b_1',
@@ -118,6 +128,7 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     topicIds,
     priority: 'high',
     hiddenRelationshipIds: ['rel_1'],
+    drawingIds: ['drw_1'],
     datesSetAt,
     ...stamps,
   },

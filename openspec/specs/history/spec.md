@@ -60,7 +60,7 @@ The app SHALL restore an earlier text as a normal change. The present text SHALL
 
 ### Requirement: Earlier versions of a drawing
 
-The app SHALL show and restore earlier versions of the drawings in a text in the same way. A drawing SHALL not be restored while it is open for drawing.
+The app SHALL show and restore earlier versions of the drawings in a text, and of a board that is a drawing, in the same way. A drawing SHALL not be restored while it is open for drawing.
 
 #### Scenario: Several drawings
 

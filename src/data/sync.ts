@@ -1,10 +1,12 @@
 import {
   COLLECTION_NAMES,
+  drawingOf,
   idsIn,
   isSame,
   repairReferences,
   summarizeReviews,
   textFieldsOf,
+  type Board,
   type CollectionName,
   type EntityChange,
   type Id,
@@ -14,7 +16,7 @@ import { currentSchemaVersion, type Position } from '@/contract';
 import { UI } from '@/shared/config/ui-config';
 import { keepBelongings, mentions } from './belongings';
 import { isDocumentKnown, receiveDocument } from './documents';
-import { isDrawingKnown, receiveDrawing } from './drawings';
+import { isDrawingKnown, receiveDrawing, replaceLostDrawing } from './drawings';
 import { applyEntityChanges, createRecordingTx, useEntities } from './entity-store';
 import {
   WorkspaceReplacedError,
@@ -292,9 +294,10 @@ function startOver(): void {
   window.location.reload();
 }
 
-/** Undo can bring back a concept whose document was deleted for good in the meantime. */
+/** Undo can bring back a concept or board whose text or drawing was deleted for good in the meantime. */
 async function repair({ table, id, value }: UnsavedChange): Promise<StorageChange['value'] | null> {
   if (!isCollection(table) || !value) return null;
+  if (table === 'boards') return (await replaceDrawing(value)) ? value : null;
   const lost: string[] = [];
   for (const field of textFieldsOf(table)) {
     const [documentId] = idsIn(value, field);
@@ -307,4 +310,13 @@ async function repair({ table, id, value }: UnsavedChange): Promise<StorageChang
   const repaired = { ...value, ...without } as StorageChange['value'];
   show([{ table, id, value: repaired } as StorageChange]);
   return repaired;
+}
+
+/** Returns whether it was necessary. */
+async function replaceDrawing(board: Board): Promise<boolean> {
+  const id = drawingOf(board);
+  if (!id || persistence.get('drawings', id)?.value) return false;
+  if (await getGateway().getContent('drawings', id)) return false;
+  replaceLostDrawing(id);
+  return true;
 }

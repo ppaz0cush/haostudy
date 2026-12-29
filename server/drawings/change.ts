@@ -1,14 +1,14 @@
-import { createId, nowIso, type DrawingContent, type Id } from '@/domain';
+import { createId, EMPTY_DRAWING, nowIso, type DrawingContent, type Id } from '@/domain';
 import { textAddition, textEdit } from '../documents/documents';
 import { ApiError } from '../http/errors';
 import { NAMES } from '../shared/references';
-import { CURRENT_WORKSPACE, isOneOf, select } from '../shared/selection';
+import { CURRENT_WORKSPACE, isOneOf, select, withIds } from '../shared/selection';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import type { RecordStep, Step } from '../shared/steps';
 import type { WorkingCopy } from '../shared/working-copy';
-import { changeContent } from './excalidraw/change';
+import { changeContent, type FindAddress } from './excalidraw/change';
 import { describeElements } from './excalidraw/describe';
-import { EMPTY_DRAWING } from './excalidraw/scene';
+import { refuse } from './excalidraw/write';
 import type { DrawingAdded, DrawingChange, ElementsAnswer, NewDrawing } from './schema';
 
 /** Only a browser can make a picture. Until one has done it, there is none, so that nobody sees an old one. */
@@ -51,6 +51,17 @@ export function newDrawing(
   };
 }
 
+const linkedIn = ({ elements = [] }: DrawingChange): Id[] =>
+  elements.flatMap(({ linkTo }) => linkTo || []);
+
+const addressIn =
+  (copy: WorkingCopy): FindAddress =>
+  (id, elementId) => {
+    if (copy.get('concepts', id)) return `/concepts/${id}`;
+    if (copy.get('questions', id)) return `/questions/${id}`;
+    throw refuse(elementId, `links to "${id}", and there is no concept or question with that id`);
+  };
+
 export const drawingChange = (
   id: Id,
   sent: DrawingChange,
@@ -58,6 +69,8 @@ export const drawingChange = (
   table: 'drawings',
   id,
   load: [
+    withIds('concepts', linkedIn(sent)),
+    withIds('questions', linkedIn(sent)),
     select(
       'attachments',
       isOneOf('t.id', {
@@ -70,6 +83,13 @@ export const drawingChange = (
       isOneOf('t.document_id', {
         select: `SELECT id FROM documents WHERE workspace_id = ${CURRENT_WORKSPACE} AND instr(blocks, ?) > 0`,
         values: [`"${id}"`],
+      }),
+    ),
+    select(
+      'boards',
+      isOneOf('t.id', {
+        select: `SELECT board_id FROM board_drawings WHERE workspace_id = ${CURRENT_WORKSPACE} AND drawing_id = ?`,
+        values: [id],
       }),
     ),
   ],
@@ -87,9 +107,15 @@ export const drawingChange = (
       );
     }
     const before = JSON.parse(stored) as DrawingContent;
-    const content = changeContent(before, sent);
+    const isBoard = copy.list('boards').length > 0;
+    const content = changeContent(before, sent, isBoard ? addressIn(copy) : undefined);
     if (content !== before) {
-      copy.update('drawings', id, toRecord(content));
+      const record = toRecord(content);
+      copy.update('drawings', id, record);
+      // Whoever draws on a board has changed it, as with a concept and its text.
+      for (const board of copy.list('boards')) {
+        copy.update('boards', board.id, { updatedAt: record.updatedAt });
+      }
       if (preview) copy.remove('attachments', preview.attachmentId);
     }
     return answerWith(copy, id, content);

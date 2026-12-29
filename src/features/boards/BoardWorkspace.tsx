@@ -1,7 +1,7 @@
 import { ReactFlowProvider, useReactFlow, type FinalConnectionState } from '@xyflow/react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { boardScope, selectNodesByBoard, useEntities } from '@/data';
-import type { Board, Id } from '@/domain';
+import { drawingOf, type Board, type Id } from '@/domain';
 import {
   CanvasActionsContext,
   GraphCanvas,
@@ -19,7 +19,6 @@ import {
   editConnectionLabel,
   useLastConnection,
 } from '@/features/knowledge';
-import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 import { usePreferences } from '@/shared/preferences';
 import { openMenu } from '@/shared/ui/overlays';
 import { anotherConnectionMenu } from './another-connection-menu';
@@ -32,28 +31,16 @@ import {
   suggestionMenu,
 } from './board-menus';
 import { ALL, type BoardView, type Suggestion } from './board-view';
+import { useViewports } from './board-viewports';
 import { BoardHeader } from './BoardHeader';
 import { BoardSearch } from './BoardSearch';
+import { DrawnBoard } from './DrawnBoard';
 import { isSuggestionNode, useBoardGraph } from './use-board-graph';
 import { useBoardCommands, type AddRequest } from './use-board-commands';
 import { useBoardShortcuts } from './use-board-shortcuts';
 import { ViewBar } from './ViewBar';
 
 const QUICK_ADD_WIDTH = 288;
-
-/** Each board resumes at the position and zoom it was left at. */
-const useViewports = createPersistedStore<{
-  byBoard: Record<Id, { x: number; y: number; zoom: number }>;
-}>(
-  'board-viewports',
-  {
-    byBoard: z
-      .record(z.string(), z.object({ x: z.number(), y: z.number(), zoom: z.number() }))
-      .catch({}),
-  },
-  // Each tab stores the views of all boards, so it has to know those from other tabs.
-  { syncTabs: true },
-);
 
 interface BoardWorkspaceProps {
   board: Board;
@@ -65,6 +52,8 @@ interface BoardWorkspaceProps {
 
 /** A board with its toolbar. Give it a `key` with the board's id. */
 export function BoardWorkspace(props: BoardWorkspaceProps) {
+  const drawingId = drawingOf(props.board);
+  if (drawingId) return <DrawnBoard {...props} drawingId={drawingId} />;
   return (
     <ReactFlowProvider>
       <Workspace {...props} />
@@ -75,6 +64,8 @@ export function BoardWorkspace(props: BoardWorkspaceProps) {
 function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
   const flow = useReactFlow<CanvasNode, RelationshipEdge>();
   const container = useRef<HTMLDivElement>(null);
+  /** Null while it is not above the canvas. */
+  const pointer = useRef<{ x: number; y: number } | null>(null);
   const tool = usePreferences((state) => state.boardTool);
   const [view, setView] = useState<BoardView>(ALL);
   const [suggestions, setSuggestions] = useState<readonly Suggestion[]>([]);
@@ -159,6 +150,7 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
     nodes,
     selectedEdgeId: shownEdgeId,
     canvasCenter,
+    pointer: () => pointer.current ?? canvasCenter(),
     onFind: () => setSearching(true),
     onAddFrame: addFrame,
     isTemporary,
@@ -274,6 +266,12 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
       <div
         ref={container}
         className="relative min-h-0 flex-1"
+        onPointerMove={({ clientX: x, clientY: y }) => {
+          pointer.current = { x, y };
+        }}
+        onPointerLeave={() => {
+          pointer.current = null;
+        }}
         onDoubleClick={(event) => {
           if ((event.target as Element).classList.contains('react-flow__pane')) {
             commands.addConceptAt({ x: event.clientX, y: event.clientY });

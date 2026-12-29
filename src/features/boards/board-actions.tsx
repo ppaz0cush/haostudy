@@ -1,7 +1,9 @@
-import { CalendarClock, CopyPlus, Flag, Tags, Text, Trash2 } from 'lucide-react';
+import { CalendarClock, CopyPlus, Flag, History, Tags, Text, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import {
   APP_SCOPE,
   boardScope,
+  copyDrawing,
   createNewBoard,
   createNewConcept,
   selectFramesByBoard,
@@ -18,8 +20,10 @@ import {
   createRelationship,
   deleteBoard,
   deleteFrames,
+  drawingOf,
   forceLayout,
   frameOf,
+  pasteConcepts,
   putInFrame,
   removeNodesFromBoard,
   setRelationshipsHidden,
@@ -32,20 +36,25 @@ import {
   type BoardFrame,
   type BoardPatch,
   type Concept,
+  type CopiedConcepts,
   type FramePatch,
   type Id,
   type NodePatch,
   type NodePlacement,
+  type PastedConcepts,
   type Tx,
 } from '@/domain';
+import { createEmptyDrawing } from '@/features/drawings';
+import { openHistory } from '@/features/history';
 import { openDatesEditor, PRIORITY_CHOICES } from '@/features/knowledge';
 import { choosePagesEntry } from '@/features/subpages';
 import { openTopicPicker } from '@/features/topics';
 import { textIn } from '@/shared/lib/form-text';
-import { plural } from '@/shared/lib/format';
+import { plural, reasonOf } from '@/shared/lib/format';
 import { live } from '@/shared/lib/live';
 import { usePreferences } from '@/shared/preferences';
 import { choiceEntries } from '@/shared/ui/choices';
+import { Segmented } from '@/shared/ui/controls';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { LineInput } from '@/shared/ui/Input';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
@@ -60,11 +69,14 @@ export const boardActions = {
     transact({ label, scope }, (tx) => updateBoard(tx, id, patch));
   },
 
-  duplicate(board: Board): Board {
+  /** What is drawn on it is copied as well, so the two are independent. What it leads to is not. */
+  async duplicate(board: Board): Promise<Board> {
     const { name, description, topicIds, subpageIds, priority, hiddenRelationshipIds } = board;
     const state = useEntities.getState();
     const nodes = selectNodesByBoard(state).get(board.id) ?? [];
     const frames = selectFramesByBoard(state).get(board.id) ?? [];
+    const drawingId = drawingOf(board);
+    const drawingIds = drawingId ? [await copyDrawing(drawingId)] : [];
     return transact({ label: 'Duplicate board' }, (tx) => {
       const copy = createBoard(tx, {
         name: `${name} (copy)`,
@@ -73,6 +85,7 @@ export const boardActions = {
         subpageIds,
         priority,
         hiddenRelationshipIds,
+        drawingIds,
       });
       const copies = new Map(frames.map((frame) => [frame.id, createFrame(tx, copy.id, frame)]));
       for (const node of nodes) {
@@ -239,10 +252,22 @@ export const boardMenu = (
     label: 'Duplicate board',
     icon: CopyPlus,
     onSelect: () => {
-      const copy = boardActions.duplicate(board);
-      options.onDuplicated?.(copy);
+      boardActions.duplicate(board).then(
+        (copy) => options.onDuplicated?.(copy),
+        (error: unknown) =>
+          toast({ title: 'The board could not be copied', description: reasonOf(error) }),
+      );
     },
   },
+  ...(drawingOf(board)
+    ? [
+        {
+          label: 'Version history…',
+          icon: History,
+          onSelect: () => openHistory({ collection: 'boards', id: board.id }),
+        },
+      ]
+    : []),
   { type: 'separator' },
   {
     label: 'Delete board',
@@ -255,39 +280,66 @@ export const boardMenu = (
   },
 ];
 
+type NewBoardLinks = Pick<BoardPatch, 'topicIds' | 'subpageIds'>;
+
 export function openNewBoard(
   anchor: PopupAnchor,
   onCreated: (board: Board) => void,
-  { topicIds = [], subpageIds = [] }: Pick<BoardPatch, 'topicIds' | 'subpageIds'> = {},
+  links: NewBoardLinks = {},
 ): void {
   openPopover(anchor, (close) => (
+    <NewBoardForm
+      links={links}
+      onCreated={(board) => {
+        close();
+        onCreated(board);
+      }}
+    />
+  ));
+}
+
+const BOARD_TYPES = [
+  { value: 'graph', label: 'Knowledge graph' },
+  { value: 'drawing', label: 'Drawing' },
+] as const;
+const ABOUT = {
+  graph: 'Concepts, and the connections between them.',
+  drawing: 'Shapes, words and arrows. Any of them can open a concept or question.',
+};
+
+function NewBoardForm({
+  links: { topicIds = [], subpageIds = [] },
+  onCreated,
+}: {
+  links: NewBoardLinks;
+  onCreated: (board: Board) => void;
+}) {
+  const [type, setType] = useState<keyof typeof ABOUT>('graph');
+  return (
     <form
-      className="p-2"
+      className="flex w-72 flex-col gap-2 p-2"
       onSubmit={(event) => {
         event.preventDefault();
         const name = textIn(event.currentTarget, 'name');
         if (!name) return;
-        close();
+        const drawingIds = type === 'drawing' ? [createEmptyDrawing()] : [];
         onCreated(
           transact({ label: 'Create board' }, (tx) =>
             createNewBoard(tx, {
               name,
               topicIds,
               subpageIds: subpageIds.filter((id) => tx.get('subpages', id)),
+              drawingIds,
             }),
           ),
         );
       }}
     >
-      <LineInput
-        name="name"
-        aria-label="Board name"
-        placeholder="Board name"
-        autoFocus
-        className="w-60"
-      />
+      <LineInput name="name" aria-label="Board name" placeholder="Board name" autoFocus />
+      <Segmented label="Kind of board" value={type} options={BOARD_TYPES} onValueChange={setType} />
+      <p className="px-1 text-xs text-fg-muted">{ABOUT[type]}</p>
     </form>
-  ));
+  );
 }
 
 /** Where a new node goes, given its center. */
@@ -387,6 +439,19 @@ export function createNodeActions(boardId: Id) {
         updateBoardNodes(tx, boardId, nodes);
         return added.flatMap((item) => placeWithin(tx, item) ?? []);
       });
+    },
+
+    /** Places what was copied, here or on another board, around this point. */
+    paste(
+      copied: CopiedConcepts,
+      center: { x: number; y: number },
+      suggestions: Parameters<typeof pasteConcepts>[4],
+    ): PastedConcepts {
+      const label =
+        copied.nodes.length === 1 ? 'Paste concept' : `Paste ${copied.nodes.length} concepts`;
+      return transact({ label, scope }, (tx) =>
+        pasteConcepts(tx, boardId, copied, center, suggestions),
+      );
     },
 
     update(patches: readonly NodePatch[], label: string, mergeKey?: string): void {

@@ -1,4 +1,4 @@
-import { useOpenDrawing } from '@/features/drawings';
+import { currentDrawing } from '@/features/drawings';
 import { describeElement } from './describe-element';
 
 const LONGEST_TEXT = 30_000;
@@ -27,7 +27,7 @@ export function describeScreen() {
       selectedNodes: [...document.querySelectorAll('.react-flow__node.selected')].map((node) =>
         node.getAttribute('data-id'),
       ),
-      openDrawing: useOpenDrawing.getState().id,
+      openDrawing: currentDrawing(),
       note: 'Long tables only contain the rows that are scrolled into view.',
     },
     text:

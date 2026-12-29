@@ -6,11 +6,14 @@ import {
 } from '@/contract';
 import {
   COLLECTION_NAMES,
+  drawingOf,
+  EMPTY_DRAWING,
   ensureFallbackRelationshipType,
   idsIn,
   repairReferences,
   textFieldsOf,
   type Attempt,
+  type Board,
   type CollectionName,
   type Collections,
   type Concept,
@@ -52,12 +55,24 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
   const documents = new Set(snapshot.documents.map(({ id }) => id));
   const known = new Set(complete.documents.map(({ id }) => id));
   const lostBefore: string[] = [];
+  const lostDrawings: string[] = [];
   for (const { collection, field, record } of listTextFields(snapshot)) {
     const [missing] = idsIn(record, field).filter((id) => !documents.has(id));
     if (!missing) continue;
     if (!known.has(missing)) lostBefore.push(titleOf(snapshot, record));
     tx.update(collection, record.id, { [field]: null });
   }
+
+  // An empty drawing in the place of a lost one, or the board would turn into a graph.
+  const drawings = new Set(snapshot.drawings.map(({ id }) => id));
+  const knownDrawings = new Set(complete.drawings.map(({ id }) => id));
+  const replaced = snapshot.collections.boards.flatMap((board): Drawing[] => {
+    const id = drawingOf(board);
+    if (!id || drawings.has(id)) return [];
+    if (!knownDrawings.has(id)) lostDrawings.push(board.name);
+    const { createdAt, updatedAt } = board;
+    return [{ id, content: EMPTY_DRAWING, preview: null, conflicts: [], createdAt, updatedAt }];
+  });
 
   const changes = tx.changes();
   const removed = (collection: CollectionName) =>
@@ -93,10 +108,14 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
       'corrected',
     ),
     ...lostBefore.map((title) => `“${title}” had lost its text already`),
+    ...lostDrawings.map(
+      (name) => `The board “${name}” had lost its drawing already, and is empty now`,
+    ),
   ].filter((repair) => repair !== null);
   return {
     snapshot: {
       ...snapshot,
+      drawings: [...snapshot.drawings, ...replaced],
       collections: Object.fromEntries(
         COLLECTION_NAMES.map((name) => [name, tx.list(name)]),
       ) as unknown as WorkspaceCollections,
@@ -118,10 +137,15 @@ const listTextFields = ({ collections }: WorkspaceSnapshot) =>
   );
 
 /** An attempt is called like its question. */
-const titleOf = ({ collections }: WorkspaceSnapshot, record: Concept | Question | Attempt) =>
+const titleOf = (
+  { collections }: WorkspaceSnapshot,
+  record: Concept | Question | Attempt | Board,
+) =>
   'title' in record
     ? record.title
-    : (collections.questions.find(({ id }) => id === record.questionId)?.title ?? record.id);
+    : 'name' in record
+      ? record.name
+      : (collections.questions.find(({ id }) => id === record.questionId)?.title ?? record.id);
 
 /** One record that is too large must not keep everything else from being imported. */
 function withoutTooLarge(snapshot: WorkspaceSnapshot) {
@@ -135,7 +159,9 @@ function withoutTooLarge(snapshot: WorkspaceSnapshot) {
     const { size } = new Blob([JSON.stringify(toWire(table, record))]);
     if (size <= MAX_RECORD_BYTES) return true;
     const isText = table === 'documents';
-    const owner = ownerOf(isText ? record.id : showing(record.id));
+    const owner =
+      ownerOf(isText ? record.id : showing(record.id)) ??
+      snapshot.collections.boards.find((board) => drawingOf(board) === record.id);
     const title = owner ? titleOf(snapshot, owner) : record.id;
     tooLarge.push(
       `${isText ? 'The text' : 'A drawing'} of “${title}” has ${(size / 1e6).toFixed(1)} MB, more than the 1.9 MB that can be stored, and was left out`,

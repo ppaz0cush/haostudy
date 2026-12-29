@@ -75,7 +75,7 @@ export function targetOf(id: Id): Target {
   };
 }
 
-/** A drawing belongs to one document, so those that another one shows are left out. */
+/** A drawing belongs to one document or board, so those of another one are left out, also of a board in the trash. */
 export const drawingsFor = (
   { documentIds }: Pick<Target, 'documentIds'>,
   drawingIds: readonly Id[],
@@ -88,6 +88,12 @@ export const drawingsFor = (
         sql: `NOT EXISTS (SELECT 1 FROM documents d WHERE d.workspace_id = t.workspace_id
                 AND instr(d.blocks, t.id) > 0 AND d.id NOT IN (${documentIds.select}))`,
         values: documentIds.values,
+      },
+      {
+        sql: `NOT EXISTS (SELECT 1 FROM board_drawings b WHERE b.workspace_id = t.workspace_id AND b.drawing_id = t.id)
+              AND NOT EXISTS (SELECT 1 FROM changes c WHERE c.workspace_id = t.workspace_id AND c.kind = 'delete'
+                AND c.table_name = 'boards' AND instr(c.before, '"' || t.id || '"') > 0)`,
+        values: [],
       },
     ]),
   );

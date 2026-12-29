@@ -19,7 +19,7 @@ import { editRecord, type Editor } from '../shared/edit';
 import { all, select, withIds } from '../shared/selection';
 import type { RecordStep } from '../shared/steps';
 import { differing, type WorkingCopy } from '../shared/working-copy';
-import { contentsOf, nodeOf, requireFrame } from './on-board';
+import { contentsOf, nodeOf, requireFrame, requireGraph } from './on-board';
 import { arrangeByLinks } from './placement';
 import { toFrame, type FrameChange, type FramesAnswer, type NewFrame } from './schema';
 
@@ -46,12 +46,14 @@ export const newFrames = (
   table: 'boards',
   id: boardId,
   load: loadFor(boardId, frames),
-  change: (copy) =>
-    answerWith(
+  change: (copy) => {
+    if (frames.length > 0) requireGraph(copy, boardId);
+    return answerWith(
       copy,
       boardId,
       frames.map((frame) => draw(copy, boardId, frame).id),
-    ),
+    );
+  },
 });
 
 /** Without a place, the frame is drawn around its concepts, or they are gathered in it below everything else. */

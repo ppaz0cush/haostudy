@@ -15,12 +15,12 @@ A copy on the same disk does not survive the disk. Both put their archives next 
 
 ## What is in it
 
-| In the archive                                     | What it is                                                                                           |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `index.html`, `concepts`, `questions`, `documents` | Pages for reading, once for a browser and once as Markdown, with images and drawings. Without boards |
-| `data.json`, `files`                               | All present data and the original files. This is what Settings downloads and restores                |
-| `database.sql`, `other-files`                      | All data as SQL: also earlier versions, deleted things, data that was put aside, and settings        |
-| `manifest.json`                                    | What is in here, from which version, with the SHA-256 of every file                                  |
+| In the archive                                               | What it is                                                                                                                    |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `index.html`, `concepts`, `questions`, `documents`, `boards` | Pages for reading, once for a browser and once as Markdown, with images and drawings. Of boards, only those that are drawings |
+| `data.json`, `files`                                         | All present data and the original files. This is what Settings downloads and restores                                         |
+| `database.sql`, `other-files`                                | All data as SQL: also earlier versions, deleted things, data that was put aside, and settings                                 |
+| `manifest.json`                                              | What is in here, from which version, with the SHA-256 of every file                                                           |
 
 ### What is not in it
 

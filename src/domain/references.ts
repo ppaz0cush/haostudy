@@ -1,6 +1,9 @@
 import type { Id } from './entities';
 import type { CollectionName, Collections } from './transaction';
 
+/** What is only loaded when it is shown, and belongs to the record that names it. */
+type Content = 'documents' | 'drawings';
+
 type FieldWithIds<K extends CollectionName> = Extract<
   keyof Collections[K],
   `${string}Id` | `${string}Ids`
@@ -20,7 +23,12 @@ export const REFERENCES = {
   concepts: { topicIds: 'topics', subpageIds: 'subpages', documentId: 'documents' },
   relationshipTypes: {},
   relationships: { sourceId: 'concepts', targetId: 'concepts', typeId: 'relationshipTypes' },
-  boards: { topicIds: 'topics', subpageIds: 'subpages', hiddenRelationshipIds: 'relationships' },
+  boards: {
+    topicIds: 'topics',
+    subpageIds: 'subpages',
+    hiddenRelationshipIds: 'relationships',
+    drawingIds: 'drawings',
+  },
   boardFrames: { boardId: 'boards' },
   boardNodes: { boardId: 'boards', conceptId: 'concepts', frameId: 'boardFrames' },
   questions: {
@@ -34,15 +42,18 @@ export const REFERENCES = {
   savedViews: { subpageIds: 'subpages' },
   templates: { documentId: 'documents' },
 } as const satisfies {
-  [K in CollectionName]: Readonly<Record<FieldWithIds<K>, CollectionName | 'documents'>>;
+  [K in CollectionName]: Readonly<Record<FieldWithIds<K>, CollectionName | Content>>;
 };
+
+const fieldsOf = (collection: CollectionName) =>
+  Object.entries<CollectionName | Content>(REFERENCES[collection]);
 
 /** The properties of a record that refer to other records, and to which. */
 export const linkFieldsOf = (
   collection: CollectionName,
 ): [field: string, target: CollectionName][] =>
-  Object.entries<CollectionName | 'documents'>(REFERENCES[collection]).flatMap(([field, target]) =>
-    target === 'documents' ? [] : [[field, target]],
+  fieldsOf(collection).flatMap(([field, target]) =>
+    target === 'documents' || target === 'drawings' ? [] : [[field, target]],
   );
 
 /** Those of them that need what they refer to. That a board hides a connection is no use of it. */
@@ -51,8 +62,12 @@ export const needingFieldsOf = (collection: CollectionName) =>
 
 /** The properties of a record that lead to a text of its own, such as the answer to a question. */
 export const textFieldsOf = (collection: CollectionName): string[] =>
-  Object.entries<CollectionName | 'documents'>(REFERENCES[collection]).flatMap(([field, target]) =>
-    target === 'documents' ? [field] : [],
+  fieldsOf(collection).flatMap(([field, target]) => (target === 'documents' ? [field] : []));
+
+/** The same, and those that lead to its drawing: everything that belongs to the record without being in it. */
+export const contentFieldsOf = (collection: CollectionName): string[] =>
+  fieldsOf(collection).flatMap(([field, target]) =>
+    target === 'documents' || target === 'drawings' ? [field] : [],
   );
 
 /** The ids in one of these properties: one, several, or none. */

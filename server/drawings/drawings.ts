@@ -31,11 +31,15 @@ const DRAWING = `json_object(
   'id', t.id,
   'version', ${versionIn('drawings')},
   'text', t.plain_text,
-  'shownIn', (
+  'shownIn', coalesce((
+    SELECT json_object('type', 'board', 'id', b.id, 'title', b.name)
+    FROM board_drawings l JOIN boards b ON b.workspace_id = l.workspace_id AND b.id = l.board_id
+    WHERE l.workspace_id = t.workspace_id AND l.drawing_id = t.id
+  ), (
     SELECT json_object('type', o.type, 'id', o.id, 'title', o.title)
     FROM showing s JOIN owners o ON o.document_id = s.id
     WHERE instr(s.blocks, '"' || t.id || '"') > 0 LIMIT 1
-  ),
+  )),
   'picture', iif(t.preview IS NULL, NULL, json_object(
     'fileId', t.preview ->> 'attachmentId',
     'width', t.preview -> 'width',

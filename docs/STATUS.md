@@ -10,7 +10,8 @@ AIs do everything that the user can do in the app, and takes back whatever they 
 Everything in `openspec/specs` works, on the website and on a local server: knowledge, documents, drawings, boards, questions, practice, exploration,
 pages in Knowledge, Questions and Boards with views of their own, frames on boards, settings, sign-in, several tabs and computers, and taking over the data from the browser. Texts, drawings and details have a version
 history, and what is deleted goes to the trash. Ctrl+K finds what is written inside of texts and drawings, "@" links a text to a concept or question,
-and "Mentioned in" shows where that was done. The tables of concepts, questions and boards can be filtered with
+and "Mentioned in" shows where that was done. A board is a graph of concepts or a free drawing, whose shapes can lead to concepts and questions, and
+concepts can be copied from one graph to another. The tables of concepts, questions and boards can be filtered with
 conditions that are joined by "and" and "or", and the menu of a column header sets what new records begin with. An empty text can start with a template, such as "Design problem", and long ones have an outline, boxes
 and parts that fold. Text from Notion and similar websites keeps its form when it is pasted. A complete interview problem can be practised with a
 clock, and the attempt stays with its review. Every AI that speaks the open standard MCP can be connected with the password, to read everything, or to change it as well ([ai.md](ai.md)). "AI activity" lists what each has done, with "Undo all". Programs can use

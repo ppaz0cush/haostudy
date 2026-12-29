@@ -35,6 +35,7 @@ const CHECKSUMS = {
   '0012_who_has_undone.sql': 'ecfa2b7b80cf5af7dc2b370d4db152996910b578f9f5361b610f452781401c3f',
   '0013_board_priority.sql': 'b2e06fd778a88ce1b3480eec4987b38a580b88cbd570d3007f700b1d210c4d2a',
   '0014_board_frames.sql': '412f3590a8429cd5c2df59882a800505ddf1862b0932696708c8a05e6a2b11d2',
+  '0015_board_drawings.sql': '76025b192e390ed24e6e843587a4109b7637f38e6a5d1abf33f07678aa34a211',
 };
 
 interface Column {

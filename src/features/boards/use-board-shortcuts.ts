@@ -2,8 +2,9 @@ import type { Board, Id } from '@/domain';
 import { isConceptNode, type CanvasNode, type ConceptNode } from '@/features/graph-canvas';
 import { removeConnection } from '@/features/knowledge';
 import { setPreferences } from '@/shared/preferences';
-import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
+import { SHORTCUTS, useClipboard, useShortcut } from '@/shared/shortcuts';
 import { redoOnBoard, undoOnBoard } from './board-history';
+import { readCopied, writeCopied } from './copied-concepts';
 import { isSuggestionNode } from './use-board-graph';
 import type { useBoardCommands } from './use-board-commands';
 
@@ -13,6 +14,8 @@ interface ShortcutOptions {
   nodes: readonly CanvasNode[];
   selectedEdgeId: Id | null;
   canvasCenter: () => { x: number; y: number };
+  /** Where the pointer is, or the middle of the canvas while it is somewhere else. */
+  pointer: () => { x: number; y: number };
   onFind: () => void;
   onAddFrame: () => void;
   /** Whether Escape has something to clear on the canvas. */
@@ -33,6 +36,7 @@ export function useBoardShortcuts({
   nodes,
   selectedEdgeId,
   canvasCenter,
+  pointer,
   onFind,
   onAddFrame,
   isTemporary,
@@ -48,6 +52,19 @@ export function useBoardShortcuts({
   useShortcut(SHORTCUTS.undo.keys, () => undoOnBoard(board.id));
   useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => redoOnBoard(board.id));
   useShortcut(SHORTCUTS.boardFind.keys, onFind, { inInputs: true });
+
+  useClipboard({
+    onCopy: (data) => {
+      const copied = commands.copy(onBoard.map((node) => node.id));
+      if (copied) writeCopied(data, copied);
+      return copied !== null;
+    },
+    onPaste: (data) => {
+      const copied = readCopied(data);
+      if (copied) commands.paste(copied, pointer());
+      return copied !== null;
+    },
+  });
 
   const always = { outsidePanel: true };
   useShortcut(SHORTCUTS.boardAdd.keys, () => commands.addConceptNear(canvasCenter()), always);

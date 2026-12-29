@@ -131,6 +131,7 @@ export const COLLECTION_SCHEMAS = {
     subpageIds: ids,
     priority: z.enum(PRIORITIES),
     hiddenRelationshipIds: ids,
+    drawingIds: ids.max(1),
     ...editableTimestamps,
   }),
   boardFrames: z.object({

@@ -273,6 +273,11 @@ const MIGRATIONS: readonly Migration[] = [
     description: 'Boards have frames, and a concept on a board can be in one of them',
     tables: { boardNodes: (node: object) => ({ frameId: null, ...node }) },
   },
+  {
+    version: 17,
+    description: 'A board can be a drawing',
+    tables: { boards: (board: object) => ({ drawingIds: [], ...board }) },
+  },
 ];
 
 const INITIAL_SCHEMA_VERSION = 1;

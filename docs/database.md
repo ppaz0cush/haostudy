@@ -41,7 +41,7 @@ says what a record looks like (`MIGRATIONS` in `src/contract/migrations.ts`).
 - **A new kind of block** in a text needs no version: an app that does not know it shows the text without editing it, and loses nothing. Its place in the menu, in
   Markdown (`src/domain/document`), in readable backups (`tools/backup/pages`) and in the description for programs (`server/documents/schema.ts`) is not
   reported by any test.
-- **Whoever reads a backup without the app** finds what is new in a topic, concept, question or template: `tests/tools/pages.test.ts` asks for it. Boards have no page there.
+- **Whoever reads a backup without the app** finds what is new in a topic, concept, question or template: `tests/tools/pages.test.ts` asks for it, but not for boards.
 - **An open tab from before the update** cannot save in the old form. It is asked to reload, and what it had not saved is upgraded.
 
 ## Migrations of the database
@@ -88,6 +88,11 @@ What was deleted for good there still has its notes. The daily tidying of the ne
 
 After going back to data format 14, boards keep their priority, although nothing shows it there. A board that is deleted and restored there comes back with Low. A view of
 boards whose advanced filter asks for a priority cannot be opened or renamed there: choose another view, or reload the page. It works again with the newer version.
+
+After going back to data format 16, a board that is a drawing looks like an empty graph. What is drawn stays: `board_drawings` refers to `drawings`, so the database itself
+refuses to delete it, and "Empty trash" there can fail because of that. Everything is as before when the newer version is back, with one exception: a board that was deleted
+there and brought back later has forgotten its drawing, which is then listed in the trash as belonging to nothing. A backup that is made there has the drawings, but not
+which boards they are.
 
 An unused column costs nothing; a lost one cannot be brought back. Going back to before the advanced filter
 (data format 9) leaves the conditions in the views, but that version does not show them, and "Update view" there saves a view without them. Views of boards (11) are not shown

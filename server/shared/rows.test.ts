@@ -133,6 +133,7 @@ beforeAll(async () => {
       topicIds: [],
       priority: 'low',
       hiddenRelationshipIds: [],
+      drawingIds: [],
       datesSetAt: null,
       ...dates,
     })),

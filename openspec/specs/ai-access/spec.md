@@ -182,6 +182,17 @@ An AI SHALL be able to put a new drawing into a text, and to add, change and rem
 - **WHEN** the user and an AI change a drawing at the same moment
 - **THEN** both versions are kept, and the open canvas says so
 
+#### Scenario: A board that is a drawing
+
+- **WHEN** an AI reads a board that is a drawing
+- **THEN** it learns every shape with its words, place and frame, what arrows connect, and the title of what each shape leads to
+- **AND** it can create such a board, draw on it, and link its shapes to concepts and questions
+
+#### Scenario: A link in a drawing of a text
+
+- **WHEN** an AI links a shape of a drawing that is in a text
+- **THEN** the AI is told that this is only possible on a board, and nothing changes
+
 #### Scenario: Too large
 
 - **WHEN** a drawing is too large to be changed by an AI

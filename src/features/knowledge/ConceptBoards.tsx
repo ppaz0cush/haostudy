@@ -23,9 +23,9 @@ export function ConceptBoards({ concept: { id: conceptId } }: { concept: Concept
         icon={Plus}
         className="mb-2"
         onClick={(event) =>
-          openBoardPicker(event.currentTarget, [conceptId], (boardId) =>
-            navigate(routes.board(boardId, conceptId)),
-          )
+          openBoardPicker(event.currentTarget, [conceptId], {
+            onAdded: (boardId) => navigate(routes.board(boardId, conceptId)),
+          })
         }
       >
         Add to board

@@ -122,6 +122,7 @@ describe('upgrading data of an earlier version', () => {
       id: 'a',
       updatedAt: 'then',
       priority: 'low',
+      drawingIds: [],
     });
     expect(migrateRecord('boards', { id: 'a', priority: 'high' }, 13)).toMatchObject({
       priority: 'high',
@@ -169,6 +170,12 @@ describe('upgrading data of an earlier version', () => {
       const recent = { id: 'a', subpageIds: ['sub_1'] };
       expect(migrateRecord(table, recent, 11)).toMatchObject(recent);
     }
+  });
+
+  it('leaves every board what it was, a graph', () => {
+    expect(migrateRecord('boards', { id: 'a' }, 15)).toEqual({ id: 'a', drawingIds: [] });
+    const recent = { id: 'a', drawingIds: ['drw_1'] };
+    expect(migrateRecord('boards', recent, 15)).toEqual(recent);
   });
 
   it('starts with empty tables for kinds of records that came later', () => {

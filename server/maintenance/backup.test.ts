@@ -81,6 +81,7 @@ const GIVEN = [
   'ai_jobs',
   'ai_changes',
   'board_frames',
+  'board_drawings',
 ];
 
 it('gives no table away that nobody has thought of', async () => {

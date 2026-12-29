@@ -68,6 +68,18 @@ export const textsOfDeleted = (condition?: string) => `
   JOIN ${DELETED_RECORD}
   WHERE NOT d.is_back AND r.before->>f.column2 IS NOT NULL`;
 
+/** The drawings that are boards, and those boards. Whoever deletes drawings has to ask for them, as for the texts above. */
+export const DRAWINGS_OF_LIVING = `
+  SELECT l.drawing_id AS id, 'boards' AS owner_table, l.board_id AS owner_id
+  FROM board_drawings l CROSS JOIN boards b ON b.workspace_id = l.workspace_id AND b.id = l.board_id
+  WHERE l.workspace_id = ?1`;
+
+/** The same of the boards in the trash. */
+export const drawingsOfDeleted = (condition = 'true') => `
+  SELECT part.value AS id, d.table_name AS owner_table, d.record_id AS owner_id
+  FROM (${deletions(`c.table_name = 'boards' AND ${condition}`)}) d JOIN ${DELETED_RECORD}
+  CROSS JOIN json_each(r.before, '$.drawingIds') part WHERE NOT d.is_back`;
+
 /** Only their ids. */
 export const DOCUMENTS_OF_LIVING = `SELECT id FROM (${TEXTS_OF_LIVING})`;
 export const documentsOfDeleted = (condition?: string) =>

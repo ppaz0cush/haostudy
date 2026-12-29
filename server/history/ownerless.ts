@@ -1,5 +1,10 @@
 import type { ContentTable, OwnerlessContent, OwnerlessList } from '@/contract';
-import { DOCUMENTS_OF_LIVING, documentsOfDeleted } from './deleted';
+import {
+  DOCUMENTS_OF_LIVING,
+  documentsOfDeleted,
+  DRAWINGS_OF_LIVING,
+  drawingsOfDeleted,
+} from './deleted';
 
 const HOUR = 60 * 60_000;
 const SHOWN_AT_ONCE = 200;
@@ -21,11 +26,18 @@ export const isShown = (text: string, version: string): string => `(
     AND instr(v.refers_to, t.id) > 0))`;
 
 /**
- * Whether none of these texts shows the drawing in the row `t`. Looking into every text for every drawing takes
+ * Whether the drawing in the row `t` is no board, neither one that exists nor one in the trash that fulfills the condition
+ * `inTrash`, and none of these texts shows it. Looking into every text for every drawing takes
  * long, so this is only done for those that no block names: another version of the app may write them down
  * differently.
  */
-export const isShownNowhere = (text = 'true', version = 'true'): string => `CASE WHEN t.id IN (
+export const isShownNowhere = (
+  text = 'true',
+  version = 'true',
+  inTrash?: string,
+): string => `CASE WHEN t.id IN (SELECT id FROM (${DRAWINGS_OF_LIVING}))
+    OR t.id IN (SELECT id FROM (${drawingsOfDeleted(inTrash)}))
+    OR t.id IN (
     SELECT j.value FROM documents d, json_tree(d.blocks) j
     WHERE d.workspace_id = ?1 AND ${text} AND instr(d.blocks, 'drw_') > 0 AND j.type = 'text' AND j.value GLOB 'drw_*')
   THEN false ELSE NOT ${isShown(text, version)} END`;

@@ -1,5 +1,6 @@
 import {
   createId,
+  EMPTY_DRAWING,
   isSame,
   nowIso,
   type Attachment,
@@ -58,6 +59,18 @@ function create(
 
 /** Store the returned id in a document only now, so that it never points at nothing. */
 export const createDrawing = (content: DrawingContent): Id => create(content, null, []);
+
+/**
+ * Gives a board that has lost its drawing an empty one in its place, so that it stays what it is. That happens when undo
+ * brings it back after the trash was emptied.
+ */
+export function replaceLostDrawing(id: Id): void {
+  const now = nowIso();
+  store(
+    { id, content: EMPTY_DRAWING, preview: null, conflicts: [], createdAt: now, updatedAt: now },
+    undefined,
+  );
+}
 
 /**
  * Updates the drawing at once and queues it for saving. `basedOn` is the content that was edited:

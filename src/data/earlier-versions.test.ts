@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   countConditions,
+  drawingOf,
   EMPTY_CONCEPT_FILTER,
   EMPTY_QUESTION_FILTER,
   NO_CONDITIONS,
@@ -64,14 +65,17 @@ const outline = ({ collections, documents, attachments }: WorkspaceSnapshot) => 
       titles.get(targetId),
       label,
     ]),
-    boards: collections.boards.map(({ id, name, description, hiddenRelationshipIds }) => [
-      name,
-      description,
-      hiddenRelationshipIds.length,
-      collections.boardNodes
-        .filter(({ boardId }) => boardId === id)
-        .map(({ conceptId, x, y, shape }) => [titles.get(conceptId), x, y, shape]),
-    ]),
+    // Without those that are drawings, which came with version 17.
+    boards: collections.boards
+      .filter((board) => !drawingOf(board))
+      .map(({ id, name, description, hiddenRelationshipIds }) => [
+        name,
+        description,
+        hiddenRelationshipIds.length,
+        collections.boardNodes
+          .filter(({ boardId }) => boardId === id)
+          .map(({ conceptId, x, y, shape }) => [titles.get(conceptId), x, y, shape]),
+      ]),
     questions: collections.questions.map((question) => [
       question.title,
       question.priority,
@@ -212,7 +216,8 @@ describe('data from earlier versions', () => {
     '%s: a board has the lowest priority until somebody has chosen one',
     async (file) => {
       const { boards } = (await (await openTab()).readBackup(backupIn(file))).collections;
-      expect(boards.map(({ priority }) => priority)).toEqual([
+      const graphs = boards.filter((board) => !drawingOf(board));
+      expect(graphs.map(({ priority }) => priority)).toEqual([
         versionOf(file) < 15 ? 'low' : 'high',
       ]);
     },
@@ -254,6 +259,15 @@ describe('data from earlier versions', () => {
           ]
         : [],
     );
+  });
+
+  it.each(FILES)('%s: a board is a drawing only if it was one', async (file) => {
+    const { collections, drawings } = await (await openTab()).readBackup(backupIn(file));
+    const drawn = collections.boards.flatMap((board) => {
+      const drawing = drawings.find(({ id }) => id === drawingOf(board));
+      return drawing ? [[board.name, drawing.content.plainText]] : [];
+    });
+    expect(drawn).toEqual(versionOf(file) < 17 ? [] : [['Drawn board', 'Bộ nhớ đệm 🚀']]);
   });
 
   it.each(FILES)('%s: concepts are still in their frames', async (file) => {

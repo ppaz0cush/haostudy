@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import type { DocBlock, DocInline, DocText } from '@/domain';
 import { colors } from './block-look';
-import { useFollowLink } from './document-links';
+import { useFollowLink } from '@/navigation';
 
 /** The text of a block with its links and formatting. */
 export function InlineContent({ content }: { content: DocBlock['content'] }) {

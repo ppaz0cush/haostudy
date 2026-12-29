@@ -86,9 +86,9 @@ function saysTheSame(one: Content, other: Content): boolean {
 /** Where somebody else has worked in what the job has created, as far as a part of the job needs to know it. */
 export interface WorkedOn {
   drawings: ReadonlySet<Id>;
-  /** Things in whose text somebody has worked. */
+  /** Things in whose text or drawing somebody has worked. */
   things: ReadonlySet<Id>;
-  /** Texts of the whole job in what it has created that are still its own. */
+  /** Texts and drawings of the whole job in what it has created that are still its own. */
   untouchedTexts: readonly Id[];
 }
 
@@ -102,9 +102,20 @@ export async function findWorkedOn(
   portion: readonly Thing[],
 ): Promise<WorkedOn> {
   const { workspace, notes, ownTexts } = outline;
-  const owners = new Map(
-    portion.flatMap((it) => (exists(it) && it.documentId ? [[it.documentId, it.id]] : [])),
+  const drawn = await findDrawn(db, workspace.id, portion);
+  const owners = new Map([
+    ...portion.flatMap((it): [Id, Id][] =>
+      exists(it) && it.documentId ? [[it.documentId, it.id]] : [],
+    ),
+    ...drawn,
+  ]);
+  const ownDrawings = new Set(
+    groupNotes(notes).flatMap((history) => {
+      const { table, id, wasThere } = history.at(-1)!;
+      return table === 'drawings' && !wasThere ? id : [];
+    }),
   );
+  const isOwn = (id: Id) => ownTexts.has(id) || ownDrawings.has(id);
   const texts = [
     ...owners.keys(),
     ...portion.flatMap((it) => (it.table === 'documents' ? it.id : [])),
@@ -145,10 +156,10 @@ export async function findWorkedOn(
   };
   const changed = new Set(toCompare.filter(isChanged).map(([latest]) => latest!.id));
   const showsChanged = new Set(showing.flatMap((it) => (changed.has(it.drawing) ? it.text : [])));
-  const returned = await findReturned(db, outline, portion);
+  const returned = await findReturned(db, outline, portion, drawn, isOwn);
   // Somebody else has begun those that are neither its own nor have returned.
   const isWorkedOn = (text: Id) =>
-    showsChanged.has(text) || changed.has(text) || !(ownTexts.has(text) || returned.has(text));
+    showsChanged.has(text) || changed.has(text) || !(isOwn(text) || returned.has(text));
   const uncertain = new Set([...again, ...showing.map(({ text }) => text)]);
   return {
     drawings: new Set(
@@ -157,25 +168,45 @@ export async function findWorkedOn(
       ),
     ),
     things: new Set([...owners].flatMap(([text, id]) => (isWorkedOn(text) ? id : []))),
-    untouchedTexts: [...ownTexts].filter((text) =>
+    untouchedTexts: [...ownTexts, ...ownDrawings].filter((text) =>
       owners.has(text) ? !isWorkedOn(text) : !uncertain.has(text),
     ),
   };
 }
 
-/** The texts with which something has come back, when nobody else has written in them or drawn in their drawings since. */
+/** The drawings that the created boards among these are, each with its board. */
+async function findDrawn(
+  db: D1Database,
+  workspaceId: Id,
+  portion: readonly Thing[],
+): Promise<[drawing: Id, board: Id][]> {
+  const boards = portion.flatMap((it) => (it.table === 'boards' && exists(it) ? it.id : []));
+  if (boards.length === 0) return [];
+  const { results } = await db
+    .prepare(
+      `SELECT l.drawing_id AS drawing, l.board_id AS board FROM json_each(?2) r
+       CROSS JOIN board_drawings l ON l.workspace_id = ?1 AND l.board_id = r.value`,
+    )
+    .bind(workspaceId, JSON.stringify(boards))
+    .all<{ drawing: Id; board: Id }>();
+  return results.map(({ drawing, board }) => [drawing, board]);
+}
+
+/** The texts and drawings with which something has come back, when nobody else has written in them or drawn in their drawings since. */
 async function findReturned(
   db: D1Database,
-  { workspace, notes, ownTexts }: Outline,
+  { workspace, notes }: Outline,
   portion: readonly Thing[],
+  drawn: readonly [drawing: Id, board: Id][],
+  isOwn: (id: Id) => boolean,
 ): Promise<ReadonlySet<Id>> {
   const histories = new Map(groupNotes(notes).map((history) => [history[0]!.id, history]));
+  const drawingOf = new Map(drawn.map(([drawing, board]) => [board, drawing]));
   const returned = new Map(
     portion.filter(exists).flatMap((thing) => {
       const { documentId, first } = thing.notes.at(-1)!;
-      const hasReturned =
-        documentId && documentId === thing.documentId && !ownTexts.has(documentId);
-      return hasReturned ? [[documentId, first]] : [];
+      const content = drawingOf.get(thing.id) ?? (documentId === thing.documentId && documentId);
+      return content && !isOwn(content) ? [[content, first]] : [];
     }),
   );
   if (returned.size === 0) return new Set();
@@ -187,7 +218,9 @@ async function findReturned(
        SELECT id AS text, id, since FROM texts WHERE revision > since
        UNION ALL SELECT t.id, d.id, t.since FROM texts t CROSS JOIN json_tree(t.blocks) part
          CROSS JOIN drawings d ON d.workspace_id = ?1 AND d.id = part.value
-         WHERE part.key = 'drawingId' AND d.revision > t.since`,
+         WHERE part.key = 'drawingId' AND d.revision > t.since
+       UNION ALL SELECT d.id, d.id, r.value->>1 FROM json_each(?2) r
+         CROSS JOIN drawings d ON d.workspace_id = ?1 AND d.id = r.value->>0 WHERE d.revision > r.value->>1`,
     )
     .bind(workspace.id, JSON.stringify([...returned]))
     .all<{ text: Id; id: Id; since: number }>();
@@ -213,8 +246,8 @@ async function findReturned(
     const [found, ...own] = [note?.now, note?.before, note?.after].map(
       (revision) => note && contents(note.table as ContentTable, note.id, revision ?? null),
     );
-    const isOwn = note && (isAsLeft(history) || own.some((it) => saysTheSame(it, found)));
-    if (!isOwn) returned.delete(text);
+    const isByJob = note && (isAsLeft(history) || own.some((it) => saysTheSame(it, found)));
+    if (!isByJob) returned.delete(text);
   }
   return new Set(returned.keys());
 }

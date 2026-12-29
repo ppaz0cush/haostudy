@@ -8,12 +8,17 @@ wraps Excalidraw's open JSON unchanged, together with the name of its format, ou
 reading. One folder knows the library, behind the contract in `features/drawings/engine.ts`. The canvas covers the
 whole app, because two editors within each other fight for keys, scrolling and undo.
 
+**Extended on 2026-12-29.** A board can be a drawing, too, because the user wants to draw freely and open what a shape is about. It uses the same record and engine, as a part
+of the page and not above it. A shape leads to a concept or question by the link that every element of Excalidraw has, with the address that links in texts have. That keeps
+the file an ordinary one of Excalidraw. Not chosen: concepts as shapes of our own (Excalidraw has none), connections made from arrows (a sketch is no knowledge), links
+between boards, and links in drawings of texts (a panel within a panel). Two canvases at once, one of them in a text in the panel, were tried first and do not disturb each other.
+
 **Considered**
 
 - _A shape format of our own:_ independent, but opening and saving would each be a conversion that loses something.
 - _tldraw:_ needs a license for production use.
 - _Mermaid:_ stores text only, but diagrams are typed instead of drawn. It can be added next to this.
-- _Embedding boards:_ boards show concepts, not arbitrary boxes.
+- _Embedding boards:_ those are about concepts, and a text needs arbitrary boxes.
 - _The scene inside of the document:_ simpler, but every keystroke would save it, and it could not be merged.
 
 **Consequences.** Old drawings stay visible without Excalidraw and open as long as its engine is kept. Copies of a drawing are

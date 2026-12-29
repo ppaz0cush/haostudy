@@ -1,15 +1,21 @@
-import { Lightbulb, MessageCircleQuestion } from 'lucide-react';
+import { Lightbulb, MessageCircleQuestion, PenTool } from 'lucide-react';
 import type { LinkedItem } from '@/domain';
 import { cn } from '@/shared/lib/cn';
 
-/** Tells concepts from questions where both are in one list. */
-export function ItemIcon({ type, className }: { type: LinkedItem['type']; className?: string }) {
-  const Icon = type === 'concept' ? Lightbulb : MessageCircleQuestion;
-  return (
-    <Icon
-      size={14}
-      aria-label={type === 'concept' ? 'Concept' : 'Question'}
-      className={cn('shrink-0 text-fg-faint', className)}
-    />
-  );
+const LOOK = {
+  concept: { Icon: Lightbulb, name: 'Concept' },
+  question: { Icon: MessageCircleQuestion, name: 'Question' },
+  board: { Icon: PenTool, name: 'Board' },
+};
+
+/** Tells concepts from questions and boards where they are in one list. */
+export function ItemIcon({
+  type,
+  className,
+}: {
+  type: LinkedItem['type'] | 'board';
+  className?: string;
+}) {
+  const { Icon, name } = LOOK[type];
+  return <Icon size={14} aria-label={name} className={cn('shrink-0 text-fg-faint', className)} />;
 }

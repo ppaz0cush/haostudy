@@ -1,6 +1,7 @@
 export { peekHref, peekTargetOf, setPeekList, usePeek, usePeekList, type PeekTarget } from './peek';
 export { usePagePassage, type PassageTarget } from './passage';
 export { BackButton } from './BackButton';
+export { linkTarget, useFollowLink } from './follow-link';
 export { copyLink, openInNewTab } from './link-entries';
 export { PeekLink } from './PeekLink';
 export { isPage, routes, TOPIC_TABS, type SettingsSection, type TopicTab } from './routes';

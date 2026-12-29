@@ -1,7 +1,11 @@
 import {
+  addConceptToBoard,
   arrangeBoard,
   createBoard,
+  createId,
   deleteBoard,
+  EMPTY_DRAWING,
+  nowIso,
   updateBoard,
   type BoardField,
   type Id,
@@ -37,9 +41,9 @@ import {
   withIds,
 } from '../shared/selection';
 import type { RecordStep, Step } from '../shared/steps';
-import { differing } from '../shared/working-copy';
+import { differing, type WorkingCopy } from '../shared/working-copy';
 import { draw } from './frames';
-import { contentsOf, framesOf, nodesOf } from './on-board';
+import { contentsOf, framesOf, nodesOf, requireGraph } from './on-board';
 import { MOST_ARRANGED, placeNodes, rearrange } from './placement';
 import {
   NODE_CONCEPT,
@@ -160,7 +164,23 @@ export async function getBoard(
   };
 }
 
-export function newBoard({ nodes = [], frames = [], ...draft }: NewBoard): Step<BoardAnswer> {
+/** Nothing is drawn yet. */
+function putEmptyDrawing(copy: WorkingCopy): Id {
+  const id = createId('drw');
+  const now = nowIso();
+  copy.put('drawings', {
+    id,
+    content: JSON.stringify(EMPTY_DRAWING),
+    preview: null,
+    conflicts: '[]',
+    plainText: '',
+    createdAt: now,
+    updatedAt: now,
+  });
+  return id;
+}
+
+export function newBoard({ nodes = [], frames = [], type, ...draft }: NewBoard): Step<BoardAnswer> {
   const conceptIds = nodes.map(({ conceptId }) => conceptId);
   return {
     load: [
@@ -177,7 +197,12 @@ export function newBoard({ nodes = [], frames = [], ...draft }: NewBoard): Step<
       requireReferences(copy, 'topics', 'body.topicIds', draft.topicIds);
       requireSubpages(copy, 'boards', draft.subpageIds);
       requireReferences(copy, 'concepts', 'body.nodes', conceptIds);
-      const { id } = createBoard(copy, draft, placeNodes(copy, [], nodes));
+      const drawingIds = type === 'drawing' ? [putEmptyDrawing(copy)] : [];
+      const { id } = createBoard(copy, { ...draft, drawingIds });
+      if (nodes.length > 0 || frames.length > 0) requireGraph(copy, id);
+      for (const [conceptId, placement] of placeNodes(copy, [], nodes)) {
+        addConceptToBoard(copy, id, conceptId, placement);
+      }
       for (const frame of frames) draw(copy, id, frame);
       const isPlaced = [...nodes, ...frames].some(({ x }) => x !== undefined);
       if (frames.length > 0 && !isPlaced && nodes.length <= MOST_ARRANGED) {
@@ -206,6 +231,7 @@ export const boardChange = (
     requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
     requireSubpages(copy, 'boards', content.subpageIds);
     requireReferences(copy, 'relationships', 'body.hiddenConnectionIds', hiddenConnectionIds);
+    if (hiddenConnectionIds?.length) requireGraph(copy, id);
     const patch = differing(board, { ...content, hiddenRelationshipIds: hiddenConnectionIds });
     if (patch) updateBoard(copy, id, patch);
     changeDates(copy, 'boards', id, { createdAt, updatedAt });
