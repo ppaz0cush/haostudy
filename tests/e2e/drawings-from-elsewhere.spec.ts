@@ -221,7 +221,8 @@ test('what arrives while he writes into a text waits until he is done', async ({
   await page.mouse.click(600, 400);
   await page.keyboard.type('Bộ nhớ');
   await page.keyboard.press('Escape');
-  // Excalidraw has measured the first letters before their font was there, and corrects that now.
+  // Excalidraw has measured the first letters before their font was there, and corrects that when the text is opened again.
+  await page.waitForFunction(() => document.fonts.check('20px Nunito', 'Bộ nhớ'));
   await openText('Bộ nhớ');
   await page.keyboard.press('Escape');
   await waitUntilSaved(page);
