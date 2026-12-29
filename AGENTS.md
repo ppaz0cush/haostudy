@@ -8,6 +8,9 @@ better result, these documents included. What counts is this:
 One person who does not read code. He keeps everything he learns here instead of in Notion, and prepares for technical interviews with it: every day, for
 at least five years. He judges the product by using it. Nobody checks your work after you, so its quality is your responsibility.
 
+**He uses it on a computer only. Mobile is not supported, and does not need to be:** do not design, build or test anything for phones, tablets or touch, and
+do not report its absence as a problem. A desktop window down to about 1,000 pixels wide still has to work.
+
 ## What he expects
 
 1. **Nothing he has written is ever lost or changed**, not by an update, a crash, a lost connection, a second tab or his own mistake. What he deletes can be
