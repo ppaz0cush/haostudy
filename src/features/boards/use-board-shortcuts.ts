@@ -148,7 +148,7 @@ export function useBoardShortcuts({
         })),
       ),
       [],
-      { mergeKey: 'nudge' },
+      'nudge',
     );
   };
   useShortcut(

@@ -45,6 +45,13 @@ export const REFERENCES = {
   [K in CollectionName]: Readonly<Record<FieldWithIds<K>, CollectionName | Content>>;
 };
 
+/** What has a text of its own. Whatever does something for each of them is written so that the compiler asks for a new one. */
+export type TextCollection = {
+  [K in CollectionName]: 'documents' extends (typeof REFERENCES)[K][keyof (typeof REFERENCES)[K]]
+    ? K
+    : never;
+}[CollectionName];
+
 const fieldsOf = (collection: CollectionName) =>
   Object.entries<CollectionName | Content>(REFERENCES[collection]);
 

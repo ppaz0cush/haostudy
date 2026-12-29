@@ -32,10 +32,10 @@ import { openHistory } from '@/features/history';
 import { openConceptPicker, PRIORITY_CHOICES, STATUS_CHOICES } from '@/features/knowledge';
 import { saveAsTemplate } from '@/features/templates';
 import { choosePagesEntry, takeOffEntries } from '@/features/subpages';
-import { openTopicPicker } from '@/features/topics';
+import { addToAll, openTopicPicker } from '@/features/topics';
 import { copyLink, openInNewTab, routes } from '@/navigation';
 import { plural } from '@/shared/lib/format';
-import { live, type Live } from '@/shared/lib/live';
+import { live, NOTHING_CHOSEN, type Live } from '@/shared/lib/live';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { choiceEntries } from '@/shared/ui/choices';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
@@ -44,7 +44,6 @@ import { toast } from '@/shared/ui/toast';
 import { RATING_CHOICES } from './labels';
 
 const NONE: readonly Id[] = [];
-const UNDO = 'Undo';
 
 /** All changes to questions made from the interface, with their wording and undo. */
 export const questionActions = {
@@ -53,7 +52,7 @@ export const questionActions = {
     if (ids.length > 1) {
       toast({
         title: `${label} for ${plural(ids.length, 'question')}`,
-        action: { label: UNDO, onClick: undoHandle() },
+        action: { label: 'Undo', onClick: undoHandle() },
       });
     }
   },
@@ -71,7 +70,7 @@ export const questionActions = {
     );
     toast({
       title: `${archived ? 'Archived' : 'Restored'} ${subject}`,
-      action: { label: UNDO, onClick: undoHandle() },
+      action: { label: 'Undo', onClick: undoHandle() },
     });
   },
 
@@ -82,7 +81,7 @@ export const questionActions = {
     toast({
       title: `Deleted ${plural(ids.length, 'question')}`,
       description: `${ids.length === 1 ? 'It is' : 'They are'} in the trash. The related knowledge was kept.`,
-      action: { label: UNDO, onClick: undoHandle() },
+      action: { label: 'Undo', onClick: undoHandle() },
     });
   },
 
@@ -127,13 +126,13 @@ export const questionActions = {
 };
 
 const LINKS = {
-  topicIds: { one: 'Set topics', many: 'Add topic' },
-  conceptIds: { one: 'Set related knowledge', many: 'Add related knowledge' },
+  topicIds: { label: 'Set topics', what: 'topic' },
+  conceptIds: { label: 'Set related knowledge', what: 'related knowledge' },
 } as const;
 
 /** Edits the links of one question. With several questions, the chosen links are added to all. */
 function chooseLinks(key: keyof typeof LINKS, anchor: PopupAnchor, ids: readonly Id[]): void {
-  const { one, many } = LINKS[key];
+  const { label, what } = LINKS[key];
   const [id] = ids;
   const open = (value: Live<readonly Id[]>, onChange: (next: Id[]) => void) => {
     if (key === 'topicIds') return openTopicPicker(anchor, value, onChange);
@@ -148,22 +147,12 @@ function chooseLinks(key: keyof typeof LINKS, anchor: PopupAnchor, ids: readonly
   if (ids.length === 1 && id) {
     open(
       live(useEntities, (state) => state.questions.get(id)?.[key] ?? NONE),
-      (next) => transact({ label: one }, (tx) => set(tx, id, next)),
+      (next) => transact({ label }, (tx) => set(tx, id, next)),
     );
     return;
   }
-  open({ get: () => NONE, subscribe: () => () => {} }, (added) => {
-    transact({ label: many }, (tx) => {
-      for (const questionId of ids) {
-        const current = tx.get('questions', questionId)?.[key] ?? NONE;
-        set(tx, questionId, [...new Set([...current, ...added])]);
-      }
-    });
-    toast({
-      title: `${many} for ${plural(ids.length, 'question')}`,
-      action: { label: UNDO, onClick: undoHandle() },
-    });
-  });
+  const linksOf = (tx: Tx, questionId: Id) => tx.get('questions', questionId)?.[key];
+  open(NOTHING_CHOSEN, addToAll(ids, { what, noun: 'question', linksOf, setLinks: set }));
 }
 
 const statusEntries = (ids: readonly Id[], current?: Question['status']) =>

@@ -174,6 +174,25 @@ describe('files', () => {
     expect(linked).toHaveAttribute('target', '_blank');
     await screen.findByText('old.zip is not available');
   });
+
+  it('say why they could not be loaded, and can be asked for again', async () => {
+    let isOffline = true;
+    connectGateway({
+      getFile: async () => {
+        if (isOffline) throw new Error('The server cannot be reached.');
+        return new Blob();
+      },
+    } as unknown as DataGateway);
+    show(block('image', { props: { name: 'sơ đồ.png', url: 'attachment:att_2' } }));
+    await screen.findByText('sơ đồ.png is not available');
+    screen.getByText('The server cannot be reached.');
+    isOffline = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('img', { name: 'sơ đồ.png' })).toHaveAttribute(
+      'src',
+      'blob:stored',
+    );
+  });
 });
 
 describe('content of a newer version', () => {

@@ -47,7 +47,7 @@ import {
   showConceptTab,
 } from '@/features/knowledge';
 import { routes, usePeek } from '@/navigation';
-import { createNodeActions } from './board-actions';
+import { createNodeActions } from './node-actions';
 import type { BoardCommands } from './board-menus';
 import { ALL, MAX_SUGGESTIONS, type BoardView, type Suggestion } from './board-view';
 import { tellAboutPasted } from './copied-concepts';

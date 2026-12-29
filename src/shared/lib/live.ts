@@ -16,4 +16,11 @@ export const live = <S, T>(
   subscribe: (listener) => store.subscribe(listener),
 });
 
+/** For a picker with which something is added to several records, whatever they have. */
+export const NOTHING_CHOSEN: Live<readonly never[]> = {
+  get: () => NONE,
+  subscribe: () => () => {},
+};
+const NONE: readonly never[] = [];
+
 export const useLive = <T>(value: Live<T>): T => useSyncExternalStore(value.subscribe, value.get);

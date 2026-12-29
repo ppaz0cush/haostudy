@@ -1,9 +1,9 @@
-/** Saves a file through the browser; the date and the extension are added to the name. */
-export function downloadFile(content: Blob, name: string, extension = 'json'): void {
+/** Saves an archive through the browser. The date is added to its name. */
+export function downloadArchive(content: Blob, name: string): void {
   const url = URL.createObjectURL(content);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${name}-${new Date().toISOString().slice(0, 10)}.${extension}`;
+  link.download = `${name}-${new Date().toISOString().slice(0, 10)}.zip`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

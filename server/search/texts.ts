@@ -17,7 +17,8 @@ const IS_KNOWN = `abs(p.form) = ${FORM} AND (
   ))
 )`;
 
-interface State {
+/** How far the texts are. */
+export interface State {
   id: string;
   isKnown: number | null;
   isBehind: number | null;
@@ -28,6 +29,8 @@ const STATE = `SELECT w.id, ${IS_KNOWN} AS isKnown, p.revision < w.revision AS i
     p.form = ${FORM} AND p.revision = w.revision AND p.head = w.head AS isComplete
   FROM workspaces w LEFT JOIN search_progress p ON p.workspace_id = w.id
   WHERE w.status = 'current'`;
+
+export const askForState = (db: D1Database): D1PreparedStatement => db.prepare(STATE);
 
 const PROGRESS = 'FROM search_progress WHERE workspace_id = ?1';
 
@@ -76,19 +79,19 @@ const FINISH = `UPDATE search_progress SET form = ${FORM}
  * It asks the log of changes, as every browser does (`workspaces/delta.ts`), so nobody who writes records has to think of the
  * search. Several searches at once can do the same work twice, but not spoil it: each step looks for itself at how far the
  * texts are, and the database does the steps of one batch without anything in between.
+ *
+ * Whoever has asked for the state already saves a trip to the database (`known`).
  */
-export async function prepareTexts(db: D1Database): Promise<boolean> {
-  const { results: states } = await db.prepare(STATE).all<State>();
-  const [state] = states;
+export async function prepareTexts(db: D1Database, known?: State): Promise<boolean> {
+  const state = known ?? (await askForState(db).first<State>());
   if (!state || state.isComplete) return true;
-
   const run = (sql: string, ...values: unknown[]) => db.prepare(sql).bind(state.id, ...values);
   const steps = !state.isKnown ? BEGIN_ANEW : state.isBehind ? FOLLOW_THE_LOG : [];
   const read = await db.batch([...steps, ...FIRST_PORTION].map((sql) => run(sql)));
   const stored = await db.batch([
     ...preparePortion(run, read.slice(steps.length)),
     run(FINISH),
-    db.prepare(STATE),
+    askForState(db),
   ]);
   const [reached] = stored.at(-1)!.results as State[];
   return Boolean(reached?.isComplete);

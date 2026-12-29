@@ -16,7 +16,7 @@ import {
 } from '@/domain';
 import { createPersistedStore, inParts, z } from '@/shared/lib/persisted-store';
 
-interface NewRecordDefaults {
+export interface NewRecordDefaults {
   concepts: Pick<Concept, 'status' | 'priority' | 'topicIds'>;
   questions: Pick<Question, 'status' | 'priority' | 'confidence' | 'topicIds'>;
   boards: Pick<Board, 'priority' | 'topicIds'>;

@@ -5,6 +5,7 @@ import {
   fitsMarkdown,
   type DocBlock,
   type Id,
+  type TextCollection,
 } from '@/domain';
 import { ApiError } from '../http/errors';
 import { read } from '../shared/read';
@@ -14,16 +15,12 @@ import { partsOf } from './parts';
 import type { DocumentAnswer, Format } from './schema';
 import { targetOf } from './target';
 
-interface Records {
-  documents: readonly Found<'documents'>[];
-  concepts?: readonly Found<'concepts'>[];
-  questions?: readonly Found<'questions'>[];
-  attempts?: readonly Found<'attempts'>[];
-  templates?: readonly Found<'templates'>[];
-}
+type Records = { documents: readonly Found<'documents'>[] } & {
+  [K in TextCollection]?: readonly Found<K>[];
+};
 
 interface Owner {
-  table: 'concepts' | 'questions' | 'attempts' | 'templates';
+  table: TextCollection;
   id: Id;
   /** For an attempt, that of its question. */
   title: string;

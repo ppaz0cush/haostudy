@@ -9,7 +9,7 @@ import {
 } from '@/data';
 import type { Id } from '@/domain';
 import { HAS_QUESTIONS, SPACE } from '@/shared/config/space';
-import { downloadFile } from '@/shared/lib/download';
+import { downloadArchive } from '@/shared/lib/download';
 import { capitalize, plural, reasonOf } from '@/shared/lib/format';
 import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
@@ -40,10 +40,10 @@ async function offer(backup: Backup, name: string): Promise<boolean> {
       description: `Every backup is tried before you get it, and this one failed. ${problem.replace(/\.$/, '')}.${missing} Your data in the app is not affected. Download the backup anyway, and have the problem repaired before you rely on it.`,
       confirmLabel: 'Download anyway',
     });
-    if (isWanted) downloadFile(file, name, 'zip');
+    if (isWanted) downloadArchive(file, name);
     return false;
   }
-  downloadFile(file, name, 'zip');
+  downloadArchive(file, name);
   if (missingFiles.length > 0) {
     toast({
       title: 'The backup is not complete',
@@ -69,7 +69,7 @@ export async function downloadBackup(): Promise<void> {
 /** Without the server, there is at least what only this browser has. */
 async function downloadUnsaved(reason: unknown): Promise<void> {
   try {
-    downloadFile((await rescueData()).file, 'haostudy-unsaved-changes', 'zip');
+    downloadArchive((await rescueData()).file, 'haostudy-unsaved-changes');
     toast({
       title: 'Only what is not saved was downloaded',
       description: `${reasonOf(reason)} Keep the file until everything is saved, and download a backup then.`,
@@ -94,7 +94,7 @@ export async function downloadBrowserData(
 ): Promise<void> {
   try {
     const { file, problem, missingFiles } = await create();
-    downloadFile(file, name, 'zip');
+    downloadArchive(file, name);
     const problems = [
       ...(problem ? [problem] : []),
       ...(missingFiles.length > 0

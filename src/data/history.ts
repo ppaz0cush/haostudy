@@ -8,6 +8,7 @@ import {
   type CollectionName,
   type DrawingContent,
   type Id,
+  type TextCollection,
 } from '@/domain';
 import { getCachedDocument, loadDocument, replaceDocument, saveDocument } from './documents';
 import { getCachedDrawing, reserveDrawing, restoreDrawing } from './drawings';
@@ -22,7 +23,7 @@ const history = () => getGateway().history;
 
 /** What has a text of its own. */
 export type TextOwner = {
-  collection: 'attempts' | 'concepts' | 'questions' | 'templates';
+  collection: TextCollection;
   id: Id;
 };
 

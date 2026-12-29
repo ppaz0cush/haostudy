@@ -266,7 +266,8 @@ it('to prepare a change for the search, only what has changed is read', async ()
   await changeConcept(editor(env.DB), 'cpt_3', { title: 'Overselling' });
   const { db, rowsRead } = counted();
   expect(await searchFor(db, 'overselling')).toMatchObject({ total: 1 });
-  expect(rowsRead()).toBeLessThan(SEARCHED + MANY / 2);
+  // It has searched before it knew that something has changed, and once more afterwards.
+  expect(rowsRead()).toBeLessThan(2 * SEARCHED + MANY);
 });
 
 // Rows that are written are what the free plan has least of. The old texts are deleted, and the new ones put into their place.

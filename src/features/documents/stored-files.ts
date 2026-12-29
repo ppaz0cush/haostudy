@@ -1,5 +1,6 @@
 import { resolveAttachmentUrl } from '@/data';
 import { attachmentIdFromUrl, type DocBlock } from '@/domain';
+import { reasonOf } from '@/shared/lib/format';
 import { toast } from '@/shared/ui/toast';
 
 /**
@@ -18,8 +19,8 @@ export async function saveStoredFile(file: DocBlock): Promise<void> {
   link.download = fileName(file);
   try {
     link.href = await resolveAttachmentUrl(String(file.props.url));
-  } catch {
-    toast({ title: `${link.download} is not available` });
+  } catch (error) {
+    toast({ title: `${link.download} is not available`, description: reasonOf(error) });
     return;
   }
   link.click();

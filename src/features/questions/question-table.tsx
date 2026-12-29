@@ -1,7 +1,7 @@
-import { ListPlus } from 'lucide-react';
-import { setNewRecordDefaults, useEntities, useNewRecordDefaults } from '@/data';
+import { useEntities } from '@/data';
 import { confidenceLabel, type Question, type QuestionView } from '@/domain';
 import {
+  choiceDefaultEntry,
   dateColumns,
   PRIORITY_CHOICES,
   PriorityBadge,
@@ -13,7 +13,7 @@ import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
 import { topicDefaultEntry, TopicTags, useTopicGrouping } from '@/features/topics';
 import { PeekLink } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
-import { choiceEntries, choiceGroup, compareChoices } from '@/shared/ui/choices';
+import { choiceGroup, compareChoices } from '@/shared/ui/choices';
 import { CELL_TEXT, type DataTableColumn, type TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
@@ -24,6 +24,11 @@ import { questionActions } from './question-actions';
 import { openNoteEditor } from './QuestionNote';
 
 export const questionTableView = createTableViewStore<QuestionView>('questions');
+
+const CONFIDENCE_OR_NONE = RATING_CHOICES.map((choice) => ({
+  ...choice,
+  value: choice.value === 0 ? null : choice.value,
+}));
 
 /** The questions of one topic, on its page. */
 export const topicQuestionTableView = createTableViewStore<QuestionView>('questions', {
@@ -124,16 +129,7 @@ export function useQuestionColumns({
       render: (question) => <StatusBadge status={question.status} />,
       edit: (question, anchor) =>
         questionActions.chooseStatus(anchor, [question.id], question.status),
-      defaultEntry: () => ({
-        type: 'submenu',
-        label: 'Default for new questions',
-        icon: ListPlus,
-        items: choiceEntries(
-          STATUS_CHOICES,
-          useNewRecordDefaults.getState().questions.status,
-          (status) => setNewRecordDefaults('questions', { status }),
-        ),
-      }),
+      defaultEntry: choiceDefaultEntry('questions', 'status', STATUS_CHOICES),
     },
     {
       id: 'priority',
@@ -143,16 +139,7 @@ export function useQuestionColumns({
       render: (question) => <PriorityBadge priority={question.priority} />,
       edit: (question, anchor) =>
         questionActions.choosePriority(anchor, [question.id], question.priority),
-      defaultEntry: () => ({
-        type: 'submenu',
-        label: 'Default for new questions',
-        icon: ListPlus,
-        items: choiceEntries(
-          PRIORITY_CHOICES,
-          useNewRecordDefaults.getState().questions.priority,
-          (priority) => setNewRecordDefaults('questions', { priority }),
-        ),
-      }),
+      defaultEntry: choiceDefaultEntry('questions', 'priority', PRIORITY_CHOICES),
     },
     {
       id: 'confidence',
@@ -164,16 +151,7 @@ export function useQuestionColumns({
       ),
       edit: (question, anchor) =>
         questionActions.chooseConfidence(anchor, [question.id], question.confidence),
-      defaultEntry: () => ({
-        type: 'submenu',
-        label: 'Default for new questions',
-        icon: ListPlus,
-        items: choiceEntries(
-          RATING_CHOICES,
-          useNewRecordDefaults.getState().questions.confidence ?? 0,
-          (value) => setNewRecordDefaults('questions', { confidence: value === 0 ? null : value }),
-        ),
-      }),
+      defaultEntry: choiceDefaultEntry('questions', 'confidence', CONFIDENCE_OR_NONE),
     },
     {
       id: 'note',

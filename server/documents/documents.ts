@@ -56,16 +56,13 @@ export function textEdit(
   fromAi?: FromAi,
 ): Step<EditedText> {
   const target = targetOf(id);
+  const { documentIds: _, ...selections } = target;
   const sent = changes.flatMap((it) => it.sent ?? []);
   const isWholeText = changes.some(({ overwrites }) => overwrites === 'everything');
   const needsVersion = fromAi ? changes.some(({ overwrites }) => overwrites) : isWholeText;
   const isEarlier = changes.some((it) => it.isEarlier);
   const load: Selection[] = [
-    target.documents,
-    target.concepts,
-    target.questions,
-    target.attempts,
-    target.templates,
+    ...Object.values(selections),
     ...loadShown(referencesIn(sent), target),
   ];
   return {
@@ -73,18 +70,14 @@ export function textEdit(
     change: (copy) => {
       const everything = <K extends TableName>(table: K) =>
         copy.list(table).map((value) => copy.found(table, value.id));
-      const {
-        documentId,
-        document,
-        blocks: before,
-        owner,
-      } = textOf(id, {
+      const owners: Required<Parameters<typeof textOf>[1]> = {
         documents: everything('documents'),
         concepts: everything('concepts'),
         questions: everything('questions'),
         attempts: everything('attempts'),
         templates: everything('templates'),
-      });
+      };
+      const { documentId, document, blocks: before, owner } = textOf(id, owners);
       if (owner?.table === 'attempts') {
         throw new ApiError(
           'forbidden',

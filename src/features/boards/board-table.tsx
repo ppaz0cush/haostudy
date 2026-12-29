@@ -1,20 +1,19 @@
-import { ListPlus, PenTool, Workflow } from 'lucide-react';
+import { PenTool, Workflow } from 'lucide-react';
 import { Link } from 'react-router';
-import {
-  APP_SCOPE,
-  selectNodesByBoard,
-  setNewRecordDefaults,
-  useEntities,
-  useNewRecordDefaults,
-} from '@/data';
+import { APP_SCOPE, selectNodesByBoard, useEntities } from '@/data';
 import { drawingOf, type Board, type BoardView } from '@/domain';
-import { dateColumns, PRIORITY_CHOICES, PriorityBadge } from '@/features/knowledge';
+import {
+  choiceDefaultEntry,
+  dateColumns,
+  PRIORITY_CHOICES,
+  PriorityBadge,
+} from '@/features/knowledge';
 import { createTableViewStore, storeForEach } from '@/features/table-views';
 import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
 import { topicDefaultEntry, TopicTags, useTopicGrouping } from '@/features/topics';
 import { routes } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
-import { choiceEntries, choiceGroup, compareChoices } from '@/shared/ui/choices';
+import { choiceGroup, compareChoices } from '@/shared/ui/choices';
 import { CELL_TEXT, type DataTableColumn, type TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { boardActions, chooseBoardTopics } from './board-actions';
@@ -103,16 +102,7 @@ export function useBoardColumns({
       render: (board) => <PriorityBadge priority={board.priority} />,
       edit: (board, anchor) =>
         boardActions.choosePriority(anchor, [board.id], board.priority, APP_SCOPE),
-      defaultEntry: () => ({
-        type: 'submenu',
-        label: 'Default for new boards',
-        icon: ListPlus,
-        items: choiceEntries(
-          PRIORITY_CHOICES,
-          useNewRecordDefaults.getState().boards.priority,
-          (priority) => setNewRecordDefaults('boards', { priority }),
-        ),
-      }),
+      defaultEntry: choiceDefaultEntry('boards', 'priority', PRIORITY_CHOICES),
     },
     {
       id: 'concepts',

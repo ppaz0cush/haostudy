@@ -1,9 +1,8 @@
-import { Flag, Lightbulb } from 'lucide-react';
+import { Flag } from 'lucide-react';
 import { useRef } from 'react';
-import { useEntities } from '@/data';
-import type { BoardField, BoardFilter, Id } from '@/domain';
+import type { BoardField, BoardFilter } from '@/domain';
 import {
-  ConceptPicker,
+  KnowledgeFilter,
   PRIORITY_CHOICES,
   PRIORITY_CONDITION,
   useKnowledgeCondition,
@@ -15,7 +14,6 @@ import { TopicFilter } from '@/features/topics';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { ChoiceFilter } from '@/shared/ui/FilterButton';
 import { SearchInput } from '@/shared/ui/Input';
-import { LinkFilter } from '@/shared/ui/LinkFilter';
 
 interface BoardFiltersProps {
   view: Pick<TableView<BoardFilter>, 'filter' | 'setFilter' | 'liveFilter'>;
@@ -30,10 +28,8 @@ const useBoardConditions = (): ConditionFieldChoice<BoardField>[] => [
 
 export function BoardFilters({ view }: BoardFiltersProps) {
   const { filter, setFilter, liveFilter } = view;
-  const concepts = useEntities((state) => state.concepts);
   const conditionFields = useBoardConditions();
   const search = useRef<HTMLInputElement>(null);
-  const chooseConcepts = (conceptIds: Id[]) => setFilter({ conceptIds });
   useShortcut(SHORTCUTS.tableFilter.keys, () => search.current?.select());
 
   return (
@@ -52,21 +48,11 @@ export function BoardFilters({ view }: BoardFiltersProps) {
         onChange={(topicIds) => setFilter({ topicIds })}
         onMatchChange={(topicMatch) => setFilter({ topicMatch })}
       />
-      <LinkFilter
-        icon={Lightbulb}
-        label="Knowledge"
+      <KnowledgeFilter
         value={liveFilter('conceptIds')}
         match={liveFilter('conceptMatch')}
-        onChange={chooseConcepts}
+        onChange={(conceptIds) => setFilter({ conceptIds })}
         onMatchChange={(conceptMatch) => setFilter({ conceptMatch })}
-        nameOf={(id) => concepts.get(id)?.title ?? 'Deleted concept'}
-        picker={
-          <ConceptPicker
-            value={liveFilter('conceptIds')}
-            onChange={chooseConcepts}
-            canCreate={false}
-          />
-        }
       />
       <ChoiceFilter
         icon={Flag}

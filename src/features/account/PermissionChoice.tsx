@@ -2,11 +2,15 @@ import type { Permission } from '@/contract';
 import { RadioGroup } from '@/shared/ui/RadioGroup';
 
 const CHOICES: readonly { value: Permission; label: string; hint: string }[] = [
-  { value: 'read', label: 'Read only', hint: 'Sees everything here, and changes nothing.' },
+  {
+    value: 'read',
+    label: 'Read only',
+    hint: 'Sees everything, also settings, history and the trash. Changes nothing.',
+  },
   {
     value: 'write',
     label: 'Read and write',
-    hint: 'Also adds, changes and deletes. Only you draw and delete for good.',
+    hint: 'Also adds, changes and deletes. Only you can draw, delete for good, change the password and connect AIs.',
   },
 ];
 

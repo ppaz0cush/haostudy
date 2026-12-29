@@ -10,7 +10,7 @@ export {
 } from './condition-fields';
 export { showConceptTab } from './concept-tab';
 export { ConceptPanel } from './ConceptPanel';
-export { ConceptPicker, openConceptPicker } from './ConceptPicker';
+export { openConceptPicker } from './ConceptPicker';
 export { ConceptQuickAdd } from './ConceptQuickAdd';
 export { ConceptTable } from './ConceptTable';
 export {
@@ -22,6 +22,8 @@ export {
 export { openConnectionPicker } from './ConnectionPicker';
 export { useLastConnection } from './last-connection';
 export { PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
+export { KnowledgeFilter } from './KnowledgeFilter';
 export { noteJustCreated, openNewConcept } from './new-concept';
+export { choiceDefaultEntry } from './new-record-default';
 export { openNewQuestion, openNewQuestionFor } from './new-question';
 export { DateProperties, dateColumns, openDatesEditor } from './record-dates';

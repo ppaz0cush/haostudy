@@ -92,6 +92,7 @@ export {
   createNewQuestion,
   setNewRecordDefaults,
   useNewRecordDefaults,
+  type NewRecordDefaults,
 } from './new-records';
 export { adoptOwnerless, readOwnerless } from './ownerless';
 export { persistence, useSaveStatus } from './persistence';
