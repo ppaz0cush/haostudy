@@ -20,8 +20,6 @@ import {
   changeOfState,
   priorityField,
   priorityFilter,
-  referenceSchema,
-  sentReferenceSchema,
   statusField,
   statusFilter,
   linkMatch,
@@ -52,11 +50,6 @@ const content = {
   status: statusField,
   priority: priorityField,
 };
-const REFERENCES =
-  'Addresses outside of HaoStudy that the question comes from, such as the problem at LeetCode. The user sees them before the answer';
-const references = z.array(sentReferenceSchema).meta({
-  description: `${REFERENCES}. The list is replaced as a whole, so send all of them`,
-});
 const confidence = confidenceField.nullable().meta({
   description: `How well the user could answer the last time: ${SCALE}. Null: not rated yet. Below 4, the question needs practice`,
 });
@@ -68,7 +61,6 @@ export const questionSchema = named(
       id: z.string(),
       version: versionField,
       ...content,
-      references: z.array(referenceSchema).meta({ description: REFERENCES }),
       confidence,
       lastReviewedAt: z.iso.datetime().nullable(),
       reviewCount: z.int().meta({ description: 'How often the user has practiced it' }),
@@ -93,7 +85,6 @@ export const questionSchema = named(
     conceptIds: ['cpt_cache_aside'],
     status: 'learning',
     priority: 'high',
-    references: [{ id: 'ref_01', title: 'Design a cache', url: 'https://example.com/cache' }],
     confidence: 2,
     lastReviewedAt: '2026-12-18T08:12:40.000Z',
     reviewCount: 3,
@@ -232,7 +223,7 @@ export type QuestionDetail = z.output<typeof questionDetailSchema>;
 export const newQuestionSchema = named(
   'NewQuestion',
   z
-    .strictObject({ ...content, references })
+    .strictObject({ ...content })
     .partial()
     .extend({ title: content.title, answer: newTextSchema.optional() }),
   {
@@ -247,7 +238,7 @@ export type NewQuestion = z.output<typeof newQuestionSchema>;
 export const questionChangeSchema = named(
   'QuestionChange',
   z
-    .strictObject({ ...content, references, confidence, ...changeOfState, ...changeOfDates })
+    .strictObject({ ...content, confidence, ...changeOfState, ...changeOfDates })
     .partial()
     .meta({
       description:
@@ -268,7 +259,6 @@ export const toQuestion = ({ version, value }: Found<'questions'>): QuestionAnsw
     conceptIds: [...value.conceptIds],
     status: value.status,
     priority: value.priority,
-    references: value.references.map(({ id, title, url }) => ({ id, title, url })),
     confidence: value.confidence,
     lastReviewedAt: value.lastReviewedAt,
     reviewCount: value.reviewCount,

@@ -200,10 +200,6 @@ export function awkwardContent(): WorkspaceSnapshot {
     subpageIds: ['sub_2', 'sub_1'],
     status: 'learning' as const,
     priority: 'high' as const,
-    references: [
-      { id: 'r2', title: 'Second first', url: 'https://example.com/#ü?x="1"' },
-      { id: 'r1', title: '', url: '' },
-    ],
     documentId,
     archivedAt: null,
     ...editable,
@@ -308,9 +304,6 @@ export function awkwardContent(): WorkspaceSnapshot {
           confidence: 3,
           lastReviewedAt: AT,
           reviewCount: 1,
-          references: [
-            { id: 'ref_1', title: AWKWARD_TEXT[4]!, url: 'https://example.com/?q=1&r=2' },
-          ],
           archivedAt: null,
           ...editable,
         },

@@ -74,7 +74,7 @@ The app SHALL show and restore earlier versions of the drawings in a text in the
 
 ### Requirement: Earlier values of the other fields
 
-The app SHALL show what the title, description, note, status, priority, confidence, topics, related knowledge, references and dates of a concept or question were before, when they were changed and by whom, and SHALL restore a single value.
+The app SHALL show what the title, description, note, status, priority, confidence, topics, related knowledge and dates of a concept or question were before, when they were changed and by whom, and SHALL restore a single value.
 
 #### Scenario: Overruled by another computer
 

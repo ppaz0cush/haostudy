@@ -32,7 +32,7 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 - **Flat inputs, with the names of the API** (`topicIds`). No references, no choice between objects: Gemini and others do not understand them.
 - **At most 40,000 characters for an answer**, 2,000 for a description, 80,000 for the list of all tools. A tool makes pages (`fitting`) or parts (`partOf`)
   itself and says how to go on. `mcp.ts` refuses what is still too long, instead of letting the AI cut it off unseen.
-- **What was published stays.** ChatGPT keeps the list of tools as it was on the day of connecting. New tools and new optional inputs are fine, everything else would break it.
+- **What was published stays.** ChatGPT keeps the list of tools as it was on the day of connecting. New tools and new optional inputs are fine, everything else would break it. (`references` went once, before any AI had changed anything.)
 - **The answers of `search` and `fetch` have the form that ChatGPT asks for** (`output`), and only these two. Something may be added to it.
 - **10 ms of computing at Cloudflare.** `npm run test:perf` measures the largest answers (`src/data/testing-ai.ts`).
 - What was asked for is never logged.

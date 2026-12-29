@@ -7,6 +7,7 @@ import {
   migrateSnapshot,
   PARENTS_FIRST,
   type Migration,
+  type TableName,
   type WorkspaceSnapshot,
 } from '@/contract';
 import { openZip } from '@/data/zip';
@@ -182,6 +183,15 @@ function compareBothUpgrades(
  * The version before has to understand what the new one stores: that is what makes it possible to take back a change without
  * losing what was written since (docs/maintenance.md). So a changed meaning is a new property, and the old one stays.
  */
+/**
+ * What was given up for good although data is only supposed to grow, because nobody had ever used it and the user asked for
+ * it: the links to other websites (version 14). Add nothing here that has a value in anybody's data.
+ */
+const GIVEN_UP: { readonly [K in TableName]?: readonly string[] } = {
+  concepts: ['references'],
+  questions: ['references'],
+};
+
 function expectOnlyAdditions(example: { data: string }, next: readonly Migration[] = []): void {
   const { schemaVersion, ...data } = JSON.parse(example.data) as Records;
   const upgraded = migrateSnapshot(
@@ -191,7 +201,13 @@ function expectOnlyAdditions(example: { data: string }, next: readonly Migration
   );
   const [before, after] = [data, upgraded].map((all) => ({ ...all, ...all.collections }));
   for (const table of PARENTS_FIRST) {
-    const records = before![table] ?? [];
+    const givenUp = GIVEN_UP[table] ?? [];
+    const records = (before![table] ?? []).map(
+      (record) =>
+        Object.fromEntries(
+          Object.entries(record).filter(([name]) => !givenUp.includes(name)),
+        ) as typeof record,
+    );
     const ids = new Set(records.map(({ id }) => id));
     expect(
       after![table].filter(({ id }) => ids.has(id)),

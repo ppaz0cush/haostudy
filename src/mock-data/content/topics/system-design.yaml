@@ -10,9 +10,6 @@ concepts:
     description: Scalability describes whether a system keeps meeting latency and throughput targets as concurrent work or stored data increases.
     status: solid
     priority: high
-    links:
-      - title: AWS Scaling Overview
-        url: https://aws.amazon.com/builders-library/
     doc: |
       Scalability is not simply “add more servers.” It is the ability to preserve response-time and correctness targets while demand grows. A system can scale writes, reads or stored state differently, so identify the bottleneck before choosing hardware or architecture.
 

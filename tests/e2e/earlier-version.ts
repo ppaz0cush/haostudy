@@ -8,7 +8,6 @@ export const oldConcept = {
   description: '  Spaces and  mistaks stay ',
   documentId: 'doc_old',
   topicIds: ['top_gone'],
-  references: [],
   status: 'needs-review',
   priority: 'high',
   archivedAt: null,

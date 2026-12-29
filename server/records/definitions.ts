@@ -4,9 +4,7 @@ import type { TableName, WireRecords } from '@/contract';
 export type Field =
   | { kind: 'value' | 'boolean' | 'json'; column: string }
   /** A list of ids: one row each, in a table of its own. */
-  | { kind: 'ids'; table: string; owner: string; item: string }
-  /** Small objects that only exist within the record, such as links: one row each, too. */
-  | { kind: 'parts'; table: string; owner: string; columns: Readonly<Record<string, string>> };
+  | { kind: 'ids'; table: string; owner: string; item: string };
 
 export interface RecordDefinition {
   table: string;
@@ -22,13 +20,6 @@ const ids = (table: string, owner: string, item: string): Field => ({
   table,
   owner,
   item,
-});
-/** Addresses outside of the app. */
-const links = (table: string, owner: string): Field => ({
-  kind: 'parts',
-  table,
-  owner,
-  columns: { id: 'id', title: 'title', url: 'url' },
 });
 
 const id = value('id');
@@ -98,7 +89,6 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     subpageIds: ids('concept_subpages', 'concept_id', 'subpage_id'),
     status: value('status'),
     priority: value('priority'),
-    references: links('concept_references', 'concept_id'),
     documentId: value('document_id'),
     archivedAt,
     ...timestamps,
@@ -159,7 +149,6 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     confidence: value('confidence'),
     lastReviewedAt: value('last_reviewed_at'),
     reviewCount: value('review_count'),
-    references: links('question_references', 'question_id'),
     archivedAt,
     ...timestamps,
     datesSetAt,
@@ -197,4 +186,16 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     order: value('sort_order'),
     ...timestamps,
   }),
+};
+
+/**
+ * Lists that no record has any more: the links to other websites, until version 14 of the data format. The version before
+ * reads these tables after going back to it, so they stay as they are. Only when a record is deleted, its rows go with it,
+ * because the database would refuse otherwise.
+ */
+export const UNUSED_LISTS: {
+  readonly [K in TableName]?: readonly { table: string; owner: string }[];
+} = {
+  concepts: [{ table: 'concept_references', owner: 'concept_id' }],
+  questions: [{ table: 'question_references', owner: 'question_id' }],
 };

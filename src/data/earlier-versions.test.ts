@@ -56,7 +56,6 @@ const outline = ({ collections, documents, attachments }: WorkspaceSnapshot) => 
       concept.status,
       concept.priority,
       concept.topicIds.map((id) => topics.get(id)).join(),
-      concept.references.map(({ url }) => url).join(),
       concept.archivedAt === null ? 'active' : 'archived',
     ]),
     connections: collections.relationships.map(({ sourceId, targetId, typeId, label }) => [
@@ -120,17 +119,9 @@ const EXPECTED: ReturnType<typeof outline> = {
     ['Messaging', 'gray'],
   ],
   concepts: [
-    [
-      'Redis',
-      'Data structures in memory',
-      'solid',
-      'high',
-      'Databases,Messaging',
-      'https://redis.io/docs',
-      'active',
-    ],
-    ['Kafka', '', 'editing', 'medium', 'Messaging', '', 'active'],
-    ['Lua', '', 'new', 'medium', '', '', 'archived'],
+    ['Redis', 'Data structures in memory', 'solid', 'high', 'Databases,Messaging', 'active'],
+    ['Kafka', '', 'editing', 'medium', 'Messaging', 'active'],
+    ['Lua', '', 'new', 'medium', '', 'archived'],
   ],
   connections: [
     ['Kafka', 'uses', 'Redis', 'caches in'],

@@ -19,7 +19,6 @@ export function createQuestion(tx: Tx, draft: QuestionDraft): Question {
     confidence: null,
     lastReviewedAt: null,
     reviewCount: 0,
-    references: [],
     archivedAt: null,
     ...draft,
     title: draft.title.trim(),

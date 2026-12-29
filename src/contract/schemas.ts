@@ -33,7 +33,6 @@ const ids = z.array(id);
 const date = z.iso.datetime();
 const timestamps = { createdAt: date, updatedAt: date };
 const editableTimestamps = { ...timestamps, datesSetAt: date.nullable() };
-const references = z.array(z.object({ id, title: z.string(), url: z.string() }));
 const archivable = { archivedAt: date.nullable() };
 
 const tableLayoutSchema = z.object({
@@ -101,7 +100,6 @@ export const COLLECTION_SCHEMAS = {
     subpageIds: ids,
     status: z.enum(STATUSES),
     priority: z.enum(PRIORITIES),
-    references,
     documentId: id.nullable(),
     ...archivable,
     ...editableTimestamps,
@@ -160,7 +158,6 @@ export const COLLECTION_SCHEMAS = {
     confidence: z.literal(CONFIDENCE_LEVELS).nullable(),
     lastReviewedAt: date.nullable(),
     reviewCount: z.number(),
-    references,
     ...archivable,
     ...editableTimestamps,
   }),

@@ -73,6 +73,11 @@ and earlier data that has pages cannot be deleted there.
 
 After going back to data format 12, the first view of a page is there twice: the one that is built in there, and the saved "All".
 
+The links of concepts and questions to other websites (`references`, until data format 13) are the one exception to the rule: nobody had used them, and the user wanted them gone
+everywhere, so format 14 takes them out of every record, backup and earlier version. Their tables stay, because the version before reads them (`UNUSED_LISTS` in
+`server/records/definitions.ts`). After going back to 13, a concept or question that was deleted in the meantime can only be restored once the newer version is
+back, and the same is true for undoing such a deletion of an AI.
+
 After going back to a version without AI activity (before `0011_ai_activity.sql`), nothing is noted there, and earlier versions of texts are thinned out although a note needs them. When the newer version is
 back, what was noted before can still be undone. What programs have changed in between counts as changed by the user, and a text whose earlier version is gone stays as it is, with this reason.
 What was deleted for good there still has its notes. The daily tidying of the newer version removes them, so that nobody can bring it back.

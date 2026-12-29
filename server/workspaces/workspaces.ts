@@ -10,7 +10,7 @@ import {
 import { nowIso } from '@/domain';
 import { ApiError } from '../http/errors';
 import { DERIVED_TABLES } from '../maintenance/tables';
-import { DEFINITIONS } from '../records/definitions';
+import { DEFINITIONS, UNUSED_LISTS } from '../records/definitions';
 
 export interface WorkspaceRow {
   id: string;
@@ -179,6 +179,7 @@ export const WORKSPACE_TABLES: readonly string[] = [
   ...RECORD_TABLES.flatMap(({ fields }) =>
     Object.values(fields).flatMap((field) => ('table' in field ? [field.table] : [])),
   ),
+  ...Object.values(UNUSED_LISTS).flatMap((lists) => lists.map(({ table }) => table)),
   ...RECORD_TABLES.map(({ table }) => table),
   ...DERIVED_TABLES,
   'changes',

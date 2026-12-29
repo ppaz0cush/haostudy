@@ -10,7 +10,7 @@ import {
   type Id,
   type QuestionReview,
 } from '@/domain';
-import type { Position } from '@/contract';
+import { currentSchemaVersion, type Position } from '@/contract';
 import { UI } from '@/shared/config/ui-config';
 import { keepBelongings, mentions } from './belongings';
 import { isDocumentKnown, receiveDocument } from './documents';
@@ -32,10 +32,10 @@ import { publish } from './publish';
 import { keyOf } from './record-key';
 
 /**
- * Tabs that still run a version from before the server use the name "haostudy", and would not understand
- * these messages.
+ * Only tabs with the same version of the data format talk to each other: one that was opened before an update could not show
+ * the records of the new version. It hears from the server that it has to be loaded again.
  */
-const CHANNEL = 'haostudy-sync';
+const CHANNEL = `haostudy-sync-${currentSchemaVersion()}`;
 
 type Message = { workspaceId: string } &
   /** Saves another request for tabs that know everything up to `previous`. */

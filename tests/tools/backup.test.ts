@@ -151,6 +151,12 @@ describe('a backup', () => {
     expect(verification.passed).toHaveLength(5);
   });
 
+  it('is not damaged because it still has links from before version 14, which no record has any more', async () => {
+    const { problems, passed } = await verify('src/data/earlier-versions/version-13-complete.zip');
+    expect(problems).toEqual([]);
+    expect(passed).toContain('Restoring data.json and comparing both');
+  });
+
   it('says which files were lost before, and keeps everything else', async () => {
     const data = await filledData();
     const [lost] = valuesOf(data, "SELECT sha256 FROM attachments WHERE id = 'att_notes'");

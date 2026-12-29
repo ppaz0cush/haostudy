@@ -150,17 +150,10 @@ export function editConcept(world: World, tab: OpenTab): void {
     { description: words.invent('description') },
     { status: 'solid' as const },
     { topicIds },
-    { references: [...concept.references, inventReference(world)] },
   ])!;
   const label = `changes ${Object.keys(patch).join()} of ${concept.id}`;
   change(world, tab, label, 'replaces', (tx) => updateConcepts(tx, [concept.id], patch));
 }
-
-const inventReference = ({ words }: World) => ({
-  id: `ref_${words.size}`,
-  title: words.invent('source'),
-  url: 'http://x',
-});
 
 export function editQuestion(world: World, tab: OpenTab): void {
   const question = pickQuestion(world, tab);
@@ -172,7 +165,6 @@ export function editQuestion(world: World, tab: OpenTab): void {
     { note: words.invent('note') },
     { priority: 'high' as const },
     { conceptIds: concept ? [concept.id] : [] },
-    { references: [...question.references, inventReference(world)] },
   ])!;
   const label = `changes ${Object.keys(patch).join()} of ${question.id}`;
   change(world, tab, label, 'replaces', (tx) => updateQuestions(tx, [question.id], patch));

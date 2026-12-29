@@ -149,15 +149,6 @@ The app SHALL keep one note per question for what to remember next time, such as
 - **WHEN** the user closes the page or goes to another question right after typing
 - **THEN** the note is complete and belongs to the question it was written for
 
-### Requirement: Links
-
-The app SHALL keep links to where a question comes from, such as the problem at LeetCode or an article, as concepts have them.
-
-#### Scenario: Before the answer
-
-- **WHEN** a question with links is opened or practiced and its answer is still hidden
-- **THEN** its links are shown, because they lead to the task and not to the user's answer
-
 ### Requirement: Mentioned in
 
 The app SHALL show on the page and in the side panel of a question which concepts and other questions link to it in their text, in the same way as for a concept (see `knowledge`).

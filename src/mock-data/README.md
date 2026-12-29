@@ -24,11 +24,6 @@ concepts:
     description: The application checks the cache first and fills it from the database after a miss.
     status: solid # new | editing | learning | solid
     priority: high # high | medium | low
-    links:
-      - {
-          title: Azure Architecture Center,
-          url: https://learn.microsoft.com/azure/architecture/patterns/cache-aside,
-        }
     doc: |
       Opening paragraph that explains the idea in plain words.
 

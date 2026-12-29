@@ -11,7 +11,7 @@ import { DEFINITIONS, type Field } from '../../server/records/definitions.ts';
 import { quoteName } from './tables.ts';
 
 type Row = Record<string, SQLOutputValue>;
-type Parts = Extract<Field, { kind: 'ids' | 'parts' }>;
+type Parts = Extract<Field, { kind: 'ids' }>;
 
 /** Everything in one workspace, as the API sends it. */
 export type WireTables = { [T in TableName]: WireRecords[T][] };
@@ -62,14 +62,7 @@ function readerOf(db: DatabaseSync, workspaceId: string, field: Field): (row: Ro
     return kind === 'json' ? (row) => JSON.parse(String(row[column])) : (row) => row[column];
   }
   const lists = Map.groupBy(readLists(db, workspaceId, field), (item) => item[field.owner]);
-  return (row) =>
-    (lists.get(row.id) ?? []).map((item) =>
-      field.kind === 'ids'
-        ? item[field.item]
-        : Object.fromEntries(
-            Object.entries(field.columns).map(([name, column]) => [name, item[column]]),
-          ),
-    );
+  return (row) => (lists.get(row.id) ?? []).map((item) => item[field.item]);
 }
 
 const readLists = (db: DatabaseSync, workspaceId: string, { table, owner }: Parts): Row[] =>

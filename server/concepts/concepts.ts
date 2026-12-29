@@ -22,14 +22,7 @@ import {
 } from '../shared/conditions';
 import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
-import {
-  acceptReferences,
-  changeArchived,
-  changeDates,
-  hasOneOf,
-  hasState,
-  ORDERS,
-} from '../shared/fields';
+import { changeArchived, changeDates, hasOneOf, hasState, ORDERS } from '../shared/fields';
 import { listPage, type Page } from '../shared/pages';
 import { read } from '../shared/read';
 import { notFound, requireReferences, requireSubpages } from '../shared/references';
@@ -169,9 +162,8 @@ export async function getConcept(
   };
 }
 
-export function newConcept({ document, references, ...draft }: NewConcept): Step<ConceptAnswer> {
+export function newConcept({ document, ...draft }: NewConcept): Step<ConceptAnswer> {
   const text = firstText(document);
-  const accepted = acceptReferences(references);
   return {
     load: [
       none('concepts'),
@@ -182,7 +174,7 @@ export function newConcept({ document, references, ...draft }: NewConcept): Step
     change: (copy) => {
       requireSubpages(copy, 'concepts', draft.subpageIds);
       requireReferences(copy, 'topics', 'body.topicIds', draft.topicIds);
-      const { id } = createConcept(copy, { ...draft, ...(accepted && { references: accepted }) });
+      const { id } = createConcept(copy, draft);
       text.write(copy, 'concepts', id);
       return toConcept(copy.found('concepts', id));
     },
@@ -194,7 +186,7 @@ export const addConcept = (editor: Editor, draft: NewConcept): Promise<ConceptAn
 
 export const conceptChange = (
   id: Id,
-  { archived, createdAt, updatedAt, references, ...content }: ConceptChange,
+  { archived, createdAt, updatedAt, ...content }: ConceptChange,
 ): RecordStep<'concepts', ConceptAnswer> => ({
   table: 'concepts',
   id,
@@ -202,10 +194,7 @@ export const conceptChange = (
   change: (copy, concept) => {
     requireSubpages(copy, 'concepts', content.subpageIds);
     requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
-    const patch = differing(concept, {
-      ...content,
-      references: acceptReferences(references, concept.references),
-    });
+    const patch = differing(concept, content);
     if (patch) updateConcepts(copy, [id], patch);
     changeArchived(copy, 'concepts', id, archived);
     changeDates(copy, 'concepts', id, { createdAt, updatedAt });

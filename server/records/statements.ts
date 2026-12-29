@@ -1,5 +1,5 @@
 import { isContentTable, PARENTS_FIRST, type TableName } from '@/contract';
-import { DEFINITIONS, type Field, type RecordDefinition } from './definitions';
+import { DEFINITIONS, UNUSED_LISTS, type Field, type RecordDefinition } from './definitions';
 
 /**
  * All SQL for records. Lists of records are passed as one JSON parameter and taken apart by SQLite, for two
@@ -24,12 +24,8 @@ function expressionOf(field: Field): string {
       return `json(iif(t.${field.column}, 'true', 'false'))`;
     case 'json':
       return `json(t.${field.column})`;
-    case 'ids':
+    default:
       return listOf(field, `l.${field.item}`);
-    default: {
-      const parts = Object.entries(field.columns).map(([name, column]) => `'${name}', l.${column}`);
-      return listOf(field, `json_object(${parts.join(', ')})`);
-    }
   }
 }
 
@@ -39,14 +35,14 @@ const listOf = ({ table, owner }: { table: string; owner: string }, item: string
 /** What a column gets from the record in the row `r` of `json_each`. */
 const columnsOf = ({ fields }: RecordDefinition): [column: string, source: string][] =>
   Object.entries(fields).flatMap(([name, field]): [string, string][] => {
-    if (field.kind === 'ids' || field.kind === 'parts') return [];
+    if (field.kind === 'ids') return [];
     const source = `r.value->${field.kind === 'json' ? '' : '>'}'$.${name}'`;
     return [[field.column, field.kind === 'json' ? `nullif(${source}, 'null')` : source]];
   });
 
 const listsOf = ({ fields }: RecordDefinition) =>
   Object.entries(fields).flatMap(([name, field]) =>
-    field.kind === 'ids' || field.kind === 'parts' ? [{ name, field }] : [],
+    field.kind === 'ids' ? [{ name, field }] : [],
   );
 
 /** Within the list `name` of the record in the row `r`. */
@@ -89,7 +85,9 @@ function putFor(definition: RecordDefinition, isContent: boolean): string {
       .join(', ')}`;
 }
 
-function sqlFor(definition: RecordDefinition, isContent: boolean): TableSql {
+function sqlFor(records: TableName): TableSql {
+  const definition = DEFINITIONS[records];
+  const isContent = isContentTable(records);
   const { table } = definition;
   const record = recordExpression(definition);
   const select = `SELECT t.id, t.revision, ${record} AS record FROM ${table} t WHERE t.workspace_id = ?1`;
@@ -99,33 +97,30 @@ function sqlFor(definition: RecordDefinition, isContent: boolean): TableSql {
     record,
     put: putFor(definition, isContent),
     putLists: listsOf(definition).map(({ name, field }) => {
-      const items: [string, string][] =
-        field.kind === 'ids'
-          ? [[field.item, 'l.value']]
-          : Object.entries(field.columns).map(([key, column]) => [column, `l.value->>'$.${key}'`]);
-      const changing = [...items.map(([column]) => column), 'position'];
       // Rows that are the same already are not written: the number of written rows per day is limited.
-      return `INSERT INTO ${field.table} (workspace_id, ${field.owner}, ${items.map(([column]) => column).join(', ')}, position)
-        SELECT ?1, ${RECORD_ID}, ${items.map(([, source]) => source).join(', ')}, l.key
+      return `INSERT INTO ${field.table} (workspace_id, ${field.owner}, ${field.item}, position)
+        SELECT ?1, ${RECORD_ID}, l.value, l.key
         FROM json_each(?2) r, ${itemsOf(name)} WHERE true
-        ON CONFLICT DO UPDATE SET ${changing.map((column) => `${column} = excluded.${column}`).join(', ')}
-        WHERE ${changing.map((column) => `${column} IS NOT excluded.${column}`).join(' OR ')}`;
+        ON CONFLICT DO UPDATE SET ${field.item} = excluded.${field.item}, position = excluded.position
+        WHERE ${field.item} IS NOT excluded.${field.item} OR position IS NOT excluded.position`;
     }),
-    trimLists: listsOf(definition).map(({ name, field }) => {
-      const [item, source] =
-        field.kind === 'ids' ? [field.item, 'l.value'] : ['id', `l.value->>'$.id'`];
-      return `DELETE FROM ${field.table} WHERE workspace_id = ?1
+    trimLists: listsOf(definition).map(
+      ({ name, field }) => `DELETE FROM ${field.table} WHERE workspace_id = ?1
         AND ${field.owner} IN (SELECT ${RECORD_ID} FROM json_each(?2) r)
-        AND (${field.owner}, ${item}) NOT IN (SELECT ${RECORD_ID}, ${source} FROM json_each(?2) r, ${itemsOf(name)})`;
-    }),
-    removeLists: listsOf(definition).map(
-      ({ field }) =>
-        `DELETE FROM ${field.table} WHERE workspace_id = ?1 AND ${field.owner} IN (SELECT value FROM json_each(?2))`,
+        AND (${field.owner}, ${field.item}) NOT IN (SELECT ${RECORD_ID}, l.value FROM json_each(?2) r, ${itemsOf(name)})`,
+    ),
+    removeLists: [
+      ...listsOf(definition).map(({ field }) => field),
+      ...(UNUSED_LISTS[records] ?? []),
+    ].map(
+      (list) =>
+        `DELETE FROM ${list.table} WHERE workspace_id = ?1 AND ${list.owner} IN (SELECT value FROM json_each(?2))`,
     ),
     remove: `DELETE FROM ${table} WHERE workspace_id = ?1 AND id IN (SELECT value FROM json_each(?2))`,
   };
 }
 
-export const SQL = Object.fromEntries(
-  PARENTS_FIRST.map((name) => [name, sqlFor(DEFINITIONS[name], isContentTable(name))]),
-) as Record<TableName, TableSql>;
+export const SQL = Object.fromEntries(PARENTS_FIRST.map((name) => [name, sqlFor(name)])) as Record<
+  TableName,
+  TableSql
+>;
