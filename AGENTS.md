@@ -32,6 +32,7 @@ do not report its absence as a problem. A desktop window down to about 1,000 pix
   and empty texts.
 - `npm run check` and `npm run test:e2e` pass. So do `npx vitest run --project tools` when stored data, tools or libraries have changed, and `npm run test:perf`
   when something could have become slower. What is new or repaired has a test that fails without it.
+  For all scenarios together and the tools, a green "Check" at GitHub is enough.
 - Every backup that was ever made still opens with everything in it, and the website can go back to the version from before without losing anything
   ([what is stored](docs/database.md)).
 - What was moved, restored or converted is complete because every value was compared (`npm run tool -- compare`), not because the numbers look right.

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 const FOLDER = '.github/workflows';
 const workflows = Object.fromEntries(
@@ -26,6 +27,22 @@ describe('the workflows on GitHub', () => {
   it('check every push and every proposal, without any key', () => {
     expect(startsOf(workflows['check.yml']!)).toEqual(['push', 'pull_request']);
     expect(workflows['check.yml']).not.toContain('secrets.');
+  });
+
+  it('leave out no scenario when several computers share them', () => {
+    const { jobs } = parse(workflows['check.yml']!) as {
+      jobs: { scenarios: { strategy: { matrix: { part: { tests: string }[] } } } };
+    };
+    const parts = jobs.scenarios.strategy.matrix.part.map(({ tests }) => tests);
+    const alone = parts.filter((tests) => !tests.includes('--shard'));
+    expect(alone).toHaveLength(1);
+    const count = parts.length - 1;
+    expect(parts.filter((tests) => tests.includes('--shard'))).toEqual(
+      Array.from(
+        { length: count },
+        (_, index) => `--grep-invert ${alone[0]} --shard=${index + 1}/${count}`,
+      ),
+    );
   });
 
   it('never put anything of the user where everybody can download it', () => {

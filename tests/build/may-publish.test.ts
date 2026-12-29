@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findCommit, type AskGitHub } from '../../tools/release/may-publish.ts';
+import type { AskGitHub } from '../../tools/release/github.ts';
+import { findCommit } from '../../tools/release/may-publish.ts';
 
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 const request = { commit: SHA.slice(0, 7), startedFrom: 'refs/heads/main', isConfirmed: false };
