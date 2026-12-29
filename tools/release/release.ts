@@ -1,11 +1,12 @@
 import type { Production } from './production.ts';
 import { AddressError } from './smoke-test.ts';
+import { tryMigrations, type MigrationFile } from './try-migrations.ts';
 
 export interface Plan {
   /** The complete name of the commit that was built. */
   commit: string;
   /** The files in `server/migrations` of this commit, in order. */
-  migrations: readonly string[];
+  migrations: readonly MigrationFile[];
   /** For the name of the backup. */
   startedAt: Date;
   production: Production;
@@ -27,7 +28,8 @@ export async function release(plan: Plan): Promise<void> {
       'The app was published before, but this database is empty. HAOSTUDY_DATABASE_ID probably names another one. Nothing was changed.',
     );
   }
-  const waiting = findWaiting(plan.migrations, applied);
+  const missing = findMissing(plan.migrations, applied);
+  const waiting = missing.map(({ name }) => name);
   tell(earlier ? `Running until now: version ${earlier}` : 'This is the first release.');
 
   let bookmark: string | null = null;
@@ -35,6 +37,13 @@ export async function release(plan: Plan): Promise<void> {
     const time = plan.startedAt.toISOString().slice(0, 19).replaceAll(':', '-');
     const backup = await production.backUp(`before-release/${time}-${commit.slice(0, 7)}`);
     tell(`Backup of the database: ${backup.path} (tables: ${backup.tables}, rows: ${backup.rows})`);
+    if (missing.length > 0) {
+      await orExplain(
+        (async () => tryMigrations(backup.statements, missing))(),
+        async () => 'This happened with a copy of the data. Nothing was changed.',
+      );
+      tell('Tried with a copy of the data: everything in it is still there afterwards.');
+    }
     // Only now: copying can take minutes, and what the user writes meanwhile must not be missing after going back.
     bookmark = await production.bookmark();
     tell(`State of the database before the release, for Time Travel: ${bookmark}`);
@@ -72,14 +81,14 @@ export async function release(plan: Plan): Promise<void> {
 }
 
 /** An earlier version of the app does not know what a newer one has stored, and could damage it. */
-function findWaiting(known: readonly string[], applied: readonly string[]): string[] {
-  const unknown = applied.filter((name) => !known.includes(name));
+function findMissing(known: readonly MigrationFile[], applied: readonly string[]): MigrationFile[] {
+  const unknown = applied.filter((name) => !known.some((file) => file.name === name));
   if (unknown.length > 0) {
     throw new Error(
       `This commit is older than the production database, which already has ${unknown.join(', ')}. Nothing was changed. To go back to an earlier version of the app, see docs/deployment.md, "Going back"`,
     );
   }
-  return known.filter((name) => !applied.includes(name));
+  return known.filter(({ name }) => !applied.includes(name));
 }
 
 /** The connection can break after Cloudflare has applied them. Then a file that looks as if it failed must not be changed. */

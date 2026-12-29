@@ -62,13 +62,13 @@ const COUNT_TABLES =
   "SELECT 'sqlite_schema' AS name, count(*) AS rows, 0 AS bytes FROM sqlite_schema WHERE name NOT LIKE '\\_cf\\_%' ESCAPE '\\'";
 
 function measure(database: DatabaseSync, table: string): string {
-  const columns = database.prepare(`SELECT * FROM ${name(table)}`).columns();
+  const columns = database.prepare(`SELECT * FROM ${quote(table)}`).columns();
   // How many digits a fraction has depends on the version of SQLite.
   const bytes = columns.map(({ name: column }) => {
-    const value = name(column);
+    const value = quote(column);
     return `CASE typeof(${value}) WHEN 'null' THEN 0 WHEN 'real' THEN 1 ELSE length(CAST(${value} AS BLOB)) END`;
   });
-  return `SELECT ${literal(table)} AS name, count(*) AS rows, coalesce(sum(${bytes.join(' + ')}), 0) AS bytes FROM ${name(table)}`;
+  return `SELECT ${literal(table)} AS name, count(*) AS rows, coalesce(sum(${bytes.join(' + ')}), 0) AS bytes FROM ${quote(table)}`;
 }
 
 function open(sql: string): DatabaseSync {
@@ -89,7 +89,7 @@ function* writeStatements(database: DatabaseSync): Generator<string> {
     if (table === 'sqlite_sequence') yield 'DELETE FROM sqlite_sequence;';
     for (const row of readRows(database, table)) {
       const insert = (literals: string[]) =>
-        `INSERT INTO ${name(table)} (${Object.keys(row).map(name).join(',')}) VALUES (${literals.join(',')});`;
+        `INSERT INTO ${quote(table)} (${Object.keys(row).map(quote).join(',')}) VALUES (${literals.join(',')});`;
       const literals = Object.values(row).map(literal);
       if (Buffer.byteLength(insert(literals)) <= LONGEST_STATEMENT) {
         yield insert(literals);
@@ -136,13 +136,13 @@ const listTables = (database: DatabaseSync): string[] =>
     .map((row) => String(row.name));
 
 function readRows(database: DatabaseSync, table: string) {
-  const all = database.prepare(`SELECT * FROM ${name(table)}`);
+  const all = database.prepare(`SELECT * FROM ${quote(table)}`);
   // Otherwise 1 and 1.0 could not be told apart.
   all.setReadBigInts(true);
   return all.iterate() as NodeJS.Iterator<Record<string, Value>>;
 }
 
-const name = (text: string): string => `"${text.replaceAll('"', '""')}"`;
+export const quote = (text: string): string => `"${text.replaceAll('"', '""')}"`;
 
 function literal(value: Value): string {
   if (value === null) return 'NULL';
