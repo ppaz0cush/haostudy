@@ -18,5 +18,5 @@ aiRoutes.all(MCP_PATH, async (c) => {
     });
   }
   if (c.req.method !== 'POST') return c.json({}, 405, { Allow: 'POST' });
-  return answerAi(c.req.raw, { env: c.env, session, origin });
+  return answerAi(c.req.raw, { env: c.env, session, origin, space: 'main' });
 });

@@ -9,6 +9,7 @@ const getScreenTool = defineTool({
     'The page of HaoStudy that is open in the user’s browser right now: address, side panel, selection, and the visible content as text. Buttons are written as [Name], input fields as Name: value. For what is stored, use fetch.',
   effect: 'reads',
   input: z.strictObject({}),
+  isOnlyForMain: true,
   covers: [],
   async run() {
     const { screen, text } = await lookAtScreen();
@@ -33,6 +34,7 @@ const navigateTool = defineTool({
         'The url from an answer, or a page of the app: /knowledge, /questions, /boards, /revision, /settings/appearance …',
     }),
   }),
+  isOnlyForMain: true,
   covers: [],
   async run({ origin }, { path, ...rest }) {
     // The tab can be at another name of the same computer than the AI: localhost, 127.0.0.1.

@@ -15,7 +15,15 @@ import { SQL } from '../records/statements';
 import { isStorable } from '../records/validate';
 import { toJsonLists, writeRecords } from '../records/write';
 import { readDelta } from './delta';
-import { findWorkspace, isRefusedByGuard, positionOf, type WorkspaceRow } from './workspaces';
+import { requireSuitable } from './draft';
+import {
+  findWorkspace,
+  isCurrent,
+  isPutAside,
+  isRefusedByGuard,
+  positionOf,
+  type WorkspaceRow,
+} from './workspaces';
 
 interface Together {
   /** What an AI makes them for. */
@@ -36,9 +44,10 @@ export async function saveChanges(
   { job = null, alongside = [] }: Together = {},
 ): Promise<Position> {
   const workspace = await findWorkspace(db, workspaceId);
-  if (!workspace || !(workspace.status === 'current' || (late && workspace.status === 'kept'))) {
+  if (!workspace || !(isCurrent(workspace) || (late && isPutAside(workspace)))) {
     throw new ApiError('workspace_replaced', 'All data was replaced since then');
   }
+  requireSuitable(workspace, changes);
   const behind = async (row: WorkspaceRow) =>
     new ApiError('behind', 'Something else was saved in the meantime', {
       json: await readDelta(db, row, since),

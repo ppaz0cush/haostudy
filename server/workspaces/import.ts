@@ -1,6 +1,7 @@
 import type { TableName, WireRecord } from '@/contract';
 import { ApiError } from '../http/errors';
 import { pack, putLists, putRecords } from '../records/write';
+import { requireSuitable } from './draft';
 import { isRefusedByGuard, requireWorkspace } from './workspaces';
 
 /**
@@ -15,8 +16,12 @@ export async function importRecords(
   records: readonly WireRecord[],
   actor: string,
 ): Promise<void> {
-  const { revision } = await requireWorkspace(db, workspaceId);
-  const target = { db, workspaceId, revision, actor };
+  const workspace = await requireWorkspace(db, workspaceId);
+  requireSuitable(
+    workspace,
+    records.map((value) => ({ table, value })),
+  );
+  const target = { db, workspaceId, revision: workspace.revision, actor };
   const put = part === 'records' ? putRecords : putLists;
   const statements = put(target, table, pack(table, records));
   try {

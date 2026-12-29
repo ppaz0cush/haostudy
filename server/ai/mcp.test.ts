@@ -84,7 +84,11 @@ it('sends neither too much, nor what has gone wrong inside', async () => {
   const { session } = await createSession(env.DB, 'key', 'Reader', 'read');
   const call = async (run: () => Promise<object>) => {
     const tool = { ...TOOLS[0]!, run };
-    const { content, isError } = await callTool(tool, { env, session, origin: '' }, {});
+    const { content, isError } = await callTool(
+      tool,
+      { env, session, origin: '', space: 'main' },
+      {},
+    );
     return { isError, text: (content[0] as { text: string }).text };
   };
   const long = await call(() => Promise.resolve({ text: 'Đọc 🚀'.repeat(10_000) }));

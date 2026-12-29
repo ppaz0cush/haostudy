@@ -1,5 +1,10 @@
 {
-  "get_overview": {},
+  "get_overview": {
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
+    }
+  },
   "search": {
     "query": {
       "type": "string",
@@ -18,6 +23,10 @@
     },
     "limit": {
       "type": "integer"
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "fetch": {
@@ -27,6 +36,10 @@
     },
     "from": {
       "type": "integer"
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "list_records": {
@@ -114,6 +127,10 @@
     },
     "offset": {
       "type": "integer"
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "get_graph": {
@@ -133,6 +150,10 @@
     },
     "limit": {
       "type": "integer"
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "read_text": {
@@ -146,6 +167,10 @@
     },
     "offset": {
       "type": "integer"
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "get_file": {
@@ -155,6 +180,10 @@
     },
     "from": {
       "type": "integer"
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "get_history": {
@@ -170,6 +199,10 @@
     },
     "before": {
       "type": "integer"
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "list_trash": {
@@ -184,6 +217,10 @@
     },
     "withoutOwner": {
       "type": "boolean"
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "get_settings": {},
@@ -233,6 +270,10 @@
     "job": {
       "type": "string",
       "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "edit_text": {
@@ -267,6 +308,10 @@
     "job": {
       "type": "string",
       "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "save_questions": {
@@ -357,6 +402,10 @@
     "job": {
       "type": "string",
       "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "save_topic": {
@@ -385,6 +434,10 @@
     "job": {
       "type": "string",
       "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "save_subpage": {
@@ -410,6 +463,10 @@
     "job": {
       "type": "string",
       "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "save_connection_kind": {
@@ -442,6 +499,10 @@
     "job": {
       "type": "string",
       "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "save_view": {
@@ -533,6 +594,10 @@
     "job": {
       "type": "string",
       "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "save_template": {
@@ -554,6 +619,10 @@
     "job": {
       "type": "string",
       "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "record_practice": {
@@ -593,6 +662,10 @@
     "job": {
       "type": "string",
       "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "change_settings": {
@@ -663,6 +736,10 @@
     "job": {
       "type": "string",
       "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "restore": {
@@ -687,6 +764,10 @@
     "job": {
       "type": "string",
       "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "list_ai_activity": {
@@ -704,6 +785,10 @@
     },
     "offset": {
       "type": "integer"
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "undo_ai_job": {
@@ -713,6 +798,10 @@
     },
     "bringBack": {
       "type": "boolean"
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
     }
   },
   "get_screen": {},

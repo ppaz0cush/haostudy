@@ -2,7 +2,7 @@ import { currentSchemaVersion, type PurgeRequest } from '@/contract';
 import { nowIso, type Id } from '@/domain';
 import { ApiError } from '../http/errors';
 import { SQL } from '../records/statements';
-import { isRefusedByGuard, requireWorkspace } from '../workspaces/workspaces';
+import { isCurrent, isRefusedByGuard, requireWorkspace } from '../workspaces/workspaces';
 import { deletions, documentsOfDeleted, drawingsOfDeleted } from './deleted';
 import { hasNoOwner, isShown, isShownNowhere, ownerlessBefore } from './ownerless';
 
@@ -17,8 +17,9 @@ export async function deleteForGood(
   request: PurgeRequest,
   actor: string,
 ): Promise<void> {
-  const { id, status, revision, head } = await requireWorkspace(db, workspaceId);
-  if (status !== 'current') {
+  const workspace = await requireWorkspace(db, workspaceId);
+  const { id, revision, head } = workspace;
+  if (!isCurrent(workspace)) {
     throw new ApiError('workspace_replaced', 'All data was replaced since then');
   }
   const documents = await findDocuments(db, id, request);
