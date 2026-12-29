@@ -4,7 +4,7 @@ import { COLORS, KINDS, type Color, type Kind } from './excalidraw/elements';
 
 const shownIn = z
   .object({
-    type: z.enum(['concept', 'question', 'attempt', 'template']),
+    type: z.enum(['concept', 'question', 'attempt', 'template', 'board']),
     id: z.string(),
     title: z.string(),
   })
@@ -18,7 +18,8 @@ export const drawingSchema = named(
       version: versionField,
       text: z.string().meta({ description: 'All text in the drawing' }),
       shownIn: shownIn.meta({
-        description: 'Whose document shows it. Null: none does at the moment',
+        description:
+          'Whose document shows it, or the board that it is. Null: nothing shows it at the moment',
       }),
       picture: z
         .object({ fileId: z.string(), width: z.number(), height: z.number() })
@@ -35,7 +36,7 @@ export const drawingSchema = named(
     })
     .meta({
       description:
-        'A drawing in a document. It is part of one document only, and can be moved there together with its block',
+        'A drawing in a document, or one that is a board. It is part of that only. In a document it can be moved together with its block',
     }),
   {
     id: 'drw_01',
@@ -98,6 +99,10 @@ const elementInput = z.strictObject({
   to: end.meta({ description: 'arrow, line: the id of the element where it ends' }),
   inside: z.string().optional().meta({
     description: 'The id of the frame around it. "" takes it out. Arrows need none',
+  }),
+  linkTo: z.string().optional().meta({
+    description:
+      'Only on a board: the id of the concept or question that opens when the user clicks the element. "" takes the link away',
   }),
   color: z.enum(colors).optional().meta({
     description: 'Of the line, with a pale filling',

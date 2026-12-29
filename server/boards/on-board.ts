@@ -1,6 +1,7 @@
-import type { BoardFrame, BoardNode, Id } from '@/domain';
+import { drawingOf, type BoardFrame, type BoardNode, type Id } from '@/domain';
 import { ApiError } from '../http/errors';
 import { belongsTo, select } from '../shared/selection';
+import { requireRecord } from '../shared/references';
 import type { WorkingCopy } from '../shared/working-copy';
 
 export const nodesOf = (boardIds: readonly Id[]) =>
@@ -34,5 +35,15 @@ export function requireFrame(copy: WorkingCopy, boardId: Id, id: Id): BoardFrame
   throw new ApiError(
     'not_found',
     `There is no frame "${id}" on this board. GET /boards/${boardId} lists its frames`,
+  );
+}
+
+/** Concepts can only be on a graph. On a drawing, nobody would see them. */
+export function requireGraph(copy: WorkingCopy, id: Id): void {
+  const drawingId = drawingOf(requireRecord(copy, 'boards', id));
+  if (!drawingId) return;
+  throw new ApiError(
+    'bad_request',
+    `The board "${id}" is a drawing, so no concepts can be put on it and nothing can be arranged. PATCH /drawings/${drawingId} draws on it, and a shape can link to a concept`,
   );
 }

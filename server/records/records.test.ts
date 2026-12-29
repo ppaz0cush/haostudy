@@ -110,6 +110,7 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     topicIds: ['top_1'],
     priority: 'high',
     hiddenRelationshipIds: ['rel_1'],
+    drawingIds: ['drw_1'],
     createdAt: T1,
     updatedAt: T2,
     datesSetAt: T2,

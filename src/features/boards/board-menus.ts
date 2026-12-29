@@ -1,6 +1,7 @@
 import {
   CircleHelp,
   Compass,
+  Copy,
   EyeOff,
   Focus,
   Frame,
@@ -67,6 +68,8 @@ export interface BoardCommands {
   restyle: (nodeIds: readonly Id[], style: Partial<Pick<BoardNode, 'shape' | 'color'>>) => void;
   /** Of a frame, everything in it. */
   arrange: (kind: 'layered' | 'organic', ids?: readonly Id[]) => void;
+  /** Asks for a board, and places them there as they stand here. */
+  copyToBoard: (nodeIds: readonly Id[]) => void;
   remove: (nodeIds: readonly Id[], frameIds?: readonly Id[]) => void;
   /** Around these nodes, or with its corner at a place on the screen. Its title is typed next. */
   addFrame: (around: readonly Id[] | { x: number; y: number }) => void;
@@ -113,6 +116,12 @@ function appearanceMenu(
     },
   ];
 }
+
+const copyEntry = (nodeIds: readonly Id[], { copyToBoard }: BoardCommands): MenuEntry => ({
+  label: 'Copy to board…',
+  icon: Copy,
+  onSelect: () => copyToBoard(nodeIds),
+});
 
 /** Which of the frames of the board these nodes are in. */
 function frameMenu(nodes: readonly BoardNode[], commands: BoardCommands): MenuEntry {
@@ -283,6 +292,7 @@ export function nodeMenu(node: BoardNode, commands: BoardCommands): MenuEntry[] 
       ],
     },
     { type: 'separator' },
+    copyEntry([node.id], commands),
     {
       label: 'Remove from board',
       icon: X,
@@ -328,6 +338,7 @@ export function selectionMenu(
     ...(frames.length > 0 ? [frameColorMenu(frames, commands)] : [frameMenu(nodes, commands)]),
     arrangeMenu(commands, [...nodeIds, ...frameIds]),
     { type: 'separator' },
+    copyEntry(nodeIds, commands),
     {
       label: 'Remove from board',
       icon: X,

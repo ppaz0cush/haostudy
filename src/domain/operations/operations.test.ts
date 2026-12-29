@@ -7,6 +7,7 @@ import {
   afterDeletion,
   beginAttempt,
   changeRelationshipType,
+  copyConcepts,
   correctReview,
   createBoard,
   createConcept,
@@ -27,6 +28,7 @@ import {
   EMPTY_QUESTION_FILTER,
   ensureFallbackRelationshipType,
   FALLBACK_RELATIONSHIP_TYPE_ID,
+  pasteConcepts,
   recordReview,
   removeNodesFromBoard,
   removeReview,
@@ -138,6 +140,88 @@ describe('shared concepts', () => {
     const { boards, nodes } = createSample();
     run((tx) => updateBoardNodes(tx, boards[1].id, [{ id: nodes[0]!.id, x: 999 }]));
     expect(state().boardNodes.get(nodes[0]!.id)?.x).toBe(0);
+  });
+});
+
+describe('concepts that are copied to another board', () => {
+  const LOOK = { width: 200, height: 60, shape: 'diamond', color: 'red' } as const;
+  /** Two connected concepts, 300 apart, on a board of their own, and another board. */
+  function createBoards() {
+    const { redis, kafka, relationship } = createSample();
+    const [from, to] = run((tx) => [
+      createBoard(
+        tx,
+        { name: 'From' },
+        new Map([
+          [redis.id, { x: 1000, y: 1000, ...LOOK }],
+          [kafka.id, { x: 1300, y: 1100, ...LOOK }],
+        ]),
+      ),
+      createBoard(tx, { name: 'To' }),
+    ]);
+    const nodesOn = (boardId: Id) =>
+      [...state().boardNodes.values()].filter((node) => node.boardId === boardId);
+    const copy = () => copyConcepts(state().boards.get(from.id)!, nodesOn(from.id));
+    const placeOf = (conceptId: Id) => nodesOn(to.id).find((node) => node.conceptId === conceptId);
+    return { redis, kafka, relationship, from, to, copy, nodesOn, placeOf };
+  }
+
+  it('stand there as they did, around the chosen point', () => {
+    const { redis, kafka, to, copy, placeOf } = createBoards();
+    const concepts = state().concepts.size;
+    const pasted = run((tx) => pasteConcepts(tx, to.id, copy(), { x: 0, y: 0 }));
+    expect(pasted).toMatchObject({ placed: [expect.any(String), expect.any(String)], present: [] });
+    expect(placeOf(redis.id)).toMatchObject({ x: -250, y: -80, ...LOOK });
+    expect(placeOf(kafka.id)).toMatchObject({ x: 50, y: 20, ...LOOK });
+    expect(state().concepts.size).toBe(concepts);
+  });
+
+  it('move together to where they cover nothing', () => {
+    const { redis, kafka, to, copy, placeOf } = createBoards();
+    run((tx) => {
+      const other = createConcept(tx, { title: 'Other' });
+      addConceptToBoard(tx, to.id, other.id, { x: -80, y: -20 });
+      pasteConcepts(tx, to.id, copy(), { x: 0, y: 0 });
+    });
+    const [first, second] = [placeOf(redis.id)!, placeOf(kafka.id)!];
+    expect([second.x - first.x, second.y - first.y]).toEqual([300, 100]);
+    expect(first.y > 22 || second.y + second.height < -20).toBe(true);
+  });
+
+  it('go beneath everything else without a point', () => {
+    const { redis, kafka, to, copy, placeOf } = createBoards();
+    run((tx) => pasteConcepts(tx, to.id, copy()));
+    expect(placeOf(redis.id)).toMatchObject({ x: 0, y: 0 });
+    run((tx) => removeNodesFromBoard(tx, to.id, [placeOf(kafka.id)!.id]));
+    run((tx) => pasteConcepts(tx, to.id, copy()));
+    expect(placeOf(kafka.id)).toMatchObject({ x: 0 });
+    expect(placeOf(kafka.id)!.y).toBeGreaterThan(60);
+  });
+
+  it('stay where they are when they are there already, and what was deleted is left out', () => {
+    const { redis, kafka, to, copy, placeOf } = createBoards();
+    const copied = copy();
+    run((tx) => addConceptToBoard(tx, to.id, redis.id, { x: 7, y: 8 }));
+    const before = placeOf(redis.id)!;
+    run((tx) => deleteConcepts(tx, [kafka.id]));
+    const pasted = run((tx) => pasteConcepts(tx, to.id, copied, { x: 500, y: 500 }));
+    expect(pasted).toEqual({ placed: [], present: [before.id], missing: 1 });
+    expect(placeOf(redis.id)).toEqual(before);
+  });
+
+  it('take hidden connections along, but hide none that the other board shows', () => {
+    const { redis, kafka, relationship, from, to, copy } = createBoards();
+    const isHidden = () => state().boards.get(to.id)?.hiddenRelationshipIds;
+    run((tx) => setRelationshipsHidden(tx, from.id, [relationship.id], true));
+    run((tx) => {
+      addConceptToBoard(tx, to.id, redis.id, { x: 0, y: 0 });
+      addConceptToBoard(tx, to.id, kafka.id, { x: 0, y: 200 });
+      pasteConcepts(tx, to.id, copy());
+    });
+    expect(isHidden()).toEqual([]);
+    const other = run((tx) => createBoard(tx, { name: 'Other' }));
+    run((tx) => pasteConcepts(tx, other.id, copy()));
+    expect(state().boards.get(other.id)?.hiddenRelationshipIds).toEqual([relationship.id]);
   });
 });
 

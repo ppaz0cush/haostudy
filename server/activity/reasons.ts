@@ -1,4 +1,4 @@
-import { idsIn, isSame, textFieldsOf, type Id, type RecordRef } from '@/domain';
+import { contentFieldsOf, idsIn, isSame, textFieldsOf, type Id, type RecordRef } from '@/domain';
 import { present, type Note, type Outline, type Remainder } from './outline';
 
 /** A part of why something stays, and in which of the notes of other jobs the reason for it can be. */
@@ -58,7 +58,7 @@ interface Present {
   now: object | undefined;
   /** The batch with which the job began to change it. */
   since: number;
-  /** With which version the job has begun a text; null: somebody else has. */
+  /** With which version the job has begun a text or drawing; null: somebody else has. */
   leftText: (id: Id) => string | null;
 }
 
@@ -72,11 +72,12 @@ export function cluesOf(
   const clue = (isReason: Clue['isReason']): Clue => ({ stay, table: collection, id, isReason });
   if (by) return [{ stay, table: by.collection, id: by.id, isReason: hasLinked(id) }];
   if (because === 'deleted') return [clue((it) => it.after === null && it.isLatest === 1)];
-  const written = textFieldsOf(collection).filter((it) => fields.includes(it));
+  const written = contentFieldsOf(collection).filter((it) => fields.includes(it));
+  const table = textFieldsOf(collection).length > 0 ? 'documents' : 'drawings';
   const texts = written.flatMap((it) => (now ? idsIn(now, it) : []));
   const others = fields.filter((it) => !(written as readonly string[]).includes(it));
   return [
-    ...texts.map((text) => clueOfContent({ table: 'documents', id: text }, leftText(text), stay)),
+    ...texts.map((text) => clueOfContent({ table, id: text }, leftText(text), stay)),
     ...(texts.length === 0 || others.length > 0 ? [clue(hasSet(others, { now, since }))] : []),
   ];
 }

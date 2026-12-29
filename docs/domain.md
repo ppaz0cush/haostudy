@@ -17,7 +17,7 @@ Topic ─┬─ groups ──► Concept ◄── relates to ── Question �
 | `Concept`          | `cpt_` | Something to know. Has at most one text                                                                |
 | `RelationshipType` | `rlt_` | A kind of connection                                                                                   |
 | `Relationship`     | `rel_` | A connection from one concept to another                                                               |
-| `Board`            | `brd_` | A canvas                                                                                               |
+| `Board`            | `brd_` | A graph of concepts, or a drawing                                                                      |
 | `BoardNode`        | `nod_` | One concept on one board, with its place and size                                                      |
 | `BoardFrame`       | `frm_` | A titled, colored area behind some concepts of one board                                               |
 | `Question`         | `qst_` | An interview question. Has at most one text, its answer                                                |
@@ -26,7 +26,7 @@ Topic ─┬─ groups ──► Concept ◄── relates to ── Question �
 | `SavedView`        | `viw_` | Filter, columns and order of a table                                                                   |
 | `Template`         | `tpl_` | What a new text can start with. Has at most one text. Not knowledge                                    |
 | `RichDocument`     | `doc_` | A text as a list of blocks. Loaded when it is shown, as are drawings and files                         |
-| `Drawing`          | `drw_` | A drawing. The block in a text has its id                                                              |
+| `Drawing`          | `drw_` | A drawing. The block in a text has its id, or the board that it is                                     |
 | `Attachment`       | `att_` | Name and kind of a file. Blocks and drawings have its id. The file itself is stored under its checksum |
 
 Which property refers to what is in one table: `src/domain/references.ts`. Preferences are no record; they are stored as `Settings`
@@ -49,12 +49,17 @@ its text, so neither changes the other later. The four that everybody begins wit
 concepts on it, except those hidden on that board. The same pair can be connected several times with different
 kinds, but not twice with the same kind and direction.
 
+**A board is a graph or a drawing.** That is chosen when it is created (`Board.drawingIds`: none, or exactly one) and never changes. A drawing has no nodes. Its
+shapes can lead to a concept or question, each to one, and most lead nowhere. Its arrows are lines, not relationships. Its drawing belongs to it alone, as
+one in a text belongs to the text: a copy of the board gets its own, it goes to the trash and comes back with the board, and is deleted for good with it. If it is
+lost nevertheless, an empty one takes its place, because the board would turn into a graph otherwise (`drawingOf`).
+
 **Kinds of connection** (`RelationshipType`) read from both sides ("uses", "used by"). "related to" always
 exists; when another kind is deleted, its relationships become "related to".
 
 **Links in texts** are normal links to `/concepts/<id>` and `/questions/<id>` (`src/domain/document/links.ts`). They are words, not
 relationships: a board does not show them, and nothing changes them when their target is renamed, archived or deleted. Where something is
-mentioned is not stored anywhere. The server looks it up in the texts whenever somebody asks, so it cannot be out of date.
+mentioned is not stored anywhere. The shapes of a board have the same links, so they count as well. The server looks it up in the texts whenever somebody asks, so it cannot be out of date.
 
 **A frame belongs to its board,** and so does what is in it: a node names its frame (`frameId`), and a concept knows nothing about it. All
 places are those on the board, also in a frame. A node is only in its frame as long as its middle is, so always ask `frameOf` and never the id
@@ -73,7 +78,7 @@ inside then (`src/domain/operations/frames.ts`).
 | Throw away an attempt | Its review stays                                                                   |
 | Delete a topic        | Deletes the label. Everything filed under it stays                                 |
 | Delete a page         | Also deletes the pages in it and their views. What is on them stays                |
-| Delete a board        | Deletes its nodes and frames. Concepts and relationships stay                      |
+| Delete a board        | Deletes its nodes and frames, or its drawing. Concepts and relationships stay      |
 | Delete a frame        | What is in it stays on the board, where it is                                      |
 | Delete a template     | Texts that were started with it stay as they are                                   |
 
@@ -96,7 +101,7 @@ the user or another AI has done since stays, with everything that this needs:
 - **What it deleted** comes back, unless it is there again. When the job has put it back itself and the user has deleted it since, that is his decision, and it
   stays deleted.
 - **What it created** goes into the trash as one entry, unless somebody has worked on it, in its text or in a drawing in it, or something that stays
-  needs it: a connection, a place on a board, a question, or a link in a text. New dates are no work, and neither is arranging things on a board that is new as well.
+  needs it: a connection, a place on a board, a question, or a link in a text or on a board. New dates are no work, and neither is arranging things on a board that is new as well.
 - **A text** goes back block by block, and a toggle with everything in it is one block. What the user has written stays, and so does a block that both have
   changed. Above all of this is one promise: **every passage that was in the text before the job or was written by somebody else since, and that is there when
   he undoes the job, is there afterwards**, wherever it stands. A passage is a sentence, a line or a table cell, or five words in a row of it. So when an AI
@@ -115,7 +120,7 @@ can be undone first, and then the rest of this one. Bringing back undoes the und
 An AI may undo what another one has done, because the user can ask it to. Two things only he can do himself: undo a job that has recorded **practice**, because
 past practice is his, and bring back what **he** has undone. Who has undone a job or brought it back last is noted with it.
 
-**Drawings** belong to the documents that show them. Copying or pasting a drawing creates an independent one. Its images are
+**Drawings** belong to the documents that show them, or to the board that they are. Copying or pasting a drawing creates an independent one. Its images are
 shared, because files never change. When a drawing was changed in two places at the same time, both versions are kept until
 the user has chosen.
 

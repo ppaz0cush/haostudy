@@ -28,11 +28,14 @@ const EXCERPT = { before: 120, length: 360 };
 /** Without it, SQLite would put a text together again for each word that it looks for. */
 const ONCE = 'LIMIT -1 OFFSET 0';
 
-/** Everything that belongs to the item `i`: its own text, that of its document `d`, and what is in the drawings of that. */
-const EVERYTHING = `i.text || coalesce(char(10) || d.text, '') || CASE WHEN d.drawing_ids IS NULL THEN '' ELSE coalesce((
+/** The drawings in the document `d` of the item `i`, or the one that it is itself. */
+const DRAWING_IDS = 'coalesce(d.drawing_ids, i.drawing_ids)';
+
+/** Everything that belongs to the item `i`: its own text, that of its document `d`, and what is in the drawings of both. */
+const EVERYTHING = `i.text || coalesce(char(10) || d.text, '') || CASE WHEN ${DRAWING_IDS} IS NULL THEN '' ELSE coalesce((
   SELECT char(10) || group_concat(w.text, char(10)) FROM search_texts w
   WHERE w.workspace_id = i.workspace_id AND w.table_name = 'drawings'
-    AND w.record_id IN (SELECT value FROM json_each(d.drawing_ids))
+    AND w.record_id IN (SELECT value FROM json_each(${DRAWING_IDS}))
 ), '') END`;
 
 interface Row {
@@ -74,7 +77,7 @@ async function find(
   const { results } = await db
     .prepare(
       `WITH items AS (
-         SELECT i.table_name, i.record_id, i.title, i.document_id, d.drawing_ids, ${EVERYTHING} AS everything
+         SELECT i.table_name, i.record_id, i.title, i.document_id, ${DRAWING_IDS} AS drawing_ids, ${EVERYTHING} AS everything
          FROM search_texts i LEFT JOIN search_texts d ON d.workspace_id = i.workspace_id
            AND d.table_name = 'documents' AND d.record_id = i.document_id
          WHERE i.workspace_id = ${CURRENT_WORKSPACE} AND i.table_name IN (${tables}) AND ${stateOf(request)}
@@ -101,7 +104,7 @@ async function find(
          coalesce(c.archived_at, q.archived_at) AS archivedAt,
          d.blocks, (
            SELECT json_group_object(w.id, w.plain_text) FROM drawings w
-           WHERE w.workspace_id = d.workspace_id AND w.id IN (SELECT value FROM json_each(p.drawing_ids))
+           WHERE w.workspace_id = ${CURRENT_WORKSPACE} AND w.id IN (SELECT value FROM json_each(p.drawing_ids))
          ) AS drawn
        FROM page p
        ${Object.entries({ c: 'concepts', q: 'questions', t: 'topics', b: 'boards' })
@@ -134,8 +137,16 @@ function toResult(row: Row & { title: string }, words: readonly string[]): Found
   const foldedTitle = normalizeText(title);
   const missing = words.filter((word) => !foldedTitle.includes(word));
   const wanted = missing.length > 0 ? missing : words;
-  const blocks = JSON.parse(row.blocks ?? '[]') as DocBlock[];
   const drawn = JSON.parse(row.drawn ?? '{}') as Record<string, string>;
+  // A board that is a drawing has no text around it.
+  const blocks = row.blocks
+    ? (JSON.parse(row.blocks) as DocBlock[])
+    : Object.keys(drawn).map((drawingId) => ({
+        id: '',
+        type: 'drawing',
+        props: { drawingId },
+        children: [],
+      }));
   const passage = findPassage(blocks, wanted, drawn) ?? findPassage(blocks, words, drawn);
   const isDescribed =
     rateLine(description, wanted) > (passage ? rateLine(passage.text, wanted) : 0);
@@ -154,6 +165,6 @@ function toResult(row: Row & { title: string }, words: readonly string[]): Found
             ? 'drawing'
             : 'text',
     excerpt: passage && excerptOf(passage.text.trim(), words, EXCERPT),
-    blockId: passage && passage.blockId,
+    blockId: passage?.blockId || null,
   };
 }

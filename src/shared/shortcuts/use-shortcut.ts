@@ -138,6 +138,39 @@ function stopListening(): void {
   wasInPanel = false;
 }
 
+/**
+ * Runs `onCopy` and `onPaste` when the user copies or pastes outside of fields, menus and the side panel. The browser binds
+ * the keys itself, and only then gives access to the clipboard without asking. The handlers say whether they have done
+ * something. Needs a `useShortcut` on the same page, which notices where the user was last.
+ */
+export function useClipboard(handlers: {
+  onCopy: (data: DataTransfer) => boolean;
+  onPaste: (data: DataTransfer) => boolean;
+}): void {
+  const handle = useEffectEvent((event: ClipboardEvent) => {
+    const { target, clipboardData, defaultPrevented } = event;
+    const isElsewhere =
+      isEditable(target) || isInside('[data-overlay]', target) || isInPanel(target);
+    const isCovered = document.querySelector('[data-overlay="full"]') !== null;
+    if (!clipboardData || defaultPrevented || isElsewhere || isCovered) return;
+    // Words that the user has marked, for example in a message, are what he wants to copy.
+    const isCopy = event.type === 'copy';
+    if (isCopy && document.getSelection()?.isCollapsed === false) return;
+    if (isCopy ? handlers.onCopy(clipboardData) : handlers.onPaste(clipboardData)) {
+      event.preventDefault();
+    }
+  });
+  useEffect(() => {
+    const listener = (event: ClipboardEvent) => handle(event);
+    document.addEventListener('copy', listener);
+    document.addEventListener('paste', listener);
+    return () => {
+      document.removeEventListener('copy', listener);
+      document.removeEventListener('paste', listener);
+    };
+  }, []);
+}
+
 interface ShortcutOptions {
   enabled?: boolean;
   inInputs?: boolean;

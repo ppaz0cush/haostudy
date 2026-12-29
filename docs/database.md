@@ -88,6 +88,11 @@ What was deleted for good there still has its notes. The daily tidying of the ne
 After going back to data format 14, boards keep their priority, although nothing shows it there. A board that is deleted and restored there comes back with Low. A view of
 boards whose advanced filter asks for a priority cannot be opened or renamed there: choose another view, or reload the page. It works again with the newer version.
 
+After going back to data format 16, a board that is a drawing looks like an empty graph. What is drawn stays: `board_drawings` refers to `drawings`, so the database itself
+refuses to delete it, and "Empty trash" there can fail because of that. Everything is as before when the newer version is back, with one exception: a board that was deleted
+there and brought back later has forgotten its drawing, which is then listed in the trash as belonging to nothing. A backup that is made there has the drawings, but not
+which boards they are.
+
 An unused column costs nothing; a lost one cannot be brought back. Going back to before the advanced filter
 (data format 9) leaves the conditions in the views, but that version does not show them, and "Update view" there saves a view without them. Views of boards (11) are not shown
 before that version, and a backup that it makes with them can only be restored from version 11 on. How to go back: [on the website](deployment.md#going-back),

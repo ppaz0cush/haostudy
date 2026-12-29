@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, Ref } from 'react';
 import type { DrawingContent, Id, JsonValue } from '@/domain';
 
 /** What an engine hands over when something was drawn. */
@@ -15,8 +15,51 @@ export interface DrawingDraft {
 
 export type ReadFile = (attachmentId: Id) => Promise<Blob>;
 
+/** What is selected on the canvas. */
+export interface DrawnSelection {
+  ids: readonly string[];
+  /** The words in it. Empty when there are none, or several that belong to different things. */
+  words: string;
+  /** Where all of it leads to; null when nothing or not all of it leads there. */
+  link: string | null;
+  /** Where it is, in pixels from the upper left corner of the canvas. */
+  box: { left: number; top: number; right: number; bottom: number };
+}
+
+/** What can be done with a canvas from outside. */
+export interface DrawingHandle {
+  /** One step for undo. Null takes the link away. */
+  setLink: (ids: readonly string[], link: string | null) => void;
+  /** Moves the canvas only as far as needed to show an element, once something beside it has taken its room. */
+  reveal: (elementId: string) => void;
+  focus: () => void;
+}
+
+/** How much of the drawing is shown. */
+export interface DrawingView {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+/** Of a canvas that is a part of a page, instead of covering the app. */
+export interface OnPageProps {
+  /** Only to be looked at: a click on something that leads somewhere goes there. */
+  isReadOnly: boolean;
+  /** Without it, everything is shown. Read once. */
+  view: DrawingView | undefined;
+  onView: (view: DrawingView) => void;
+  /** A concept or question. What leads there is shown in the middle. */
+  focusId: Id | null;
+  /** Null when nothing is selected, or something is happening to it. */
+  onSelect: (selection: DrawnSelection | null) => void;
+  /** What the user calls the place that a link leads to; null for an address outside of the app. */
+  nameOfLink: (link: string) => string | null;
+  handle: Ref<DrawingHandle>;
+}
+
 export interface DrawingEditorProps {
-  /** Read once. Use another `key` to show other content. */
+  /** Another value takes the place of what is on the canvas. What the canvas has reported itself must not come back here. */
   content: DrawingContent;
   theme: 'light' | 'dark';
   readFile: ReadFile;
@@ -25,6 +68,8 @@ export interface DrawingEditorProps {
   /** Whether something is not part of the drawing yet. Called after `onChange` when it has arrived. */
   onBusy: (isBusy: boolean) => void;
   onClose: () => void;
+  onLink: (link: string, event: { ctrlKey: boolean; metaKey: boolean }, elementId: string) => void;
+  onPage?: OnPageProps;
 }
 
 interface DrawingPicture {

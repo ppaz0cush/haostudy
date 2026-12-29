@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import type { Board } from '@/domain';
+import type { Board, Id } from '@/domain';
 import { PriorityBadge } from '@/features/knowledge';
 import { SubpageTags } from '@/features/subpages';
 import { TopicTags } from '@/features/topics';
@@ -50,41 +50,15 @@ export function BoardHeader({
   onFind,
 }: BoardHeaderProps) {
   const navigate = useNavigate();
-  const { undoLabel, redoLabel } = useBoardHistory(board.id);
   const tool = usePreferences((state) => state.boardTool);
   const arrange = arrangeMenu(commands);
 
   return (
     <PageHeader
-      title={
-        heading ?? (
-          <div className="w-auto max-w-80 min-w-24">
-            <InlineEdit
-              label="Board name"
-              value={board.name}
-              required
-              onCommit={(name) => boardActions.update(board.id, { name }, 'Rename board')}
-              className="text-lg font-semibold"
-            />
-          </div>
-        )
-      }
+      title={heading ?? <BoardName board={board} />}
       meta={
         <span className="flex items-center gap-2">
-          {!heading && (
-            <span className="flex gap-1 @max-5xl:hidden">
-              <TopicTags ids={board.topicIds} linked />
-              <SubpageTags ids={board.subpageIds} linked />
-            </span>
-          )}
-          {!heading && (
-            <ValueButton
-              label="Priority"
-              onOpen={(anchor) => boardActions.choosePriority(anchor, [board.id], board.priority)}
-            >
-              <PriorityBadge priority={board.priority} />
-            </ValueButton>
-          )}
+          {!heading && <BoardTags board={board} />}
           <span>
             {plural(conceptCount, 'concept')}
             <span className="@max-4xl:hidden">, {plural(connectionCount, 'connection')}</span>
@@ -93,20 +67,7 @@ export function BoardHeader({
       }
       actions={
         <>
-          <IconButton
-            icon={Undo2}
-            label={undoLabel ? `Undo: ${undoLabel}` : 'Undo'}
-            shortcut={SHORTCUTS.undo.keys}
-            disabled={!undoLabel}
-            onClick={() => undoOnBoard(board.id)}
-          />
-          <IconButton
-            icon={Redo2}
-            label={redoLabel ? `Redo: ${redoLabel}` : 'Redo'}
-            shortcut={SHORTCUTS.redo.keys}
-            disabled={!redoLabel}
-            onClick={() => redoOnBoard(board.id)}
-          />
+          <UndoButtons boardId={board.id} />
           <span className="mx-1 h-4 w-px bg-line" />
           <IconButton
             icon={Hand}
@@ -161,5 +122,58 @@ export function BoardHeader({
         </>
       }
     />
+  );
+}
+
+export function BoardName({ board }: { board: Board }) {
+  return (
+    <div className="w-auto max-w-80 min-w-24">
+      <InlineEdit
+        label="Board name"
+        value={board.name}
+        required
+        onCommit={(name) => boardActions.update(board.id, { name }, 'Rename board')}
+        className="text-lg font-semibold"
+      />
+    </div>
+  );
+}
+
+export function BoardTags({ board }: { board: Board }) {
+  return (
+    <>
+      <span className="flex gap-1 @max-5xl:hidden">
+        <TopicTags ids={board.topicIds} linked />
+        <SubpageTags ids={board.subpageIds} linked />
+      </span>
+      <ValueButton
+        label="Priority"
+        onOpen={(anchor) => boardActions.choosePriority(anchor, [board.id], board.priority)}
+      >
+        <PriorityBadge priority={board.priority} />
+      </ValueButton>
+    </>
+  );
+}
+
+export function UndoButtons({ boardId }: { boardId: Id }) {
+  const { undoLabel, redoLabel } = useBoardHistory(boardId);
+  return (
+    <>
+      <IconButton
+        icon={Undo2}
+        label={undoLabel ? `Undo: ${undoLabel}` : 'Undo'}
+        shortcut={SHORTCUTS.undo.keys}
+        disabled={!undoLabel}
+        onClick={() => undoOnBoard(boardId)}
+      />
+      <IconButton
+        icon={Redo2}
+        label={redoLabel ? `Redo: ${redoLabel}` : 'Redo'}
+        shortcut={SHORTCUTS.redo.keys}
+        disabled={!redoLabel}
+        onClick={() => redoOnBoard(boardId)}
+      />
+    </>
   );
 }

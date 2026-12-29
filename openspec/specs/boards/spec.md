@@ -2,7 +2,9 @@
 
 ## Purpose
 
-Boards show concepts and their connections in an arrangement made by hand. A concept can be on many boards; each board has its own positions and appearance.
+Boards show concepts and their connections in an arrangement made by hand, or are free drawings whose shapes can lead to concepts and questions. A concept can be on many boards; each board has its own positions and appearance.
+
+What is said about concepts on a board, connections, arranging and temporary views is about graphs.
 
 ## Requirements
 
@@ -128,6 +130,36 @@ The app SHALL connect concepts by dragging from one to another, and SHALL offer 
 - **THEN** it remains part of the knowledge and visible elsewhere
 - **AND** drawing it again on that board shows it again
 
+### Requirement: Copying to another board
+
+The app SHALL copy concepts from one board to another with the keys of the clipboard, also between tabs, and from the menu to a board that exists or a new one. They are the same concepts: only their places, sizes, shapes and colors are new, and belong to the other board from then on.
+
+#### Scenario: Copy and paste
+
+- **WHEN** the user copies several concepts with Ctrl+C and presses Ctrl+V on another board
+- **THEN** they stand there in the same arrangement, around the pointer, or in the middle of the view when it is somewhere else
+- **AND** the connections between them are drawn, except those that were hidden on the first board
+
+#### Scenario: Something is there
+
+- **WHEN** they would cover something
+- **THEN** all of them move together to the nearest free place
+
+#### Scenario: Already on the board
+
+- **WHEN** some of them are on the board already
+- **THEN** these stay as they are, everything that was pasted is selected, and the app says so
+
+#### Scenario: Undo pasting
+
+- **WHEN** the user presses Ctrl+Z after pasting
+- **THEN** all of them are gone from this board in one step, and the first board and the concepts are untouched
+
+#### Scenario: Fields and the side panel
+
+- **WHEN** the user copies or pastes in a field or in the side panel
+- **THEN** that is about the text there. Pasting copied concepts into a text gives their titles
+
 ### Requirement: Removing is not deleting
 
 The app SHALL distinguish removing a concept from a board from deleting it everywhere.
@@ -170,6 +202,101 @@ The app SHALL highlight, hide and expand connections without changing the stored
 
 - **WHEN** the user leaves the temporary view
 - **THEN** the board looks exactly as before
+
+### Requirement: Two types of boards
+
+The app SHALL ask for the type of a new board, a graph or a drawing, and SHALL show it in the list. The type SHALL NOT change later. A graph SHALL be what is chosen at first.
+
+#### Scenario: A new drawing
+
+- **WHEN** the user creates a board as a drawing
+- **THEN** an empty canvas opens as a part of the page, ready to draw, without a tool for drawing by hand
+
+#### Scenario: Only for graphs
+
+- **WHEN** the user adds or copies a concept to a board from somewhere else
+- **THEN** only graphs are offered
+
+#### Scenario: Duplicate, delete and restore
+
+- **WHEN** the user duplicates, deletes or restores a board that is a drawing
+- **THEN** what is drawn is copied, deleted or restored with it, and the copy is independent
+- **AND** the concepts and questions that it leads to are untouched
+
+#### Scenario: Undo a new drawing
+
+- **WHEN** something was drawn on a new board, and the user undoes in the list of boards that it was created
+- **THEN** the board stays
+
+### Requirement: Looking and drawing
+
+A drawing SHALL open for looking, and an empty one for drawing. While looking, nothing SHALL be changed by accident, and several tabs SHALL be able to show it. While drawing, everything SHALL work as in Excalidraw and be saved by itself.
+
+#### Scenario: Two tabs
+
+- **WHEN** a drawing is being edited in one tab, and the user chooses "Edit" in another
+- **THEN** the other tab says so and goes on showing the drawing, with every change
+
+#### Scenario: Changed elsewhere
+
+- **WHEN** a drawing is changed by an AI or on another computer while it is open
+- **THEN** the change appears, and zoom and position stay
+- **AND** when it was changed here at the same time, both versions are kept, and the user can choose
+
+#### Scenario: Leaving with a new image
+
+- **WHEN** an image was just pasted and the user leaves the page
+- **THEN** the image is part of the drawing
+
+#### Scenario: Nearly full
+
+- **WHEN** a drawing is nearly as large as one can be
+- **THEN** the app says so while the user can still go on elsewhere
+
+### Requirement: Shapes that lead somewhere
+
+The app SHALL let the user link any shape to one concept or question, or to none. While looking, a click on such a shape SHALL open what it leads to in the side panel. While drawing, a click SHALL select it, as every shape.
+
+#### Scenario: Create a concept
+
+- **WHEN** the user selects a shape with words and presses "Create concept"
+- **THEN** a concept with these words as its title and the topic of the board exists, the shape leads to it, and the user can write its text in the panel at once
+
+#### Scenario: The concept exists
+
+- **WHEN** there is a concept with the words of the shape as its name
+- **THEN** the app offers that one instead of creating another
+
+#### Scenario: Link
+
+- **WHEN** the user presses "Link to…" or Ctrl+K while shapes are selected and chooses a concept or question
+- **THEN** all of them lead to it, and Ctrl+Z takes that back
+
+#### Scenario: Several one after the other
+
+- **WHEN** the panel is open and the user clicks another linked shape
+- **THEN** the panel shows what that one leads to, and the shape stays in sight
+
+#### Scenario: No link
+
+- **WHEN** the user clicks a shape without a link while looking, or moves the canvas
+- **THEN** nothing opens
+
+#### Scenario: Shape in a frame
+
+- **WHEN** a shape and the frame around it both have a link
+- **THEN** a click on the shape opens that of the shape
+
+#### Scenario: What it leads to is gone
+
+- **WHEN** the concept or question was deleted
+- **THEN** the shape stays, the app says that it no longer exists, and restoring it repairs the link
+
+#### Scenario: Found from the other side
+
+- **WHEN** a shape leads to a concept or question
+- **THEN** "Mentioned in" there names the board, and opens it with the shape in sight
+- **AND** Ctrl+K finds the board by the words in it
 
 ### Requirement: Describing a board
 

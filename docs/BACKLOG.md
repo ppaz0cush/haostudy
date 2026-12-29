@@ -47,6 +47,8 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **Boards and exploration**
 
+- The filter "Knowledge" in the list of boards only finds graphs. "Mentioned in" of a concept names the drawings as well.
+
 - Creating a topic or a concept while choosing some takes two undo steps, each of them named in its message: first the link, then what was
   created (`TopicPicker.tsx`, `ConceptPicker.tsx`). One step would need a transaction from every place that opens these pickers.
 - Undoing "Delete question" and then the later "Delete topic" brings both back, but not the link between them (`domain/operations/restoring.ts`).
@@ -71,6 +73,8 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
   one, nothing is lost, but it does not get further: each request reads the list of the whole job again (`server/activity/outline.ts`).
 - Reading one drawing looks through all texts, to say which one shows it: 2,770 rows with the demo content (`server/drawings/drawings.ts`). An index of only those texts that show
   a drawing would help, when there are hundreds of drawings.
+- An AI can change drawings of up to about 110 shapes. Whether Cloudflare allows more can only be measured there (`LARGEST` in `server/drawings/change.ts`). If he needs
+  larger ones, an AI could read and change one frame at a time.
 - An AI sees that a drawing has other versions from another computer, but cannot read or choose them.
 - After "Undo all" of something that an AI has restored, the trash does not say "linked from 5 questions" any more. Restoring brings the links back nevertheless.
 - After a very large import, an AI is told several times to search again until all texts are prepared (`server/search/texts.ts`), and may give up before.
@@ -93,6 +97,8 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 - The tables `concept_references` and `question_references` are not used since data format 14, and can go once nobody wants to go back to 13.
 - `Question.difficulty` is stored, but not shown since schema version 5. The user was told that the values are kept, so ask before
   a migration removes it.
+- About 3 of 100 random histories (`src/data/simulation`) say that a text of a program is gone. That is no loss: the program has replaced its own text within seconds, which
+  leaves no version on purpose. The test should release such words, as it does for tabs.
 - Many tests depend on details of the demo content (`src/mock-data/generate.ts`).
 - `src/data/legacy` and the parts of the welcome and settings pages that use it can go once the user has taken over the data of the
   browser and has worked with it for a while. Ask first.

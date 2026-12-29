@@ -1,4 +1,4 @@
-import type { Id } from '../entities';
+import type { Board, Id } from '../entities';
 import { isLatestReview, takeBackCorrection } from '../operations/questions';
 import { fitRestored } from '../operations/restoring';
 import { idsInUse } from '../queries/integrity';
@@ -21,14 +21,16 @@ export interface ChangeSet {
  * - creations: the records are removed, unless one of them has been changed or used since. Then the
  *   whole step stays, because the rest belongs to it, like the concepts on a new board.
  *
- * `now` is how everything is before that.
+ * `now` is how everything is before that. `isDrawnOn` says whether somebody has worked in the drawing of a new board, which is
+ * not among the records.
  */
 export function takeBackStep(
   tx: Tx,
   now: Pick<Tx, 'get'>,
   { changes, restoresDates = false }: ChangeSet,
+  isDrawnOn: (board: Board) => boolean = () => false,
 ): void {
-  if (isWorkedOnSince(tx, changes)) return;
+  if (isWorkedOnSince(tx, changes, isDrawnOn)) return;
   const created = changes.filter(({ before }) => !before);
   removeCreated(tx, created);
   const settled = new Set([...ratedBy(created), ...revertRatings(tx, changes)]);
@@ -84,7 +86,11 @@ export function hasEffect({ changes, restoresDates }: ChangeSet): boolean {
 }
 
 /** Whether removing what this step created would destroy work that is not part of it. */
-function isWorkedOnSince(tx: Tx, changes: readonly EntityChange[]): boolean {
+function isWorkedOnSince(
+  tx: Tx,
+  changes: readonly EntityChange[],
+  isDrawnOn: (board: Board) => boolean,
+): boolean {
   const created = changes.filter(({ before }) => !before);
   if (created.length === 0) return false;
   const newIds = new Set(created.map(({ id }) => id));
@@ -95,6 +101,7 @@ function isWorkedOnSince(tx: Tx, changes: readonly EntityChange[]): boolean {
     // What is gone needs no protection, except that a new board was changed by removing something.
     if (!current) return collection === 'boardNodes' && newIds.has(after.boardId);
     const isEdited = !isSame({ ...current, ...NOT_EDITED }, { ...after, ...NOT_EDITED });
-    return isEdited || usedElsewhere.has(id);
+    const isDrawing = collection === 'boards' && isDrawnOn(after);
+    return isEdited || isDrawing || usedElsewhere.has(id);
   });
 }

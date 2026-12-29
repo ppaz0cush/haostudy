@@ -18,6 +18,17 @@ export function linkedItem(href: string): LinkedItem | null {
   return id ? { type: type as LinkedItem['type'], id } : null;
 }
 
+const LINK_IN_JSON = /"((?:https?:\/\/[^"/]+)?\/(?:concept|question)s\/[\w-]+(?:[?#][^"]*)?)"/g;
+
+/**
+ * The concepts and questions that something drawn leads to, each of them once. Takes the drawing as JSON, because only its
+ * engine knows where a link stands in it. An address among other words is none.
+ */
+export function linksInDrawing(json: string): LinkedItem[] {
+  const found = [...json.matchAll(LINK_IN_JSON)].flatMap(([, href]) => linkedItem(href!) ?? []);
+  return [...new Map(found.map((item) => [item.id, item])).values()];
+}
+
 /** All links of a text to concepts and questions, in their order, with the block that each of them is in. */
 export function linksIn(blocks: readonly DocBlock[]): (LinkedItem & { blockId: Id })[] {
   return blocks.flatMap((block) => {

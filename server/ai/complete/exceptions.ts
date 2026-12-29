@@ -187,6 +187,8 @@ export const OPERATIONS: Readonly<Record<string, string>> = {
   setRelationshipsHidden: 'PATCH /boards/{id}',
   deleteBoard: 'DELETE /boards/{id}',
   addConceptToBoard: 'POST /boards/{id}/nodes',
+  copyConcepts: FINDS,
+  pasteConcepts: 'POST /boards/{id}/nodes',
   updateBoardNodes: 'PATCH /boards/{id}/nodes',
   removeNodesFromBoard: 'DELETE /boards/{id}/nodes/{conceptId}',
   createFrame: 'POST /boards/{id}/frames',
@@ -243,6 +245,10 @@ export const NOT_CHANGEABLE: Fields = {
     archivedAt: 'It is changed with `archived`',
     lastReviewedAt: BY_ITSELF,
     reviewCount: BY_ITSELF,
+  },
+  boards: {
+    drawingIds:
+      'Whether a board is a drawing is chosen with `type` when it is created, and never changes',
   },
   boardFrames: { boardId: IN_ADDRESS },
   boardNodes: { boardId: IN_ADDRESS },

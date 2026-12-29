@@ -22,6 +22,6 @@ export {
 export { openConnectionPicker } from './ConnectionPicker';
 export { useLastConnection } from './last-connection';
 export { PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
-export { openNewConcept } from './new-concept';
+export { noteJustCreated, openNewConcept } from './new-concept';
 export { openNewQuestion, openNewQuestionFor } from './new-question';
 export { DateProperties, dateColumns, openDatesEditor } from './record-dates';

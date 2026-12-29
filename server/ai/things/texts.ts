@@ -40,13 +40,20 @@ async function pathOf(db: D1Database, shownIn: DrawingAnswer['shownIn']): Promis
 }
 
 export const readDrawing: Reader = async ({ DB: db }, id) => {
-  const [drawing, content] = await Promise.all([getDrawing(db, id), getDrawingContent(db, id)]);
+  const [drawing, content] = await Promise.all([
+    getDrawing(db, id),
+    getDrawingContent(db, id).then((stored) => describeDrawing(db, stored)),
+  ]);
   const { text: _, ...fields } = drawing;
   const { shownIn, picture } = fields;
   return {
-    title: shownIn ? `Drawing in "${shownIn.title}"` : 'Drawing that no text shows',
+    title: !shownIn
+      ? 'Drawing that no text shows'
+      : shownIn.type === 'board'
+        ? `What is drawn on the board "${shownIn.title}"`
+        : `Drawing in "${shownIn.title}"`,
     text: paragraphs(
-      describeDrawing(content),
+      content,
       picture
         ? `get_file with "${picture.fileId}" has the picture itself, as SVG.`
         : 'The app makes a picture of it as soon as the user sees it.',

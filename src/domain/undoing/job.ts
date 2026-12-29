@@ -8,7 +8,7 @@ import { summarizeReviews, takeBackCorrection } from '../operations/questions';
 import { isSameConnection } from '../operations/relationships';
 import { afterDeletion, fitRestored, listsOf } from '../operations/restoring';
 import { indexBy } from '../queries/indexes';
-import { idsIn, textFieldsOf } from '../references';
+import { contentFieldsOf, idsIn } from '../references';
 import { isSame } from '../same';
 import type { CollectionName, Collections, EntityChange, Tx } from '../transaction';
 import { neededOf, removeCreated, workedOnSince, type RecordRef, type Use } from './created';
@@ -70,7 +70,7 @@ export function takeBackJob(
   for (const { collection, id } of created) {
     if (!rewritten.has(id)) continue;
     workedOn.add(id);
-    stays.set(existing.get(id)!, { because: 'changed', fields: textFieldsOf(collection) });
+    stays.set(existing.get(id)!, { because: 'changed', fields: contentFieldsOf(collection) });
   }
   const deletedSince = new Set<Id>();
   for (const [id, history] of indexBy(notes, (note) => [note.id])) {

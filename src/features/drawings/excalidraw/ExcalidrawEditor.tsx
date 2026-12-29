@@ -1,13 +1,29 @@
 import '@excalidraw/excalidraw/index.css';
 import './excalidraw.css';
-import { Excalidraw, FONT_FAMILY, hashElementsVersion, MainMenu } from '@excalidraw/excalidraw';
+import {
+  CaptureUpdateAction,
+  Excalidraw,
+  FONT_FAMILY,
+  hashElementsVersion,
+  MainMenu,
+  restoreElements,
+} from '@excalidraw/excalidraw';
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
-import { useRef } from 'react';
-import type { DrawingContent } from '@/domain';
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type PointerEvent,
+} from 'react';
+import { isSame, linkedItem, type DrawingContent } from '@/domain';
 import { useLoaded } from '@/shared/hooks/use-loaded';
+import { keyOf } from '@/shared/shortcuts';
 import { Loading } from '@/shared/ui/feedback';
-import type { DrawingEditorProps, ReadFile } from '../engine';
+import type { DrawingEditorProps, DrawingView, DrawnSelection, ReadFile } from '../engine';
+import { describeSelection, elementAt, nameLinks } from './links';
 import { loadFile, readScene, toDraft } from './scene';
 
 /** Clean lines and a readable font instead of the sketched look. */
@@ -17,21 +33,30 @@ const STYLE = {
   currentItemStrokeWidth: 1,
 };
 
-async function loadInitialData(content: DrawingContent, readFile: ReadFile) {
-  const { elements, appState } = readScene(content);
-  // A file that cannot be loaded must not keep the rest from being edited.
-  const files = await Promise.allSettled(
-    Object.entries(content.files).map(([fileId, id]) => loadFile(fileId, id, readFile)),
+/** Those that can be loaded: one that cannot must not keep the rest from being edited. */
+async function loadFiles({ files }: DrawingContent, readFile: ReadFile) {
+  const loaded = await Promise.allSettled(
+    Object.entries(files).map(([fileId, id]) => loadFile(fileId, id, readFile)),
   );
+  return loaded.flatMap((file) => (file.status === 'fulfilled' ? [file.value] : []));
+}
+
+async function loadInitialData(
+  content: DrawingContent,
+  readFile: ReadFile,
+  view: DrawingView | undefined,
+) {
+  const { elements, appState } = readScene(content);
+  const files = await loadFiles(content, readFile);
+  const place = view && { scrollX: view.x, scrollY: view.y, zoom: { value: view.zoom as Zoom } };
   return {
     elements,
-    appState: { ...appState, ...STYLE },
-    files: Object.fromEntries(
-      files.flatMap((file) => (file.status === 'fulfilled' ? [[file.value.id, file.value]] : [])),
-    ),
-    scrollToContent: true,
+    appState: { ...appState, ...STYLE, ...place },
+    files: Object.fromEntries(files.map((file) => [file.id, file])),
+    scrollToContent: !view,
   };
 }
+type Zoom = AppState['zoom']['value'];
 
 /** A pasted image is on the canvas at once, and gets its content when that was read and made smaller. */
 const isWaitingForImage = (element: ExcalidrawElement): boolean =>
@@ -54,39 +79,181 @@ const isIdle = (state: AppState): boolean =>
 
 type InitialData = Awaited<ReturnType<typeof loadInitialData>>;
 
+/** On a page, these do the same as everywhere else in the app. All others belong to the canvas while it has the focus. */
+const KEYS_OF_APP: ReadonlySet<string> = new Set([
+  'mod+k',
+  'mod+s',
+  'mod+\\',
+  'alt+arrowup',
+  'alt+arrowdown',
+]);
+/** What opens beside the canvas may have to be loaded first. */
+const UNTIL_LAID_OUT = 1_500;
+/** Whoever moves the pointer further than this while pressing it moves the canvas. */
+const CLICK = 5;
+/** Between something that is revealed and the edge of the canvas. */
+const MARGIN = 40;
+
+const versionOf = (elements: readonly ExcalidrawElement[], color: string) =>
+  `${hashElementsVersion(elements)} ${color}`;
+
 /**
  * Loads everything before the canvas appears. Excalidraw could do that itself, but it lets the user draw meanwhile and then
  * replaces what he has drawn.
  */
-export function ExcalidrawEditor({ content, readFile, ...others }: DrawingEditorProps) {
-  const { value, problem } = useLoaded(null, () => loadInitialData(content, readFile));
+export function ExcalidrawEditor(props: DrawingEditorProps) {
+  const { content, readFile, onPage } = props;
+  const { value, problem } = useLoaded(null, async () => ({
+    content,
+    data: await loadInitialData(content, readFile, onPage?.view),
+  }));
   if (problem) throw new Error(problem);
-  return value ? <Canvas initialData={value} {...others} /> : <Loading />;
+  return value ? (
+    <Canvas {...props} initialData={value.data} loaded={value.content} />
+  ) : (
+    <Loading />
+  );
 }
 
 function Canvas({
   initialData,
+  loaded,
+  content,
+  readFile,
   theme,
   onChange,
   onBusy,
   onClose,
-}: Omit<DrawingEditorProps, 'content' | 'readFile'> & { initialData: InitialData }) {
+  onLink,
+  onPage,
+}: DrawingEditorProps & { initialData: InitialData; loaded: DrawingContent }) {
+  const container = useRef<HTMLDivElement>(null);
   const api = useRef<ExcalidrawImperativeAPI | null>(null);
   /** Excalidraw also reports scrolling and selecting, which are not worth saving. */
   const known = useRef<string | null>(null);
+  const isReceiving = useRef(false);
+  const shown = useRef(loaded);
+  const selection = useRef<DrawnSelection | null>(null);
+  const seen = useRef<DrawingView | null>(null);
+  /** Whether the key that is pressed goes on to the app. */
+  const isForApp = useRef(false);
+  /** Where a click began that may open a link. */
+  const pressed = useRef<{ x: number; y: number } | null>(null);
+  const isLooking = onPage?.isReadOnly ?? false;
+  const findAt = (event: PointerEvent) =>
+    isLooking && api.current && (event.target as Element).matches('canvas.interactive')
+      ? elementAt(event, api.current.getSceneElements(), api.current.getAppState())
+      : undefined;
+
+  /** The place, what is selected and undo stay as they are. */
+  const receive = useEffectEvent(async (next: DrawingContent) => {
+    if (next === shown.current || !api.current) return;
+    shown.current = next;
+    const { elements, appState } = readScene(next);
+    const color = appState?.viewBackgroundColor;
+    isReceiving.current = true;
+    api.current.updateScene({
+      elements: restoreElements(elements, null),
+      ...(color && { appState: { viewBackgroundColor: color } }),
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+    const files = await loadFiles(next, readFile);
+    if (files.length > 0) api.current?.addFiles(files);
+  });
+  useEffect(() => void receive(content), [content]);
+
+  const focusId = onPage?.focusId ?? null;
+  const [isLoaded, setLoaded] = useState(false);
+  useEffect(() => {
+    if (!focusId || !isLoaded) return;
+    const found = api.current
+      ?.getSceneElements()
+      .filter(({ link }) => link && linkedItem(link)?.id === focusId);
+    if (found?.length) api.current?.scrollToContent(found, { animate: true, duration: 260 });
+  }, [focusId, isLoaded]);
+
+  const nameOf = useEffectEvent((link: string) => onPage?.nameOfLink(link) ?? null);
+  const isOnPage = onPage !== undefined;
+  useEffect(() => (isOnPage ? nameLinks((link) => nameOf(link)) : undefined), [isOnPage]);
+
+  useImperativeHandle(onPage?.handle, () => ({
+    setLink(ids, link) {
+      const changed = api.current?.getSceneElementsIncludingDeleted().map((element) =>
+        ids.includes(element.id)
+          ? {
+              ...element,
+              link,
+              version: element.version + 1,
+              versionNonce: Math.floor(Math.random() * 2 ** 31),
+              updated: Date.now(),
+            }
+          : element,
+      );
+      if (!changed) return;
+      api.current?.updateScene({
+        elements: changed,
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      });
+    },
+    reveal(elementId) {
+      const canvas = container.current;
+      if (!canvas) return;
+      const show = () => {
+        const element = api.current?.getSceneElements().find(({ id }) => id === elementId);
+        if (!element || !api.current) return;
+        const { scrollX, zoom } = api.current.getAppState();
+        const left = (element.x + scrollX) * zoom.value - MARGIN;
+        const right = (element.x + element.width + scrollX) * zoom.value + MARGIN;
+        // Of something very wide, the beginning.
+        const distance = Math.min(right - canvas.clientWidth, Math.max(0, left));
+        if (distance > 0) {
+          api.current.updateScene({ appState: { scrollX: scrollX - distance / zoom.value } });
+        }
+      };
+      const observer = new ResizeObserver(show);
+      observer.observe(canvas);
+      setTimeout(() => observer.disconnect(), UNTIL_LAID_OUT);
+    },
+    focus: () => container.current?.querySelector<HTMLElement>('.excalidraw-container')?.focus(),
+  }));
 
   return (
     <div
+      ref={container}
+      role="presentation"
       className="size-full"
+      onPointerDownCapture={({ button, isPrimary, clientX, clientY }) => {
+        // A second finger zooms.
+        pressed.current = button === 0 && isPrimary ? { x: clientX, y: clientY } : null;
+      }}
+      onPointerUpCapture={(event) => {
+        const from = pressed.current;
+        pressed.current = null;
+        if (!from || Math.hypot(event.clientX - from.x, event.clientY - from.y) > CLICK) return;
+        const found = findAt(event);
+        if (found?.link) onLink(found.link, event, found.id);
+      }}
+      onPointerMoveCapture={(event) => {
+        event.currentTarget.toggleAttribute('data-over-link', Boolean(findAt(event)?.link));
+      }}
       onKeyDownCapture={(event) => {
         const state = api.current?.getAppState();
+        isForApp.current =
+          !onPage || onPage.isReadOnly || KEYS_OF_APP.has(keyOf(event.nativeEvent));
         if (event.key !== 'Escape' || !state || !isIdle(state)) return;
-        event.stopPropagation();
         if (Object.values(state.selectedElementIds).some(Boolean)) {
+          event.stopPropagation();
           // Excalidraw keeps the selection, and then Esc would never lead back to the text.
           const appState = { selectedElementIds: {}, selectedGroupIds: {} };
           api.current?.updateScene({ appState });
-        } else onClose();
+        } else if (onPage) isForApp.current = true;
+        else {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+      onKeyDown={(event) => {
+        if (!isForApp.current) event.stopPropagation();
       }}
     >
       <Excalidraw
@@ -97,7 +264,8 @@ function Canvas({
         theme={theme}
         langCode="en"
         autoFocus
-        handleKeyboardGlobally
+        handleKeyboardGlobally={!onPage}
+        {...(onPage && { viewModeEnabled: onPage.isReadOnly })}
         aiEnabled={false}
         // A link stays a text. Otherwise the drawing would load the website that it leads to.
         validateEmbeddable={false}
@@ -109,27 +277,52 @@ function Canvas({
             toggleTheme: false,
           },
         }}
+        onLinkOpen={(element, event) => {
+          event.preventDefault();
+          // Whoever only looks has opened it above already.
+          if (element.link && !isLooking)
+            onLink(element.link, event.detail.nativeEvent, element.id);
+        }}
         onChange={(elements, state, files) => {
           if (state.isLoading) return;
           // The button is hidden, but the pen can still be chosen with the keyboard.
           if (state.activeTool.type === 'freedraw') {
             api.current?.setActiveTool({ type: 'selection' });
           }
-          const version = `${hashElementsVersion(elements)} ${state.viewBackgroundColor}`;
-          const isInitial = known.current === null;
+          if (onPage) {
+            const { scrollX: x, scrollY: y, zoom } = state;
+            const place = { x, y, zoom: zoom.value };
+            if (!isSame(place, seen.current)) {
+              seen.current = place;
+              onPage.onView(place);
+            }
+            const selected = describeSelection(elements, state);
+            if (!isSame(selected, selection.current)) {
+              selection.current = selected;
+              onPage.onSelect(selected);
+            }
+          }
+          const version = versionOf(elements, state.viewBackgroundColor);
+          const isNew = known.current !== null && !isReceiving.current;
+          isReceiving.current = false;
           if (version === known.current) return;
           known.current = version;
-          if (!isInitial) onChange(() => toDraft(elements, state, files));
+          setLoaded(true);
+          if (isNew) onChange(() => toDraft(elements, state, files));
           onBusy(elements.some(isWaitingForImage));
         }}
       >
         <MainMenu>
           <MainMenu.DefaultItems.SearchMenu />
           <MainMenu.DefaultItems.SaveAsImage />
-          <MainMenu.DefaultItems.ClearCanvas />
+          {!onPage?.isReadOnly && <MainMenu.DefaultItems.ClearCanvas />}
           <MainMenu.DefaultItems.Help />
-          <MainMenu.Separator />
-          <MainMenu.DefaultItems.ChangeCanvasBackground />
+          {!onPage?.isReadOnly && (
+            <>
+              <MainMenu.Separator />
+              <MainMenu.DefaultItems.ChangeCanvasBackground />
+            </>
+          )}
         </MainMenu>
       </Excalidraw>
     </div>

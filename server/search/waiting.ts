@@ -19,6 +19,10 @@ const DRAWING_IDS = `CASE WHEN instr(d.blocks, ${DRAWING}) > 0 THEN (
   SELECT json_group_array(substr(blocks, 1, instr(blocks, '"') - 1)) FROM following
 ) END`;
 
+/** What the board `b` is, if it is a drawing. */
+const DRAWN = `(SELECT json_group_array(l.drawing_id) FROM board_drawings l
+  WHERE l.workspace_id = ?1 AND l.board_id = b.id HAVING count(*) > 0)`;
+
 /** What is searched, and which column has the text of it. */
 const SOURCES = {
   c: { table: 'concepts', text: 'description' },
@@ -89,7 +93,7 @@ const ITS_RECORDS = `WITH listed AS (
   )
   SELECT "table", r.id, start, iif(start = 0, coalesce(c.title, q.title, t.name, b.name, ''), '') AS title,
     coalesce(c.archived_at, q.archived_at) IS NOT NULL AS isArchived,
-    coalesce(c.document_id, q.answer_document_id) AS documentId, ${DRAWING_IDS} AS drawingIds,
+    coalesce(c.document_id, q.answer_document_id) AS documentId, coalesce(${DRAWING_IDS}, ${DRAWN}) AS drawingIds,
     substr(${TEXT}, start + 1, ${PORTION.size}) AS text, length(${TEXT}) - start > ${PORTION.size} AS isCut
   FROM measured r ${JOINS} WHERE total <= ${PORTION.size} OR position = 0 ORDER BY position`;
 

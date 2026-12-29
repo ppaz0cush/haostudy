@@ -1,4 +1,10 @@
 export { DrawingHost } from './DrawingHost';
+export {
+  DrawingOnPage,
+  type DrawingHandle,
+  type DrawingMode,
+  type DrawnSelection,
+} from './DrawingOnPage';
 export { DrawingPicture } from './DrawingPicture';
 export { DrawingView } from './DrawingView';
-export { createEmptyDrawing, openDrawing, useOpenDrawing } from './drawing-session';
+export { createEmptyDrawing, currentDrawing, openDrawing, useOpenDrawing } from './drawing-session';

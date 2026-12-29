@@ -1,11 +1,11 @@
 import { migrateRecord, TABLE_NAMES } from '@/contract';
 import {
+  contentFieldsOf,
   fitRestored,
   idsIn,
   isSame,
   listsOf,
   nowIso,
-  textFieldsOf,
   type CollectionName,
   type Id,
 } from '@/domain';
@@ -135,7 +135,7 @@ function putBack(
   earlier: Values,
   fields: readonly string[],
 ): Id[] {
-  const fixed = [...FIXED, ...textFieldsOf(table), ...(FIXED_IN[table] ?? [])];
+  const fixed = [...FIXED, ...contentFieldsOf(table), ...(FIXED_IN[table] ?? [])];
   const unknown = fields.find((field) => !(field in earlier) || fixed.includes(field));
   if (unknown !== undefined) {
     throw new ApiError(

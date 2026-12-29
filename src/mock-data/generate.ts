@@ -154,6 +154,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
     subpageIds: [],
     priority: board.priority ?? 'low',
     hiddenRelationshipIds: [],
+    drawingIds: [],
     ...history(200),
     datesSetAt: null,
   }));

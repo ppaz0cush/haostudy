@@ -97,6 +97,15 @@ api GET /drawings/drw_…/elements                        # also of one that the
 api PATCH /drawings/drw_… -d '{"elements":[{"id":"cache","words":"Redis"}],"removeIds":["write"]}'
 ```
 
+A **board** can be a drawing as well. Only there, a shape can lead to a concept or question:
+
+```bash
+api POST /boards -d '{"name":"How Kafka works","type":"drawing"}'          # answers with drawingId
+api PATCH /drawings/drw_… -d '{"elements":[{"id":"broker","kind":"box","words":"Broker","linkTo":"cpt_…"}]}'
+```
+
+`"linkTo":""` takes the link away. Such a board has no nodes and cannot be arranged with `/boards`.
+
 Everything else in it stays as it is. Only a browser can make the picture, so there is none after a change until an open app has shown the
 drawing.
 

@@ -5,8 +5,11 @@ const SOURCES = Object.entries(
   import.meta.glob<string>('/src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }),
 ).filter(([path]) => !/\.test\.tsx?$/.test(path));
 
-/** Written as a range for the reader. RecallRating.tsx binds each of the numbers. */
-const NOT_BOUND_BY_NAME = ['rate'];
+/**
+ * "rate" is written as a range for the reader, and RecallRating.tsx binds each of the numbers. The browser binds the keys of
+ * the clipboard, see `useClipboard`.
+ */
+const NOT_BOUND_BY_NAME = ['rate', 'boardCopy', 'boardPaste'];
 
 describe('keyboard shortcuts', () => {
   it('has something to do for every shortcut that the help promises', () => {
