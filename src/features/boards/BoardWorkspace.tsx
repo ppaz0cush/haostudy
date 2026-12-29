@@ -165,8 +165,11 @@ function Workspace({ board, focusConceptId, heading }: BoardWorkspaceProps) {
     if (ready && focusConceptId) revealFocus(focusConceptId);
   }, [ready, focusConceptId]);
 
-  const conceptOf = (nodeId: string) =>
-    conceptNodes.find((node) => node.id === nodeId)?.data.conceptId;
+  /** Asks the canvas, and not `conceptNodes`: whatever depends on those makes all concepts be drawn again while one is dragged. */
+  const conceptOf = (nodeId: string) => {
+    const node = flow.getNode(nodeId);
+    return node && isConceptNode(node) ? node.data.conceptId : undefined;
+  };
   const storedNode = (nodeId: string) => useEntities.getState().boardNodes.get(nodeId);
 
   const storedFrame = (frameId: string) => useEntities.getState().boardFrames.get(frameId);

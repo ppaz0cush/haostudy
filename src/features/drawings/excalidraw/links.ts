@@ -1,7 +1,7 @@
 import { getCommonBounds, viewportCoordsToSceneCoords } from '@excalidraw/excalidraw';
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { AppState } from '@excalidraw/excalidraw/types';
-import type { DrawnSelection } from '../engine';
+import type { DrawnSelection, SelectedShapes } from '../engine';
 
 const isFrame = ({ type }: ExcalidrawElement): boolean => type === 'frame' || type === 'magicframe';
 /** They belong to a shape or an arrow, which has the link. */
@@ -66,29 +66,58 @@ const isBusy = (state: AppState): boolean =>
     state.openDialog,
   );
 
-export function describeSelection(
+interface Selected {
+  shapes: SelectedShapes;
+  bounds: ReturnType<typeof getCommonBounds>;
+}
+
+function findSelected(
   elements: readonly ExcalidrawElement[],
-  state: AppState,
-): DrawnSelection | null {
-  if (state.viewModeEnabled || isBusy(state)) return null;
+  ids: AppState['selectedElementIds'],
+): Selected | null {
   const selected = elements.filter(
-    (element) => state.selectedElementIds[element.id] && !element.isDeleted && !isInside(element),
+    (element) => ids[element.id] && !element.isDeleted && !isInside(element),
   );
   const [first] = selected;
   if (!first) return null;
   const words = selected.map((element) => wordsOf(element, elements)).filter(Boolean);
-  const [x1, y1, x2, y2] = getCommonBounds(selected);
-  const { scrollX, scrollY, zoom } = state;
-  return {
+  const shapes = {
     ids: selected.map(({ id }) => id),
     words: words.length === 1 ? words[0]! : '',
     link: selected.every(({ link }) => link === first.link) ? first.link : null,
-    box: {
-      left: (x1 + scrollX) * zoom.value,
-      top: (y1 + scrollY) * zoom.value,
-      right: (x2 + scrollX) * zoom.value,
-      bottom: (y2 + scrollY) * zoom.value,
-    },
+  };
+  return { shapes, bounds: getCommonBounds(selected) };
+}
+
+/**
+ * Says what is selected and where that is on the screen. It is asked in every frame while the canvas moves, so it only looks for the
+ * elements again when one of them (`version`) or the selection has changed.
+ */
+export function createDescriber(): (
+  elements: readonly ExcalidrawElement[],
+  state: AppState,
+  version: string,
+) => DrawnSelection | null {
+  let known: { ids: object; version: string; selected: Selected | null } | null = null;
+  return (elements, state, version) => {
+    if (state.viewModeEnabled || isBusy(state)) return null;
+    const ids = state.selectedElementIds;
+    if (known?.ids !== ids || known.version !== version) {
+      known = { ids, version, selected: findSelected(elements, ids) };
+    }
+    if (!known.selected) return null;
+    const { shapes, bounds } = known.selected;
+    const [x1, y1, x2, y2] = bounds;
+    const { scrollX, scrollY, zoom } = state;
+    return {
+      shapes,
+      box: {
+        left: (x1 + scrollX) * zoom.value,
+        top: (y1 + scrollY) * zoom.value,
+        right: (x2 + scrollX) * zoom.value,
+        bottom: (y2 + scrollY) * zoom.value,
+      },
+    };
   };
 }
 

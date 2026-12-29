@@ -174,8 +174,14 @@ const returning = new Map<Id, Promise<unknown>>();
  * Reserves a drawing for this tab and loads its newest version; what another tab saved last may
  * not have been announced yet. Returns null when another tab has it. The returned function gives
  * it back once everything is saved.
+ *
+ * Whoever wants to draw does not wait for the server when the drawing is here already (`isUrgent`), and can do so without a
+ * connection. Something newer replaces it a moment later. If something was drawn until then, both versions stay, as always.
  */
-export async function reserveDrawing(id: Id): Promise<(() => void) | null> {
+export async function reserveDrawing(
+  id: Id,
+  { isUrgent = false } = {},
+): Promise<(() => void) | null> {
   const lock = reserved.get(id) ?? { users: 0, unlock: requestLock(id) };
   reserved.set(id, lock);
   lock.users++;
@@ -196,12 +202,8 @@ export async function reserveDrawing(id: Id): Promise<(() => void) | null> {
     leave(unlock);
   };
   try {
-    const before = cache.get(id);
-    const newest = await readNewestDrawing(id);
-    const shown = cache.get(id);
-    if (!shown) await cache.load(id);
-    // Something that has arrived in the meantime is newer than this answer.
-    else if (shown === before && newest && !isSame(newest, shown)) cache.receive(id, newest);
+    if (isUrgent && cache.get(id)) loadNewest(id).catch(console.warn);
+    else await loadNewest(id);
   } catch (error) {
     void release();
     throw error;
@@ -211,6 +213,15 @@ export async function reserveDrawing(id: Id): Promise<(() => void) | null> {
     if (!isReleased) void release();
     isReleased = true;
   };
+}
+
+async function loadNewest(id: Id): Promise<void> {
+  const before = cache.get(id);
+  const newest = await readNewestDrawing(id);
+  const shown = cache.get(id);
+  if (!shown) await cache.load(id);
+  // Something that has arrived in the meantime is newer than this answer.
+  else if (shown === before && newest && !isSame(newest, shown)) cache.receive(id, newest);
 }
 
 async function requestLock(id: Id): Promise<(() => void) | null> {
