@@ -45,8 +45,8 @@ The app can stay open. While Cloudflare copies the database, saving waits for a 
 again, for up to some minutes; whoever writes without any pause for that long stops the release, and nothing has changed then. An open page goes on working, and
 asks to be loaded again when it needs something that the new version does not have. What was written is still there afterwards.
 
-**The commit on `main` gets its text at the merge:** `gh pr merge --squash --subject 'feat(boards): …' --body '…'`. Otherwise GitHub makes it from the messages of all commits
-of the branch. When one of them tells GitHub to leave out its checks, for example with `[skip ci]`, nothing is checked and nothing is published.
+**The commit on `main` gets its text at the merge:** `gh pr merge --squash` takes the title and the description of the pull request, so they have to say at the end what is different. Other words: `--subject 'feat(boards): …' --body '…'`. When they tell GitHub to leave
+out its checks, for example with `[skip ci]`, nothing is checked and nothing is published.
 
 **By hand:** _Actions, Deploy, Run workflow_ at GitHub publishes the newest commit once more, for example after a failure. `npm run release` does the same from the
 computer of the user when GitHub cannot. It refuses what is not on `main`, or was not checked with success.
