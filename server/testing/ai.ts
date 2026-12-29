@@ -41,12 +41,12 @@ export async function connectAi(token: string): Promise<Client> {
   return client;
 }
 
-/** What an AI is told before it uses anything. */
+/** What an AI is told before it uses anything, without the tool that is only there for trying out the app. */
 export async function readToolList() {
   const { token } = await createSession(env.DB, 'key', 'Reader', 'read');
   const client = await connectAi(token);
   const { tools } = await client.listTools();
   const instructions = client.getInstructions() ?? '';
   await client.close();
-  return { tools, instructions };
+  return { tools: tools.filter(({ name }) => name !== 'draw'), instructions };
 }
