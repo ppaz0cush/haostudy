@@ -1,4 +1,14 @@
-import { Ellipsis, Hand, MousePointer2, Plus, Redo2, Search, Undo2, Waypoints } from 'lucide-react';
+import {
+  Ellipsis,
+  Frame,
+  Hand,
+  MousePointer2,
+  Plus,
+  Redo2,
+  Search,
+  Undo2,
+  Waypoints,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { Board, Id } from '@/domain';
@@ -25,6 +35,7 @@ interface BoardHeaderProps {
   connectionCount: number;
   commands: Pick<BoardCommands, 'arrange'>;
   onAdd: () => void;
+  onAddFrame: () => void;
   onFind: () => void;
 }
 
@@ -35,6 +46,7 @@ export function BoardHeader({
   connectionCount,
   commands,
   onAdd,
+  onAddFrame,
   onFind,
 }: BoardHeaderProps) {
   const navigate = useNavigate();
@@ -77,6 +89,12 @@ export function BoardHeader({
             label="Find on board"
             shortcut={SHORTCUTS.boardFind.keys}
             onClick={onFind}
+          />
+          <IconButton
+            icon={Frame}
+            label="Add frame"
+            shortcut={SHORTCUTS.boardFrame.keys}
+            onClick={onAddFrame}
           />
           <IconButton
             icon={Waypoints}

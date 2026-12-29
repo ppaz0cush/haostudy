@@ -1,6 +1,7 @@
 import type {
   Attempt,
   Board,
+  BoardFrame,
   BoardNode,
   Concept,
   Id,
@@ -22,6 +23,7 @@ export interface Collections {
   relationshipTypes: RelationshipType;
   relationships: Relationship;
   boards: Board;
+  boardFrames: BoardFrame;
   boardNodes: BoardNode;
   questions: Question;
   questionReviews: QuestionReview;
@@ -39,6 +41,7 @@ export const COLLECTION_NAMES = [
   'relationshipTypes',
   'relationships',
   'boards',
+  'boardFrames',
   'boardNodes',
   'questions',
   'questionReviews',

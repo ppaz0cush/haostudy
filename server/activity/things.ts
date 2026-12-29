@@ -17,6 +17,7 @@ const RANKS: Record<Ref['table'], number> = {
   drawings: 3,
   relationships: 4,
   attempts: 4,
+  boardFrames: 4,
   boardNodes: 5,
   questionReviews: 5,
   attachments: 5,

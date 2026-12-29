@@ -16,7 +16,7 @@ const UNSEEN = [
 ];
 /** They go back together with the reviews that they come from. */
 const RATED = ['confidence', 'reviewCount', 'lastReviewedAt'];
-const PLACE = ['x', 'y'];
+const PLACE = ['x', 'y', 'frameId'];
 const LOOK = [...PLACE, 'width', 'height', 'shape', 'color'];
 
 interface Change {
@@ -44,7 +44,7 @@ export function takeBackFields(
       !separate.includes(field) &&
       (!only || only.includes(field) || field === 'updatedAt'),
   );
-  // A place is one value: what somebody has moved up since does not jump to the left.
+  // A place is one value: what somebody has moved up since does not jump to the left, or into another frame.
   const returning = changed.filter((field) => !PLACE.includes(field) || isAt(left!));
   const restoresDates = !only && !isSame(old!.datesSetAt, left!.datesSetAt);
   const target = { ...left, ...Object.fromEntries(returning.map((it) => [it, old![it]])) };

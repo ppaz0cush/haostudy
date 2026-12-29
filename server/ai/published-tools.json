@@ -33,7 +33,7 @@
     "kind": {
       "type": "string",
       "isRequired": true,
-      "values": "concepts questions boards topics subpages connections connection_kinds board_nodes reviews attempts mentions views templates drawings files"
+      "values": "concepts questions boards topics subpages connections connection_kinds board_nodes board_frames reviews attempts mentions views templates drawings files"
     },
     "text": {
       "type": "string"
@@ -474,7 +474,41 @@
       "type": "string null",
       "values": "gray red orange amber green teal blue indigo purple pink"
     },
+    "nodes[].frameId": {
+      "type": "string null"
+    },
     "removeConceptIds": {
+      "type": "string[]"
+    },
+    "frames": {
+      "type": "object[]"
+    },
+    "frames[].id": {
+      "type": "string"
+    },
+    "frames[].title": {
+      "type": "string"
+    },
+    "frames[].color": {
+      "type": "string",
+      "values": "gray red orange amber green teal blue indigo purple pink"
+    },
+    "frames[].x": {
+      "type": "number"
+    },
+    "frames[].y": {
+      "type": "number"
+    },
+    "frames[].width": {
+      "type": "number"
+    },
+    "frames[].height": {
+      "type": "number"
+    },
+    "frames[].conceptIds": {
+      "type": "string[]"
+    },
+    "removeFrameIds": {
       "type": "string[]"
     },
     "arrange": {

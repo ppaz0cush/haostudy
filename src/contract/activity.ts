@@ -9,6 +9,7 @@ export const ACTIVITY_TYPES = [
   'board',
   'connection',
   'connection kind',
+  'frame',
   'node',
   'review',
   'attempt',

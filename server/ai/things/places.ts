@@ -37,8 +37,8 @@ async function readDrawnBoard(
 }
 
 export const readBoard: Reader = async ({ DB: db }, id) => {
-  const board = await getBoard(db, id, ['nodes', 'connections']);
-  const { nodes = [], connections = [], ...rest } = board;
+  const board = await getBoard(db, id, ['nodes', 'frames', 'connections']);
+  const { nodes = [], frames = [], connections = [], ...rest } = board;
   if (rest.drawingId) return readDrawnBoard(db, rest, rest.drawingId);
   const { name, topicIds, subpageIds, ...fields } = rest;
   const [topics, subpages, on] = await Promise.all([
@@ -57,6 +57,7 @@ export const readBoard: Reader = async ({ DB: db }, id) => {
   const topicsOf = new Map(
     on.concepts.map(({ value }) => [value.id, value.topicIds.map((one) => topicNames.get(one))]),
   );
+  const titles = new Map(nodes.map(({ conceptId, title }) => [conceptId, title]));
   return {
     title: name,
     text: paragraphs(
@@ -68,6 +69,13 @@ export const readBoard: Reader = async ({ DB: db }, id) => {
             `${title} (${conceptId}${archivedAt ? ', archived' : ''})`,
             ...(topicsOf.get(conceptId) ?? []),
           ].join(', '),
+        ),
+      ),
+      listed(
+        `The ${frames.length} frames on it with their ids, and what is in them:`,
+        frames.map(
+          ({ id: frameId, title, conceptIds }) =>
+            `${title} (${frameId}): ${conceptIds.map((one) => titles.get(one)).join(', ') || 'nothing'}`,
         ),
       ),
       listed(
@@ -174,5 +182,25 @@ export const readNode: Reader = async ({ DB: db }, id) => {
     text: `Stands on the board "${board.value.name}".`,
     path: PATHS.board(value.boardId),
     fields: { ...value },
+  };
+};
+
+/** A frame around concepts on a board. */
+export const readFrame: Reader = async ({ DB: db }, id) => {
+  const { value } = await readRecord(db, 'boardFrames', id);
+  const board = await getBoard(db, value.boardId, ['nodes', 'frames']);
+  const { conceptIds = [] } = board.frames?.find((frame) => frame.id === id) ?? {};
+  const inside = board.nodes?.filter(({ conceptId }) => conceptIds.includes(conceptId)) ?? [];
+  return {
+    title: value.title,
+    text: paragraphs(
+      `A frame on the board "${board.name}".`,
+      listed(
+        'The concepts in it:',
+        inside.map(({ conceptId, title }) => `${title} (${conceptId})`),
+      ),
+    ),
+    path: PATHS.board(value.boardId),
+    fields: { ...value, conceptIds },
   };
 };

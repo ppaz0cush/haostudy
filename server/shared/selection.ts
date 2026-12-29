@@ -101,6 +101,7 @@ const INDEXES = {
   relationships_by_target: { table: 'relationships', column: 'target_id' },
   board_nodes_once_per_board: { table: 'board_nodes', column: 'board_id' },
   board_nodes_by_concept: { table: 'board_nodes', column: 'concept_id' },
+  board_frames_by_board: { table: 'board_frames', column: 'board_id' },
   question_reviews_by_question: { table: 'question_reviews', column: 'question_id' },
   attempts_by_question: { table: 'attempts', column: 'question_id' },
 } as const;

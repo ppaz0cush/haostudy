@@ -1,9 +1,9 @@
 import {
   addConceptToBoard,
+  arrangeBoard,
   createBoard,
   createId,
   deleteBoard,
-  drawingOf,
   EMPTY_DRAWING,
   nowIso,
   updateBoard,
@@ -13,7 +13,6 @@ import {
 } from '@/domain';
 import { isBetween } from '../connections/connections';
 import { ENDS, toConnection } from '../connections/schema';
-import { ApiError } from '../http/errors';
 import { prepareTexts } from '../search/texts';
 import {
   asksForWords,
@@ -28,11 +27,10 @@ import { edit, editRecord, type Editor } from '../shared/edit';
 import { changeDates, hasOneOf, ORDERS } from '../shared/fields';
 import { listPage, type Page } from '../shared/pages';
 import { read } from '../shared/read';
-import { notFound, requireRecord, requireReferences, requireSubpages } from '../shared/references';
+import { notFound, requireReferences, requireSubpages } from '../shared/references';
 import {
   all,
   allOf,
-  belongsTo,
   type Condition,
   isOneOf,
   matchesLinks,
@@ -44,10 +42,13 @@ import {
 } from '../shared/selection';
 import type { RecordStep, Step } from '../shared/steps';
 import { differing, type WorkingCopy } from '../shared/working-copy';
-import { placeNodes } from './placement';
+import { draw } from './frames';
+import { contentsOf, framesOf, nodesOf, requireGraph } from './on-board';
+import { MOST_ARRANGED, placeNodes, rearrange } from './placement';
 import {
   NODE_CONCEPT,
   toBoard,
+  toFrame,
   toNode,
   type BoardAnswer,
   type BoardChange,
@@ -111,13 +112,6 @@ const chosenConcepts = ({
   muted: false,
 });
 
-export const nodesOf = (boardIds: readonly Id[]) =>
-  select(
-    'boardNodes',
-    belongsTo(boardIds, 'board_nodes_once_per_board'),
-    'ORDER BY t.y, t.x, t.id',
-  );
-
 /** What a board draws: everything between its concepts that the user has not hidden there. */
 const drawnOn = (boardId: Id): Condition =>
   allOf([
@@ -139,10 +133,16 @@ export async function getBoard(
   include: readonly BoardPart[],
 ): Promise<BoardDetail> {
   const hasNodes = include.includes('nodes');
+  const hasFrames = include.includes('frames');
   const hasConnections = include.includes('connections');
   const found = await read(db, {
     boards: withIds('boards', [id]),
-    nodes: { ...(hasNodes ? nodesOf([id]) : none('boardNodes')), also: NODE_CONCEPT },
+    // Which of them are in a frame depends on both.
+    nodes: {
+      ...(hasNodes || hasFrames ? nodesOf([id]) : none('boardNodes')),
+      also: NODE_CONCEPT,
+    },
+    frames: hasNodes || hasFrames ? framesOf([id]) : none('boardFrames'),
     connections: {
       ...(hasConnections ? select('relationships', drawnOn(id)) : none('relationships')),
       also: ENDS,
@@ -152,23 +152,16 @@ export async function getBoard(
   const [board] = found.boards;
   if (!board) throw notFound('boards', id);
   const kinds = found.kinds.map(({ value }) => value);
+  const frames = found.frames.map(({ value }) => value);
+  const nodes = found.nodes.map(({ value }) => value);
   return {
     ...toBoard(board),
-    ...(hasNodes && { nodes: found.nodes.map(toNode) }),
+    ...(hasNodes && { nodes: found.nodes.map((node) => toNode(node, frames)) }),
+    ...(hasFrames && { frames: frames.map((frame) => toFrame(frame, nodes)) }),
     ...(hasConnections && {
       connections: found.connections.map((connection) => toConnection(connection, kinds)),
     }),
   };
-}
-
-/** Concepts can only be on a graph. On a drawing, nobody would see them. */
-export function requireGraph(copy: WorkingCopy, id: Id): void {
-  const drawingId = drawingOf(requireRecord(copy, 'boards', id));
-  if (!drawingId) return;
-  throw new ApiError(
-    'bad_request',
-    `The board "${id}" is a drawing, so no concepts can be put on it and nothing can be arranged. PATCH /drawings/${drawingId} draws on it, and a shape can link to a concept`,
-  );
 }
 
 /** Nothing is drawn yet. */
@@ -187,12 +180,13 @@ function putEmptyDrawing(copy: WorkingCopy): Id {
   return id;
 }
 
-export function newBoard({ nodes = [], type, ...draft }: NewBoard): Step<BoardAnswer> {
+export function newBoard({ nodes = [], frames = [], type, ...draft }: NewBoard): Step<BoardAnswer> {
   const conceptIds = nodes.map(({ conceptId }) => conceptId);
   return {
     load: [
       none('boards'),
       none('boardNodes'),
+      none('boardFrames'),
       withIds('topics', draft.topicIds),
       withIds('subpages', draft.subpageIds),
       withIds('concepts', conceptIds),
@@ -205,9 +199,14 @@ export function newBoard({ nodes = [], type, ...draft }: NewBoard): Step<BoardAn
       requireReferences(copy, 'concepts', 'body.nodes', conceptIds);
       const drawingIds = type === 'drawing' ? [putEmptyDrawing(copy)] : [];
       const { id } = createBoard(copy, { ...draft, drawingIds });
-      if (nodes.length > 0) requireGraph(copy, id);
+      if (nodes.length > 0 || frames.length > 0) requireGraph(copy, id);
       for (const [conceptId, placement] of placeNodes(copy, [], nodes)) {
         addConceptToBoard(copy, id, conceptId, placement);
+      }
+      for (const frame of frames) draw(copy, id, frame);
+      const isPlaced = [...nodes, ...frames].some(({ x }) => x !== undefined);
+      if (frames.length > 0 && !isPlaced && nodes.length <= MOST_ARRANGED) {
+        arrangeBoard(copy, id, rearrange(copy, id));
       }
       return toBoard(copy.found('boards', id));
     },
@@ -244,7 +243,7 @@ export const changeBoard = (editor: Editor, id: Id, change: BoardChange): Promis
   editRecord(editor, boardChange(id, change));
 
 export const removalOfBoards = (ids: readonly Id[]): Removal => ({
-  load: [nodesOf(ids)],
+  load: contentsOf(ids),
   change: (copy) => ids.forEach((id) => deleteBoard(copy, id)),
 });
 

@@ -19,6 +19,7 @@ Topic ─┬─ groups ──► Concept ◄── relates to ── Question �
 | `Relationship`     | `rel_` | A connection from one concept to another                                                               |
 | `Board`            | `brd_` | A graph of concepts, or a drawing                                                                      |
 | `BoardNode`        | `nod_` | One concept on one board, with its place and size                                                      |
+| `BoardFrame`       | `frm_` | A titled, colored area behind some concepts of one board                                               |
 | `Question`         | `qst_` | An interview question. Has at most one text, its answer                                                |
 | `QuestionReview`   | `rev_` | How well an answer was recalled once                                                                   |
 | `Attempt`          | `atm_` | A question answered from memory, in writing. Has at most one text. Not knowledge                       |
@@ -60,6 +61,12 @@ exists; when another kind is deleted, its relationships become "related to".
 relationships: a board does not show them, and nothing changes them when their target is renamed, archived or deleted. Where something is
 mentioned is not stored anywhere. The shapes of a board have the same links, so they count as well. The server looks it up in the texts whenever somebody asks, so it cannot be out of date.
 
+**A frame belongs to its board,** and so does what is in it: a node names its frame (`frameId`), and a concept knows nothing about it. All
+places are those on the board, also in a frame. A node is only in its frame as long as its middle is, so always ask `frameOf` and never the id
+alone: two computers can have moved both at once, and the version before frames moves nodes without knowing them. That needs no repair afterwards. Whoever puts a node
+somewhere puts it into the frame that is there; a frame that is moved takes along what is in it, and nothing that it passes; and one with another size has what is
+inside then (`src/domain/operations/frames.ts`).
+
 **Removing, archiving, deleting**
 
 | Action                | Effect                                                                             |
@@ -71,7 +78,8 @@ mentioned is not stored anywhere. The shapes of a board have the same links, so 
 | Throw away an attempt | Its review stays                                                                   |
 | Delete a topic        | Deletes the label. Everything filed under it stays                                 |
 | Delete a page         | Also deletes the pages in it and their views. What is on them stays                |
-| Delete a board        | Deletes its nodes, or its drawing. Concepts and relationships stay                 |
+| Delete a board        | Deletes its nodes and frames, or its drawing. Concepts and relationships stay      |
+| Delete a frame        | What is in it stays on the board, where it is                                      |
 | Delete a template     | Texts that were started with it stay as they are                                   |
 
 What was deleted stays in the trash, with its text, until the user deletes it there for good. Texts and drawings that lost their owner
@@ -89,7 +97,7 @@ kind back, when the two concepts are connected in that way again.
 the user or another AI has done since stays, with everything that this needs:
 
 - **A field** goes back if it still has the value from the AI. In a list, what the AI added goes, what it removed comes back, and the rest stays. The place
-  on a board is one value.
+  on a board, with the frame, is one value.
 - **What it deleted** comes back, unless it is there again. When the job has put it back itself and the user has deleted it since, that is his decision, and it
   stays deleted.
 - **What it created** goes into the trash as one entry, unless somebody has worked on it, in its text or in a drawing in it, or something that stays

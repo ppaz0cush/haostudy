@@ -85,13 +85,21 @@ async function checkTab(
 
 /** Two changes that are both right can break these together. Then the app has to repair the result. */
 function checkRules(stored: WorkspaceCollections): string[] {
-  const { boardNodes, relationships, concepts, subpages } = stored;
+  const { boardFrames, boardNodes, boards, relationships, concepts, subpages } = stored;
   const problems: string[] = [];
   const places = new Set<string>();
   for (const { boardId, conceptId } of boardNodes) {
     const place = `${conceptId} is on ${boardId}`;
     if (places.has(place)) problems.push(`${place} twice`);
     places.add(place);
+  }
+  const [boardIds, frameIds] = [boards, boardFrames].map((all) => new Set(all.map(({ id }) => id)));
+  for (const { id, boardId } of boardFrames) {
+    if (!boardIds!.has(boardId)) problems.push(`${id} is on a board that does not exist`);
+  }
+  for (const { id, frameId } of boardNodes) {
+    if (frameId && !frameIds!.has(frameId))
+      problems.push(`${id} is in a frame that does not exist`);
   }
   const existing = new Set(concepts.map(({ id }) => id));
   for (const { id, sourceId, targetId } of relationships) {

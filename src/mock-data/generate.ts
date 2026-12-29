@@ -191,6 +191,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
           ...history(),
         })),
       boards,
+      boardFrames: [],
       boardNodes: boardContents.flatMap((board, index) =>
         layoutBoard(board, (key) => titles.get(key) ?? key, random).map(
           ({ concept, group, isHub, ...box }) => ({
@@ -200,6 +201,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
             ...box,
             shape: board.groups[group]?.shape ?? (isHub ? ('pill' as const) : ('rounded' as const)),
             color: board.groups[group]?.color ?? null,
+            frameId: null,
             createdAt: boards[index]!.createdAt,
             updatedAt: boards[index]!.updatedAt,
           }),

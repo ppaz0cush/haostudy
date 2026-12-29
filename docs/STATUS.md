@@ -8,7 +8,7 @@ AIs do everything that the user can do in the app, and takes back whatever they 
 ## What there is
 
 Everything in `openspec/specs` works, on the website and on a local server: knowledge, documents, drawings, boards, questions, practice, exploration,
-pages in Knowledge, Questions and Boards with views of their own, settings, sign-in, several tabs and computers, and taking over the data from the browser. Texts, drawings and details have a version
+pages in Knowledge, Questions and Boards with views of their own, frames on boards, settings, sign-in, several tabs and computers, and taking over the data from the browser. Texts, drawings and details have a version
 history, and what is deleted goes to the trash. Ctrl+K finds what is written inside of texts and drawings, "@" links a text to a concept or question,
 and "Mentioned in" shows where that was done. A board is a graph of concepts or a free drawing, whose shapes can lead to concepts and questions, and
 concepts can be copied from one graph to another. The tables of concepts, questions and boards can be filtered with

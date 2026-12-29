@@ -1,5 +1,6 @@
 import {
   File,
+  Frame,
   FileText,
   Gauge,
   Hash,
@@ -34,6 +35,7 @@ export const KINDS: Record<ActivityType, Kind> = {
   board: { icon: Workflow, nouns: NOUNS.boards },
   connection: { icon: Spline, nouns: NOUNS.relationships },
   'connection kind': { icon: Spline, nouns: NOUNS.relationshipTypes },
+  frame: { icon: Frame, nouns: NOUNS.boardFrames },
   node: { icon: MapPin, nouns: NOUNS.boardNodes },
   review: { icon: Gauge, nouns: NOUNS.questionReviews },
   attempt: { icon: Timer, nouns: NOUNS.attempts },

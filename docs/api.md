@@ -68,6 +68,7 @@ api POST /concepts -d '{"title":"Write-behind cache","description":"Writes go to
   "document":{"markdown":"## When to use it\n\nWhen writes are frequent and may be lost."}}'
 api POST /connections -d '{"sourceId":"cpt_…","kindId":"rlt_uses","targetId":"cpt_redis"}'
 api POST /boards/brd_…/nodes -d '{"nodes":[{"conceptId":"cpt_…"}]}'
+api POST /boards/brd_…/frames -d '{"frames":[{"title":"In memory","color":"blue","conceptIds":["cpt_…"]}]}'
 api POST /questions -d '{"title":"What can get lost?","conceptIds":["cpt_…"],"answer":{"markdown":"Whatever was not written yet."}}'
 api PATCH /concepts/cpt_… -d '{"status":"learning"}'    # everything else stays as it is
 api POST /views -d '{"name":"Redis, long ago","of":"questions","filter":{"topicIds":["top_redis"],"notReviewedForDays":30}}'

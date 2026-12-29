@@ -31,6 +31,9 @@ changes. `BoardWorkspace.tsx` shows one or the other, and everything in the firs
   Nothing is embedded, and shapes do not lead to boards, so nothing can contain itself.
 - **Arrows are only drawn.** They create no connection, and links are not connections either.
 - Undo while drawing is that of the canvas. It takes back a link, and never the concept that was created for it.
+- **Frames** are nodes of the canvas as well (`isConceptNode` tells them apart), and concepts in them have them as their parent, so that they move
+  along while dragging. React Flow counts their position from the corner of the frame, and only on the canvas: use `positionOf` or `placesOf`, never
+  `node.position`, for anything that is stored or compared. What is in which frame is decided in the domain (`docs/domain.md`).
 - Focus, hiding and expanded suggestions are _temporary views_. They live in component state and never
   touch the stored layout, which is what makes "Back to board" exact.
 - "Remove from board" keeps the concept. "Delete everywhere" is the only action that does not.

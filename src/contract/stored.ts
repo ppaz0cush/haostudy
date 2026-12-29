@@ -27,6 +27,7 @@ export const PARENTS_FIRST = [
   'concepts',
   'relationships',
   'boards',
+  'boardFrames',
   'boardNodes',
   'questions',
   'questionReviews',

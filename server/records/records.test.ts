@@ -115,6 +115,18 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     updatedAt: T2,
     datesSetAt: T2,
   },
+  boardFrames: {
+    id: 'frm_1',
+    boardId: 'brd_1',
+    title: NASTY,
+    color: 'teal',
+    x: -500.25,
+    y: -10,
+    width: 480,
+    height: 320.5,
+    createdAt: T1,
+    updatedAt: T2,
+  },
   boardNodes: {
     id: 'nod_1',
     boardId: 'brd_1',
@@ -125,6 +137,7 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     height: 42,
     shape: 'pill',
     color: null,
+    frameId: 'frm_1',
     createdAt: T1,
     updatedAt: T2,
   },
@@ -280,6 +293,9 @@ describe('records and tables', () => {
     }
   });
 
+  /** An earlier version of the app could not delete a board otherwise, see `0014_board_frames.sql`. */
+  const NOT_CHECKED = ['boardFrames.boardId', 'boardNodes.frameId'];
+
   it.each(COLLECTION_NAMES)('the database checks every reference of %s', async (name) => {
     const { table, fields } = DEFINITIONS[name];
     const targetsIn = async (tableName: string) => {
@@ -302,7 +318,9 @@ describe('records and tables', () => {
       field,
       DEFINITIONS[target].table,
     ]);
-    expect(checked).toEqual(Object.fromEntries(known));
+    expect(checked).toEqual(
+      Object.fromEntries(known.filter(([field]) => !NOT_CHECKED.includes(`${name}.${field}`))),
+    );
   });
 
   it('a list is replaced, in its new order', async () => {

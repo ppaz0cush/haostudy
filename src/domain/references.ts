@@ -29,7 +29,8 @@ export const REFERENCES = {
     hiddenRelationshipIds: 'relationships',
     drawingIds: 'drawings',
   },
-  boardNodes: { boardId: 'boards', conceptId: 'concepts' },
+  boardFrames: { boardId: 'boards' },
+  boardNodes: { boardId: 'boards', conceptId: 'concepts', frameId: 'boardFrames' },
   questions: {
     answerDocumentId: 'documents',
     topicIds: 'topics',

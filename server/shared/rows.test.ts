@@ -138,6 +138,7 @@ beforeAll(async () => {
       ...dates,
     })),
     ...each('boardNodes', (index) => ({
+      frameId: null,
       id: `nod_${index}`,
       boardId: `brd_${index}`,
       conceptId: `cpt_${index}`,

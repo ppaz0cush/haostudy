@@ -22,6 +22,17 @@ export type ConceptNodeData = {
 };
 export type ConceptNode = Node<ConceptNodeData, 'concept'>;
 
+export type FrameNodeData = {
+  title: string;
+  color: ColorName;
+  dimmed: boolean;
+};
+/** What is in it has it as its parent, so the position of that is relative to it: see `positionOf`. */
+export type FrameNode = Node<FrameNodeData, 'frame'>;
+
+export type CanvasNode = ConceptNode | FrameNode;
+export const isConceptNode = (node: CanvasNode): node is ConceptNode => node.type === 'concept';
+
 export type RelationshipEdgeData = {
   label: string;
   color: ColorName;

@@ -114,6 +114,7 @@ describe('a board that is a drawing', () => {
     for (const answer of [
       await program.ask('POST', `/boards/${id}/nodes`, { nodes }),
       await program.ask('POST', '/boards', { name: 'Both', type: 'drawing', nodes }),
+      await program.ask('POST', `/boards/${id}/frames`, { frames: [{ title: 'Brokers' }] }),
     ]) {
       expect(answer.error?.message).toContain('is a drawing');
     }

@@ -132,6 +132,17 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     datesSetAt,
     ...stamps,
   },
+  boardFrames: {
+    id: 'frm_1',
+    boardId: 'brd_1',
+    title: 'In memory',
+    color: 'blue',
+    x: 0,
+    y: 0,
+    width: 300,
+    height: 200,
+    ...stamps,
+  },
   boardNodes: {
     id: 'nod_1',
     boardId: 'brd_1',
@@ -142,6 +153,7 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     height: 60,
     shape: 'pill',
     color: 'red',
+    frameId: 'frm_1',
     ...stamps,
   },
   questions: {

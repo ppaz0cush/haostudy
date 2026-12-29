@@ -1,5 +1,5 @@
 import type { Board, Id } from '@/domain';
-import type { ConceptNode } from '@/features/graph-canvas';
+import { isConceptNode, type CanvasNode, type ConceptNode } from '@/features/graph-canvas';
 import { removeConnection } from '@/features/knowledge';
 import { setPreferences } from '@/shared/preferences';
 import { SHORTCUTS, useClipboard, useShortcut } from '@/shared/shortcuts';
@@ -11,12 +11,13 @@ import type { useBoardCommands } from './use-board-commands';
 interface ShortcutOptions {
   board: Board;
   commands: ReturnType<typeof useBoardCommands>;
-  nodes: readonly ConceptNode[];
+  nodes: readonly CanvasNode[];
   selectedEdgeId: Id | null;
   canvasCenter: () => { x: number; y: number };
   /** Where the pointer is, or the middle of the canvas while it is somewhere else. */
   pointer: () => { x: number; y: number };
   onFind: () => void;
+  onAddFrame: () => void;
   /** Whether Escape has something to clear on the canvas. */
   isTemporary: boolean;
   clearSelection: () => void;
@@ -37,12 +38,15 @@ export function useBoardShortcuts({
   canvasCenter,
   pointer,
   onFind,
+  onAddFrame,
   isTemporary,
   clearSelection,
 }: ShortcutOptions): void {
-  const selected = nodes.filter((node) => node.selected);
+  const all = nodes.filter((node) => node.selected);
+  const selected = all.filter(isConceptNode);
+  const frameIds = all.filter((node) => node.type === 'frame').map(({ id }) => id);
   const [first] = selected;
-  const single = selected.length === 1 && first ? first : null;
+  const single = all.length === 1 && first ? first : null;
   const onBoard = selected.filter((node) => !isSuggestionNode(node.id));
 
   useShortcut(SHORTCUTS.undo.keys, () => undoOnBoard(board.id));
@@ -64,6 +68,7 @@ export function useBoardShortcuts({
 
   const always = { outsidePanel: true };
   useShortcut(SHORTCUTS.boardAdd.keys, () => commands.addConceptNear(canvasCenter()), always);
+  useShortcut(SHORTCUTS.boardFrame.keys, onAddFrame, always);
   useShortcut(SHORTCUTS.boardFit.keys, commands.fit, always);
   useShortcut(SHORTCUTS.boardSelectAll.keys, commands.selectAll, always);
   useShortcut(SHORTCUTS.boardHand.keys, () => setPreferences({ boardTool: 'hand' }), always);
@@ -76,11 +81,10 @@ export function useBoardShortcuts({
     withSingle((node) => commands.open(node.data.conceptId)),
     forSingle,
   );
-  useShortcut(
-    SHORTCUTS.boardRename.keys,
-    withSingle((node) => commands.rename(node.id)),
-    forSingle,
-  );
+  useShortcut(SHORTCUTS.boardRename.keys, () => all[0] && commands.rename(all[0].id), {
+    enabled: all.length === 1,
+    outsidePanel: true,
+  });
   useShortcut(
     SHORTCUTS.boardConnect.keys,
     withSingle((node) => commands.connect(node.data.conceptId)),
@@ -111,34 +115,45 @@ export function useBoardShortcuts({
     (event) => {
       // Holding the key would go on to delete the selected connection everywhere.
       if (event.repeat) return;
-      if (selected.length > 0) {
+      if (all.length > 0) {
         const suggested = selected.filter((node) => isSuggestionNode(node.id));
         commands.dismissSuggestions(suggested.map((node) => node.data.conceptId));
-        commands.remove(onBoard.map((node) => node.id));
+        commands.remove(
+          onBoard.map((node) => node.id),
+          frameIds,
+        );
       } else if (selectedEdgeId) {
         removeConnection(selectedEdgeId, board.id);
       }
     },
-    { enabled: selected.length > 0 || selectedEdgeId !== null, outsidePanel: true },
+    { enabled: all.length > 0 || selectedEdgeId !== null, outsidePanel: true },
   );
 
   const nudge = (event: KeyboardEvent) => {
     const [x, y] = NUDGES[event.key.toLowerCase()]!;
     const distance = event.shiftKey ? 40 : 8;
-    commands.actions.update(
-      onBoard.map((node) => ({
-        id: node.id,
-        x: Math.round(node.position.x) + x * distance,
-        y: Math.round(node.position.y) + y * distance,
-      })),
-      'Move concepts',
-      'nudge',
+    // What is in a frame goes along with it.
+    const moving = all.filter(
+      ({ id, parentId }) => !isSuggestionNode(id) && !(parentId && frameIds.includes(parentId)),
+    );
+    commands.actions.drop(
+      commands.placesOf(
+        moving.map((node) => ({
+          ...node,
+          position: {
+            x: node.position.x + x * distance,
+            y: node.position.y + y * distance,
+          },
+        })),
+      ),
+      [],
+      { mergeKey: 'nudge' },
     );
   };
   useShortcut(
     Object.keys(NUDGES).flatMap((key) => [key, `shift+${key}`]),
     nudge,
-    { enabled: onBoard.length > 0, outsidePanel: true },
+    { enabled: onBoard.length + frameIds.length > 0, outsidePanel: true },
   );
 
   useShortcut(
@@ -148,7 +163,7 @@ export function useBoardShortcuts({
       else clearSelection();
     },
     {
-      enabled: isTemporary || selected.length > 0 || selectedEdgeId !== null,
+      enabled: isTemporary || all.length > 0 || selectedEdgeId !== null,
       outsidePanel: true,
     },
   );

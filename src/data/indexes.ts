@@ -5,6 +5,7 @@ import {
   subpagesIn,
   type Adjacency,
   type Attempt,
+  type BoardFrame,
   type BoardNode,
   type Concept,
   type Id,
@@ -33,6 +34,12 @@ const nodesByBoard = memoizeLatest((nodes: EntityState['boardNodes']) =>
 );
 export const selectNodesByBoard = (state: EntityState): Index<BoardNode> =>
   nodesByBoard(state.boardNodes);
+
+const framesByBoard = memoizeLatest((frames: EntityState['boardFrames']) =>
+  indexBy(frames.values(), (frame) => [frame.boardId]),
+);
+export const selectFramesByBoard = (state: EntityState): Index<BoardFrame> =>
+  framesByBoard(state.boardFrames);
 
 const nodesByConcept = memoizeLatest((nodes: EntityState['boardNodes']) =>
   indexBy(nodes.values(), (node) => [node.conceptId]),

@@ -93,7 +93,8 @@ export const NO_INPUT: Readonly<Record<string, string>> = {
   'GET /search partial': 'Only for the app, which asks again by itself until everything is there',
   'GET /concepts/{id} include': 'fetch always has everything that belongs to it',
   'GET /questions/{id} include': 'fetch always has everything that belongs to it',
-  'GET /boards/{id} include': 'fetch and list_records with `kind` board_nodes always have it',
+  'GET /boards/{id} include':
+    'fetch and list_records with `kind` board_nodes or board_frames always have it',
 };
 
 const AS_TEXT = 'fetch and read_text tell the text itself, and how it goes on';
@@ -114,6 +115,7 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   isComplete: AS_TEXT,
   says: 'It is called `reads` everywhere else',
   nodes: 'list_records with `kind` board_nodes has them',
+  frames: 'list_records with `kind` board_frames has them',
   format: AS_ELEMENTS,
   formatVersion: AS_ELEMENTS,
   scene: AS_ELEMENTS,
@@ -122,6 +124,7 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   more: AS_ELEMENTS,
   'connection kind': COUNTED,
   node: COUNTED,
+  frame: COUNTED,
   view: COUNTED,
   drawing: COUNTED,
   file: COUNTED,
@@ -188,6 +191,11 @@ export const OPERATIONS: Readonly<Record<string, string>> = {
   pasteConcepts: 'POST /boards/{id}/nodes',
   updateBoardNodes: 'PATCH /boards/{id}/nodes',
   removeNodesFromBoard: 'DELETE /boards/{id}/nodes/{conceptId}',
+  createFrame: 'POST /boards/{id}/frames',
+  updateFrames: 'PATCH /boards/{id}/frames',
+  deleteFrames: 'DELETE /boards/{id}/frames/{frameId}',
+  putInFrame: 'PATCH /boards/{id}/nodes',
+  arrangeBoard: 'PATCH /boards/{id}/nodes',
 
   createTopic: 'POST /topics',
   updateTopic: 'PATCH /topics/{id}',
@@ -242,6 +250,7 @@ export const NOT_CHANGEABLE: Fields = {
     drawingIds:
       'Whether a board is a drawing is chosen with `type` when it is created, and never changes',
   },
+  boardFrames: { boardId: IN_ADDRESS },
   boardNodes: { boardId: IN_ADDRESS },
   questionReviews: {
     questionId: IN_ADDRESS,

@@ -48,6 +48,20 @@ export interface BoardNode extends Timestamps {
   shape: NodeShape;
   /** Null follows the color of the concept's first topic. */
   color: ColorName | null;
+  /** The frame that it was put into. It is only in there as long as its middle is: ask `frameOf`. */
+  frameId: Id | null;
+}
+
+/** A titled area behind the concepts of one board. What is in it moves with it. */
+export interface BoardFrame extends Timestamps {
+  id: Id;
+  boardId: Id;
+  title: string;
+  color: ColorName;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export const DEFAULT_NODE_SIZE = { width: 160, height: 42 } as const;
@@ -70,3 +84,6 @@ export const suggestNodeSize = (title: string): { width: number; height: number 
 };
 
 export const MIN_NODE_SIZE = { width: 72, height: 32 } as const;
+
+export const DEFAULT_FRAME_SIZE = { width: 480, height: 320 } as const;
+export const MIN_FRAME_SIZE = { width: 120, height: 80 } as const;

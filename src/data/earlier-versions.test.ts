@@ -65,7 +65,7 @@ const outline = ({ collections, documents, attachments }: WorkspaceSnapshot) => 
       titles.get(targetId),
       label,
     ]),
-    // Without those that are drawings, which came with version 16.
+    // Without those that are drawings, which came with version 17.
     boards: collections.boards
       .filter((board) => !drawingOf(board))
       .map(({ id, name, description, hiddenRelationshipIds }) => [
@@ -267,7 +267,21 @@ describe('data from earlier versions', () => {
       const drawing = drawings.find(({ id }) => id === drawingOf(board));
       return drawing ? [[board.name, drawing.content.plainText]] : [];
     });
-    expect(drawn).toEqual(versionOf(file) < 16 ? [] : [['Drawn board', 'Bộ nhớ đệm 🚀']]);
+    expect(drawn).toEqual(versionOf(file) < 17 ? [] : [['Drawn board', 'Bộ nhớ đệm 🚀']]);
+  });
+
+  it.each(FILES)('%s: concepts are still in their frames', async (file) => {
+    const { collections } = await (await openTab()).readBackup(backupIn(file));
+    const { boardFrames, boardNodes, concepts } = collections;
+    const titles = new Map(concepts.map(({ id, title }) => [id, title]));
+    const found = boardFrames.map(({ id, title, color }) => [
+      title,
+      color,
+      ...boardNodes
+        .filter(({ frameId }) => frameId === id)
+        .map(({ conceptId }) => titles.get(conceptId)),
+    ]);
+    expect(found).toEqual(versionOf(file) < 16 ? [] : [['Hàng đợi 📨', 'teal', 'Kafka']]);
   });
 
   it.each(FILES)('%s: the data in a browser is imported completely', async (file) => {

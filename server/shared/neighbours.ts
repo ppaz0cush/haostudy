@@ -53,7 +53,13 @@ export function selectNeighbours(states: readonly State[]): Selection[] {
     collection === 'relationships' ? [it.sourceId, it.targetId] : [],
   );
   const nodes = states.flatMap(([collection, it]) => (collection === 'boardNodes' ? [it] : []));
+  const boardsOfFrames = states.flatMap(([collection, it]) =>
+    collection === 'boardFrames' ? it.boardId : [],
+  );
   return [
+    // A frame that returns takes in what is inside.
+    select('boardNodes', belongsTo(boardsOfFrames, 'board_nodes_once_per_board')),
+    select('boardFrames', belongsTo(boardsOfFrames, 'board_frames_by_board')),
     ...selectAll([...linked, { table: 'relationshipTypes', id: FALLBACK_RELATIONSHIP_TYPE_ID }]),
     select(
       'relationships',

@@ -6,7 +6,7 @@ import { ApiError } from '../../http/errors';
 import { DEFINITIONS } from '../../records/definitions';
 import { CURRENT_WORKSPACE } from '../../shared/selection';
 import { readConcept, readConnection, readKind } from './knowledge';
-import { readBoard, readNode, readSubpage, readTopic, readView } from './places';
+import { readBoard, readFrame, readNode, readSubpage, readTopic, readView } from './places';
 import { readAttempt, readQuestion, readReview } from './practice';
 import { readDrawing, readFile, readTemplate, readText } from './texts';
 import type { Reader, Thing } from './thing';
@@ -20,6 +20,7 @@ const READERS: Readonly<Record<TableName, Reader>> = {
   subpages: readSubpage,
   relationships: readConnection,
   relationshipTypes: readKind,
+  boardFrames: readFrame,
   boardNodes: readNode,
   questionReviews: readReview,
   attempts: readAttempt,

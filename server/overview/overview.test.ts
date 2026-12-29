@@ -11,6 +11,7 @@ const TOLD: Record<TableName, keyof Overview | keyof Overview['counts'] | 'not h
   relationshipTypes: 'connectionKinds',
   relationships: 'connections',
   boards: 'boards',
+  boardFrames: 'not here',
   boardNodes: 'not here',
   questions: 'questions',
   questionReviews: 'not here',

@@ -125,6 +125,17 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     ...timestamps,
     datesSetAt,
   }),
+  boardFrames: define<'boardFrames'>('board_frames', {
+    id,
+    boardId: value('board_id'),
+    title: value('title'),
+    color: value('color'),
+    x: value('x'),
+    y: value('y'),
+    width: value('width'),
+    height: value('height'),
+    ...timestamps,
+  }),
   boardNodes: define<'boardNodes'>('board_nodes', {
     id,
     boardId: value('board_id'),
@@ -135,6 +146,7 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     height: value('height'),
     shape: value('shape'),
     color: value('color'),
+    frameId: value('frame_id'),
     ...timestamps,
   }),
   questions: define<'questions'>('questions', {

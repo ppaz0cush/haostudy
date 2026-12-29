@@ -10,6 +10,7 @@ import {
 } from '../entities';
 import { around, belowAll, findFreeCenter, middleOf } from '../queries/placement';
 import { createId, nowIso } from '../ids';
+import { frameAt, withTitle } from '../queries/frames';
 import type { Tx } from '../transaction';
 
 export type BoardPatch = Partial<Omit<Board, ManagedFields>>;
@@ -46,20 +47,30 @@ export function updateBoard(tx: Tx, id: Id, patch: BoardPatch): void {
   tx.update('boards', id, { ...patch, updatedAt: nowIso() });
 }
 
-/** Deletes the board and its nodes. The concepts themselves are never touched. */
+/** Deletes the board with its nodes and frames. The concepts themselves are never touched. */
 export function deleteBoard(tx: Tx, id: Id): void {
   for (const node of tx.list('boardNodes')) {
     if (node.boardId === id) tx.remove('boardNodes', node.id);
+  }
+  for (const frame of tx.list('boardFrames')) {
+    if (frame.boardId === id) tx.remove('boardFrames', frame.id);
   }
   tx.remove('boards', id);
 }
 
 export type NodePlacement = Pick<BoardNode, 'x' | 'y'> &
-  Partial<Pick<BoardNode, 'width' | 'height' | 'shape' | 'color'>>;
+  Partial<Pick<BoardNode, 'width' | 'height' | 'shape' | 'color' | 'frameId'>>;
+
+/** The frame that a box belongs to when it is put at this place. */
+const frameIdAt = (tx: Tx, boardId: Id, box: Pick<BoardNode, 'x' | 'y' | 'width' | 'height'>) =>
+  frameAt(
+    tx.list('boardFrames').filter((frame) => frame.boardId === boardId),
+    box,
+  )?.id ?? null;
 
 /**
- * Places a concept on a board. A concept that is already there keeps its existing node. On a drawing nobody would see it, so
- * nothing happens there.
+ * Places a concept on a board, and in the frame that is there. A concept that is already on the board keeps its existing node.
+ * On a drawing nobody would see it, so nothing happens there.
  */
 export function addConceptToBoard(
   tx: Tx,
@@ -74,11 +85,12 @@ export function addConceptToBoard(
     .find((node) => node.boardId === boardId && node.conceptId === conceptId);
   if (existing) return existing;
   const now = nowIso();
+  const size = { ...DEFAULT_NODE_SIZE, ...placement };
   const node: BoardNode = {
     shape: 'rounded',
     color: null,
-    ...DEFAULT_NODE_SIZE,
-    ...placement,
+    ...size,
+    frameId: placement.frameId === undefined ? frameIdAt(tx, boardId, size) : placement.frameId,
     id: createId('nod'),
     boardId,
     conceptId,
@@ -155,7 +167,9 @@ export function pasteConcepts(
   if (added.length === 0) return result;
 
   const group = around(added.map(drawn));
-  const obstacles = [...[...onBoard.values()].map(drawn), ...others];
+  // Without a place, nobody sees a frame that they would fall into.
+  const frames = center ? [] : tx.list('boardFrames').filter((frame) => frame.boardId === boardId);
+  const obstacles = [...[...onBoard.values()].map(drawn), ...frames.map(withTitle), ...others];
   const free = center
     ? findFreeCenter(obstacles, center, group)
     : middleOf({ ...group, ...belowAll(obstacles) });
@@ -181,17 +195,25 @@ export function pasteConcepts(
 }
 
 export type NodePatch = { id: Id } & Partial<
-  Pick<BoardNode, 'x' | 'y' | 'width' | 'height' | 'shape' | 'color'>
+  Pick<BoardNode, 'x' | 'y' | 'width' | 'height' | 'shape' | 'color' | 'frameId'>
 >;
 
-/** Moves, resizes or restyles any number of nodes in one step. */
+/**
+ * Moves, resizes or restyles any number of nodes in one step. A node that is moved belongs to the frame where it is then, unless
+ * the patch says to which.
+ */
 export function updateBoardNodes(tx: Tx, boardId: Id, patches: readonly NodePatch[]): void {
   if (patches.length === 0) return;
   const now = nowIso();
   for (const { id, ...patch } of patches) {
-    if (tx.get('boardNodes', id)?.boardId !== boardId) continue;
+    const node = tx.get('boardNodes', id);
+    if (node?.boardId !== boardId) continue;
     if (patch.width !== undefined) patch.width = Math.max(MIN_NODE_SIZE.width, patch.width);
     if (patch.height !== undefined) patch.height = Math.max(MIN_NODE_SIZE.height, patch.height);
+    const isMoved = patch.x !== undefined || patch.y !== undefined;
+    if (isMoved && patch.frameId === undefined) {
+      patch.frameId = frameIdAt(tx, boardId, { ...node, ...patch });
+    }
     tx.update('boardNodes', id, { ...patch, updatedAt: now });
   }
   tx.update('boards', boardId, { updatedAt: now });

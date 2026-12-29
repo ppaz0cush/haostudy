@@ -6,6 +6,7 @@ import {
   copyDrawing,
   createNewBoard,
   createNewConcept,
+  selectFramesByBoard,
   selectNodesByBoard,
   transact,
   undoHandle,
@@ -13,21 +14,30 @@ import {
 } from '@/data';
 import {
   addConceptToBoard,
+  arrangeBoard,
   createBoard,
+  createFrame,
   createRelationship,
   deleteBoard,
+  deleteFrames,
   drawingOf,
   forceLayout,
+  frameOf,
   pasteConcepts,
+  putInFrame,
   removeNodesFromBoard,
   setRelationshipsHidden,
   suggestNodeSize,
   updateBoard,
   updateBoardNodes,
+  updateFrames,
+  type Arrangement,
   type Board,
+  type BoardFrame,
   type BoardPatch,
   type Concept,
   type CopiedConcepts,
+  type FramePatch,
   type Id,
   type NodePatch,
   type NodePlacement,
@@ -62,24 +72,29 @@ export const boardActions = {
   /** What is drawn on it is copied as well, so the two are independent. What it leads to is not. */
   async duplicate(board: Board): Promise<Board> {
     const { name, description, topicIds, subpageIds, priority, hiddenRelationshipIds } = board;
-    const nodes = selectNodesByBoard(useEntities.getState()).get(board.id) ?? [];
+    const state = useEntities.getState();
+    const nodes = selectNodesByBoard(state).get(board.id) ?? [];
+    const frames = selectFramesByBoard(state).get(board.id) ?? [];
     const drawingId = drawingOf(board);
     const drawingIds = drawingId ? [await copyDrawing(drawingId)] : [];
-    return transact({ label: 'Duplicate board' }, (tx) =>
-      createBoard(
-        tx,
-        {
-          name: `${name} (copy)`,
-          description,
-          topicIds,
-          subpageIds,
-          priority,
-          hiddenRelationshipIds,
-          drawingIds,
-        },
-        new Map(nodes.map((node) => [node.conceptId, node])),
-      ),
-    );
+    return transact({ label: 'Duplicate board' }, (tx) => {
+      const copy = createBoard(tx, {
+        name: `${name} (copy)`,
+        description,
+        topicIds,
+        subpageIds,
+        priority,
+        hiddenRelationshipIds,
+        drawingIds,
+      });
+      const copies = new Map(frames.map((frame) => [frame.id, createFrame(tx, copy.id, frame)]));
+      for (const node of nodes) {
+        const frame = frameOf(node, state.boardFrames);
+        const frameId = (frame && copies.get(frame.id)?.id) ?? null;
+        addConceptToBoard(tx, copy.id, node.conceptId, { ...node, frameId });
+      }
+      return copy;
+    });
   },
 
   /** Creates a board for a topic with its concepts, arranged by how they are connected. */
@@ -341,6 +356,26 @@ const placeAt = (title: string, center: { x: number; y: number }): NodePlacement
 const addLabel = ({ length }: readonly PlacedConcept[]) =>
   length === 1 ? 'Add concept' : `Add ${length} concepts`;
 
+type FrameBox = Pick<BoardFrame, 'x' | 'y' | 'width' | 'height'>;
+
+/** What was moved on a board. What is in one of the frames is not among the nodes, because it goes along. */
+interface Moved {
+  nodes: readonly NodePatch[];
+  frames: readonly FramePatch[];
+}
+
+/** For example "3 concepts and 1 frame". */
+export const sayBoth = (nodes: number, frames: number): string =>
+  [
+    ...(nodes > 0 ? [plural(nodes, 'concept')] : []),
+    ...(frames > 0 ? [plural(frames, 'frame')] : []),
+  ].join(' and ');
+
+const moveLabel = (nodes: number, frames: number): string => {
+  if (frames === 0) return nodes === 1 ? 'Move concept' : 'Move concepts';
+  return nodes === 0 && frames === 1 ? 'Move frame' : 'Move selection';
+};
+
 interface PlacedConcept {
   conceptId: Id;
   center: { x: number; y: number };
@@ -389,11 +424,19 @@ export function createNodeActions(boardId: Id) {
       );
     },
 
-    /** Moves what was dragged, and places the suggestions among it. It was one gesture, so it is one step. */
-    drop(moved: readonly NodePatch[], added: readonly PlacedConcept[]): Id[] {
-      const moveLabel = moved.length === 1 ? 'Move concept' : 'Move concepts';
-      return transact({ label: added.length > 0 ? addLabel(added) : moveLabel, scope }, (tx) => {
-        updateBoardNodes(tx, boardId, moved);
+    /**
+     * Moves what was dragged, and places the suggestions among it. It was one gesture, so it is one step. The frames go first,
+     * because a concept belongs to the one where it is dropped.
+     */
+    drop(
+      { nodes, frames }: Moved,
+      added: readonly PlacedConcept[] = [],
+      { label, mergeKey }: { label?: string; mergeKey?: string } = {},
+    ): Id[] {
+      const usual = added.length > 0 ? addLabel(added) : moveLabel(nodes.length, frames.length);
+      return transact({ label: label ?? usual, scope, mergeKey }, (tx) => {
+        updateFrames(tx, boardId, frames);
+        updateBoardNodes(tx, boardId, nodes);
         return added.flatMap((item) => placeWithin(tx, item) ?? []);
       });
     },
@@ -415,18 +458,58 @@ export function createNodeActions(boardId: Id) {
       transact({ label, scope, mergeKey }, (tx) => updateBoardNodes(tx, boardId, patches));
     },
 
-    remove(nodeIds: readonly Id[]): void {
-      if (nodeIds.length === 0) return;
-      const { boardNodes, concepts } = useEntities.getState();
-      const title = concepts.get(boardNodes.get(nodeIds[0]!)?.conceptId ?? '')?.title;
-      transact({ label: 'Remove from board', scope }, (tx) =>
-        removeNodesFromBoard(tx, boardId, nodeIds),
+    arrange(arrangement: Arrangement): void {
+      transact({ label: 'Arrange concepts', scope }, (tx) =>
+        arrangeBoard(tx, boardId, arrangement),
       );
+    },
+
+    /** With these nodes, and with everything else that is inside. */
+    addFrame(box: FrameBox, nodeIds: readonly Id[]): Id | null {
+      const look = { title: 'Frame', color: 'gray' as const, ...box };
+      return transact(
+        { label: 'Add frame', scope },
+        (tx) => createFrame(tx, boardId, look, nodeIds)?.id ?? null,
+      );
+    },
+
+    updateFrames(patches: readonly FramePatch[], label: string): void {
+      transact({ label, scope }, (tx) => updateFrames(tx, boardId, patches));
+    },
+
+    putInFrame(nodeIds: readonly Id[], frameId: Id | null): void {
+      transact({ label: frameId ? 'Put into frame' : 'Take out of frame', scope }, (tx) =>
+        putInFrame(tx, boardId, frameId, nodeIds),
+      );
+    },
+
+    /** What is in a frame stays on the board, unless it is removed as well. */
+    remove(nodeIds: readonly Id[], frameIds: readonly Id[] = []): void {
+      const { boardNodes, boardFrames, concepts } = useEntities.getState();
+      if (nodeIds.length === 0) {
+        if (frameIds.length === 0) return;
+        const frame = boardFrames.get(frameIds[0]!)?.title;
+        transact({ label: 'Remove frame', scope }, (tx) => deleteFrames(tx, boardId, frameIds));
+        toast({
+          title:
+            frameIds.length === 1
+              ? `Removed the frame “${frame}”`
+              : `Removed ${plural(frameIds.length, 'frame')}`,
+          description: 'The concepts in it are still on the board.',
+          action: { label: 'Undo', onClick: undoHandle(scope) },
+        });
+        return;
+      }
+      const title = concepts.get(boardNodes.get(nodeIds[0]!)?.conceptId ?? '')?.title;
+      transact({ label: 'Remove from board', scope }, (tx) => {
+        removeNodesFromBoard(tx, boardId, nodeIds);
+        deleteFrames(tx, boardId, frameIds);
+      });
       toast({
         title:
-          nodeIds.length === 1
+          nodeIds.length === 1 && frameIds.length === 0
             ? `Removed “${title}” from this board`
-            : `Removed ${plural(nodeIds.length, 'concept')} from this board`,
+            : `Removed ${sayBoth(nodeIds.length, frameIds.length)} from this board`,
         description: 'The knowledge itself was kept.',
         action: { label: 'Undo', onClick: undoHandle(scope) },
       });

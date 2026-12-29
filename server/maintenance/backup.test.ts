@@ -80,6 +80,7 @@ const GIVEN = [
   'saved_view_subpages',
   'ai_jobs',
   'ai_changes',
+  'board_frames',
   'board_drawings',
 ];
 
