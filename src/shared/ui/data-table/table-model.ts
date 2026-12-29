@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { orderColumns, shownLines, type ColorName, type TableLayout } from '@/domain';
+import type { MenuEntry, PopupAnchor } from '../menu-types';
 
 export interface DataTableColumn<T> {
   id: string;
@@ -21,6 +22,8 @@ export interface DataTableColumn<T> {
   descendingFirst?: boolean;
   /** Opens an editor for the cell when it is clicked. */
   edit?: (row: T, anchor: HTMLElement) => void;
+  /** The entry in the menu of the header that sets what new rows have here. */
+  defaultEntry?: (anchor: PopupAnchor) => MenuEntry;
 }
 
 export interface GroupKey {

@@ -103,6 +103,8 @@ const ONLY_IN_THIS_BROWSER: Readonly<Record<string, string>> = {
   'attempt-clock': 'The clock of an answer that he is writing',
   'practice-session': 'Which question of today comes next. What he has rated is on the server',
   'practice-options': 'What the form for a new practice begins with',
+  'new-record-defaults':
+    'What new records begin with. The user decided to keep it in the browser; AIs say what they want',
   'table-${name}': 'What he is just looking for in a table. A view that he saves is on the server',
 };
 

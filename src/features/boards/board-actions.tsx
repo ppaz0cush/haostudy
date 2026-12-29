@@ -1,9 +1,16 @@
 import { CalendarClock, CopyPlus, Tags, Text, Trash2 } from 'lucide-react';
-import { boardScope, selectNodesByBoard, transact, undoHandle, useEntities } from '@/data';
+import {
+  boardScope,
+  createNewBoard,
+  createNewConcept,
+  selectNodesByBoard,
+  transact,
+  undoHandle,
+  useEntities,
+} from '@/data';
 import {
   addConceptToBoard,
   createBoard,
-  createConcept,
   createRelationship,
   deleteBoard,
   forceLayout,
@@ -62,7 +69,9 @@ export const boardActions = {
         .filter(({ sourceId, targetId }) => ids.has(sourceId) && ids.has(targetId))
         .map(({ sourceId, targetId }) => ({ source: sourceId, target: targetId })),
     );
-    return transact({ label: 'Create board' }, (tx) => createBoard(tx, { name, topicIds }, layout));
+    return transact({ label: 'Create board' }, (tx) =>
+      createNewBoard(tx, { name, topicIds }, layout),
+    );
   },
 
   remove(board: Board): void {
@@ -204,7 +213,7 @@ export function openNewBoard(
         close();
         onCreated(
           transact({ label: 'Create board' }, (tx) =>
-            createBoard(tx, {
+            createNewBoard(tx, {
               name,
               topicIds,
               subpageIds: subpageIds.filter((id) => tx.get('subpages', id)),
@@ -264,7 +273,7 @@ export function createNodeActions(boardId: Id) {
         const topicIds = connectFrom
           ? tx.get('concepts', connectFrom)?.topicIds
           : tx.get('boards', boardId)?.topicIds;
-        const concept = createConcept(tx, { title, topicIds: topicIds?.slice(0, 1) ?? [] });
+        const concept = createNewConcept(tx, { title, topicIds: topicIds?.slice(0, 1) ?? [] });
         const node = addConceptToBoard(tx, boardId, concept.id, placeAt(title, center));
         if (connectFrom) {
           createRelationship(tx, { sourceId: connectFrom, targetId: concept.id, typeId });
