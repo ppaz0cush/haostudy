@@ -21,7 +21,7 @@ says what a record looks like (`MIGRATIONS` in `src/contract/migrations.ts`).
 | Files that are not saved yet                                            | IndexedDB `haostudy-unsaved`                       | None: a changed `Attachment` would need one     | -                                                                                        | -                                               |
 | Copy of all records for a fast start                                    | Cache `haostudy-copy`                              | `version`                                       | Ignored, and loaded again                                                                | Ignored, and loaded again                       |
 | Preferences, columns of tables, the running practice                    | `localStorage`, `haostudy:<name>`                  | `version`; that of the data format for tables   | Every value is checked when it is read. What does not fit gets its default               | The same                                        |
-| Data of the version before the server (December 2026)                   | IndexedDB `haostudy`                               | Data format × 10                                | The app offers to take it over, and never changes it (`src/data/legacy`)                 | Refused                                         |
+| Data of the version before the server (December 2026)                   | IndexedDB `haostudy`                               | Data format × 10                                | Nothing reads it any more. Tag `before-server` does, and its backups open                | -                                               |
 
 ## What has to be true after a change
 

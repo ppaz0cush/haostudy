@@ -65,7 +65,8 @@ nothing was lost. What goes wrong on the server is under Observability at Cloudf
 ## Things to know
 
 - The user's notes are only on the website. At port 5180 of his browser, something from the version before the server may still be left: never clear that origin or use it for
-  tests. The new version only reads it, and never changes it.
+  tests. The app does not look at it any more, since he agreed on 2026-12-29. If he ever misses something from that time, the tag `before-server` opens it at the same address, and
+  a backup that it makes can be restored.
 - The code is at https://github.com/ppaz0cush/haostudy since 2026-12-25, when the user asked for it. The
   repository is public, so look for secrets, personal details and the address of the website in every new commit before pushing.
 - Dependencies are pinned, and `.npmrc` refuses versions younger than three days.

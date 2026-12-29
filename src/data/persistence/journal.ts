@@ -8,7 +8,7 @@ import {
   type UnsavedFile,
 } from './unsaved-files';
 
-/** Until December 2026 it was "haostudy:unsaved:", for data in the browser's database (`legacy`). */
+/** Never "haostudy:unsaved:", which is what versions without a server left in the browser. */
 const PREFIX = 'haostudy:journal:';
 /** A page that is reloaded can take a moment to let go of its journal. */
 const PATIENCE = { attempts: 5, delay: 150 };

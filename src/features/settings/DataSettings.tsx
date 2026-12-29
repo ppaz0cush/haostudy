@@ -7,7 +7,6 @@ import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
 import { SettingGroup, SettingRow } from '@/shared/ui/SettingRow';
 import { BackupSettings } from './BackupSettings';
-import { BrowserDataSettings } from './BrowserDataSettings';
 import { EarlierData } from './EarlierData';
 import { KEPT } from './ImportDialog';
 import { replaceData } from './replace-data';
@@ -19,13 +18,8 @@ export function DataSettings() {
       <StorageSettings />
       <BackupSettings />
       <EarlierData />
-      {/* Draft has never been anywhere else, and is emptied with “Clean up”. */}
-      {SPACE === 'main' && (
-        <>
-          <BrowserDataSettings />
-          <ReplaceSettings />
-        </>
-      )}
+      {/* Draft is emptied with “Clean up”. */}
+      {SPACE === 'main' && <ReplaceSettings />}
     </>
   );
 }
