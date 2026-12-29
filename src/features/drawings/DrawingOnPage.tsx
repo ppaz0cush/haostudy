@@ -7,12 +7,10 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { useBlocker } from 'react-router';
 import { hasCurrentPreview, readAttachment, retryDrawing, useDrawing } from '@/data';
 import { MAX_RECORD_BYTES } from '@/contract';
 import type { Drawing, DrawingContent, Id } from '@/domain';
 import { useLoaded } from '@/shared/hooks/use-loaded';
-import { finishBeforeLeaving } from '@/shared/lib/unfinished';
 import { whenIdle } from '@/shared/lib/when-idle';
 import { useResolvedTheme } from '@/shared/preferences';
 import { keyOf } from '@/shared/shortcuts';
@@ -33,6 +31,7 @@ import { OtherVersion } from './OtherVersion';
 import { updatePicture } from './picture';
 import { giveBack, reserve } from './reserve';
 import { useSavedDrawing } from './use-saved-drawing';
+import { StayWhile, useImages } from './waiting-for-images';
 
 /** Whether the user draws, or only looks. */
 export interface DrawingMode {
@@ -107,8 +106,6 @@ export function DrawingOnPage(props: DrawingOnPageProps) {
   }
 }
 
-/** Nobody has to stay because of an image that never arrives. */
-const LONGEST_WAIT = 10_000;
 /** There is time left to go on somewhere else before nothing can be saved any more. */
 const NEARLY_FULL = MAX_RECORD_BYTES * 0.8;
 /** After a change by an AI, whose drawings have no picture yet. */
@@ -292,58 +289,6 @@ function useReservation(id: Id, isWanted: boolean, onTaken: () => void): boolean
     };
   }, [id, isWanted]);
   return isReserved;
-}
-
-/** A pasted image is a part of the drawing only a moment later, and would be lost by leaving before. */
-function useImages() {
-  const [isBusy, setBusy] = useState(false);
-  const [isHolding, setHolding] = useState(false);
-  const waiting = useRef<(() => void) | null>(null);
-  const settle = () => {
-    setBusy(false);
-    waiting.current?.();
-    waiting.current = null;
-  };
-  const giveUp = useEffectEvent(settle);
-  useEffect(() => {
-    if (!isBusy) return;
-    const { promise, resolve } = Promise.withResolvers<void>();
-    finishBeforeLeaving(promise);
-    const timer = setTimeout(giveUp, LONGEST_WAIT);
-    return () => {
-      clearTimeout(timer);
-      resolve();
-    };
-  }, [isBusy]);
-  return {
-    isBusy,
-    isHolding,
-    letGo: () => setHolding(false),
-    noteBusy: (next: boolean) => {
-      if (next) {
-        setBusy(true);
-        setHolding(true);
-      } else if (isBusy) settle();
-    },
-    waitForImages: (then: () => void) => {
-      if (isBusy) waiting.current = then;
-      else then();
-    },
-  };
-}
-
-/** Whoever leaves the page meanwhile leaves it as soon as that is possible without losing anything. */
-function StayWhile({ isBusy, onDone }: { isBusy: boolean; onDone: () => void }) {
-  const blocker = useBlocker(isBusy);
-  const { state } = blocker;
-  const goOn = useEffectEvent(() => {
-    if (blocker.state === 'blocked') blocker.proceed();
-    else if (blocker.state === 'unblocked') onDone();
-  });
-  useEffect(() => {
-    if (!isBusy && state !== 'proceeding') goOn();
-  }, [isBusy, state]);
-  return null;
 }
 
 export type { DrawingHandle, DrawnSelection, SelectedShapes };
