@@ -158,7 +158,6 @@ This protects the data: an app that starts with an empty database looks as if ev
 - **"The newest version cannot be used",** or in the app **"The new version cannot be used":** the app runs with the version from before, and the data is
   as it was. The message says what failed; in Settings, _Updates_, a button copies it. Correct it on `main`, and the app offers the result by itself. To
   try it without the user's data: `npm start -- --data <empty folder>`, which takes a free port.
-- **"is still a version that cannot run on its own":** the branch `main` is from before December 2026. Merge the present state into it.
 
 ### The database is damaged
 

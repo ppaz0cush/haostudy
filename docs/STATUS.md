@@ -2,8 +2,8 @@
 
 _Last updated: 2026-12-30. It only has what is true now, because Git has the history. A test limits its length._
 
-**Phase:** in daily use since 2026-12-26, on the website, which belongs to the user's own Cloudflare account. Everything that comes to `main` is published by itself. What was new last: `git log --first-parent -10 main`, where each first line
-says what has changed for him.
+**Phase:** in daily use since 2026-12-26, on the website, which belongs to the user's own Cloudflare account. Everything that comes to `main` is published by itself. What was new last: `git fetch`, then `git log --first-parent -15 origin/main`, where each first line
+says what has changed for him. Look there first when he says that something is different since yesterday.
 
 ## What there is
 
@@ -22,8 +22,7 @@ with the password. It sees everything, changes what he asks for except drawings,
 3. Only he can set up the budget alert at Cloudflare ([deployment-setup.md](deployment-setup.md#at-cloudflare)). It is not there yet.
 4. In December 2027, the token ends with which GitHub publishes. Then he has to make a new one ([deployment-setup.md](deployment-setup.md#a-token)).
 
-**The review of 2026-12-29.** He asked to make the project fit for years of work by changing agents. Data came first: a new version is tried with a copy of his data before it is released, and nothing drawn elsewhere can be drawn over. Then speed,
-less code, and documents for every agent (#15, #17 to #24). Only small things are left, in the [backlog](BACKLOG.md), and what is open about [security](security.md).
+What the reviews of the project have left open is in the [backlog](BACKLOG.md) and, about security, in [security.md](security.md).
 
 ## Known limitations
 

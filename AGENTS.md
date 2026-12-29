@@ -49,12 +49,12 @@ as "can we go back?" is not an order yet. He has allowed you to push your own br
 - **His real data** is on the website, and can also be at port 5180 of his browser and in the folder `~/.haostudy`; [status](docs/STATUS.md) says where it is now. Try nothing out in
   any of them. HaoStudy tools that you have yourself, such as `save_concepts`, change the website: use them only when he asks for something in his notes. `npm run dev` has data of
   its own, [also for trying it as an AI](server/ai/README.md#adding-something), and says at which address.
-- **`main` is the truth.** Whatever comes to it is published by itself as soon as its checks have passed. Start every piece of work from the
-  newest `main`, on a branch of its own. It comes back when he says so, and only through a pull request that is squashed into one commit. Request no reviewer at GitHub: nobody
+- **`main` is the truth,** the one at GitHub: that of a folder here is often days old (`git fetch`, then `origin/main`). Whatever comes to it is published by itself as soon as its checks have passed. Start every piece of work from the
+  newest one, on a branch of its own. It comes back when he says so, and only through a pull request that is squashed into one commit. Request no reviewer at GitHub: nobody
   else is there, and he gets an e-mail that he does not want. The version without a server is only the tag `before-server`.
 - **Any agent can be stopped at any moment, and the next one cannot read your conversation.** So push early, with a draft pull request that says what he has asked for and
   decided, what is done, what is missing and what did not work. Once nothing is missing, mark it as ready: then it waits for his word. Go on with somebody else's draft only
-  when he says so, and look into its worktree for what was never pushed.
+  when he says so, and look into its worktree for what was never pushed. When its files or its last push are younger than an hour or two, its agent may still be working: then leave it alone.
 - **The website:** its address and account numbers are in `~/.config/haostudy/website.env` on his computer. GitHub publishes with the
   workflow "Deploy", and makes a copy of his data before. After a merge, wait until it is green, and tell him what is different now ([publishing](docs/deployment.md)).
 - **This repository is public,** with everything that you push. No secrets, no personal details and not the address of the website, neither in files nor in commits or pull requests.

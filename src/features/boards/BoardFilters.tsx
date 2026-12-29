@@ -9,7 +9,7 @@ import {
   useTopicCondition,
   wordsCondition,
 } from '@/features/knowledge';
-import { AdvancedFilter, type ConditionFieldChoice, type TableView } from '@/features/table-views';
+import { AdvancedFilter, type ConditionFields, type TableView } from '@/features/table-views';
 import { TopicFilter } from '@/features/topics';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { ChoiceFilter } from '@/shared/ui/FilterButton';
@@ -19,12 +19,12 @@ interface BoardFiltersProps {
   view: Pick<TableView<BoardFilter>, 'filter' | 'setFilter' | 'liveFilter'>;
 }
 
-const useBoardConditions = (): ConditionFieldChoice<BoardField>[] => [
-  useTopicCondition(),
-  useKnowledgeCondition(),
-  PRIORITY_CONDITION,
-  wordsCondition('In name or description'),
-];
+const useBoardConditions = (): ConditionFields<BoardField> => ({
+  topics: useTopicCondition(),
+  concepts: useKnowledgeCondition(),
+  priority: PRIORITY_CONDITION,
+  words: wordsCondition('In name or description'),
+});
 
 export function BoardFilters({ view }: BoardFiltersProps) {
   const { filter, setFilter, liveFilter } = view;

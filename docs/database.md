@@ -54,7 +54,7 @@ The compiler and `npm run check` name nearly every place that has to follow. Wha
 - **A new kind of block** in a text needs no version: an app that does not know it shows the text without editing it, and loses nothing. So one that is given up only loses its entry in the menu.
   Tests ask for it in the editor, the reader and readable backups. They do not ask for its place in the menu (`block-types.ts`), how Markdown writes and reads it (`src/domain/document`), what
   programs are told (`server/documents/schema.ts`), an example in `tests/tools/awkward-content.ts`, and `NEUTRAL` in `src/domain/document/same-content.ts` when the default of a new property
-  is not empty.
+  is not empty. One that contains code, such as a diagram as text, is treated like `codeBlock` wherever that is named: `src/domain/undoing/text-cut.ts` would cut it into sentences.
 - **Whoever reads a backup without the app** finds what is new in a topic, concept, question or template: `tests/tools/pages.test.ts` asks for it, but not for boards.
 - **An open tab from before the update** cannot save in the old form. It is asked to reload, and what it had not saved is upgraded.
 
@@ -75,7 +75,8 @@ still filling is `importing`. [Draft](decisions/0018-draft.md) has the same thre
   (`0013_board_priority.sql`). That is instant and cannot lose anything. The next section says why.
 - **Every value from before has to be there afterwards.** `tests/build/migrations.test.ts` looks at that with invented data of every version, and a release with a copy of the user's data, before the
   original is touched (`tools/release/try-migrations.ts`). What goes on purpose is named in the file: `-- loses: concept_references, questions.difficulty`.
-- **A new table does not refer to an older one** (`REFERENCES`). The version before does not know it, and could not delete what it refers to. The same test names the few that do.
+- **A new table does not refer to an older one** (`REFERENCES`). The version before does not know it, and could not delete what it refers to. The same test names the few that do. What refers to something without that is named in `NOT_CHECKED` (`server/records/records.test.ts`), and
+  only the rules in `src/domain` look after it.
 - There is no `ON DELETE CASCADE`. Rebuilding a table would silently delete the rows that refer to it.
 - There is no CHECK for lists of allowed values such as statuses. The application checks them, because SQLite can only change a CHECK by rebuilding the table.
 - `BEGIN` in a trigger has to be in capitals. Cloudflare splits the file into statements by looking for exactly that word, so `begin` works everywhere else and

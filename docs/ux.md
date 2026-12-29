@@ -46,7 +46,7 @@ and scrolls then. A row of a table is as high as its line breaks need, also up t
 ever cut off in what is stored. Where there is only one line, such as in the sidebar, in tabs, tags and menus, a line break looks like a space. Only searches,
 addresses, dates, passwords, names of keys and captions of drawings have a single line.
 
-In tables, a click on the title opens the item; a click on any other cell edits it.
+In tables, a click on the title opens the item, and a click on a cell that can be changed edits it.
 
 Text is never lost, however the user leaves it: with a click elsewhere, by going to another record or by closing the tab. A field that
 saves on its own uses `useWhenLeaving`. Switching to another window saves as well, but the field stays open: coming back, the user types

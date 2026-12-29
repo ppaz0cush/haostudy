@@ -1,5 +1,7 @@
 # settings
 
+What the user can choose, and what belongs to the whole app: appearance, topics, kinds of connection, templates, data and backups, access, updates.
+
 - `AppearanceSettings` edits `shared/preferences`. A new preference needs its choices there and a row here. It is then the same on all
   computers and part of every backup (`src/data/settings.ts`).
 - `TopicSettings` and `ConnectionSettings` manage topics and kinds of connection. Both are workspace data.

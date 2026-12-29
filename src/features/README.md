@@ -1,26 +1,6 @@
 # features
 
-One folder per capability. Each has a README; read that one before changing the feature.
-
-| Feature        | Purpose                                                                       |
-| -------------- | ----------------------------------------------------------------------------- |
-| `topics`       | Topic labels, picker and filter                                               |
-| `documents`    | Rich-text editor and reader                                                   |
-| `table-views`  | Complete table page with filters and saved views                              |
-| `graph-canvas` | Canvas shared by boards and exploration                                       |
-| `knowledge`    | Concepts, connections, side panel, quick creation                             |
-| `questions`    | Question table, answers, recall rating, full attempts, practice session state |
-| `boards`       | Boards arranged by hand                                                       |
-| `exploration`  | Discovering connections across boards                                         |
-| `revision`     | Topic pages, session builder, practice                                        |
-| `history`      | Earlier versions of texts and fields, and the trash                           |
-| `ai-activity`  | What AIs have changed, undoing it and bringing it back                        |
-| `templates`    | What a new text can start with, and saving a text as that                     |
-| `settings`     | Preferences, topics, kinds of connection, templates, data                     |
-| `account`      | Password, signing in, computers and keys that have access                     |
-| `connect`      | The page on which the user lets an AI in                                      |
-| `open-tab`     | Tells an AI what the user sees, opens pages. Only on the own computer         |
-| `welcome`      | The first screen, as long as there is no data                                 |
+One folder per capability. Each has a README; read that one before changing the feature. What each is for: `head -3 src/features/*/README.md`.
 
 Which feature may import which is defined and enforced in `.dependency-cruiser.cjs`; `npm run boundaries:map`
 draws the actual graph. Prefer a link (`src/navigation`) over an import. When one feature has to _show_ part
@@ -57,21 +37,23 @@ What is expected of everything new: [docs/ux.md](../../docs/ux.md#what-everythin
 
 - **A new action** belongs into every menu in which it makes sense. The same concept can do different things in different places, so nothing knows all of them:
 
-  | Shown for                              | Written in                                             |
-  | -------------------------------------- | ------------------------------------------------------ |
-  | A concept in the table and on its page | `conceptMenu` in `knowledge/concept-actions.ts`        |
-  | A concept on a board, one or several   | `nodeMenu`, `selectionMenu` in `boards/board-menus.ts` |
-  | A concept or question while exploring  | `exploration/exploration-menus.ts`                     |
-  | A question                             | `questionMenu` in `questions/question-actions.ts`      |
-  | A connection, everywhere               | `connectionMenu` in `knowledge/connection-actions.tsx` |
-  | A board, in the list and on the board  | `boardMenu` in `boards/board-actions.tsx`              |
-  | A topic, on its page                   | `topicMenu` in `topics/topic-menu.ts`                  |
-  | A page of the user, in the sidebar too | `subpageMenu` in `subpages/subpage-menu.ts`            |
+  | Shown for                                                          | Written in                                             |
+  | ------------------------------------------------------------------ | ------------------------------------------------------ |
+  | A concept in the table and on its page                             | `conceptMenu` in `knowledge/concept-actions.ts`        |
+  | Several concepts, questions or boards that are selected in a table | `renderBulkActions` of that table                      |
+  | A concept on a board, one or several                               | `nodeMenu`, `selectionMenu` in `boards/board-menus.ts` |
+  | A concept or question while exploring                              | `exploration/exploration-menus.ts`                     |
+  | A question                                                         | `questionMenu` in `questions/question-actions.ts`      |
+  | A connection, everywhere                                           | `connectionMenu` in `knowledge/connection-actions.tsx` |
+  | A board, in the list and on the board                              | `boardMenu` in `boards/board-actions.tsx`              |
+  | A topic, on its page                                               | `topicMenu` in `topics/topic-menu.ts`                  |
+  | A page of the user, in the sidebar too                             | `subpageMenu` in `subpages/subpage-menu.ts`            |
 
-  The side panel has no menu of its own. `navigation/link-entries.ts` has the entries about links.
+  The side panel has no menu of its own. `navigation/link-entries.ts` has the entries about links. Two menus only have what belongs to their place: that of a suggestion (`suggestionMenu`), and that of the fundamentals of a topic.
 
-- **A new property** needs its condition for the advanced filter beside the filter itself (`src/domain/queries/concept-filter.ts`), the filter for programs (`server/concepts/concepts.ts`), what new records
-  begin with (`src/data/new-records.ts`), and its name wherever a record is copied, such as `duplicate` in `boards/board-actions.tsx`. How it is stored: [docs/database.md](../../docs/database.md#what-has-to-be-true-after-a-change).
+- **A new property** needs the filter for programs (`server/concepts/concepts.ts`), what new records begin with (`src/data/new-records.ts`), and its name wherever a record is copied, such as `duplicate` in `boards/board-actions.tsx`. When it is a text: the words that are looked for beside the
+  table (`wordsOf` in `src/domain/queries/concept-filter.ts`), a condition that is still empty (`isActive` in `src/domain/queries/conditions.ts`), and the search ([server](../../server/README.md#where-a-change-goes)). The only text that can be changed in a table until now is the note of a
+  question (`questions/question-table.tsx`). How it is stored: [docs/database.md](../../docs/database.md#what-has-to-be-true-after-a-change).
 - **The first page of a feature** does not open without a connection as long as it is not in `preloadFeatures` (`app/startup.ts`).
 - **What only the server knows** is a method of `DataGateway` (`src/data/gateway/types.ts`), also in `simulated.ts`: then its failures can be tried in the developer settings.
 - **A feature that is taken away** leaves its preferences behind, its lines in `.dependency-cruiser.cjs`, and what documents, specs and scenarios say about it.

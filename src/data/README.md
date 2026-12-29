@@ -123,11 +123,7 @@ Changing a stored type needs a migration: [docs/database.md](../../docs/database
 
 ## Tests
 
-`tabs.test.ts` (tabs, computers, crashes, lost answers), `unsaved-work.test.ts` (what is written or deleted before it was saved),
-`overruled-deletion.test.ts`, `workspace.test.ts` (start, import, replacing), `backup.test.ts`,
-`drawings.test.ts`, `documents.test.ts`, `earlier-versions.test.ts` (data of every version so far),
-`transactions.test.ts` and `revert.test.ts` (undo), `settings.test.ts`, `persistence/queue.test.ts`, `merge.test.ts`,
-`zip.test.ts`, `server/copy.test.ts`, `server/import.test.ts`. `simulation/simulation.test.ts` lets random histories happen and looks
+`tabs.test.ts` has tabs, computers, crashes and lost answers, and `unsaved-work.test.ts` what is written or deleted before it was saved. The others are named after what they are about. `simulation/simulation.test.ts` lets random histories happen and looks
 whether a text got lost: run many of them after every change to saving ([testing](../../docs/testing.md)).
 
 They run against the real server (`testing-server.ts`) with several tabs in one process (`testing-tabs.ts`), on one or more
