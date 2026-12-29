@@ -46,5 +46,32 @@ of another, export that component from its `index.ts` and add the dependency the
 | a popover with a field                 | `openNewBoard` in `boards/board-actions.tsx`                      |
 | a dialog                               | `account/NewKeyDialog.tsx`                                        |
 | something the browser remembers        | `revision/practice-options.ts`                                    |
+| a section of a concept                 | `knowledge/concept-sections.ts`: on its page, and as a tab beside |
+| a command for everywhere, a shortcut   | `app/shell/commands.ts`, `shared/shortcuts/registry.ts`           |
 
 What is expected of everything new: [docs/ux.md](../../docs/ux.md#what-everything-new-has).
+
+## What no check reminds you of
+
+`npm run check` names most places that have to follow a change. These it does not know:
+
+- **A new action** belongs into every menu in which it makes sense. The same concept can do different things in different places, so nothing knows all of them:
+
+  | Shown for                              | Written in                                             |
+  | -------------------------------------- | ------------------------------------------------------ |
+  | A concept in the table and on its page | `conceptMenu` in `knowledge/concept-actions.ts`        |
+  | A concept on a board, one or several   | `nodeMenu`, `selectionMenu` in `boards/board-menus.ts` |
+  | A concept or question while exploring  | `exploration/exploration-menus.ts`                     |
+  | A question                             | `questionMenu` in `questions/question-actions.ts`      |
+  | A connection, everywhere               | `connectionMenu` in `knowledge/connection-actions.tsx` |
+  | A board, in the list and on the board  | `boardMenu` in `boards/board-actions.tsx`              |
+  | A topic, on its page                   | `topicMenu` in `topics/topic-menu.ts`                  |
+  | A page of the user, in the sidebar too | `subpageMenu` in `subpages/subpage-menu.ts`            |
+
+  The side panel has no menu of its own. `navigation/link-entries.ts` has the entries about links.
+
+- **A new property** needs its condition for the advanced filter beside the filter itself (`src/domain/queries/concept-filter.ts`), the filter for programs (`server/concepts/concepts.ts`), what new records
+  begin with (`src/data/new-records.ts`), and its name wherever a record is copied, such as `duplicate` in `boards/board-actions.tsx`. How it is stored: [docs/database.md](../../docs/database.md#what-has-to-be-true-after-a-change).
+- **The first page of a feature** does not open without a connection as long as it is not in `preloadFeatures` (`app/startup.ts`).
+- **What only the server knows** is a method of `DataGateway` (`src/data/gateway/types.ts`), also in `simulated.ts`: then its failures can be tried in the developer settings.
+- **A feature that is taken away** leaves its preferences behind, its lines in `.dependency-cruiser.cjs`, and what documents, specs and scenarios say about it.

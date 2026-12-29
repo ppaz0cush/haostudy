@@ -1,5 +1,8 @@
 # 0009 Backups as archives, copies before every update
 
+_Since 2026-12-25 a server keeps the data: [0010](0010-server.md). Backups as ZIP archives, the trial before one is handed over, `rescue.ts` and refusing newer data still hold. Copies before an update are made by the tools
+([0011](0011-tools-and-data-on-this-computer.md)) and before each release ([0016](0016-merging-publishes.md))._
+
 **Context.** The knowledge of years is in one database in one browser. An audit found four ways to lose it. Whoever replaced
 everything twice, for example by choosing the wrong file first, had lost the original. An update that changed how data is stored had
 no way back. An older version opened newer data without a word and damaged it. And a backup was one text with all images in it,

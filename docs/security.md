@@ -1,0 +1,39 @@
+# Security
+
+What protects the app: [publishing](deployment.md#what-protects-the-app), and for AIs [server/connect](../server/connect/README.md#what-protects-against-what). This page says what is known to be open, and what the reviews have
+taught.
+
+**What is proportionate:** this is the knowledge of one person, without other users, payments or secrets of a company. What counts, in this order: nothing that he has written is lost or changed, nobody else can read it, and it
+never costs money. A repair that costs him a step every day has to prevent something that can really happen.
+
+## Open
+
+| #   | What can happen                                                                                                                                                                                                                               | What to do                                                                                                                                                                                                                    |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 16  | A strange website opens the page that lets an AI in, and has him hold Enter or click quickly. If the browser fills in his password, that presses "Connect", and the website can read everything until it is disconnected. Nobody has tried it | **He decided on 2026-12-28 to leave this and 17.** Repair them only when he asks. A key that repeats should not count, and Enter and every click should start the half second again (`src/features/connect/use-attention.ts`) |
+| 17  | On his own computer, an AI that may only read can open the settings and read the names of his browsers, AIs and keys. No tokens are shown there                                                                                               | Mark both lists with `data-private`, as the field for the password is (`src/features/account`)                                                                                                                                |
+| 10  | A backup that somebody else has prepared can bring triggers and a sign-in of its own. It cannot reach other databases any more                                                                                                                | Check or restore only backups that you have made yourself. To close it, compare tables, indexes and triggers with what the migrations make (`tools/backup/restore.ts`)                                                        |
+
+**Accepted:**
+
+- What he has undone, an AI can bring back with `restore` (38). It is told not to, and he sees it as a job of its own.
+- One AI or key can use up what is free in a day, and then the app stops until 00:00 UTC. The same goes for a stranger who sends 100,000 requests: limits for that need a domain of one's own.
+- A key that may write can change every setting, also the date of the last backup, so that the reminder stays silent.
+- A refresh token that was stolen and used within a day lives on beside the real one, without a warning. Disconnecting the AI ends both.
+- A browser that was signed out from another one keeps the images that it has loaded. On the own computer, a program that takes the port of HaoStudy while it is stopped can get the session.
+
+## What the reviews have taught
+
+Independent agents looked at the server, the app and the tools on 2026-12-25, and at everything about AIs on 2026-12-27 and 28: 43 findings, of which 37 are repaired. All of it is in Git: `git show f142206:SECURITY-REVIEW.md`. The same
+kinds of mistakes came back:
+
+- **Taking something back is where words got lost** (23, 25, 26, 34), and the first repair helped only half. Reading the code did not show it, thousands of random histories did.
+- **Whatever another website is asked for can carry notes out,** such as the address of an image that an AI has written (24).
+- **A limit that is checked first and used afterwards** does not hold for many requests at the same moment (3, 4, 5, 13). Count in one statement.
+- **A new table or route is open to every key** as long as nobody thinks of it (1, 11, 12, 21). Tests ask for a decision now: keep them.
+- **"May only read" can still be expensive:** reading everything once used up the day (18, 19).
+
+**Look again** when something changes about who gets in, what keys and AIs may do, or what is loaded from elsewhere. Best is an agent that has not written it, that tries things instead of only reading, and that knows this page. Numbers go on
+with 44.
+
+**Nobody has looked at:** the settings at GitHub and Cloudflare, attacks against the running website, and the library that speaks the protocol of the AIs.

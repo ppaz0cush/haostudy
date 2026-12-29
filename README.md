@@ -8,7 +8,7 @@ It belongs to one person. A small server with a password keeps everything, eithe
 
 ## Start on a new computer
 
-Needs Git and [Node.js](https://nodejs.org) 24.15 or newer, on Linux or in Windows with
+Needs Git and [Node.js](https://nodejs.org) 24.15 or newer, but not 25, on Linux or in Windows with
 [WSL](https://learn.microsoft.com/windows/wsl/install). The Node.js that Ubuntu installs by itself is too old (`node --version`).
 
 ```bash
@@ -56,6 +56,7 @@ administrator's password: `npx playwright install --with-deps chromium`.
 ```bash
 npm run dev        # http://localhost:5181 or the next free port, with data of its own
 npm run check      # types, lint, format, boundaries, unused code, unit tests
+npm run format     # corrects the format
 npm run test:e2e   # scenarios in a real browser
 npm run test:perf  # performance targets
 npm run tool       # inspecting, backing up and repairing: docs/maintenance.md

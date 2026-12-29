@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -214,6 +214,12 @@ describe('changing data', () => {
     release();
     expect(await whileStopped(folder, async () => 'done')).toBe('done');
     expect(await whileStopped(folder, async () => 'done')).toBe('done');
+  });
+
+  it('makes a folder that other accounts on the computer cannot open', () => {
+    const home = join(temporaryFolder().path, 'home');
+    takeLock({ path: join(home, 'data') })!();
+    for (const folder of [home, join(home, 'data')]) expect(statSync(folder).mode & 0o077).toBe(0);
   });
 
   it('never leads somebody who tries something out to the app of the user', async () => {

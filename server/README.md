@@ -162,4 +162,4 @@ The app can be published (`docs/deployment.md`). The free plan has limits that t
 - **Whoever is not signed in must not be expensive,** because anybody can send requests. So look first at what costs nothing, and count in
   one statement, because many requests can arrive at the same moment (`auth/attempts.ts`).
 
-Tests: `npx vitest run --project server`. How saving works and why: `openspec/changes/add-backend/design.md`.
+Tests: `npx vitest run --project server`. How saving works: [src/data](../src/data/README.md), and why: [decision 0010](../docs/decisions/0010-server.md).

@@ -64,6 +64,7 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 
 **A tool:** a file in `tools/`, a line in `tools/index.ts`, and in `covers` the routes of the API that nobody needs any more who has it. If it changes something, use
 `defineChange`: then it belongs to a job that the user can take back, and is refused to whoever may only read. Then write the tool down in the list of what stays: `npx vitest run --project server server/ai/published -u`.
+ChatGPT shows a new tool only after the user has pressed "Refresh" at HaoStudy in its settings (seen in December 2026), so tell him.
 
 **Anything else in the app:** run `npx vitest run --project server server/ai` and `npx vitest run src/app/ai-pages.test.tsx`. They say what is missing, where it goes, and are part of `npm run check`.
 

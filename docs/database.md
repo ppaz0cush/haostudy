@@ -25,22 +25,36 @@ says what a record looks like (`MIGRATIONS` in `src/contract/migrations.ts`).
 
 ## What has to be true after a change
 
+The compiler and `npm run check` name nearly every place that has to follow. What they do not name is said here.
+
 - **Every backup and every database of an earlier version opens, with the same content.** `src/data/earlier-versions` has a backup of each version, which
   nobody changes afterwards. `src/data/earlier-versions.test.ts` and `tests/build/migrations.test.ts` use all of them, and fail until there is one of the new
-  version: the newest one, restored into an empty folder, opened with the new app to use what is new on one record, and saved again (`npm run tool` can do both).
+  version. It is made from the newest one with the new app: use what is new on one record and leave everything else as it is, because the tests compare all versions with each other.
+
+  ```bash
+  npm run tool -- restore src/data/earlier-versions/<newest>.zip --data .tmp/example
+  npm start -- --data .tmp/example                                      # asks for a new password
+  npm run tool -- backup --from .tmp/example --to .tmp/example-backup   # becomes version-<n>-complete.zip
+  ```
+
 - **Both ways lead to the same result:** the SQL file for the database, and the entry in `MIGRATIONS` for backups, the history, the trash and what a tab had not
   saved before the update. The entry treats the old record as unknown: a field may be missing.
-- **"Not set" is a value,** not a missing property. That goes for saved views as well: restoring refuses one that lacks the empty value of a filter. A new column
+- **"Not set" is a value,** not a missing property. That goes for saved views as well: restoring refuses one that lacks the empty value of a filter, so the migration adds it. A new column
   appears in all of them, unless the migration hides it.
 - **A number is used once.** A file that was applied and an entry that exists never change; `tests/build/migrations.test.ts` has the checksum of each file. When
-  two branches have taken the same number, the one that is merged later takes the next.
-- **What everybody should have from the beginning,** such as the first templates, comes from the migration, with fixed ids and dates. Otherwise it would come back after
-  the user has deleted it.
-- **A new kind of record** names what it refers to in `src/domain/references.ts`. Undo, the trash, merging and restoring follow from there. What the search, programs
-  and the trash need besides is in `server/README.md`. `templates` and `attempts` are complete examples (`git log --stat --grep 'feat(templates): keep'`).
-- **A new kind of block** in a text needs no version: an app that does not know it shows the text without editing it, and loses nothing. Its place in the menu, in
-  Markdown (`src/domain/document`), in readable backups (`tools/backup/pages`) and in the description for programs (`server/documents/schema.ts`) is not
-  reported by any test.
+  two branches have taken the same number, the one that is merged later takes the next for its SQL file, its entry in `MIGRATIONS` and its example, which it makes again from that of the
+  other branch. Its worktree cannot open the data in `.wrangler/state` any more then, which are only demo content and can go.
+- **What everybody should have from the beginning,** such as the first templates, comes from the migration: `INSERT` in the SQL file for the data that is there, and `adds` in its entry in
+  `MIGRATIONS` for backups and new data, with the same fixed ids and dates. If the app added it at the start, it would come back after the user has deleted it.
+- **A new table that is private, or only derived from others,** is named in `server/maintenance/tables.ts`. Everything else is in every backup and can be read by programs.
+- **A new kind of record** begins with `Collections` in `src/domain/transaction.ts`, and names what it refers to in `src/domain/references.ts`. Undo, the trash, merging and restoring follow from
+  there. One that belongs to another record goes together with it (the operation that deletes its owner, and `tests/tools/inspection.test.ts`, which does so by hand). What the search, programs
+  and the trash need besides is in `server/README.md`. Complete examples: `git log --stat --grep 'feat(templates): keep'` and `--grep 'attempts at a question are stored'`.
+- **Content that is only loaded when it is shown,** such as texts and drawings, is in `CONTENT_TABLES` (`src/contract/stored.ts`) instead.
+- **A new kind of block** in a text needs no version: an app that does not know it shows the text without editing it, and loses nothing. So one that is given up only loses its entry in the menu.
+  Tests ask for it in the editor, the reader and readable backups. They do not ask for its place in the menu (`block-types.ts`), how Markdown writes and reads it (`src/domain/document`), what
+  programs are told (`server/documents/schema.ts`), an example in `tests/tools/awkward-content.ts`, and `NEUTRAL` in `src/domain/document/same-content.ts` when the default of a new property
+  is not empty.
 - **Whoever reads a backup without the app** finds what is new in a topic, concept, question or template: `tests/tools/pages.test.ts` asks for it, but not for boards.
 - **An open tab from before the update** cannot save in the old form. It is asked to reload, and what it had not saved is upgraded.
 
@@ -79,39 +93,11 @@ stored. History and trash also keep old records with the names that their proper
 | Another meaning or values | A new property, which the migration fills from the old one. The old one stays as it is, and is not used |
 | Not needed any more       | Do not show it any more. The property and its column stay, as `questions.difficulty` did                |
 
-The lists of what is on a page (`concept_subpages`, `question_subpages`, `board_subpages`, `saved_view_subpages`) do not check whether what they name exists, because the version before pages
-(data format 11) could not delete one that is on a page otherwise. After going back to it, the views of all pages are tabs of the main ones, a backup that is
-made there lacks the pages, what is deleted there and restored later is on none,
-and earlier data that has pages cannot be deleted there.
+An unused column costs nothing; a lost one cannot be brought back. There was one exception: the links of concepts and questions to other websites (`references`, until data format 13). Nobody had used
+them, and the user wanted them gone everywhere, so format 14 takes them out of every record, backup and earlier version. Their tables stay, because the version before reads them (`UNUSED_LISTS` in
+`server/records/definitions.ts`). They can go in two releases: one whose code does not mention them any more, and a later one whose migration drops them.
 
-After going back to data format 15, boards have no frames, and everything on them is where it was. The frames are there again with the newer version, with
-what is still inside. Those of a board that was deleted in between are left over and mean nothing, because `board_frames` does not check whether the board exists. A backup that is made there lacks them in `data.json`.
-
-After going back to data format 12, the first view of a page is there twice: the one that is built in there, and the saved "All".
-
-The links of concepts and questions to other websites (`references`, until data format 13) are the one exception to the rule: nobody had used them, and the user wanted them gone
-everywhere, so format 14 takes them out of every record, backup and earlier version. Their tables stay, because the version before reads them (`UNUSED_LISTS` in
-`server/records/definitions.ts`). They can go in two releases: one whose code does not mention them any more, and a later one whose migration drops them. After going back to 13, a concept or question that was deleted in the meantime can only be restored once the newer version is
-back, and the same is true for undoing such a deletion of an AI.
-
-After going back to a version without AI activity (before `0011_ai_activity.sql`), nothing is noted there, and earlier versions of texts are thinned out although a note needs them. When the newer version is
-back, what was noted before can still be undone. What programs have changed in between counts as changed by the user, and a text whose earlier version is gone stays as it is, with this reason.
-What was deleted for good there still has its notes. The daily tidying of the newer version removes them, so that nobody can bring it back.
-
-After going back to data format 14, boards keep their priority, although nothing shows it there. A board that is deleted and restored there comes back with Low. A view of
-boards whose advanced filter asks for a priority cannot be opened or renamed there: choose another view, or reload the page. It works again with the newer version.
-
-After going back to data format 16, a board that is a drawing looks like an empty graph. What is drawn stays: `board_drawings` refers to `drawings`, so the database itself
-refuses to delete it, and "Empty trash" there can fail because of that. Everything is as before when the newer version is back, with one exception: a board that was deleted
-there and brought back later has forgotten its drawing, which is then listed in the trash as belonging to nothing. A backup that is made there has the drawings, but not
-which boards they are.
-
-After going back to data format 17 without Draft (before `0016_draft.sql`), nothing leads to Draft, and nothing changes it. It is there again with the newer version. A tab that still shows it cannot save until then, and keeps what it has not saved.
-
-An unused column costs nothing; a lost one cannot be brought back. Going back to before the advanced filter
-(data format 9) leaves the conditions in the views, but that version does not show them, and "Update view" there saves a view without them. Views of boards (11) are not shown
-before that version, and a backup that it makes with them can only be restored from version 11 on. How to go back: [on the website](deployment.md#going-back),
-[on the own computer](maintenance.md#going-back-when-an-update-was-bad).
+What works differently after going back is said [at the end](#after-going-back). How to do it: [on the website](deployment.md#going-back), [on the own computer](maintenance.md#going-back-when-an-update-was-bad).
 
 ## Rebuilding a table
 
@@ -165,3 +151,20 @@ The app keeps running with the version before, because the new one is only deplo
 says how to look at it.
 
 `tests/build/migrations.test.ts` applies every new migration to tables with rows in them, before it comes that far.
+
+## After going back
+
+Nothing is lost by going back to an earlier version, and nearly everything is as before when the newer one is back. "Before 17" is a version whose data format is 16 or less.
+
+| To a version before                   | What is different there                                                                                                                                                                                        | With the newer version again                                                                                                                                                                                                                            |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Draft (`0016_draft.sql`)              | Nothing leads to Draft or changes it. A tab that still shows it cannot save, and keeps what it has not saved                                                                                                   | Draft is there again                                                                                                                                                                                                                                    |
+| Boards that are drawings (17)         | They look like an empty graph. The database refuses to delete what is drawn (`board_drawings` refers to `drawings`), so "Empty trash" can fail. A backup has the drawings, but not which boards they are       | A board that was deleted there and brought back has forgotten its drawing, which is in the trash as belonging to nothing                                                                                                                                |
+| Frames on boards (16)                 | There are none, and everything is where it was. A backup lacks them in `data.json`                                                                                                                             | They have what is still inside. Those of a board that was deleted there are left over and mean nothing, because `board_frames` does not check whether the board exists                                                                                  |
+| Priority of boards (15)               | It is not shown, and a board that is deleted and restored comes back with Low. A view of boards whose advanced filter asks for a priority cannot be opened or renamed: choose another view, or reload the page | The view works again                                                                                                                                                                                                                                    |
+| Links to other websites given up (14) | A concept or question that was deleted in the meantime, also by an AI, cannot be restored                                                                                                                      | It can be restored                                                                                                                                                                                                                                      |
+| "All" as a saved view (13)            | The first view of each page is there twice                                                                                                                                                                     | It is there once                                                                                                                                                                                                                                        |
+| Pages (12)                            | The views of all pages are tabs of the main ones. A backup lacks the pages. Earlier data that has pages cannot be deleted                                                                                      | What was deleted there and restored is on no page. The lists of what is on a page (`concept_subpages` and three more) do not check whether it exists, or that version could not delete it                                                               |
+| AI activity (`0011_ai_activity.sql`)  | Nothing is noted, and earlier versions of texts are thinned out although a note needs them                                                                                                                     | What was noted before can be undone. What programs have changed in between counts as changed by the user. A text whose earlier version is gone stays as it is, with this reason. Notes about what was deleted for good are removed by the daily tidying |
+| Views of boards (11)                  | They are not shown, and a backup that has them can only be restored from 11 on                                                                                                                                 | They are there again                                                                                                                                                                                                                                    |
+| The advanced filter (10)              | It is not shown, and "Update view" saves a view without its conditions                                                                                                                                         | A view that was not saved there still has them                                                                                                                                                                                                          |

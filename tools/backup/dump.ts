@@ -1,5 +1,5 @@
 import { closeSync, openSync, writeSync } from 'node:fs';
-import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
+import { constants, DatabaseSync, type SQLOutputValue } from 'node:sqlite';
 import { hasTable } from '../data/migrations.ts';
 import { describeSchema } from '../stored/schema.ts';
 import { NOT_COPIED_TABLES, PRIVATE_TABLES, quoteName, readTables } from '../stored/tables.ts';
@@ -65,12 +65,17 @@ function literalOfNumber(value: number): string {
   return /^-?\d+$/.test(text) ? `${text}.0` : text;
 }
 
+/** Somebody could have prepared the SQL, and there are other databases on this computer. */
+const refuseOtherFiles = (action: number): number =>
+  action === constants.SQLITE_ATTACH ? constants.SQLITE_DENY : constants.SQLITE_OK;
+
 /** Makes a database from SQL, also from what other programs for SQLite write. */
 export function loadDump(sql: string, target: string): void {
   const db = new DatabaseSync(target);
   try {
     // It is a copy that can be made again, so nothing has to survive a power failure.
     db.exec('PRAGMA foreign_keys = OFF; PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF');
+    db.setAuthorizer(refuseOtherFiles);
     db.exec(sql);
     if (db.isTransaction) throw new Error('The end is missing');
     // Otherwise the bytes of deleted rows stay in the file.

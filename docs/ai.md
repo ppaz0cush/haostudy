@@ -53,6 +53,8 @@ There is one address for all: that of your HaoStudy with `/mcp` at the end.
 _Read only_ sees everything and changes nothing. _Read and write_ may also change things. The settings list every AI and every key, when it was last used, and let you change what it
 may do or disconnect it. That counts at once.
 
+An AI may keep the list of what it can do as it was when you connected it. When it does not know something new, press "Refresh" at HaoStudy in its settings (ChatGPT), or connect it again.
+
 ## What only you can do
 
 Signed in with your password, and never an AI: change the password, let somebody in or out, delete for good, replace all data, and correct what you have practiced in the past.
@@ -64,6 +66,7 @@ Signed in with your password, and never an AI: change the password, let somebody
   whatever has no need to change anything.
 - **An AI cannot put an image from another website into a text,** only a link to it. An image is asked for as soon as you open the text, and its address could carry your notes to somebody.
   It can store small images here instead, and those that you have put into your texts stay.
+- **An AI that reads everything again and again** can use up what is free at Cloudflare in a day. The app then stops until 00:00 UTC. Nothing limits it, because a tutor has to read a lot.
 - An AI can be wrong about what it has read. Its answers have the addresses of your notes, so that you can look yourself.
 
 ## On your own computer

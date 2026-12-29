@@ -98,7 +98,7 @@ the user loses nothing by it; then a comment says why.
 
 | Part                  | Known only to                                                                                                                |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Cloudflare, D1, R2    | `server/`, `wrangler.jsonc`, `vite.config.ts`                                                                                |
+| Cloudflare, D1, R2    | `server/`, `tools/data`, `tools/release`, `wrangler.jsonc`, `vite.config.ts`                                                 |
 | The server as a whole | `data/server`, which implements `DataGateway` (`data/gateway/types.ts`)                                                      |
 | BlockNote, Excalidraw | `features/documents` and `features/drawings`. A drawing is stored as Excalidraw writes it, with an SVG that needs no library |
 | React Flow            | `features/graph-canvas`, `boards` and `exploration`. Nodes and positions are plain records                                   |

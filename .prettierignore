@@ -1,10 +1,8 @@
 /dist
 /dist-test
-coverage
 playwright-report
 test-results
 package-lock.json
-openspec/changes/archive
 src/data/earlier-versions
 src/features/documents/pasted-examples/*.*
 !src/features/documents/pasted-examples/README.md

@@ -78,9 +78,10 @@ as "can we go back?" is not an order yet. He has allowed you to push your own br
 | What do the data mean, how are they stored?         | [domain](docs/domain.md), [database](docs/database.md)                                                                                     |
 | Which tests and libraries are there?                | [testing](docs/testing.md), [libraries](docs/libraries.md)                                                                                 |
 | The website: publishing, going back, limits         | [publishing](docs/deployment.md)                                                                                                           |
+| What is known to be open about security?            | [security](docs/security.md)                                                                                                               |
 | The app on his computer: running, repairing, saving | [maintenance](docs/maintenance.md), [backups](docs/backup.md)                                                                              |
 | How do I read or change what he has written?        | [the API](docs/api.md)                                                                                                                     |
 | What can AIs do, how are they connected?            | [AI and HaoStudy](docs/ai.md); the tools: `server/ai/README.md`, the sign-in: `server/connect/README.md`                                   |
 
-`.github/skills` has notes that Copilot keeps for itself, because it looks after the project at present. Nothing depends on them: ignore them if you like, and
-delete them when it leaves.
+What is true for every agent stands here and in these documents, never in the files of one of them. `.github/skills` only leads Copilot to the right document, because it looks after the project at
+present, and `.gemini/settings.json` leads Gemini CLI to this page. Delete them when nobody uses them any more.

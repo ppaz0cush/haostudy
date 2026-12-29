@@ -35,8 +35,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **Everywhere**
 
-- Whoever presses Enter in Ctrl+K within the same moment as the last letter runs what was first before, usually "New concept", because the results
-  follow a moment after the letters (`useDeferredValue` in `app/command-palette/CommandPalette.tsx`). Seen once in a scenario, on a busy computer.
 - "Sign in again" opens over somebody who is writing when his session has ended (after 30 days, or signed out elsewhere). No text is lost, but the letters
   of that moment land in the field for the password.
 - With the keyboard only, the sidebar comes before the page, one or two Tab steps for each of the user's pages. A link "Skip to content" would help.
@@ -78,13 +76,12 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 - `npm start` takes the part that starts and updates versions from the folder of the project (`tools/versions`), not from the version in use. Half finished changes there can keep
   the app on the own computer from starting. The website is not affected.
 - `npm run check` does not run the tests of the tools, because they take two minutes. GitHub does.
-- Never tried for real: pasting from the user's own Notion and Google Docs, the start together with Windows, installing the app as a window, and a second folder in OneDrive.
+- Never tried for real: signing in with ChatGPT, Claude and Grok themselves, which the tests only imitate (`server/connect/connect.test.ts`), pasting from the user's own Notion and Google Docs, the start together with Windows, installing the app as a window, and a second folder in OneDrive.
 - Changing one thing at a time in the code, to see which mistake no test notices, was done for `src/domain` and `src/data`, for the server only as a
   spot check (26 changes), and not for `tools/backup`.
 - `@cloudflare/vite-plugin` 2 needs another configuration, and that decides the name of the user's database file. Try it with a copy of a data folder
   ([libraries](libraries.md)).
 - A backup reads every file into memory, about five times the size of the archive (`tools/backup`). Worth changing when an archive passes 1 GB.
-- The demo content has no drawing, so drawings can only be tried by hand.
 - Failures in the tests of the server name a wrong line, because their project has no source maps (`vite.config.ts`).
 - What is not used any more stays, because it costs nothing: `Question.difficulty` (the user was told that the values are kept), and the tables of `UNUSED_LISTS`
   ([how they could go](database.md#what-is-stored-only-grows)).

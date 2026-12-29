@@ -1,5 +1,7 @@
 # 0012 One implementation for programs and AI assistants
 
+_Since 2026-12-28 an AI asks the server instead of a tab: [0015](0015-ai-connection.md). That every question about the data has one answer, for programs and AIs, still holds._
+
 **Context.** An assistant can come in through an open tab (MCP, [0008](0008-ai-access.md)) or with a key through the API of the server
 ([0010](0010-server.md)). When 0008 was written there was no server, so the tab answered everything itself. Later, search, graph, overview
 and the description of an item existed twice, with different names for the same things, and nothing compared them.

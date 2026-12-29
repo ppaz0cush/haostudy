@@ -1,5 +1,7 @@
 # 0001 All metadata in memory, saving in the background
 
+_Since 2026-12-25 a server keeps the data instead of the browser: [0010](0010-server.md). What it says about memory, saving in the background, merging and undo still holds._
+
 **Context.** The app has to react within a frame, keep working when saving fails, and later move from the browser's
 storage to a server. A personal workspace has thousands of small records and hundreds of documents.
 

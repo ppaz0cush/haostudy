@@ -1,5 +1,7 @@
 # 0014 Agents get expectations, not instructions
 
+_Since 2026-12-30 nobody has to tell Gemini CLI: `.gemini/settings.json` names `AGENTS.md`. What Copilot's notes said about the project is in the documents for everybody, and the notes only point there._
+
 **Context.** Any AI agent should be able to take over the project. Agents get stronger every few months, and instructions that helped an earlier one
 hold a later one back. There were ten guides for recurring tasks, a page of rules, links to them for Claude Code, and a setting for Gemini. On
 2026-12-26 the user asked to write down what he expects, and to let the agents decide how they get there.
