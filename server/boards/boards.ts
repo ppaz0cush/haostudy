@@ -1,16 +1,4 @@
-import {
-  addConceptToBoard,
-  arrangeBoard,
-  createBoard,
-  createId,
-  deleteBoard,
-  EMPTY_DRAWING,
-  nowIso,
-  updateBoard,
-  type BoardField,
-  type Id,
-  type Rule,
-} from '@/domain';
+import { deleteBoard, updateBoard, type BoardField, type Id, type Rule } from '@/domain';
 import { isBetween } from '../connections/connections';
 import { ENDS, toConnection } from '../connections/schema';
 import { prepareTexts } from '../search/texts';
@@ -23,7 +11,7 @@ import {
   valueSql,
 } from '../shared/conditions';
 import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
-import { edit, editRecord, type Editor } from '../shared/edit';
+import { editRecord, type Editor } from '../shared/edit';
 import { changeDates, hasOneOf, ORDERS } from '../shared/fields';
 import { listPage, type Page } from '../shared/pages';
 import { read } from '../shared/read';
@@ -40,11 +28,9 @@ import {
   select,
   withIds,
 } from '../shared/selection';
-import type { RecordStep, Step } from '../shared/steps';
-import { differing, type WorkingCopy } from '../shared/working-copy';
-import { draw } from './frames';
-import { contentsOf, framesOf, nodesOf, requireGraph } from './on-board';
-import { MOST_ARRANGED, placeNodes, rearrange } from './placement';
+import type { RecordStep } from '../shared/steps';
+import { differing } from '../shared/working-copy';
+import { contentsOf, framesOf, nodesOf } from './on-board';
 import {
   NODE_CONCEPT,
   toBoard,
@@ -55,7 +41,6 @@ import {
   type BoardDetail,
   type BoardFilter,
   type BoardPart,
-  type NewBoard,
 } from './schema';
 
 const BOARD_ORDERS = { ...ORDERS, title: 't.name COLLATE NOCASE, t.id' };
@@ -164,75 +149,18 @@ export async function getBoard(
   };
 }
 
-/** Nothing is drawn yet. */
-function putEmptyDrawing(copy: WorkingCopy): Id {
-  const id = createId('drw');
-  const now = nowIso();
-  copy.put('drawings', {
-    id,
-    content: JSON.stringify(EMPTY_DRAWING),
-    preview: null,
-    conflicts: '[]',
-    plainText: '',
-    createdAt: now,
-    updatedAt: now,
-  });
-  return id;
-}
-
-export function newBoard({ nodes = [], frames = [], type, ...draft }: NewBoard): Step<BoardAnswer> {
-  const conceptIds = nodes.map(({ conceptId }) => conceptId);
-  return {
-    load: [
-      none('boards'),
-      none('boardNodes'),
-      none('boardFrames'),
-      withIds('topics', draft.topicIds),
-      withIds('subpages', draft.subpageIds),
-      withIds('concepts', conceptIds),
-      select('relationships', isBetween(conceptIds)),
-      all('relationshipTypes'),
-    ],
-    change: (copy) => {
-      requireReferences(copy, 'topics', 'body.topicIds', draft.topicIds);
-      requireSubpages(copy, 'boards', draft.subpageIds);
-      requireReferences(copy, 'concepts', 'body.nodes', conceptIds);
-      const drawingIds = type === 'drawing' ? [putEmptyDrawing(copy)] : [];
-      const { id } = createBoard(copy, { ...draft, drawingIds });
-      if (nodes.length > 0 || frames.length > 0) requireGraph(copy, id);
-      for (const [conceptId, placement] of placeNodes(copy, [], nodes)) {
-        addConceptToBoard(copy, id, conceptId, placement);
-      }
-      for (const frame of frames) draw(copy, id, frame);
-      const isPlaced = [...nodes, ...frames].some(({ x }) => x !== undefined);
-      if (frames.length > 0 && !isPlaced && nodes.length <= MOST_ARRANGED) {
-        arrangeBoard(copy, id, rearrange(copy, id));
-      }
-      return toBoard(copy.found('boards', id));
-    },
-  };
-}
-
-export const addBoard = (editor: Editor, draft: NewBoard): Promise<BoardAnswer> =>
-  edit(editor, newBoard(draft));
-
+/** What is said about a board. What is on it is only changed in the app. */
 export const boardChange = (
   id: Id,
-  { createdAt, updatedAt, hiddenConnectionIds, ...content }: BoardChange,
+  { createdAt, updatedAt, ...content }: BoardChange,
 ): RecordStep<'boards', BoardAnswer> => ({
   table: 'boards',
   id,
-  load: [
-    withIds('topics', content.topicIds),
-    withIds('subpages', content.subpageIds),
-    withIds('relationships', hiddenConnectionIds),
-  ],
+  load: [withIds('topics', content.topicIds), withIds('subpages', content.subpageIds)],
   change: (copy, board) => {
     requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
     requireSubpages(copy, 'boards', content.subpageIds);
-    requireReferences(copy, 'relationships', 'body.hiddenConnectionIds', hiddenConnectionIds);
-    if (hiddenConnectionIds?.length) requireGraph(copy, id);
-    const patch = differing(board, { ...content, hiddenRelationshipIds: hiddenConnectionIds });
+    const patch = differing(board, content);
     if (patch) updateBoard(copy, id, patch);
     changeDates(copy, 'boards', id, { createdAt, updatedAt });
     return toBoard(copy.found('boards', id));

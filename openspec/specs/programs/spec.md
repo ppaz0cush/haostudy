@@ -2,13 +2,13 @@
 
 ## Purpose
 
-A script or an agent in a terminal can do with a key what the user can do in the app, without a browser, and without costing the user any knowledge. AIs that are connected use the same rules through tools: [AI access](../ai-access/spec.md).
+A script or an agent in a terminal can do with a key what the user can do in the app, except drawing, without a browser, and without costing the user any knowledge. AIs that are connected use the same rules through tools: [AI access](../ai-access/spec.md).
 
 ## Requirements
 
 ### Requirement: Everything the app can do
 
-The server SHALL let a program with a key read, search, create, change, connect, arrange and delete concepts, topics, pages, connections and their kinds, boards, questions, reviews, texts, drawings, templates and saved views, and SHALL apply the same rules as the app. Attempts can only be read.
+The server SHALL let a program with a key read and search everything, and create, change and delete concepts, topics, pages, kinds of connections, questions, reviews, texts, templates and saved views, and SHALL apply the same rules as the app. Of boards it can only change what is said about them, and delete them. What is on a board, drawings, connections and attempts can only be read.
 
 #### Scenario: One concept with everything
 

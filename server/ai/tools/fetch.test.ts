@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { startAi } from '../../testing/ai';
 import { startProgram, type Program } from '../../testing/program';
-import { concept as conceptRecord } from '../../testing/records';
+import { concept as conceptRecord, drawing } from '../../testing/records';
+import { sceneOf } from '../../testing/scene';
 import { MAX_ANSWER } from '../size';
 
 let program: Program;
@@ -18,7 +19,7 @@ describe('fetch', () => {
     const concept = await program.create('/concepts', { title: 'Bộ nhớ đệm 🚀' });
     const topic = await program.create('/topics', { name: 'Caching' });
     const question = await program.create('/questions', { title: 'When to use a cache?' });
-    const board = await program.create('/boards', { name: 'Overview' });
+    const board = await program.makeBoard({ name: 'Overview' });
     const subpage = await program.create('/subpages', { of: 'concepts', name: 'Basics' });
     await program.ask('PUT', `/documents/${concept}`, { markdown: 'First\n\nSecond **thing**' });
     const { parts } = await program.ask<{ parts: { id: string }[] }>(
@@ -87,15 +88,14 @@ describe('fetch', () => {
   });
 
   it('says how a concept is connected, seen from this side, and what else belongs to it', async () => {
-    const [redis, slots] = await Promise.all(
-      ['Redis Cluster', 'Hash slots'].map((title) => program.create('/concepts', { title })),
-    );
+    const redis = await program.create('/concepts', { title: 'Redis Cluster' });
+    const slots = await program.create('/concepts', { title: 'Hash slots' });
     const kindId = await program.create('/connection-kinds', {
       name: 'uses',
       inverseName: 'used by',
       directed: true,
     });
-    await program.create('/connections', { sourceId: redis, targetId: slots, kindId });
+    await program.connect(redis, slots, kindId);
     const question = await program.create('/questions', {
       title: 'Why slots?',
       conceptIds: [slots],
@@ -105,7 +105,7 @@ describe('fetch', () => {
     });
     await program.ask('PATCH', `/concepts/${redis}`, { archived: true });
 
-    const { text, metadata } = await read(slots!);
+    const { text, metadata } = await read(slots);
     expect(text).toBe('The user has not written anything here yet.');
     expect(metadata).toMatchObject({
       connections: [
@@ -117,7 +117,7 @@ describe('fetch', () => {
       ],
       questions: [{ id: question, title: 'Why slots?', confidence: null }],
     });
-    expect((await read(redis!)).metadata.archivedAt).toEqual(expect.any(String));
+    expect((await read(redis)).metadata.archivedAt).toEqual(expect.any(String));
   });
 
   it('explains an address that leads to nothing, and knows only the sections that there are', async () => {
@@ -160,24 +160,26 @@ describe('fetch', () => {
     const topic = await program.create('/topics', { name: 'Bộ nhớ đệm' });
     const redis = await program.create('/concepts', { title: 'Redis 🚀', topicIds: [topic] });
     const other = await program.create('/concepts', { title: 'Sharding' });
-    const nodes = [{ conceptId: redis }, { conceptId: other }];
-    const board = await program.create('/boards', { name: 'Overview', nodes });
+    const board = await program.makeBoard({ name: 'Overview' }, [redis, other]);
     const { text } = await read(board);
     expect(text).toContain(`- Redis 🚀 (${redis}), Bộ nhớ đệm\n`);
     expect(text).toMatch(new RegExp(`- Sharding \\(${other}\\)(\\n|$)`));
   });
 
-  it('tells the elements of a drawing, with the ids that a change needs', async () => {
-    const into = await program.create('/concepts', { title: 'Cache' });
-    const elements = [
-      { id: 'phone', kind: 'box', words: 'Máy khách\n📱', color: 'blue' },
-      { id: 'cache', kind: 'box', words: 'Cache' },
-      { id: 'get', kind: 'arrow', from: 'phone', to: 'cache', words: 'GET' },
-    ];
-    const drawing = await program.create('/drawings', { into, elements });
-    const { text } = await read(`drawing:${drawing}`);
+  it('tells what is drawn, one shape or arrow in each line', async () => {
+    const content = sceneOf([
+      { id: 'phone', words: 'Máy khách\n📱' },
+      { id: 'cache', words: 'Cache', x: 500 },
+      { id: 'get', type: 'arrow', from: 'phone', to: 'cache', words: 'GET' },
+    ]);
+    await program.store([drawing('drw_1', JSON.stringify(content))]);
+    const { text } = await read('drawing:drw_1');
     const lines = text.split('\n').filter((line: string) => line.startsWith('{'));
-    expect(lines.map((line: string) => JSON.parse(line))).toMatchObject(elements);
+    expect(lines.map((line: string) => JSON.parse(line))).toMatchObject([
+      { id: 'phone', kind: 'box', words: 'Máy khách\n📱', x: 0 },
+      { id: 'cache', kind: 'box', words: 'Cache', x: 500 },
+      { id: 'get', kind: 'arrow', from: 'phone', to: 'cache', words: 'GET' },
+    ]);
   });
 
   it('tells the words of a drawing that another version of HaoStudy has made', async () => {
@@ -196,6 +198,8 @@ describe('fetch', () => {
         },
       },
     ]);
-    expect((await read('drawing:drw_1')).text).toContain('cannot change it:\n\nBộ nhớ đệm');
+    expect((await read('drawing:drw_1')).text).toContain(
+      'only the words of this drawing:\n\nBộ nhớ đệm',
+    );
   });
 });

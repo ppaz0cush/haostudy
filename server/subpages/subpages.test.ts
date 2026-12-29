@@ -113,8 +113,8 @@ it('questions and boards have pages of their own, and nothing goes onto a page o
   ];
   const question = await program.create('/questions', { title: 'Why?', subpageIds: [questions] });
   await program.create('/questions', { title: 'Other' });
-  const board = await program.create('/boards', { name: 'Overview', subpageIds: [boards] });
-  await program.create('/boards', { name: 'Other' });
+  const board = await program.makeBoard({ name: 'Overview', subpageIds: [boards] });
+  await program.makeBoard({ name: 'Other' });
   expect(await program.ask('GET', `/questions?subpageId=${questions}`)).toMatchObject({
     items: [{ id: question }],
     total: 1,
@@ -127,9 +127,9 @@ it('questions and boards have pages of their own, and nothing goes onto a page o
   expect(
     await program.ask('PATCH', `/questions/${question}`, { subpageIds: [boards] }),
   ).toMatchObject(refused);
-  expect(
-    await program.ask('POST', '/boards', { name: 'B', subpageIds: [questions] }),
-  ).toMatchObject(refused);
+  expect(await program.ask('PATCH', `/boards/${board}`, { subpageIds: [questions] })).toMatchObject(
+    refused,
+  );
   expect(
     await program.ask('POST', '/subpages', { name: 'X', of: 'boards', parentId: questions }),
   ).toMatchObject({

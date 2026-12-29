@@ -24,7 +24,7 @@ describe('a search', () => {
       answer: { markdown: 'All see the same event at once' },
     });
     await program.create('/topics', { name: 'Events' });
-    await program.create('/boards', { name: 'Overview', description: 'Every event' });
+    await program.makeBoard({ name: 'Overview', description: 'Every event' });
   });
 
   const found = async (query: string) => {

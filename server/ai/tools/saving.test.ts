@@ -154,40 +154,23 @@ it('questions come with an answer and what they are about', async () => {
   expect(wrong.error).toContain('questions.0.answer: only for a new one');
 });
 
-it('connections are created and changed, and one that exists is not created twice', async () => {
-  const [a, b] = [
-    await program.create('/concepts', { title: 'A' }),
-    await program.create('/concepts', { title: 'B' }),
-  ];
-  const { id: kindId } = await ai.use<{ id: string }>('save_connection_kind', {
+it('a kind of connection is created and changed, and what uses it reads like it', async () => {
+  const kind = await ai.use<Saved>('save_connection_kind', {
     name: 'causes',
     inverseName: 'is caused by',
     directed: true,
   });
-  const save = (...connections: object[]) =>
-    ai.use<{ connections: (Saved & { reads: string })[] }>('save_connections', { connections });
-  const { connections } = await save(
-    { sourceId: a, targetId: b, kindId },
-    { sourceId: b, targetId: a, label: 'needs' },
-    { sourceId: a, targetId: b, kindId },
-  );
-  expect(connections.map(({ reads, isNew }) => ({ reads, isNew }))).toEqual([
-    { reads: 'A causes B', isNew: true },
-    { reads: 'B needs A', isNew: true },
-    { reads: 'A causes B', isNew: true },
-  ]);
-  expect(await total('/connections')).toBe(2);
-  expect((await save({ sourceId: a, targetId: b, kindId })).connections[0]!.isNew).toBe(false);
-
-  const changed = await save({ id: connections[1]!.id, kindId, label: '' });
-  expect(changed.connections[0]!.reads).toBe('B causes A');
-  const wrong = await save({ sourceId: a, targetId: a }, { sourceId: a, targetId: 'cpt_no' });
-  expect(wrong.error).toContain(
-    'connections.0.targetId: a concept cannot be connected with itself',
-  );
+  const a = await program.create('/concepts', { title: 'A' });
+  const b = await program.create('/concepts', { title: 'B' });
+  const connection = await program.connect(a, b, kind.id);
+  const changed = await ai.use('save_connection_kind', { id: kind.id, name: 'gây ra 🔥' });
+  expect(changed.error).toBeUndefined();
+  expect(await program.ask('GET', `/connections/${connection}`)).toMatchObject({
+    reads: 'A gây ra 🔥 B',
+  });
 });
 
-it('topics, subpages and kinds of connections are created and changed', async () => {
+it('topics and subpages are created and changed', async () => {
   const topic = await ai.use<Saved>('save_topic', { name: 'Hệ thống', color: 'teal' });
   const java = await ai.use<Saved>('save_subpage', { name: 'Java', of: 'concepts' });
   const inner = await ai.use('save_subpage', { name: 'Luồng', of: 'concepts', parentId: java.id });

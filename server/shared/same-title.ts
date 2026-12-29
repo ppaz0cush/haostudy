@@ -6,7 +6,7 @@ const COLUMNS = { concepts: 't.title', questions: 't.title', topics: 't.name' } 
 type Titled = keyof typeof COLUMNS;
 
 /** With accents, unlike when the user chooses from a list himself: "bán" and "bạn" are two concepts. */
-export const titleKey = (title: string): string => onOneLine(title).normalize().toLowerCase();
+const titleKey = (title: string): string => onOneLine(title).normalize().toLowerCase();
 
 /** The database only knows that "A" and "a" are the same letter, so it is asked for each usual way to write the others, such as "Ổ khoá". */
 function spellings(title: string): string[] {

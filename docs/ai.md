@@ -10,6 +10,8 @@ history, the trash and the settings. Ask it in your own words, for example:
 
 - "What do I know about Kafka, and what is it connected with?"
 - "Which questions should I practice today? Ask me one after the other."
+- "Look at my board about Kafka. What is missing, and what is wrong? Do not tell me the solution, ask me."
+- "Which of my concepts are connected with nothing, and with what could I connect them?"
 - "What did I delete last week?"
 - "Look at this" together with an address that you have copied in the app. Addresses of one paragraph work, too.
 
@@ -17,20 +19,19 @@ It finds only what is saved on the server. What you have written without a conne
 
 **Change what you ask it to change,** if you have let it _read and write_. For example:
 
-- "Create a complete graph about Kafka consumer groups on a new board." It uses the concepts again that you have already, and arranges the board.
+- "Make concepts for these ten words, with short texts. I will put them on a board myself."
 - "Add a paragraph about rebalancing to my concept Consumer group."
 - "Make five interview questions about Redis with answers."
 - "Ask me my weakest questions, and note how well I have answered."
 - "Save a view with all Kafka questions that I have not practiced for a month."
 - "Bring back the concept that I deleted yesterday." Or: "How was this text last week? I want it back."
-- "Draw how a consumer group reads three partitions, below the text of my concept."
-- "Draw on a new board how Kafka works, and link each part to my concept about it."
-- "Group my Kafka board in frames: producers, brokers, consumers."
 - "Make HaoStudy light."
 
-It can create, change and delete concepts, questions, connections and their kinds, boards with frames, topics, subpages, templates and saved views, write texts, add files up to about 700 kB, record practice, choose settings, and
-bring back what is in the trash or in the history. It also makes drawings in your texts and changes parts of those that you have made; everything else in them stays as it is. The same goes for boards that are drawings: it reads every shape with its words, its place, what the arrows connect and
-what it leads to, without a screenshot. It cannot see what is in an image, and it can only read drawings of more than about 110 shapes. What is open in the app shows the changes by itself, within ten seconds, or at once when you come back to it.
+It can create, change and delete concepts, questions, kinds of connections, topics, subpages, templates and saved views, write texts, add files up to about 700 kB, record practice, choose settings, and
+bring back what is in the trash or in the history. What is open in the app shows the changes by itself, within ten seconds, or at once when you come back to it.
+
+**It does not draw. You do,** because you learn by it. No AI makes a board, puts concepts on it, draws, or connects concepts. It sees all of that: every concept on a board with its place and its connections, and every shape of a drawing with its words, what the arrows connect
+and what it leads to, without a screenshot. So it can be your tutor and say what is missing, what does not fit and what you could draw next. It can also rename a board, change its description, priority, topics and pages, and delete it. It cannot see what is in an image.
 
 **Nothing of it is final.** What an AI deletes is in the trash. Every text keeps its earlier versions. Before an AI can replace a part of a text, a description, a note or a list, it has to read what is there. If you have changed something since, it has to read it again.
 

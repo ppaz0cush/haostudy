@@ -2,8 +2,9 @@
 
 _Last updated: 2026-12-29. It only has what is true now, because Git has the history. A test limits its length._
 
-**Phase:** published for the user on 2026-12-26, on his own Cloudflare account, and in use. Since then every version that is finished goes there; the newest one lets
-AIs do everything that the user can do in the app, and takes back whatever they have done. The version before the server, which kept everything in the browser, is the tag `before-server`.
+**Phase:** published for the user on 2026-12-26, on his own Cloudflare account, and in use. Since then every version that is finished goes there. The newest one
+takes drawing away from AIs: they see everything and guide him, and he draws himself ([decision 0017](decisions/0017-only-the-user-draws.md)). The version before the server, which
+kept everything in the browser, is the tag `before-server`.
 
 ## What there is
 
@@ -28,7 +29,7 @@ checks have passed ([publishing](deployment.md)).
 
 **Next:**
 
-1. An AI is connected to the website since 2026-12-28. When the user next lets one create a graph, or uses "Undo all" in a long note, look with `wrangler tail` at how much computing
+1. An AI is connected to the website since 2026-12-28. When the user next uses "Undo all" in a long note, look with `wrangler tail` at how much computing
    that needs at Cloudflare ([testing.md](testing.md#performance)). Create nothing there only to measure it.
 2. The user starts with his real notes, on the website only. He said on 2026-12-26 that he has none in the version before, and emptied the website himself.
    Fix what he finds first.

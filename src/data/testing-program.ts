@@ -16,7 +16,7 @@ export function programActions(
   const longest = concepts.find(({ documentId }) => documentId === byLength[0]!.id)!;
   // Not the text of 100 pages: converting it takes longer than a request may, and docs/api.md says so.
   const long = byLength.find(({ id }) => id !== 'doc_stress')!;
-  const [first, second] = concepts as [Concept, Concept];
+  const [first] = concepts as [Concept];
   const boards = Map.groupBy(boardNodes, ({ boardId }) => boardId);
   const [largest] = [...boards].toSorted(([, a], [, b]) => b.length - a.length)[0]!;
   const add = (run: number) =>
@@ -25,20 +25,10 @@ export function programActions(
       topicIds: first.topicIds,
       document: { markdown: TEXT },
     });
-  const drawGraph = async (job: string) => {
-    const board = await ask<{ id: string }>('POST', '/boards', { name: job }, job);
-    const nodes: { id: string }[] = [];
+  const writeConcepts = async (job: string) => {
     for (let index = 0; index < 40; index++) {
-      nodes.push(await ask('POST', '/concepts', { title: `Node ${index}` }, job));
-    }
-    const conceptIds = nodes.map(({ id }) => id);
-    const places = conceptIds.map((conceptId, index) => ({ conceptId, x: index * 300, y: 0 }));
-    await ask('POST', `/boards/${board.id}/nodes`, { nodes: places }, job);
-    for (let index = 0; index < 100; index++) {
-      const [sourceId, targetId] = [index, index + 1 + Math.floor(index / 40)].map(
-        (place) => conceptIds[place % 40],
-      );
-      await ask('POST', '/connections', { sourceId, targetId, kindId: 'rlt_related' }, job);
+      const document = { markdown: TEXT };
+      await ask('POST', '/concepts', { title: `Concept ${index} of ${job}`, document }, job);
     }
   };
   const writeTexts = async (job: string) => {
@@ -76,14 +66,6 @@ export function programActions(
     ['Program: the longest document', () => ask('GET', `/documents/${long.id}`)],
     ['Program: create a concept with text', (run) => add(run)],
     [
-      'Program: connect two concepts',
-      async (run) => {
-        const { id } = await add(100 + run);
-        const kindId = 'rlt_related';
-        await ask('POST', '/connections', { sourceId: id, kindId, targetId: second.id });
-      },
-    ],
-    [
       'Program: add to the longest document',
       () => ask('POST', `/documents/${long.id}/blocks`, { markdown: paragraph }),
     ],
@@ -109,9 +91,9 @@ export function programActions(
       },
     ],
     [
-      'Undo a graph of 40 concepts',
+      'Undo 40 new concepts',
       async (run) => {
-        if (run === 0) await drawGraph('Graph');
+        if (run === 0) await writeConcepts('Concepts');
         await undoAndBringBack();
       },
     ],

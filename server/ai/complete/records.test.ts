@@ -46,11 +46,11 @@ const CHANGED_AT: Record<TableName, string | null> = {
   questions: '/questions',
   topics: '/topics',
   subpages: '/subpages',
-  relationships: '/connections',
+  relationships: null,
   relationshipTypes: '/connection-kinds',
   boards: '/boards',
-  boardFrames: '/boards/{id}/frames',
-  boardNodes: '/boards/{id}/nodes',
+  boardFrames: null,
+  boardNodes: null,
   questionReviews: '/questions/{id}/reviews',
   documents: '/documents/{id}',
   attempts: null,
@@ -87,7 +87,6 @@ const EXAMPLES: Readonly<Record<string, readonly object[]>> = {
   edit_text: [
     { job: 'Test', id: 'cpt_1', changes: [{ action: 'add_at_end', markdown: 'Another one' }] },
   ],
-  save_drawing: [{ job: 'Test', into: 'cpt_1', elements: [{ id: 'a', kind: 'box' }] }],
   delete_records: [{ job: 'Test', records: [{ type: 'topic', id: 'top_1' }] }],
 };
 
@@ -105,7 +104,7 @@ it('everything that a tool can change says its version, without which the tool r
     const { metadata } = await ai.ask('fetch', { id: ONE_OF_EACH[table].id });
     if (!('version' in metadata)) without.push(table);
   }
-  // Files, practice and attempts stay as they are, and places on a board are changed with the board.
+  // Files, practice and attempts stay as they are, and only the user changes what is on a board.
   expect(without.toSorted()).toEqual([
     'attachments',
     'attempts',

@@ -3,7 +3,6 @@ import type { TableName } from '@/contract';
 import type { Id } from '@/domain';
 import { removalOfBoards } from '../../boards/boards';
 import { removalOfConcepts } from '../../concepts/concepts';
-import { removalOfConnections } from '../../connections/connections';
 import { removalOfKinds } from '../../connections/kinds';
 import { removalOfQuestions } from '../../questions/questions';
 import { countTypes, describeDeletion, type Removal } from '../../shared/deletion';
@@ -16,11 +15,11 @@ import { removalOfTemplates } from '../../templates/templates';
 import { removalOfTopics } from '../../topics/topics';
 import { removalOfViews } from '../../views/views';
 import { defineChange } from '../tool';
+import { ONLY_THE_USER_DRAWS } from './gone';
 import { MOST_AT_ONCE } from './saving';
 
 /** In this order: what can go together with something else is deleted before it. */
 const REMOVALS = {
-  relationships: removalOfConnections,
   relationshipTypes: removalOfKinds,
   concepts: removalOfConcepts,
   questions: removalOfQuestions,
@@ -47,13 +46,21 @@ export const deleteRecordsTool = defineChange({
 - a kind of connection: its connections stay, as "related to", the only kind that cannot be deleted
 - a view: what it shows stays; the last one of a page cannot be deleted
 - a template: the texts that were started with it stay
-To take a concept off a board, use save_board. To put a concept or question out of sight without deleting it, set \`archived\` with save_concepts or save_questions. Everything stays in the trash until the user empties it. He can restore it there, and so can you, with restore.`,
+A single connection, and what is on a board, only the user takes away. To put a concept or question out of sight without deleting it, set \`archived\` with save_concepts or save_questions. Everything stays in the trash until the user empties it. He can restore it there, and so can you, with restore.`,
   effect: 'deletes',
   input: z.strictObject({
     records: z
       .array(
         z.strictObject({
-          type: z.enum(TABLES.map((table) => NAMES[table])).meta({ description: 'What it is' }),
+          type: z
+            .enum(
+              TABLES.map((table) => NAMES[table]),
+              {
+                error: ({ input }) =>
+                  input === NAMES.relationships ? ONLY_THE_USER_DRAWS : undefined,
+              },
+            )
+            .meta({ description: 'What it is' }),
           id: z.string().meta({ description: 'Its id, from another answer' }),
         }),
       )
@@ -62,7 +69,6 @@ To take a concept off a board, use save_board. To put a concept or question out 
       .meta({ description: 'What to delete, in one step' }),
   }),
   covers: [
-    'DELETE /connections/{id}',
     'DELETE /connection-kinds/{id}',
     'DELETE /concepts/{id}',
     'DELETE /questions/{id}',

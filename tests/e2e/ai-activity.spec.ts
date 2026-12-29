@@ -1,17 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { comeBack, connectAi, entry, notice, press, type Ai } from './ai';
 import { pageEditor, panelEditor } from './editors';
-import {
-  expect,
-  node,
-  nodeNamed,
-  openBoard,
-  reload,
-  sidebar,
-  test,
-  visit,
-  waitUntilSaved,
-} from './fixtures';
+import { expect, reload, sidebar, test, visit, waitUntilSaved } from './fixtures';
 
 interface Part {
   id: string;
@@ -28,21 +18,24 @@ async function rewrite(ai: Ai, job: string, id: string, beginning: string, markd
 const versionOf = async (ai: Ai, id: string) =>
   (await ai<{ metadata: { version: string } }>('fetch', { id })).metadata.version;
 
-test('a graph goes and comes back while its board is open', async ({ page, context, server }) => {
-  const job = 'Nối Redis với Kafka 🎯';
+test('what an AI has created goes and comes back in every open tab', async ({
+  page,
+  context,
+  server,
+}) => {
+  const job = 'Ghi lại Kafka Streams 🎯';
+  const title = 'Kafka Streams 🐘';
   const ai = await connectAi(server, 'ChatGPT');
-  await openBoard(page, 'redis-overview');
-  await ai('create_graph', {
+  await visit(page, '/knowledge');
+  await page.getByLabel('Filter concepts').fill('kafka streams');
+  const row = page.getByRole('grid').getByRole('link', { name: title });
+  await expect(row).toHaveCount(0);
+  await ai('save_concepts', {
     job,
-    boardId: 'brd_redis-overview',
-    concepts: [
-      { key: 'k', title: 'Kafka Streams 🐘', markdown: 'Luồng dữ liệu\n\n```java\npoll();\n```' },
-      { key: 'r', id: 'cpt_redis' },
-    ],
-    connections: [{ source: 'k', target: 'r', label: 'reads from' }],
+    concepts: [{ title, markdown: 'Luồng dữ liệu\n\n```java\npoll();\n```' }],
   });
   await comeBack(page);
-  await expect(nodeNamed(page, 'Kafka Streams 🐘')).toBeVisible();
+  await expect(row).toBeVisible();
 
   const other = await context.newPage();
   await other.goto('/ai-activity');
@@ -55,17 +48,17 @@ test('a graph goes and comes back while its board is open', async ({ page, conte
 
   await press(other, 'Undo all', job);
   await expect(notice(other, `Undone: “${job}”`)).toBeVisible();
-  await expect(other.getByRole('link', { name: 'Kafka Streams 🐘' })).toHaveCount(0);
+  await expect(other.getByRole('link', { name: title })).toHaveCount(0);
   await comeBack(page);
-  await expect(nodeNamed(page, 'Kafka Streams 🐘')).toHaveCount(0);
-  await expect(node(page, 'redis')).toBeVisible();
+  await expect(row).toHaveCount(0);
 
   await press(other, 'Bring back', job);
-  await expect(other.getByRole('link', { name: 'Kafka Streams 🐘' }).first()).toBeVisible();
+  await expect(other.getByRole('link', { name: title }).first()).toBeVisible();
   await comeBack(page);
-  await expect(nodeNamed(page, 'Kafka Streams 🐘')).toBeVisible();
+  await expect(row).toBeVisible();
   await reload(page);
-  await expect(nodeNamed(page, 'Kafka Streams 🐘')).toBeVisible();
+  await page.getByLabel('Filter concepts').fill('kafka streams');
+  await expect(row).toBeVisible();
 });
 
 test('his own words stay in a text that an AI has changed as well, also those of this moment', async ({

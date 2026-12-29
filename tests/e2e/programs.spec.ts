@@ -1,20 +1,41 @@
 import { comeBack } from './ai';
 import { addParagraph, pageEditor } from './editors';
 import { expect, openBoard, reload, test } from './fixtures';
+import { createElsewhere } from './stored';
 
-test('what a program adds appears in the open app', async ({ page, server }) => {
+test('what a program writes and the user places on another computer appears in the open app', async ({
+  page,
+  server,
+}) => {
   await openBoard(page, 'redis-overview');
-  const concept = await server.request<{ id: string }>('POST', '/concepts', {
+  const concept = await server.request<{ id: string; createdAt: string }>('POST', '/concepts', {
     title: 'Written by a program',
     document: { markdown: '## In short\n\nA text with **bold** words.' },
   });
-  await server.request('POST', '/connections', {
-    sourceId: concept.id,
-    kindId: 'rlt_uses',
+  const { id: conceptId, createdAt } = concept;
+  await createElsewhere(server, 'relationships', {
+    id: 'rel_new',
+    sourceId: conceptId,
+    typeId: 'rlt_uses',
     targetId: 'cpt_redis',
+    directed: true,
+    label: '',
+    createdAt,
+    updatedAt: createdAt,
   });
-  await server.request('POST', '/boards/brd_redis-overview/nodes', {
-    nodes: [{ conceptId: concept.id }],
+  await createElsewhere(server, 'boardNodes', {
+    id: 'nod_new',
+    boardId: 'brd_redis-overview',
+    conceptId,
+    x: 0,
+    y: -300,
+    width: 200,
+    height: 60,
+    shape: 'rectangle',
+    color: null,
+    frameId: null,
+    createdAt,
+    updatedAt: createdAt,
   });
   await comeBack(page);
   await expect(page.getByTestId(`node-${concept.id}`)).toContainText('Written by a program');

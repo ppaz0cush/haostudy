@@ -3,7 +3,7 @@ import { API_PATH, currentSchemaVersion } from '@/contract';
 import { sendJson, type AppEnv } from './router';
 
 /** Written for somebody who has nothing but this document. */
-const DESCRIPTION = `HaoStudy is the knowledge base of one person, who also revises for interviews with it. Whatever the user can do in the app is possible here too.
+const DESCRIPTION = `HaoStudy is the knowledge base of one person, who also revises for interviews with it. Whatever the user can do in the app is possible here too, except drawing: he makes boards, places concepts on them, draws and connects concepts himself, because he learns by it. All of that can be read.
 
 **Key.** Send \`Authorization: Bearer hsk_…\`. The user creates a key in the app under Settings, AI access.
 
@@ -17,7 +17,7 @@ const DESCRIPTION = `HaoStudy is the knowledge base of one person, who also revi
 
 **Errors** say in \`error.message\` what to do differently. A request that is refused has changed nothing.
 
-**Taking back.** Every answer to a changed text contains the blocks that were there before, which you can send again. The user finds what was deleted in the trash of the app, and the text before each of your changes in the version history of the concept or question. After two days, only the last version of each day stays. A single review or place on a board is not in the trash.
+**Taking back.** Every answer to a changed text contains the blocks that were there before, which you can send again. The user finds what was deleted in the trash of the app, and the text before each of your changes in the version history of the concept or question. After two days, only the last version of each day stays. A single review is not in the trash.
 
 **This is what the user knows, in the user's words.** Search before you create something, because it may exist already. Do not correct, rephrase, translate, merge or delete anything that you were not asked to.`;
 

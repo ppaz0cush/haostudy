@@ -23,7 +23,7 @@ it('deleting a topic keeps what belongs to it', async () => {
   const other = await program.create('/topics', { name: 'Databases' });
   const concept = await program.create('/concepts', { title: 'Cache', topicIds: [topic, other] });
   const question = await program.create('/questions', { title: 'Why?', topicIds: [topic] });
-  const board = await program.create('/boards', { name: 'Overview', topicIds: [topic] });
+  const board = await program.makeBoard({ name: 'Overview', topicIds: [topic] });
 
   const { deleted, changed } = await program.ask<{
     deleted: object[];

@@ -32,7 +32,7 @@ Without \`id\` it is a new concept, which needs a title. Search first, because e
 
 With \`id\`, only the fields that you send change; everything else stays, also its text. A description, or a list such as topicIds, is replaced as a whole: read the concept first (fetch), keep what is there, and send its \`version\` along. The answer has the next version, for another change. Do not improve words of the user that he has not asked you to change.
 
-For other things: edit_text changes the text of a concept that exists, save_connections connects concepts, and create_graph creates several concepts with their connections and a board in one step, which is better for a whole subject.`,
+To change the text of a concept that exists, use edit_text. A new concept is connected with nothing and on no board: the user does that himself, because he learns by it. So tell him what it belongs to, and how you would say the connection.`,
   effect: 'changes',
   input: z.strictObject({
     concepts: z

@@ -132,14 +132,14 @@ async function fill(program: Program): Promise<Ids> {
     { title: 'D' },
   ]);
   const kind = await create('/connection-kinds', [{ name: 'uses' }, { name: 'needs' }]);
-  const connection = await create('/connections', [
-    { sourceId: concept[0], targetId: concept[1], kindId: kind[0] },
-    { sourceId: concept[1], targetId: concept[2] },
-  ]);
-  const board = await create('/boards', [
-    { name: 'A', nodes: [{ conceptId: concept[0] }] },
-    { name: 'Empty' },
-  ]);
+  const connection = [
+    await program.connect(concept[0]!, concept[1]!, kind[0]),
+    await program.connect(concept[1]!, concept[2]!),
+  ];
+  const board = [
+    await program.makeBoard({ name: 'A' }, [concept[0]!]),
+    await program.makeBoard({ name: 'Empty' }),
+  ];
   const question = await create('/questions', [
     { title: 'Why?', conceptIds: concept },
     { title: 'How?', answer: text },

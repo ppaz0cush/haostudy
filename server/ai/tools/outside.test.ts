@@ -58,17 +58,6 @@ it('what an AI wants to show from another website becomes a link in every new te
   const template = await ai.use<Answer & Created>('save_template', { name: 'Mẫu', markdown });
   expect(template.notes).toHaveLength(2);
   expect(await shownIn(template.id)).toEqual([]);
-
-  const graph = await ai.use<Answer & { created: { concepts: Created[] } }>('create_graph', {
-    newBoard: 'Graph',
-    concepts: [
-      { key: 'with', id },
-      { key: 'new', title: 'New', markdown },
-    ],
-    connections: [{ source: 'with', target: 'new' }],
-  });
-  expect(graph.notes).toHaveLength(3);
-  expect(await shownIn(graph.created.concepts[0]!.id)).toEqual([]);
 });
 
 it('also in a text that exists, however deep it is nested and whatever it shows', async () => {
@@ -132,7 +121,6 @@ it('no tool that takes a text is forgotten here', async () => {
   );
   // A new one needs `textFrom` or `textEdit`, and a line in the tests above.
   expect(taking.map(({ name }) => name).toSorted()).toEqual([
-    'create_graph',
     'edit_text',
     'save_concepts',
     'save_questions',

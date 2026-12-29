@@ -48,6 +48,8 @@ interface Definition<S extends z.ZodObject, C extends ToolContext, E extends Eff
    * that has read this once would refuse an answer with something new in it.
    */
   output?: z.ZodObject;
+  /** Is said together with what is wrong with an input. For what an AI could not guess, such as why it cannot do something here. */
+  ifWrong?: string;
   /** What an AI can do with it instead of using the API. A test names the routes that no tool has. */
   covers: readonly Route[];
   run: (context: C, input: z.output<S>) => Promise<object>;

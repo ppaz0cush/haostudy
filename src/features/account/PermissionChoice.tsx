@@ -6,7 +6,7 @@ const CHOICES: readonly { value: Permission; label: string; hint: string }[] = [
   {
     value: 'write',
     label: 'Read and write',
-    hint: 'Also adds, changes and deletes. Only you delete for good.',
+    hint: 'Also adds, changes and deletes. Only you draw and delete for good.',
   },
 ];
 

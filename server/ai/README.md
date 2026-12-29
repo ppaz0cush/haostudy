@@ -30,9 +30,11 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 - **An AI knows nothing but the descriptions.** Write for somebody who has never seen the app: what the tool is for, when another one is better, what a word of the app
   means. An error says what to do instead.
 - **Flat inputs, with the names of the API** (`topicIds`). No references, no choice between objects: Gemini and others do not understand them.
+- **AIs see what is drawn, and never draw:** [only the user does](../../docs/decisions/0017-only-the-user-draws.md), because he learns by it. That means boards and what is on them, drawings, and single
+  connections. `instructions.ts` asks every AI to be his tutor instead, and whoever tries it gets the reason (`tools/gone.ts`, `ifWrong` of a tool).
 - **At most 40,000 characters for an answer**, 2,000 for a description, 80,000 for the list of all tools. A tool makes pages (`fitting`) or parts (`partOf`)
   itself and says how to go on. `mcp.ts` refuses what is still too long, instead of letting the AI cut it off unseen.
-- **What was published stays.** ChatGPT keeps the list of tools as it was on the day of connecting. New tools and new optional inputs are fine, everything else would break it. (`references` went once, before any AI had changed anything.)
+- **What was published stays.** ChatGPT keeps the list of tools as it was on the day of connecting. New tools and new optional inputs are fine, everything else would break it. What the user has decided to take away is in `tools/gone.ts`, and those who still ask for it are told why.
 - **The answers of `search` and `fetch` have the form that ChatGPT asks for** (`output`), and only these two. Something may be added to it.
 - **10 ms of computing at Cloudflare.** `npm run test:perf` measures the largest answers (`src/data/testing-ai.ts`).
 - What was asked for is never logged.
@@ -53,8 +55,7 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 - **A title that exists already is no error,** but the answer says who has it, so that the AI can ask the user.
 - **A call that creates something and is repeated within ten minutes creates nothing twice,** because an AI repeats a call when its answer was lost. It gets the same answer, as long as nothing
   of it was changed or deleted since ([server/shared/remembered-answers.ts](../shared/remembered-answers.ts)).
-- **`create_graph` arranges the board** with `layeredLayout` ([src/domain/queries](../../src/domain/README.md)): in layers from top to bottom, and below what is on the board already. A graph that takes several calls is put in order at the end with `arrange` in `save_board`, which is "Arrange all" of the app.
-- **30,000 characters of text for a call,** and 20 concepts with 40 connections for a graph. More does not fit into the computing time of the free plan ([measured](../../docs/testing.md#performance)).
+- **30,000 characters of text for a call,** and 50 concepts. More does not fit into the computing time of the free plan ([measured](../../docs/testing.md#performance)).
 - `startWriter` ([server/testing/ai-writer.ts](../testing/ai-writer.ts)) is an AI for the tests.
 
 ## Adding something
@@ -78,7 +79,7 @@ curl -s "$(cat .wrangler/address)mcp" -H "Authorization: Bearer $KEY" -H 'Conten
 
 ## How it stays complete
 
-An AI has to be able to do whatever the user can do. So the tests compare the app with the tools and name everything that no tool has:
+An AI has to be able to do whatever the user can do, except drawing. So the tests compare the app with the tools and name everything that no tool has:
 
 | What is new                                          | Who notices                                                                   |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------- |

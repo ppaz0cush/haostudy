@@ -1,3 +1,4 @@
+import { sceneOf, type Drawn } from '../../server/testing/scene.ts';
 import type { TestServer } from './server.ts';
 
 /** What the server has stored, and changes that come from somewhere else than the page. */
@@ -67,6 +68,63 @@ export async function saveElsewhere(
     }
   }
 }
+
+/** As another computer stores it, or gets it back from the history. Whoever shows it first makes the picture. */
+const drawingWith = (id: string, drawn: readonly Drawn[]): Row => {
+  const content = sceneOf(drawn);
+  const at = new Date().toISOString();
+  return {
+    id,
+    content: JSON.stringify(content),
+    preview: null,
+    conflicts: '[]',
+    plainText: content.plainText,
+    createdAt: at,
+    updatedAt: at,
+  };
+};
+
+/** Something new is drawn on another computer, at the end of a concept's text. */
+export async function drawInText(
+  server: TestServer,
+  { id, into }: { id: string; into: string },
+  drawn: readonly Drawn[],
+): Promise<void> {
+  await createElsewhere(server, 'drawings', drawingWith(id, drawn));
+  const blocks = [{ type: 'drawing', props: { drawingId: id } }];
+  await server.request('POST', `/documents/${into}/blocks`, { blocks });
+}
+
+/** Somebody makes a board that is a drawing on another computer. */
+export async function drawBoard(
+  server: TestServer,
+  { id, name }: { id: string; name: string },
+  drawn: readonly Drawn[],
+): Promise<{ drawingId: string }> {
+  const drawing = drawingWith(`drw_${id}`, drawn);
+  await createElsewhere(server, 'drawings', drawing);
+  await createElsewhere(server, 'boards', {
+    id,
+    name,
+    description: '',
+    topicIds: [],
+    subpageIds: [],
+    priority: 'low',
+    hiddenRelationshipIds: [],
+    drawingIds: [drawing['id']],
+    datesSetAt: null,
+    createdAt: drawing['createdAt'],
+    updatedAt: drawing['createdAt'],
+  });
+  return { drawingId: String(drawing['id']) };
+}
+
+/** Replaces everything that is drawn there. The picture from before does not come along. */
+export const redraw = (server: TestServer, id: string, drawn: readonly Drawn[]): Promise<Row> =>
+  saveElsewhere(server, 'drawings', id, ({ createdAt }) => ({
+    ...drawingWith(id, drawn),
+    createdAt,
+  }));
 
 /** Adds blocks at the end of a concept's document that cannot be entered by hand. */
 export async function addStoredBlocks(

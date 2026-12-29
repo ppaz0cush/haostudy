@@ -73,7 +73,7 @@ it('what an AI has seen once still works', async () => {
   expect(
     Object.entries(published).flatMap(([name, before]) => brokenIn(name, before, now[name])),
     `ChatGPT and others keep the list of tools as it was when the user connected them, and would now get errors. Keep the names and inputs, and let new inputs be optional.
-Only if this was never on the website: delete the tool in server/ai/published-tools.json, and write it again with \`npx vitest run --project server server/ai/published -u\``,
+Only if this was never on the website, or if the user has decided that AIs do it no longer: delete the tool in server/ai/published-tools.json, and write it again with \`npx vitest run --project server server/ai/published -u\`. What he has decided, server/ai/tools/gone.ts tells those who still ask for it`,
   ).toEqual([]);
   await expect(
     `${JSON.stringify(now, null, 2)}\n`,

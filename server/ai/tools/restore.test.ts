@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { updateRelationship } from '@/domain';
 import { startAi } from '../../testing/ai';
+import { changeAs } from '../../testing/jobs';
 import { startProgram, type Program } from '../../testing/program';
-import { concept, connection, drawing, kind, text } from '../../testing/records';
+import { concept, connection, drawing, kind, removal, text } from '../../testing/records';
 
 type Item = Record<string, unknown>;
 
@@ -48,7 +50,7 @@ describe('from the trash', () => {
   });
 
   it('comes from two deletions one after the other, whichever the AI begins with', async () => {
-    await ai.ask('delete_records', { job, records: [{ type: 'connection', id: 'rel_1' }] });
+    await program.store([removal('relationships', 'rel_1', 'step')]);
     await deleteKafka();
     const [last, first] = (await inTrash()).map(({ entry }) => entry);
     await expect(ai.ask('restore', { job, entry: first })).rejects.toThrow(
@@ -107,10 +109,9 @@ describe('an earlier version', () => {
 describe('earlier values', () => {
   it('have the names that get_history uses, and undoing takes them back', async () => {
     await program.store([kind('rlt_other')]);
-    await ai.ask('save_connections', {
-      job: 'Đổi',
-      connections: [{ id: 'rel_1', kindId: 'rlt_other', label: 'mới' }],
-    });
+    await changeAs(null, (copy) =>
+      updateRelationship(copy, 'rel_1', { typeId: 'rlt_other', label: 'mới' }),
+    );
     const { changes, version } = await ai.ask('get_history', { id: 'rel_1' });
     const { revision, before } = changes[0];
     expect(before).toMatchObject({ kindId: 'rlt_uses', label: '' });

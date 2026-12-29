@@ -69,7 +69,7 @@ The app SHALL show and restore earlier versions of the drawings in a text, and o
 
 #### Scenario: The picture comes later
 
-- **WHEN** a browser has made the picture of what an AI has drawn
+- **WHEN** a browser has made the picture of a drawing that an AI has brought back
 - **THEN** that is no version of its own, and the AI stays the author
 
 ### Requirement: Earlier values of the other fields

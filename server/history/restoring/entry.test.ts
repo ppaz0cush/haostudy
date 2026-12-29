@@ -42,6 +42,9 @@ const remove = async (path: string) => {
   const answer = await program.ask('DELETE', path);
   if (answer.error) throw new Error(answer.error.message);
 };
+/** The user takes away a line. */
+const removeConnection = (id: string) =>
+  program.store([removal('relationships', id, crypto.randomUUID())]);
 const list = () => program.ask<TrashPage>('GET', `/workspaces/${program.workspaceId}/trash`);
 /** The entries, the first deletion first. */
 const entries = async () => (await list()).entries.map(({ step }) => step).toReversed();
@@ -84,7 +87,7 @@ describe('an entry of the trash', () => {
 
   it('that needs another one says so, and gets the rest when it is restored again', async () => {
     await writeAll();
-    await remove('/connections/rel_1');
+    await removeConnection('rel_1');
     await remove('/concepts/cpt_kafka');
     const [connectionStep, conceptStep] = await entries();
 
@@ -147,13 +150,13 @@ describe('an entry of the trash', () => {
 
   it('is refused when the same exists again, or when nothing is there any more', async () => {
     await writeAll();
-    await remove('/connections/rel_1');
+    await removeConnection('rel_1');
     await program.store([connection('rel_2', 'cpt_kafka', 'cpt_redis')]);
     const [step] = await entries();
     expect(await restore(step!)).toMatchObject({
       error: { code: 'inconsistent', message: expect.stringContaining('created again') },
     });
-    await remove('/connections/rel_2');
+    await removeConnection('rel_2');
     await restore(step!);
     for (const gone of [step!, 'nonsense'])
       expect(await restore(gone)).toMatchObject({ error: { code: 'not_found' } });

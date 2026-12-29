@@ -13,11 +13,9 @@ const trash = (input: object = {}) => ai.ask('list_trash', input);
 
 describe('list_trash', () => {
   it('shows what was deleted together, and everything as it was', async () => {
-    const [kafka, topic] = await Promise.all(
-      ['Kafka 🐘', 'Hàng đợi'].map((title) => program.create('/concepts', { title })),
-    );
-    const connections = { sourceId: kafka, targetId: topic, kindId: 'rlt_related' };
-    const connection = await program.create('/connections', connections);
+    const kafka = await program.create('/concepts', { title: 'Kafka 🐘' });
+    const topic = await program.create('/concepts', { title: 'Hàng đợi' });
+    const connection = await program.connect(kafka, topic);
     const question = await program.create('/questions', { title: 'Why?', conceptIds: [kafka] });
     await program.ask('DELETE', `/concepts/${kafka}`);
 
