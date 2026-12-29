@@ -24,10 +24,12 @@ It finds only what is saved on the server. What you have written without a conne
 - "Save a view with all Kafka questions that I have not practiced for a month."
 - "Bring back the concept that I deleted yesterday." Or: "How was this text last week? I want it back."
 - "Draw how a consumer group reads three partitions, below the text of my concept."
+- "Draw on a new board how Kafka works, and link each part to my concept about it."
 - "Make HaoStudy light."
 
 It can create, change and delete concepts, questions, connections and their kinds, boards, topics, subpages, templates and saved views, write texts, add files up to about 700 kB, record practice, choose settings, and
-bring back what is in the trash or in the history. It also makes drawings in your texts and changes parts of those that you have made; everything else in them stays as it is. What is open in the app shows the changes by itself, within ten seconds, or at once when you come back to it.
+bring back what is in the trash or in the history. It also makes drawings in your texts and changes parts of those that you have made; everything else in them stays as it is. The same goes for boards that are drawings: it reads every shape with its words, its place, what the arrows connect and
+what it leads to, without a screenshot. It cannot see what is in an image, and it can only read drawings of more than about 110 shapes. What is open in the app shows the changes by itself, within ten seconds, or at once when you come back to it.
 
 **Nothing of it is final.** What an AI deletes is in the trash. Every text keeps its earlier versions. Before an AI can replace a part of a text, a description, a note or a list, it has to read what is there. If you have changed something since, it has to read it again.
 

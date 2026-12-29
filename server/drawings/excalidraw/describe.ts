@@ -1,4 +1,4 @@
-import type { DrawingContent } from '@/domain';
+import { linkedItem, type DrawingContent } from '@/domain';
 import type { DrawnElement, ElementInput } from '../schema';
 import { hasPlace } from './arrange';
 import { connectedBy } from './arrows';
@@ -45,6 +45,7 @@ function describe(scene: Scene, element: Element): DrawnElement {
   const { startBinding, endBinding } = element;
   const color = colorOf(element);
   const more = notesOn(element, text);
+  const linkTo = element.link && linkedItem(element.link)?.id;
   const [right, down] = points.at(-1)!;
   return {
     id,
@@ -53,6 +54,7 @@ function describe(scene: Scene, element: Element): DrawnElement {
     ...(startBinding && { from: startBinding.elementId }),
     ...(endBinding && { to: endBinding.elementId }),
     ...(frameId && { inside: frameId }),
+    ...(linkTo && { linkTo }),
     ...(color && color !== 'black' && { color }),
     // The place of an arrow follows from what it connects.
     ...(connectedBy(element).length < 2 && {
@@ -90,7 +92,7 @@ function notesOn(element: Element, text: Element | undefined): string[] {
       ? [`words in ${text.strokeColor}`]
       : []),
     ...(groupIds.length > 0 ? [`group ${groupIds.at(-1)}`] : []),
-    ...(element.link ? [`link to ${element.link}`] : []),
+    ...(element.link && !linkedItem(element.link) ? [`link to ${element.link}`] : []),
     ...(element.locked ? ['locked by the user'] : []),
   ];
 }

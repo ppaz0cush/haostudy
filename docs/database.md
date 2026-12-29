@@ -77,6 +77,11 @@ After going back to a version without AI activity (before `0011_ai_activity.sql`
 back, what was noted before can still be undone. What programs have changed in between counts as changed by the user, and a text whose earlier version is gone stays as it is, with this reason.
 What was deleted for good there still has its notes. The daily tidying of the newer version removes them, so that nobody can bring it back.
 
+After going back to data format 13, a board that is a drawing looks like an empty graph. What is drawn stays: `board_drawings` refers to `drawings`, so the database itself
+refuses to delete it, and "Empty trash" there can fail because of that. Everything is as before when the newer version is back, with one exception: a board that was deleted
+there and brought back later has forgotten its drawing, which is then listed in the trash as belonging to nothing. A backup that is made there has the drawings, but not
+which boards they are.
+
 An unused column costs nothing; a lost one cannot be brought back. Going back to before the advanced filter
 (data format 9) leaves the conditions in the views, but that version does not show them, and "Update view" there saves a view without them. Views of boards (11) are not shown
 before that version, and a backup that it makes with them can only be restored from version 11 on. How to go back: [on the website](deployment.md#going-back),

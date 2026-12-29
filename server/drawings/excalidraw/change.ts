@@ -11,8 +11,19 @@ import { remove } from './remove';
 import { Scene } from './scene';
 import { refuse, writeArrow, writeShape } from './write';
 
+/** The address of a concept or question. Fails for everything else. */
+export type FindAddress = (id: string, elementId: string) => string;
+
+const NO_LINKS: FindAddress = (_, elementId) => {
+  throw refuse(elementId, 'has `linkTo`, which is only possible on a board that is a drawing');
+};
+
 /** What is not mentioned stays exactly as it was, unless it has to follow: words, arrows and frames. */
-export function changeContent(content: DrawingContent, change: SceneChange): DrawingContent {
+export function changeContent(
+  content: DrawingContent,
+  change: SceneChange,
+  addressOf = NO_LINKS,
+): DrawingContent {
   const scene = new Scene(content);
   const elements = (change.elements ?? [])
     .map((input) => withoutKnown(scene, input))
@@ -42,6 +53,10 @@ export function changeContent(content: DrawingContent, change: SceneChange): Dra
     if (inside && !isFrame(scene.get(inside))) {
       throw refuse(id, `is inside "${inside}", which is not a frame`);
     }
+  }
+
+  for (const { id, linkTo } of elements) {
+    if (linkTo !== undefined) scene.change(id, { link: linkTo ? addressOf(linkTo, id) : null });
   }
 
   if (change.arrange && !canArrange(scene)) {

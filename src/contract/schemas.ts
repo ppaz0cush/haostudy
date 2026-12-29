@@ -132,6 +132,7 @@ export const COLLECTION_SCHEMAS = {
     topicIds: ids,
     subpageIds: ids,
     hiddenRelationshipIds: ids,
+    drawingIds: ids.max(1),
     ...editableTimestamps,
   }),
   boardNodes: z.object({

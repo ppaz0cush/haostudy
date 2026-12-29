@@ -1,4 +1,5 @@
 import {
+  createBoard,
   updateAttempt,
   updateConcepts,
   updateQuestions,
@@ -149,6 +150,19 @@ export function addDrawing(world: World, tab: OpenTab): void {
   const content = drawingOf(world.words.invent('drawing'));
   world.act(tab, 'creates a drawing', 'replaces', () => {
     world.drawings.add(tab.app.createDrawing(content));
+  });
+}
+
+/** A board that is a drawing, which other steps draw in, delete and bring back. */
+export function addDrawnBoard(world: World, tab: OpenTab): void {
+  const content = drawingOf(world.words.invent('drawing'));
+  const name = world.words.invent('board');
+  world.act(tab, 'creates a board to draw on', 'replaces', () => {
+    const drawingId = tab.app.createDrawing(content);
+    world.drawings.add(drawingId);
+    tab.app.transact({ label: 'Create board' }, (tx) =>
+      createBoard(tx, { name, drawingIds: [drawingId] }),
+    );
   });
 }
 

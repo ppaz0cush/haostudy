@@ -1,5 +1,6 @@
+import { Link } from 'react-router';
 import type { Id } from '@/domain';
-import { PeekLink, setPeekList } from '@/navigation';
+import { PeekLink, routes, setPeekList } from '@/navigation';
 import { DetailSection } from '@/shared/ui/DetailPage';
 import { LoadProblem } from '@/shared/ui/feedback';
 import { ItemIcon } from './ItemIcon';
@@ -17,7 +18,7 @@ export function MentionedIn({ id }: { id: Id }) {
 }
 
 /** Names a question and never quotes it, because its text is the answer. */
-export function MentionList({ mentions, problem, reload }: Mentions) {
+export function MentionList({ of, mentions, problem, reload }: Mentions) {
   if (!mentions) return problem ? <LoadProblem reason={problem} onRetry={reload} /> : null;
   return (
     <ul>
@@ -27,18 +28,24 @@ export function MentionList({ mentions, problem, reload }: Mentions) {
           className="-mx-1.5 flex min-h-7 items-start gap-2 rounded-md px-1.5 py-1 hover:bg-hover"
         >
           <ItemIcon type={type} className="mt-1" />
-          <PeekLink
-            item={{ type, id, blockId }}
-            onClick={() =>
-              setPeekList(
-                type,
-                mentions.filter((other) => other.type === type).map((other) => other.id),
-              )
-            }
-            className="min-w-0 flex-1"
-          >
-            {title}
-          </PeekLink>
+          {type === 'board' ? (
+            <Link to={routes.board(id, of)} className="min-w-0 flex-1 hover:underline">
+              {title}
+            </Link>
+          ) : (
+            <PeekLink
+              item={{ type, id, blockId }}
+              onClick={() =>
+                setPeekList(
+                  type,
+                  mentions.filter((other) => other.type === type).map((other) => other.id),
+                )
+              }
+              className="min-w-0 flex-1"
+            >
+              {title}
+            </PeekLink>
+          )}
         </li>
       ))}
     </ul>

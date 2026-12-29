@@ -66,7 +66,7 @@ async function readText(
     current?.revision === revision
       ? (await readRecord(db, table, id)).value
       : await readEarlier(db, workspaceId, table, id, revision);
-  if (table === 'drawings') return describeDrawing((record as WireRecords['drawings']).content);
+  if (table === 'drawings') return describeDrawing(db, (record as WireRecords['drawings']).content);
   return blocksToMarkdown(JSON.parse((record as WireRecords['documents']).blocks) as DocBlock[]);
 }
 

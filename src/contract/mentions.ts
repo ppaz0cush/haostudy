@@ -1,10 +1,15 @@
 import type { Id, IsoDateTime, LinkedItem } from '@/domain';
 
-/** A concept or question whose text links to another one. The text of a question is its answer. */
-export interface Mention extends LinkedItem {
+/**
+ * A concept or question whose text links to another one, or a board with a shape that does. The text of a question is its
+ * answer.
+ */
+export interface Mention {
+  type: LinkedItem['type'] | 'board';
+  id: Id;
   title: string;
   archivedAt: IsoDateTime | null;
-  /** The blocks of its text with the link, in their order. */
+  /** The blocks of its text with the link, in their order. None for a board. */
   blockIds: Id[];
 }
 

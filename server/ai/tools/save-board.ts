@@ -59,13 +59,13 @@ function wholeChange(
 export const saveBoardTool = defineChange({
   name: 'save_board',
   title: 'Save a board',
-  description: `Creates a board, or changes one that exists. A board is a picture that the user arranges: some of his concepts, and every connection between them, which it draws by itself. A concept is on a board at most once and can be on many.
+  description: `Creates a board, or changes one that exists. A board is a picture that the user arranges: some of his concepts, and every connection between them, which it draws by itself. A concept is on a board at most once and can be on many. That is a graph. With \`type\` "drawing" the board is a drawing instead: shapes, words and arrows that need not be concepts, but can link to them. It is empty at first; draw on it with save_drawing, whose \`id\` and \`version\` are the \`drawingId\` and \`drawingVersion\` of the answer.
 
 Without \`id\` it is a new board, which needs a name. List the concepts in \`nodes\` without x and y: they are arranged from top to bottom by the direction of their connections, so connect them first (save_connections). To create concepts, connections and the board together, use create_graph.
 
 With \`id\`, only the fields that you send change. \`nodes\` puts more concepts on the board, below what is there, and moves or restyles those that you send with a place or look. Everything else stays where the user has put it: do not rearrange his boards unless he asks for it. \`arrange\` puts the whole board in order. \`hiddenConnectionIds\` are connections that this board does not draw. This list, topicIds, subpageIds and the description are replaced as a whole: read the board first (fetch), and send its \`version\` along.`,
   effect: 'changes',
-  input: z.strictObject({ ...which, ...fieldsOfChange.shape }),
+  input: z.strictObject({ ...which, type: newBoardSchema.shape.type, ...fieldsOfChange.shape }),
   covers: [
     'POST /boards',
     'PATCH /boards/{id}',
@@ -84,9 +84,15 @@ With \`id\`, only the fields that you send change. \`nodes\` puts more concepts 
     return edit(editor, {
       load,
       change: (copy) => {
-        const { id, version, name } = change(copy);
-        const concepts = copy.list('boardNodes').length;
-        return { id, version, name, concepts, url: origin + PATHS.board(id) };
+        const { id, version, type, name, drawingId } = change(copy);
+        const what = drawingId
+          ? {
+              drawingId,
+              // Somebody may have drawn on one that exists, so fetch says it.
+              ...(!board.id && { drawingVersion: copy.found('drawings', drawingId).version }),
+            }
+          : { concepts: copy.list('boardNodes').length };
+        return { id, version, type, name, ...what, url: origin + PATHS.board(id) };
       },
     });
   },

@@ -1,5 +1,6 @@
 import {
   DEFAULT_NODE_SIZE,
+  drawingOf,
   MIN_NODE_SIZE,
   withRoomForLines,
   type Board,
@@ -25,6 +26,7 @@ export function createBoard(
     topicIds: [],
     subpageIds: [],
     hiddenRelationshipIds: [],
+    drawingIds: [],
     ...draft,
     name: draft.name.trim(),
     id: createId('brd'),
@@ -54,14 +56,18 @@ export function deleteBoard(tx: Tx, id: Id): void {
 export type NodePlacement = Pick<BoardNode, 'x' | 'y'> &
   Partial<Pick<BoardNode, 'width' | 'height' | 'shape' | 'color'>>;
 
-/** Places a concept on a board. A concept that is already there keeps its existing node. */
+/**
+ * Places a concept on a board. A concept that is already there keeps its existing node. On a drawing nobody would see it, so
+ * nothing happens there.
+ */
 export function addConceptToBoard(
   tx: Tx,
   boardId: Id,
   conceptId: Id,
   placement: NodePlacement,
 ): BoardNode | null {
-  if (!tx.get('boards', boardId) || !tx.get('concepts', conceptId)) return null;
+  const board = tx.get('boards', boardId);
+  if (!board || drawingOf(board) || !tx.get('concepts', conceptId)) return null;
   const existing = tx
     .list('boardNodes')
     .find((node) => node.boardId === boardId && node.conceptId === conceptId);

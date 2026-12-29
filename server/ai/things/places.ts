@@ -1,4 +1,7 @@
+import type { Id } from '@/domain';
 import { getBoard } from '../../boards/boards';
+import type { BoardAnswer } from '../../boards/schema';
+import { getDrawing, getDrawingContent } from '../../drawings/drawings';
 import { read, readRecord } from '../../shared/read';
 import { all, withIds } from '../../shared/selection';
 import { getSubpage, listSubpages } from '../../subpages/subpages';
@@ -6,11 +9,37 @@ import { getTopic } from '../../topics/topics';
 import { getView } from '../../views/views';
 import { PATHS } from '../addresses';
 import { LISTS, filterOf, type Filter } from '../lists';
-import { listed, namesOf, paragraphs, type Reader } from './thing';
+import { describeDrawing } from './drawn';
+import { listed, namesOf, paragraphs, type Reader, type Thing } from './thing';
+
+/** Its elements are told as those of any other drawing, so that nobody needs a picture to understand it. */
+async function readDrawnBoard(
+  db: D1Database,
+  { name, topicIds, subpageIds, ...fields }: BoardAnswer,
+  drawingId: Id,
+): Promise<Thing> {
+  const [topics, subpages, drawing, drawn] = await Promise.all([
+    namesOf(db, 'topics', topicIds),
+    namesOf(db, 'subpages', subpageIds),
+    getDrawing(db, drawingId),
+    getDrawingContent(db, drawingId).then((stored) => describeDrawing(db, stored)),
+  ]);
+  return {
+    title: name,
+    text: paragraphs(
+      fields.description,
+      `This board is a drawing. save_drawing changes it, with the \`id\` "${drawingId}" and the \`version\` "${drawing.version}".`,
+      drawn,
+    ),
+    path: PATHS.board(fields.id),
+    fields: { ...fields, drawingVersion: drawing.version, topics, subpages },
+  };
+}
 
 export const readBoard: Reader = async ({ DB: db }, id) => {
   const board = await getBoard(db, id, ['nodes', 'connections']);
   const { nodes = [], connections = [], ...rest } = board;
+  if (rest.drawingId) return readDrawnBoard(db, rest, rest.drawingId);
   const { name, topicIds, subpageIds, ...fields } = rest;
   const [topics, subpages, on] = await Promise.all([
     namesOf(db, 'topics', topicIds),

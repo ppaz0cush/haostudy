@@ -45,6 +45,7 @@ const STEPS: readonly Step[] = [
   { weight: 15, run: texts.writeText },
   { weight: 2, run: texts.addFile },
   { weight: 1, run: texts.addDrawing },
+  { weight: 1.5, run: texts.addDrawnBoard },
   { weight: 3, run: texts.draw },
 
   { weight: 4, run: history.undo },

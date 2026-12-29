@@ -1,6 +1,6 @@
 import type { PageRequest } from '@/contract';
 import { useEntities } from '@/data';
-import { useOpenDrawing } from '@/features/drawings';
+import { currentDrawing } from '@/features/drawings';
 import { isPage, routes } from '@/navigation';
 
 export type Navigate = (path: string) => void | Promise<void>;
@@ -23,7 +23,7 @@ export async function openPage(request: PageRequest, navigate: Navigate): Promis
  * window has no cursor here.
  */
 function findOccupation(): 'drawing' | 'writing' | null {
-  if (useOpenDrawing.getState().id) return 'drawing';
+  if (currentDrawing()) return 'drawing';
   // Matches everything that text can be typed into, also a rich-text editor.
   const inText = document.activeElement?.matches(':read-write') ?? false;
   return document.hasFocus() && inText ? 'writing' : null;

@@ -69,7 +69,7 @@ topics are in `knowledge.spec` and `questions.spec`, `table-views` too and in `c
 - **The tools:** `tests/tools`, with real databases in temporary folders. Backup and restore are compared value by value, with everything
   that a document can contain (`awkward-content.ts`). Add new kinds of content there.
 - **What the user does:** `tests/e2e`, the safety net for refactoring. Each spec in `openspec/specs` has a file with its name. Some subjects have
-  one of their own: `accidents`, `copying`, `dates`, `documents-in-several-places`, `drawings`, `open-tab`, `search`, `security`, `settings`, `start`.
+  one of their own: `accidents`, `copying`, `dates`, `documents-in-several-places`, `drawings`, `drawn-boards`, `open-tab`, `search`, `security`, `settings`, `start`.
 
 Unit tests get a clock that only goes forward (`src/shared/testing/steady-clock.ts`), because the one of WSL may jump back. Tests
 of the server run where that does not help: their clock can jump by ten seconds in both directions, so leave a margin. Messages between

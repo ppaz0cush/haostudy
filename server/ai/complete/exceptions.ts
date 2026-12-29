@@ -238,6 +238,10 @@ export const NOT_CHANGEABLE: Fields = {
     lastReviewedAt: BY_ITSELF,
     reviewCount: BY_ITSELF,
   },
+  boards: {
+    drawingIds:
+      'Whether a board is a drawing is chosen with `type` when it is created, and never changes',
+  },
   boardNodes: { boardId: IN_ADDRESS },
   questionReviews: {
     questionId: IN_ADDRESS,

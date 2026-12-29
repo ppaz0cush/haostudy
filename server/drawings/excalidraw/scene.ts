@@ -1,4 +1,4 @@
-import type { DrawingContent, JsonValue } from '@/domain';
+import { EMPTY_DRAWING, type DrawingContent, type JsonValue } from '@/domain';
 import { ApiError } from '../../http/errors';
 
 /** The height grows downwards. */
@@ -98,14 +98,6 @@ const isEqual = (one: unknown, other: unknown): boolean =>
 
 /** Excalidraw notices by it that an element is another one than before. */
 export const newNonce = (): number => Math.floor(Math.random() * 2 ** 31);
-
-export const EMPTY_DRAWING: DrawingContent = {
-  format: 'excalidraw',
-  formatVersion: 0,
-  scene: null,
-  files: {},
-  plainText: '',
-};
 
 /** What Excalidraw stores around the elements. */
 const EMPTY_SCENE = {

@@ -4,6 +4,7 @@ import type { TableName, WireRecords } from '@/contract';
 const IN_API: Readonly<Record<string, string>> = {
   typeId: 'kindId',
   hiddenRelationshipIds: 'hiddenConnectionIds',
+  drawingIds: 'drawingId',
   scope: 'of',
 };
 

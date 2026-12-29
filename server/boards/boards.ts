@@ -1,6 +1,11 @@
 import {
+  addConceptToBoard,
   createBoard,
+  createId,
   deleteBoard,
+  drawingOf,
+  EMPTY_DRAWING,
+  nowIso,
   updateBoard,
   type BoardField,
   type Id,
@@ -8,6 +13,7 @@ import {
 } from '@/domain';
 import { isBetween } from '../connections/connections';
 import { ENDS, toConnection } from '../connections/schema';
+import { ApiError } from '../http/errors';
 import { prepareTexts } from '../search/texts';
 import {
   asksForWords,
@@ -21,7 +27,7 @@ import { edit, editRecord, type Editor } from '../shared/edit';
 import { changeDates, ORDERS } from '../shared/fields';
 import { listPage, type Page } from '../shared/pages';
 import { read } from '../shared/read';
-import { notFound, requireReferences, requireSubpages } from '../shared/references';
+import { notFound, requireRecord, requireReferences, requireSubpages } from '../shared/references';
 import {
   all,
   allOf,
@@ -36,7 +42,7 @@ import {
   withIds,
 } from '../shared/selection';
 import type { RecordStep, Step } from '../shared/steps';
-import { differing } from '../shared/working-copy';
+import { differing, type WorkingCopy } from '../shared/working-copy';
 import { placeNodes } from './placement';
 import {
   NODE_CONCEPT,
@@ -152,7 +158,33 @@ export async function getBoard(
   };
 }
 
-export function newBoard({ nodes = [], ...draft }: NewBoard): Step<BoardAnswer> {
+/** Concepts can only be on a graph. On a drawing, nobody would see them. */
+export function requireGraph(copy: WorkingCopy, id: Id): void {
+  const drawingId = drawingOf(requireRecord(copy, 'boards', id));
+  if (!drawingId) return;
+  throw new ApiError(
+    'bad_request',
+    `The board "${id}" is a drawing, so no concepts can be put on it and nothing can be arranged. PATCH /drawings/${drawingId} draws on it, and a shape can link to a concept`,
+  );
+}
+
+/** Nothing is drawn yet. */
+function putEmptyDrawing(copy: WorkingCopy): Id {
+  const id = createId('drw');
+  const now = nowIso();
+  copy.put('drawings', {
+    id,
+    content: JSON.stringify(EMPTY_DRAWING),
+    preview: null,
+    conflicts: '[]',
+    plainText: '',
+    createdAt: now,
+    updatedAt: now,
+  });
+  return id;
+}
+
+export function newBoard({ nodes = [], type, ...draft }: NewBoard): Step<BoardAnswer> {
   const conceptIds = nodes.map(({ conceptId }) => conceptId);
   return {
     load: [
@@ -168,7 +200,12 @@ export function newBoard({ nodes = [], ...draft }: NewBoard): Step<BoardAnswer> 
       requireReferences(copy, 'topics', 'body.topicIds', draft.topicIds);
       requireSubpages(copy, 'boards', draft.subpageIds);
       requireReferences(copy, 'concepts', 'body.nodes', conceptIds);
-      const { id } = createBoard(copy, draft, placeNodes(copy, [], nodes));
+      const drawingIds = type === 'drawing' ? [putEmptyDrawing(copy)] : [];
+      const { id } = createBoard(copy, { ...draft, drawingIds });
+      if (nodes.length > 0) requireGraph(copy, id);
+      for (const [conceptId, placement] of placeNodes(copy, [], nodes)) {
+        addConceptToBoard(copy, id, conceptId, placement);
+      }
       return toBoard(copy.found('boards', id));
     },
   };
@@ -192,6 +229,7 @@ export const boardChange = (
     requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
     requireSubpages(copy, 'boards', content.subpageIds);
     requireReferences(copy, 'relationships', 'body.hiddenConnectionIds', hiddenConnectionIds);
+    if (hiddenConnectionIds?.length) requireGraph(copy, id);
     const patch = differing(board, { ...content, hiddenRelationshipIds: hiddenConnectionIds });
     if (patch) updateBoard(copy, id, patch);
     changeDates(copy, 'boards', id, { createdAt, updatedAt });

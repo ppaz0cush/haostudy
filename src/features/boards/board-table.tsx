@@ -1,7 +1,7 @@
-import { Workflow } from 'lucide-react';
+import { PenTool, Workflow } from 'lucide-react';
 import { Link } from 'react-router';
 import { APP_SCOPE, selectNodesByBoard, useEntities } from '@/data';
-import type { Board, BoardView } from '@/domain';
+import { drawingOf, type Board, type BoardView } from '@/domain';
 import { dateColumns } from '@/features/knowledge';
 import { createTableViewStore, storeForEach } from '@/features/table-views';
 import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
@@ -55,7 +55,7 @@ export function useBoardColumns({
           />
         ) : (
           <>
-            <Workflow size={14} aria-hidden className="shrink-0 text-fg-faint" />
+            <BoardIcon board={board} />
             <Link
               to={routes.board(board.id)}
               onClick={(event) => event.stopPropagation()}
@@ -94,10 +94,24 @@ export function useBoardColumns({
       align: 'end',
       descendingFirst: true,
       compare: (a, b) => nodeCount(a) - nodeCount(b),
-      render: nodeCount,
+      // On a drawing there are none, which is nothing that is missing.
+      render: (board) => (drawingOf(board) ? '' : nodeCount(board)),
     },
     ...dateColumns<Board>('boards'),
   ];
+}
+
+function BoardIcon({ board }: { board: Board }) {
+  const isDrawing = drawingOf(board) !== null;
+  const Icon = isDrawing ? PenTool : Workflow;
+  return (
+    <Icon
+      size={14}
+      role="img"
+      aria-label={isDrawing ? 'Drawing' : 'Knowledge graph'}
+      className="shrink-0 text-fg-faint"
+    />
+  );
 }
 
 export const useBoardGroupings = (): TableGrouping<Board>[] => [

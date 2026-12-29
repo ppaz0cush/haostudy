@@ -11,7 +11,7 @@ import { cn } from '@/shared/lib/cn';
 import { useResolvedTheme } from '@/shared/preferences';
 import { keyOf, SHORTCUTS } from '@/shared/shortcuts';
 import { BlockMenu } from './BlockMenu';
-import { useFollowLink } from './document-links';
+import { useFollowLink } from '@/navigation';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
 import { continueBelow, continueLastLine, openAroundCursor, typeInto } from './cursor';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';

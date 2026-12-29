@@ -161,6 +161,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
     topicIds: board.topics.map(topicId),
     subpageIds: [],
     hiddenRelationshipIds: [],
+    drawingIds: [],
     ...history(200),
     datesSetAt: null,
   }));

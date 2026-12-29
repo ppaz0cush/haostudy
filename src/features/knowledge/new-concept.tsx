@@ -19,6 +19,12 @@ let justCreated: Id | null = null;
 /** Whether the document that is shown now belongs to a concept that has just been named, so that typing goes on there. */
 export const isJustCreated = (id: Id): boolean => id === justCreated;
 
+/** For a concept that was created in another way, right before it is opened. */
+export function noteJustCreated(id: Id): void {
+  justCreated = id;
+  showConceptTab('document');
+}
+
 /** Only once: who comes back later, for example with the arrow keys in the table, keeps the keyboard. */
 export const forgetJustCreated = (): void => {
   justCreated = null;
@@ -59,8 +65,7 @@ export function openNewConcept({ topicIds = [], subpageId, open }: NewConceptOpt
           action: { label: 'Undo', onClick: undoHandle() },
         });
         close();
-        justCreated = concept.id;
-        showConceptTab('document');
+        noteJustCreated(concept.id);
         open(concept.id);
       }}
     />

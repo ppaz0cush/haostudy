@@ -134,6 +134,7 @@ beforeAll(async () => {
       subpageIds: [],
       topicIds: [],
       hiddenRelationshipIds: [],
+      drawingIds: [],
       datesSetAt: null,
       ...dates,
     })),

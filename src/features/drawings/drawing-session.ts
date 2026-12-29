@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { createDrawing } from '@/data';
-import type { Id } from '@/domain';
-import { EMPTY_DRAWING } from './engines';
+import { EMPTY_DRAWING, type Id } from '@/domain';
 
 interface OpenDrawing {
   id: Id | null;
@@ -14,6 +13,14 @@ interface OpenDrawing {
 const NONE: OpenDrawing = { id: null, isBusy: false, isClosing: false };
 /** Nobody has to stay in a drawing because of an image that never arrives. */
 const LONGEST_WAIT = 10_000;
+
+/** The drawing that is edited as a part of its page. */
+const useDrawingOnPage = create<{ id: Id | null }>()(() => ({ id: null }));
+export const noteDrawingOnPage = (id: Id | null): void => useDrawingOnPage.setState({ id });
+
+/** What the user is drawing at the moment, wherever that is. */
+export const currentDrawing = (): Id | null =>
+  useOpenDrawing.getState().id ?? useDrawingOnPage.getState().id;
 
 /** The drawing that covers the app at the moment. */
 export const useOpenDrawing = create<OpenDrawing>()(() => NONE);

@@ -1,8 +1,8 @@
 import type { RecordChange } from '@/contract';
 import {
+  contentFieldsOf,
   idsIn,
   takeBackJob,
-  textFieldsOf,
   type CollectionName,
   type JobNote,
   type RecordRef,
@@ -63,7 +63,7 @@ export async function takeBackRecords(
       texts,
       returning: [...loaded.notes.keys()].flatMap(({ collection, id, before, after }) =>
         before && !after && !now.get(collection, id)
-          ? textFieldsOf(collection).flatMap((field) =>
+          ? contentFieldsOf(collection).flatMap((field) =>
               idsIn(before, field).map((text) => [collection, id, text]),
             )
           : [],

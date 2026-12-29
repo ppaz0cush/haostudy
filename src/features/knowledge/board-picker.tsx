@@ -1,5 +1,12 @@
 import { transact, undoHandle, useEntities } from '@/data';
-import { addConceptToBoard, createBoard, findFreeSpots, type Id, type Tx } from '@/domain';
+import {
+  addConceptToBoard,
+  createBoard,
+  drawingOf,
+  findFreeSpots,
+  type Id,
+  type Tx,
+} from '@/domain';
 import { plural } from '@/shared/lib/format';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker, type Option } from '@/shared/ui/OptionPicker';
@@ -70,7 +77,8 @@ function BoardPicker({
       placeholder="Find or create a board…"
       multiple={false}
       options={[...boards.values()]
-        .filter(({ id }) => id !== except)
+        // Nobody would see a concept on a drawing.
+        .filter((board) => board.id !== except && !drawingOf(board))
         .toSorted((a, b) => a.name.localeCompare(b.name))
         .map((board): Option => ({
           value: board.id,

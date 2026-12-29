@@ -32,6 +32,7 @@ const CHECKSUMS = {
   '0009_ai_connections.sql': 'ee3e879f52dd32c42af3e10cd92b118d10e221de1308f187a57b7944715fc84e',
   '0011_ai_activity.sql': '55dc5437fd317352aff4427b9b88fa56774331d72b13bfe7cb99ba01072cb654',
   '0012_who_has_undone.sql': 'ecfa2b7b80cf5af7dc2b370d4db152996910b578f9f5361b610f452781401c3f',
+  '0013_board_drawings.sql': '76025b192e390ed24e6e843587a4109b7637f38e6a5d1abf33f07678aa34a211',
 };
 
 interface Column {

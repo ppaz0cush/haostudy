@@ -460,6 +460,10 @@
     "version": {
       "type": "string"
     },
+    "type": {
+      "type": "string",
+      "values": "graph drawing"
+    },
     "name": {
       "type": "string"
     },
@@ -556,6 +560,9 @@
       "type": "string"
     },
     "elements[].inside": {
+      "type": "string"
+    },
+    "elements[].linkTo": {
       "type": "string"
     },
     "elements[].color": {

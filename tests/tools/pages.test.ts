@@ -152,6 +152,34 @@ describe('pages for reading without the app', () => {
     expect(pages.get('concepts/Everything.md')).toContain('Drawing (without a picture): Client');
   });
 
+  it('has one for a board that is a drawing, with what its shapes lead to', () => {
+    const content = awkwardContent();
+    const drawings = content.drawings.map((drawing) =>
+      drawing.id === 'drw_board'
+        ? {
+            ...drawing,
+            content: {
+              ...drawing.content,
+              plainText: 'Bộ nhớ',
+              scene: { elements: [{ link: '/questions/qst_1' }, { link: '/concepts/gone' }] },
+            },
+          }
+        : drawing,
+    );
+    const pages = new Map(
+      writePages({ ...content, drawings }, files, 'About').map(({ path, text: page }) => [
+        path,
+        page,
+      ]),
+    );
+    const html = pages.get('boards/Drawn board.html')!;
+    expect(html).toContain('Bộ nhớ');
+    expect(html).toContain('href="../questions/Why%20b%20Because%20b.html"');
+    expect(html).not.toContain('gone');
+    expect(pages.get('index.html')).toContain('href="boards/Drawn%20board.html"');
+    expect(pages.has('boards/Board.html')).toBe(false);
+  });
+
   it.each(Object.keys(BLOCK_KINDS))('knows blocks of the kind %s', (type) => {
     const pages = pagesOf([{ id: 'b', type, props: {}, children: [] }]);
     for (const format of ['html', 'md']) {

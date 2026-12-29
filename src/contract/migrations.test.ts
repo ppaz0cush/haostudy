@@ -126,10 +126,16 @@ describe('upgrading data of an earlier version', () => {
 
   it('puts everything that was there before on no page', () => {
     for (const table of ['concepts', 'questions', 'boards', 'savedViews'] as const) {
-      expect(migrateRecord(table, { id: 'a' }, 11)).toEqual({ id: 'a', subpageIds: [] });
+      expect(migrateRecord(table, { id: 'a' }, 11)).toMatchObject({ id: 'a', subpageIds: [] });
       const recent = { id: 'a', subpageIds: ['sub_1'] };
-      expect(migrateRecord(table, recent, 11)).toEqual(recent);
+      expect(migrateRecord(table, recent, 11)).toMatchObject(recent);
     }
+  });
+
+  it('leaves every board what it was, a graph', () => {
+    expect(migrateRecord('boards', { id: 'a' }, 13)).toEqual({ id: 'a', drawingIds: [] });
+    const recent = { id: 'a', drawingIds: ['drw_1'] };
+    expect(migrateRecord('boards', recent, 13)).toEqual(recent);
   });
 
   it('starts with empty tables for kinds of records that came later', () => {

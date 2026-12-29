@@ -3,7 +3,7 @@ import type { Id, Timestamps } from './common';
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue | undefined };
 
-/** A drawing that documents show by its id. The library that drew it is only known by `format`. */
+/** A drawing that a document or a board shows by its id. The library that drew it is only known by `format`. */
 export interface Drawing extends Timestamps {
   id: Id;
   content: DrawingContent;
@@ -26,6 +26,15 @@ export interface DrawingContent {
   /** The text in the drawing. Used for descriptions and by the search. */
   plainText: string;
 }
+
+/** Which engine new drawings are made with. */
+export const EMPTY_DRAWING: DrawingContent = {
+  format: 'excalidraw',
+  formatVersion: 0,
+  scene: null,
+  files: {},
+  plainText: '',
+};
 
 export interface DrawingPreview {
   /** An SVG made for a light background, which needs no engine to be shown. */

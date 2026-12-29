@@ -120,6 +120,14 @@ for (let index = 0; index < 120; index++) {
     const topic = { id, name: title, description, order: index, ...dates };
     add('topics', { ...topic, color: 'gray', fundamentalConceptIds: [] });
   } else {
+    // Some of them are drawings.
+    const drawingIds = upTo(2) === 0 ? [`drw_board_${index}`] : [];
+    for (const drawingId of drawingIds) {
+      const plainText = text(4);
+      texts.unshift(plainText);
+      const empty = { content: '{}', preview: null, conflicts: '[]' };
+      add('drawings', { id: drawingId, ...empty, plainText, ...dates });
+    }
     add('boards', {
       ...dated,
       name: title,
@@ -127,6 +135,7 @@ for (let index = 0; index < 120; index++) {
       topicIds: [],
       subpageIds: [],
       hiddenRelationshipIds: [],
+      drawingIds,
     });
   }
 }
@@ -201,7 +210,8 @@ it('finds what has all words, in the order of its rules', async () => {
           ...item,
           foundIn: isInTitle ? 'title' : expect.not.stringMatching('title'),
           excerpt: isInText ? expect.any(String) : null,
-          blockId: isInText ? expect.any(String) : null,
+          // A drawing that is a board stands in no text.
+          blockId: isInText && item.type !== 'board' ? expect.any(String) : null,
         };
       }),
       total: matching.length,

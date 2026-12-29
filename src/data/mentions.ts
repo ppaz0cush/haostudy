@@ -1,6 +1,15 @@
 import { create } from 'zustand';
 import type { Mention, TableName } from '@/contract';
-import { isSame, linksIn, type Concept, type Id, type Question, type RichDocument } from '@/domain';
+import {
+  isSame,
+  linksIn,
+  linksInDrawing,
+  type Concept,
+  type Drawing,
+  type Id,
+  type Question,
+  type RichDocument,
+} from '@/domain';
 import type { UnsavedChange } from './gateway/types';
 import { getGateway, persistence, useSaveStatus } from './persistence';
 
@@ -30,15 +39,21 @@ export function noteReceived(changes: readonly { table: TableName }[]): void {
   if (changes.some(({ table }) => LINKING.includes(table))) ask();
 }
 
-const LINKING: readonly TableName[] = ['documents', 'concepts', 'questions'];
+const LINKING: readonly TableName[] = ['documents', 'drawings', 'concepts', 'questions', 'boards'];
 
-/** The part of a record that decides what is mentioned where: the links of a text, and whose text it is. */
+/** The part of a record that decides what is mentioned where: the links of a text or drawing, and whose text it is. */
 function linking(table: TableName, record: object | null | undefined): unknown {
   if (!record) return null;
   if (table === 'documents') {
     const links = linksIn((record as RichDocument).blocks);
     return links.length > 0 ? links : null;
   }
+  if (table === 'drawings') {
+    const links = linksInDrawing(JSON.stringify((record as Drawing).content.scene));
+    return links.length > 0 ? links : null;
+  }
+  // A board that is there or not makes a difference, whatever is drawn on it.
+  if (table === 'boards') return true;
   if (table === 'concepts') return (record as Concept).documentId;
   if (table === 'questions') return (record as Question).answerDocumentId;
   return null;

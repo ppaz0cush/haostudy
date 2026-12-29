@@ -10,6 +10,7 @@ import {
   createTopic,
   deleteAttempts,
   deleteBoard,
+  drawingOf,
   deleteConcepts,
   deleteQuestions,
   deleteRelationships,
@@ -235,7 +236,7 @@ export function removeConnection(world: World, tab: OpenTab): void {
 export function placeConcept(world: World, tab: OpenTab): void {
   const board = pickBoard(world, tab);
   const concept = pickConcept(world, tab);
-  if (!board || !concept) return;
+  if (!board || drawingOf(board) || !concept) return;
   const place = placeOn(world.random);
   change(world, tab, `puts ${concept.id} on ${board.id}`, 'replaces', (tx) =>
     addConceptToBoard(tx, board.id, concept.id, place),

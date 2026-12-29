@@ -13,13 +13,13 @@ export type MentionRequest = z.output<typeof mentionQuery>;
 const mentionSchema = named(
   'Mention',
   z.object({
-    type: z.enum(['concept', 'question']),
+    type: z.enum(['concept', 'question', 'board']),
     id: z.string(),
     title: z.string(),
     archivedAt: z.string().nullable(),
     blockIds: z.array(z.string()).meta({
       description:
-        'The blocks with the link, in the order of the text. GET /documents/{id}?format=parts shows them',
+        'The blocks with the link, in the order of the text. GET /documents/{id}?format=parts shows them. Empty for a board: there, a shape links to it',
     }),
   }),
   {

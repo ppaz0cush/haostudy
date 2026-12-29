@@ -249,6 +249,11 @@ const MIGRATIONS: readonly Migration[] = [
     tables: {},
     adds: addFirstViews,
   },
+  {
+    version: 14,
+    description: 'A board can be a drawing',
+    tables: { boards: (board: object) => ({ drawingIds: [], ...board }) },
+  },
 ];
 
 const INITIAL_SCHEMA_VERSION = 1;

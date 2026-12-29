@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import { BOARD_FIELDS, COLORS, MIN_NODE_SIZE, NODE_SHAPES } from '@/domain';
+import { BOARD_FIELDS, COLORS, drawingOf, MIN_NODE_SIZE, NODE_SHAPES } from '@/domain';
 import { connectionSchema } from '../connections/schema';
 import {
   dates,
@@ -34,20 +34,40 @@ const content = {
   }),
 };
 
+const kinds = z.enum(['graph', 'drawing']);
+const boardType = kinds.meta({
+  description:
+    'graph: concepts and the connections between them. drawing: shapes, words and arrows, which can link to concepts and questions. It never changes',
+});
+
 export const boardSchema = named(
   'Board',
-  z.object({ id: z.string(), version: versionField, ...content, ...dates }).meta({
-    description:
-      'A picture that the user arranges: some concepts, and the connections between them. A concept can be on many boards, once on each',
-  }),
+  z
+    .object({
+      id: z.string(),
+      version: versionField,
+      type: boardType,
+      ...content,
+      drawingId: z.string().nullable().meta({
+        description:
+          'Of a drawing, what is drawn: see GET /drawings/{id}/elements. Null for a graph',
+      }),
+      ...dates,
+    })
+    .meta({
+      description:
+        'A picture that the user arranges: some concepts with the connections between them, or a drawing. A concept can be on many boards, once on each',
+    }),
   {
     id: 'brd_reading',
     version: '412-3f9a1c07',
+    type: 'graph',
     name: 'Reading fast',
     description: 'What to do before buying a bigger database',
     topicIds: ['top_caching'],
     subpageIds: [],
     hiddenConnectionIds: [],
+    drawingId: null,
     createdAt: '2026-12-01T09:30:00.000Z',
     updatedAt: '2026-12-20T17:05:12.000Z',
   },
@@ -193,7 +213,14 @@ export const newBoardSchema = named(
     .strictObject(content)
     .omit({ hiddenConnectionIds: true })
     .partial()
-    .extend({ name: content.name, nodes: eachOnce(z.array(newNodeSchema)).optional() }),
+    .extend({
+      name: content.name,
+      type: kinds.optional().meta({
+        description:
+          'Only for a new one: graph, if you leave it out. A drawing is empty at first, and PATCH /drawings/{id} draws on it, with the `drawingId` of the answer',
+      }),
+      nodes: eachOnce(z.array(newNodeSchema)).optional(),
+    }),
   {
     name: 'Reading fast',
     topicIds: ['top_caching'],
@@ -212,18 +239,23 @@ export const boardChangeSchema = named(
 );
 export type BoardChange = z.output<typeof boardChangeSchema>;
 
-export const toBoard = ({ version, value }: Found<'boards'>): BoardAnswer =>
-  ({
+export function toBoard({ version, value }: Found<'boards'>): BoardAnswer {
+  const drawingId = drawingOf(value);
+  const type: BoardAnswer['type'] = drawingId ? 'drawing' : 'graph';
+  return {
     id: value.id,
     version,
+    type,
     name: value.name,
     description: value.description,
     topicIds: [...value.topicIds],
     subpageIds: [...value.subpageIds],
     hiddenConnectionIds: [...value.hiddenRelationshipIds],
+    drawingId,
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
-  }) satisfies Complete<'boards', 'datesSetAt' | 'hiddenRelationshipIds'>;
+  } satisfies Complete<'boards', 'datesSetAt' | 'hiddenRelationshipIds' | 'drawingIds'>;
+}
 
 export const NODE_CONCEPT: Selection['also'] = { concept: selectConceptRef('t.concept_id') };
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { DrawingContent } from '@/domain';
+import { EMPTY_DRAWING, type DrawingContent } from '@/domain';
 import type { ElementInput, SceneChange } from '../schema';
 import { changeContent } from './change';
 import { describeElements } from './describe';
 import { newElement } from './elements';
-import { EMPTY_DRAWING, middleOf, type Area, type Element } from './scene';
+import { middleOf, type Area, type Element } from './scene';
 import { NUNITO, widthOf } from './words';
 
 const elementsOf = (content: DrawingContent) =>

@@ -114,7 +114,7 @@ function BoardTable({ subpage }: { subpage: Subpage | undefined }) {
       emptyDescription={
         subpage
           ? EMPTY_SUBPAGE.describe('board', 'Boards')
-          : 'A board arranges concepts visually. Concepts can be on many boards.'
+          : 'A board arranges concepts visually, or is a drawing whose shapes open them.'
       }
     />
   );

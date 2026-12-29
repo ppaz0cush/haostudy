@@ -1,6 +1,6 @@
 import { COLLECTION_NAMES, needingFieldsOf, type Id, type RecordRef, type Use } from '@/domain';
 import type { RecordChange } from '@/contract';
-import { TEXT_FIELDS } from '../history/deleted';
+import { DRAWINGS_OF_LIVING, TEXT_FIELDS } from '../history/deleted';
 import { DEFINITIONS } from '../records/definitions';
 
 interface Row {
@@ -34,16 +34,26 @@ const idAtStart = (text: string) =>
   `substr(${text}, 1, length(${text}) - length(ltrim(${text}, '${ID_SIGNS}')))`;
 
 /**
- * Whose texts mention something created: those written since batch ?3, except the ones in ?4, and in addition the
- * pairs of text and id in ?5. What returns with its text is in ?6. The ids are cut out of a text one after the other, because
+ * Whose texts and drawings mention something created: those written since batch ?3, except the ones in ?4, and in addition the
+ * pairs of text and id in ?5. What returns with its text or drawing is in ?6. A drawing in a text has no such links. The ids are cut out of a text one after the other, because
  * taking all of them apart needs far more time.
  */
 const MENTIONING = `
   WITH RECURSIVE addresses(address) AS (VALUES ${ADDRESSES}),
+  boards_drawn(id, owner_id) AS MATERIALIZED (SELECT id, owner_id FROM (${DRAWINGS_OF_LIVING})),
+  -- D1 joins at most five parts at once.
+  others(collection, id, text) AS MATERIALIZED (
+    SELECT 'boards', owner_id, id FROM boards_drawn
+    UNION ALL SELECT value->>0, value->>1, value->>2 FROM json_each(?6)
+  ),
+  written(id, revision, words) AS (
+    SELECT id, revision, blocks FROM documents WHERE workspace_id = ?1 AND revision >= ?3
+    UNION ALL SELECT t.id, t.revision, t.content FROM boards_drawn b CROSS JOIN drawings t
+      ON t.workspace_id = ?1 AND t.id = b.id WHERE t.revision >= ?3
+  ),
   following(id, revision, address, rest) AS (
-    SELECT t.id, t.revision, a.address, ${behindAddress('t.blocks')} FROM documents t CROSS JOIN addresses a
-    WHERE t.workspace_id = ?1 AND t.revision >= ?3 AND instr(t.blocks, a.address) > 0
-      AND t.id NOT IN (SELECT value FROM json_each(?4))
+    SELECT t.id, t.revision, a.address, ${behindAddress('t.words')} FROM written t CROSS JOIN addresses a
+    WHERE instr(t.words, a.address) > 0 AND t.id NOT IN (SELECT value FROM json_each(?4))
     UNION ALL
     SELECT a.id, a.revision, a.address, ${behindAddress('a.rest')} FROM following a WHERE instr(a.rest, a.address) > 0
   ),
@@ -55,10 +65,13 @@ const MENTIONING = `
     ({ name, table, column }) =>
       `SELECT '${name}' AS collection, id, ${column} AS text FROM ${table} WHERE workspace_id = ?1 AND ${column} IS NOT NULL`,
   ).join(' UNION ALL ')}
-    UNION ALL SELECT value->>0, value->>1, value->>2 FROM json_each(?6)) o ON o.text = m.text
+    UNION ALL SELECT collection, id, text FROM others) o ON o.text = m.text
   WHERE m.of IN (SELECT value FROM json_each(?2))`;
 
 const MENTION = /\/(?:concept|question)s\/([\w-]+)/g;
+
+const wordsIn = (value: RecordChange['value']): string =>
+  value && 'blocks' in value ? value.blocks : value && 'content' in value ? value.content : '';
 
 interface Created {
   workspaceId: Id;
@@ -66,9 +79,9 @@ interface Created {
   created: ReadonlyMap<RecordRef, number>;
   /** What the job has written itself in something new. That mentions other things, but is no reason to keep them. */
   untouchedTexts: readonly Id[];
-  /** Texts as they are about to be saved. */
+  /** Texts and drawings as they are about to be saved. */
   texts: readonly RecordChange[];
-  /** What was deleted and comes back now, with the id of its text. */
+  /** What was deleted and comes back now, with the id of its text or drawing. */
   returning: readonly (readonly [...owner: string[], text: Id])[];
   /** Records whose references are known already. */
   loaded: ReadonlySet<Id>;
@@ -84,7 +97,7 @@ export async function findUses(
   const kinds = Map.groupBy(created.keys(), ({ collection }) => collection);
   const isMentioned = kinds.has('concepts') || kinds.has('questions');
   const mentions = texts.flatMap(({ id, value }) =>
-    [...(value as { blocks: string }).blocks.matchAll(MENTION)].map(([, of]) => [id, of]),
+    [...wordsIn(value).matchAll(MENTION)].map(([, of]) => [id, of]),
   );
   const referring = REFERRING.flatMap(({ target, statement }) => {
     const ids = kinds.get(target)?.map(({ id }) => id);

@@ -24,9 +24,9 @@ const CAPTION = 'Its caption is as before. If that is wrong now, change it with 
 export const saveDrawingTool = defineChange({
   name: 'save_drawing',
   title: 'Save a drawing',
-  description: `Draws in a text: shapes and words, connected by arrows. It also changes a drawing, one of the user too. Use it where a picture explains more than words: how parts work together, what happens in which order, how something is built. For how concepts belong together, a board is better (create_graph, save_board), and for comparing things a table in the text.
+  description: `Draws in a text, or on a board that is a drawing (save_board with \`type\`): shapes and words, connected by arrows. It also changes a drawing, one of the user too. Use it where a picture explains more than words: how parts work together, what happens in which order, how something is built. For how concepts belong together, a board is better (create_graph, save_board), and for comparing things a table in the text.
 
-Without \`id\` it is a new drawing, which needs \`into\` and \`elements\`. With \`id\`, send only the elements that change, by their ids, and new ones. Everything else stays exactly as the user has drawn it. Read the drawing with fetch first, and send its \`version\` along.
+Without \`id\` it is a new drawing, which needs \`into\` and \`elements\`. With \`id\`, send only the elements that change, by their ids, and new ones. Everything else stays exactly as the user has drawn it. Read the drawing with fetch first, and send its \`version\` along. For what is on a board, \`id\` is its \`drawingId\`; there, \`linkTo\` lets a shape open a concept or question.
 
 Leave out places and sizes: the server knows how large words are, and arranges everything. Give them only when a place means something, as on a time axis, and then to all shapes.
 
@@ -74,7 +74,9 @@ So that it is easy to read:
           ...answer,
           elements: all.length,
           ...(id &&
-            (type === 'concept' || type === 'question') && { url: origin + PATHS[type](id) }),
+            (type === 'concept' || type === 'question' || type === 'board') && {
+              url: origin + PATHS[type](id),
+            }),
           note: drawing.id ? `${PICTURE} ${CAPTION}` : PICTURE,
         };
       },

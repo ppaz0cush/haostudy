@@ -14,7 +14,7 @@ import { requireReferences } from '../shared/references';
 import { all, CURRENT_WORKSPACE, select, withIds } from '../shared/selection';
 import type { RecordStep, Step } from '../shared/steps';
 import { differing, type WorkingCopy } from '../shared/working-copy';
-import { nodesOf } from './boards';
+import { nodesOf, requireGraph } from './boards';
 import { placeNodes, rearrange } from './placement';
 import { toNode, type NewNode, type NodeChange, type NodesAnswer } from './schema';
 
@@ -47,6 +47,7 @@ export const newNodes = (
       all('relationshipTypes'),
     ],
     change: (copy) => {
+      if (nodes.length > 0) requireGraph(copy, boardId);
       requireReferences(copy, 'concepts', 'body.nodes', conceptIds);
       const existing = copy.list('boardNodes');
       const taken = new Set(existing.map(({ conceptId }) => conceptId));
@@ -117,6 +118,7 @@ export const arrangement = (boardId: Id, newConceptIds: readonly Id[]): Step<voi
     all('relationshipTypes'),
   ],
   change: (copy) => {
+    requireGraph(copy, boardId);
     const hidden = copy.get('boards', boardId)?.hiddenRelationshipIds ?? [];
     updateBoardNodes(copy, boardId, rearrange(copy, copy.list('boardNodes'), hidden));
   },

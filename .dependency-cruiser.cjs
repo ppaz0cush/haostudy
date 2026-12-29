@@ -33,7 +33,7 @@ const FEATURE_DEPENDENCIES = {
     'templates',
     'knowledge',
   ],
-  boards: ['topics', 'subpages', 'knowledge', 'table-views', 'graph-canvas', 'history'],
+  boards: ['topics', 'subpages', 'knowledge', 'table-views', 'graph-canvas', 'history', 'drawings'],
   exploration: ['knowledge', 'questions', 'graph-canvas'],
   revision: ['topics', 'documents', 'history', 'knowledge', 'questions', 'boards'],
 };

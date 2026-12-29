@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavigationType, useBlocker } from 'react-router';
-import { reserveDrawing, retryDrawing, useDrawing } from '@/data';
+import { retryDrawing, useDrawing } from '@/data';
 import type { Id } from '@/domain';
 import { reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
@@ -11,7 +11,7 @@ import { DrawingHeader } from './DrawingHeader';
 import { closeDrawing, useOpenDrawing } from './drawing-session';
 import type { DrawingEngine } from './engine';
 import { loadEngine } from './engines';
-import { updatePicture } from './picture';
+import { giveBack, reserve } from './reserve';
 
 /**
  * Shows the open drawing on top of everything. There is one for the whole app, because an editor
@@ -29,18 +29,6 @@ type Session =
   | { status: 'error'; message: string }
   | { status: 'ready'; engine: DrawingEngine };
 
-/** Another tab may only be making the picture, which takes a moment. */
-const PATIENCE = 2_000;
-
-async function reserve(id: Id): Promise<(() => void) | null> {
-  const until = performance.now() + PATIENCE;
-  for (;;) {
-    const release = await reserveDrawing(id);
-    if (release || performance.now() > until) return release;
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-}
-
 /** Reserves the drawing for this tab. Afterwards its picture is updated and it is given back. */
 function useSession(id: Id, format: string | null): Session {
   const [session, setSession] = useState<Session>({ status: 'opening' });
@@ -54,16 +42,7 @@ function useSession(id: Id, format: string | null): Session {
       return release ? { status: 'ready', engine } : { status: 'taken' };
     };
     const finish = async () => {
-      if (!release) return;
-      // The canvas is removed right after this, and still has to save what was drawn last.
-      await Promise.resolve();
-      try {
-        await updatePicture(id);
-      } catch (error) {
-        // The drawing itself is saved. Another attempt is made when it is shown.
-        console.warn(error);
-      }
-      release();
+      if (release) await giveBack(id, release);
     };
     open()
       .catch((error: unknown): Session => ({ status: 'error', message: reasonOf(error) }))

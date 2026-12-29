@@ -3,6 +3,9 @@
 Boards are arrangements made by hand. A board owns positions, sizes, shapes and colors; concepts and
 connections belong to the workspace and appear on many boards.
 
+A board can also be a **drawing** (`Board.drawingIds`): free shapes, which can lead to a concept or question. The type is chosen when it is created, and never
+changes. `BoardWorkspace.tsx` shows one or the other, and everything in the first table below is about graphs.
+
 | Looking for                            | File                                                    |
 | -------------------------------------- | ------------------------------------------------------- |
 | The list of boards and its filters     | `BoardsPage.tsx`, `board-table.tsx`, `BoardFilters.tsx` |
@@ -17,6 +20,17 @@ connections belong to the workspace and appear on many boards.
 | Changes to stored data, `boardMenu`    | `board-actions.tsx`                                     |
 | Undo and redo                          | `board-history.ts`                                      |
 
+| Of drawings                                       | File                 |
+| ------------------------------------------------- | -------------------- |
+| The page, and what happens when a shape is opened | `DrawnBoard.tsx`     |
+| The bar at a selected shape                       | `LinkBar.tsx`        |
+| Choosing or creating what a shape leads to        | `link-picker.tsx`    |
+| Zoom and position, of both types                  | `board-viewports.ts` |
+
+- **A link is the only thing that a drawing knows about the app**, and it is stored in the shape itself. Titles are looked up whenever they are shown.
+  Nothing is embedded, and shapes do not lead to boards, so nothing can contain itself.
+- **Arrows are only drawn.** They create no connection, and links are not connections either.
+- Undo while drawing is that of the canvas. It takes back a link, and never the concept that was created for it.
 - Focus, hiding and expanded suggestions are _temporary views_. They live in component state and never
   touch the stored layout, which is what makes "Back to board" exact.
 - "Remove from board" keeps the concept. "Delete everywhere" is the only action that does not.
@@ -31,4 +45,5 @@ connections belong to the workspace and appear on many boards.
   pasted concepts go is decided by `pasteConcepts` in the domain.
 - Zoom and position are remembered per board on this device only.
 
-Spec: `openspec/specs/boards`. Tests: `tests/e2e/boards.spec.ts`, `tests/e2e/copying.spec.ts`.
+Spec: `openspec/specs/boards`. Tests: `tests/e2e/boards.spec.ts`, `tests/e2e/copying.spec.ts`, `tests/e2e/drawn-boards.spec.ts`; `drawn-boards.test.ts` in `src/data` and
+`server/boards` (what belongs together stays together).

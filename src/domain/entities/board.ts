@@ -11,7 +11,7 @@ export const NODE_SHAPES = [
 ] as const;
 export type NodeShape = (typeof NODE_SHAPES)[number];
 
-/** A manually arranged view of selected concepts. */
+/** A manually arranged view of selected concepts, or a drawing. */
 export interface Board extends EditableTimestamps {
   id: Id;
   name: string;
@@ -21,7 +21,16 @@ export interface Board extends EditableTimestamps {
   subpageIds: readonly Id[];
   /** Global relationships the user chose not to draw on this board. */
   hiddenRelationshipIds: readonly Id[];
+  /**
+   * What makes it a drawing: the one that it shows and that belongs to it alone. Without any, it is a graph of concepts.
+   * This never changes, and a drawing that is lost does not turn it into the other kind.
+   */
+  drawingIds: readonly Id[];
 }
+
+/** The drawing of a board that is one; null for a graph of concepts. */
+export const drawingOf = ({ drawingIds }: Pick<Board, 'drawingIds'>): Id | null =>
+  drawingIds[0] ?? null;
 
 /**
  * One concept's appearance on one board. A concept has at most one node per board, and each

@@ -1,7 +1,10 @@
 import {
   confidenceLabel,
   connectionPhrase,
+  drawingOf,
+  linksInDrawing,
   type Attempt,
+  type Board,
   type Concept,
   type ExternalReference,
   type Id,
@@ -152,6 +155,37 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
     });
   }
 
+  /** A graph has no page: its concepts say how they are connected. */
+  const drawnBoards = collections.boards.filter(drawingOf);
+  const nameOfBoard = createNames();
+  for (const board of drawnBoards) {
+    const drawingId = drawingOf(board)!;
+    const content = snapshot.drawings.find(({ id }) => id === drawingId)?.content;
+    const linked = new Set(linksInDrawing(JSON.stringify(content ?? {})).map(({ id }) => id));
+    pages.set(addressOfBoard(board.id), {
+      path: `boards/${nameOfBoard(board.name)}`,
+      title: titleOfBoard(board),
+      facts: [
+        { name: 'Topics', items: topicNames(board.topicIds) },
+        { name: 'Pages', items: board.subpageIds.flatMap(nameOfSubpage) },
+        { name: 'Created', items: [{ text: dayOf(board.createdAt) }] },
+        { name: 'Changed', items: [{ text: dayOf(board.updatedAt) }] },
+      ],
+      text: board.description,
+      blocks: [{ id: board.id, type: 'drawing', props: { drawingId }, children: [] }],
+      lists: [
+        {
+          title: 'What it leads to',
+          text: '',
+          items: [
+            ...concepts.filter(({ id }) => linked.has(id)).map(itemForConcept),
+            ...questions.filter(({ id }) => linked.has(id)).map(itemForQuestion),
+          ],
+        },
+      ],
+    });
+  }
+
   const owned = new Set([
     ...concepts.map(({ documentId }) => documentId),
     ...questions.map(({ answerDocumentId }) => answerDocumentId),
@@ -194,13 +228,13 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
         .map(({ id }) => ({
           title: `Page ${nameOfSubpage(id)[0]!.text}`,
           text: '',
-          // A board has no page here, so it is only named.
           items: [
             ...concepts.filter(isOn(id)).map(itemForConcept),
             ...questions.filter(isOn(id)).map(itemForQuestion),
-            ...collections.boards.filter(isOn(id)).map(({ name }) => ({ text: name })),
+            ...collections.boards.filter(isOn(id)).map(itemForBoard),
           ],
         })),
+      { title: 'Boards that are drawings', text: '', items: drawnBoards.map(itemForBoard) },
       {
         title: 'Templates',
         text: '',
@@ -237,6 +271,7 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
 const addressOfConcept = (id: Id) => `/concepts/${id}`;
 const addressOfQuestion = (id: Id) => `/questions/${id}`;
 const addressOfAttempt = ({ id, questionId }: Attempt) => `/questions/${questionId}/attempts/${id}`;
+const addressOfBoard = (id: Id) => `/boards/${id}`;
 /** The app has no page for these. */
 const addressOfTemplate = (id: Id) => `/templates/${id}`;
 const addressOfDocument = (id: Id) => `/documents/${id}`;
@@ -255,6 +290,13 @@ const itemForReference = ({ title, url }: ExternalReference): Item => ({ text: t
 const itemForQuestion = (question: Question): Item => ({
   text: titleOf(question),
   url: addressOfQuestion(question.id),
+});
+
+const titleOfBoard = ({ name }: Board): string => name.trim() || 'Untitled';
+/** A graph is only named. */
+const itemForBoard = (board: Board): Item => ({
+  text: titleOfBoard(board),
+  ...(drawingOf(board) && { url: addressOfBoard(board.id) }),
 });
 
 const dayOf = (at: string): string => at.slice(0, 'YYYY-MM-DD'.length);

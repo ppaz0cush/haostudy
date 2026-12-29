@@ -28,7 +28,8 @@ const TAGS = {
   Subpages: 'The pages that the user has made in Knowledge, Questions and Boards',
   Connections: 'How concepts relate to each other, and the kinds of connection there are',
   Questions: 'What the user practices, with the answers and how well it went',
-  Boards: 'Arrangements of concepts. A concept can be on many boards and stays the same one',
+  Boards:
+    'Arrangements of concepts. A concept can be on many boards and stays the same one. A board with the type `drawing` is a free drawing instead, with the id `drawingId`, see Drawings',
   Views: 'The selections of concepts, questions and boards that the user looks at often',
   Documents: 'The long texts: those of concepts, the answers to questions, and attempts at them',
   Templates: 'The headings that the user starts such a text with',

@@ -3,3 +3,16 @@
 .excalidraw .default-sidebar-trigger {
   display: none;
 }
+
+/* The app says what a link of its own leads to. Links to websites keep what Excalidraw shows about them. */
+.excalidraw-hyperlinkContainer:has(> a[href^='/concepts/'], > a[href^='/questions/']) {
+  display: none;
+}
+/* A narrow canvas has its tools there. Whoever only looks has none, and the bar would be empty. */
+.excalidraw.excalidraw--view-mode .App-bottom-bar {
+  display: none;
+}
+/* On a narrow canvas, Excalidraw does not show that a shape can be opened. */
+[data-over-link] .excalidraw canvas.interactive {
+  cursor: pointer !important;
+}

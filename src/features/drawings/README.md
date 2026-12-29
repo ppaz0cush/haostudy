@@ -1,16 +1,19 @@
 # drawings
 
-Drawings inside documents: the picture in the text, and the canvas that covers the app while drawing.
+Drawings inside documents: the picture in the text, and the canvas that covers the app while drawing. And the canvas of a board that is a drawing, which is a
+part of the page (`features/boards/DrawnBoard.tsx`).
 
-| File                                    | Responsibility                                                                  |
-| --------------------------------------- | ------------------------------------------------------------------------------- |
-| `DrawingView.tsx`                       | The picture. Works without the drawing library                                  |
-| `DrawingPicture.tsx`                    | The picture of any content, for example of an earlier version                   |
-| `DrawingHost.tsx`                       | The full-screen dialog, mounted once in the app shell. Reserves the drawing     |
-| `DrawingCanvas.tsx`, `collect-files.ts` | Saving while drawing, new images, and the choice between two versions           |
-| `picture.ts`                            | Makes outdated pictures again, and adapts them to the dark theme                |
-| `engine.ts`, `engines.ts`               | What the app needs from a drawing library, and which library opens which format |
-| `excalidraw/`                           | The only folder that knows Excalidraw                                           |
+| File                                       | Responsibility                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------- |
+| `DrawingView.tsx`                          | The picture. Works without the drawing library                                  |
+| `DrawingPicture.tsx`                       | The picture of any content, for example of an earlier version                   |
+| `DrawingHost.tsx`                          | The full-screen dialog, mounted once in the app shell. Reserves the drawing     |
+| `DrawingCanvas.tsx`, `collect-files.ts`    | What is in the dialog, and new images                                           |
+| `DrawingOnPage.tsx`, `reserve.ts`          | The canvas on a page: only looking or drawing, reserved only for drawing        |
+| `use-saved-drawing.ts`, `OtherVersion.tsx` | Saving, changes from elsewhere, and choosing a version, for both kinds          |
+| `picture.ts`                               | Makes outdated pictures again, and adapts them to the dark theme                |
+| `engine.ts`, `engines.ts`                  | What the app needs from a drawing library, and which library opens which format |
+| `excalidraw/`                              | The only folder that knows Excalidraw                                           |
 
 ## Rules
 
@@ -25,6 +28,10 @@ Drawings inside documents: the picture in the text, and the canvas that covers t
 - **Nobody ever sees an old picture**, because after a change by an AI it would be wrong. The server cannot draw, so its change takes
   the picture away, and the first tab that shows the drawing makes a new one. Until then a tab says that it is being made, in the
   place of the last one. The same goes for an earlier version that was put back.
+- **On a page, the app decides what a click opens** while the user only looks (`elementAt` in `excalidraw/links.ts`). Excalidraw takes a canvas below 730 pixels for a
+  phone, where only the small icon of a link can be clicked, and beside the open panel it is that narrow. In a frame with a link it would open that of the frame.
+- On a page, keys belong to the canvas only while it has the focus. Ctrl+K, Ctrl+S and those of the sidebar always go to the app (`KEYS_OF_APP`).
+- In documents, shapes get no link to the app: nobody offers it, and the server refuses it.
 - The canvas is not part of the document's block, because an editor may replace its blocks at any time.
 
 ## Replacing Excalidraw
@@ -40,4 +47,4 @@ otherwise come from the internet. The pen and libraries are hidden in `excalidra
 for them.
 
 Tests: `src/data/drawings.test.ts` (storage), `DrawingView.test.tsx` (never an old picture), `tests/e2e/drawings.spec.ts` (everything
-visible), `tests/e2e/drawings-by-ai.spec.ts` (what an AI makes and changes, in tabs that are open).
+visible), `tests/e2e/drawings-by-ai.spec.ts` (what an AI makes and changes, in tabs that are open), `tests/e2e/drawn-boards.spec.ts`.
