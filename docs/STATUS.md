@@ -28,8 +28,8 @@ checks have passed ([publishing](deployment.md)).
 
 **Next:**
 
-1. As soon as the user has connected an AI: look with `wrangler tail` at how much computing a new graph and "Undo all" in a long note need at Cloudflare. Nobody could try that before
-   ([testing.md](testing.md#performance)).
+1. An AI is connected to the website since 2026-12-28. When the user next lets one create a graph, or uses "Undo all" in a long note, look with `wrangler tail` at how much computing
+   that needs at Cloudflare ([testing.md](testing.md#performance)). Create nothing there only to measure it.
 2. The user starts with his real notes, on the website only. He said on 2026-12-26 that he has none in the version before, and emptied the website himself.
    Fix what he finds first.
 3. The budget alert at Cloudflare is not set up ([deployment-setup.md](deployment-setup.md#at-cloudflare)).
@@ -62,8 +62,8 @@ nothing was lost. What goes wrong on the server is under Observability at Cloudf
 
 ## Things to know
 
-- The user's own data is on port 5180 in their browser, in the database of the version before the server. Never clear or use that
-  origin for tests. The new version only reads that database, and never changes it.
+- The user's notes are only on the website. At port 5180 of his browser, something from the version before the server may still be left: never clear that origin or use it for
+  tests. The new version only reads it, and never changes it.
 - The code is at https://github.com/ppaz0cush/haostudy since 2026-12-25, when the user asked for it. The
   repository is public, so look for secrets, personal details and the address of the website in every new commit before pushing.
 - Dependencies are pinned, and `.npmrc` refuses versions younger than three days.

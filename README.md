@@ -54,7 +54,7 @@ address and shows who has access. [What they can do](docs/ai.md). Scripts use [t
 administrator's password: `npx playwright install --with-deps chromium`.
 
 ```bash
-npm run dev        # http://localhost:5181, with data of its own
+npm run dev        # http://localhost:5181 or the next free port, with data of its own
 npm run check      # types, lint, format, boundaries, unused code, unit tests
 npm run test:e2e   # scenarios in a real browser
 npm run test:perf  # performance targets

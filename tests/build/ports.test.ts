@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { createServer, type AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { choosePort, isFree } from '../../tools/ports.ts';
+import { chooseDevPort, choosePort, DEV_PORT, isFree, usualPort } from '../../tools/ports.ts';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -26,5 +26,34 @@ describe('the port of the app', () => {
     other.close();
     await once(other, 'close');
     expect(await isFree(port)).toBe(true);
+  });
+
+  it('belongs to the data of the user, and other data gets a free one', async () => {
+    vi.stubEnv('HAOSTUDY_DATA', '/home/user/data');
+    expect(await usualPort('/home/user/data')).toBe(5180);
+    expect(await usualPort('/tmp/example')).not.toBe(5180);
+  });
+});
+
+describe('the port for development', () => {
+  it('may be the next free one, so that several agents can work at the same time', async () => {
+    vi.stubEnv('PORT', '');
+    expect(await chooseDevPort(undefined)).toEqual({ port: DEV_PORT, strictPort: false });
+  });
+
+  it('is exactly the one that was chosen, or none', async () => {
+    const other = createServer().listen(0);
+    await once(other, 'listening');
+    const { port } = other.address() as AddressInfo;
+    await expect(chooseDevPort(String(port))).rejects.toThrow(`Something else uses port ${port}`);
+    vi.stubEnv('PORT', String(port));
+    await expect(chooseDevPort(undefined)).rejects.toThrow(`Something else uses port ${port}`);
+    other.close();
+    await once(other, 'close');
+    expect(await chooseDevPort(undefined)).toEqual({ port, strictPort: true });
+  });
+
+  it('is never that of the user', async () => {
+    await expect(chooseDevPort('5180')).rejects.toThrow('The app of the user uses port 5180');
   });
 });

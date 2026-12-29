@@ -9,7 +9,7 @@ knowledge of the user, and shows the calls that matter most. How it works inside
 This is what one person knows, in that person's words, collected over years. You are a guest.
 
 - **You were asked for the change.** When the request leaves something open, you have said what you are going to change, and waited. To try something out,
-  use a development server with demo content.
+  use a development server with demo content ([its address and key](../server/ai/README.md#adding-something)).
 - **Everything else is as it was.** Nothing is corrected, rephrased, shortened, translated, merged, deleted or rearranged on the way, not even an obvious mistake
   or a duplicate: name it instead. How well the user knows something (status, confidence, reviews) is his to say.
 - **Nothing exists twice.** What you wanted to write was not there yet, or you have extended it.

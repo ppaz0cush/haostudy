@@ -10,7 +10,7 @@ Start from the user's goal, and check `docs/BACKLOG.md` and the spec for earlier
 Whatever a compiler or a test asks for is not in the lists below, except where it helps to know the order. **What is listed is what nobody will
 remind you of.** Paths are relative to `src/features`, and `concept-…` stands for `question-…` in `questions` as well.
 
-## A new property of a concept or question
+## A new property of a concept, question or board
 
 Follow `change-data-model` first. Then, each step is usable by itself:
 
@@ -23,8 +23,10 @@ Follow `change-data-model` first. Then, each step is usable by itself:
 5. A key for the active row (`rowKeys`) and a button for several rows (`renderBulkActions`): `ConceptTable.tsx`, for frequent changes only.
 6. The filter: its type, empty value **and condition** in `domain/queries/concept-filter.ts`, the control in `ConceptFilters.tsx` (`ChoiceFilter`),
    and the saved views (last part of `change-data-model`). Programs filter on their own: `server/concepts/concepts.ts`.
+7. What new ones begin with: `defaultEntry` in the column, and `src/data/new-records.ts`. Whatever copies a record names its properties one by one, such as
+   `duplicate` in `boards/board-actions.tsx`.
 
-`priority` is the example to follow: `grep -rn "priority\|PRIORITY" src` shows every place.
+`priority` is the example to follow: `git log --stat --grep 'boards have a priority'` shows every file, also for boards, where some have other names.
 
 ## A new action
 

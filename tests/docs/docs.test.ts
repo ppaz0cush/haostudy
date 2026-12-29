@@ -11,6 +11,7 @@ const IGNORED = new Set([
   'test-results',
   'playwright-report',
   '.wrangler',
+  '.tmp',
 ]);
 
 function filesBelow(directory: string): string[] {

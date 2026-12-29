@@ -35,9 +35,9 @@ There are two histories to continue: the **data format** (records as the app and
    that steps 2 and 3 lead to the same result with it. Both fail until there is a backup of the new version. Make it with the app:
 
    ```bash
-   npm run tool -- restore src/data/earlier-versions/<newest>.zip --data /tmp/example   # a folder that does not exist yet
-   npm start -- --data /tmp/example --port 5190                                         # use what is new on one record, then stop it
-   npm run tool -- backup --from /tmp/example --to /tmp/example-backup                  # becomes version-<n>-complete.zip
+   npm run tool -- restore src/data/earlier-versions/<newest>.zip --data .tmp/example   # a folder that does not exist yet
+   npm start -- --data .tmp/example                                                     # use what is new on one record, then stop it
+   npm run tool -- backup --from .tmp/example --to .tmp/example-backup                  # becomes version-<n>-complete.zip
    ```
 
    The restored app has no password, and asks for a new one first. Leave everything else in it as it is: the tests compare titles, texts and reviews
@@ -47,7 +47,8 @@ There are two histories to continue: the **data format** (records as the app and
 6. **Demo content.** Adjust `src/mock-data/generate.ts` if the field should be visible there.
 7. **Programs.** "Where a change goes" in `server/README.md` lists what the API, the search and assistants need, for a field and for a new
    kind of record, and what nothing reports.
-8. **Readable backups.** `tests/tools/pages.test.ts` asks whether somebody who reads a backup without the app should see a new field:
+8. **Readable backups.** `tests/tools/pages.test.ts` asks whether somebody who reads a backup without the app should see a new field of a topic, concept,
+   question or template:
    `npx vitest run --project tools tests/tools/pages.test.ts`. It is not part of `npm run check`.
 9. **Documentation.** `docs/domain.md` when a rule changes.
 

@@ -5,23 +5,20 @@ description: Check a change to HaoStudy in a real browser. Use after changing an
 
 # Verify the app in a browser
 
-1. Start a development server that is not in use: `PORT=5191 npm run dev`. Never use port 5180 or `npm start` without `--data` and
-   `--port`; they are the user's app and data. Vite allows one development server per folder; when it names a running one, use that.
-2. Use the changed feature the way the user would, with a short script. Save it outside of the repository:
+1. Start a development server: `npm run dev`. It says at which address, and that is the only one that you may use: the servers at other ports belong to other
+   agents, and 5180 or `npm start` without `--data` to the user. There is one for each folder; when it names one that is running, use that.
+2. Use the changed feature the way the user would, with a short script in `.tmp`, which Git ignores:
 
    ```js
-   // node /tmp/look.mjs, run from the repository
-   import { createRequire } from 'node:module';
-   const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
-   const address = 'http://localhost:5191';
+   // node .tmp/look.mjs $(cat .wrangler/address)
+   import { chromium } from '@playwright/test';
+   const address = new URL(process.argv[2]).origin;
    const browser = await chromium.launch();
    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
    page.on('console', (message) => message.type() === 'error' && console.log(message.text()));
    page.on('pageerror', (error) => console.log(error.stack));
 
    // Every run is a new browser. The first one chooses the password and the demo content, and later ones sign in.
-   while (!(await fetch(address).catch(() => null))?.ok)
-     await new Promise((next) => setTimeout(next, 500));
    await page.goto(address);
    await page.getByRole('textbox', { name: /password/i }).fill('only for development');
    await page.keyboard.press('Enter');
@@ -33,9 +30,9 @@ description: Check a change to HaoStudy in a real browser. Use after changing an
 
    await page.goto(`${address}/boards/brd_redis-overview`);
    await page.locator('.react-flow__node').first().waitFor();
-   await page.screenshot({ path: '/tmp/look-dark.png' });
+   await page.screenshot({ path: '.tmp/dark.png' });
    await page.getByRole('button', { name: 'Use light theme' }).click();
-   await page.screenshot({ path: '/tmp/look-light.png' });
+   await page.screenshot({ path: '.tmp/light.png' });
    await page.getByRole('button', { name: 'Use dark theme' }).click();
    await browser.close();
    ```

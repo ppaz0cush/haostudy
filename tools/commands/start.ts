@@ -10,7 +10,7 @@ import { requireAllData } from '../data/check.ts';
 import { REPOSITORY, dataFolderAt, type DataFolder } from '../data/folder.ts';
 import { takeLock } from '../data/lock.ts';
 import { updateDatabase } from '../data/update.ts';
-import { APP_PORT, choosePort, isFree } from '../ports.ts';
+import { APP_PORT, choosePort, isFree, usualPort } from '../ports.ts';
 import { IS_RUNNING } from '../versions/run-tool.ts';
 import { createUpdater } from '../versions/update.ts';
 import { openInWindows } from '../windows/open.ts';
@@ -23,7 +23,7 @@ committed on the branch “main”, whatever the project looks like (tools/versi
 folder: then the project is used exactly as it is now.
 
   --data <folder>     Data to try something out with. Otherwise that of the user, in HAOSTUDY_DATA or ~/.haostudy
-  --port <number>     Otherwise PORT, or ${APP_PORT}
+  --port <number>     Otherwise PORT, or else ${APP_PORT} for the data of the user and a free one for any other
   --open              Shows it in the browser of Windows. For tools/windows/HaoStudy.cmd, in WSL
   --update            Uses the newest finished version. Otherwise the app offers it in Settings, Updates
 
@@ -43,7 +43,7 @@ What tools/versions uses. Other versions call it as well, so it has to stay as i
     // tools/cli.ts does not even come here without it.
     if (data === undefined) throw new Refusal('Name the folder with the data: --data <folder>');
     const folder = dataFolderAt(data);
-    const port = choosePort(option('port'), APP_PORT);
+    const port = choosePort(option('port'), await usualPort(folder.path));
     const address = `http://localhost:${port}`;
     const answer = await askWhoIsThere(address);
     const isHaoStudy = answer !== null && answer !== 'another program';

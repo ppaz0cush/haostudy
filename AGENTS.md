@@ -36,34 +36,42 @@ do not report its absence as a problem. A desktop window down to about 1,000 pix
 - Every backup that was ever made still opens with everything in it, and the website can go back to the version from before without losing anything
   ([what is stored](docs/database.md)).
 - What was moved, restored or converted is complete because every value was compared (`npm run tool -- compare`), not because the numbers look right.
-- `openspec/specs` says what the app does now, and `docs/STATUS.md` where the project stands, what is unfinished, and what comes next.
-- The first line of the commit says what changes for him: `feat(boards): …`, `fix(search): …`.
+- `openspec/specs` says what the app does now, and `docs/STATUS.md` where the project stands and what comes next.
+- The first line of the commit and the title of the pull request say what changes for him: `feat(boards): …`, `fix(search): …`.
 
 ## Only when he asks for it
 
-Merging into `main`, which publishes, going back, pushing, touching his real data, spending money, and showing anything to others that is private now. A question such
-as "can we go back?" is not an order yet.
+Merging into `main`, which publishes, going back, touching his real data, spending money, and showing anything to others that is private now. A question such
+as "can we go back?" is not an order yet. He has allowed you to push your own branch and to open its pull request without asking.
 
 ## What you cannot know
 
-- **His real data** can be on the website, at port 5180 of his browser and in the folder `~/.haostudy`; [status](docs/STATUS.md) says where it is now. Try nothing out in any
-  of them. `npm run dev` has data of its own, at port 5181 or at the one in `PORT`.
+- **His real data** is on the website, and can also be at port 5180 of his browser and in the folder `~/.haostudy`; [status](docs/STATUS.md) says where it is now. Try nothing out in
+  any of them. HaoStudy tools that you have yourself, such as `save_concepts`, change the website: use them only when he asks for something in his notes. `npm run dev` has data of
+  its own, [also for trying it as an AI](server/ai/README.md#adding-something), and says at which address.
 - **`main` is the truth.** Whatever comes to it is published by itself as soon as its checks have passed. Start every piece of work from the
-  newest `main`, on a branch of its own, and bring it back when he wants it. The version without a server is only the tag `before-server`.
+  newest `main`, on a branch of its own. It comes back when he says so, and only through a pull request that is squashed into one commit. Request no reviewer at GitHub: nobody
+  else is there, and he gets an e-mail that he does not want. The version without a server is only the tag `before-server`.
+- **Any agent can be stopped at any moment, and the next one cannot read your conversation.** So push early, with a draft pull request that says what he has asked for and
+  decided, what is done, what is missing and what did not work. Once nothing is missing, mark it as ready: then it waits for his word. Go on with somebody else's draft only
+  when he says so, and look into its worktree for what was never pushed.
 - **The website:** its address and account numbers are in `~/.config/haostudy/website.env` on his computer. GitHub publishes with the
   workflow "Deploy", and makes a copy of his data before. After a merge, wait until it is green, and tell him what is different now ([publishing](docs/deployment.md)).
-- **This repository is public.** No secrets, no personal details and not the address of the website, neither in files nor in commits.
+- **This repository is public,** with everything that you push. No secrets, no personal details and not the address of the website, neither in files nor in commits or pull requests.
 - **The free plan** allows 10 ms of computing for each request, and 100,000 written rows a day for all his projects together
   ([limits](docs/deployment.md#costs-and-limits)).
-- **His computer** is Windows with WSL. Too many tests at once have brought it down: with several agents, each one needs a worktree, a `PORT`, and
-  `VITEST_MAX_WORKERS=4 E2E_WORKERS=2`. Its clock can jump back, and `/tmp` is empty after a restart.
-- **Every commit has passed `npm run check`:** a hook sees to that, except for those of a rebase, cherry-pick or revert. It does not run the scenarios.
+- **His computer** is Windows with WSL. Too many tests at once have brought it down: with several agents, each one needs a worktree with its own `npm ci`,
+  and `VITEST_MAX_WORKERS=4 E2E_WORKERS=2`. Its clock can jump back, and `/tmp` is empty after a restart.
+- **A commit takes up to four minutes,** because a hook runs `npm run check` first, except for a rebase, cherry-pick or revert. It does not run the scenarios. Only a draft may
+  contain what does not pass yet (`--no-verify`).
 
 ## Where it is written down
 
 | Question                                            | Place                                                                                                                                      |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Where are we, what is next?                         | [status](docs/STATUS.md), [backlog](docs/BACKLOG.md)                                                                                       |
+| What do others work on, what was left unfinished?   | `gh pr list --author @me`, where a draft is unfinished, and `git worktree list`                                                            |
+| How do I get it to run in a fresh copy?             | [README](README.md#development)                                                                                                            |
 | What does the app do?                               | `openspec/specs`, one folder for each capability                                                                                           |
 | What is expected of a new property, action or page? | [UX](docs/ux.md#what-everything-new-has), [database](docs/database.md#what-has-to-be-true-after-a-change), the `README.md` of the feature  |
 | How is it built, and why?                           | [architecture](docs/architecture.md), the `README.md` of each folder in `src`, `server` and `tools`, [decisions](docs/decisions/README.md) |
