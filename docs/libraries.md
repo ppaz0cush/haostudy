@@ -45,11 +45,12 @@ They never reach the user, so replacing one costs time and no data.
 
 Rehearsed on 2026-12-26 with 17 outdated libraries: 15 needed nothing but the new number. Small steps every few months stay that easy.
 
-- `.npmrc` leaves out versions that are less than three days old.
+- Dependabot proposes new versions every month (`.github/dependabot.yml`), and nothing is merged by itself. **He does not look at them:** whoever works on the project next takes them over, together with what he has asked for but as a
+  pull request of its own, so that it can be taken back alone. Not in its proposals: `compatibility_date` in `wrangler.jsonc`, and the version of OpenSpec in `package.json`.
+- `.npmrc` leaves out versions that are less than three days old, because most bad ones are noticed by then. When a hole is already being used and the repair is younger, take exactly that version:
+  `npm install <library>@<version> --min-release-age=0`.
 - These belong together: the three of `@blocknote` with `@tiptap/pm`, which has to be the version of `@tiptap/core` that they bring; the four of `@shikijs`; `wrangler` with
-  `@cloudflare/*`.
-- Dependabot proposes new versions every month (`.github/dependabot.yml`), and nothing is merged by itself. Not in its proposals: `compatibility_date` in
-  `wrangler.jsonc`, and the version of OpenSpec in `package.json`.
+  `@cloudflare/*`, so that `npm ls miniflare workerd` shows one version of each. The plug-in for Vite often lags a few days behind.
 - A new Playwright needs its browser once more: `npx playwright install chromium`.
 - `npx vitest run --project tools` creates and finds databases, so it fails when a new Wrangler keeps them in another place. Never adapt the path in
   `tools/data/folder.ts` to make it pass: the user's data is at the old one.
@@ -60,7 +61,7 @@ Rehearsed on 2026-12-26 with 17 outdated libraries: 15 needed nothing but the ne
 
 ## Held back on purpose
 
-`npm outdated` keeps showing these. Everything else can be updated.
+`npm outdated` keeps showing these, and Dependabot is told not to propose them. Everything else can be updated.
 
 | Library                   | Stays at | Until                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
