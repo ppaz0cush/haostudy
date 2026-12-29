@@ -22,6 +22,11 @@ The app SHALL find concepts, pages of the user, topics, boards and questions fro
 title, and by what is written in their texts, drawings, descriptions and notes, as people type words: upper or lower case, with or without
 accents, only the beginning of a word, several words in any order.
 
+#### Scenario: Faster than the list
+
+- **WHEN** the user types and presses Enter before the list shows what fits to the words
+- **THEN** the first entry for these words opens, and never one from the list before
+
 #### Scenario: Open a result
 
 - **WHEN** the user chooses a concept or question
