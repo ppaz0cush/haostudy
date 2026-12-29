@@ -15,7 +15,7 @@ import { useFollowLink } from '@/navigation';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
 import { continueBelow, continueLastLine, openAroundCursor, typeInto } from './cursor';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
-import { EditorToolbar } from './EditorToolbar';
+import { EditorToolbar, LinkBar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
 import { MentionMenu, prepareEnter } from './MentionMenu';
 import { findWaitingLine, showOutsideChange } from './outside-changes';
@@ -187,12 +187,14 @@ export function BlockEditor({
       }}
       slashMenu={false}
       formattingToolbar={false}
+      linkToolbar={false}
       className={cn('doc-editor', isLast && 'doc-editor-last', startsEmpty && 'doc-editor-start')}
       data-testid="document-editor"
     >
       <BlockMenu editor={editor} />
       <MentionMenu editor={editor} ownerId={ownerId} />
       <EditorToolbar />
+      <LinkBar />
       {offersTemplates && <StartLine editor={editor} ref={startLine} />}
     </BlockNoteView>
   );

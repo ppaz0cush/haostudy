@@ -16,7 +16,7 @@ const FORMAT = 'application/x-haostudy-concepts';
 
 /** Any website can put something with this name into the clipboard. */
 const copied: z.ZodType<CopiedConcepts & { space: Space }> = z.object({
-  space: z.enum(['main', 'draft']),
+  space: z.enum(['main', 'draft']).default('main'),
   nodes: z
     .array(
       z.object({

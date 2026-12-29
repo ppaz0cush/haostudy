@@ -1,5 +1,5 @@
 import { sceneOf, type Drawn } from '../../server/testing/scene.ts';
-import type { TestServer } from './server.ts';
+import type { Elsewhere, TestServer } from './server.ts';
 
 /** What the server has stored, and changes that come from somewhere else than the page. */
 type Row = Record<string, unknown>;
@@ -29,27 +29,27 @@ export async function loadAgain({ db }: TestServer): Promise<void> {
     .run();
 }
 
-export async function readStored(server: TestServer, table: string, id: string): Promise<Row> {
+export async function readStored(server: Elsewhere, table: string, id: string): Promise<Row> {
   const workspace = await server.request<{ id: string }>('GET', '/workspace');
   const path = `/workspaces/${workspace.id}/records/${table}/${id}`;
   return (await server.request<{ value: Row }>('GET', path)).value;
 }
 
-/** Stores a record that is new, as another computer does. */
+/** Stores records that are new, as another computer does. */
 export async function createElsewhere(
-  server: TestServer,
+  server: Elsewhere,
   table: string,
-  value: Row,
+  ...values: Row[]
 ): Promise<void> {
   const { id, ...since } = await server.request<{ id: string }>('GET', '/workspace');
-  const changes = [{ table, id: value['id'], value }];
+  const changes = values.map((value) => ({ table, id: value['id'], value }));
   const body = { since, batch: crypto.randomUUID(), changes };
   await server.saveFromBrowser(`/workspaces/${id}/changes`, body);
 }
 
 /** Stores a record as another computer does. The page learns about it when it saves or asks the next time. */
 export async function saveElsewhere(
-  server: TestServer,
+  server: Elsewhere,
   table: string,
   id: string,
   change: (record: Row) => Row,
@@ -86,7 +86,7 @@ const drawingWith = (id: string, drawn: readonly Drawn[]): Row => {
 
 /** Something new is drawn on another computer, at the end of a concept's text. */
 export async function drawInText(
-  server: TestServer,
+  server: Elsewhere,
   { id, into }: { id: string; into: string },
   drawn: readonly Drawn[],
 ): Promise<void> {
@@ -97,8 +97,8 @@ export async function drawInText(
 
 /** Somebody makes a board that is a drawing on another computer. */
 export async function drawBoard(
-  server: TestServer,
-  { id, name }: { id: string; name: string },
+  server: Elsewhere,
+  { id, name, priority = 'low' }: { id: string; name: string; priority?: string },
   drawn: readonly Drawn[],
 ): Promise<{ drawingId: string }> {
   const drawing = drawingWith(`drw_${id}`, drawn);
@@ -109,7 +109,7 @@ export async function drawBoard(
     description: '',
     topicIds: [],
     subpageIds: [],
-    priority: 'low',
+    priority,
     hiddenRelationshipIds: [],
     drawingIds: [drawing['id']],
     datesSetAt: null,
@@ -120,7 +120,7 @@ export async function drawBoard(
 }
 
 /** Replaces everything that is drawn there. The picture from before does not come along. */
-export const redraw = (server: TestServer, id: string, drawn: readonly Drawn[]): Promise<Row> =>
+export const redraw = (server: Elsewhere, id: string, drawn: readonly Drawn[]): Promise<Row> =>
   saveElsewhere(server, 'drawings', id, ({ createdAt }) => ({
     ...drawingWith(id, drawn),
     createdAt,
@@ -128,7 +128,7 @@ export const redraw = (server: TestServer, id: string, drawn: readonly Drawn[]):
 
 /** Adds blocks at the end of a concept's document that cannot be entered by hand. */
 export async function addStoredBlocks(
-  server: TestServer,
+  server: Elsewhere,
   conceptId: string,
   added: readonly unknown[],
 ): Promise<unknown[]> {

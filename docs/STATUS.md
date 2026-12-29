@@ -1,10 +1,10 @@
 # Status
 
-_Last updated: 2026-12-29. It only has what is true now, because Git has the history. A test limits its length._
+_Last updated: 2026-12-30. It only has what is true now, because Git has the history. A test limits its length._
 
 **Phase:** published for the user on 2026-12-26, on his own Cloudflare account, and in use. Since then every version that is finished goes there. The newest one
-takes drawing away from AIs: they see everything and guide him, and he draws himself ([decision 0017](decisions/0017-only-the-user-draws.md)). The version before the server, which
-kept everything in the browser, is the tag `before-server`.
+adds Draft, a second workspace for what does not last ([decision 0018](decisions/0018-draft.md)). The one before took drawing away from AIs: they see everything and guide him, and he draws himself
+([decision 0017](decisions/0017-only-the-user-draws.md)). The version before the server, which kept everything in the browser, is the tag `before-server`.
 
 ## What there is
 
@@ -15,7 +15,7 @@ and "Mentioned in" shows where that was done. A board is a graph of concepts or 
 concepts can be copied from one graph to another. The tables of concepts, questions and boards can be filtered with
 conditions that are joined by "and" and "or", and the menu of a column header sets what new records begin with. An empty text can start with a template, such as "Design problem", and long ones have an outline, boxes
 and parts that fold. Text from Notion and similar websites keeps its form when it is pasted. A complete interview problem can be practised with a
-clock, and the attempt stays with its review. Every AI that speaks the open standard MCP can be connected with the password, to read everything, or to change it as well ([ai.md](ai.md)). "AI activity" lists what each has done, with "Undo all". Programs can use
+clock, and the attempt stays with its review. Draft has all of that except questions and practice, with data of its own, and "Clean up" throws away what is not High there. Every AI that speaks the open standard MCP can be connected with the password, to read everything, or to change it as well ([ai.md](ai.md)). "AI activity" lists what each has done, with "Undo all". Programs can use
 everything with a key ([api.md](api.md)).
 
 `npm start` runs the same app on the user's computer, with its data in `~/.haostudy`, and tools look into the data of both, back it up and bring it back
@@ -55,7 +55,8 @@ nothing was lost. What goes wrong on the server is under Observability at Cloudf
 - On the free plan, the published app can store about 33,000 records a day. Restoring a larger backup goes on the next day, when the same file is
   chosen again. A program should stay below 500 searches a day.
 - Undo history ends when the app is closed. Ctrl+Z does not undo restoring an earlier text; the message and the history do.
-- Files that nothing uses any more are only deleted by a command (`npm run tool -- clean-files`), and not in the published app.
+- Files that nothing uses any more are only deleted by a command (`npm run tool -- clean-files`), and not in the published app. So "Clean up" and emptying the trash of Draft free the database, but not
+  the space for images (9 GB for both workspaces).
 - The website is copied before each release, and Cloudflare can go back to every minute of the last 7 days. The app reminds of downloading a backup after a week.
   The user has decided on 2026-12-29 that this is enough: do not propose a backup every night ([decision 0016](decisions/0016-merging-publishes.md)).
 - The demo content for topics other than Redis was written by a smaller model and only spot-checked. Do not

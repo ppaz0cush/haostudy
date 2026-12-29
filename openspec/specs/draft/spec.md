@@ -1,0 +1,117 @@
+# Draft
+
+## Purpose
+
+A second workspace for brainstorming and temporary notes. It works like the main one, but nothing in it is practiced, nothing of it turns up there, and most of it can be thrown away at once.
+
+## Requirements
+
+### Requirement: Everything but questions
+
+The app SHALL have a second workspace called Draft under `/draft`, with the same concepts, connections, boards, drawings, texts, topics, pages, templates, saved views, side panel, search, history and trash as the main one. It SHALL have no questions, no practice and no revision, and mention none of them.
+
+#### Scenario: The first time
+
+- **WHEN** the user opens Draft for the first time
+- **THEN** it is empty, except for the kinds of connections that everybody begins with
+
+#### Scenario: An address about questions
+
+- **WHEN** the user opens `/draft/questions` or `/draft/revision`
+- **THEN** the app says that there is no page at this address
+
+#### Scenario: A question for Draft
+
+- **WHEN** a program or an AI wants to store a question, a review, an attempt or a page for questions in Draft
+- **THEN** the server refuses it and says that questions belong in the main workspace
+
+### Requirement: Nothing gets into the other workspace
+
+What is in one workspace SHALL NOT appear in the other one: not in lists, numbers, the search, the history, the trash or the AI activity, not with its address, and not for a program or an AI that asks about the other one. The password, the settings, who has access and the space for files SHALL be the same for both.
+
+#### Scenario: Searching
+
+- **WHEN** the user searches in one workspace for words that are only in the other one
+- **THEN** nothing is found
+
+#### Scenario: The address of something in the other workspace
+
+- **WHEN** the user opens a concept with an address that names the wrong workspace
+- **THEN** the app says that it does not exist
+
+#### Scenario: Concepts that were copied in the other workspace
+
+- **WHEN** the user pastes them on a board
+- **THEN** none is placed, and the app says in which workspace they are
+
+### Requirement: Going from one to the other
+
+The sidebar SHALL say in which workspace the user is and lead to the other one, as G and D and Ctrl+K do. Draft SHALL have a color there, and its name in the title of the tab, because everything else looks the same.
+
+#### Scenario: There and back
+
+- **WHEN** the user goes to the other workspace and comes back
+- **THEN** he is where he was, with the same page and side panel
+
+#### Scenario: Right after writing
+
+- **WHEN** the user goes to the other workspace right after typing
+- **THEN** the text is saved before
+
+#### Scenario: Without a connection
+
+- **WHEN** the server cannot be reached
+- **THEN** the app stays where it is and says why, and the user can go on writing
+
+#### Scenario: Both at once
+
+- **WHEN** the user opens the other workspace in a new tab with Ctrl+click
+- **THEN** both can be used at the same time, and what is written in one tab stays in its workspace
+
+### Requirement: Mark as High
+
+“Mark as High” in Draft SHALL give the priority High to every concept that is on a board with the priority High. On a drawing, that is every concept to which a shape leads.
+
+#### Scenario: Taking it back
+
+- **WHEN** the user undoes it
+- **THEN** all of these concepts have the priority from before, in one step
+
+#### Scenario: Nothing to do
+
+- **WHEN** every such concept is High already, or no board is High
+- **THEN** the app says which of both it is
+
+### Requirement: Clean up
+
+“Clean up” in Draft SHALL move every board that is not High to the trash, and every concept that is neither High nor on a High board, whether or not “Mark as High” was used before. It SHALL show what goes and how much stays before anything happens.
+
+#### Scenario: Looking first
+
+- **WHEN** the user chooses “Clean up”
+- **THEN** a dialog names every board and every concept that would go, and warns when nothing would stay
+- **AND** nothing has happened when he closes it
+
+#### Scenario: Something was changed in between
+
+- **WHEN** something on the list has become High before the user agrees, also on another computer
+- **THEN** it stays, and nothing goes that was not on the list
+
+#### Scenario: Bringing it back
+
+- **WHEN** the user chooses “Undo”, or restores the entry in the trash
+- **THEN** all of it is back, with the places on the boards
+
+#### Scenario: Nobody can tell what is needed
+
+- **WHEN** the server cannot be reached, or a drawing with the priority High cannot be read
+- **THEN** nothing goes, and the app says why
+
+### Requirement: Backups of Draft
+
+A backup from the settings SHALL contain the workspace in which it is made. The one of Draft SHALL have no settings, and the app SHALL NOT remind of it.
+
+#### Scenario: The wrong workspace
+
+- **WHEN** the user wants to restore a backup in the other workspace
+- **THEN** the app refuses it and says where it belongs, and nothing is changed

@@ -4,11 +4,11 @@ A backup is one archive with everything that you know. It needs neither the app 
 This page is about the data on your computer and about taking a published app home. Copies that Cloudflare keeps are in
 [deployment.md](deployment.md).
 
-| Way                         | What it is for                                    | Contains                                          |
-| --------------------------- | ------------------------------------------------- | ------------------------------------------------- |
-| Settings, _Data and backup_ | Now and then, and to move to another installation | All present data and settings                     |
-| [Every day](#every-day)     | By itself, while the app on your computer runs    | Everything, except for [this](#what-is-not-in-it) |
-| `npm run tool -- backup`    | The same, whenever you want                       | The same                                          |
+| Way                         | What it is for                                    | Contains                                            |
+| --------------------------- | ------------------------------------------------- | --------------------------------------------------- |
+| Settings, _Data and backup_ | Now and then, and to move to another installation | All present data and settings. In Draft, only Draft |
+| [Every day](#every-day)     | By itself, while the app on your computer runs    | Everything, except for [this](#what-is-not-in-it)   |
+| `npm run tool -- backup`    | The same, whenever you want                       | The same                                            |
 
 A copy on the same disk does not survive the disk. Both put their archives next to the data (`~/.haostudy/backups`), so
 [choose a second folder](#a-second-folder), or name another one: `npm run tool -- backup --to <folder>`.
@@ -18,8 +18,8 @@ A copy on the same disk does not survive the disk. Both put their archives next 
 | In the archive                                               | What it is                                                                                                                    |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | `index.html`, `concepts`, `questions`, `documents`, `boards` | Pages for reading, once for a browser and once as Markdown, with images and drawings. Of boards, only those that are drawings |
-| `data.json`, `files`                                         | All present data and the original files. This is what Settings downloads and restores                                         |
-| `database.sql`, `other-files`                                | All data as SQL: also earlier versions, deleted things, data that was put aside, and settings                                 |
+| `data.json`, `files`                                         | All present data of the main workspace and the original files. This is what Settings downloads and restores                   |
+| `database.sql`, `other-files`                                | All data as SQL: also Draft, earlier versions, deleted things, data that was put aside, and settings                          |
 | `manifest.json`                                              | What is in here, from which version, with the SHA-256 of every file                                                           |
 
 ### What is not in it
@@ -34,7 +34,7 @@ nobody should get in with it. An installation that is restored keeps its own pas
 **Only one thing is gone?** The trash and "Version history…" in the app bring it back, and nothing that was written since is lost. A backup replaces everything.
 
 **In the app,** also in a published one: Settings, Data and backup, _Restore a backup_. It takes the archive of the command as well, but only the present
-data out of it, without earlier versions. What was there before stays under _Earlier data_.
+data out of it, without earlier versions and without Draft. What was there before stays under _Earlier data_. What was downloaded in Draft is restored there.
 
 **With the history, on this computer.** Stop the app first:
 
