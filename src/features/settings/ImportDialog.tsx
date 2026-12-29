@@ -15,25 +15,6 @@ import { replaceData } from './replace-data';
 
 export const KEPT = 'The current data is kept, and you can bring it back here afterwards.';
 
-const TEXTS = {
-  backup: {
-    title: 'Replace everything with this backup?',
-    origin: 'This backup',
-    again: 'This backup was already restored',
-    confirm: 'Restore backup',
-    progress: 'Restoring the backup',
-    failure: 'The backup could not be restored',
-  },
-  browser: {
-    title: 'Replace everything with the data from this browser?',
-    origin: 'This browser',
-    again: 'This data was already imported',
-    confirm: 'Import',
-    progress: 'Copying your knowledge',
-    failure: 'The data could not be imported',
-  },
-} as const;
-
 /** Everything that is ready to replace the current data. */
 export interface ImportPlan {
   snapshot: WorkspaceSnapshot;
@@ -44,21 +25,19 @@ export interface ImportPlan {
 }
 
 interface ImportDialogProps {
-  from: keyof typeof TEXTS;
   plan: ImportPlan;
   onClose: () => void;
 }
 
 /** Shows what would happen, before anything is replaced. */
-export function ImportDialog({ from, plan, onClose }: ImportDialogProps) {
+export function ImportDialog({ plan, onClose }: ImportDialogProps) {
   const { snapshot, source, settings, notes } = plan;
-  const texts = TEXTS[from];
   const earlier = findEarlierImport(source);
   const start = () => {
     onClose();
     void replaceData({
-      label: texts.progress,
-      failure: texts.failure,
+      label: 'Restoring the backup',
+      failure: 'The backup could not be restored',
       run: (onProgress) => replaceWorkspace(snapshot, { source, settings, onProgress }),
     });
   };
@@ -67,7 +46,7 @@ export function ImportDialog({ from, plan, onClose }: ImportDialogProps) {
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={texts.title}
+      title="Replace everything with this backup?"
       className="w-[min(32rem,calc(100vw-2rem))]"
       footer={
         <>
@@ -75,16 +54,16 @@ export function ImportDialog({ from, plan, onClose }: ImportDialogProps) {
             Cancel
           </Button>
           <Button variant="primary" autoFocus={earlier === null} onClick={start}>
-            {texts.confirm}
+            Restore backup
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-3 overflow-y-auto px-4 pt-1 pb-2">
-        <Comparison origin={texts.origin} snapshot={snapshot} />
+        <Comparison snapshot={snapshot} />
         {earlier && (
           <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-danger">
-            {`${texts.again} ${describeEarlier(earlier)}`}
+            {`This backup was already restored ${describeEarlier(earlier)}`}
           </p>
         )}
         {notes.length === 0 ? (
@@ -103,9 +82,7 @@ export function ImportDialog({ from, plan, onClose }: ImportDialogProps) {
         )}
         <p className="text-fg-muted">
           {KEPT}
-          {from === 'backup' &&
-            SPACE === 'main' &&
-            ' Appearance and behavior are set as they are in the backup.'}
+          {SPACE === 'main' && ' Appearance and behavior are set as they are in the backup.'}
         </p>
       </div>
     </Dialog>
@@ -118,7 +95,7 @@ const describeEarlier = ({ isCurrent, at }: EarlierImport): string =>
     : `before. With everything that you changed in it, it was put aside on ${formatDateTime(at)}, and you can bring it back under “Earlier data”.`;
 
 /** Two similar sets of data are easy to confuse. */
-function Comparison({ origin, snapshot }: { origin: string; snapshot: WorkspaceSnapshot }) {
+function Comparison({ snapshot }: { snapshot: WorkspaceSnapshot }) {
   const next = summarize(snapshot.collections);
   const current = summarizeCurrent();
   const date = (value: string | null) => (value ? formatDateTime(value) : 'Never');
@@ -138,7 +115,7 @@ function Comparison({ origin, snapshot }: { origin: string; snapshot: WorkspaceS
             <th>
               <span className="sr-only">What it contains</span>
             </th>
-            <th className="py-1.5 pr-4 font-medium">{origin}</th>
+            <th className="py-1.5 pr-4 font-medium">This backup</th>
             <th className="py-1.5 font-medium">Current data</th>
           </tr>
         </thead>

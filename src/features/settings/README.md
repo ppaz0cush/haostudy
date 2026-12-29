@@ -5,10 +5,9 @@
 - `TopicSettings` and `ConnectionSettings` manage topics and kinds of connection. Both are workspace data.
 - The section Templates is `features/templates`. It has a second part in its address, for the template that is open.
 - `DataSettings` shows how much is stored, leads to the trash (`features/history`), and replaces the workspace. `StorageUse` shows how much space is
-  left. `BackupSettings` downloads and restores backups. `EarlierData` lists everything that was replaced. `BrowserDataSettings` offers
-  what versions until December 2026 have left in the browser, and never offers to delete it.
-- `ImportDialog` compares a backup or the data of the browser with the current data before it replaces anything, and warns when the same
-  was imported before (`findEarlierImport` in `src/data/workspace.ts`).
+  left. `BackupSettings` downloads and restores backups. `EarlierData` lists everything that was replaced.
+- `ImportDialog` compares a backup with the current data before it replaces anything, and warns when the same
+  was restored before (`findEarlierImport` in `src/data/workspace.ts`).
 - **Whatever replaces the workspace goes through `replaceData`.** It blocks the app meanwhile, because a change made then would not be
   in the new data, and says that nothing has changed when it fails.
 - A button that opens a dialog after some work must not be `disabled` meanwhile: it would lose the focus, and the dialog could not give it

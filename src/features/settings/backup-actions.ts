@@ -15,6 +15,7 @@ import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 
 const NAME = SPACE === 'draft' ? 'haostudy-draft' : 'haostudy-backup';
+const UNSAVED = 'haostudy-unsaved-changes';
 
 export const describeSize = ({ concepts, questions, boards }: KeptWorkspace['counts']): string =>
   [
@@ -69,7 +70,7 @@ export async function downloadBackup(): Promise<void> {
 /** Without the server, there is at least what only this browser has. */
 async function downloadUnsaved(reason: unknown): Promise<void> {
   try {
-    downloadFile((await rescueData()).file, 'haostudy-unsaved-changes', 'zip');
+    downloadFile((await rescueData()).file, UNSAVED, 'zip');
     toast({
       title: 'Only what is not saved was downloaded',
       description: `${reasonOf(reason)} Keep the file until everything is saved, and download a backup then.`,
@@ -87,14 +88,11 @@ export async function downloadEarlierData(keptId: Id): Promise<void> {
   }
 }
 
-/** Data of earlier versions is handed over as it is, whether or not it could be restored. */
-export async function downloadBrowserData(
-  create: () => Promise<Backup>,
-  name: string,
-): Promise<void> {
+/** With what is not saved exactly as it was written, although this version could not read it. */
+export async function downloadUnreadable(): Promise<void> {
   try {
-    const { file, problem, missingFiles } = await create();
-    downloadFile(file, name, 'zip');
+    const { file, problem, missingFiles } = await rescueData();
+    downloadFile(file, UNSAVED, 'zip');
     const problems = [
       ...(problem ? [problem] : []),
       ...(missingFiles.length > 0
