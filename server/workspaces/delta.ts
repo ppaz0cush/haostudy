@@ -18,7 +18,7 @@ const START_OVER = '{"reload":true}';
  * unfinished import says what is imported, so it stays.
  */
 export const LOAD_AGAIN = `UPDATE workspaces SET head = ?1, log_head = ?1, log_revision = revision
-  WHERE status <> 'importing'`;
+  WHERE status NOT LIKE '%importing'`;
 
 interface LogRow {
   table_name: TableName;

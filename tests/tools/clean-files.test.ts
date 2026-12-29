@@ -112,7 +112,7 @@ it('deletes what was taken out of a text, once nothing has used it for 30 days',
   writeFileSync(note, readFileSync(note, 'utf8').replaceAll(/"20\d\d-/g, '"2020-'));
   // The image in a text has the same content as the copy, so both stay.
   expect(await clean(folder, 'yes')).toMatchObject({
-    data: { files: [{ name: 'unshown.txt', ids: ['att_unshown'] }], waiting: [], deleted: true },
+    data: { files: [{ name: 'unshown.txt' }], waiting: [], deleted: true },
   });
   expect(await query(RECORDS)).toEqual(before.filter(({ id }) => id !== 'att_unshown'));
   expect(await listFiles(folder)).toEqual(contents.filter((key) => key !== keyOfFile(unshown)));
@@ -121,4 +121,42 @@ it('deletes what was taken out of a text, once nothing has used it for 30 days',
   expect(await query(HEAD)).not.toEqual(head);
   expect(putAside).not.toEqual([]);
   expect(await query(PUT_ASIDE)).toEqual(putAside);
+});
+
+it('deletes what nothing in Draft uses, and leaves what only Draft still shows', async () => {
+  const folder = await filledData();
+  const add = async (name: string, ...statuses: string[]) => {
+    const sha256 = sha256Of(name);
+    await withRuntime(folder, async ({ files }) => {
+      await files.put(keyOfFile(sha256), name);
+    });
+    changeByHand(folder, "INSERT INTO files VALUES (?, 1, '2020-01-01T00:00:00.000Z')", sha256);
+    const record = `INSERT INTO attachments SELECT id, 'att_${name}', ?, 'text/plain', 1, ?, created_at, 0
+      FROM workspaces WHERE status = ?`;
+    for (const status of statuses) changeByHand(folder, record, name, sha256, status);
+  };
+  // A backup was restored in both, and only Draft still shows this image.
+  await add('shown', 'current', 'draft-current');
+  await add('unshown', 'draft-current');
+  changeByHand(
+    folder,
+    `INSERT INTO documents (workspace_id, id, format, format_version, blocks, plain_text, created_at, updated_at, revision, written_by)
+     SELECT id, 'doc_draft', 'blocknote', 1, ?, '', created_at, created_at, 1, 'browser' FROM workspaces WHERE status = 'draft-current'`,
+    JSON.stringify([{ type: 'image', props: { url: 'attachment:att_shown' } }]),
+  );
+  makeFilesOld(folder);
+
+  await clean(folder, 'yes');
+  const note = join(folder.state, 'unused-since.json');
+  writeFileSync(note, readFileSync(note, 'utf8').replaceAll(/"20\d\d-/g, '"2020-'));
+  expect(await clean(folder, 'yes')).toMatchObject({
+    data: { files: [{ name: 'unshown' }], waiting: [], deleted: true },
+  });
+  const { db, close } = await openLocal(folder);
+  const left = db.prepare(
+    `SELECT a.id FROM attachments a JOIN workspaces w ON w.id = a.workspace_id WHERE w.status = 'draft-current'`,
+  );
+  expect(left.all()).toEqual([{ id: 'att_shown' }]);
+  await close();
+  expect(await listFiles(folder)).toContain(keyOfFile(sha256Of('shown')));
 });

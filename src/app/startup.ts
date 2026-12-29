@@ -11,6 +11,7 @@ import {
   watchForChanges,
   withSimulation,
 } from '@/data';
+import { SPACE } from '@/shared/config/space';
 import { reportFailures } from './report-failures';
 
 /** What to show first. */
@@ -29,7 +30,11 @@ const gateway = withSimulation(createServerGateway(connection, browserCopy));
 /** Loads the workspace into memory, or finds out what is missing for that. */
 export async function startApp(): Promise<StartState> {
   try {
-    if (!(await startWorkspace(gateway))) return { step: 'welcome' };
+    if (!(await startWorkspace(gateway))) {
+      // It is there from the beginning (server/migrations/0016_draft.sql), and nobody has to choose what is in it.
+      if (SPACE === 'draft') throw new Error('Draft is missing on the server.');
+      return { step: 'welcome' };
+    }
   } catch (error) {
     if (!(error instanceof SignedOutError)) return { step: 'error', error };
     // It has a screen of its own at the start.
@@ -41,7 +46,8 @@ export async function startApp(): Promise<StartState> {
       return { step: 'error', error: reason };
     }
   }
-  watchForChanges();
+  // The backup that it reminds of does not contain Draft.
+  if (SPACE === 'main') watchForChanges();
   startSettings();
   void watchComputer();
   reportFailures();

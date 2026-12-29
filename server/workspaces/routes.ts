@@ -29,6 +29,7 @@ import {
   createWorkspace,
   deleteWorkspace,
   describeCurrentWorkspace,
+  isCurrent,
   positionOf,
   requireWorkspace,
 } from './workspaces';
@@ -217,12 +218,12 @@ export const workspaceRoutes = createRouter()
     async (c) => {
       const since = c.req.valid('query');
       const workspace = await requireWorkspace(c.env.DB, c.req.valid('param').id);
-      if (workspace.status !== 'current') {
+      if (!isCurrent(workspace)) {
         throw new ApiError('workspace_replaced', 'All data was replaced since then');
       }
-      const isCurrent = workspace.revision === since.revision && workspace.head === since.head;
+      const isUpToDate = workspace.revision === since.revision && workspace.head === since.head;
       // The usual answer, many times a day. It must not cost more than one row.
-      if (isCurrent) return c.json({ ...positionOf(workspace), changes: [] }, 200);
+      if (isUpToDate) return c.json({ ...positionOf(workspace), changes: [] }, 200);
       return sendJson(c, await readDelta(c.env.DB, workspace, since));
     },
   )

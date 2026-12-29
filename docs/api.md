@@ -40,6 +40,13 @@ export HAOSTUDY=http://localhost:5180/api/v1 HAOSTUDY_KEY=hsk_…
 api() { curl -sS -H "Authorization: Bearer $HAOSTUDY_KEY" -H 'Content-Type: application/json' -X "$1" "$HAOSTUDY$2" "${@:3}"; }
 ```
 
+The second workspace of the user, Draft, has the same routes under `/draft/api/v1`. It is for what does not last, has no questions, and neither of both knows what is in the other one
+([why](decisions/0018-draft.md)):
+
+```bash
+export HAOSTUDY=http://localhost:5180/draft/api/v1
+```
+
 ## Reading
 
 ```bash

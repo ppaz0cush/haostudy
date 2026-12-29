@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { routes } from '@/navigation';
+import { BASE, HAS_QUESTIONS } from '@/shared/config/space';
 import { RouteError } from './shell/RouteError';
 import { AppShell } from './shell/AppShell';
 
@@ -26,32 +27,39 @@ const history = () => import('@/features/history/pages');
 const aiActivity = () => import('@/features/ai-activity/pages');
 const settings = () => import('@/features/settings/pages');
 
-export const router = createBrowserRouter([
-  {
-    element: <AppShell />,
-    errorElement: <RouteError />,
-    hydrateFallbackElement: <></>,
-    children: [
-      { index: true, element: <Navigate to={routes.knowledge} replace /> },
-      page('knowledge', knowledge, 'KnowledgePage'),
-      page('knowledge/pages/:subpageId', knowledge, 'KnowledgePage'),
-      page('concepts/:conceptId', knowledge, 'ConceptPage'),
-      page('questions', questions, 'QuestionsPage'),
-      page('questions/pages/:subpageId', questions, 'QuestionsPage'),
-      page('questions/:questionId', questions, 'QuestionPage'),
-      page('questions/:questionId/attempts/:attemptId', questions, 'AttemptPage'),
-      page('boards', boards, 'BoardsPage'),
-      page('boards/pages/:subpageId', boards, 'BoardsPage'),
-      page('boards/:boardId', boards, 'BoardPage'),
-      page('explore/:centerId', exploration, 'ExplorePage'),
-      page('topics/:topicId/:tab?', revision, 'TopicPage'),
-      page('revision', revision, 'RevisionPage'),
-      page('revision/practice', revision, 'PracticePage'),
-      page('trash', history, 'TrashPage'),
-      page('ai-activity', aiActivity, 'AiActivityPage'),
-      page('ai-activity/:jobId', aiActivity, 'AiJobPage'),
-      page('settings/:section?/:itemId?', settings, 'SettingsPage'),
-      { path: '*', element: <RouteError notFound /> },
-    ],
-  },
-]);
+const aboutQuestions = [
+  page('questions', questions, 'QuestionsPage'),
+  page('questions/pages/:subpageId', questions, 'QuestionsPage'),
+  page('questions/:questionId', questions, 'QuestionPage'),
+  page('questions/:questionId/attempts/:attemptId', questions, 'AttemptPage'),
+  page('revision', revision, 'RevisionPage'),
+  page('revision/practice', revision, 'PracticePage'),
+];
+
+export const router = createBrowserRouter(
+  [
+    {
+      element: <AppShell />,
+      errorElement: <RouteError />,
+      hydrateFallbackElement: <></>,
+      children: [
+        { index: true, element: <Navigate to={routes.knowledge} replace /> },
+        page('knowledge', knowledge, 'KnowledgePage'),
+        page('knowledge/pages/:subpageId', knowledge, 'KnowledgePage'),
+        page('concepts/:conceptId', knowledge, 'ConceptPage'),
+        page('boards', boards, 'BoardsPage'),
+        page('boards/pages/:subpageId', boards, 'BoardsPage'),
+        page('boards/:boardId', boards, 'BoardPage'),
+        page('explore/:centerId', exploration, 'ExplorePage'),
+        page('topics/:topicId/:tab?', revision, 'TopicPage'),
+        page('trash', history, 'TrashPage'),
+        page('ai-activity', aiActivity, 'AiActivityPage'),
+        page('ai-activity/:jobId', aiActivity, 'AiJobPage'),
+        page('settings/:section?/:itemId?', settings, 'SettingsPage'),
+        ...(HAS_QUESTIONS ? aboutQuestions : []),
+        { path: '*', element: <RouteError notFound /> },
+      ],
+    },
+  ],
+  { basename: BASE },
+);

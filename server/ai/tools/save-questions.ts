@@ -41,6 +41,7 @@ For other things: edit_text changes the answer to a question that exists (with t
       .max(MOST_AT_ONCE)
       .meta({ description: 'What to create or change, in one step' }),
   }),
+  isOnlyForMain: true,
   covers: ['POST /questions', 'PATCH /questions/{id}'],
   run({ editor, origin }, { questions }) {
     requireShortEnough(questions.flatMap((it) => [it.title, it.note, it.answer]));

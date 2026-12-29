@@ -1,5 +1,6 @@
 import { transact, undoHandle } from '@/data';
 import { deleteTopic, updateTopic, type Id, type Topic, type TopicPatch } from '@/domain';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import { toast } from '@/shared/ui/toast';
 
 /** Changes to topics made from the interface, with their wording and undo. */
@@ -14,7 +15,9 @@ export const topicActions = {
     transact({ label: 'Delete topic' }, (tx) => deleteTopic(tx, topic.id));
     toast({
       title: `Deleted topic “${topic.name}”`,
-      description: 'It is in the trash. Its concepts, questions and boards were kept.',
+      description: HAS_QUESTIONS
+        ? 'It is in the trash. Its concepts, questions and boards were kept.'
+        : 'It is in the trash. Its concepts and boards were kept.',
       action: { label: 'Undo', onClick: undoHandle() },
     });
   },

@@ -1,3 +1,4 @@
+export { hrefOf, openTab, pathOf } from './address';
 export { peekHref, peekTargetOf, setPeekList, usePeek, usePeekList, type PeekTarget } from './peek';
 export { usePagePassage, type PassageTarget } from './passage';
 export { BackButton } from './BackButton';

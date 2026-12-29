@@ -3,6 +3,7 @@ import { Compass } from 'lucide-react';
 import { useMemo } from 'react';
 import { useParams } from 'react-router';
 import { useConcept, useQuestion } from '@/data';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { EmptyState } from '@/shared/ui/feedback';
 import { conceptCenter, questionCenter } from './exploration-center';
@@ -24,7 +25,11 @@ export function ExplorePage() {
       <EmptyState
         icon={Compass}
         title="What you explored no longer exists"
-        description="Choose a concept or a question and explore from there."
+        description={
+          HAS_QUESTIONS
+            ? 'Choose a concept or a question and explore from there.'
+            : 'Choose a concept and explore from there.'
+        }
         className="flex-1"
       />
     );

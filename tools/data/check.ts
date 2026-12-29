@@ -21,8 +21,17 @@ export function readDatabase<T>(file: string, read: (db: DatabaseSync) => T): T 
 const countIn = (db: DatabaseSync, table: string): number =>
   hasTable(db, table) ? countRows(db, table) : 0;
 
+/** Draft is there from the beginning, so it only counts once something was stored in it. */
 const hasData = (file: string): boolean =>
-  existsSync(file) && readDatabase(file, (db) => countIn(db, 'workspaces')) > 0;
+  existsSync(file) &&
+  readDatabase(
+    file,
+    (db) =>
+      hasTable(db, 'workspaces') &&
+      db
+        .prepare("SELECT 1 FROM workspaces WHERE status <> 'draft-current' OR revision > 1")
+        .get() !== undefined,
+  );
 
 /** Every complete database with data in it, wherever it is in the folder. */
 const findDatabases = ({ path, app, versions, restoring }: DataFolder): string[] =>

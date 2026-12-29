@@ -2,6 +2,7 @@ import { boardScope, createNewConcept, transact, useEntities } from '@/data';
 import { isSameName, type Board, type Concept, type Id } from '@/domain';
 import { noteJustCreated } from '@/features/knowledge';
 import { routes } from '@/navigation';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker, type Option } from '@/shared/ui/OptionPicker';
 import { openPopover } from '@/shared/ui/overlays';
@@ -72,8 +73,12 @@ function LinkPicker({
   ];
   return (
     <OptionPicker
-      label="Concepts and questions"
-      placeholder="Find a concept or question, or name a new concept…"
+      label={HAS_QUESTIONS ? 'Concepts and questions' : 'Concepts'}
+      placeholder={
+        HAS_QUESTIONS
+          ? 'Find a concept or question, or name a new concept…'
+          : 'Find a concept, or name a new one…'
+      }
       multiple={false}
       options={options}
       value={[]}

@@ -27,6 +27,7 @@ export const getSettingsTool = defineTool({
     'What the user has chosen for how the app looks and behaves, with everything that can be chosen; how much space his data take; and when he has last downloaded a backup. The password, keys and connected AIs are not here, because only he can see them in the app.',
   effect: 'reads',
   input: z.strictObject({}),
+  isOnlyForMain: true,
   covers: ['GET /settings', 'GET /storage'],
   async run({ env }) {
     const [stored, storage] = await Promise.all([readSettings(env.DB), readStorageUse(env)]);

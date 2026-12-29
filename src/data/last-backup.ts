@@ -11,11 +11,15 @@ interface LastBackup {
   changedSince: IsoDateTime | null;
 }
 
-/** The same on all computers, see `settings.ts`. */
-export const useLastBackup = createPersistedStore<LastBackup>('last-backup', {
-  at: z.iso.datetime().nullable().catch(null),
-  changedSince: z.iso.datetime().nullable().catch(null),
-});
+/** The same on all computers, see `settings.ts`. It is about the main workspace: Draft neither reminds of a backup, nor changes this. */
+export const useLastBackup = createPersistedStore<LastBackup>(
+  'last-backup',
+  {
+    at: z.iso.datetime().nullable().catch(null),
+    changedSince: z.iso.datetime().nullable().catch(null),
+  },
+  { isShared: true },
+);
 
 export const isLastBackup = (key: string, value: unknown): boolean =>
   (key === 'at' || key === 'changedSince') &&

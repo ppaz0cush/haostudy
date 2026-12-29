@@ -8,6 +8,7 @@ import {
 } from '@/data';
 import { createTopic, moveBy, reorder, type Id } from '@/domain';
 import { topicActions } from '@/features/topics';
+import { HAS_QUESTIONS } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { colorEntries } from '@/shared/ui/color-menu';
@@ -28,7 +29,7 @@ export function TopicSettings() {
   return (
     <SettingGroup
       title="Topics"
-      description="Subjects that group concepts, questions and boards. Their order is the order in every list of topics."
+      description={`Subjects that group ${HAS_QUESTIONS ? 'concepts, questions' : 'concepts'} and boards. Their order is the order in every list of topics.`}
     >
       <ul>
         {topics.map((topic, index) => (
@@ -69,8 +70,8 @@ export function TopicSettings() {
               />
             </div>
             <span className="shrink-0 text-xs text-fg-faint">
-              {plural(concepts.get(topic.id)?.length ?? 0, 'concept')},{' '}
-              {plural(questions.get(topic.id)?.length ?? 0, 'question')}
+              {plural(concepts.get(topic.id)?.length ?? 0, 'concept')}
+              {HAS_QUESTIONS && `, ${plural(questions.get(topic.id)?.length ?? 0, 'question')}`}
             </span>
             <IconButton
               icon={Ellipsis}

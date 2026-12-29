@@ -155,7 +155,10 @@ describe('files that something needs', () => {
     addFile('w', 'att_2', 'b');
     addFile('w', 'att_3', 'b');
     addFile('kept', 'att_1', 'c');
-    expect([...findUsedFiles(db, new Set(['att_1', 'att_2'])).used].toSorted()).toEqual(['b', 'c']);
+    expect([...findUsedFiles(db, new Set(['w att_1', 'w att_2'])).used].toSorted()).toEqual([
+      'b',
+      'c',
+    ]);
   });
 
   it('are those that an earlier version shows, and nobody guesses when one cannot be found', () => {

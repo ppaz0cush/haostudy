@@ -1,10 +1,13 @@
 import { z } from '@hono/zod-openapi';
+import { DRAFT_PATH, spaceAt, type Space } from '@/domain';
 import { openJob } from '../activity/jobs';
 import { actorOf } from '../auth/access';
 import type { Session } from '../auth/sessions';
 import type { Env } from '../env';
 import { checksum } from '../http/changes';
+import { ApiError } from '../http/errors';
 import type { Editor } from '../shared/edit';
+import { inDraft } from '../workspaces/draft';
 
 /** What a tool does to the data. It decides who may use it, and what an AI is told about it. */
 export type Effect = 'reads' | 'changes' | 'deletes';
@@ -16,8 +19,10 @@ export interface ToolContext {
   env: Env;
   /** Who asks. Whether it may change something was checked before. */
   session: Session;
-  /** Where the app is, for addresses that the user can open. */
+  /** Where the app is, for addresses that the user can open. That of Draft ends with its path. */
   origin: string;
+  /** Which workspace it is about. `env` only knows this one. */
+  space: Space;
 }
 
 /** What the protocol can send besides JSON. */
@@ -50,6 +55,8 @@ interface Definition<S extends z.ZodObject, C extends ToolContext, E extends Eff
   output?: z.ZodObject;
   /** Is said together with what is wrong with an input. For what an AI could not guess, such as why it cannot do something here. */
   ifWrong?: string;
+  /** Draft has nothing like it, or it is the same in both workspaces. All other tools can be used for either. */
+  isOnlyForMain?: true;
   /** What an AI can do with it instead of using the API. A test names the routes that no tool has. */
   covers: readonly Route[];
   run: (context: C, input: z.output<S>) => Promise<object>;
@@ -57,10 +64,55 @@ interface Definition<S extends z.ZodObject, C extends ToolContext, E extends Eff
 
 export type Tool = Definition<z.ZodObject, ToolContext, Effect>;
 
+const workspace = z.enum(['main', 'draft']).optional().meta({
+  description:
+    'Only "draft", when the user speaks of Draft: his second workspace, for thinking and for notes that do not last. Then send it with every call',
+});
+
+/** What a tool calls the thing that it is about, which can be an address. */
+const ADDRESSES = ['id', 'of'];
+const leadsToDraft = (given: Record<string, unknown>): boolean =>
+  ADDRESSES.some((name) => {
+    const address = given[name];
+    if (typeof address !== 'string' || !address.includes('/')) return false;
+    return spaceAt(URL.parse(address.trim(), 'http://localhost')?.pathname ?? '') === 'draft';
+  });
+
+/** Says where else something can be, because nobody would guess it. */
+const explain = (error: unknown, space: Space): unknown =>
+  error instanceof ApiError && error.code === 'not_found'
+    ? new ApiError(
+        'not_found',
+        space === 'draft'
+          ? `${error.message}. This was about Draft. For the main workspace, leave \`workspace\` out`
+          : `${error.message}. If it is in Draft, send \`workspace\`: "draft"`,
+      )
+    : error;
+
+/** One tool for both workspaces. It knows nothing of that: it gets a database that has only one of them. */
+export const forEachWorkspace = (tool: Tool): Tool => ({
+  ...tool,
+  input: tool.input.extend({ workspace }),
+  async run(context, { workspace: chosen, ...given }) {
+    const space = chosen === 'draft' || leadsToDraft(given) ? 'draft' : 'main';
+    try {
+      if (space === 'main') return await tool.run(context, given);
+      const answer = await tool.run(
+        { ...context, space, env: inDraft(context.env), origin: context.origin + DRAFT_PATH },
+        given,
+      );
+      const { value, content } = answer instanceof Answer ? answer : new Answer(answer);
+      return new Answer({ workspace: space, ...value }, ...content);
+    } catch (error) {
+      throw explain(error, space);
+    }
+  },
+});
+
 /** A tool that only reads. The compiler knows the input inside of the definition, and nobody has to know it outside. */
 export const defineTool = <S extends z.ZodObject>(
   definition: Definition<S, ToolContext, 'reads'>,
-): Tool => definition;
+): Tool => (definition.isOnlyForMain ? definition : forEachWorkspace(definition));
 
 interface ChangeContext extends ToolContext {
   /** Everything has to be saved with it (`edit`), so that the user can take back the whole job. */
@@ -77,28 +129,31 @@ export const defineChange = <S extends z.ZodObject>({
   input,
   run,
   ...rest
-}: Definition<S, ChangeContext, 'changes' | 'deletes'>): Tool => ({
-  ...rest,
-  input: input.extend({ job }),
-  async run(context, { job: name, ...given }) {
-    const { env, session } = context;
-    const opened = await openJob(env.DB, session, name as string);
-    const editor: Editor = {
-      db: env.DB,
-      actor: actorOf(session),
-      job: opened,
-      expected: null,
-      // Its answer can get lost, and the AI sends it again. So everything has to be saved with one `edit`.
-      repeatable: {
-        sessionId: session.id,
-        key: await checksum(`${rest.name} ${JSON.stringify(given)}`),
-        request: null,
-        job: opened.id,
-      },
-    };
-    // It was checked against the whole input, of which this is the part without the job.
-    const answer = await run({ ...context, editor }, given as z.output<S>);
-    // An answer that is repeated names the job that has done it.
-    return { job: opened.id, ...answer };
-  },
-});
+}: Definition<S, ChangeContext, 'changes' | 'deletes'>): Tool => {
+  const tool: Tool = {
+    ...rest,
+    input: input.extend({ job }),
+    async run(context, { job: name, ...given }) {
+      const { env, session, space } = context;
+      const opened = await openJob(env.DB, session, name as string);
+      const editor: Editor = {
+        db: env.DB,
+        actor: actorOf(session),
+        job: opened,
+        expected: null,
+        // Its answer can get lost, and the AI sends it again. So everything has to be saved with one `edit`.
+        repeatable: {
+          sessionId: session.id,
+          key: await checksum(`${space} ${rest.name} ${JSON.stringify(given)}`),
+          request: null,
+          job: opened.id,
+        },
+      };
+      // It was checked against the whole input, of which this is the part without the job.
+      const answer = await run({ ...context, editor }, given as z.output<S>);
+      // An answer that is repeated names the job that has done it.
+      return { job: opened.id, ...answer };
+    },
+  };
+  return rest.isOnlyForMain ? tool : forEachWorkspace(tool);
+};

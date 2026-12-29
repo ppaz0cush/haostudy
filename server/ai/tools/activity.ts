@@ -8,7 +8,7 @@ import { takeBack } from '../../activity/undo';
 import { actorOf } from '../../auth/access';
 import { pageQuery } from '../../http/schemas';
 import { nameInApi } from '../names';
-import { defineTool, type Tool } from '../tool';
+import { defineTool, forEachWorkspace } from '../tool';
 
 /** Even with long titles, so many fit into an answer. */
 const AT_ONCE = 20;
@@ -58,7 +58,7 @@ const undoInput = z.strictObject({
 });
 
 /** Undoing is part of the job that is undone, and no new one. */
-export const undoAiJobTool: Tool = {
+export const undoAiJobTool = forEachWorkspace({
   name: 'undo_ai_job',
   title: 'Undo all of a job',
   description: `Takes back everything that a job has changed, also a job of another AI. Only do it when the user asks for it. What was changed since, by him or somebody else, stays as it is, and \`stays\` says what that is and why; tell him about it. Only when \`job\` is there, it is certain who has changed it. What the job has created goes into the trash.
@@ -76,4 +76,4 @@ Two things only the user can do, in the app on the page /ai-activity: undo a job
     const stays = answer.stays.slice(0, EXPLAINED);
     return { ...answer, stays: stays.map((it) => ({ ...it, stays: inApi(it.stays) })) };
   },
-};
+});

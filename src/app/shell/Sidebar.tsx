@@ -1,6 +1,8 @@
 import { Moon, PanelLeft, Search, Sun } from 'lucide-react';
 import { NavLink } from 'react-router';
+import { DraftActions } from '@/features/draft';
 import { BackupReminder, UpdateNotice } from '@/features/settings';
+import { SPACE } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
 import { cn } from '@/shared/lib/cn';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
@@ -12,6 +14,7 @@ import { MAIN_PAGES, OTHER_PAGES, type AppPage } from './pages';
 import { SaveIndicator } from './SaveIndicator';
 import { SubpageLinks } from './SubpageLinks';
 import { toggleSidebar, useDialogs, useShell } from './shell-store';
+import { WorkspaceSwitcher, WorkspaceSwitcherIcon } from './WorkspaceSwitcher';
 
 const ITEM =
   'flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-fg-muted hover:bg-hover hover:text-fg';
@@ -42,6 +45,7 @@ export function Sidebar() {
           shortcut={SHORTCUTS.toggleSidebar.keys}
           onClick={toggleSidebar}
         />
+        <WorkspaceSwitcherIcon />
         <IconButton
           icon={Search}
           label="Search"
@@ -51,9 +55,11 @@ export function Sidebar() {
         {MAIN_PAGES.map((page) => (
           <IconLink key={page.path} page={page} side="right" />
         ))}
+        {SPACE === 'draft' && <DraftActions iconOnly />}
         <div className="mt-auto flex flex-col items-center gap-1">
           <UpdateNotice iconOnly />
-          <BackupReminder iconOnly />
+          {/* A backup does not contain Draft, so there is nothing to remind of. */}
+          {SPACE === 'main' && <BackupReminder iconOnly />}
           <span className="flex h-7 items-center">
             <SaveIndicator iconOnly />
           </span>
@@ -72,8 +78,8 @@ export function Sidebar() {
       style={{ width: sidebarWidth }}
       className="relative flex shrink-0 flex-col border-r border-line bg-panel"
     >
-      <div className="flex h-11 shrink-0 items-center pr-1.5 pl-3.5">
-        <span className="flex-1 font-semibold tracking-tight">HaoStudy</span>
+      <div className="flex h-11 shrink-0 items-center justify-between pr-1.5 pl-2">
+        <WorkspaceSwitcher />
         <IconButton
           icon={PanelLeft}
           label="Collapse sidebar"
@@ -103,9 +109,10 @@ export function Sidebar() {
             </NavLink>
           );
         })}
+        {SPACE === 'draft' && <DraftActions />}
       </div>
       <UpdateNotice />
-      <BackupReminder />
+      {SPACE === 'main' && <BackupReminder />}
       <div className="flex h-10 shrink-0 items-center border-t border-line pr-1.5 pl-3.5">
         <span className="flex-1 whitespace-nowrap">
           <SaveIndicator />

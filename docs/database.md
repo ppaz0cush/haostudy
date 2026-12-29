@@ -9,19 +9,19 @@ complete history, as plain SQL with comments. How records map to tables is in `s
 Two numbers grow independently: the **migrations of the database** (files in `server/migrations`), and the **version of the data format**, which
 says what a record looks like (`MIGRATIONS` in `src/contract/migrations.ts`).
 
-| What                                                    | Where                                              | Its version                                     | An older one                                                                             | A newer one, after going back                   |
-| ------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Records, settings, sessions, data that was put aside    | Database, `state` in the folder of the data        | Table `d1_migrations`                           | The start copies the database, and then migrates it                                      | The start refuses                               |
-| History, trash and AI activity                          | Tables `changes`, `content_versions`, `ai_changes` | `data_version` of each row                      | Stays as it was; the app upgrades what it shows                                          | The start has refused already                   |
-| Images and other files                                  | `state`, under their SHA-256                       | None: they never change                         | -                                                                                        | -                                               |
-| Copies from before updates, what `restore` has replaced | `copies`, `replaced`                               | As the database                                 | `restore`; the next start migrates it                                                    | `restore` refuses                               |
-| Backups                                                 | Where the user has put them                        | `schemaVersion` in `data.json`; `manifest.json` | The app upgrades it while it restores. The tool does too, or leaves it to the next start | Both refuse                                     |
-| Requests of an open tab                                 | -                                                  | Header `X-HaoStudy-Data-Version`                | The server refuses, and the tab asks to be reloaded                                      | The same                                        |
-| What a tab has not saved yet                            | `localStorage`, `haostudy:journal:…`               | `version` of each journal                       | Upgraded when the app is opened                                                          | Stays untouched until the newer version is back |
-| Files that are not saved yet                            | IndexedDB `haostudy-unsaved`                       | None: a changed `Attachment` would need one     | -                                                                                        | -                                               |
-| Copy of all records for a fast start                    | Cache `haostudy-copy`                              | `version`                                       | Ignored, and loaded again                                                                | Ignored, and loaded again                       |
-| Preferences, columns of tables, the running practice    | `localStorage`, `haostudy:<name>`                  | `version`; that of the data format for tables   | Every value is checked when it is read. What does not fit gets its default               | The same                                        |
-| Data of the version before the server (December 2026)   | IndexedDB `haostudy`                               | Data format × 10                                | The app offers to take it over, and never changes it (`src/data/legacy`)                 | Refused                                         |
+| What                                                                    | Where                                              | Its version                                     | An older one                                                                             | A newer one, after going back                   |
+| ----------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Records of both workspaces, settings, sessions, data that was put aside | Database, `state` in the folder of the data        | Table `d1_migrations`                           | The start copies the database, and then migrates it                                      | The start refuses                               |
+| History, trash and AI activity                                          | Tables `changes`, `content_versions`, `ai_changes` | `data_version` of each row                      | Stays as it was; the app upgrades what it shows                                          | The start has refused already                   |
+| Images and other files                                                  | `state`, under their SHA-256                       | None: they never change                         | -                                                                                        | -                                               |
+| Copies from before updates, what `restore` has replaced                 | `copies`, `replaced`                               | As the database                                 | `restore`; the next start migrates it                                                    | `restore` refuses                               |
+| Backups                                                                 | Where the user has put them                        | `schemaVersion` in `data.json`; `manifest.json` | The app upgrades it while it restores. The tool does too, or leaves it to the next start | Both refuse                                     |
+| Requests of an open tab                                                 | -                                                  | Header `X-HaoStudy-Data-Version`                | The server refuses, and the tab asks to be reloaded                                      | The same                                        |
+| What a tab has not saved yet                                            | `localStorage`, `haostudy:journal:…`               | `version` of each journal                       | Upgraded when the app is opened                                                          | Stays untouched until the newer version is back |
+| Files that are not saved yet                                            | IndexedDB `haostudy-unsaved`                       | None: a changed `Attachment` would need one     | -                                                                                        | -                                               |
+| Copy of all records for a fast start                                    | Cache `haostudy-copy`                              | `version`                                       | Ignored, and loaded again                                                                | Ignored, and loaded again                       |
+| Preferences, columns of tables, the running practice                    | `localStorage`, `haostudy:<name>`                  | `version`; that of the data format for tables   | Every value is checked when it is read. What does not fit gets its default               | The same                                        |
+| Data of the version before the server (December 2026)                   | IndexedDB `haostudy`                               | Data format × 10                                | The app offers to take it over, and never changes it (`src/data/legacy`)                 | Refused                                         |
 
 ## What has to be true after a change
 
@@ -43,6 +43,16 @@ says what a record looks like (`MIGRATIONS` in `src/contract/migrations.ts`).
   reported by any test.
 - **Whoever reads a backup without the app** finds what is new in a topic, concept, question or template: `tests/tools/pages.test.ts` asks for it, but not for boards.
 - **An open tab from before the update** cannot save in the old form. It is asked to reload, and what it had not saved is upgraded.
+
+## Two workspaces
+
+Every record belongs to a workspace (`workspace_id`), and `workspaces.status` says what that is. There is one that is `current`, those that were put aside when a backup was restored are `kept`, and one that an import is
+still filling is `importing`. [Draft](decisions/0018-draft.md) has the same three with `draft-` in front.
+
+- **A request is about one of both.** The code of the server only knows `'current'`, `'kept'` and `'importing'`, and for a request about Draft these words mean its own (`server/workspaces/draft.ts`). That is only true for statements
+  that go through `env.DB`, so compare a status in TypeScript with `isCurrent` and its neighbors.
+- **What has to see both** says so with `LIKE '%current'` or `NOT LIKE '%importing'`: the daily tidying, the files that are still needed, and every migration that changes records. One that names `'current'` would leave out Draft.
+- **Not separate** are settings, sessions, keys, and the content of files.
 
 ## Migrations of the database
 
@@ -94,6 +104,8 @@ refuses to delete it, and "Empty trash" there can fail because of that. Everythi
 there and brought back later has forgotten its drawing, which is then listed in the trash as belonging to nothing. A backup that is made there has the drawings, but not
 which boards they are.
 
+After going back to data format 17 without Draft (before `0016_draft.sql`), nothing leads to Draft, and nothing changes it. It is there again with the newer version. A tab that still shows it cannot save until then, and keeps what it has not saved.
+
 An unused column costs nothing; a lost one cannot be brought back. Going back to before the advanced filter
 (data format 9) leaves the conditions in the views, but that version does not show them, and "Update view" there saves a view without them. Views of boards (11) are not shown
 before that version, and a backup that it makes with them can only be restored from version 11 on. How to go back: [on the website](deployment.md#going-back),
@@ -126,7 +138,7 @@ head alone is not enough. A migration that changes records needs that, too, unle
 
 ```sql
 UPDATE workspaces SET head = 'reason-and-date', log_head = 'reason-and-date', log_revision = revision
-WHERE status <> 'importing';   -- LOAD_AGAIN in server/workspaces/delta.ts
+WHERE status NOT LIKE '%importing';   -- LOAD_AGAIN in server/workspaces/delta.ts
 ```
 
 The search follows the same log, so it prepares all texts again as well.

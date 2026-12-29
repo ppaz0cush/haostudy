@@ -7,6 +7,7 @@ import {
   type Settings,
   type WorkspaceSnapshot,
 } from '@/data';
+import { HAS_QUESTIONS, SPACE } from '@/shared/config/space';
 import { formatDateTime } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
@@ -102,7 +103,9 @@ export function ImportDialog({ from, plan, onClose }: ImportDialogProps) {
         )}
         <p className="text-fg-muted">
           {KEPT}
-          {from === 'backup' && ' Appearance and behavior are set as they are in the backup.'}
+          {from === 'backup' &&
+            SPACE === 'main' &&
+            ' Appearance and behavior are set as they are in the backup.'}
         </p>
       </div>
     </Dialog>
@@ -122,7 +125,7 @@ function Comparison({ origin, snapshot }: { origin: string; snapshot: WorkspaceS
   const rows = [
     ['Concepts', next.concepts, current.concepts],
     ['Connections', next.relationships, current.relationships],
-    ['Questions', next.questions, current.questions],
+    ...(HAS_QUESTIONS ? [['Questions', next.questions, current.questions] as const] : []),
     ['Boards', next.boards, current.boards],
     ['Last changed', date(next.changedAt), date(current.changedAt)],
   ] as const;

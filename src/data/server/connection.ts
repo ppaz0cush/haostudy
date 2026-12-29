@@ -34,7 +34,7 @@ export class RequestError extends Error {
 }
 
 interface Options {
-  /** Where the server is. The app is on the same address, so only programs need this. */
+  /** What comes before the path of the API. The app is on the same address, so it only says which workspace it means. */
   origin?: string;
   headers?: Record<string, string>;
   /** The half of the session that the page keeps (`SESSION_HEADER`). Asked every time, because another tab can sign in. */
