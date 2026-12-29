@@ -10,6 +10,7 @@ part of the page (`features/boards/DrawnBoard.tsx`).
 | `DrawingHost.tsx`                          | The full-screen dialog, mounted once in the app shell. Reserves the drawing     |
 | `DrawingCanvas.tsx`, `collect-files.ts`    | What is in the dialog, and new images                                           |
 | `DrawingOnPage.tsx`, `reserve.ts`          | The canvas on a page: only looking or drawing, reserved only for drawing        |
+| `waiting-for-images.tsx`                   | Nobody leaves the page before a pasted image has arrived                        |
 | `use-saved-drawing.ts`, `OtherVersion.tsx` | Saving, changes from elsewhere, and choosing a version, for both kinds          |
 | `picture.ts`                               | Makes outdated pictures again, and adapts them to the dark theme                |
 | `engine.ts`, `engines.ts`                  | What the app needs from a drawing library, and which library opens which format |
