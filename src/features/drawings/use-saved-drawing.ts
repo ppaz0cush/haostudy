@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { saveDrawing } from '@/data';
 import { isSame, type Drawing, type DrawingContent } from '@/domain';
 import { UI } from '@/shared/config/ui-config';
@@ -38,7 +38,8 @@ export function useSavedDrawing({ id, content }: Drawing, onSaved?: () => void) 
     setShown(next);
   };
   const takeOver = useEffectEvent(showOtherContent);
-  useEffect(() => takeOver(content), [content]);
+  // The canvas has it in the same moment. Otherwise a key could change what was there before, and count as a change of this.
+  useLayoutEffect(() => takeOver(content), [content]);
 
   return {
     shown,

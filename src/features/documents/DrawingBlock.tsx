@@ -81,7 +81,8 @@ function DrawingBlock({
   const [draggedTo, setDraggedTo] = useState<number | null>(null);
   const [shownWidth, setShownWidth] = useState(0);
   // It is not wider than the text, whatever was chosen, and resizing starts from what is visible.
-  const measure = () => setShownWidth(frame.current?.offsetWidth ?? 0);
+  const measure = () =>
+    setShownWidth((frame.current?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0);
   useLayoutEffect(measure, [width, draggedTo]);
   return (
     <figure className="doc-drawing group/drawing max-w-full" contentEditable={false}>

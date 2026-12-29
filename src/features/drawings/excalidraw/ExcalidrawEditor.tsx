@@ -14,6 +14,7 @@ import {
   useEffect,
   useEffectEvent,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent,
@@ -164,8 +165,9 @@ function Canvas({
     const files = await loadFiles(next, readFile);
     if (files.length > 0) api.current?.addFiles(files);
   });
-  // What arrives while Excalidraw is still loading waits until then. Whatever is drawn on something older would replace it without a word.
-  useEffect(() => {
+  // What arrives while Excalidraw is still loading waits until then. Whatever is drawn on something older would replace it without a word, so no
+  // key or click may come between knowing it and showing it.
+  useLayoutEffect(() => {
     if (isLoaded) void receive(content);
   }, [content, isLoaded]);
 
