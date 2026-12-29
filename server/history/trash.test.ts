@@ -367,8 +367,8 @@ it('has one entry for what a program deletes with one request', async () => {
     await program.create('/concepts', { title: 'Kafka', document: { markdown: 'A log' } }),
     await program.create('/concepts', { title: 'Redis' }),
   ];
-  await program.create('/boards', { name: 'Messaging', nodes: [{ conceptId: kafka }] });
-  await program.create('/connections', { sourceId: kafka, kindId: 'rlt_related', targetId: redis });
+  await program.makeBoard({ name: 'Messaging' }, [kafka]);
+  await program.connect(kafka, redis);
   const questionId = await program.create('/questions', { title: 'Why?', conceptIds: [kafka] });
   await program.ask('DELETE', `/concepts/${kafka}`);
 

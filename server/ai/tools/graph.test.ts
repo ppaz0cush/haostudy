@@ -13,13 +13,13 @@ beforeEach(async () => {
 
 describe('get_graph', () => {
   it('says how things around a concept are connected', async () => {
-    const [cache, redis, slots] = await Promise.all(
-      ['Cache-aside', 'Redis', 'Hash slots'].map((title) => program.create('/concepts', { title })),
-    );
+    const cache = await program.create('/concepts', { title: 'Cache-aside' });
+    const redis = await program.create('/concepts', { title: 'Redis' });
+    const slots = await program.create('/concepts', { title: 'Hash slots' });
     const names = { name: 'uses', inverseName: 'used by', directed: true };
     const kindId = await program.create('/connection-kinds', names);
-    await program.create('/connections', { sourceId: cache, targetId: redis, kindId });
-    await program.create('/connections', { sourceId: redis, targetId: slots, kindId });
+    await program.connect(cache, redis, kindId);
+    await program.connect(redis, slots, kindId);
     const near = await ai.ask('get_graph', { of: `/explore/${cache}`, depth: 1 });
     expect(near.connections.map(({ reads }: { reads: string }) => reads)).toEqual([
       'Cache-aside uses Redis',

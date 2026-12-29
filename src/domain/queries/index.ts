@@ -4,7 +4,6 @@ export * from './conditions';
 export * from './force-layout';
 export * from './frame-layout';
 export * from './frames';
-export * from './layered-layout';
 export * from './graph';
 export * from './hits';
 export * from './indexes';

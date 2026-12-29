@@ -99,9 +99,17 @@ export function saveOne<
   if (id === undefined) {
     return creation.step(accept(creation.fields, given, 'only for one that exists, with its id'));
   }
-  const accepted = accept(change.fields, given, 'only for a new one');
+  return changeOne({ id, version, ...given }, change);
+}
+
+/** The same for what an AI cannot create. */
+export function changeOne<K extends TableName, C extends z.ZodType, T extends { version: string }>(
+  { id, version, ...given }: { id: string; version?: string | undefined },
+  { fields, step }: Fields<C, (id: Id, change: z.output<C>) => RecordStep<K, T>>,
+): Step<Omit<T, 'version'> & { version: string | undefined }> {
+  const accepted = accept(fields, given, 'only for a new one');
   if (version === undefined) requireNothingReplaced(given);
-  const { load, change: save } = ofRecord(change.step(id, accepted), version);
+  const { load, change: save } = ofRecord(step(id, accepted), version);
   return {
     load,
     // Who has not said what he has seen gets no version, which would allow him to replace what he has not seen either.
@@ -109,19 +117,12 @@ export function saveOne<
   };
 }
 
-/** Lists that only say what to add or to take off. */
-const ADDS: ReadonlySet<string> = new Set([
-  'nodes',
-  'removeConceptIds',
-  'frames',
-  'removeFrameIds',
-]);
 const TEXTS: ReadonlySet<string> = new Set(['description', 'note']);
 
 /** The user may have added a sentence or a topic since the AI has read it. A new title or status replaces nothing that he would miss. */
 function requireNothingReplaced(given: object): void {
   const replaced = Object.entries(given).flatMap(([name, value]) =>
-    TEXTS.has(name) || (Array.isArray(value) && !ADDS.has(name)) ? [name] : [],
+    TEXTS.has(name) || Array.isArray(value) ? [name] : [],
   );
   if (replaced.length === 0) return;
   throw new ApiError(
@@ -130,11 +131,7 @@ function requireNothingReplaced(given: object): void {
   );
 }
 
-export function accept<S extends z.ZodType>(
-  schema: S,
-  given: object,
-  wrongPlace: string,
-): z.output<S> {
+function accept<S extends z.ZodType>(schema: S, given: object, wrongPlace: string): z.output<S> {
   const { success, data, error } = schema.safeParse(given);
   if (success) return data;
   const [issue] = error.issues;

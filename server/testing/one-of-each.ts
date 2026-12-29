@@ -1,8 +1,8 @@
 import { env } from 'cloudflare:workers';
 import type { RecordChange, TableName, WireRecords } from '@/contract';
-import { EMPTY_DRAWING, EMPTY_QUESTION_FILTER, type DocBlock } from '@/domain';
-import { changeContent } from '../drawings/excalidraw/change';
+import { EMPTY_QUESTION_FILTER, type DocBlock } from '@/domain';
 import type { Program } from './program';
+import { sceneOf } from './scene';
 
 const createdAt = '2026-01-02T03:04:05.678Z';
 const updatedAt = '2026-02-03T04:05:06.789Z';
@@ -11,25 +11,18 @@ const archivedAt = updatedAt;
 const datesSetAt = updatedAt;
 const topicIds = ['top_1'];
 
-const drawing = changeContent(
-  EMPTY_DRAWING,
+const drawing = sceneOf([
+  { id: 'server', type: 'frame', words: 'Máy chủ', x: -50, y: -50, width: 300, height: 180 },
   {
-    elements: [
-      { id: 'server', kind: 'frame', words: 'Máy chủ' },
-      {
-        id: 'cache',
-        kind: 'box',
-        words: 'Cache',
-        color: 'blue',
-        inside: 'server',
-        linkTo: 'cpt_1',
-      },
-      { id: 'client', kind: 'ellipse', words: 'Client' },
-      { id: 'get', kind: 'arrow', words: 'GET', from: 'client', to: 'cache' },
-    ],
+    id: 'cache',
+    words: 'Cache',
+    colors: ['#1971c2', '#a5d8ff'],
+    inside: 'server',
+    link: '/concepts/cpt_1',
   },
-  (id) => `/concepts/${id}`,
-);
+  { id: 'client', type: 'ellipse', words: 'Client', y: 300 },
+  { id: 'get', type: 'arrow', words: 'GET', from: 'client', to: 'cache' },
+]);
 
 const paragraph = (words: string, ...children: DocBlock[]): DocBlock => ({
   id: 'b_1',

@@ -73,8 +73,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
   one, nothing is lost, but it does not get further: each request reads the list of the whole job again (`server/activity/outline.ts`).
 - Reading one drawing looks through all texts, to say which one shows it: 2,770 rows with the demo content (`server/drawings/drawings.ts`). An index of only those texts that show
   a drawing would help, when there are hundreds of drawings.
-- An AI can change drawings of up to about 110 shapes. Whether Cloudflare allows more can only be measured there (`LARGEST` in `server/drawings/change.ts`). If he needs
-  larger ones, an AI could read and change one frame at a time.
 - An AI sees that a drawing has other versions from another computer, but cannot read or choose them.
 - After "Undo all" of something that an AI has restored, the trash does not say "linked from 5 questions" any more. Restoring brings the links back nevertheless.
 - After a very large import, an AI is told several times to search again until all texts are prepared (`server/search/texts.ts`), and may give up before.

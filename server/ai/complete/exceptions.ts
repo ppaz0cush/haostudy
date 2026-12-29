@@ -4,9 +4,13 @@ import type { Route } from '../tool';
 /**
  * What no tool does, with the reason. The tests beside it ask for a tool for everything else, and say when something here is not true any more.
  *
- * An AI has to be able to do whatever the user can do in the app. So "nobody has made a tool yet" is no reason, except for what is planned in
+ * An AI has to be able to do whatever the user can do in the app, except drawing. So "nobody has made a tool yet" is no reason, except for what is planned in
  * openspec/changes/add-ai-connection.
  */
+
+/** Boards and what is on them, drawings, and connections. An AI sees all of it. */
+const HE_DRAWS =
+  'Only the user draws, because he learns by it (docs/decisions/0017-only-the-user-draws.md)';
 
 /** Only he may do this, signed in with his password. The server refuses it to everybody else, and the test tries that. */
 export const ONLY_THE_USER: readonly Route[] = [
@@ -99,7 +103,7 @@ export const NO_INPUT: Readonly<Record<string, string>> = {
 
 const AS_TEXT = 'fetch and read_text tell the text itself, and how it goes on';
 const AS_ELEMENTS =
-  'fetch tells the elements of a drawing as save_drawing takes them, and get_file has its picture';
+  'fetch tells what is drawn, one shape or arrow in each line, and get_file has its picture';
 
 const COUNTED = 'list_ai_activity counts what a job has changed, and names only what there is';
 const STAYED = 'undo_ai_job says it about what has stayed';
@@ -116,6 +120,7 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   says: 'It is called `reads` everywhere else',
   nodes: 'list_records with `kind` board_nodes has them',
   frames: 'list_records with `kind` board_frames has them',
+  elements: AS_ELEMENTS,
   format: AS_ELEMENTS,
   formatVersion: AS_ELEMENTS,
   scene: AS_ELEMENTS,
@@ -169,11 +174,11 @@ export const OPERATIONS: Readonly<Record<string, string>> = {
   deleteAttempts: FOR_ATTEMPTS,
   isUnfinished: FINDS,
 
-  createRelationship: 'POST /connections',
-  updateRelationship: 'PATCH /connections/{id}',
-  changeRelationshipType: 'PATCH /connections/{id}',
-  reverseRelationship: 'PATCH /connections/{id}',
-  deleteRelationships: 'DELETE /connections/{id}',
+  createRelationship: HE_DRAWS,
+  updateRelationship: HE_DRAWS,
+  changeRelationshipType: HE_DRAWS,
+  reverseRelationship: HE_DRAWS,
+  deleteRelationships: HE_DRAWS,
   isSameConnection: FINDS,
   indexedDuplicateFinder: FINDS,
 
@@ -182,20 +187,20 @@ export const OPERATIONS: Readonly<Record<string, string>> = {
   deleteRelationshipType: 'DELETE /connection-kinds/{id}',
   ensureFallbackRelationshipType: 'The app does it when it opens, so that there is always a kind',
 
-  createBoard: 'POST /boards',
+  createBoard: HE_DRAWS,
   updateBoard: 'PATCH /boards/{id}',
-  setRelationshipsHidden: 'PATCH /boards/{id}',
+  setRelationshipsHidden: HE_DRAWS,
   deleteBoard: 'DELETE /boards/{id}',
-  addConceptToBoard: 'POST /boards/{id}/nodes',
+  addConceptToBoard: HE_DRAWS,
   copyConcepts: FINDS,
-  pasteConcepts: 'POST /boards/{id}/nodes',
-  updateBoardNodes: 'PATCH /boards/{id}/nodes',
-  removeNodesFromBoard: 'DELETE /boards/{id}/nodes/{conceptId}',
-  createFrame: 'POST /boards/{id}/frames',
-  updateFrames: 'PATCH /boards/{id}/frames',
-  deleteFrames: 'DELETE /boards/{id}/frames/{frameId}',
-  putInFrame: 'PATCH /boards/{id}/nodes',
-  arrangeBoard: 'PATCH /boards/{id}/nodes',
+  pasteConcepts: HE_DRAWS,
+  updateBoardNodes: HE_DRAWS,
+  removeNodesFromBoard: HE_DRAWS,
+  createFrame: HE_DRAWS,
+  updateFrames: HE_DRAWS,
+  deleteFrames: HE_DRAWS,
+  putInFrame: HE_DRAWS,
+  arrangeBoard: HE_DRAWS,
 
   createTopic: 'POST /topics',
   updateTopic: 'PATCH /topics/{id}',
@@ -238,6 +243,9 @@ const IN_ADDRESS = 'It is in the address, and never changes';
 const BY_ITSELF = 'It follows from something else';
 const NEW_FILE = 'A file never changes. A new one takes its place';
 
+const drawn = (...fields: string[]) =>
+  Object.fromEntries(fields.map((field) => [field, HE_DRAWS] as const));
+
 /** The fields that an AI is told about, and that nobody can change over the API. */
 export const NOT_CHANGEABLE: Fields = {
   concepts: { archivedAt: 'It is changed with `archived`' },
@@ -246,12 +254,13 @@ export const NOT_CHANGEABLE: Fields = {
     lastReviewedAt: BY_ITSELF,
     reviewCount: BY_ITSELF,
   },
-  boards: {
-    drawingIds:
-      'Whether a board is a drawing is chosen with `type` when it is created, and never changes',
+  relationships: drawn('sourceId', 'targetId', 'typeId', 'directed', 'label'),
+  boards: drawn('drawingIds', 'hiddenRelationshipIds'),
+  boardFrames: drawn('boardId', 'title', 'x', 'y', 'width', 'height', 'color'),
+  boardNodes: {
+    ...drawn('boardId', 'conceptId', 'x', 'y', 'width', 'height'),
+    ...drawn('shape', 'color', 'frameId'),
   },
-  boardFrames: { boardId: IN_ADDRESS },
-  boardNodes: { boardId: IN_ADDRESS },
   questionReviews: {
     questionId: IN_ADDRESS,
     reviewedAt: BY_ITSELF,
@@ -265,7 +274,7 @@ export const NOT_CHANGEABLE: Fields = {
   },
   savedViews: { subpageIds: 'It stays on the page for which it was saved (`subpageId`)' },
   drawings: {
-    content: 'It is changed with `elements`',
+    content: HE_DRAWS,
     preview: 'The app makes the picture itself',
     conflicts: 'Only the user decides which of two versions stays',
   },

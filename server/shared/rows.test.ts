@@ -1,9 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, expect, it } from 'vitest';
 import type { RecordChange, TableName, WireRecord } from '@/contract';
-import { addNodes } from '../boards/nodes';
+import { changeBoard, getBoard } from '../boards/boards';
 import { addConcept, changeConcept, getConcept } from '../concepts/concepts';
-import { addConnection } from '../connections/connections';
 import { addText } from '../documents/documents';
 import { getGraph } from '../graph/graph';
 import { findMentions } from '../mentions/mentions';
@@ -272,13 +271,9 @@ it.each<[string, (db: D1Database) => Promise<unknown>]>([
   ['create a concept', (db) => addConcept(editor(db), { title: 'New' })],
   ['change a concept', (db) => changeConcept(editor(db), 'cpt_8', { title: 'Changed' })],
   ['write a text', (db) => addText(editor(db), 'cpt_9', { markdown: 'Text' })],
-  [
-    'connect two concepts',
-    (db) =>
-      addConnection(editor(db), { sourceId: 'cpt_10', kindId: 'rlt_related', targetId: 'cpt_30' }),
-  ],
   ['practice a question', (db) => addReview(editor(db), 'qst_11', { confidence: 4 })],
-  ['put a concept on a board', (db) => addNodes(editor(db), 'brd_12', [{ conceptId: 'cpt_13' }])],
+  ['read a board', (db) => getBoard(db, 'brd_11', ['nodes', 'frames', 'connections'])],
+  ['rename a board', (db) => changeBoard(editor(db), 'brd_12', { name: 'Renamed' })],
   ['delete a question', (db) => removeQuestion(editor(db), 'qst_20')],
   // With everything that belongs to them, as the app sends it. The database checks all references to them.
   [

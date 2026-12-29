@@ -37,8 +37,8 @@ it('saves what list_records finds, and fetch tells it in the same words', async 
 });
 
 it('saves a view of boards by their priority', async () => {
-  await program.create('/boards', { name: 'Now', priority: 'high' });
-  await program.create('/boards', { name: 'Later' });
+  await program.makeBoard({ name: 'Now', priority: 'high' });
+  await program.makeBoard({ name: 'Later' });
   const { id } = await ai.ask('save_view', {
     job,
     name: 'Urgent',

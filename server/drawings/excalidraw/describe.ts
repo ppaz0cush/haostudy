@@ -1,9 +1,7 @@
 import { linkedItem, type DrawingContent } from '@/domain';
-import type { DrawnElement, ElementInput } from '../schema';
-import { hasPlace } from './arrange';
-import { connectedBy } from './arrows';
+import type { DrawnElement } from '../schema';
 import { COLORS, isFrame, isLinear, isShape, KINDS, type Color, type Kind } from './elements';
-import { Scene, type Element } from './scene';
+import { readElements, type Element } from './scene';
 
 const OTHER_KINDS: Partial<Record<string, DrawnElement['kind']>> = {
   freedraw: 'freehand',
@@ -18,29 +16,20 @@ const kindOf = (element: Element): DrawnElement['kind'] => {
   return (found?.[0] as Kind | undefined) ?? OTHER_KINDS[element.type] ?? 'other';
 };
 
-/** The elements in the form in which they can be written, with a note about everything that it has no word for. */
+/** What is drawn, in a simple form, with a note about everything that this has no field for. */
 export function describeElements(content: DrawingContent): DrawnElement[] {
-  const scene = new Scene(content);
-  return scene
-    .list()
-    .filter((element) => hasPlace(element) || isLinear(element))
-    .map((element) => describe(scene, element));
+  const elements = readElements(content);
+  /** The words in a shape or on an arrow. */
+  const wordsOf = ({ boundElements }: Element) =>
+    elements.get(boundElements?.find(({ type }) => type === 'text')?.id ?? '');
+  // Words that belong to something are told together with it.
+  return [...elements.values()]
+    .filter(({ type, containerId }) => type !== 'text' || !containerId)
+    .map((element) => describe(element, element.type === 'text' ? element : wordsOf(element)));
 }
 
-/** Who sends back what he has read does not change it, although places were rounded for him. */
-export function withoutKnown(scene: Scene, input: ElementInput): ElementInput {
-  const element = scene.get(input.id);
-  if (!element) return input;
-  const known = describe(scene, element);
-  const news = Object.entries(input).filter(
-    ([field, value]) => value !== known[field as keyof ElementInput],
-  );
-  return { ...Object.fromEntries(news), id: input.id };
-}
-
-function describe(scene: Scene, element: Element): DrawnElement {
+function describe(element: Element, text: Element | undefined): DrawnElement {
   const { id, frameId, x, y, width, height, points = [[0, 0]] } = element;
-  const text = element.type === 'text' ? element : scene.wordsOf(id);
   const words = isFrame(element) ? element.name : text?.originalText;
   const { startBinding, endBinding } = element;
   const color = colorOf(element);
@@ -57,7 +46,7 @@ function describe(scene: Scene, element: Element): DrawnElement {
     ...(linkTo && { linkTo }),
     ...(color && color !== 'black' && { color }),
     // The place of an arrow follows from what it connects.
-    ...(connectedBy(element).length < 2 && {
+    ...(!(startBinding && endBinding) && {
       x: Math.round(x),
       y: Math.round(y),
       width: Math.round(isLinear(element) ? right : width),
@@ -75,7 +64,7 @@ function colorOf(element: Element): Color | undefined {
   return (Object.keys(COLORS) as Color[]).find((name) => isSame(COLORS[name]));
 }
 
-/** What a program cannot write, but should know before it changes something. */
+/** What the fields do not say. */
 function notesOn(element: Element, text: Element | undefined): string[] {
   const { type, strokeColor, backgroundColor, points = [], groupIds, angle } = element;
   const isPainted = !isFrame(element) && type !== 'image' && !colorOf(element);

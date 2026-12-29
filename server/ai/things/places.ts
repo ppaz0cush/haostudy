@@ -1,7 +1,7 @@
 import type { Id } from '@/domain';
 import { getBoard } from '../../boards/boards';
 import type { BoardAnswer } from '../../boards/schema';
-import { getDrawing, getDrawingContent } from '../../drawings/drawings';
+import { getDrawingContent } from '../../drawings/drawings';
 import { read, readRecord } from '../../shared/read';
 import { all, withIds } from '../../shared/selection';
 import { getSubpage, listSubpages } from '../../subpages/subpages';
@@ -18,21 +18,16 @@ async function readDrawnBoard(
   { name, topicIds, subpageIds, ...fields }: BoardAnswer,
   drawingId: Id,
 ): Promise<Thing> {
-  const [topics, subpages, drawing, drawn] = await Promise.all([
+  const [topics, subpages, drawn] = await Promise.all([
     namesOf(db, 'topics', topicIds),
     namesOf(db, 'subpages', subpageIds),
-    getDrawing(db, drawingId),
     getDrawingContent(db, drawingId).then((stored) => describeDrawing(db, stored)),
   ]);
   return {
     title: name,
-    text: paragraphs(
-      fields.description,
-      `This board is a drawing. save_drawing changes it, with the \`id\` "${drawingId}" and the \`version\` "${drawing.version}".`,
-      drawn,
-    ),
+    text: paragraphs(fields.description, 'This board is a drawing.', drawn),
     path: PATHS.board(fields.id),
-    fields: { ...fields, drawingVersion: drawing.version, topics, subpages },
+    fields: { ...fields, topics, subpages },
   };
 }
 

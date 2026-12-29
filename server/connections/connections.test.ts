@@ -13,67 +13,41 @@ beforeEach(async () => {
   partOf = await program.create('/connection-kinds', { name: 'part of', inverseName: 'has' });
 });
 
-const connect = (content: object) =>
-  program.ask<ConnectionAnswer>('POST', '/connections', { sourceId: a, targetId: b, ...content });
 const list = async (query = '') =>
   (await program.ask<{ items: ConnectionAnswer[] }>('GET', `/connections${query}`)).items;
 
 it('reads like a sentence', async () => {
-  expect(await connect({ kindId: uses })).toMatchObject({
+  const read = (id: string) => program.ask<ConnectionAnswer>('GET', `/connections/${id}`);
+  expect(await read(await program.connect(a, b, uses))).toMatchObject({
     reads: 'Cache-aside uses Redis',
     directed: true,
   });
-  expect(await connect({})).toMatchObject({
+  expect(await read(await program.connect(a, b))).toMatchObject({
     reads: 'Cache-aside related to Redis',
     kindId: 'rlt_related',
     directed: false,
   });
 });
 
-it('exists only once', async () => {
-  const first = await connect({ kindId: uses });
-  expect(await connect({ kindId: uses, label: 'again' })).toEqual(first);
-  const loose = await connect({});
-  const other = await connect({ sourceId: b, targetId: a });
-  expect(other.id, 'without a direction both ways are the same').toBe(loose.id);
-  expect(await list()).toHaveLength(2);
-});
-
-it('cannot connect a concept with itself or with nothing', async () => {
-  expect((await connect({ targetId: a })).error?.message).toMatch(/with itself/);
-  expect((await connect({ targetId: 'cpt_nope' })).error?.message).toMatch(/targetId.*cpt_nope/);
-  expect((await connect({ kindId: 'rlt_nope' })).error?.message).toMatch(/kindId.*rlt_nope/);
-  expect(await list()).toEqual([]);
-});
-
-it('takes over the direction of a new kind and can be turned around', async () => {
-  const { id } = await connect({});
-  const change = (content: object) =>
-    program.ask<ConnectionAnswer>('PATCH', `/connections/${id}`, content);
-  expect(await change({ kindId: uses })).toMatchObject({ id, directed: true });
-  expect(await change({ reverse: true, label: 'often' })).toMatchObject({
-    source: { id: b },
-    target: { id: a },
-    label: 'often',
-  });
-});
-
-it('becomes one with another that says the same', async () => {
-  const first = await connect({ kindId: uses });
-  const second = await connect({ kindId: partOf });
-  const board = await program.create('/boards', { name: 'Board' });
-  await program.ask('PATCH', `/boards/${board}`, { hiddenConnectionIds: [second.id] });
-  const answer = await program.ask('PATCH', `/connections/${second.id}`, { kindId: uses });
-  expect(answer).toMatchObject({ id: first.id });
-  expect(await list()).toHaveLength(1);
-  expect(await program.ask('GET', `/boards/${board}`)).toMatchObject({ hiddenConnectionIds: [] });
+it('is only drawn, changed and taken away by the user himself', async () => {
+  const id = await program.connect(a, b, uses);
+  const before = await list();
+  const tried: [string, string, object?][] = [
+    ['POST', '/connections', { sourceId: b, targetId: a }],
+    ['PATCH', `/connections/${id}`, { label: 'often' }],
+    ['DELETE', `/connections/${id}`],
+  ];
+  for (const [method, path, body] of tried) {
+    expect((await program.ask(method, path, body)).error?.code, method).toBe('not_found');
+  }
+  expect(await list()).toEqual(before);
 });
 
 it('is found by its ends and its kind', async () => {
   const c = await program.create('/concepts', { title: 'Kafka' });
-  await connect({ kindId: uses });
-  await connect({ sourceId: c, targetId: a, kindId: partOf });
-  await connect({ sourceId: c, kindId: uses });
+  await program.connect(a, b, uses);
+  await program.connect(c, a, partOf);
+  await program.connect(c, b, uses);
   const reads = async (query: string) => (await list(query)).map((item) => item.reads).toSorted();
   expect(await reads(`?conceptIds=${a}`)).toEqual([
     'Cache-aside uses Redis',
@@ -84,13 +58,13 @@ it('is found by its ends and its kind', async () => {
 
 describe('a kind', () => {
   it('that is deleted leaves its connections as "related to"', async () => {
-    const used = await connect({ kindId: uses });
+    const used = await program.connect(a, b, uses);
     const answer = await program.ask<Deletion>('DELETE', `/connection-kinds/${uses}`);
     expect(answer).toEqual({
       deleted: [{ type: 'connection kind', id: uses }],
-      changed: [{ type: 'connection', id: used.id }],
+      changed: [{ type: 'connection', id: used }],
     });
-    expect(await list()).toMatchObject([{ id: used.id, kindId: 'rlt_related' }]);
+    expect(await list()).toMatchObject([{ id: used, kindId: 'rlt_related' }]);
   });
 
   it('that everything else falls back to cannot be deleted', async () => {

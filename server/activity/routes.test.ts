@@ -2,9 +2,12 @@ import { env, exports } from 'cloudflare:workers';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AiJob, AiJobChanges, AiJobPage, UndoProgress } from '@/contract';
+import { createBoard, createRelationship, updateRelationship, type Id } from '@/domain';
 import { createSession } from '../auth/sessions';
 import { edit } from '../shared/edit';
+import type { WorkingCopy } from '../shared/working-copy';
 import { createClient, signedInClient } from '../testing/client';
+import { changeAs } from '../testing/jobs';
 import { concept, drawing, question, removal, text } from '../testing/records';
 import { startProgram, type Program } from '../testing/program';
 import { openJob } from './jobs';
@@ -31,8 +34,11 @@ async function ai<T = { id: string }>(
   if ('error' in answer) throw new Error(JSON.stringify(answer.error));
   return answer as T;
 }
-const connect = (sourceId: string, targetId: string, job?: string) =>
-  ai('POST', '/connections', { sourceId, targetId, kindId: 'rlt_related' }, job);
+/** Until December 2026, AIs could connect concepts and make boards. What they did then is still listed, and can be undone. */
+const draw = async <T>(action: (copy: WorkingCopy) => T, job = 'Work'): Promise<T> =>
+  changeAs({ session: program.session, job }, action);
+const connect = (sourceId: Id, targetId: Id, job?: string) =>
+  draw((copy) => createRelationship(copy, { sourceId, targetId, typeId: 'rlt_related' })!.id, job);
 const list = (query = '') => program.ask<AiJobPage>('GET', `/ai-activity${query}`);
 const find = async (title = 'Work'): Promise<AiJob> =>
   (await list()).items.find((job) => job.title === title)!;
@@ -51,7 +57,7 @@ const press = async (what: 'undo' | 'bring-back', title?: string) => {
 describe('the list of jobs', () => {
   it('says who has done what, the latest first, and names what matters most', async () => {
     await ai('PATCH', '/concepts/cpt_b', { status: 'learning' }, 'Trạng thái 🙂');
-    const board = await ai('POST', '/boards', { name: 'Đồ thị' });
+    const board = await draw((copy) => createBoard(copy, { name: 'Đồ thị' }));
     const { id } = await ai('POST', '/concepts', {
       title: 'Consumer',
       document: { markdown: '`poll()`' },
@@ -134,7 +140,7 @@ describe('the filters of the list', () => {
       text('doc_a', 'Có hình', ['drw_a']),
     ]);
     const { session } = await createSession(env.DB, 'key', 'Claude');
-    const draw = async (id: string) =>
+    const redraw = async (id: string) =>
       edit(
         {
           db: env.DB,
@@ -153,8 +159,8 @@ describe('the filters of the list', () => {
       );
     await ai('PATCH', '/concepts/cpt_a', { status: 'solid' }, 'Status');
     await ai('POST', '/documents/doc_a/blocks', { markdown: 'Thêm `code` 👍' }, 'Write');
-    await draw('drw_a');
-    await draw('drw_other');
+    await redraw('drw_a');
+    await redraw('drw_other');
     await connect('cpt_a', 'cpt_b', 'Connect');
     await ai('PATCH', '/concepts/cpt_b', { title: 'Redis 8' }, 'Redis');
 
@@ -417,17 +423,15 @@ describe('the tools for AIs', () => {
 
   it('call the fields as all other tools do', async () => {
     const kindId = await program.create('/connection-kinds', { name: 'causes' });
-    const connection = { sourceId: 'cpt_a', targetId: 'cpt_b', kindId };
-    const id = await program.create('/connections', connection);
-    await ai('PATCH', `/connections/${id}`, { kindId: 'rlt_related' });
+    const id = await program.connect('cpt_a', 'cpt_b', kindId);
+    await draw((copy) => updateRelationship(copy, id, { typeId: 'rlt_related' }));
     const call = await connectAi();
     const { id: job } = await find();
     expect(await call('list_ai_activity', { job })).toMatchObject({
       items: [{ fields: expect.arrayContaining([expect.objectContaining({ name: 'kindId' })]) }],
     });
-    await program.ask('PATCH', `/connections/${id}`, {
-      kindId: await program.create('/connection-kinds', { name: 'prevents' }),
-    });
+    const typeId = await program.create('/connection-kinds', { name: 'prevents' });
+    await changeAs(null, (copy) => updateRelationship(copy, id, { typeId }));
     const stays = { because: 'changed', fields: expect.arrayContaining(['kindId']) };
     expect(await call('undo_ai_job', { job })).toMatchObject({ stays: [{ stays }] });
     expect(await call('list_ai_activity', { job })).toMatchObject({ items: [{ stays }] });

@@ -1,5 +1,7 @@
 # Design
 
+**Since 2026-12-29, no AI draws any more** ([decision 0017](../../../docs/decisions/0017-only-the-user-draws.md)). What this says about graphs, boards and drawings is history.
+
 How it is built belongs into the READMEs of `server/ai`, `server/connect` and `server/activity` once it exists. This says what was decided before.
 
 ## 1. Addresses

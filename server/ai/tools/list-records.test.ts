@@ -52,7 +52,7 @@ describe('list_records', () => {
   });
 
   it('has every kind, and says which filters it has when one is wrong', async () => {
-    const boardId = await program.create('/boards', { name: 'Board' });
+    const boardId = await program.makeBoard({ name: 'Board' });
     const questionId = await program.create('/questions', { title: 'Question' });
     const needed: Record<string, object> = {
       board_nodes: { boardId },

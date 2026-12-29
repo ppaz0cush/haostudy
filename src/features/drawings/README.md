@@ -19,19 +19,19 @@ part of the page (`features/boards/DrawnBoard.tsx`).
 
 - Documents store a drawing's id, never anything of the library. Storage is in `src/data/drawings.ts`.
 - `content.scene` belongs to the engine. Nothing outside of its folder looks into it; `null` means empty. The server has a folder for
-  Excalidraw as well, so that AIs can draw: `server/drawings/excalidraw`.
+  Excalidraw as well, so that AIs know what is drawn: `server/drawings/excalidraw`.
 - One tab draws at a time (`reserveDrawing`). It gives the drawing back once everything is saved.
 - The canvas appears only with everything that belongs to it, and closes only when a pasted image has arrived (`onBusy`). In both cases,
   something that the user has just drawn or pasted was lost before.
 - Every drawing has an SVG for a light background with fonts and images inside, so it stays readable even without
   its engine. It is made when the canvas closes, and again whenever it does not fit to the content.
-- **Nobody ever sees an old picture**, because after a change by an AI it would be wrong. The server cannot draw, so its change takes
-  the picture away, and the first tab that shows the drawing makes a new one. Until then a tab says that it is being made, in the
-  place of the last one. The same goes for an earlier version that was put back.
+- **Nobody ever sees an old picture**, because it would be wrong after the drawing was changed elsewhere. When the server puts an earlier version back, it cannot make a picture, so
+  it takes the old one away, and the first tab that shows the drawing makes a new one. Until then a tab says that it is being made, in the
+  place of the last one.
 - **On a page, the app decides what a click opens** while the user only looks (`elementAt` in `excalidraw/links.ts`). Excalidraw takes a canvas below 730 pixels for a
   phone, where only the small icon of a link can be clicked, and beside the open panel it is that narrow. In a frame with a link it would open that of the frame.
 - On a page, keys belong to the canvas only while it has the focus. Ctrl+K, Ctrl+S and those of the sidebar always go to the app (`KEYS_OF_APP`).
-- In documents, shapes get no link to the app: nobody offers it, and the server refuses it.
+- In documents, shapes get no link to the app: nobody offers it.
 - The canvas is not part of the document's block, because an editor may replace its blocks at any time.
 
 ## Replacing Excalidraw
@@ -39,7 +39,7 @@ part of the page (`features/boards/DrawnBoard.tsx`).
 1. Add a folder that exports a `DrawingEngine`, a line in `engines.ts`, and the owner of the library in
    `.dependency-cruiser.cjs`.
 2. Let `EMPTY_DRAWING` use the new format. Existing drawings still open in the old engine.
-3. Let the server write the new format, too (`server/drawings`).
+3. Let the server read the new format, too (`server/drawings`).
 4. To get rid of the old one, convert its scenes in a migration, or keep showing the SVGs only.
 
 Excalidraw is loaded when a canvas opens or a picture has to be made (2 MB). `vite.config.ts` serves its fonts, which
@@ -47,4 +47,4 @@ otherwise come from the internet. The pen and libraries are hidden in `excalidra
 for them.
 
 Tests: `src/data/drawings.test.ts` (storage), `DrawingView.test.tsx` (never an old picture), `tests/e2e/drawings.spec.ts` (everything
-visible), `tests/e2e/drawings-by-ai.spec.ts` (what an AI makes and changes, in tabs that are open), `tests/e2e/drawn-boards.spec.ts`.
+visible), `tests/e2e/drawings-from-elsewhere.spec.ts` (what is drawn on another computer, in tabs that are open, and what an AI sees), `tests/e2e/drawn-boards.spec.ts`.

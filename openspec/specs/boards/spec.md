@@ -239,7 +239,7 @@ A drawing SHALL open for looking, and an empty one for drawing. While looking, n
 
 #### Scenario: Changed elsewhere
 
-- **WHEN** a drawing is changed by an AI or on another computer while it is open
+- **WHEN** a drawing is changed on another computer while it is open
 - **THEN** the change appears, and zoom and position stay
 - **AND** when it was changed here at the same time, both versions are kept, and the user can choose
 

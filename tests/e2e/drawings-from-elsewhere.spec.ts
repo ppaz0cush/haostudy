@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { Drawn } from '../../server/testing/scene.ts';
 import { comeBack, connectAi } from './ai';
 import {
   canvas,
@@ -11,9 +12,9 @@ import {
   picture,
   waitForCanvas,
 } from './canvas';
-import { drag, expect, test, visit, waitUntilSaved } from './fixtures';
+import { expect, test, visit, waitUntilSaved } from './fixtures';
 import type { TestServer } from './server.ts';
-import { readStored } from './stored';
+import { drawInText, readStored, redraw } from './stored';
 
 // Chrome reports an event listener inside of Excalidraw that it does not allow. It is harmless.
 test.use({
@@ -21,50 +22,18 @@ test.use({
   permissions: ['clipboard-read', 'clipboard-write'],
 });
 
-type Place = [x: number, y: number];
-interface Element {
-  id: string;
-  type: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  points?: Place[];
-  containerId?: string | null;
-  index?: string;
-}
-
 const CONCEPT = 'cpt_redis-functions';
-const QUEUE = [
-  { id: 'queue', kind: 'box', words: 'Cũ 🐢', color: 'blue' },
-  { id: 'worker', kind: 'ellipse', words: 'Người xử lý' },
-  { id: 'takes', kind: 'arrow', from: 'queue', to: 'worker', words: 'lấy việc' },
+const ID = 'drw_queue';
+/** A queue, with these words for its two shapes. */
+const queue = (first: string, second = 'Người xử lý'): Drawn[] => [
+  { id: 'queue', words: first, colors: ['#1971c2', '#a5d8ff'] },
+  { id: 'worker', type: 'ellipse', words: second, y: 200 },
+  { id: 'takes', type: 'arrow', from: 'queue', to: 'worker', x: 100, y: 85, width: 0, height: 110 },
 ];
 
-type Saved = Record<string, unknown>;
-
-async function drawWithAi(server: TestServer) {
-  const ai = await connectAi(server, 'ChatGPT');
-  const fetch = (id: string) =>
-    ai<{ text: string; metadata: { version: string } }>('fetch', { id });
-  return {
-    /** Reads it before, as an AI has to that changes something. */
-    save: async ({ id, ...drawing }: Saved & { id?: string }) => {
-      const known = id && { id, version: (await fetch(id)).metadata.version };
-      return ai<{ id: string }>('save_drawing', { job: 'Hàng đợi', ...known, ...drawing });
-    },
-    /** Its elements, each of them on a line of its own. */
-    read: async (id: string) =>
-      (await fetch(id)).text
-        .split('\n')
-        .filter((line) => line.startsWith('{'))
-        .map((line) => JSON.parse(line) as Saved),
-  };
-}
-
-async function readElements(server: TestServer, id: string): Promise<Element[]> {
+async function readElements(server: TestServer, id: string): Promise<{ type: string }[]> {
   const { scene } = JSON.parse(String((await readStored(server, 'drawings', id))['content']));
-  return (scene as { elements: Element[] }).elements;
+  return (scene as { elements: { type: string }[] }).elements;
 }
 
 /** Notes at every change of the page when a picture shows other words than its drawing has. */
@@ -94,7 +63,7 @@ async function watchPictures(page: Page): Promise<() => Promise<string[]>> {
   return () => page.evaluate(() => (window as unknown as { wrong: string[] }).wrong);
 }
 
-test('what an AI draws appears in open pages, and never with the picture from before', async ({
+test('what is drawn elsewhere appears in open pages, and never with the picture from before', async ({
   page,
   context,
   browser,
@@ -114,16 +83,14 @@ test('what an AI draws appears in open pages, and never with the picture from be
     uploadThroughput: 50_000,
   });
 
-  const ai = await drawWithAi(server);
-  const { id } = await ai.save({ into: CONCEPT, elements: QUEUE });
+  await drawInText(server, { id: ID, into: CONCEPT }, queue('Cũ 🐢'));
   for (const one of pages) {
     await comeBack(one);
     await expect(open(one, 'Cũ 🐢')).toBeVisible();
     await expect(picture(one)).toBeVisible({ timeout: 20_000 });
   }
 
-  const known = { id: 'queue', words: 'Mới 🐇' };
-  await ai.save({ id, elements: [known, { id: 'more', kind: 'box', words: 'Nhật ký' }] });
+  await redraw(server, ID, [...queue('Mới 🐇'), { id: 'more', words: 'Nhật ký', x: 300 }]);
   await Promise.all(pages.map(comeBack));
   for (const one of pages) {
     await expect(open(one, 'Mới 🐇')).toBeVisible();
@@ -136,54 +103,10 @@ test('what an AI draws appears in open pages, and never with the picture from be
   await elsewhere.close();
 });
 
-test('words and arrows follow what the user moves in a drawing of an AI', async ({
-  page,
-  server,
-}) => {
-  const ai = await drawWithAi(server);
-  const caption = 'Ai lấy việc từ hàng đợi';
-  const { id } = await ai.save({ into: CONCEPT, caption, elements: QUEUE });
-  await visit(page, `/concepts/${CONCEPT}`);
-  const before = await readElements(server, id);
-  await open(page, caption).click();
-  await waitForCanvas(page);
-
-  // It opens with the middle of the drawing in the middle of the canvas.
-  const shapes = before.filter(({ type }) => type === 'rectangle' || type === 'ellipse');
-  const [queue, worker] = shapes as [Element, Element];
-  const area = (await canvas(page).locator('canvas.interactive').boundingBox())!;
-  const from = {
-    x: area.x + area.width / 2,
-    y: area.y + area.height / 2 - (worker.y + worker.height - queue.y - queue.height) / 2,
-  };
-  await drag(page, from, { x: from.x + 200, y: from.y + 50 });
-  await finish(page);
-  await waitUntilSaved(page);
-
-  const after = new Map((await readElements(server, id)).map((element) => [element.id, element]));
-  const moved = after.get('queue')!;
-  expect(moved.x - queue.x).toBeGreaterThan(150);
-  const words = before.find(({ containerId }) => containerId === 'queue')!;
-  expect(after.get(words.id)!.x - words.x).toBeCloseTo(moved.x - queue.x, 3);
-  expect(after.get(words.id)!.y - words.y).toBeCloseTo(moved.y - queue.y, 3);
-  const arrow = after.get('takes')!;
-  const ends = [arrow.points![0]!, arrow.points!.at(-1)!].map(([x, y]) => [
-    arrow.x + x,
-    arrow.y + y,
-  ]);
-  for (const [index, shape] of [moved, after.get('worker')!].entries()) {
-    const [x, y] = ends[index] as Place;
-    expect(x).toBeGreaterThan(shape.x - 10);
-    expect(x).toBeLessThan(shape.x + shape.width + 10);
-    expect(y).toBeGreaterThan(shape.y - 10);
-    expect(y).toBeLessThan(shape.y + shape.height + 10);
-  }
-});
-
-test('an AI changes one thing in a drawing by hand, and nothing else', async ({ page, server }) => {
+test('an AI sees what he has drawn by hand, and cannot change it', async ({ page, server }) => {
   await openEditor(page);
   await insertDrawing(page);
-  await drawBox(page, 400, 'Cũ');
+  await drawBox(page, 400, 'Hàng đợi');
   await pasteImage(page);
   // The app offers no pen, but what was drawn with one elsewhere can be pasted.
   const stroke = {
@@ -212,63 +135,51 @@ test('an AI changes one thing in a drawing by hand, and nothing else', async ({ 
   const before = await readElements(server, id);
   expect(before.map(({ type }) => type)).toEqual(['rectangle', 'text', 'image', 'freedraw']);
 
-  const ai = await drawWithAi(server);
-  const read = await ai.read(id);
-  expect(read.map(({ kind }) => kind)).toEqual(['box', 'image', 'freehand']);
-  const [box] = read;
-  await ai.save({ id, elements: [{ id: box!['id'], words: 'Mới' }] });
-  const after = await readElements(server, id);
-  expect(after.slice(2)).toEqual(before.slice(2));
-  const same = ({ x, y, width, height, index }: Element) => ({ x, y, width, height, index });
-  expect(same(after[0]!)).toEqual(same(before[0]!));
-
-  await comeBack(page);
-  await expect(open(page, 'Mới')).toBeVisible();
-  await expect(picture(page)).toBeVisible();
-  const svg = await picture(page).evaluate(async (image) =>
-    (await fetch((image as HTMLImageElement).src)).text(),
-  );
-  expect(svg).toContain('Mới');
-  expect(svg).toContain('<image');
+  const ai = await connectAi(server, 'ChatGPT');
+  const { text } = await ai<{ text: string }>('fetch', { id });
+  const seen = text.split('\n').filter((line) => line.startsWith('{'));
+  const elements = seen.map((line) => JSON.parse(line) as { kind: string; words?: string });
+  expect(elements.map(({ kind }) => kind)).toEqual(['box', 'image', 'freehand']);
+  expect(elements[0]!.words).toBe('Hàng đợi');
+  // ChatGPT still knows this tool from before.
+  const change = ai('save_drawing', { job: 'Vẽ', id, elements: [{ id: 'new', kind: 'box' }] });
+  await expect(change).rejects.toThrow(/Only the user .* draws/);
+  expect(await readElements(server, id)).toEqual(before);
 });
 
-test('an AI and the user change a drawing at the same time, and nothing is lost', async ({
+test('two computers change a drawing at the same time, and nothing is lost', async ({
   page,
   server,
 }) => {
-  const ai = await drawWithAi(server);
-  const { id } = await ai.save({ into: CONCEPT, elements: QUEUE });
+  await drawInText(server, { id: ID, into: CONCEPT }, queue('Cũ 🐢'));
   await visit(page, `/concepts/${CONCEPT}`);
   await open(page, 'Cũ 🐢').click();
   await waitForCanvas(page);
   // Who only looks at it gets what is new.
-  await ai.save({ id, elements: [{ id: 'queue', words: 'Mới 🐇' }] });
+  await redraw(server, ID, queue('Mới 🐇'));
   await comeBack(page);
-  await expect.poll(() => readStored(server, 'drawings', id)).toMatchObject({ conflicts: '[]' });
+  await expect.poll(() => readStored(server, 'drawings', ID)).toMatchObject({ conflicts: '[]' });
   await expect(open(page, 'Mới 🐇')).toBeAttached();
   await page.waitForTimeout(500);
 
-  await drawBox(page, 900, 'Của tôi');
-  await ai.save({ id, elements: [{ id: 'worker', words: 'Của AI' }] });
+  await drawBox(page, 900, 'Ở đây');
+  await redraw(server, ID, queue('Mới 🐇', 'Ở nơi khác'));
   await finish(page);
   await waitUntilSaved(page);
-  const stored = await readStored(server, 'drawings', id);
+  const stored = await readStored(server, 'drawings', ID);
   expect(stored['plainText']).toContain('Mới 🐇');
-  expect(stored['plainText']).toContain('Của tôi');
+  expect(stored['plainText']).toContain('Ở đây');
   const [other] = JSON.parse(String(stored['conflicts'])) as object[];
-  expect(JSON.stringify(other)).toContain('Của AI');
+  expect(JSON.stringify(other)).toContain('Ở nơi khác');
 
   await open(page, 'Mới 🐇').click();
   await waitForCanvas(page);
   await page.getByRole('button', { name: 'Show the other version' }).click();
   await finish(page);
-  await expect(page.locator('[data-picture-of]')).toHaveAccessibleName(/Của AI/);
+  await expect(page.locator('[data-picture-of]')).toHaveAccessibleName(/Ở nơi khác/);
 });
 
-test('the user takes back what an AI has drawn, and has the right picture each time', async ({
-  page,
-  server,
-}) => {
+test('an earlier version comes back with the right picture each time', async ({ page, server }) => {
   const wrong = await watchPictures(page);
   await openEditor(page);
   await insertDrawing(page);
@@ -278,9 +189,7 @@ test('the user takes back what an AI has drawn, and has the right picture each t
   await waitUntilSaved(page);
   const id = (await page.locator('[data-picture-of]').getAttribute('data-picture-of'))!;
   const before = await readElements(server, id);
-  const ai = await drawWithAi(server);
-  const [box] = await ai.read(id);
-  await ai.save({ id, elements: [{ id: box!['id'], words: 'Mới' }] });
+  await redraw(server, id, queue('Mới'));
   await comeBack(page);
   await expect(open(page, 'Mới')).toBeVisible();
   await expect(picture(page)).toBeVisible();

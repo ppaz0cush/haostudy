@@ -187,59 +187,6 @@
     }
   },
   "get_settings": {},
-  "create_graph": {
-    "concepts": {
-      "type": "object[]",
-      "isRequired": true
-    },
-    "concepts[].key": {
-      "type": "string",
-      "isRequired": true
-    },
-    "concepts[].title": {
-      "type": "string"
-    },
-    "concepts[].id": {
-      "type": "string"
-    },
-    "concepts[].description": {
-      "type": "string"
-    },
-    "concepts[].markdown": {
-      "type": "string"
-    },
-    "connections": {
-      "type": "object[]",
-      "isRequired": true
-    },
-    "connections[].source": {
-      "type": "string",
-      "isRequired": true
-    },
-    "connections[].target": {
-      "type": "string",
-      "isRequired": true
-    },
-    "connections[].kind": {
-      "type": "string"
-    },
-    "connections[].label": {
-      "type": "string"
-    },
-    "newBoard": {
-      "type": "string"
-    },
-    "boardId": {
-      "type": "string"
-    },
-    "topicIds": {
-      "type": "string[]"
-    },
-    "job": {
-      "type": "string",
-      "isRequired": true
-    }
-  },
   "save_concepts": {
     "concepts": {
       "type": "object[]",
@@ -377,50 +324,13 @@
       "isRequired": true
     }
   },
-  "save_connections": {
-    "connections": {
-      "type": "object[]",
-      "isRequired": true
-    },
-    "connections[].id": {
-      "type": "string"
-    },
-    "connections[].version": {
-      "type": "string"
-    },
-    "connections[].sourceId": {
-      "type": "string"
-    },
-    "connections[].targetId": {
-      "type": "string"
-    },
-    "connections[].kindId": {
-      "type": "string"
-    },
-    "connections[].directed": {
-      "type": "boolean"
-    },
-    "connections[].label": {
-      "type": "string"
-    },
-    "connections[].reverse": {
-      "type": "boolean"
-    },
-    "job": {
-      "type": "string",
-      "isRequired": true
-    }
-  },
   "save_board": {
     "id": {
-      "type": "string"
+      "type": "string",
+      "isRequired": true
     },
     "version": {
       "type": "string"
-    },
-    "type": {
-      "type": "string",
-      "values": "graph drawing"
     },
     "name": {
       "type": "string"
@@ -438,154 +348,11 @@
       "type": "string",
       "values": "high medium low"
     },
-    "hiddenConnectionIds": {
-      "type": "string[]"
-    },
     "createdAt": {
       "type": "string"
     },
     "updatedAt": {
       "type": "string"
-    },
-    "nodes": {
-      "type": "object[]"
-    },
-    "nodes[].conceptId": {
-      "type": "string",
-      "isRequired": true
-    },
-    "nodes[].x": {
-      "type": "number"
-    },
-    "nodes[].y": {
-      "type": "number"
-    },
-    "nodes[].width": {
-      "type": "number"
-    },
-    "nodes[].height": {
-      "type": "number"
-    },
-    "nodes[].shape": {
-      "type": "string",
-      "values": "rounded rectangle pill ellipse diamond hexagon"
-    },
-    "nodes[].color": {
-      "type": "string null",
-      "values": "gray red orange amber green teal blue indigo purple pink"
-    },
-    "nodes[].frameId": {
-      "type": "string null"
-    },
-    "removeConceptIds": {
-      "type": "string[]"
-    },
-    "frames": {
-      "type": "object[]"
-    },
-    "frames[].id": {
-      "type": "string"
-    },
-    "frames[].title": {
-      "type": "string"
-    },
-    "frames[].color": {
-      "type": "string",
-      "values": "gray red orange amber green teal blue indigo purple pink"
-    },
-    "frames[].x": {
-      "type": "number"
-    },
-    "frames[].y": {
-      "type": "number"
-    },
-    "frames[].width": {
-      "type": "number"
-    },
-    "frames[].height": {
-      "type": "number"
-    },
-    "frames[].conceptIds": {
-      "type": "string[]"
-    },
-    "removeFrameIds": {
-      "type": "string[]"
-    },
-    "arrange": {
-      "type": "boolean"
-    },
-    "job": {
-      "type": "string",
-      "isRequired": true
-    }
-  },
-  "save_drawing": {
-    "id": {
-      "type": "string"
-    },
-    "version": {
-      "type": "string"
-    },
-    "into": {
-      "type": "string"
-    },
-    "after": {
-      "type": "string"
-    },
-    "caption": {
-      "type": "string"
-    },
-    "elements": {
-      "type": "object[]"
-    },
-    "elements[].id": {
-      "type": "string",
-      "isRequired": true
-    },
-    "elements[].kind": {
-      "type": "string",
-      "values": "box ellipse diamond text arrow line frame"
-    },
-    "elements[].words": {
-      "type": "string"
-    },
-    "elements[].from": {
-      "type": "string"
-    },
-    "elements[].to": {
-      "type": "string"
-    },
-    "elements[].inside": {
-      "type": "string"
-    },
-    "elements[].linkTo": {
-      "type": "string"
-    },
-    "elements[].color": {
-      "type": "string",
-      "values": "black gray red orange yellow green blue purple"
-    },
-    "elements[].x": {
-      "type": "number"
-    },
-    "elements[].y": {
-      "type": "number"
-    },
-    "elements[].width": {
-      "type": "number"
-    },
-    "elements[].height": {
-      "type": "number"
-    },
-    "removeIds": {
-      "type": "string[]"
-    },
-    "arrange": {
-      "type": "boolean"
-    },
-    "direction": {
-      "type": "string",
-      "values": "down right"
     },
     "job": {
       "type": "string",
@@ -887,7 +654,7 @@
     "records[].type": {
       "type": "string",
       "isRequired": true,
-      "values": "connection connection kind concept question board topic view subpage template"
+      "values": "connection kind concept question board topic view subpage template"
     },
     "records[].id": {
       "type": "string",

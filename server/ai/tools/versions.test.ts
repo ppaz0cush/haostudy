@@ -44,7 +44,7 @@ const stored = () => program.ask('GET', `/concepts/${id}`);
 
 it('nothing that the user has written is replaced by an AI that has not read it', async () => {
   const connected = await program.create('/concepts', { title: 'Khác' });
-  const board = await ai.use<Saved>('save_board', { name: 'Bảng', nodes: [{ conceptId: id }] });
+  const board = await program.makeBoard({ name: 'Bảng', topicIds: [topicId] }, [id]);
   const questionId = await program.create('/questions', { title: 'Vì sao?', note: 'Nhớ kỹ' });
   const before = await stored();
   const blind: [string, object][] = [
@@ -53,7 +53,7 @@ it('nothing that the user has written is replaced by an AI that has not read it'
     ['save_concepts', { concepts: [{ id, subpageIds: [] }] }],
     ['save_questions', { questions: [{ id: questionId, note: '' }] }],
     ['save_topic', { id: topicId, fundamentalConceptIds: [connected] }],
-    ['save_board', { id: board.id, hiddenConnectionIds: [] }],
+    ['save_board', { id: board, topicIds: [] }],
     ['edit_text', { id, changes: [{ action: 'replace_everything', markdown: 'New' }] }],
   ];
   for (const [tool, input] of blind) {
@@ -67,8 +67,8 @@ it('nothing that the user has written is replaced by an AI that has not read it'
 
   // Only the title of a concept is needed to know that it is the right one.
   expect((await save({ title: 'Khoá phân tán', priority: 'high' })).error).toBeUndefined();
-  const added = { id: board.id, nodes: [{ conceptId: connected }], removeConceptIds: [id] };
-  expect((await ai.use('save_board', added)).error).toBeUndefined();
+  const urgent = { id: board, name: 'Bảng 2', priority: 'high' };
+  expect((await ai.use('save_board', urgent)).error).toBeUndefined();
 });
 
 it('every answer that shows it has the version, unless something of it was cut off', async () => {

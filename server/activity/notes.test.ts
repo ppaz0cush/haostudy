@@ -1,13 +1,14 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { currentSchemaVersion } from '@/contract';
-import { createConcept } from '@/domain';
+import { createConcept, createRelationship } from '@/domain';
 import { createSession } from '../auth/sessions';
 import { deleteForGood } from '../history/purge';
 import { readTrash } from '../history/trash';
 import { explainDatabaseError } from '../http/errors';
 import { changeSettings } from '../settings/settings';
 import { edit } from '../shared/edit';
+import { changeAs } from '../testing/jobs';
 import { concept, removal, text } from '../testing/records';
 import { startProgram, type Program } from '../testing/program';
 import { describeCurrentWorkspace } from '../workspaces/workspaces';
@@ -91,7 +92,10 @@ describe('what a job has made of a record', () => {
 
   it('includes everything that is changed together with it', async () => {
     const { id } = await ask('POST', '/concepts', { title: 'B' });
-    await ask('POST', '/connections', { sourceId: 'cpt_a', targetId: id, kindId: 'rlt_related' });
+    const draft = { sourceId: 'cpt_a', targetId: id, typeId: 'rlt_related' };
+    await changeAs({ session: program.session, job: 'Work' }, (copy) =>
+      createRelationship(copy, draft),
+    );
     await ask('DELETE', '/concepts/cpt_a', undefined, 'Clean up');
     const [created, deleted] = await notes('relationships', 'targetId');
     expect(created).toEqual(['Work', null, id]);

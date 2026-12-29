@@ -79,17 +79,6 @@ export const toKind = ({ version, value }: Found<'relationshipTypes'>): KindAnsw
   } satisfies Complete<'relationshipTypes'>;
 };
 
-const connectionFields = {
-  kindId: z.string().meta({ description: 'What the connection says, see GET /connection-kinds' }),
-  directed: z.boolean().meta({
-    description: 'Whether it matters which concept is the source',
-  }),
-  label: z.string().trim().meta({
-    description:
-      'Other words for this one connection instead of the name of its kind; usually empty',
-  }),
-};
-
 export const connectionSchema = named(
   'Connection',
   z
@@ -99,7 +88,16 @@ export const connectionSchema = named(
       reads: z.string().meta({ description: 'The connection as a sentence' }),
       source: conceptRefSchema,
       target: conceptRefSchema,
-      ...connectionFields,
+      kindId: z.string().meta({
+        description: 'What the connection says, see GET /connection-kinds',
+      }),
+      directed: z.boolean().meta({
+        description: 'Whether it matters which concept is the source',
+      }),
+      label: z.string().meta({
+        description:
+          'Other words for this one connection instead of the name of its kind; usually empty',
+      }),
       ...dates,
     })
     .meta({
@@ -128,41 +126,6 @@ export const connectionQuery = z.strictObject({
   ...pageQuery,
 });
 export type ConnectionFilter = z.output<typeof connectionQuery>;
-
-export const newConnectionSchema = named(
-  'NewConnection',
-  z.strictObject({
-    sourceId: z
-      .string()
-      .meta({ description: 'The id of the concept that the sentence begins with' }),
-    targetId: z.string().meta({ description: 'The id of the concept that it ends with' }),
-    kindId: connectionFields.kindId.optional().meta({
-      description: 'See GET /connection-kinds. "related to" if you leave it out',
-    }),
-    directed: connectionFields.directed.optional().meta({
-      description: 'As the kind says if you leave it out',
-    }),
-    label: connectionFields.label.optional(),
-  }),
-  { sourceId: 'cpt_cache_aside', targetId: 'cpt_redis', kindId: 'rlt_uses' },
-);
-export type NewConnection = z.output<typeof newConnectionSchema>;
-
-export const connectionChangeSchema = named(
-  'ConnectionChange',
-  z
-    .strictObject({
-      ...connectionFields,
-      reverse: z.literal(true).meta({ description: 'Exchanges source and target' }),
-    })
-    .partial()
-    .meta({
-      description:
-        'Only what is sent changes. The two concepts cannot change: delete the connection and create another one',
-    }),
-  { kindId: 'rlt_part_of' },
-);
-export type ConnectionChange = z.output<typeof connectionChangeSchema>;
 
 export const ENDS: Selection['also'] = {
   source: selectConceptRef('t.source_id'),

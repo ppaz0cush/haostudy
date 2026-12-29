@@ -1,22 +1,14 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { changeHeaders, creationHeaders, editorOf, withVersion } from '../http/changes';
-import { answers, body, createRouter, sendJson } from '../http/router';
+import { withVersion } from '../http/changes';
+import { answers, createRouter, sendJson } from '../http/router';
 import { idParam, pageQuery } from '../http/schemas';
-import { addDrawing, changeDrawing } from './change';
 import { getDrawing, getDrawingContent, getElements, listDrawings } from './drawings';
-import {
-  drawingAddedSchema,
-  drawingChangeSchema,
-  drawingPageSchema,
-  drawingSchema,
-  elementsSchema,
-  newDrawingSchema,
-  sceneSchema,
-} from './schema';
+import { drawingPageSchema, drawingSchema, elementsSchema, sceneSchema } from './schema';
 
 const tags = ['Drawings'];
 const params = idParam('drawing', 'drw_01');
 
+/** Only for reading: the user draws himself, to learn by it (docs/decisions/0017-only-the-user-draws.md). */
 export const drawingRoutes = createRouter()
   .openapi(
     createRoute({
@@ -44,46 +36,12 @@ export const drawingRoutes = createRouter()
   )
   .openapi(
     createRoute({
-      method: 'post',
-      path: '/drawings',
-      tags,
-      summary: 'Draw something',
-      description:
-        'Creates a drawing and shows it in a text. Shapes fit their words and are arranged by how arrows connect them, unless you give places. The app makes a picture of it when the user sees it',
-      request: { headers: creationHeaders, body: body(newDrawingSchema) },
-      responses: answers(drawingAddedSchema, 'The new drawing, with the place of each element'),
-    }),
-    async (c) => {
-      const drawing = c.req.valid('json');
-      return c.json(withVersion(c, await addDrawing(await editorOf(c, drawing), drawing)), 200);
-    },
-  )
-  .openapi(
-    createRoute({
-      method: 'patch',
-      path: '/drawings/{id}',
-      tags,
-      summary: 'Change a drawing',
-      description:
-        'Adds, changes and removes elements by their ids. Everything else stays exactly as the user has drawn it',
-      request: { params, headers: changeHeaders, body: body(drawingChangeSchema) },
-      responses: answers(elementsSchema, 'All elements as they are now'),
-    }),
-    async (c) => {
-      const change = c.req.valid('json');
-      const editor = await editorOf(c, change);
-      const { id } = c.req.valid('param');
-      return c.json(withVersion(c, await changeDrawing(editor, id, change)), 200);
-    },
-  )
-  .openapi(
-    createRoute({
       method: 'get',
       path: '/drawings/{id}/elements',
       tags,
       summary: 'Read what a drawing consists of',
       description:
-        'Its shapes, words and arrows with their ids, in the form in which you can change them. Also of drawings that the user has made by hand',
+        'Its shapes, words and arrows with their ids, what the arrows connect, and what a shape on a board links to',
       request: { params },
       responses: answers(elementsSchema, 'The elements'),
     }),

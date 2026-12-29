@@ -3,23 +3,15 @@ import { changeHeaders, creationHeaders, editorOf, withVersion } from '../http/c
 import { answers, body, createRouter } from '../http/router';
 import { idParam, pageQuery } from '../http/schemas';
 import { deletionSchema } from '../shared/deletion';
-import {
-  addConnection,
-  changeConnection,
-  getConnection,
-  listConnections,
-  removeConnection,
-} from './connections';
+import { getConnection, listConnections } from './connections';
 import { addKind, changeKind, getKind, listKinds, removeKind } from './kinds';
 import {
-  connectionChangeSchema,
   connectionPageSchema,
   connectionQuery,
   connectionSchema,
   kindChangeSchema,
   kindPageSchema,
   kindSchema,
-  newConnectionSchema,
   newKindSchema,
 } from './schema';
 
@@ -99,6 +91,7 @@ const kindRoutes = createRouter()
     async (c) => c.json(await removeKind(await editorOf(c), c.req.valid('param').id), 200),
   );
 
+/** The lines themselves are only for reading: the user draws them himself (docs/decisions/0017-only-the-user-draws.md). */
 export const connectionRoutes = createRouter()
   .route('/', kindRoutes)
   .openapi(
@@ -116,22 +109,6 @@ export const connectionRoutes = createRouter()
   )
   .openapi(
     createRoute({
-      method: 'post',
-      path: '/connections',
-      tags,
-      summary: 'Connect two concepts',
-      description:
-        'Reads as a sentence: source, kind, target. Read `reads` in the answer to see whether the direction is right. If the same connection exists already, you get that one, and nothing is created',
-      request: { headers: creationHeaders, body: body(newConnectionSchema) },
-      responses: answers(connectionSchema, 'The connection'),
-    }),
-    async (c) => {
-      const draft = c.req.valid('json');
-      return c.json(withVersion(c, await addConnection(await editorOf(c, draft), draft)), 200);
-    },
-  )
-  .openapi(
-    createRoute({
       method: 'get',
       path: '/connections/{id}',
       tags,
@@ -142,37 +119,4 @@ export const connectionRoutes = createRouter()
     }),
     async (c) =>
       c.json(withVersion(c, await getConnection(c.env.DB, c.req.valid('param').id)), 200),
-  )
-  .openapi(
-    createRoute({
-      method: 'patch',
-      path: '/connections/{id}',
-      tags,
-      summary: 'Change a connection',
-      description:
-        'Its kind, its direction or its words. If another connection says the same afterwards, the two become one: the answer is the one that remains, and its id can be another',
-      request: { params, headers: changeHeaders, body: body(connectionChangeSchema) },
-      responses: answers(connectionSchema, 'The connection as it is now'),
-    }),
-    async (c) => {
-      const change = c.req.valid('json');
-      const editor = await editorOf(c, change);
-      return c.json(
-        withVersion(c, await changeConnection(editor, c.req.valid('param').id, change)),
-        200,
-      );
-    },
-  )
-  .openapi(
-    createRoute({
-      method: 'delete',
-      path: '/connections/{id}',
-      tags,
-      summary: 'Delete a connection',
-      description:
-        'It disappears everywhere, also from all boards. To hide it on one board only, use `hiddenConnectionIds` of the board',
-      request: { params, headers: changeHeaders },
-      responses: answers(deletionSchema, 'What was deleted'),
-    }),
-    async (c) => c.json(await removeConnection(await editorOf(c), c.req.valid('param').id), 200),
   );

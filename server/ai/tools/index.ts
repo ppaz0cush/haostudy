@@ -1,7 +1,6 @@
 import type { Tool } from '../tool';
 import { listAiActivityTool, undoAiJobTool } from './activity';
 import { changeSettingsTool } from './change-settings';
-import { createGraphTool } from './create-graph';
 import { deleteRecordsTool } from './delete-records';
 import { editTextTool } from './edit-text';
 import { fetchTool } from './fetch';
@@ -16,8 +15,6 @@ import { restoreTool } from './restore';
 import { saveBoardTool } from './save-board';
 import { saveConceptsTool } from './save-concepts';
 import { saveConnectionKindTool } from './save-connection-kind';
-import { saveConnectionsTool } from './save-connections';
-import { saveDrawingTool } from './save-drawing';
 import { saveQuestionsTool } from './save-questions';
 import { saveSubpageTool } from './save-subpage';
 import { saveTemplateTool } from './save-template';
@@ -41,13 +38,10 @@ export const TOOLS: readonly Tool[] = [
   listTrashTool,
   getSettingsTool,
 
-  createGraphTool,
   saveConceptsTool,
   editTextTool,
   saveQuestionsTool,
-  saveConnectionsTool,
   saveBoardTool,
-  saveDrawingTool,
   saveTopicTool,
   saveSubpageTool,
   saveConnectionKindTool,

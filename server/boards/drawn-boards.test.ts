@@ -6,14 +6,21 @@ import { deleteForGood } from '../history/purge';
 import { requireWorkspace } from '../workspaces/workspaces';
 import { startAi } from '../testing/ai';
 import { startWriter, type Writer } from '../testing/ai-writer';
+import { changeAs } from '../testing/jobs';
 import { startProgram, type Program } from '../testing/program';
 import { board, concept, drawing, removal, text } from '../testing/records';
-import type { BoardAnswer } from './schema';
+import { sceneOf } from '../testing/scene';
+import type { BoardDetail } from './schema';
 
 /** A board that is a drawing, as the app saves it. */
-const drawnBoard = (id: string, drawingId: string): RecordChange => {
+const drawnBoard = (
+  id: string,
+  drawingId: string,
+  patch: Partial<WireRecords['boards']> = {},
+): RecordChange => {
   const { value, ...change } = board(id);
-  return { ...change, value: { ...(value as WireRecords['boards']), drawingIds: [drawingId] } };
+  const drawn = { ...(value as WireRecords['boards']), drawingIds: [drawingId], ...patch };
+  return { ...change, value: drawn };
 };
 /** With a shape that links to this address. */
 const linking = (id: string, address: string) =>
@@ -96,30 +103,17 @@ describe('the drawing of a board', () => {
 });
 
 describe('a board that is a drawing', () => {
-  const create = () =>
-    program.ask<BoardAnswer>('POST', '/boards', { name: 'Hệ thống 🎯', type: 'drawing' });
-
-  it('is created empty, changes with what is drawn on it, and holds no concepts', async () => {
-    const { id, drawingId, version } = await create();
-    const conceptId = await program.create('/concepts', { title: 'Kafka' });
-    const drawn = await program.ask('PATCH', `/drawings/${drawingId}`, {
-      elements: [{ id: 'a', kind: 'box', words: 'Kafka' }],
+  it('says so, and keeps its drawing when a program renames it', async () => {
+    await program.store([drawing('drw_1'), drawnBoard('brd_1', 'drw_1')]);
+    const change = { name: 'Hệ thống 🎯' };
+    expect((await program.ask('PATCH', '/boards/brd_1', change)).error).toBeUndefined();
+    expect(await program.ask<BoardDetail>('GET', '/boards/brd_1')).toMatchObject({
+      ...change,
+      type: 'drawing',
+      drawingId: 'drw_1',
+      nodes: [],
+      frames: [],
     });
-    expect(drawn.error).toBeUndefined();
-    const after = await program.ask<BoardAnswer>('GET', `/boards/${id}`);
-    expect(after).toMatchObject({ type: 'drawing', drawingId });
-    expect(after.version).not.toBe(version);
-
-    const nodes = [{ conceptId }];
-    for (const answer of [
-      await program.ask('POST', `/boards/${id}/nodes`, { nodes }),
-      await program.ask('POST', '/boards', { name: 'Both', type: 'drawing', nodes }),
-      await program.ask('POST', `/boards/${id}/frames`, { frames: [{ title: 'Brokers' }] }),
-    ]) {
-      expect(answer.error?.message).toContain('is a drawing');
-    }
-    expect(await boards()).toEqual([id]);
-    expect(await program.ask('GET', `/boards/${id}?include=nodes`)).toMatchObject({ nodes: [] });
   });
 
   it('can only have one drawing', async () => {
@@ -135,50 +129,35 @@ describe('taking back what an AI has done', () => {
   beforeEach(async () => {
     ai = await startWriter();
   });
-  const newBoard = (name = 'Drawn') =>
-    ai.use<{ id: string; drawingId: string; drawingVersion: string }>('save_board', {
-      name,
-      type: 'drawing',
+  /** AIs could draw until December 2026. Returns the id of the job. */
+  const draw = async (title: string, ...records: RecordChange[]) => {
+    await changeAs({ session: ai.session, job: title }, (copy) => {
+      for (const { table, value } of records) copy.put(table, value as never);
     });
+    return (await column(`SELECT id FROM ai_jobs WHERE title = '${title}'`))[0]!;
+  };
   const undo = async (job: string) => ai.use<{ stays?: unknown[] }>('undo_ai_job', { job });
-  const box = (words: string) => ({ elements: [{ id: 'one', kind: 'box', words }] });
 
   it('takes a board with what it has drawn on it, unless the user has drawn on it as well', async () => {
-    const own = await newBoard();
-    const drawn = await ai.use('save_drawing', {
-      job: own.job,
-      id: own.drawingId,
-      version: own.drawingVersion,
-      ...box('AI'),
-    });
-    expect(drawn.error).toBeUndefined();
-    await undo(own.job);
+    const both = (id: string) => [drawing(`drw_${id}`), drawnBoard(`brd_${id}`, `drw_${id}`)];
+    await undo(await draw('Alone', ...both('own')));
     expect(await boards()).toEqual([]);
 
-    const shared = await newBoard('Shared');
-    await program.ask('PATCH', `/drawings/${shared.drawingId}`, box('Của tôi'));
-    await undo(shared.job);
-    expect(await boards()).toEqual([shared.id]);
-    expect(await drawings()).toContain(shared.drawingId);
+    const job = await draw('Together', ...both('shared'));
+    await program.store([drawing('drw_shared', '{"by":"user"}')]);
+    await undo(job);
+    expect(await boards()).toEqual(['brd_shared']);
+    expect(await drawings()).toContain('drw_shared');
   });
 
   it('gives a drawing back, and leaves the board', async () => {
-    const { id, drawingId } = await program.ask<BoardAnswer>('POST', '/boards', {
-      name: 'Mine',
-      type: 'drawing',
-    });
-    await program.ask('PATCH', `/drawings/${drawingId}`, box('Mine'));
-    const { version } = await program.ask<{ version: string }>('GET', `/drawings/${drawingId}`);
-    const { job } = await ai.use('save_drawing', { id: drawingId!, version, ...box('AI') });
+    await program.store([drawing('drw_1', '{"by":"user"}'), drawnBoard('brd_1', 'drw_1')]);
+    const job = await draw('Change', drawing('drw_1', '{"by":"AI"}', '2026-05-01T00:00:00.000Z'));
     // Together with something new, which has to be looked for in what comes back.
     await ai.use('save_concepts', { job, concepts: [{ title: 'New' }] });
     expect((await undo(job)).error).toBeUndefined();
-    const { elements } = await program.ask<{ elements: { words: string }[] }>(
-      'GET',
-      `/drawings/${drawingId}/elements`,
-    );
-    expect(elements.map((one) => one.words)).toEqual(['Mine']);
-    expect(await boards()).toEqual([id]);
+    expect(await column('SELECT content AS id FROM drawings')).toEqual(['{"by":"user"}']);
+    expect(await boards()).toEqual(['brd_1']);
     expect(await column('SELECT id FROM concepts')).toEqual([]);
   });
 
@@ -216,64 +195,38 @@ describe('taking back what an AI has done', () => {
   });
 });
 
-describe('what an AI knows about a drawn board', () => {
-  it('is everything on it, with what its shapes open, and it can change that', async () => {
-    const ai = await startWriter();
-    const kafka = await program.create('/concepts', { title: 'Kafka 🎯' });
-    const why = await program.create('/questions', { title: 'Vì sao Kafka?' });
-    const made = await ai.use<{ id: string; drawingId: string; drawingVersion: string }>(
-      'save_board',
-      { name: 'Đơn hàng', type: 'drawing', description: 'How orders flow' },
-    );
-    const drawn = await ai.use<{ version: string }>('save_drawing', {
-      id: made.drawingId,
-      version: made.drawingVersion,
-      elements: [
-        { id: 'log', kind: 'box', words: 'Kafka', linkTo: kafka },
-        { id: 'why', kind: 'ellipse', words: 'Why?', linkTo: why },
-        { id: 'note', kind: 'text', words: 'nothing behind it' },
-        { id: 'asks', kind: 'arrow', from: 'why', to: 'log', words: 'asks' },
-      ],
-    });
-    expect(drawn.error).toBeUndefined();
+it('an AI knows everything on a drawn board, and what its shapes open', async () => {
+  const kafka = await program.create('/concepts', { title: 'Kafka 🎯' });
+  const why = await program.create('/questions', { title: 'Vì sao Kafka?' });
+  const drawn = sceneOf([
+    { id: 'log', words: 'Kafka', link: `/concepts/${kafka}` },
+    { id: 'why', type: 'ellipse', words: 'Why?', x: 400, link: `/questions/${why}` },
+    { id: 'note', type: 'text', words: 'nothing behind it', y: 300 },
+    { id: 'asks', type: 'arrow', from: 'why', to: 'log', words: 'asks' },
+  ]);
+  const { value, ...rest } = drawing('drw_1', JSON.stringify(drawn));
+  await program.store([
+    { ...rest, value: { ...(value as WireRecords['drawings']), plainText: drawn.plainText } },
+    drawnBoard('brd_1', 'drw_1', { name: 'Đơn hàng', description: 'How orders flow' }),
+  ]);
 
-    const told = await (await startAi()).ask('fetch', { id: made.id });
-    for (const part of [
-      `"linkTo":"${kafka}"`,
-      `"from":"why","to":"log"`,
-      `${kafka}: the concept "Kafka 🎯"`,
-      `${why}: the question "Vì sao Kafka?"`,
-      'nothing behind it',
-      'How orders flow',
-    ]) {
-      expect(told['text']).toContain(part);
-    }
-    expect(told['metadata']).toMatchObject({
-      type: 'drawing',
-      drawingId: made.drawingId,
-      drawingVersion: drawn.version,
-    });
-    const { items } = await program.ask<{ items: object[] }>('GET', `/mentions?of=${kafka}`);
-    expect(items).toEqual([
-      { type: 'board', id: made.id, title: 'Đơn hàng', archivedAt: null, blockIds: [] },
-    ]);
-    expect(await program.ask('GET', '/search?query=behind')).toMatchObject({
-      items: [{ type: 'board', id: made.id, foundIn: 'drawing', blockId: null }],
-    });
-
-    const change = (elements: object[], id = made.drawingId) =>
-      program.ask<{ elements: { id: string; linkTo?: string }[] }>('PATCH', `/drawings/${id}`, {
-        elements,
-      });
-    const { elements } = await change([{ id: 'log', linkTo: '' }]);
-    expect(elements.find(({ id }) => id === 'log')).not.toHaveProperty('linkTo');
-    expect((await change([{ id: 'log', linkTo: made.id }])).error?.message).toContain('no concept');
-  });
-
-  it('is no way to link from a drawing in a text', async () => {
-    const id = await program.create('/concepts', { title: 'Kafka' });
-    const elements = [{ id: 'a', kind: 'box', words: 'A', linkTo: id }];
-    const { error } = await program.ask('POST', '/drawings', { into: id, elements });
-    expect(error?.message).toContain('only possible on a board');
+  const { text: told, metadata } = await (await startAi()).ask('fetch', { id: 'brd_1' });
+  for (const part of [
+    `"linkTo":"${kafka}"`,
+    `"from":"why","to":"log"`,
+    `${kafka}: the concept "Kafka 🎯"`,
+    `${why}: the question "Vì sao Kafka?"`,
+    'nothing behind it',
+    'How orders flow',
+  ]) {
+    expect(told).toContain(part);
+  }
+  expect(metadata).toMatchObject({ type: 'drawing', drawingId: 'drw_1' });
+  const { items } = await program.ask<{ items: object[] }>('GET', `/mentions?of=${kafka}`);
+  expect(items).toEqual([
+    { type: 'board', id: 'brd_1', title: 'Đơn hàng', archivedAt: null, blockIds: [] },
+  ]);
+  expect(await program.ask('GET', '/search?query=behind')).toMatchObject({
+    items: [{ type: 'board', id: 'brd_1', foundIn: 'drawing', blockId: null }],
   });
 });

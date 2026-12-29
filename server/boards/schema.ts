@@ -4,8 +4,6 @@ import {
   COLORS,
   drawingOf,
   frameOf,
-  MIN_FRAME_SIZE,
-  MIN_NODE_SIZE,
   NODE_SHAPES,
   type BoardFrame,
   type BoardNode,
@@ -41,14 +39,9 @@ const content = {
   topicIds: topicIdsField,
   subpageIds: subpageIdsField,
   priority: priorityField,
-  hiddenConnectionIds: idList.meta({
-    description:
-      'A board draws every connection between its concepts, except these. The list is replaced as a whole',
-  }),
 };
 
-const kinds = z.enum(['graph', 'drawing']);
-const boardType = kinds.meta({
+const boardType = z.enum(['graph', 'drawing']).meta({
   description:
     'graph: concepts and the connections between them. drawing: shapes, words and arrows, which can link to concepts and questions. It never changes',
 });
@@ -61,6 +54,9 @@ export const boardSchema = named(
       version: versionField,
       type: boardType,
       ...content,
+      hiddenConnectionIds: idList.meta({
+        description: 'A board draws every connection between its concepts, except these',
+      }),
       drawingId: z.string().nullable().meta({
         description:
           'Of a drawing, what is drawn: see GET /drawings/{id}/elements. Null for a graph',
@@ -105,36 +101,24 @@ export const boardQuery = z.strictObject({
 });
 export type BoardFilter = z.output<typeof boardQuery>;
 
-/** Nobody would find a node that is further away. */
-const position = z.number().min(-1_000_000).max(1_000_000);
-const MOST_WIDE = 10_000;
-
-const appearance = {
-  x: position.meta({ description: 'The left edge. Larger is further to the right' }),
-  y: position.meta({ description: 'The upper edge. Larger is further down' }),
-  width: z
-    .number()
-    .min(MIN_NODE_SIZE.width)
-    .max(MOST_WIDE)
-    .meta({ description: 'Usually 104 to 230' }),
-  height: z.number().min(MIN_NODE_SIZE.height).max(MOST_WIDE).meta({ description: 'Usually 42' }),
-  shape: z.enum(NODE_SHAPES).meta({ description: 'Usually rounded' }),
-  color: z.enum(COLORS).nullable().meta({
-    description: 'Null: the color of the first topic of the concept',
-  }),
-  frameId: z.string().nullable().meta({
-    description:
-      'The frame that it is in, or null. Sent without x and y, it is moved to a free place there, or out of its frame. With them, it is in the frame that is at this place',
-  }),
-};
-const conceptId = z.string().meta({
-  description: 'The id of the concept. It is on a board only once, so this is how a node is named',
-});
-
-export const nodeSchema = named(
+const nodeSchema = named(
   'Node',
   z
-    .object({ conceptId, ...conceptRefSchema.omit({ id: true }).shape, ...appearance })
+    .object({
+      conceptId: z.string().meta({
+        description: 'The id of the concept. It is on a board only once',
+      }),
+      ...conceptRefSchema.omit({ id: true }).shape,
+      x: z.number().meta({ description: 'The left edge. Larger is further to the right' }),
+      y: z.number().meta({ description: 'The upper edge. Larger is further down' }),
+      width: z.number(),
+      height: z.number(),
+      shape: z.enum(NODE_SHAPES),
+      color: z.enum(COLORS).nullable().meta({
+        description: 'Null: the color of the first topic of the concept',
+      }),
+      frameId: z.string().nullable().meta({ description: 'The frame that it is in, or null' }),
+    })
     .meta({ description: 'The place and the look of a concept on one board' }),
   {
     conceptId: 'cpt_cache_aside',
@@ -149,24 +133,25 @@ export const nodeSchema = named(
     frameId: null,
   },
 );
-export type NodeAnswer = z.output<typeof nodeSchema>;
-
-const frameLook = {
-  title: z.string().trim().min(1).meta({ description: 'What belongs together there' }),
-  color: z.enum(COLORS).meta({ description: 'Of its background' }),
-  x: position.meta({ description: 'The left edge' }),
-  y: position.meta({ description: 'The upper edge. The title stands above it' }),
-  width: z.number().min(MIN_FRAME_SIZE.width).max(MOST_WIDE),
-  height: z.number().min(MIN_FRAME_SIZE.height).max(MOST_WIDE),
-};
-const frameConcepts = idList.meta({ description: 'The concepts that are in it' });
+type NodeAnswer = z.output<typeof nodeSchema>;
 
 const frameSchema = named(
   'Frame',
-  z.object({ id: z.string(), ...frameLook, conceptIds: frameConcepts }).meta({
-    description:
-      'A titled area with a background that groups concepts on one board. It says nothing about the concepts themselves',
-  }),
+  z
+    .object({
+      id: z.string(),
+      title: z.string().meta({ description: 'What belongs together there' }),
+      color: z.enum(COLORS).meta({ description: 'Of its background' }),
+      x: z.number().meta({ description: 'The left edge' }),
+      y: z.number().meta({ description: 'The upper edge. The title stands above it' }),
+      width: z.number(),
+      height: z.number(),
+      conceptIds: idList.meta({ description: 'The concepts that are in it' }),
+    })
+    .meta({
+      description:
+        'A titled area with a background that groups concepts on one board. It says nothing about the concepts themselves',
+    }),
   {
     id: 'frm_reading',
     title: 'Before the database',
@@ -202,158 +187,13 @@ export const boardDetailSchema = named(
 );
 export type BoardDetail = z.output<typeof boardDetailSchema>;
 
-const newNodeSchema = named(
-  'NewNode',
-  z
-    .strictObject({ conceptId, ...appearance })
-    .partial()
-    .required({ conceptId: true })
-    .refine(({ x, y }) => (x === undefined) === (y === undefined), 'needs both x and y, or neither')
-    .meta({ description: 'Leave out x and y to have a free place found for it' }),
-  { conceptId: 'cpt_cache_aside' },
-);
-export type NewNode = z.output<typeof newNodeSchema>;
-
-const eachOnce = <T extends z.ZodType<readonly { conceptId: string }[]>>(nodes: T) =>
-  nodes.refine(
-    (list) => new Set(list.map((node) => node.conceptId)).size === list.length,
-    'has the same concept twice',
-  );
-
-export const newNodesSchema = named(
-  'NewNodes',
-  z.strictObject({ nodes: eachOnce(z.array(newNodeSchema).min(1)) }),
-  { nodes: [{ conceptId: 'cpt_cache_aside' }, { conceptId: 'cpt_redis', x: 240, y: 0 }] },
-);
-
-const nodeChangeSchema = named(
-  'NodeChange',
-  z
-    .strictObject({ conceptId, ...appearance })
-    .partial()
-    .required({ conceptId: true })
-    .meta({ description: 'Only what is sent changes' }),
-  { conceptId: 'cpt_redis', x: 240, y: 120 },
-);
-export type NodeChange = z.output<typeof nodeChangeSchema>;
-
-export const nodeChangesSchema = named(
-  'NodeChanges',
-  z.strictObject({ nodes: eachOnce(z.array(nodeChangeSchema).min(1)) }),
-  { nodes: [{ conceptId: 'cpt_redis', x: 240, y: 120 }] },
-);
-
-export const nodesSchema = named(
-  'BoardNodes',
-  z.object({
-    boardId: z.string(),
-    version: versionField.meta({ description: 'The version of the board' }),
-    nodes: z.array(nodeSchema),
-  }),
-  {
-    boardId: 'brd_reading',
-    version: '413-3f9a1c07',
-    nodes: [nodeSchema.meta()?.example as NodeAnswer],
-  },
-);
-export type NodesAnswer = z.output<typeof nodesSchema>;
-
-export const newFrameSchema = named(
-  'NewFrame',
-  z
-    .strictObject({
-      ...frameLook,
-      conceptIds: frameConcepts.meta({
-        description:
-          'Concepts on the board to put into it. Without x and y, the frame is drawn around them where they are if nothing else is there. Otherwise they are gathered in it, below everything',
-      }),
-    })
-    .partial()
-    .required({ title: true })
-    .refine(({ x, y }) => (x === undefined) === (y === undefined), 'needs both x and y, or neither')
-    .meta({ description: 'At a place that you give, it also takes in what is there already' }),
-  { title: 'Before the database', color: 'blue', conceptIds: ['cpt_cache_aside'] },
-);
-export type NewFrame = z.output<typeof newFrameSchema>;
-
-export const newFramesSchema = named(
-  'NewFrames',
-  z.strictObject({ frames: z.array(newFrameSchema).min(1) }),
-  { frames: [newFrameSchema.meta()?.example as NewFrame] },
-);
-
-export const frameChangeSchema = named(
-  'FrameChange',
-  z
-    .strictObject({
-      id: z.string(),
-      ...frameLook,
-      conceptIds: frameConcepts.meta({
-        description: 'Concepts to put into it as well. It gets larger if they need it',
-      }),
-    })
-    .partial()
-    .required({ id: true })
-    .meta({
-      description:
-        'Only what is sent changes. With only x or y, it moves with everything in it. With another size, what is inside then belongs to it',
-    }),
-  { id: 'frm_reading', color: 'green' },
-);
-export type FrameChange = z.output<typeof frameChangeSchema>;
-
-export const frameChangesSchema = named(
-  'FrameChanges',
-  z.strictObject({ frames: z.array(frameChangeSchema).min(1) }),
-  { frames: [frameChangeSchema.meta()?.example as FrameChange] },
-);
-
-export const framesSchema = named(
-  'BoardFrames',
-  z.object({
-    boardId: z.string(),
-    version: versionField.meta({ description: 'The version of the board' }),
-    frames: z.array(frameSchema),
-  }),
-  {
-    boardId: 'brd_reading',
-    version: '413-3f9a1c07',
-    frames: [frameSchema.meta()?.example as FrameAnswer],
-  },
-);
-export type FramesAnswer = z.output<typeof framesSchema>;
-
-export const newBoardSchema = named(
-  'NewBoard',
-  z
-    .strictObject(content)
-    .omit({ hiddenConnectionIds: true })
-    .partial()
-    .extend({
-      name: content.name,
-      type: kinds.optional().meta({
-        description:
-          'Only for a new one: graph, if you leave it out. A drawing is empty at first, and PATCH /drawings/{id} draws on it, with the `drawingId` of the answer',
-      }),
-      nodes: eachOnce(z.array(newNodeSchema)).optional(),
-      frames: z.array(newFrameSchema).optional(),
-    }),
-  {
-    name: 'Reading fast',
-    topicIds: ['top_caching'],
-    nodes: [{ conceptId: 'cpt_cache_aside' }, { conceptId: 'cpt_redis' }],
-  },
-);
-export type NewBoard = z.output<typeof newBoardSchema>;
-
 export const boardChangeSchema = named(
   'BoardChange',
   z
     .strictObject({ ...content, ...changeOfDates })
     .partial()
     .meta({
-      description:
-        'Only what is sent changes. Concepts are placed at /boards/{id}/nodes, and frames at /boards/{id}/frames',
+      description: 'Only what is sent changes',
     }),
   { name: 'Reading fast' },
 );

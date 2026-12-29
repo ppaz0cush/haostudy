@@ -42,6 +42,7 @@ through tools (`ai/`).
 - **What a service changes is a step** (`shared/steps.ts`): what has to be loaded, and what is done with it. A route carries out one, and a tool of an AI
   several of them at once, all or none. So a rule is written once. A step can run again, and keeps nothing from the time before.
 - **Texts** are changed block by block (`documents/`). What Markdown cannot express is only replaced when the program says so.
+- **What is drawn can only be read** (`drawings/`, what is on a board, single connections): [only the user draws](../docs/decisions/0017-only-the-user-draws.md), in the app.
 - `Idempotency-Key`: the answer is saved together with the change (`shared/remembered-answers.ts`), for a day. AIs do not send one, so their
   calls are recognized by what they say, for ten minutes and only while nobody has touched what the call has made.
 - `edit` also **notes every change for its job**, so that the user can take back everything that an AI has done for one request (`activity/`). The header

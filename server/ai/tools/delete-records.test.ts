@@ -32,9 +32,9 @@ it('deletes things of every kind in one step, and says what went with them', asy
     subpageIds: [java],
   });
   const c = await program.create('/concepts', { title: 'C' });
-  await program.create('/connections', { sourceId: a, targetId: b });
-  const stays = await program.create('/connections', { sourceId: b, targetId: c, kindId });
-  await program.create('/boards', { name: 'Board', nodes: [{ conceptId: a }, { conceptId: b }] });
+  await program.connect(a, b);
+  const stays = await program.connect(b, c, kindId);
+  await program.makeBoard({ name: 'Board' }, [a, b]);
   const question = await program.create('/questions', { title: 'Why?', conceptIds: [a] });
 
   const answer = await remove(
@@ -76,7 +76,17 @@ it('deletes nothing when one of them cannot be deleted', async () => {
 it('two things that are connected can go together', async () => {
   const a = await program.create('/concepts', { title: 'A' });
   const b = await program.create('/concepts', { title: 'B' });
-  const connection = await program.create('/connections', { sourceId: a, targetId: b });
-  const answer = await remove(['concept', a], ['concept', b], ['connection', connection]);
+  const connection = await program.connect(a, b);
+  // Not even the kind of connection is a way around it.
+  expect((await remove(['connection', connection])).error).toContain('Only the user');
+  const answer = await remove(['concept', a], ['concept', b]);
   expect(answer.deleted).toEqual({ concept: 2, connection: 1 });
+});
+
+it('a board goes with what is on it, and its concepts stay', async () => {
+  const id = await program.create('/concepts', { title: 'A' });
+  const board = await program.makeBoard({ name: 'Bảng 🧩' }, [id]);
+  expect((await remove(['board', board])).deleted).toEqual({ board: 1, node: 1 });
+  expect(await exists(`/boards/${board}`)).toBe(false);
+  expect(await exists(`/concepts/${id}`)).toBe(true);
 });

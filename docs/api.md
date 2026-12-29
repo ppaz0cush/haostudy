@@ -1,6 +1,6 @@
 # The API for programs and AI agents
 
-Whatever you can do in the app, a script or an AI agent can do with a key. `/api/v1/openapi.json` describes every route, with examples.
+Whatever you can do in the app, a script or an AI agent can do with a key, except drawing: [that is yours](decisions/0017-only-the-user-draws.md). `/api/v1/openapi.json` describes every route, with examples.
 It is written for somebody who knows nothing else, so an agent can start with it. This page says what is expected of whoever works with the
 knowledge of the user, and shows the calls that matter most. How it works inside: `server/README.md`.
 
@@ -15,8 +15,9 @@ This is what one person knows, in that person's words, collected over years. You
 - **Nothing exists twice.** What you wanted to write was not there yet, or you have extended it.
 - **It reads as if the user had written it:** his language, length and structure, and the headings of his templates, without empty ones. A description is one or two sentences, and
   everything longer is in the text.
-- **It is connected:** to its topics, with connections of an existing kind, to the questions that it answers, and with links in the text (`/concepts/<id>`). On a board only when
-  asked.
+- **It belongs somewhere:** to its topics, to the questions that it answers, and with links in the text (`/concepts/<id>`).
+- **What is drawn is the user's.** He makes boards, places concepts on them, draws and connects concepts himself, because he learns by it. You see all of it and can say what is
+  missing. There is no way to do it for him.
 - **What an attempt says stays there.** It is what the user knew on that day, and may be wrong.
 - **The user knows** what is new, what is different, and [how to take it back](#taking-back). Before something is deleted, he has heard what goes with it.
 - **Nobody else has the key.** It is in no answer and in no file that is shared. The database is never read or changed directly, because the history and
@@ -53,6 +54,8 @@ api GET '/graph?of=cpt_redis&depth=2'                   # what is connected to i
 api GET '/mentions?of=cpt_redis'                        # which texts and answers link to it, or to a question
 api GET /templates                                      # the headings that the user wants texts to start with
 api GET /questions/qst_…/attempts                       # what the user has written from memory. Can only be read
+api GET /boards/brd_…                                   # with its concepts, their places, frames and what connects them
+api GET /drawings/drw_…/elements                        # boxes, words and arrows of a drawing, also of one that is a board (`drawingId`)
 ```
 
 The description of the API is long. This shows one route of it:
@@ -66,11 +69,9 @@ api GET /openapi.json | jq '.paths["/documents/{id}/blocks"].post, .components.s
 ```bash
 api POST /concepts -d '{"title":"Write-behind cache","description":"Writes go to the cache first","topicIds":["top_redis"],
   "document":{"markdown":"## When to use it\n\nWhen writes are frequent and may be lost."}}'
-api POST /connections -d '{"sourceId":"cpt_…","kindId":"rlt_uses","targetId":"cpt_redis"}'
-api POST /boards/brd_…/nodes -d '{"nodes":[{"conceptId":"cpt_…"}]}'
-api POST /boards/brd_…/frames -d '{"frames":[{"title":"In memory","color":"blue","conceptIds":["cpt_…"]}]}'
 api POST /questions -d '{"title":"What can get lost?","conceptIds":["cpt_…"],"answer":{"markdown":"Whatever was not written yet."}}'
 api PATCH /concepts/cpt_… -d '{"status":"learning"}'    # everything else stays as it is
+api PATCH /boards/brd_… -d '{"priority":"high"}'        # what is said about a board, not what is on it
 api POST /views -d '{"name":"Redis, long ago","of":"questions","filter":{"topicIds":["top_redis"],"notReviewedForDays":30}}'
 api POST /templates -d '{"name":"Incident","markdown":"## What happened\n\n## Why"}'
 ```
@@ -85,29 +86,6 @@ api POST /documents/cpt_…/blocks -d '{"after":"<id>","markdown":"Another one."
 
 A text is addressed by the id of its concept, question or template. The text of an attempt can be read in the same way, but not changed: it
 says what the user knew on that day.
-
-**A drawing** is a flat list of boxes, words and arrows. Nobody has to say where they are: the server arranges them, and the user can go on
-drawing. It goes to the end of a text, or `after` one of its blocks:
-
-```bash
-api POST /drawings -d '{"into":"cpt_…","caption":"How a write travels","elements":[
-  {"id":"app","kind":"box","words":"App"},{"id":"cache","kind":"box","words":"Cache","color":"red"},
-  {"id":"write","kind":"arrow","from":"app","to":"cache","words":"writes"}]}'
-api GET /drawings/drw_…/elements                        # also of one that the user has drawn
-api PATCH /drawings/drw_… -d '{"elements":[{"id":"cache","words":"Redis"}],"removeIds":["write"]}'
-```
-
-A **board** can be a drawing as well. Only there, a shape can lead to a concept or question:
-
-```bash
-api POST /boards -d '{"name":"How Kafka works","type":"drawing"}'          # answers with drawingId
-api PATCH /drawings/drw_… -d '{"elements":[{"id":"broker","kind":"box","words":"Broker","linkTo":"cpt_…"}]}'
-```
-
-`"linkTo":""` takes the link away. Such a board has no nodes and cannot be arranged with `/boards`.
-
-Everything else in it stays as it is. Only a browser can make the picture, so there is none after a change until an open app has shown the
-drawing.
 
 ## Rules
 
@@ -133,16 +111,14 @@ drawing.
 
 ## Taking back
 
-| What happened                                   | How to take it back                                                                                                                                                                                      |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| All that was done for one request was wrong     | `POST /ai-activity/{id}/undo`, see below                                                                                                                                                                 |
-| A text was changed                              | The answer contains the blocks from before as `removed`. Send them again as `blocks`, or go back to the version from before                                                                              |
-| A drawing was changed                           | Bring back the version from before, or send its elements as they were                                                                                                                                    |
-| A field was changed                             | Send the old value, or bring it back from the history                                                                                                                                                    |
-| Something was created                           | Delete it                                                                                                                                                                                                |
-| Something was deleted                           | Restore the entry of the trash. It comes back with its text, its connections, its places on boards and its reviews                                                                                       |
-| Only a review or a place on a board was deleted | It is not in the trash on its own. Create it again                                                                                                                                                       |
-| Nobody remembers what it was                    | "Version history…" in the menu of the concept or question has the text before and after each job of a program, with the author. After two days, only the last version of each day from each author stays |
+| What happened                               | How to take it back                                                                                                                                                                                      |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All that was done for one request was wrong | `POST /ai-activity/{id}/undo`, see below                                                                                                                                                                 |
+| A text was changed                          | The answer contains the blocks from before as `removed`. Send them again as `blocks`, or go back to the version from before                                                                              |
+| A field was changed                         | Send the old value, or bring it back from the history                                                                                                                                                    |
+| Something was created                       | Delete it                                                                                                                                                                                                |
+| Something was deleted                       | Restore the entry of the trash. It comes back with its text, its connections, its places on boards and its reviews                                                                                       |
+| Nobody remembers what it was                | "Version history…" in the menu of the concept or question has the text before and after each job of a program, with the author. After two days, only the last version of each day from each author stays |
 
 **What is in the trash or in the history** comes back with these requests. `<w>` is the `id` from `GET /workspace`. Bringing something back is a change like any
 other: it belongs to a job, and what is there now becomes a version, so nothing is lost by it.

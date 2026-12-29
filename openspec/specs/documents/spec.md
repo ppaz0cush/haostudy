@@ -388,16 +388,16 @@ The app SHALL let the user draw boxes, arrows, lines and text, and place images,
 
 ### Requirement: The picture of a drawing that others have changed
 
-After an AI or another computer has changed a drawing, the app SHALL NOT show the picture from before once it knows of the change, and SHALL make the new one by itself.
+After a drawing was changed on another computer, or an AI has brought back an earlier version, the app SHALL NOT show the picture from before once it knows of the change, and SHALL make the new one by itself.
 
 #### Scenario: Visible in a tab
 
-- **WHEN** an AI changes a drawing that is visible in a tab
+- **WHEN** a drawing that is visible in a tab is changed elsewhere
 - **THEN** within 10 seconds the tab shows that the picture is being made, and then the new one
 
 #### Scenario: No browser was open
 
-- **WHEN** an AI has changed a drawing while no browser was open
+- **WHEN** an AI has brought back an earlier version of a drawing while no browser was open
 - **THEN** the next one that shows the drawing makes the picture
 
 #### Scenario: Taken back

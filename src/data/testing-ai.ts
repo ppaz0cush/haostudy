@@ -11,40 +11,6 @@ const textOf = (characters: number) =>
   SECTION.repeat(characters / SECTION.length + 1).slice(0, characters);
 const numbers = (count: number) => Array.from({ length: count }, (_, index) => index);
 
-/** A new graph with texts of so many characters. */
-const graphOf = (concepts: number, connections: number, characters: number, run: number) => {
-  const last = concepts - 1;
-  return {
-    job: 'Measure',
-    newBoard: `Board ${run}`,
-    concepts: numbers(concepts).map((index) => ({
-      key: `c${index}`,
-      title: `Concept ${index} of ${concepts} in graph ${run}`,
-      description: paragraph,
-      markdown: textOf(characters),
-    })),
-    connections: numbers(connections).map((index) => ({
-      source: `c${index % last}`,
-      target: `c${Math.min(last, (index % last) + 1 + (index % 7) + Math.floor(index / last))}`,
-    })),
-  };
-};
-
-const drawingOf = (boxes: number, arrows: number, run: number) => ({
-  job: 'Measure',
-  caption: `Drawing ${run}`,
-  elements: [
-    ...numbers(boxes).map((index) => ({ id: `b${index}`, kind: 'box', words: `Step ${index}` })),
-    ...numbers(arrows).map((index) => ({
-      id: `a${index}`,
-      kind: 'arrow',
-      from: `b${index % (boxes - 1)}`,
-      to: `b${(index % (boxes - 1)) + 1}`,
-      words: `${index}. asks`,
-    })),
-  ],
-});
-
 /** What AIs ask for and write, mostly the largest that a tool gives or takes at once. */
 export function aiActions(
   call: Call,
@@ -60,8 +26,6 @@ export function aiActions(
   const { id } = concepts.find(({ documentId }) => documentId === longest.id)!;
   const boards = Map.groupBy(boardNodes, ({ boardId }) => boardId);
   const [board] = [...boards].toSorted(([, a], [, b]) => b.length - a.length)[0]!;
-  // As many as can be arranged at once.
-  const [crowded, [outermost]] = [...boards].find(([, { length }]) => length === 100)!;
   return [
     ['AI: what there is', () => call('get_overview', {})],
     ['AI: search', () => call('search', { query: 'cache' })],
@@ -79,9 +43,6 @@ export function aiActions(
     ['AI: the trash', () => call('list_trash', {})],
     ['AI: the history of a concept', () => call('get_history', { id })],
     ['AI: the settings', () => call('get_settings', {})],
-    ['AI: a new graph', (run) => call('create_graph', graphOf(12, 16, 500, run))],
-    ['AI: a new drawing', (run) => call('save_drawing', { into: id, ...drawingOf(12, 14, run) })],
-    ['AI, at most: a new graph', (run) => call('create_graph', graphOf(20, 40, 1_390, run))],
     [
       'AI, at most: 50 new concepts',
       (run) =>
@@ -92,16 +53,6 @@ export function aiActions(
             description: paragraph,
             markdown: textOf(490),
           })),
-        }),
-    ],
-    [
-      'AI, at most: 100 concepts in order',
-      (run) =>
-        call('save_board', {
-          job: 'Measure',
-          id: crowded,
-          nodes: [{ conceptId: outermost!.conceptId, x: -10_000 * (run + 1), y: 0 }],
-          arrange: true,
         }),
     ],
     [

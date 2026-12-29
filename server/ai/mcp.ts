@@ -11,6 +11,7 @@ import { describeIssues } from './issues';
 import { MAX_ANSWER } from './size';
 import { Answer, type Content, type Tool, type ToolContext } from './tool';
 import { TOOLS } from './tools';
+import { GONE, ONLY_THE_USER_DRAWS } from './tools/gone';
 import { OPEN_TAB_TOOLS } from './tools/open-tab';
 import { createTranslator } from './words';
 
@@ -46,7 +47,9 @@ export async function callTool(tool: Tool, context: ToolContext, given: unknown)
     );
   }
   const input = tool.input.safeParse(given);
-  if (!input.success) return problem(describeIssues(input.error));
+  if (!input.success) {
+    return problem([describeIssues(input.error), tool.ifWrong].filter(Boolean).join('. '));
+  }
   try {
     const found = await tool.run(context, input.data);
     const { value, content: more } = found instanceof Answer ? found : new Answer(found);
@@ -105,6 +108,7 @@ const handler = createMcpHandler(
     server.setRequestHandler('tools/list', () => ({ tools: list }));
     server.setRequestHandler('tools/call', ({ params }) => {
       const tool = byName.get(params.name);
+      if (GONE.has(params.name)) return problem(`Nothing was done. ${ONLY_THE_USER_DRAWS}`);
       if (!tool) {
         throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown tool: ${params.name}`);
       }

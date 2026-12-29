@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test';
-import { comeBack, connectAi, type Ai } from './ai';
+import type { Drawn } from '../../server/testing/scene.ts';
+import { comeBack, connectAi } from './ai';
 import { canvas as documentCanvas, drawBox, finish, insertDrawing, pasteImage } from './canvas';
 import { panelEditor } from './editors';
 import { drag, expect, sidebar, test, visit, waitUntilSaved } from './fixtures';
+import { drawBoard, readStored, redraw } from './stored';
 
 // Chrome reports an event listener inside of Excalidraw that it does not allow. It is harmless.
 test.use({
@@ -49,27 +51,9 @@ async function look(page: Page): Promise<void> {
   await expect(page.getByTitle(/^Rectangle/)).toHaveCount(0);
 }
 
-interface Drawn {
-  id: string;
-  drawingId: string;
-  version: string;
-}
-/** One board with one linked shape, made by an AI. */
-async function drawnByAi(ai: Ai, name: string, elements: object[]): Promise<Drawn> {
-  const board = await ai<{ id: string; drawingId: string; drawingVersion: string }>('save_board', {
-    job: 'Vẽ bảng',
-    name,
-    type: 'drawing',
-  });
-  const { version } = await ai<{ version: string }>('save_drawing', {
-    job: 'Vẽ bảng',
-    id: board.drawingId,
-    version: board.drawingVersion,
-    elements,
-  });
-  return { ...board, version };
-}
-const CACHE = { id: 'cache', kind: 'box', words: 'Bộ nhớ đệm 🚀', linkTo: 'cpt_redis' };
+const ID = 'brd_drawn';
+const linkTo = (id: string) => `/concepts/${id}`;
+const CACHE: Drawn = { id: 'cache', words: 'Bộ nhớ đệm 🚀', link: linkTo('cpt_redis') };
 
 test.describe('a board that is a drawing', () => {
   test('a shape becomes a concept with one click, and leads to it from then on', async ({
@@ -152,10 +136,10 @@ test.describe('a board that is a drawing', () => {
       concepts: [{ title: 'Tạm thời' }],
     });
     const conceptId = JSON.stringify(made).match(/cpt_[\w-]+/)![0];
-    const { id } = await drawnByAi(ai, 'Gone', [{ ...CACHE, linkTo: conceptId }]);
+    await drawBoard(server, { id: ID, name: 'Gone' }, [{ ...CACHE, link: linkTo(conceptId) }]);
     await ai('delete_records', { job: 'Xóa đi', records: [{ type: 'concept', id: conceptId }] });
 
-    await visit(page, `/boards/${id}`);
+    await visit(page, `/boards/${ID}`);
     await ready(page);
     await mode(page, 'Edit').click();
     await expect(page.getByTitle(/^Rectangle/)).toBeVisible();
@@ -172,12 +156,12 @@ test.describe('a board that is a drawing', () => {
     page,
     server,
   }) => {
-    const ai = await connectAi(server, 'ChatGPT');
-    const { id } = await drawnByAi(ai, 'Framed', [
-      { id: 'around', kind: 'frame', words: 'Around', linkTo: 'cpt_redis-cluster' },
+    const around = { x: -40, y: -40, width: 280, height: 160, link: linkTo('cpt_redis-cluster') };
+    await drawBoard(server, { id: ID, name: 'Framed' }, [
+      { id: 'around', type: 'frame', words: 'Around', ...around },
       { ...CACHE, inside: 'around' },
     ]);
-    await visit(page, `/boards/${id}`);
+    await visit(page, `/boards/${ID}`);
     await ready(page);
     await clickShape(page);
     await expect(titleInPanel(page)).toHaveValue('Redis');
@@ -187,22 +171,12 @@ test.describe('a board that is a drawing', () => {
     page,
     server,
   }) => {
-    const ai = await connectAi(server, 'ChatGPT');
-    const { id } = await drawnByAi(ai, 'Side by side', [
-      { ...CACHE, x: 0, y: 0, width: 200, height: 80 },
-      { id: 'plain', kind: 'box', words: 'Plain', x: 0, y: 120, width: 200, height: 80 },
-      {
-        id: 'shards',
-        kind: 'box',
-        words: 'Shards',
-        linkTo: 'cpt_redis-cluster',
-        x: 0,
-        y: 240,
-        width: 200,
-        height: 80,
-      },
+    await drawBoard(server, { id: ID, name: 'Side by side' }, [
+      CACHE,
+      { id: 'plain', words: 'Plain', y: 120 },
+      { id: 'shards', words: 'Shards', y: 240, link: linkTo('cpt_redis-cluster') },
     ]);
-    await visit(page, `/boards/${id}`);
+    await visit(page, `/boards/${ID}`);
     await ready(page);
     const { x, y, width, height } = (await surface(page).boundingBox())!;
     const middle = { x: x + width / 2, y: y + height / 2 };
@@ -291,12 +265,11 @@ test.describe('a board that is a drawing', () => {
   });
 
   test('is found by its words, and by what its shapes lead to', async ({ page, server }) => {
-    const ai = await connectAi(server, 'ChatGPT');
-    const { id } = await drawnByAi(ai, 'Tìm thấy', [CACHE]);
+    await drawBoard(server, { id: ID, name: 'Tìm thấy' }, [CACHE]);
     await visit(page, '/concepts/cpt_redis');
     const mentions = page.getByRole('region', { name: 'Mentioned in' });
     await mentions.getByRole('link', { name: 'Tìm thấy' }).click();
-    await expect(page).toHaveURL(new RegExp(`/boards/${id}`));
+    await expect(page).toHaveURL(new RegExp(`/boards/${ID}`));
     await ready(page);
 
     await page.keyboard.press('Control+k');
@@ -308,26 +281,25 @@ test.describe('a board that is a drawing', () => {
     page,
     server,
   }) => {
-    const ai = await connectAi(server, 'ChatGPT');
-    const { id, drawingId } = await drawnByAi(ai, 'Bản gốc', [CACHE]);
-    await visit(page, `/boards/${id}`);
+    const { drawingId } = await drawBoard(server, { id: ID, name: 'Bản gốc' }, [CACHE]);
+    await visit(page, `/boards/${ID}`);
     await ready(page);
     const act = async (name: string) => {
       await page.getByRole('button', { name: 'Board actions' }).click();
       await page.getByRole('menuitem', { name }).click();
     };
     await act('Duplicate');
-    await expect(page).not.toHaveURL(new RegExp(id));
+    await expect(page).not.toHaveURL(new RegExp(ID));
     await ready(page);
     await mode(page, 'Edit').click();
     await expect(page.getByTitle(/^Rectangle/)).toBeVisible();
     await page.keyboard.press('Control+a');
     await page.keyboard.press('Delete');
     await waitUntilSaved(page);
-    const original = await ai<{ text: string }>('fetch', { id: drawingId });
-    expect(original.text).toContain('Bộ nhớ đệm 🚀');
+    const original = await readStored(server, 'drawings', drawingId);
+    expect(original['plainText']).toContain('Bộ nhớ đệm 🚀');
 
-    await visit(page, `/boards/${id}`);
+    await visit(page, `/boards/${ID}`);
     await ready(page);
     await act('Delete');
     await expect(page).toHaveURL(/\/boards$/);
@@ -339,23 +311,21 @@ test.describe('a board that is a drawing', () => {
     await expect(titleInPanel(page)).toHaveValue('Redis');
   });
 
-  test('what an AI changes appears while the user looks at it', async ({ page, server }) => {
-    const ai = await connectAi(server, 'ChatGPT');
-    const { id, drawingId, version } = await drawnByAi(ai, 'Cùng nhau', [CACHE]);
-    await visit(page, `/boards/${id}`);
+  test('what is drawn on another computer appears while the user looks at it, and an AI sees it', async ({
+    page,
+    server,
+  }) => {
+    const { drawingId } = await drawBoard(server, { id: ID, name: 'Cùng nhau' }, [CACHE]);
+    await visit(page, `/boards/${ID}`);
     await ready(page);
-    await ai('save_drawing', {
-      job: 'Vẽ bảng',
-      id: drawingId,
-      version,
-      elements: [{ id: 'cache', linkTo: 'cpt_redis-cluster' }],
-    });
+    await redraw(server, drawingId, [{ ...CACHE, link: linkTo('cpt_redis-cluster') }]);
     await comeBack(page);
     await expect(async () => {
       await clickShape(page);
       await expect(titleInPanel(page)).toHaveValue('Redis Cluster', { timeout: 1000 });
     }).toPass();
-    const told = await ai<{ text: string }>('fetch', { id });
+    const ai = await connectAi(server, 'ChatGPT');
+    const told = await ai<{ text: string }>('fetch', { id: ID });
     expect(told.text).toContain('"linkTo":"cpt_redis-cluster"');
     expect(told.text).toContain('Redis Cluster');
   });

@@ -1,8 +1,9 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { TABLE_NAMES, type RecordChange, type WireRecords } from '@/contract';
+import type { RecordChange, WireRecords } from '@/contract';
 import {
   addConceptToBoard,
+  createBoard,
   createQuestion,
   createRelationship,
   deleteConcepts,
@@ -14,21 +15,16 @@ import {
   updateTopic,
   type Id,
 } from '@/domain';
-import { createSession } from '../auth/sessions';
 import { readEntry, readTrash } from '../history/trash';
-import { edit } from '../shared/edit';
-import { all as everything } from '../shared/selection';
 import type { WorkingCopy } from '../shared/working-copy';
+import { changeAs } from '../testing/jobs';
 import { concept, drawing, removal, text, topic } from '../testing/records';
 import { startProgram, type Program } from '../testing/program';
-import { openJob } from './jobs';
 import { takeBack, type Progress } from './undo';
 
 let program: Program;
-let session: Awaited<ReturnType<typeof createSession>>['session'];
 beforeEach(async () => {
   program = await startProgram();
-  ({ session } = await createSession(env.DB, 'key', 'Claude'));
 });
 
 /** An AI does something that the user has asked it for. */
@@ -44,30 +40,13 @@ async function ai<T = { id: string }>(
 }
 const write = (id: string, markdown: string, job?: string) =>
   ai('POST', `/documents/${id}/blocks`, { markdown }, job);
-const connect = (sourceId: string, targetId: string, job?: string) =>
-  ai('POST', '/connections', { sourceId, targetId, kindId: 'rlt_related' }, job);
 
 /** The user does something, or an AI for him that can do more than the routes offer. */
-async function change<T>(job: string | null, action: (copy: WorkingCopy) => T): Promise<T> {
-  let result: T;
-  await edit(
-    {
-      db: env.DB,
-      actor: job ? 'key: Claude' : 'browser',
-      job: job ? await openJob(env.DB, session, job) : null,
-      expected: null,
-      repeatable: null,
-    },
-    {
-      load: TABLE_NAMES.map((table) => everything(table)),
-      change: (copy) => {
-        result = action(copy);
-        return {};
-      },
-    },
-  );
-  return result!;
-}
+const change = <T>(job: string | null, action: (copy: WorkingCopy) => T): Promise<T> =>
+  changeAs(job === null ? null : { session: program.session, job }, action);
+/** Until December 2026, AIs could connect concepts and make boards, and what they did then can still be undone. */
+const connect = (sourceId: Id, targetId: Id, job = 'Work') =>
+  change(job, (copy) => createRelationship(copy, { sourceId, targetId, typeId: 'rlt_related' })!);
 const he = <T>(action: (copy: WorkingCopy) => T) => change(null, action);
 /** Saves these as they are. */
 const put =
@@ -257,7 +236,7 @@ describe('undoing on the server', () => {
 
   /** Three connected concepts on a new board. */
   async function createGraph() {
-    const { id: board } = await ai('POST', '/boards', { name: 'Đồ thị' });
+    const { id: board } = await change('Work', (copy) => createBoard(copy, { name: 'Đồ thị' }));
     const ids: Id[] = [];
     for (const title of ['One', 'Two', 'Three']) {
       ids.push((await ai('POST', '/concepts', { title, document: { markdown: title } })).id);
@@ -265,7 +244,9 @@ describe('undoing on the server', () => {
     const [one, two, three] = ids as [Id, Id, Id];
     await connect(one, two);
     await connect(two, three);
-    await ai('POST', `/boards/${board}/nodes`, { nodes: ids.map((conceptId) => ({ conceptId })) });
+    await change('Work', (copy) =>
+      ids.forEach((id, index) => addConceptToBoard(copy, board, id, { x: 0, y: index * 90 })),
+    );
     return { board, one, two, three };
   }
 
@@ -622,19 +603,18 @@ describe('undoing on the server', () => {
   });
 
   it('does not take what it has taken back itself for work of somebody else', async () => {
-    const elements = [{ id: 'one', kind: 'box', words: 'Của tôi' }];
-    const { id } = await ai('POST', '/drawings', { into: 'cpt_a', elements }, 'Earlier');
+    const [his, its] = ['{"by":"user"}', '{"by":"AI"}'];
+    await program.store([drawing('drw_1', his), text('doc_a', 'Chữ của tôi 🙂', ['drw_1'])]);
     await program.store([removal('concepts', 'cpt_a', 'step')]);
     await ai('POST', '/trash/step/restore');
     await write('cpt_a', 'From the AI');
-    await ai('PATCH', `/drawings/${id}`, { elements: [{ id: 'two', kind: 'box', words: 'AI' }] });
+    await change('Work', put(drawing('drw_1', its, '2026-05-01T00:00:00.000Z')));
     // A browser shows it, and saves it once more without a change.
-    const [content] = await column('drawings', 'content');
-    await program.store([drawing(id, content as string)]);
+    await program.store([drawing('drw_1', its, '2026-05-01T00:00:00.000Z')]);
     expect(await undo('Work', 1)).toEqual([]);
     expect(await titles()).toEqual(['Redis']);
     expect(await textOf('doc_a')).toBe('Chữ của tôi 🙂');
-    expect(await column('drawings', 'plain_text')).toEqual(['Của tôi']);
+    expect(await column('drawings', 'content')).toEqual([his]);
   });
 
   it('takes back what it has done to something after putting it back itself', async () => {

@@ -26,8 +26,8 @@ it('is read with everything around it', async () => {
   });
   const redis = await program.create('/concepts', { title: 'Redis' });
   const uses = await program.create('/connection-kinds', { name: 'uses', inverseName: 'used by' });
-  await program.create('/connections', { sourceId: aside, targetId: redis, kindId: uses });
-  const board = await program.create('/boards', { name: 'Reading', nodes: [{ conceptId: aside }] });
+  await program.connect(aside, redis, uses);
+  const board = await program.makeBoard({ name: 'Reading' }, [aside]);
   await program.create('/questions', { title: 'When is it stale?', conceptIds: [aside] });
   await program.ask('PATCH', `/topics/${caching}`, { fundamentalConceptIds: [aside] });
 
@@ -54,11 +54,8 @@ it('is read with everything around it', async () => {
 it('is marked wherever something refers to it when it is archived', async () => {
   const old = await program.create('/concepts', { title: 'Old' });
   const used = await program.create('/concepts', { title: 'Used' });
-  const connection = await program.create('/connections', { sourceId: old, targetId: used });
-  const board = await program.create('/boards', {
-    name: 'Board',
-    nodes: [{ conceptId: old }, { conceptId: used }],
-  });
+  const connection = await program.connect(old, used);
+  const board = await program.makeBoard({ name: 'Board' }, [old, used]);
   const question = await program.create('/questions', { title: 'Why?', conceptIds: [old, used] });
   const { archivedAt } = await program.ask<ConceptAnswer>('PATCH', `/concepts/${old}`, {
     archived: true,
@@ -79,17 +76,7 @@ it('is marked wherever something refers to it when it is archived', async () => 
     ]),
     connections,
   });
-  // What a change answers is made in another way.
-  const label = 'was replaced by';
-  expect(await program.ask('PATCH', `/connections/${connection}`, { label })).toMatchObject({
-    reads: 'Old was replaced by Used',
-    source,
-    target,
-  });
-  const moved = { nodes: [{ conceptId: old, x: 500 }] };
-  expect(await program.ask('PATCH', `/boards/${board}/nodes`, moved)).toMatchObject({
-    nodes: [{ conceptId: old, title: 'Old', archivedAt, x: 500 }],
-  });
+  expect(await program.ask('GET', `/connections/${connection}`)).toMatchObject({ source, target });
 });
 
 it('is deleted with its connections and its places on boards, but not with its questions', async () => {
@@ -98,12 +85,9 @@ it('is deleted with its connections and its places on boards, but not with its q
     document: { markdown: 'Words that stay' },
   });
   const other = await program.create('/concepts', { title: 'Other' });
-  const connection = await program.create('/connections', { sourceId: doomed, targetId: other });
-  const board = await program.create('/boards', {
-    name: 'Board',
-    nodes: [{ conceptId: doomed }, { conceptId: other }],
-  });
-  await program.ask('PATCH', `/boards/${board}`, { hiddenConnectionIds: [connection] });
+  const connection = await program.connect(doomed, other);
+  const hidden = { name: 'Board', hiddenRelationshipIds: [connection] };
+  const board = await program.makeBoard(hidden, [doomed, other]);
   const question = await program.create('/questions', { title: 'Why?', conceptIds: [doomed] });
   const topic = await program.create('/topics', { name: 'T', fundamentalConceptIds: [doomed] });
 
@@ -151,7 +135,7 @@ describe('the list', () => {
     const c = await program.create('/concepts', { title: 'C', priority: 'high' });
     const old = await program.create('/concepts', { title: 'Old', topicIds: [two] });
     await program.ask('PATCH', `/concepts/${old}`, { archived: true });
-    await program.create('/connections', { sourceId: b, targetId: c });
+    await program.connect(b, c);
 
     expect(await titles('sort=title')).toEqual(['A', 'B', 'C']);
     expect(await titles('sort=title&archived=any')).toEqual(['A', 'B', 'C', 'Old']);

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Every AI that speaks the open standard, on a website or in a terminal, can work with everything in HaoStudy, as far as the user lets it. He sees who has access, and only he decides about it.
+Every AI that speaks the open standard, on a website or in a terminal, can read everything in HaoStudy and change everything except what is drawn, as far as the user lets it. He sees who has access, and only he decides about it.
 
 ## Requirements
 
@@ -116,7 +116,7 @@ A connected AI SHALL be able to read all records, documents, drawings and files,
 
 ### Requirement: Writing
 
-An AI that may write SHALL be able to create, change and delete everything that the user can, without his approval for each change. Whatever belongs to one request SHALL be done completely or not at all.
+An AI that may write SHALL be able to create, change and delete everything that the user can, except for what is drawn, without his approval for each change. Whatever belongs to one request SHALL be done completely or not at all.
 
 #### Scenario: One of many is wrong
 
@@ -163,59 +163,34 @@ An AI that may write SHALL be able to create, change and delete everything that 
 - **WHEN** an AI creates a template
 - **THEN** every empty text offers it, and a text that was started with it stays when the template is undone
 
-### Requirement: Drawings by an AI
+### Requirement: Only the user draws
 
-An AI SHALL be able to put a new drawing into a text, and to add, change and remove single elements of any drawing, by describing them in a simple form. Everything that it does not name SHALL stay exactly as it is.
+An AI SHALL see everything that is drawn, and SHALL NOT draw: it cannot create boards, place concepts or frames on them, change a drawing, or create, change or delete connections between concepts. The user does all of this himself, because he learns by it, and the AI guides him.
 
-#### Scenario: Without places
+#### Scenario: Looking at a board
 
-- **WHEN** an AI draws without saying where things are
-- **THEN** they are arranged so that no shape covers another, and its words and arrows follow a shape that the user moves
+- **WHEN** an AI reads a board that is a graph
+- **THEN** it learns every concept on it with its place and its frame, and what connects them
 
-#### Scenario: A drawing by hand
+#### Scenario: Looking at a drawing
 
-- **WHEN** an AI changes one shape in a drawing that has lines drawn by hand and images
-- **THEN** everything else is the same as before, and the AI was told what is there that it cannot describe
+- **WHEN** an AI reads a drawing in a text, or a board that is a drawing
+- **THEN** it learns every shape with its words, place and frame, what the arrows connect, the title of what each shape leads to, and what is there that it cannot be told
 
-#### Scenario: At the same moment
+#### Scenario: Asked to draw
 
-- **WHEN** the user and an AI change a drawing at the same moment
-- **THEN** both versions are kept, and the open canvas says so
+- **WHEN** an AI wants to draw or to connect concepts, also with a tool that it knows from before
+- **THEN** nothing is changed, and it is told that only the user does this and how it can help him
 
-#### Scenario: A board that is a drawing
+#### Scenario: What is said about a board
 
-- **WHEN** an AI reads a board that is a drawing
-- **THEN** it learns every shape with its words, place and frame, what arrows connect, and the title of what each shape leads to
-- **AND** it can create such a board, draw on it, and link its shapes to concepts and questions
+- **WHEN** the user asks an AI to rename a board, or to change its description, priority, topics or pages, or to delete it
+- **THEN** it does so, and nothing on the board changes
 
-#### Scenario: A link in a drawing of a text
+#### Scenario: Drawn by an AI before
 
-- **WHEN** an AI links a shape of a drawing that is in a text
-- **THEN** the AI is told that this is only possible on a board, and nothing changes
-
-#### Scenario: Too large
-
-- **WHEN** a drawing is too large to be changed by an AI
-- **THEN** the AI is told so, and nothing changes
-
-### Requirement: A complete graph
-
-An AI SHALL be able to create concepts with descriptions and texts, their connections and an arranged board in one step, all or nothing.
-
-#### Scenario: Something exists already
-
-- **WHEN** a concept with the same title or a connection that says the same exists
-- **THEN** it is used again and not changed, and the answer says so
-
-#### Scenario: Arranged
-
-- **WHEN** the board is created
-- **THEN** the concepts stand in layers by the direction of their connections, none covers another, and the words on the lines can be read
-
-#### Scenario: On a board that exists
-
-- **WHEN** an AI adds to a board that the user has made
-- **THEN** the new concepts are below what is there, and nothing moves
+- **WHEN** the user undoes a job in which an AI has drawn, from before this rule
+- **THEN** that is taken back like everything else
 
 ### Requirement: See what an AI has done
 

@@ -22,3 +22,4 @@ context, decision, consequences.
 | [0014](0014-expectations.md)                    | Agents get expectations, not instructions                  |
 | [0015](0015-ai-connection.md)                   | AIs connect with the server, by the open standard          |
 | [0016](0016-merging-publishes.md)               | Merging publishes, and there is no backup every night      |
+| [0017](0017-only-the-user-draws.md)             | AIs and programs see what is drawn, and only he draws      |
