@@ -1,4 +1,5 @@
 import { appendFileSync } from 'node:fs';
+import { askGitHub, type AskGitHub } from './github.ts';
 import { tell, tellFailure } from './tell.ts';
 
 /**
@@ -13,9 +14,6 @@ export interface Request {
   /** The user has ticked "Publish without asking again". */
   isConfirmed: boolean;
 }
-
-/** Asks GitHub about the repository. Null when there is no such thing. */
-export type AskGitHub = (path: string) => Promise<unknown>;
 
 const SETUP = 'See docs/deployment-setup.md.';
 
@@ -79,16 +77,6 @@ async function requireApproval({ isConfirmed }: Request, ask: AskGitHub): Promis
     );
   }
 }
-
-const askGitHub: AskGitHub = async (path) => {
-  const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN } = process.env;
-  const response = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}${path}`, {
-    headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, Accept: 'application/vnd.github+json' },
-  });
-  if (response.status === 404 || response.status === 422) return null;
-  if (!response.ok) throw new Error(`GitHub did not answer as expected (${response.status}).`);
-  return response.json();
-};
 
 if (process.argv[1] === import.meta.filename) {
   const { COMMIT = '', CONFIRMED, GITHUB_REF = '', GITHUB_OUTPUT } = process.env;
