@@ -22,14 +22,7 @@ import {
 } from '../shared/conditions';
 import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
-import {
-  acceptReferences,
-  changeArchived,
-  changeDates,
-  hasOneOf,
-  hasState,
-  ORDERS,
-} from '../shared/fields';
+import { changeArchived, changeDates, hasOneOf, hasState, ORDERS } from '../shared/fields';
 import { listPage, type Page } from '../shared/pages';
 import { read } from '../shared/read';
 import { notFound, requireReferences, requireSubpages } from '../shared/references';
@@ -167,9 +160,8 @@ export const attemptsOf = (questionIds: readonly Id[] | Subquery) =>
     'ORDER BY t.created_at DESC, t.id',
   );
 
-export function newQuestion({ answer, references, ...draft }: NewQuestion): Step<QuestionAnswer> {
+export function newQuestion({ answer, ...draft }: NewQuestion): Step<QuestionAnswer> {
   const text = firstText(answer);
-  const accepted = acceptReferences(references);
   return {
     load: [
       none('questions'),
@@ -182,7 +174,7 @@ export function newQuestion({ answer, references, ...draft }: NewQuestion): Step
       requireReferences(copy, 'topics', 'body.topicIds', draft.topicIds);
       requireSubpages(copy, 'questions', draft.subpageIds);
       requireReferences(copy, 'concepts', 'body.conceptIds', draft.conceptIds);
-      const { id } = createQuestion(copy, { ...draft, ...(accepted && { references: accepted }) });
+      const { id } = createQuestion(copy, draft);
       text.write(copy, 'questions', id);
       return toQuestion(copy.found('questions', id));
     },
@@ -194,7 +186,7 @@ export const addQuestion = (editor: Editor, draft: NewQuestion): Promise<Questio
 
 export const questionChange = (
   id: Id,
-  { archived, createdAt, updatedAt, references, ...content }: QuestionChange,
+  { archived, createdAt, updatedAt, ...content }: QuestionChange,
 ): RecordStep<'questions', QuestionAnswer> => ({
   table: 'questions',
   id,
@@ -207,10 +199,7 @@ export const questionChange = (
     requireReferences(copy, 'topics', 'body.topicIds', content.topicIds);
     requireSubpages(copy, 'questions', content.subpageIds);
     requireReferences(copy, 'concepts', 'body.conceptIds', content.conceptIds);
-    const patch = differing(question, {
-      ...content,
-      references: acceptReferences(references, question.references),
-    });
+    const patch = differing(question, content);
     if (patch) updateQuestions(copy, [id], patch);
     changeArchived(copy, 'questions', id, archived);
     changeDates(copy, 'questions', id, { createdAt, updatedAt });

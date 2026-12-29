@@ -18,9 +18,6 @@ concepts:
     description: An in-memory server for data structures, used as a cache, a session store, a message broker and sometimes as a primary database.
     status: solid
     priority: high
-    links:
-      - { title: Redis documentation, url: https://redis.io/docs/latest/ }
-      - { title: Command reference, url: https://redis.io/docs/latest/commands/ }
     doc: |
       Redis keeps its whole dataset in memory and offers **data structures** instead of plain values. A counter, a queue, a ranking or a set of tags is not something you build on top of it; each one is a type with its own commands.
 
@@ -168,11 +165,6 @@ concepts:
     description: Unique members ordered by a numeric score, with logarithmic inserts and fast queries by rank or by score range.
     status: solid
     priority: high
-    links:
-      - {
-          title: Sorted sets guide,
-          url: https://redis.io/docs/latest/develop/data-types/sorted-sets/,
-        }
     doc: |
       Every member has a score, and Redis keeps the members sorted at all times. Two structures work together: a **skip list** for ordered access and a **hash table** for looking up the score of a member.
 
@@ -408,11 +400,6 @@ concepts:
     description: Small programs that run inside the server, combining reads, decisions and writes into one atomic step.
     status: learning
     priority: high
-    links:
-      - {
-          title: Scripting with Lua,
-          url: https://redis.io/docs/latest/develop/programmability/eval-intro/,
-        }
     doc: |
       A script moves the decision to the data. The classic example releases a lock only if it still belongs to the caller:
 
@@ -724,11 +711,6 @@ concepts:
     description: Splits the data across several primaries by hash slot, each with its own replicas, and handles failover without extra processes.
     status: learning
     priority: high
-    links:
-      - {
-          title: Cluster specification,
-          url: https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/,
-        }
     doc: |
       A cluster scales memory and write throughput. The key space is divided into **16,384 hash slots**, and every primary is responsible for a range of them.
 
@@ -769,15 +751,6 @@ concepts:
     description: A key set with NX, an expiry and a random token serves as a lock, released by a script that compares the token first.
     status: editing
     priority: high
-    links:
-      - {
-          title: Distributed locks with Redis,
-          url: https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/,
-        }
-      - {
-          title: How to do distributed locking (Martin Kleppmann),
-          url: https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html,
-        }
     doc: |
       Several instances of a service run the same scheduled job, and only one should do the work. A lock in Redis takes one command:
 
@@ -1633,9 +1606,6 @@ questions:
     concepts: [redis-rate-limiter, token-bucket, sliding-window]
     difficulty: medium
     priority: high
-    links:
-      - title: Distributed rate limiter, Hello Interview
-        url: https://www.hellointerview.com/learn/system-design/problem-breakdowns/distributed-rate-limiter
     answer: |
       The counter has to be shared, so it lives in Redis under a key such as `limit:{user-id}`.
 

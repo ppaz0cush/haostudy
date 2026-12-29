@@ -532,24 +532,6 @@ test.describe('questions', () => {
     await expect(note).toHaveValue('Weak: routing keys');
   });
 
-  test('references that a question still has are not shown anywhere', async ({ page }) => {
-    // The demo content has a link for this one.
-    await page.getByLabel('Filter questions').fill('rate limiter that allows 100 requests');
-    await grid(page).getByRole('link').first().click();
-    const reveal = page.getByRole('button', { name: /Reveal answer/ });
-    const reference = page.getByRole('link', { name: 'Distributed rate limiter, Hello Interview' });
-    await expect(panel(page).getByText('Reviewed', { exact: true })).toBeVisible();
-    await expect(panel(page).getByText('References')).toHaveCount(0);
-    await expect(panel(page).getByRole('button', { name: 'Add link' })).toHaveCount(0);
-    await expect(reference).toHaveCount(0);
-    await page.getByRole('button', { name: 'Practice these' }).click();
-    await expect(reveal).toBeVisible();
-    await expect(reference).toHaveCount(0);
-    await reveal.click();
-    await expect(reveal).toHaveCount(0);
-    await expect(reference).toHaveCount(0);
-  });
-
   test('archived and deleted questions disappear and can be brought back', async ({ page }) => {
     const all = await count(page);
     const first = grid(page).getByRole('row').nth(1);

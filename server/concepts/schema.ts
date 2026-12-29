@@ -11,8 +11,6 @@ import {
   changeOfState,
   priorityField,
   priorityFilter,
-  referenceSchema,
-  sentReferenceSchema,
   statusField,
   statusFilter,
   subpageFilter,
@@ -38,7 +36,6 @@ const content = {
   status: statusField,
   priority: priorityField,
 };
-const REFERENCES = 'Addresses outside of HaoStudy, such as articles';
 
 export const conceptSchema = named(
   'Concept',
@@ -47,7 +44,6 @@ export const conceptSchema = named(
       id: z.string(),
       version: versionField,
       ...content,
-      references: z.array(referenceSchema).meta({ description: REFERENCES }),
       documentId: z.string().nullable().meta({
         description:
           'The id of its text; null if there is none. GET /documents/{id} also takes the id of the concept',
@@ -68,7 +64,6 @@ export const conceptSchema = named(
     subpageIds: [],
     status: 'learning',
     priority: 'high',
-    references: [{ id: 'ref_01', title: 'Caching patterns', url: 'https://example.com/caching' }],
     documentId: 'doc_cpt_cache_aside',
     archivedAt: null,
     createdAt: '2026-12-01T09:30:00.000Z',
@@ -139,14 +134,10 @@ export const conceptDetailSchema = named(
 );
 export type ConceptDetail = z.output<typeof conceptDetailSchema>;
 
-const references = z.array(sentReferenceSchema).meta({
-  description: `${REFERENCES}. The list is replaced as a whole, so send all of them`,
-});
-
 export const newConceptSchema = named(
   'NewConcept',
   z
-    .strictObject({ ...content, references })
+    .strictObject({ ...content })
     .partial()
     .extend({ title: content.title, document: newTextSchema.optional() }),
   {
@@ -161,7 +152,7 @@ export type NewConcept = z.output<typeof newConceptSchema>;
 export const conceptChangeSchema = named(
   'ConceptChange',
   z
-    .strictObject({ ...content, references, ...changeOfState, ...changeOfDates })
+    .strictObject({ ...content, ...changeOfState, ...changeOfDates })
     .partial()
     .meta({
       description:
@@ -181,7 +172,6 @@ export const toConcept = ({ version, value }: Found<'concepts'>): ConceptAnswer 
     subpageIds: [...value.subpageIds],
     status: value.status,
     priority: value.priority,
-    references: value.references.map(({ id, title, url }) => ({ id, title, url })),
     documentId: value.documentId,
     archivedAt: value.archivedAt,
     createdAt: value.createdAt,

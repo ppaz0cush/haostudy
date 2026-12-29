@@ -1,4 +1,4 @@
-import { CircleDashed, Flag, Link2, Tags } from 'lucide-react';
+import { CircleDashed, Flag, Tags } from 'lucide-react';
 import type { Concept } from '@/domain';
 import { SubpageProperty } from '@/features/subpages';
 import { TopicTags } from '@/features/topics';
@@ -6,7 +6,6 @@ import { Property, ValueButton } from '@/shared/ui/Property';
 import { PriorityBadge, StatusBadge } from './badges';
 import { conceptActions } from './concept-actions';
 import { DateProperties } from './record-dates';
-import { ReferenceList } from './ReferenceList';
 
 export function ConceptProperties({ concept }: { concept: Concept }) {
   const ids = [concept.id];
@@ -37,12 +36,6 @@ export function ConceptProperties({ concept }: { concept: Concept }) {
         >
           <PriorityBadge priority={concept.priority} />
         </ValueButton>
-      </Property>
-      <Property icon={Link2} label="References">
-        <ReferenceList
-          references={concept.references}
-          onChange={(references) => conceptActions.update(ids, { references }, 'Edit references')}
-        />
       </Property>
       <DateProperties collection="concepts" record={concept} />
     </div>

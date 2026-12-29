@@ -7,7 +7,6 @@ import type {
   Status,
   Timestamps,
 } from './common';
-import type { ExternalReference } from './concept';
 
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
@@ -35,8 +34,6 @@ export interface Question extends EditableTimestamps, Archivable {
   confidence: Confidence | null;
   lastReviewedAt: IsoDateTime | null;
   reviewCount: number;
-  /** Not shown any more, but kept: backups, the history and AIs that were connected before have it. */
-  references: readonly ExternalReference[];
 }
 
 /**

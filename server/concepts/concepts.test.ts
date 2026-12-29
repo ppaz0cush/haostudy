@@ -177,7 +177,6 @@ it('changes only what is sent', async () => {
     title: 'Redis',
     description: 'A store',
     topicIds: [topic],
-    references: [{ title: 'Site', url: 'https://redis.io' }],
   });
   const before = await program.ask<ConceptAnswer>('GET', `/concepts/${id}?include=boards`);
   const after = await program.ask<ConceptAnswer>('PATCH', `/concepts/${id}`, { status: 'solid' });

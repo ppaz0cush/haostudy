@@ -86,8 +86,7 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 - A backup reads every file into memory, about five times the size of the archive (`tools/backup`). Worth changing when an archive passes 1 GB.
 - The demo content has no drawing, so drawings can only be tried by hand.
 - Failures in the tests of the server name a wrong line, because their project has no source maps (`vite.config.ts`).
-- `Question.references` is stored, but not shown since December 2026, because the user found it redundant. AIs that are connected may still send it,
-  so the input stays (`server/ai/published-tools.json`).
+- The tables `concept_references` and `question_references` are not used since data format 14, and can go once nobody wants to go back to 13.
 - `Question.difficulty` is stored, but not shown since schema version 5. The user was told that the values are kept, so ask before
   a migration removes it.
 - Many tests depend on details of the demo content (`src/mock-data/generate.ts`).

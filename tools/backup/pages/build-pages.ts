@@ -3,7 +3,6 @@ import {
   connectionPhrase,
   type Attempt,
   type Concept,
-  type ExternalReference,
   type Id,
   type Question,
   type Relationship,
@@ -54,7 +53,7 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
   const pages = new Map<string, Page>();
   const nameOfConcept = createNames();
   for (const concept of concepts) {
-    const { id, title, description, references, documentId } = concept;
+    const { id, title, description, documentId } = concept;
     pages.set(addressOfConcept(id), {
       path: `concepts/${nameOfConcept(title)}`,
       title,
@@ -66,11 +65,6 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
       text: description,
       blocks: blocksOf(documentId),
       lists: [
-        {
-          title: 'References',
-          text: '',
-          items: references.map(itemForReference),
-        },
         {
           title: 'Connections',
           text: '',
@@ -105,7 +99,6 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
       text: note,
       blocks: blocksOf(answerDocumentId),
       lists: [
-        { title: 'References', text: '', items: question.references.map(itemForReference) },
         {
           title: 'Attempts',
           text: '',
@@ -251,7 +244,6 @@ const itemForAttempt = (attempt: Attempt): Item => ({
   text: dayOf(attempt.createdAt),
   url: addressOfAttempt(attempt),
 });
-const itemForReference = ({ title, url }: ExternalReference): Item => ({ text: title || url, url });
 const itemForQuestion = (question: Question): Item => ({
   text: titleOf(question),
   url: addressOfQuestion(question.id),

@@ -9,9 +9,6 @@ concepts:
     description: Spring Boot adds opinionated dependency, configuration and server setup that can start an application with externalized defaults and embedded infrastructure.
     status: solid
     priority: high
-    links:
-      - title: Spring Boot Reference Documentation
-        url: https://docs.spring.io/spring-boot/
     doc: |
       Spring Boot is a convention and assembly layer around Spring Framework. It supplies dependency starters,
       `@EnableAutoConfiguration` behavior, embedded server setup, externalized configuration and Actuator support.

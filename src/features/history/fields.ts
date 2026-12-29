@@ -32,18 +32,13 @@ export const FIELD_LABELS = {
   topicIds: 'Topics',
   subpageIds: 'Pages',
   conceptIds: 'Related knowledge',
-  references: 'References',
   archivedAt: 'Archived',
   createdAt: 'Created',
 } as const satisfies Record<Exclude<keyof Details, NotListed>, string>;
 
 export type FieldName = keyof typeof FIELD_LABELS;
 
-const FIELD_NAMES = Object.keys(FIELD_LABELS) as FieldName[];
-
-/** Questions still store references, but the app does not show them, so restoring them would do nothing visible. */
-export const fieldsOf = (collection: DetailOwner['collection']): readonly FieldName[] =>
-  collection === 'questions' ? FIELD_NAMES.filter((name) => name !== 'references') : FIELD_NAMES;
+export const FIELD_NAMES = Object.keys(FIELD_LABELS) as FieldName[];
 
 type Names = Pick<EntityState, 'topics' | 'subpages' | 'concepts'>;
 
@@ -64,8 +59,6 @@ export function describeValue(field: FieldName, details: Details, names: Names):
         details.conceptIds,
         (id) => names.concepts.get(id)?.title ?? 'a deleted concept',
       );
-    case 'references':
-      return (details.references ?? []).map(({ title, url }) => `${title} (${url})`).join('\n');
     case 'archivedAt':
       return details.archivedAt ? `Since ${formatDateTime(details.archivedAt)}` : 'Not archived';
     case 'createdAt':

@@ -43,7 +43,6 @@ const concept = (id: string, patch: object = {}) => ({
   topicIds: [],
   status: 'new',
   priority: 'medium',
-  references: [],
   documentId: null,
   archivedAt: null,
   datesSetAt: null,

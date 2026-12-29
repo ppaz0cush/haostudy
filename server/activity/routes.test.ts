@@ -171,17 +171,14 @@ describe('the filters of the list', () => {
 
 describe('the details of a job', () => {
   it('says which fields were changed, with names instead of ids', async () => {
-    const link = (id: string, title: string) => ({ id, title, url: `https://a.example/${id}` });
     const topic = await ai('POST', '/topics', { name: 'Hệ thống' }, 'Before');
     await program.store([
       concept('cpt_a', {
         title: 'Kafka',
-        references: [link('ref_1', 'Cũ'), link('ref_2', 'Sách')],
       }),
     ]);
     await ai('PATCH', '/concepts/cpt_a', {
       title: 'Kafka 4',
-      references: [link('ref_2', 'Sách'), link('ref_3', 'Mới 🙂')],
     });
     await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 5', topicIds: [topic.id] });
     await ai('PATCH', '/concepts/cpt_a', { description: 'x'.repeat(5000) });
@@ -200,7 +197,6 @@ describe('the details of a job', () => {
     const fields = Object.fromEntries(items[0]!.fields.map(({ name, ...rest }) => [name, rest]));
     expect(fields).toEqual({
       title: { from: 'Kafka', to: 'Kafka 5', isList: false },
-      references: { from: 'Cũ', to: 'Mới 🙂', isList: true },
       topicIds: { from: '', to: 'Hệ thống', isList: true },
       description: { from: '', to: `${'x'.repeat(79)}…`, isList: false },
     });

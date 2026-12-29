@@ -33,6 +33,11 @@ const addDatesSetAt = (record: object) => ({ datesSetAt: null, ...record });
 
 const addSubpageIds = (record: object) => ({ subpageIds: [], ...record });
 
+const withoutReferences = (record: { references?: unknown }): object => {
+  const { references: _, ...rest } = record;
+  return rest;
+};
+
 const NEW_STATUS_NAMES = new Map([
   ['not-started', 'new'],
   ['needs-review', 'editing'],
@@ -248,6 +253,11 @@ const MIGRATIONS: readonly Migration[] = [
     description: 'The first view of a page, with everything on it, is a view like any other',
     tables: {},
     adds: addFirstViews,
+  },
+  {
+    version: 14,
+    description: 'Concepts and questions have no references to other websites any more',
+    tables: { concepts: withoutReferences, questions: withoutReferences },
   },
 ];
 

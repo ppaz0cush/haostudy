@@ -98,10 +98,6 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
         subpageIds: [],
         status: content?.status ?? 'new',
         priority: content?.priority ?? 'medium',
-        references: (content?.links ?? []).map((link, index) => ({
-          id: `ref_${key}-${index}`,
-          ...link,
-        })),
         documentId: content?.doc ? addDocument(`doc_${key}`, content.doc, dates) : null,
         archivedAt: isArchived ? dates.updatedAt : null,
         ...dates,
@@ -143,10 +139,6 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
         confidence,
         lastReviewedAt: reviews.at(-1)?.reviewedAt ?? null,
         reviewCount: reviews.length,
-        references: (source.links ?? []).map((link, position) => ({
-          id: `ref_${key}-${position}`,
-          ...link,
-        })),
         archivedAt: random.chance(0.015) ? dates.updatedAt : null,
         ...dates,
         datesSetAt: null,

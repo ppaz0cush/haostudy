@@ -34,19 +34,6 @@ test.describe('knowledge', () => {
     await expect(board).toContainText('already there');
   });
 
-  test('a concept leads to its references', async ({ page }) => {
-    await page.getByLabel('Filter concepts').fill('hateoas');
-    await grid(page).getByRole('link', { name: 'HATEOAS' }).first().click();
-    await panel(page).getByRole('button', { name: 'Add link' }).click();
-    await page.getByRole('textbox', { name: 'Address' }).fill('martinfowler.com/articles');
-    await page.getByPlaceholder('Title (optional)').fill('Maturity model');
-    await page.keyboard.press('Enter');
-    const link = panel(page).getByRole('link', { name: 'Maturity model' });
-    await expect(link).toHaveAttribute('href', 'https://martinfowler.com/articles');
-    await reload(page);
-    await expect(link).toBeVisible();
-  });
-
   test('a new concept keeps its properties and document after a reload', async ({ page }) => {
     await grid(page).focus();
     await page.keyboard.press('c');

@@ -208,20 +208,6 @@
     "concepts[].markdown": {
       "type": "string"
     },
-    "concepts[].references": {
-      "type": "object[]"
-    },
-    "concepts[].references[].id": {
-      "type": "string"
-    },
-    "concepts[].references[].title": {
-      "type": "string",
-      "isRequired": true
-    },
-    "concepts[].references[].url": {
-      "type": "string",
-      "isRequired": true
-    },
     "connections": {
       "type": "object[]",
       "isRequired": true
@@ -284,20 +270,6 @@
     "concepts[].priority": {
       "type": "string",
       "values": "high medium low"
-    },
-    "concepts[].references": {
-      "type": "object[]"
-    },
-    "concepts[].references[].id": {
-      "type": "string"
-    },
-    "concepts[].references[].title": {
-      "type": "string",
-      "isRequired": true
-    },
-    "concepts[].references[].url": {
-      "type": "string",
-      "isRequired": true
     },
     "concepts[].archived": {
       "type": "boolean"
@@ -383,20 +355,6 @@
     "questions[].priority": {
       "type": "string",
       "values": "high medium low"
-    },
-    "questions[].references": {
-      "type": "object[]"
-    },
-    "questions[].references[].id": {
-      "type": "string"
-    },
-    "questions[].references[].title": {
-      "type": "string",
-      "isRequired": true
-    },
-    "questions[].references[].url": {
-      "type": "string",
-      "isRequired": true
     },
     "questions[].confidence": {
       "type": "number null",

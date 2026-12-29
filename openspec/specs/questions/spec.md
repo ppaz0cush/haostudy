@@ -149,15 +149,6 @@ The app SHALL keep one note per question for what to remember next time, such as
 - **WHEN** the user closes the page or goes to another question right after typing
 - **THEN** the note is complete and belongs to the question it was written for
 
-### Requirement: No references
-
-The app SHALL NOT show references of a question, neither on its page nor while practicing nor in its history. It SHALL keep those that are stored, in the data and in backups, and SHALL still accept them from programs and AIs, which are told to leave them out.
-
-#### Scenario: A question that has some
-
-- **WHEN** a question with references from an earlier version, a backup or an AI is opened or practiced
-- **THEN** they are not shown, and they are still stored after the question was changed
-
 ### Requirement: Mentioned in
 
 The app SHALL show on the page and in the side panel of a question which concepts and other questions link to it in their text, in the same way as for a concept (see `knowledge`).

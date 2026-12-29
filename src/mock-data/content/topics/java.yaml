@@ -5,9 +5,6 @@ concepts:
     description: Java is a statically typed, managed-runtime platform whose source compiles to bytecode and whose APIs provide strong portability across implementations.
     status: solid
     priority: high
-    links:
-      - title: Java Language and Virtual Machine Specifications
-        url: https://docs.oracle.com/javase/specs/
     doc: |
       Java combines a class-based object model, static type checking, automatic memory management, and a portable
       bytecode format. Source is compiled with `javac`; the JVM loads classes, verifies and executes bytecode, and
@@ -73,9 +70,6 @@ concepts:
     description: Java generics add compile-time type relationships while erasure removes their type arguments from runtime object representations.
     status: solid
     priority: high
-    links:
-      - title: Java Generics
-        url: https://docs.oracle.com/javase/tutorial/java/generics/
     doc: |
       Generics express relationships between types and reduce casts. `List<Invoice>` means that the compiler tracks
       invoice elements when calls are made, while the JVM representation is a `List` with an erased element type.
@@ -123,9 +117,6 @@ concepts:
     description: The Java Collections Framework separates data-structure interfaces from implementations and applies consistent iteration, mutation and concurrency contracts.
     status: solid
     priority: high
-    links:
-      - title: Collections Framework Overview
-        url: https://docs.oracle.com/javase/tutorial/collections/overview.html
     doc: |
       `List`, `Set`, `Queue`, `Deque`, and `Map` describe operations rather than storage. `ArrayList`, `LinkedList`,
       `HashSet`, `TreeSet`, `ArrayDeque`, and `HashMap` are implementations with different complexity and memory
@@ -206,9 +197,6 @@ concepts:
     description: The Stream API expresses transformations and terminal results as pipelines while leaving the choice of sequential or parallel execution explicit.
     status: solid
     priority: high
-    links:
-      - title: The Stream API
-        url: https://docs.oracle.com/javase/tutorial/collections/streams/
     doc: |
       A stream pipeline is a lazy description until a terminal operation consumes it. Intermediate operations such as
       `filter`, `map`, and `sorted` construct operations, while `forEach`, `toList`, `reduce`, and `collect` finish the
@@ -356,9 +344,6 @@ concepts:
     description: Virtual threads are JVM-managed threads for blocking request workflows, preserving the thread-per-task model without a platform-thread per task.
     status: learning
     priority: high
-    links:
-      - title: JEP 444 Virtual Threads
-        url: https://openjdk.org/jeps/444
     doc: |
       Virtual threads were finalized for Java 21 to provide lightweight threads for concurrent tasks that spend much of
       their time waiting. Each virtual thread is scheduled by the JDK and mounted on a platform thread only while it can

@@ -6,7 +6,7 @@ import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading, LoadProblem } from '@/shared/ui/feedback';
 import { putBack } from './detail-actions';
 import { findChanges, type FieldChange } from './field-history';
-import { describeValue, FIELD_LABELS, fieldsOf, type DetailOwner, type FieldName } from './fields';
+import { describeValue, FIELD_LABELS, type DetailOwner, type FieldName } from './fields';
 import { Writer } from './Writer';
 
 /** Writing a text also touches its concept, so many earlier states in a row can have nothing to show. */
@@ -22,18 +22,16 @@ export interface DetailHistoryProps {
 /** What the fields of a concept or question contained before, also when another computer has overruled it. */
 export function DetailHistory({ owner, record }: DetailHistoryProps) {
   const { collection, id } = owner;
-  const names = fieldsOf(collection);
   const { pages, problem, isLoading, hasMore, showMore, reload } = usePages(
     record,
     async (before: readonly Page[]) => {
       const known = before.flatMap(({ states }) => states);
-      const shown = findChanges(known, record, names).length;
+      const shown = findChanges(known, record).length;
       let page: Page = { states: [], next: before.at(-1)?.next ?? null };
       for (let count = 0; count < MAX_PAGES_AT_ONCE; count += 1) {
         const { states, next } = await readHistory(collection, id, page.next ?? undefined);
         page = { states: [...page.states, ...states], next };
-        if (next === null || findChanges([...known, ...page.states], record, names).length > shown)
-          break;
+        if (next === null || findChanges([...known, ...page.states], record).length > shown) break;
       }
       return page;
     },
@@ -41,7 +39,6 @@ export function DetailHistory({ owner, record }: DetailHistoryProps) {
   const changes = findChanges(
     pages.flatMap(({ states }) => states),
     record,
-    names,
   );
 
   if (problem && pages.length === 0) return <LoadProblem reason={problem} onRetry={reload} />;
