@@ -13,6 +13,8 @@ import {
 } from '../http/schemas';
 import {
   changeOfDates,
+  priorityField,
+  priorityFilter,
   linkMatch,
   topicFilter,
   subpageFilter,
@@ -28,6 +30,7 @@ const content = {
   description: z.string().meta({ description: 'What it is about, in one or two sentences' }),
   topicIds: topicIdsField,
   subpageIds: subpageIdsField,
+  priority: priorityField,
   hiddenConnectionIds: idList.meta({
     description:
       'A board draws every connection between its concepts, except these. The list is replaced as a whole',
@@ -66,6 +69,7 @@ export const boardSchema = named(
     description: 'What to do before buying a bigger database',
     topicIds: ['top_caching'],
     subpageIds: [],
+    priority: 'high',
     hiddenConnectionIds: [],
     drawingId: null,
     createdAt: '2026-12-01T09:30:00.000Z',
@@ -82,6 +86,7 @@ export const boardQuery = z.strictObject({
   topicMatch: linkMatch('topicIds'),
   conceptIds: listOf(z.string(), 'Ids of concepts that are on the board'),
   conceptMatch: linkMatch('conceptIds'),
+  priority: priorityFilter,
   advanced: advancedFilter(BOARD_FIELDS),
   sort: z.enum(['modified', 'created', 'title']).default('modified').meta({
     description: 'modified and created: the newest first. title: by name',
@@ -250,6 +255,7 @@ export function toBoard({ version, value }: Found<'boards'>): BoardAnswer {
     description: value.description,
     topicIds: [...value.topicIds],
     subpageIds: [...value.subpageIds],
+    priority: value.priority,
     hiddenConnectionIds: [...value.hiddenRelationshipIds],
     drawingId,
     createdAt: value.createdAt,

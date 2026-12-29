@@ -1,5 +1,5 @@
-import { boardScope, transact, useEntities } from '@/data';
-import { createConcept, isSameName, type Board, type Concept, type Id } from '@/domain';
+import { boardScope, createNewConcept, transact, useEntities } from '@/data';
+import { isSameName, type Board, type Concept, type Id } from '@/domain';
 import { noteJustCreated } from '@/features/knowledge';
 import { routes } from '@/navigation';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
@@ -15,7 +15,7 @@ interface LinkPickerOptions {
 /** Creates a concept for something that is drawn, with the topic of the board. Returns the link to it. */
 export function createLinkedConcept(board: Board, title: string): string {
   const { id } = transact({ label: `Create “${title}”`, scope: boardScope(board.id) }, (tx) =>
-    createConcept(tx, { title, topicIds: board.topicIds.slice(0, 1) }),
+    createNewConcept(tx, { title, topicIds: board.topicIds.slice(0, 1) }),
   );
   noteJustCreated(id);
   return routes.concept(id);

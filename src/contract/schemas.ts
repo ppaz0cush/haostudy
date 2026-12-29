@@ -33,7 +33,6 @@ const ids = z.array(id);
 const date = z.iso.datetime();
 const timestamps = { createdAt: date, updatedAt: date };
 const editableTimestamps = { ...timestamps, datesSetAt: date.nullable() };
-const references = z.array(z.object({ id, title: z.string(), url: z.string() }));
 const archivable = { archivedAt: date.nullable() };
 
 const tableLayoutSchema = z.object({
@@ -101,7 +100,6 @@ export const COLLECTION_SCHEMAS = {
     subpageIds: ids,
     status: z.enum(STATUSES),
     priority: z.enum(PRIORITIES),
-    references,
     documentId: id.nullable(),
     ...archivable,
     ...editableTimestamps,
@@ -131,6 +129,7 @@ export const COLLECTION_SCHEMAS = {
     description: z.string(),
     topicIds: ids,
     subpageIds: ids,
+    priority: z.enum(PRIORITIES),
     hiddenRelationshipIds: ids,
     drawingIds: ids.max(1),
     ...editableTimestamps,
@@ -161,7 +160,6 @@ export const COLLECTION_SCHEMAS = {
     confidence: z.literal(CONFIDENCE_LEVELS).nullable(),
     lastReviewedAt: date.nullable(),
     reviewCount: z.number(),
-    references,
     ...archivable,
     ...editableTimestamps,
   }),
@@ -224,6 +222,8 @@ export const COLLECTION_SCHEMAS = {
         topicMatch: z.enum(LINK_MATCHES),
         conceptIds: z.array(id),
         conceptMatch: z.enum(LINK_MATCHES),
+        // The version before this filter saves views without it, if somebody goes back to that one.
+        priorities: z.array(z.enum(PRIORITIES)).default([]),
         advanced: advanced(BOARD_FIELDS),
       }),
     }),

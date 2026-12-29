@@ -86,10 +86,6 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     subpageIds: ['sub_1'],
     status: 'learning',
     priority: 'high',
-    references: [
-      { id: 'ref_b', title: NASTY, url: 'https://example.com/?a=1&b="2"' },
-      { id: 'ref_a', title: '', url: '' },
-    ],
     documentId: 'doc_1',
     archivedAt: T2,
     createdAt: T1,
@@ -112,6 +108,7 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     description: '',
     subpageIds: ['sub_1'],
     topicIds: ['top_1'],
+    priority: 'high',
     hiddenRelationshipIds: ['rel_1'],
     drawingIds: ['drw_1'],
     createdAt: T1,
@@ -145,10 +142,6 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     confidence: 3,
     lastReviewedAt: T2,
     reviewCount: 2,
-    references: [
-      { id: 'ref_b', title: NASTY, url: 'https://example.com/b' },
-      { id: 'ref_a', title: 'First', url: '' },
-    ],
     archivedAt: null,
     createdAt: T1,
     updatedAt: T2,
@@ -281,9 +274,8 @@ describe('records and tables', () => {
     );
     for (const field of Object.values(fields)) {
       if (!('table' in field)) continue;
-      const items = field.kind === 'ids' ? [field.item] : Object.values(field.columns);
       expect(await columnsOf(field.table)).toEqual(
-        [...items, field.owner, 'workspace_id', 'position'].toSorted(),
+        [field.item, field.owner, 'workspace_id', 'position'].toSorted(),
       );
     }
   });
@@ -317,12 +309,10 @@ describe('records and tables', () => {
     const concept = {
       ...RECORDS.concepts,
       topicIds: ['top_1'],
-      references: [{ id: 'ref_a', title: 'Renamed', url: '' }],
     };
     const { records, lists } = put('concepts', [concept], 2);
     await db.batch([...records, ...lists]);
     expect(await read('concepts', 'cpt_1')).toEqual(concept);
-    expect((await read('concepts', 'cpt_2'))?.references).toHaveLength(2);
   });
 
   it('what did not change is not written again, because the number of written rows is limited', async () => {

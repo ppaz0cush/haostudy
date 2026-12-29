@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual } from 'node:util';
+import { UNUSED_LISTS } from '../../server/records/definitions.ts';
 import { sha256Of } from '../checksum.ts';
 import type { Source } from './source.ts';
 import {
@@ -43,6 +44,8 @@ const BOOKKEEPING = [
   'content_versions',
   'settings',
 ];
+/** An old database can still have something in them that no record knows any more. */
+const UNUSED = Object.values(UNUSED_LISTS).flatMap((lists) => lists.map(({ table }) => table));
 const BOOKKEEPING_COLUMNS = ['workspace_id', 'revision', 'written_by'];
 
 /**
@@ -58,7 +61,7 @@ export async function compare(before: Source, after: Source, scope: Scope): Prom
       ![
         MIGRATIONS_TABLE,
         ...NOT_COPIED_TABLES,
-        ...(scope === 'content' ? BOOKKEEPING : []),
+        ...(scope === 'content' ? [...BOOKKEEPING, ...UNUSED] : []),
       ].includes(name);
     const old = readTables(before.db).filter(isCompared);
     const present = readTables(after.db).filter(isCompared);

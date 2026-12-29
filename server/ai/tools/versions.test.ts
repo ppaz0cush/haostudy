@@ -50,7 +50,7 @@ it('nothing that the user has written is replaced by an AI that has not read it'
   const blind: [string, object][] = [
     ['save_concepts', { concepts: [{ id, description: 'New' }] }],
     ['save_concepts', { concepts: [{ id, title: 'New', topicIds: [] }] }],
-    ['save_concepts', { concepts: [{ id, references: [] }] }],
+    ['save_concepts', { concepts: [{ id, subpageIds: [] }] }],
     ['save_questions', { questions: [{ id: questionId, note: '' }] }],
     ['save_topic', { id: topicId, fundamentalConceptIds: [connected] }],
     ['save_board', { id: board.id, hiddenConnectionIds: [] }],

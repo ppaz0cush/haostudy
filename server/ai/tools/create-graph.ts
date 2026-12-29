@@ -41,7 +41,6 @@ const input = z.strictObject({
         }),
         description: description.meta({ description: 'What it is, in one or two sentences' }),
         markdown: firstText('Everything else that is worth knowing about it'),
-        references: newConceptSchema.shape.references,
       }),
     )
     .min(1)
@@ -179,7 +178,7 @@ const UNCHANGED =
   'The concepts in usedAgain existed already and are as they were: nothing that you have sent for them was saved. To add something to one of them, use edit_text';
 
 const creationOf = (
-  { title: name = '', description: about = '', references }: Graph['concepts'][number],
+  { title: name = '', description: about = '' }: Graph['concepts'][number],
   { topicIds = [] }: Graph,
   document: NewText | undefined,
 ): Step<ConceptAnswer> =>
@@ -187,7 +186,6 @@ const creationOf = (
     title: name,
     description: about,
     topicIds,
-    references,
     document,
   });
 

@@ -36,6 +36,22 @@ it('saves what list_records finds, and fetch tells it in the same words', async 
   expect((found.items as Item[]).map(({ title }) => title)).toEqual(['In']);
 });
 
+it('saves a view of boards by their priority', async () => {
+  await program.create('/boards', { name: 'Now', priority: 'high' });
+  await program.create('/boards', { name: 'Later' });
+  const { id } = await ai.ask('save_view', {
+    job,
+    name: 'Urgent',
+    of: 'boards',
+    priority: ['high'],
+    groupBy: 'priority',
+  });
+  const { metadata } = await ai.ask('fetch', { id });
+  const { boards, filter } = metadata as Item;
+  expect(filter).toMatchObject({ priority: ['high'] });
+  expect((boards as Item[]).map(({ name }) => name)).toEqual(['Now']);
+});
+
 it('changes only what is sent, and nothing takes a filter away', async () => {
   const { id, version } = await ai.ask('save_view', {
     job,

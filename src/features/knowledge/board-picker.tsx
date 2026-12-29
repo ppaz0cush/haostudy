@@ -1,12 +1,5 @@
-import { transact, undoHandle, useEntities } from '@/data';
-import {
-  addConceptToBoard,
-  createBoard,
-  drawingOf,
-  findFreeSpots,
-  type Id,
-  type Tx,
-} from '@/domain';
+import { createNewBoard, transact, undoHandle, useEntities } from '@/data';
+import { addConceptToBoard, drawingOf, findFreeSpots, type Id, type Tx } from '@/domain';
 import { plural } from '@/shared/lib/format';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker, type Option } from '@/shared/ui/OptionPicker';
@@ -57,7 +50,7 @@ function BoardPicker({
   const add = (target: Id | { name: string }) => {
     const board = transact({ label: 'Add to board' }, (tx) => {
       const chosen =
-        typeof target === 'string' ? tx.get('boards', target) : createBoard(tx, target);
+        typeof target === 'string' ? tx.get('boards', target) : createNewBoard(tx, target);
       if (!chosen) return null;
       if (place) place(tx, chosen.id);
       else placeInRows(tx, chosen.id, conceptIds);

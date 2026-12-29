@@ -6,7 +6,6 @@ import {
   type Attempt,
   type Board,
   type Concept,
-  type ExternalReference,
   type Id,
   type Question,
   type Relationship,
@@ -57,7 +56,7 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
   const pages = new Map<string, Page>();
   const nameOfConcept = createNames();
   for (const concept of concepts) {
-    const { id, title, description, references, documentId } = concept;
+    const { id, title, description, documentId } = concept;
     pages.set(addressOfConcept(id), {
       path: `concepts/${nameOfConcept(title)}`,
       title,
@@ -69,11 +68,6 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
       text: description,
       blocks: blocksOf(documentId),
       lists: [
-        {
-          title: 'References',
-          text: '',
-          items: references.map(itemForReference),
-        },
         {
           title: 'Connections',
           text: '',
@@ -108,7 +102,6 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
       text: note,
       blocks: blocksOf(answerDocumentId),
       lists: [
-        { title: 'References', text: '', items: question.references.map(itemForReference) },
         {
           title: 'Attempts',
           text: '',
@@ -168,6 +161,7 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
       facts: [
         { name: 'Topics', items: topicNames(board.topicIds) },
         { name: 'Pages', items: board.subpageIds.flatMap(nameOfSubpage) },
+        { name: 'Priority', items: [{ text: capitalized(board.priority) }] },
         { name: 'Created', items: [{ text: dayOf(board.createdAt) }] },
         { name: 'Changed', items: [{ text: dayOf(board.updatedAt) }] },
       ],
@@ -286,7 +280,6 @@ const itemForAttempt = (attempt: Attempt): Item => ({
   text: dayOf(attempt.createdAt),
   url: addressOfAttempt(attempt),
 });
-const itemForReference = ({ title, url }: ExternalReference): Item => ({ text: title || url, url });
 const itemForQuestion = (question: Question): Item => ({
   text: titleOf(question),
   url: addressOfQuestion(question.id),

@@ -33,6 +33,11 @@ const addDatesSetAt = (record: object) => ({ datesSetAt: null, ...record });
 
 const addSubpageIds = (record: object) => ({ subpageIds: [], ...record });
 
+const withoutReferences = (record: { references?: unknown }): object => {
+  const { references: _, ...rest } = record;
+  return rest;
+};
+
 const NEW_STATUS_NAMES = new Map([
   ['not-started', 'new'],
   ['needs-review', 'editing'],
@@ -251,6 +256,20 @@ const MIGRATIONS: readonly Migration[] = [
   },
   {
     version: 14,
+    description: 'Concepts and questions have no references to other websites any more',
+    tables: { concepts: withoutReferences, questions: withoutReferences },
+  },
+  {
+    version: 15,
+    description: 'Boards have a priority, and their views a filter for it',
+    tables: {
+      boards: (record: object) => ({ priority: 'low', ...record }),
+      savedViews: (view: { scope?: string; filter?: object }) =>
+        view.scope === 'boards' ? { ...view, filter: { priorities: [], ...view.filter } } : view,
+    },
+  },
+  {
+    version: 16,
     description: 'A board can be a drawing',
     tables: { boards: (board: object) => ({ drawingIds: [], ...board }) },
   },

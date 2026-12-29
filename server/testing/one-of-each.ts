@@ -9,7 +9,6 @@ const updatedAt = '2026-02-03T04:05:06.789Z';
 const stamps = { createdAt, updatedAt };
 const archivedAt = updatedAt;
 const datesSetAt = updatedAt;
-const references = [{ id: 'ref_1', title: 'Bài viết', url: 'https://example.com/' }];
 const topicIds = ['top_1'];
 
 const drawing = changeContent(
@@ -97,7 +96,6 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     subpageIds: ['sub_2'],
     status: 'learning',
     priority: 'high',
-    references,
     documentId: 'doc_1',
     archivedAt,
     datesSetAt,
@@ -128,6 +126,7 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     description: 'Overview',
     subpageIds: ['sub_3'],
     topicIds,
+    priority: 'high',
     hiddenRelationshipIds: ['rel_1'],
     drawingIds: ['drw_1'],
     datesSetAt,
@@ -159,7 +158,6 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     confidence: 3,
     lastReviewedAt: updatedAt,
     reviewCount: 1,
-    references,
     archivedAt,
     datesSetAt,
     ...stamps,

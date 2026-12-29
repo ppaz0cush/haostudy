@@ -4,9 +4,6 @@ concepts:
     description: The JVM executes verified bytecode and manages memory, threads, class loading and runtime optimization behind the Java language abstraction.
     status: solid
     priority: high
-    links:
-      - title: JVM Specification
-        url: https://docs.oracle.com/javase/specs/jvms/se21/html/
     doc: |
       The Java Virtual Machine is not a Java interpreter only. It verifies class data, loads definitions, manages
       threads and memory, and may compile hot bytecode to native machine code. Application semantics depend on the
@@ -104,9 +101,6 @@ concepts:
     description: Garbage collection identifies reachable Java objects and reclaims unreachable storage while balancing pause time, throughput and heap footprint.
     status: solid
     priority: high
-    links:
-      - title: Java HotSpot Garbage Collection
-        url: https://docs.oracle.com/en/java/javase/21/gctuning/
     doc: |
       Garbage collection is triggered by allocation and reclamation needs. It starts from GC roots such as thread
       frames and static fields, follows references, marks reachable objects and reclaims unreachable storage or

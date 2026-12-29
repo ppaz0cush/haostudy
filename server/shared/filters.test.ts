@@ -79,6 +79,7 @@ const boards = Object.keys(CONTENTS).map((id, index) =>
   withFields(board(id), {
     topicIds: pick([[], ['top_0'], ['top_1', 'top_0'], ['top_2']], index),
     description: index % 2 ? 'Đồng bộ' : '',
+    priority: pick(PRIORITIES, index),
   }),
 );
 
@@ -265,7 +266,10 @@ describe('boards', () => {
     ['conceptMatch=empty', { conceptMatch: 'empty' }],
     ['conceptMatch=filled', { conceptMatch: 'filled' }],
     ['text=dong', { text: 'dong' }],
+    ['priority=high,low', { priorities: ['high', 'low'] }],
+    ['priority=medium&topicMatch=filled', { priorities: ['medium'], topicMatch: 'filled' }],
     ...[
+      all<BoardField>(rule('priority', 'none', ['high']), rule('topics', 'filled')),
       all<BoardField>(rule('concepts', 'any', ['cpt_2']), rule('topics', 'none', ['top_1'])),
       some<BoardField>(rule('concepts', 'empty'), rule('words', 'any', ['Đồng'])),
     ].map((advanced): [string, Partial<BoardFilter>] => [asParameter(advanced), { advanced }]),

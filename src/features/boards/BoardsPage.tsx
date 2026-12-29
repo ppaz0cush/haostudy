@@ -89,9 +89,19 @@ function BoardTable({ subpage }: { subpage: Subpage | undefined }) {
           subpageActions.choose('boards', cell('subpages'), [id], APP_SCOPE),
         [SHORTCUTS.tableTopics.keys]: ({ id }, cell) =>
           chooseBoardTopics(cell('topics'), id, APP_SCOPE),
+        [SHORTCUTS.tablePriority.keys]: ({ id, priority }, cell) =>
+          boardActions.choosePriority(cell('priority'), [id], priority, APP_SCOPE),
       }}
       renderBulkActions={(ids) => (
         <>
+          <Button
+            size="sm"
+            onClick={(event) =>
+              boardActions.choosePriority(event.currentTarget, ids, undefined, APP_SCOPE)
+            }
+          >
+            Priority
+          </Button>
           <Button
             size="sm"
             icon={Tags}

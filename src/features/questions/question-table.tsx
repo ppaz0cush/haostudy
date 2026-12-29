@@ -1,4 +1,5 @@
-import { useEntities } from '@/data';
+import { ListPlus } from 'lucide-react';
+import { setNewRecordDefaults, useEntities, useNewRecordDefaults } from '@/data';
 import { confidenceLabel, type Question, type QuestionView } from '@/domain';
 import {
   dateColumns,
@@ -9,10 +10,10 @@ import {
 } from '@/features/knowledge';
 import { createTableViewStore, storeForEach } from '@/features/table-views';
 import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
-import { TopicTags, useTopicGrouping } from '@/features/topics';
+import { topicDefaultEntry, TopicTags, useTopicGrouping } from '@/features/topics';
 import { PeekLink } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
-import { choiceGroup, compareChoices } from '@/shared/ui/choices';
+import { choiceEntries, choiceGroup, compareChoices } from '@/shared/ui/choices';
 import { CELL_TEXT, type DataTableColumn, type TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
@@ -103,6 +104,7 @@ export function useQuestionColumns({
       compare: (a, b) => topicNames(a).localeCompare(topicNames(b)),
       render: (question) => <TopicTags ids={question.topicIds} />,
       edit: (question, anchor) => questionActions.chooseTopics(anchor, [question.id]),
+      defaultEntry: (anchor) => topicDefaultEntry('questions', anchor),
     },
     ...subpageColumn,
     {
@@ -122,6 +124,16 @@ export function useQuestionColumns({
       render: (question) => <StatusBadge status={question.status} />,
       edit: (question, anchor) =>
         questionActions.chooseStatus(anchor, [question.id], question.status),
+      defaultEntry: () => ({
+        type: 'submenu',
+        label: 'Default for new questions',
+        icon: ListPlus,
+        items: choiceEntries(
+          STATUS_CHOICES,
+          useNewRecordDefaults.getState().questions.status,
+          (status) => setNewRecordDefaults('questions', { status }),
+        ),
+      }),
     },
     {
       id: 'priority',
@@ -131,6 +143,16 @@ export function useQuestionColumns({
       render: (question) => <PriorityBadge priority={question.priority} />,
       edit: (question, anchor) =>
         questionActions.choosePriority(anchor, [question.id], question.priority),
+      defaultEntry: () => ({
+        type: 'submenu',
+        label: 'Default for new questions',
+        icon: ListPlus,
+        items: choiceEntries(
+          PRIORITY_CHOICES,
+          useNewRecordDefaults.getState().questions.priority,
+          (priority) => setNewRecordDefaults('questions', { priority }),
+        ),
+      }),
     },
     {
       id: 'confidence',
@@ -142,6 +164,16 @@ export function useQuestionColumns({
       ),
       edit: (question, anchor) =>
         questionActions.chooseConfidence(anchor, [question.id], question.confidence),
+      defaultEntry: () => ({
+        type: 'submenu',
+        label: 'Default for new questions',
+        icon: ListPlus,
+        items: choiceEntries(
+          RATING_CHOICES,
+          useNewRecordDefaults.getState().questions.confidence ?? 0,
+          (value) => setNewRecordDefaults('questions', { confidence: value === 0 ? null : value }),
+        ),
+      }),
     },
     {
       id: 'note',

@@ -17,6 +17,11 @@ reads documents is checked (`check:docs`): a new test of that kind has to be nam
 `rebase`, `cherry-pick` and `revert` make. It contains no scenario and no test of the tools. GitHub runs those after every push, and nobody runs
 `test:perf`.
 
+**Do not wait twice.** After a push, GitHub runs everything except `test:perf`, on seven computers at once. Before pushing, run what belongs to the change (below);
+running all scenarios here as well only repeats that. When a branch has passed and comes to `main` with exactly the same files, the
+"Check" of `main` takes over the result in less than a minute (`tools/release/already-checked.ts`). So bring the newest `main` into the branch
+before its last push. When the files differ, or the result is older than a day, everything runs. "Re-run all jobs" always runs everything.
+
 ## Which tests belong to what
 
 Those in the second column notice most mistakes in a part, within seconds to a minute.

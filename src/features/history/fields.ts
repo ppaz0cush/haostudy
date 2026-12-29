@@ -32,7 +32,6 @@ export const FIELD_LABELS = {
   topicIds: 'Topics',
   subpageIds: 'Pages',
   conceptIds: 'Related knowledge',
-  references: 'References',
   archivedAt: 'Archived',
   createdAt: 'Created',
 } as const satisfies Record<Exclude<keyof Details, NotListed>, string>;
@@ -60,8 +59,6 @@ export function describeValue(field: FieldName, details: Details, names: Names):
         details.conceptIds,
         (id) => names.concepts.get(id)?.title ?? 'a deleted concept',
       );
-    case 'references':
-      return (details.references ?? []).map(({ title, url }) => `${title} (${url})`).join('\n');
     case 'archivedAt':
       return details.archivedAt ? `Since ${formatDateTime(details.archivedAt)}` : 'Not archived';
     case 'createdAt':

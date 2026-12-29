@@ -25,6 +25,7 @@ export function createBoard(
     description: '',
     topicIds: [],
     subpageIds: [],
+    priority: 'low',
     hiddenRelationshipIds: [],
     drawingIds: [],
     ...draft,

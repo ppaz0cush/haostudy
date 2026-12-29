@@ -1,12 +1,6 @@
 import { useState } from 'react';
-import { selectRelationshipTypes, transact, useEntities } from '@/data';
-import {
-  createConcept,
-  createRelationship,
-  FALLBACK_RELATIONSHIP_TYPE_ID,
-  type Id,
-  type Tx,
-} from '@/domain';
+import { createNewConcept, selectRelationshipTypes, transact, useEntities } from '@/data';
+import { createRelationship, FALLBACK_RELATIONSHIP_TYPE_ID, type Id, type Tx } from '@/domain';
 import { openPopover } from '@/shared/ui/overlays';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { ConceptQuickAdd } from './ConceptQuickAdd';
@@ -63,7 +57,7 @@ function ConnectionPicker({ conceptId, scope, alongWith, onConnected }: Connecti
         exclude={excluded}
         placeholder="Which concept?"
         onPick={(concept) => connect(() => concept.id)}
-        onCreate={(title) => connect((tx) => createConcept(tx, { title, topicIds }).id)}
+        onCreate={(title) => connect((tx) => createNewConcept(tx, { title, topicIds }).id)}
         className="rounded-none shadow-none"
       />
     </div>

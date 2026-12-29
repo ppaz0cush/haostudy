@@ -71,7 +71,7 @@ The app SHALL keep an answer hidden until the user asks for it, every time a que
 
 ### Requirement: Status
 
-The app SHALL show how far a question is with the same values as for concepts: New, Editing, Learning or Solid. The user sets it by hand in the table, for one or many questions, among the properties, and while practicing. A new question is New.
+The app SHALL show how far a question is with the same values as for concepts: New, Editing, Learning or Solid. The user sets it by hand in the table, for one or many questions, among the properties, and while practicing. A new question is New unless the user has chosen another default.
 
 #### Scenario: Practice
 
@@ -148,15 +148,6 @@ The app SHALL keep one note per question for what to remember next time, such as
 
 - **WHEN** the user closes the page or goes to another question right after typing
 - **THEN** the note is complete and belongs to the question it was written for
-
-### Requirement: Links
-
-The app SHALL keep links to where a question comes from, such as the problem at LeetCode or an article, as concepts have them.
-
-#### Scenario: Before the answer
-
-- **WHEN** a question with links is opened or practiced and its answer is still hidden
-- **THEN** its links are shown, because they lead to the task and not to the user's answer
 
 ### Requirement: Mentioned in
 

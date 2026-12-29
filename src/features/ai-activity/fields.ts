@@ -52,6 +52,7 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     topicIds: 'Topics',
     subpageIds: 'Pages',
     drawingIds: 'Drawing',
+    priority: 'Priority',
     hiddenRelationshipIds: 'Hidden connections',
   } satisfies LabelsOf<Board>,
   connection: {

@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "entry": [
-    "tools/release/{back-up,deploy,may-publish,password}.ts",
+    "tools/release/{already-checked,back-up,deploy,may-publish,password}.ts",
     "src/main.tsx",
     "src/features/*/pages.ts",
     "src/data/testing-costs.ts",

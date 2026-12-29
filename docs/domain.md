@@ -152,6 +152,9 @@ server makes SQL of the same list (`server/shared/conditions.ts`), and `server/s
 **Fundamentals** are an ordered list of concepts per topic (`fundamentalConceptIds`). A concept can be fundamental
 to several topics.
 
+**Priority** is High, Medium or Low, for concepts, questions and boards. New concepts and boards begin with Low, questions with Medium, as the user has
+decided. He sets it; nothing else changes it.
+
 **Ids** have a readable prefix (`cpt_`, `qst_`, `brd_`, …) and never change. They are part of URLs.
 
 **Dates** are ISO strings in UTC. They sort correctly as text. Created and modified can be corrected by hand for concepts,

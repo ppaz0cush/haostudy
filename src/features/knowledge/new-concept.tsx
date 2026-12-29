@@ -1,5 +1,5 @@
-import { transact, undoHandle, useEntities } from '@/data';
-import { createConcept, onOneLine, type Id } from '@/domain';
+import { createNewConcept, transact, undoHandle, useEntities } from '@/data';
+import { onOneLine, type Id } from '@/domain';
 import { subpageActions } from '@/features/subpages';
 import { openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
@@ -54,7 +54,7 @@ export function openNewConcept({ topicIds = [], subpageId, open }: NewConceptOpt
       onCreate={(title) => {
         const known = topicIds.filter((id) => useEntities.getState().topics.has(id));
         const concept = transact({ label: 'Create concept' }, (tx) =>
-          createConcept(tx, {
+          createNewConcept(tx, {
             title,
             topicIds: known,
             subpageIds: subpage && tx.get('subpages', subpage.id) ? [subpage.id] : [],

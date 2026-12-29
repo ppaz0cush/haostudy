@@ -30,7 +30,7 @@ const filterFields = z.strictObject({
     .optional()
     .meta({ description: 'Only for questions and boards' }),
   statuses: z.array(z.enum(STATUSES)).optional().meta({ description: 'Not for boards' }),
-  priorities: z.array(z.enum(PRIORITIES)).optional().meta({ description: 'Not for boards' }),
+  priorities: z.array(z.enum(PRIORITIES)).optional(),
   confidences: z.array(z.int().min(0).max(5)).optional().meta({
     description: 'Only for questions. 0 stands for "not rated"',
   }),

@@ -15,7 +15,6 @@ export interface ConceptContent {
   description: string;
   status?: Status;
   priority?: Priority;
-  links?: { title: string; url: string }[];
   /** Markdown body of the concept's document. */
   doc?: string;
 }
@@ -26,7 +25,6 @@ export interface QuestionContent {
   topics?: string[];
   difficulty: Difficulty;
   priority?: Priority;
-  links?: { title: string; url: string }[];
   /** Markdown. Left out for the few questions that have no stored answer yet. */
   answer?: string;
 }
@@ -43,6 +41,8 @@ export interface BoardContent {
   name: string;
   description: string;
   topics: string[];
+  /** Low without it, as for a new board. */
+  priority?: Priority;
   /** Each group is drawn as a cluster around its first concept. */
   groups: { color?: ColorName; shape?: NodeShape; concepts: string[] }[];
 }

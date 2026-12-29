@@ -30,7 +30,6 @@ const concepts = Array.from({ length: 60 }, (_, index): WireRecords['concepts'] 
   subpageIds: [],
   status: 'new',
   priority: 'medium',
-  references: [],
   documentId: null,
   datesSetAt: null,
   archivedAt: index % 9 === 8 ? T : null,

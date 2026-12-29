@@ -8,9 +8,6 @@ concepts:
     description: TCP provides ordered, reliable byte streams between endpoints using sequence numbers, acknowledgements, retransmission and flow control.
     status: solid
     priority: high
-    links:
-      - title: RFC 9293 TCP
-        url: https://www.rfc-editor.org/rfc/rfc9293.html
     doc: |
       TCP turns an IP packet stream into a byte stream with sequence numbers and acknowledgements. It detects loss,
       retransmits data, preserves receiver-controlled flow control and orders bytes. It does not preserve application

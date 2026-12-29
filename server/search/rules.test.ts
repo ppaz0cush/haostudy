@@ -103,12 +103,11 @@ for (let index = 0; index < 120; index++) {
   } as const;
   if (type === 'concept') {
     const documentId = addDocument(index, texts);
-    add('concepts', { ...studied, description, references: [], documentId });
+    add('concepts', { ...studied, description, documentId });
   } else if (type === 'question') {
     add('questions', {
       ...studied,
       note: description,
-      references: [],
       conceptIds: [],
       difficulty: 'easy',
       answerDocumentId: addDocument(index, texts),
@@ -134,6 +133,7 @@ for (let index = 0; index < 120; index++) {
       description,
       topicIds: [],
       subpageIds: [],
+      priority: 'low',
       hiddenRelationshipIds: [],
       drawingIds,
     });

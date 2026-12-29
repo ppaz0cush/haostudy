@@ -1,16 +1,17 @@
 name: Deploy
 
-# Publishes one checked commit. Only starts by hand, and asks the user before it gets access to Cloudflare. How to set it
-# up, and what to do when it fails: docs/deployment.md
+# Publishes what is on main as soon as "Check" has passed there. Can also be started by hand, for example after a failure. How
+# to set it up, and what to do when it fails: docs/deployment.md
 on:
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       commit:
         description: The commit to publish, for example 1a2b3c4. Leave it empty for the latest one.
         type: string
-      confirmed:
-        description: Publish without asking again. Only for a private repository, where GitHub cannot ask.
-        type: boolean
 
 permissions: {}
 
@@ -18,14 +19,19 @@ concurrency:
   group: production
   # Stopping in the middle of a migration helps nobody.
   cancel-in-progress: false
+  # Otherwise the run of an earlier commit that starts late would remove the one of the newest from the queue.
+  queue: max
 
 jobs:
   decide:
     name: May this commit be published?
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      actions: read # The results of "Check", and whether GitHub asks for an approval
+      actions: read # The results of "Check", and who gets the access to Cloudflare
       contents: read
     outputs:
       commit: ${{ steps.decide.outputs.commit }}
@@ -40,14 +46,16 @@ jobs:
       - id: decide
         run: node tools/release/may-publish.ts
         env:
-          COMMIT: ${{ inputs.commit }}
-          CONFIRMED: ${{ inputs.confirmed }}
+          COMMIT: ${{ github.event.workflow_run.head_sha || inputs.commit }}
+          IS_AUTOMATIC: ${{ github.event_name == 'workflow_run' }}
           GITHUB_TOKEN: ${{ github.token }}
 
   publish:
     name: Back up, publish and check
     needs: decide
-    # GitHub waits here for the approval, and gives the secrets only afterwards.
+    # Empty when a newer commit is on its way.
+    if: needs.decide.outputs.commit != ''
+    # GitHub gives its secrets only to what runs on main.
     environment: production
     runs-on: ubuntu-24.04
     timeout-minutes: 30

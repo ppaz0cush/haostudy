@@ -12,7 +12,7 @@ pages in Knowledge, Questions and Boards with views of their own, settings, sign
 history, and what is deleted goes to the trash. Ctrl+K finds what is written inside of texts and drawings, "@" links a text to a concept or question,
 and "Mentioned in" shows where that was done. A board is a graph of concepts or a free drawing, whose shapes can lead to concepts and questions, and
 concepts can be copied from one graph to another. The tables of concepts, questions and boards can be filtered with
-conditions that are joined by "and" and "or". An empty text can start with a template, such as "Design problem", and long ones have an outline, boxes
+conditions that are joined by "and" and "or", and the menu of a column header sets what new records begin with. An empty text can start with a template, such as "Design problem", and long ones have an outline, boxes
 and parts that fold. Text from Notion and similar websites keeps its form when it is pasted. A complete interview problem can be practised with a
 clock, and the attempt stays with its review. Every AI that speaks the open standard MCP can be connected with the password, to read everything, or to change it as well ([ai.md](ai.md)). "AI activity" lists what each has done, with "Undo all". Programs can use
 everything with a key ([api.md](api.md)).
@@ -23,7 +23,8 @@ everything with a key ([api.md](api.md)).
 ## Now
 
 **The website.** Its address and the numbers of the account are in `~/.config/haostudy/website.env` on the user's computer, and not here, because this
-repository is public. `/api/v1/health` there says which commit runs. `npm run release` publishes, only when the user asks for it ([publishing](deployment.md)).
+repository is public. `/api/v1/health` there says which commit runs. What is merged into `main` is published by itself when its
+checks have passed ([publishing](deployment.md)).
 
 **Next:**
 
@@ -31,8 +32,7 @@ repository is public. `/api/v1/health` there says which commit runs. `npm run re
    ([testing.md](testing.md#performance)).
 2. The user starts with his real notes, on the website only. He said on 2026-12-26 that he has none in the version before, and emptied the website himself.
    Fix what he finds first.
-3. A backup every night, before he has written much: at GitHub it needs a token that only he can create, on his computer a key of the app
-   ([deployment-setup.md](deployment-setup.md#backup-every-night)). The budget alert at Cloudflare is not set up either.
+3. The budget alert at Cloudflare is not set up ([deployment-setup.md](deployment-setup.md#at-cloudflare)).
 
 What was built: [tasks](../openspec/changes/add-backend/tasks.md). Why it is built this way: [decision 0010](decisions/0010-server.md) and the
 README of `src/data`. Four independent audits, two security reviews and a review of the whole project have looked at it. Their findings are fixed or
@@ -55,8 +55,8 @@ nothing was lost. What goes wrong on the server is under Observability at Cloudf
   chosen again. A program should stay below 500 searches a day.
 - Undo history ends when the app is closed. Ctrl+Z does not undo restoring an earlier text; the message and the history do.
 - Files that nothing uses any more are only deleted by a command (`npm run tool -- clean-files`), and not in the published app.
-- The website makes no backup on its own, except for a copy before each release. Cloudflare can go back to every minute of the last 7 days, and the app reminds of
-  downloading one after a week. One every night needs the user ([deployment.md](deployment-setup.md#backup-every-night)).
+- The website is copied before each release, and Cloudflare can go back to every minute of the last 7 days. The app reminds of downloading a backup after a week.
+  The user has decided on 2026-12-29 that this is enough: do not propose a backup every night ([decision 0016](decisions/0016-merging-publishes.md)).
 - The demo content for topics other than Redis was written by a smaller model and only spot-checked. Do not
   learn from it without verifying.
 

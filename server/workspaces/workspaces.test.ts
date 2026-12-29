@@ -58,7 +58,6 @@ const concept = (id: string, patch: Partial<WireRecords['concepts']> = {}): Reco
     subpageIds: [],
     status: 'new',
     priority: 'medium',
-    references: [],
     documentId: null,
     archivedAt: null,
     createdAt: T,
@@ -139,6 +138,27 @@ describe('saving', () => {
     await save([removal('concepts', 'cpt_1'), topic('top_1')]);
     expect(await read('concepts', 'cpt_1')).toBeNull();
     expect(await read('topics', 'top_1')).toMatchObject({ fundamentalConceptIds: [] });
+  });
+
+  it('deletes what still has links from before version 14, which no record has any more', async () => {
+    await save([concept('cpt_1'), concept('cpt_2')]);
+    const link = db.prepare(
+      `INSERT INTO concept_references (workspace_id, concept_id, id, title, url, position)
+       VALUES (?1, ?2, 'ref_1', 'Docs', 'https://example.com', 0)`,
+    );
+    await db.batch(['cpt_1', 'cpt_2'].map((id) => link.bind(workspaceId, id)));
+    const left = async () =>
+      (await db.prepare('SELECT concept_id FROM concept_references').raw()).flat();
+
+    await save([concept('cpt_1', { title: 'Changed' })]);
+    expect(await left()).toEqual(['cpt_1', 'cpt_2']);
+    await save([removal('concepts', 'cpt_1')]);
+    expect(await read('concepts', 'cpt_1')).toBeNull();
+    expect(await left()).toEqual(['cpt_2']);
+
+    await activateWorkspace(db, await createWorkspace(db, null));
+    await deleteWorkspace(db, workspaceId);
+    expect(await left()).toEqual([]);
   });
 
   it('stores nothing at all when one record refers to something that does not exist', async () => {

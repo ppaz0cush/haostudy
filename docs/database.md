@@ -73,11 +73,19 @@ and earlier data that has pages cannot be deleted there.
 
 After going back to data format 12, the first view of a page is there twice: the one that is built in there, and the saved "All".
 
+The links of concepts and questions to other websites (`references`, until data format 13) are the one exception to the rule: nobody had used them, and the user wanted them gone
+everywhere, so format 14 takes them out of every record, backup and earlier version. Their tables stay, because the version before reads them (`UNUSED_LISTS` in
+`server/records/definitions.ts`). After going back to 13, a concept or question that was deleted in the meantime can only be restored once the newer version is
+back, and the same is true for undoing such a deletion of an AI.
+
 After going back to a version without AI activity (before `0011_ai_activity.sql`), nothing is noted there, and earlier versions of texts are thinned out although a note needs them. When the newer version is
 back, what was noted before can still be undone. What programs have changed in between counts as changed by the user, and a text whose earlier version is gone stays as it is, with this reason.
 What was deleted for good there still has its notes. The daily tidying of the newer version removes them, so that nobody can bring it back.
 
-After going back to data format 13, a board that is a drawing looks like an empty graph. What is drawn stays: `board_drawings` refers to `drawings`, so the database itself
+After going back to data format 14, boards keep their priority, although nothing shows it there. A board that is deleted and restored there comes back with Low. A view of
+boards whose advanced filter asks for a priority cannot be opened or renamed there: choose another view, or reload the page. It works again with the newer version.
+
+After going back to data format 15, a board that is a drawing looks like an empty graph. What is drawn stays: `board_drawings` refers to `drawings`, so the database itself
 refuses to delete it, and "Empty trash" there can fail because of that. Everything is as before when the newer version is back, with one exception: a board that was deleted
 there and brought back later has forgotten its drawing, which is then listed in the trash as belonging to nothing. A backup that is made there has the drawings, but not
 which boards they are.

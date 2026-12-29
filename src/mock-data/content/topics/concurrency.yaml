@@ -144,9 +144,6 @@ concepts:
       Deadlocks often hide in callback or observer code. A synchronized method can call an unrelated listener that
       acquires another monitor, creating an indirect cycle. Keep locks on internal state and publish events after
       releasing them.
-    links:
-      - title: java.util.concurrent Package
-        url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/package-summary.html
   livelock:
     description: Livelock and starvation keep tasks active or eligible but prevent useful progress through repeated response or scheduler unfairness.
     status: learning

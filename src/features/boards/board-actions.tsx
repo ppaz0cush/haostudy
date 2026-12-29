@@ -1,8 +1,11 @@
-import { CalendarClock, CopyPlus, History, Tags, Text, Trash2 } from 'lucide-react';
+import { CalendarClock, CopyPlus, Flag, History, Tags, Text, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import {
+  APP_SCOPE,
   boardScope,
   copyDrawing,
+  createNewBoard,
+  createNewConcept,
   selectNodesByBoard,
   transact,
   undoHandle,
@@ -11,7 +14,6 @@ import {
 import {
   addConceptToBoard,
   createBoard,
-  createConcept,
   createRelationship,
   deleteBoard,
   drawingOf,
@@ -34,18 +36,19 @@ import {
 } from '@/domain';
 import { createEmptyDrawing } from '@/features/drawings';
 import { openHistory } from '@/features/history';
-import { openDatesEditor } from '@/features/knowledge';
+import { openDatesEditor, PRIORITY_CHOICES } from '@/features/knowledge';
 import { choosePagesEntry } from '@/features/subpages';
 import { openTopicPicker } from '@/features/topics';
 import { textIn } from '@/shared/lib/form-text';
 import { plural, reasonOf } from '@/shared/lib/format';
 import { live } from '@/shared/lib/live';
 import { usePreferences } from '@/shared/preferences';
+import { choiceEntries } from '@/shared/ui/choices';
 import { Segmented } from '@/shared/ui/controls';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { LineInput } from '@/shared/ui/Input';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
-import { openPopover } from '@/shared/ui/overlays';
+import { openMenu, openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 
 const NONE: readonly Id[] = [];
@@ -58,7 +61,7 @@ export const boardActions = {
 
   /** What is drawn on it is copied as well, so the two are independent. What it leads to is not. */
   async duplicate(board: Board): Promise<Board> {
-    const { name, description, topicIds, subpageIds, hiddenRelationshipIds } = board;
+    const { name, description, topicIds, subpageIds, priority, hiddenRelationshipIds } = board;
     const nodes = selectNodesByBoard(useEntities.getState()).get(board.id) ?? [];
     const drawingId = drawingOf(board);
     const drawingIds = drawingId ? [await copyDrawing(drawingId)] : [];
@@ -70,6 +73,7 @@ export const boardActions = {
           description,
           topicIds,
           subpageIds,
+          priority,
           hiddenRelationshipIds,
           drawingIds,
         },
@@ -87,7 +91,9 @@ export const boardActions = {
         .filter(({ sourceId, targetId }) => ids.has(sourceId) && ids.has(targetId))
         .map(({ sourceId, targetId }) => ({ source: sourceId, target: targetId })),
     );
-    return transact({ label: 'Create board' }, (tx) => createBoard(tx, { name, topicIds }, layout));
+    return transact({ label: 'Create board' }, (tx) =>
+      createNewBoard(tx, { name, topicIds }, layout),
+    );
   },
 
   remove(board: Board): void {
@@ -111,6 +117,16 @@ export const boardActions = {
     });
   },
 
+  /** Without a scope, for one board on its own page: its own undo history. */
+  choosePriority(
+    anchor: PopupAnchor,
+    ids: readonly Id[],
+    current?: Board['priority'],
+    scope?: string,
+  ): void {
+    openMenu(anchor, priorityEntries(ids, current, scope));
+  },
+
   /** Adds the topics that are chosen to all of these boards. */
   addTopics(anchor: PopupAnchor, ids: readonly Id[]): void {
     openTopicPicker(anchor, { get: () => NONE, subscribe: () => () => {} }, (added) => {
@@ -127,6 +143,23 @@ export const boardActions = {
     });
   },
 };
+
+const priorityEntries = (
+  ids: readonly Id[],
+  current?: Board['priority'],
+  scope = ids.length === 1 ? boardScope(ids[0]!) : APP_SCOPE,
+) =>
+  choiceEntries(PRIORITY_CHOICES, current, (priority) => {
+    transact({ label: 'Set priority', scope }, (tx) => {
+      for (const id of ids) updateBoard(tx, id, { priority });
+    });
+    if (ids.length > 1) {
+      toast({
+        title: `Set priority for ${plural(ids.length, 'board')}`,
+        action: { label: 'Undo', onClick: undoHandle(scope) },
+      });
+    }
+  });
 
 export const chooseBoardTopics = (anchor: PopupAnchor, boardId: Id, scope?: string) =>
   openTopicPicker(
@@ -182,6 +215,12 @@ export const boardMenu = (
     label: 'Edit description…',
     icon: Text,
     onSelect: () => openDescriptionEditor(anchor, board.id, options.scope),
+  },
+  {
+    type: 'submenu',
+    label: 'Priority',
+    icon: Flag,
+    items: priorityEntries([board.id], board.priority, options.scope),
   },
   {
     label: 'Topics…',
@@ -271,7 +310,7 @@ function NewBoardForm({
         const drawingIds = type === 'drawing' ? [createEmptyDrawing()] : [];
         onCreated(
           transact({ label: 'Create board' }, (tx) =>
-            createBoard(tx, {
+            createNewBoard(tx, {
               name,
               topicIds,
               subpageIds: subpageIds.filter((id) => tx.get('subpages', id)),
@@ -328,7 +367,7 @@ export function createNodeActions(boardId: Id) {
         const topicIds = connectFrom
           ? tx.get('concepts', connectFrom)?.topicIds
           : tx.get('boards', boardId)?.topicIds;
-        const concept = createConcept(tx, { title, topicIds: topicIds?.slice(0, 1) ?? [] });
+        const concept = createNewConcept(tx, { title, topicIds: topicIds?.slice(0, 1) ?? [] });
         const node = addConceptToBoard(tx, boardId, concept.id, placeAt(title, center));
         if (connectFrom) {
           createRelationship(tx, { sourceId: connectFrom, targetId: concept.id, typeId });

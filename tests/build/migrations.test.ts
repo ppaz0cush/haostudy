@@ -7,6 +7,7 @@ import {
   migrateSnapshot,
   PARENTS_FIRST,
   type Migration,
+  type TableName,
   type WorkspaceSnapshot,
 } from '@/contract';
 import { openZip } from '@/data/zip';
@@ -32,7 +33,8 @@ const CHECKSUMS = {
   '0009_ai_connections.sql': 'ee3e879f52dd32c42af3e10cd92b118d10e221de1308f187a57b7944715fc84e',
   '0011_ai_activity.sql': '55dc5437fd317352aff4427b9b88fa56774331d72b13bfe7cb99ba01072cb654',
   '0012_who_has_undone.sql': 'ecfa2b7b80cf5af7dc2b370d4db152996910b578f9f5361b610f452781401c3f',
-  '0013_board_drawings.sql': '76025b192e390ed24e6e843587a4109b7637f38e6a5d1abf33f07678aa34a211',
+  '0013_board_priority.sql': 'b2e06fd778a88ce1b3480eec4987b38a580b88cbd570d3007f700b1d210c4d2a',
+  '0014_board_drawings.sql': '76025b192e390ed24e6e843587a4109b7637f38e6a5d1abf33f07678aa34a211',
 };
 
 interface Column {
@@ -183,6 +185,15 @@ function compareBothUpgrades(
  * The version before has to understand what the new one stores: that is what makes it possible to take back a change without
  * losing what was written since (docs/maintenance.md). So a changed meaning is a new property, and the old one stays.
  */
+/**
+ * What was given up for good although data is only supposed to grow, because nobody had ever used it and the user asked for
+ * it: the links to other websites (version 14). Add nothing here that has a value in anybody's data.
+ */
+const GIVEN_UP: { readonly [K in TableName]?: readonly string[] } = {
+  concepts: ['references'],
+  questions: ['references'],
+};
+
 function expectOnlyAdditions(example: { data: string }, next: readonly Migration[] = []): void {
   const { schemaVersion, ...data } = JSON.parse(example.data) as Records;
   const upgraded = migrateSnapshot(
@@ -192,7 +203,13 @@ function expectOnlyAdditions(example: { data: string }, next: readonly Migration
   );
   const [before, after] = [data, upgraded].map((all) => ({ ...all, ...all.collections }));
   for (const table of PARENTS_FIRST) {
-    const records = before![table] ?? [];
+    const givenUp = GIVEN_UP[table] ?? [];
+    const records = (before![table] ?? []).map(
+      (record) =>
+        Object.fromEntries(
+          Object.entries(record).filter(([name]) => !givenUp.includes(name)),
+        ) as typeof record,
+    );
     const ids = new Set(records.map(({ id }) => id));
     expect(
       after![table].filter(({ id }) => ids.has(id)),

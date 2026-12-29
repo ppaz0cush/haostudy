@@ -15,7 +15,7 @@ who does not use it SHALL need an additional click or key.
 #### Scenario: Room
 
 - **WHEN** the user starts a full attempt
-- **THEN** a page opens with the question and its links on top and an empty text below, which has everything that a text can have, including drawings and
+- **THEN** a page opens with the question on top and an empty text below, which has everything that a text can have, including drawings and
   templates, and the user can type at once
 
 #### Scenario: More than expected

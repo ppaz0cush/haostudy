@@ -71,8 +71,8 @@ export function inWords(
       return inShort(target ? nameOf({ table: target, id: value }).title : value);
     }
     if (typeof value !== 'object' || value === null) return String(value ?? '');
-    // A link to a page outside. Everything else is a setting or belongs to a view.
-    return inShort((value as { title?: string }).title ?? JSON.stringify(value));
+    // A setting, or something of a view.
+    return inShort(JSON.stringify(value));
   };
   return { name, from: say(from), to: say(to), isList: Array.isArray(from) };
 }

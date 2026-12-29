@@ -1,6 +1,5 @@
 import { z } from '@hono/zod-openapi';
 import {
-  createId,
   findDatesProblem,
   LINK_MATCHES,
   PRIORITIES,
@@ -9,7 +8,6 @@ import {
   setQuestionsArchived,
   STATUSES,
   type DatedCollection,
-  type ExternalReference,
   type Id,
   type Timestamps,
 } from '@/domain';
@@ -133,24 +131,3 @@ export function changeDates(
   }
   setDates(copy, collection, id, patch);
 }
-
-export const referenceSchema = z.object({ id: z.string(), title: z.string(), url: z.string() });
-export const sentReferenceSchema = z.strictObject({
-  id: z.string().optional().meta({ description: 'Leave it out for a new one' }),
-  title: z.string().trim().min(1),
-  url: z.url({ protocol: /^https?$/, error: 'has to be an address that begins with http(s)://' }),
-});
-
-/** A reference that was there before keeps its id, also when the caller did not send it. */
-export const acceptReferences = (
-  sent: readonly z.output<typeof sentReferenceSchema>[] | undefined,
-  before: readonly ExternalReference[] = [],
-): ExternalReference[] | undefined =>
-  sent?.map(({ id, title, url }) => ({
-    id:
-      id ??
-      before.find((reference) => reference.title === title && reference.url === url)?.id ??
-      createId('ref'),
-    title,
-    url,
-  }));

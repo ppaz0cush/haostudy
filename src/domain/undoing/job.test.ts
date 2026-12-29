@@ -223,7 +223,7 @@ describe('taking back what a job has changed', () => {
     he((tx) => updateConcepts(tx, [id], { title: 'Mine' }));
     ai((tx) => updateConcepts(tx, [id], { title: 'Again' }));
     expect(undo()).toEqual(['Mine: changed title']);
-    expect(get('concepts', id)).toMatchObject({ title: 'Mine', priority: 'medium' });
+    expect(get('concepts', id)).toMatchObject({ title: 'Mine', priority: 'low' });
   });
 
   it('leaves what another job has changed since, and gives the rest back when that is undone', () => {

@@ -1,13 +1,20 @@
-import { PenTool, Workflow } from 'lucide-react';
+import { ListPlus, PenTool, Workflow } from 'lucide-react';
 import { Link } from 'react-router';
-import { APP_SCOPE, selectNodesByBoard, useEntities } from '@/data';
+import {
+  APP_SCOPE,
+  selectNodesByBoard,
+  setNewRecordDefaults,
+  useEntities,
+  useNewRecordDefaults,
+} from '@/data';
 import { drawingOf, type Board, type BoardView } from '@/domain';
-import { dateColumns } from '@/features/knowledge';
+import { dateColumns, PRIORITY_CHOICES, PriorityBadge } from '@/features/knowledge';
 import { createTableViewStore, storeForEach } from '@/features/table-views';
 import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
-import { TopicTags, useTopicGrouping } from '@/features/topics';
+import { topicDefaultEntry, TopicTags, useTopicGrouping } from '@/features/topics';
 import { routes } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
+import { choiceEntries, choiceGroup, compareChoices } from '@/shared/ui/choices';
 import { CELL_TEXT, type DataTableColumn, type TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { boardActions, chooseBoardTopics } from './board-actions';
@@ -85,8 +92,28 @@ export function useBoardColumns({
       width: 240,
       render: (board) => <TopicTags ids={board.topicIds} />,
       edit: (board, anchor) => chooseBoardTopics(anchor, board.id, APP_SCOPE),
+      defaultEntry: (anchor) => topicDefaultEntry('boards', anchor),
     },
     ...subpageColumn,
+    {
+      id: 'priority',
+      header: 'Priority',
+      width: 98,
+      compare: (a, b) => compareChoices(PRIORITY_CHOICES, a.priority, b.priority),
+      render: (board) => <PriorityBadge priority={board.priority} />,
+      edit: (board, anchor) =>
+        boardActions.choosePriority(anchor, [board.id], board.priority, APP_SCOPE),
+      defaultEntry: () => ({
+        type: 'submenu',
+        label: 'Default for new boards',
+        icon: ListPlus,
+        items: choiceEntries(
+          PRIORITY_CHOICES,
+          useNewRecordDefaults.getState().boards.priority,
+          (priority) => setNewRecordDefaults('boards', { priority }),
+        ),
+      }),
+    },
     {
       id: 'concepts',
       header: 'Concepts',
@@ -117,4 +144,9 @@ function BoardIcon({ board }: { board: Board }) {
 export const useBoardGroupings = (): TableGrouping<Board>[] => [
   useTopicGrouping<Board>(),
   useSubpageGrouping<Board>(),
+  {
+    id: 'priority',
+    label: 'Priority',
+    getGroups: ({ priority }) => [choiceGroup(PRIORITY_CHOICES, priority)],
+  },
 ];

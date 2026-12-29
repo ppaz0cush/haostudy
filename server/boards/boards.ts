@@ -21,10 +21,11 @@ import {
   linkSql,
   meetsConditions,
   type SqlFact,
+  valueSql,
 } from '../shared/conditions';
 import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
-import { changeDates, ORDERS } from '../shared/fields';
+import { changeDates, hasOneOf, ORDERS } from '../shared/fields';
 import { listPage, type Page } from '../shared/pages';
 import { read } from '../shared/read';
 import { notFound, requireRecord, requireReferences, requireSubpages } from '../shared/references';
@@ -70,6 +71,7 @@ const shows = (conceptIds?: readonly Id[]): Condition => {
 const FACTS: Record<BoardField, SqlFact> = {
   topics: linkSql('boards', 'topicIds'),
   concepts: { has: (value) => shows(value.map(String)), isFilled: shows() },
+  priority: valueSql('t.priority'),
   words: { has: ([text]) => hasWords('boards', String(text)) },
 };
 
@@ -89,6 +91,7 @@ export async function listBoards(
       ...(filter.subpageId ? [refersTo('boards', 'subpageIds', [filter.subpageId])] : []),
       ...matchesLinks('boards', 'topicIds', filter.topicIds, filter.topicMatch),
       ...meetsConditions({ combinator: 'and', rules: [chosenConcepts(filter)] }, FACTS),
+      ...hasOneOf('t.priority', filter.priority),
       ...(filter.text ? [hasWords('boards', filter.text)] : []),
       ...meetsConditions(filter.advanced, FACTS),
     ],

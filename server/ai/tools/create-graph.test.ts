@@ -44,7 +44,6 @@ const KAFKA = {
       title: 'Nhóm tiêu dùng',
       description: 'Nhiều consumer cùng đọc một topic.',
       markdown: '## Cách hoạt động\n\n```java\nconsumer.subscribe(List.of("a"));\n```\n\n- [x] 🎉',
-      references: [{ title: 'Tài liệu', url: 'https://example.com/kafka' }],
     },
     { key: 'consumer', title: 'Consumer' },
     { key: 'partition', title: 'Partition' },
@@ -78,7 +77,6 @@ it('creates concepts with their texts, connections and a board in one step', asy
   expect(concept).toMatchObject({
     description: 'Nhiều consumer cùng đọc một topic.',
     topicIds: [topicId],
-    references: KAFKA.concepts[0]!.references,
     document: { markdown: expect.stringContaining('consumer.subscribe(List.of("a"));') },
   });
   expect(await ai.steps()).toBe(1);

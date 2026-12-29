@@ -57,7 +57,6 @@ const outline = ({ collections, documents, attachments }: WorkspaceSnapshot) => 
       concept.status,
       concept.priority,
       concept.topicIds.map((id) => topics.get(id)).join(),
-      concept.references.map(({ url }) => url).join(),
       concept.archivedAt === null ? 'active' : 'archived',
     ]),
     connections: collections.relationships.map(({ sourceId, targetId, typeId, label }) => [
@@ -66,7 +65,7 @@ const outline = ({ collections, documents, attachments }: WorkspaceSnapshot) => 
       titles.get(targetId),
       label,
     ]),
-    // Without those that are drawings, which came with version 14.
+    // Without those that are drawings, which came with version 16.
     boards: collections.boards
       .filter((board) => !drawingOf(board))
       .map(({ id, name, description, hiddenRelationshipIds }) => [
@@ -124,17 +123,9 @@ const EXPECTED: ReturnType<typeof outline> = {
     ['Messaging', 'gray'],
   ],
   concepts: [
-    [
-      'Redis',
-      'Data structures in memory',
-      'solid',
-      'high',
-      'Databases,Messaging',
-      'https://redis.io/docs',
-      'active',
-    ],
-    ['Kafka', '', 'editing', 'medium', 'Messaging', '', 'active'],
-    ['Lua', '', 'new', 'medium', '', '', 'archived'],
+    ['Redis', 'Data structures in memory', 'solid', 'high', 'Databases,Messaging', 'active'],
+    ['Kafka', '', 'editing', 'medium', 'Messaging', 'active'],
+    ['Lua', '', 'new', 'medium', '', 'archived'],
   ],
   connections: [
     ['Kafka', 'uses', 'Redis', 'caches in'],
@@ -221,6 +212,17 @@ describe('data from earlier versions', () => {
     ]);
   });
 
+  it.each(FILES)(
+    '%s: a board has the lowest priority until somebody has chosen one',
+    async (file) => {
+      const { boards } = (await (await openTab()).readBackup(backupIn(file))).collections;
+      const graphs = boards.filter((board) => !drawingOf(board));
+      expect(graphs.map(({ priority }) => priority)).toEqual([
+        versionOf(file) < 15 ? 'low' : 'high',
+      ]);
+    },
+  );
+
   it.each(FILES)('%s: pages have what was put on them', async (file) => {
     const { collections } = await (await openTab()).readBackup(backupIn(file));
     const { subpages, concepts, questions, boards, savedViews } = collections;
@@ -265,7 +267,7 @@ describe('data from earlier versions', () => {
       const drawing = drawings.find(({ id }) => id === drawingOf(board));
       return drawing ? [[board.name, drawing.content.plainText]] : [];
     });
-    expect(drawn).toEqual(versionOf(file) < 14 ? [] : [['Drawn board', 'Bộ nhớ đệm 🚀']]);
+    expect(drawn).toEqual(versionOf(file) < 16 ? [] : [['Drawn board', 'Bộ nhớ đệm 🚀']]);
   });
 
   it.each(FILES)('%s: the data in a browser is imported completely', async (file) => {

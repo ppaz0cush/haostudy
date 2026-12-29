@@ -117,9 +117,6 @@ function findProblems(topic: string): string[] {
     if (concept.status && !oneOf(STATUSES, concept.status)) problems.push(`${key}: bad status`);
     if (concept.priority && !oneOf(PRIORITIES, concept.priority))
       problems.push(`${key}: bad priority`);
-    for (const link of concept.links ?? []) {
-      if (!link.title || !link.url.startsWith('https://')) problems.push(`${key}: bad link`);
-    }
     if (concept.doc !== undefined) {
       const words = wordCount(concept.doc);
       if (words < 120) problems.push(`${key}: doc has only ${words} words (120+)`);
