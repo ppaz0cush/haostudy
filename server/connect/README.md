@@ -19,8 +19,8 @@ AI ─► /.well-known/… ─► /oauth/register, or the address of its descrip
 `src/contract/connect.ts` reads the request, for the page and for the server. `src/contract/ai-client.ts` says who asks and which ways back are safe. A connection is a row
 in `sessions`, so changing its permission and ending it is the same as for keys (`server/auth/sessions.ts`).
 
-**An AI that does not get in** has written the reason into its own log, because every refusal has an `error_description`. Whether the host of an AI could not be asked is in the
-log of the server (`no_description`).
+**When an AI does not get in,** ask the user at which point. What the page `/connect` does not like, it says itself, and the AI hears nothing of it. What is refused at `/oauth/…` has an `error_description`, which the AI has in its own log. The log of the
+server has both with their reasons (`bad_request`, `refused`), and whether the host of an AI could not be asked (`no_description`).
 
 **When the host of an AI does not answer** (nothing in time, or any status but 200), the way back is not checked against its description. The host of ChatGPT, for example, refuses
 every server that runs on Cloudflare (`CF-Worker`). The AI is let in all the same, but only when the way back leads to exactly that host, or to this computer. That is no less safe

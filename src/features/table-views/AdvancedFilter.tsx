@@ -4,12 +4,10 @@ import { plural } from '@/shared/lib/format';
 import { useLive, type Live } from '@/shared/lib/live';
 import { FilterButton } from '@/shared/ui/FilterButton';
 import { openPopover } from '@/shared/ui/overlays';
-import { ConditionEditor, type ConditionFieldChoice } from './ConditionEditor';
-
-export type { ConditionFieldChoice };
+import { ConditionEditor, type ConditionFields } from './ConditionEditor';
 
 interface AdvancedFilterProps<F extends string> {
-  fields: readonly ConditionFieldChoice<F>[];
+  fields: ConditionFields<F>;
   value: Live<Conditions<F>>;
   onChange: (conditions: Conditions<F>) => void;
 }

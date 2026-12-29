@@ -64,8 +64,8 @@ It does not end the connections of AIs. Versions from before 2026-12-28 refuse t
 back because he does not trust an AI disconnects it first, in _Settings, AI access_.
 
 Before that, every open tab has to say that everything is saved: when the newer version stores more, the earlier one cannot read what a tab had not saved yet, and
-keeps it aside until the newer one is back. And the next merge publishes again what you went away from, so take it back on `main` as well before anything else is merged. A migration and what is stored have to stay, or every release is refused:
-[how](maintenance.md#going-back-when-an-update-was-bad).
+keeps it aside until the newer one is back. And the next merge publishes again what you went away from, so it has to be taken back on `main` as well before anything else is merged: your order to go back includes that. A migration and what is stored have to stay, or every
+release is refused: [how](maintenance.md#going-back-when-an-update-was-bad), but with `node tools/release/back-up.ts` for the copy.
 
 **An earlier state of the data** removes everything that was saved since. Only when data is damaged or gone, and first look at the _History_
 of the document and at _Earlier data_ in the settings. Download a backup of the present state before.
@@ -96,7 +96,7 @@ says otherwise.
   address, and `node tools/release/back-up.ts` stores a copy at any time.
 - Wrangler is signed in on the user's computer for all of his projects, so never sign it out. Run it in an empty folder outside of the project and with
   `--name haostudy`: inside, it reads `wrangler.jsonc`, whose database id leads nowhere on purpose. Without a terminal, it answers its own questions with yes.
-- **An earlier version:** `wrangler rollback <version> --name haostudy`. The release has named it, and `wrangler deployments list` names all. For 16 seconds
+- **An earlier version:** `wrangler rollback <version> --name haostudy`. The release has named it, and `wrangler deployments list` names all with their time and commit (`Commit abc1234`), so Git says what is different and whether the data have changed. For 16 seconds
   afterwards, old and new computers answer in turns.
 - **An earlier moment:** `wrangler d1 time-travel info <database> --timestamp <in UTC>` names the bookmark, and `restore --bookmark` prints the one that undoes it. It
   writes no rows. Browsers notice it and load everything again.
@@ -110,10 +110,8 @@ says otherwise.
   as `requestId`.
 - What was changed by SQL, no browser notices by itself ([database.md](database.md#changing-data-with-sql)).
 
-All of this was done at Cloudflare on 2026-12-26 with the complete demo content: a migration on existing data, the copy and its comparison, going back to the
-version before that migration and forward again, a stored copy as a new database, and the complete backup below; and going back to an earlier moment with a
-small database (its first minute is refused with "internal error"). Nobody has seen yet what an answer looks like
-when a daily limit is reached. The app expects status 429 or the number 1027. Do not cause it on purpose, because it stops the user's other projects as well.
+All of this was done at Cloudflare on 2026-12-26 with the complete demo content. Nobody has seen yet what an answer looks like when a daily limit is reached: the app expects status 429 or the number 1027. Do not cause it on purpose, because it stops the
+user's other projects as well.
 
 ## A complete backup on your computer
 

@@ -35,16 +35,18 @@ type ValueInput =
       ) => ReactNode;
     };
 
-export interface ConditionFieldChoice<F extends string = string> {
-  field: F;
+export interface ConditionFieldChoice {
   label: string;
   /** In the order of the list. The first one is chosen at the beginning. */
   operators: readonly { value: LinkMatch; label: string }[];
   input?: ValueInput;
 }
 
+/** In the order of the list. The compiler asks for each field that a filter knows. */
+export type ConditionFields<F extends string> = Readonly<Record<F, ConditionFieldChoice>>;
+
 interface ConditionEditorProps<F extends string> {
-  fields: readonly ConditionFieldChoice<F>[];
+  fields: ConditionFields<F>;
   value: Live<Conditions<F>>;
   onChange: (conditions: Conditions<F>) => void;
 }
@@ -62,6 +64,7 @@ export function ConditionEditor<F extends string>({
 }: ConditionEditorProps<F>) {
   const conditions = useLive(value);
   const { combinator, rules } = conditions;
+  const names = Object.keys(fields) as F[];
   /** The condition that was just added, where the keyboard goes on. */
   const [added, setAdded] = useState<string | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -75,10 +78,10 @@ export function ConditionEditor<F extends string>({
     addButton.current?.focus();
   };
   const add = (path: Path, withGroup = false) => {
-    const [first] = fields;
+    const field = names[0]!;
     const rule: Rule<F> = {
-      field: first!.field,
-      operator: first!.operators[0]!.value,
+      field,
+      operator: fields[field].operators[0]!.value,
       value: [],
       muted: false,
     };
@@ -93,7 +96,8 @@ export function ConditionEditor<F extends string>({
 
   const renderRule = (rule: Rule<F>, path: Path) => {
     const position = path.map((index) => index + 1).join('.');
-    const choice = fields.find(({ field }) => field === rule.field);
+    // A view can come from a version that knows more.
+    const choice = fields[rule.field] as ConditionFieldChoice | undefined;
     return (
       <div
         role="group"
@@ -108,15 +112,15 @@ export function ConditionEditor<F extends string>({
           autoFocus={added === path.join()}
           value={rule.field}
           onChange={(event) => {
-            const next = fields.find(({ field }) => field === event.target.value)!;
+            const field = event.target.value as F;
             // What was chosen belongs to the field before.
-            change(path, { field: next.field, operator: next.operators[0]!.value, value: [] });
+            change(path, { field, operator: fields[field].operators[0]!.value, value: [] });
           }}
           className={SELECT}
         >
-          {fields.map(({ field, label }) => (
-            <option key={field} value={field}>
-              {label}
+          {names.map((name) => (
+            <option key={name} value={name}>
+              {fields[name].label}
             </option>
           ))}
         </select>
