@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { comeBack, connectAi, entry } from './ai';
+import { pasteImage } from './canvas';
 import { pageEditor, panelEditor } from './editors';
 import {
   emptySpot,
@@ -236,6 +237,7 @@ test('“Clean up” shows what goes, keeps what matters, and everything can be 
     cleaning(page).getByRole('list', { name: 'Concepts' }).getByRole('listitem'),
   ).toHaveText(['Cà phê ☕', 'Rủi ro']);
   await expect(cleaning(page)).toContainText('2 boards and 4 concepts stay');
+  await expect(cleaning(page).getByRole('alert')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(concepts(page)).toHaveCount(6);
 
@@ -264,6 +266,20 @@ test('“Clean up” shows what goes, keeps what matters, and everything can be 
   await expect(inMain(page)).toBeVisible();
   await sidebar(page).getByRole('link', { name: 'Trash' }).click();
   await expect(page.getByText('The trash is empty')).toBeVisible();
+});
+
+test('“Clean up” warns when nothing would be left, and Enter does not agree then', async ({
+  page,
+  server: { inDraft },
+}) => {
+  await createElsewhere(inDraft, 'concepts', concept('coffee', 'Cà phê ☕'));
+  await visit(page, '/draft/knowledge');
+  await button(page, 'Clean up…').click();
+  await expect(cleaning(page).getByRole('alert')).toContainText('That is everything in Draft');
+  await expect(cleaning(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(cleaning(page)).toHaveCount(0);
+  await expect(concepts(page)).toHaveText(['Cà phê ☕']);
 });
 
 async function openInDraft(page: Page, key: string): Promise<void> {
@@ -330,6 +346,65 @@ test('both can be open in two tabs, and what is written in one stays there', asy
   await expect(inMain(page, 536)).toBeVisible();
   await reload(draft);
   await expect(concepts(draft)).toHaveText(['Chỉ là nháp']);
+});
+
+test.describe('with a drawing', () => {
+  // Chrome reports an event listener inside of Excalidraw that it does not allow. It is harmless.
+  test.use({ allowErrors: /unload is not allowed/ });
+
+  test('images that are still on their way arrive before he gets to the other workspace', async ({
+    page,
+    server: { inDraft },
+  }) => {
+    await fillDraft(inDraft);
+    // As with a large photo: the canvas has it at once, and gets its content later.
+    await page.addInitScript(() => {
+      const { readAsDataURL } = FileReader.prototype;
+      FileReader.prototype.readAsDataURL = function read(this: FileReader, blob: Blob) {
+        setTimeout(() => readAsDataURL.call(this, blob), 1500);
+      };
+    });
+    await page.goto('/draft/boards/brd_flow');
+    await page.getByRole('radio', { name: 'Edit', exact: true }).click();
+    await expect(page.getByTitle(/^Rectangle/)).toBeVisible();
+    await pasteImage(page);
+    await goTo(page, 'Main');
+    // It shows at once that it was heard.
+    await expect(switcher(page).getByRole('link', { name: 'Main' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page).toHaveURL('/knowledge');
+    const { content } = await readStored(inDraft, 'drawings', 'drw_brd_flow');
+    const { scene, files } = JSON.parse(String(content));
+    expect(scene.elements).toContainEqual(
+      expect.objectContaining({ type: 'image', fileId: Object.keys(files)[0] }),
+    );
+
+    // A picture in a text comes from another website, which takes its time.
+    await page.route('https://slow.example/**', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const headers = { 'access-control-allow-origin': '*' };
+      await route.fulfill({ path: 'public/icon-192.png', headers });
+    });
+    await page.goto('/draft/concepts/cpt_interest');
+    await pageEditor(page).click();
+    await pageEditor(page).evaluate((element) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData(
+        'text/html',
+        '<p>Biểu đồ</p><img src="https://slow.example/chart.png">',
+      );
+      const options = { bubbles: true, cancelable: true, clipboardData };
+      element.dispatchEvent(new ClipboardEvent('paste', options));
+    });
+    await expect(pageEditor(page)).toContainText('Biểu đồ');
+    await goTo(page, 'Main');
+    await expect(page).toHaveURL('/knowledge');
+    const { documentId } = await readStored(inDraft, 'concepts', 'cpt_interest');
+    const { blocks } = await readStored(inDraft, 'documents', String(documentId));
+    expect(String(blocks)).toContain('attachment:att_');
+  });
 });
 
 test('a backup of Draft brings back Draft, and cannot replace the main workspace', async ({

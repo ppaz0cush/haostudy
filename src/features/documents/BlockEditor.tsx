@@ -8,6 +8,7 @@ import { isEmptyDocument, isSame, mergeBlocks, type DocBlock, type Id } from '@/
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { cn } from '@/shared/lib/cn';
+import { finishBeforeLeaving } from '@/shared/lib/unfinished';
 import { useResolvedTheme } from '@/shared/preferences';
 import { keyOf, SHORTCUTS } from '@/shared/shortcuts';
 import { BlockMenu } from './BlockMenu';
@@ -81,7 +82,7 @@ export function BlockEditor({
     pasteHandler: ({ event, editor: target, defaultPasteHandler }) => {
       if (!insertImageFile(event, target) && !pasteDrawings(event, target)) {
         const paste = () => pasteContent(event, target, defaultPasteHandler);
-        void storeInsertedImages(target, paste, () => latest.current.save());
+        finishBeforeLeaving(storeInsertedImages(target, paste, () => latest.current.save()));
       }
       return true;
     },
@@ -154,10 +155,12 @@ export function BlockEditor({
         } else {
           // The editor gets the event after this handler.
           const insertion = new Promise((resolve) => setTimeout(resolve));
-          void storeInsertedImages(
-            editor,
-            () => insertion,
-            () => latest.current.save(),
+          finishBeforeLeaving(
+            storeInsertedImages(
+              editor,
+              () => insertion,
+              () => latest.current.save(),
+            ),
           );
         }
       }}

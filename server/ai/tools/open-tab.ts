@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { spaceAt } from '@/domain';
 import { lookAtScreen } from '../../open-tab/tabs';
 import { Answer, defineTool, type Tool } from '../tool';
 
@@ -38,8 +39,12 @@ const navigateTool = defineTool({
   covers: [],
   async run({ origin }, { path, ...rest }) {
     // The tab can be at another name of the same computer than the AI: localhost, 127.0.0.1.
-    const inApp = path?.startsWith(`${origin}/`) ? path.slice(origin.length) : path;
-    const { screen, text } = await lookAtScreen({ ...rest, path: inApp });
+    const inApp = path?.startsWith(`${origin}/`) ? path.slice(origin.length) : null;
+    const { screen, text } = await lookAtScreen({
+      ...rest,
+      path: inApp ?? path,
+      space: inApp === null ? undefined : spaceAt(inApp),
+    });
     return new Answer(screen, { type: 'text', text });
   },
 });

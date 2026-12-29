@@ -55,8 +55,9 @@ The sidebar SHALL say in which workspace the user is and lead to the other one, 
 
 #### Scenario: Right after writing
 
-- **WHEN** the user goes to the other workspace right after typing
-- **THEN** the text is saved before
+- **WHEN** the user goes to the other workspace right after typing or pasting an image
+- **THEN** all of it is saved before, also an image that is still being read or downloaded, unless it needs more than ten seconds
+- **AND** the sidebar shows at once that the other workspace was chosen
 
 #### Scenario: Without a connection
 

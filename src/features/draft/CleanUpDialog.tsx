@@ -19,16 +19,17 @@ export function CleanUpDialog() {
       className="w-[min(34rem,calc(100vw-2rem))]"
       footer={
         <>
-          <Button onClick={closeCleanUp}>Cancel</Button>
-          <Button variant="danger" autoFocus onClick={() => void cleanUp(plan)}>
+          <Button autoFocus={keepsNothing} onClick={closeCleanUp}>
+            Cancel
+          </Button>
+          <Button variant="danger" autoFocus={!keepsNothing} onClick={() => void cleanUp(plan)}>
             Move to trash
           </Button>
         </>
       }
     >
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-2">
-        <Going label="Boards" names={boards.map(({ name }) => name)} />
-        <Going label="Concepts" names={concepts.map(({ title }) => title)} />
+        {/* Above the lists, which can be longer than the window. */}
         {keepsNothing ? (
           <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-danger">
             That is everything in Draft, because nothing here has the priority High.
@@ -38,6 +39,8 @@ export function CleanUpDialog() {
             {plural(kept.boards, 'board')} and {plural(kept.concepts, 'concept')} stay.
           </p>
         )}
+        <Going label="Boards" names={boards.map(({ name }) => name)} />
+        <Going label="Concepts" names={concepts.map(({ title }) => title)} />
       </div>
     </Dialog>
   );

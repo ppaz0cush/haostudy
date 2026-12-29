@@ -5,7 +5,7 @@ import { SPACE } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { Tooltip } from '@/shared/ui/Tooltip';
-import { OTHER, switchWorkspace, WORKSPACES } from './switch-workspace';
+import { OTHER, switchWorkspace, useChosenWorkspace, WORKSPACES } from './switch-workspace';
 
 /** Links, so that both workspaces can be open in two tabs. */
 const follow = (event: MouseEvent, space: Space) => {
@@ -16,10 +16,11 @@ const follow = (event: MouseEvent, space: Space) => {
 
 /** Says in which workspace the user is, and leads to the other one. Draft has a color, because everything else looks the same there. */
 export function WorkspaceSwitcher() {
+  const chosen = useChosenWorkspace(({ space }) => space);
   return (
     <div role="group" aria-label="Workspace" className="flex rounded-md bg-active p-0.5">
       {(['main', 'draft'] as const).map((space) => {
-        const isCurrent = space === SPACE;
+        const isCurrent = space === chosen;
         const { name, path } = WORKSPACES[space];
         const link = (
           <a

@@ -24,17 +24,16 @@ import { currentSettings } from './settings';
 import { currentSnapshot } from './snapshot';
 import { createZip, isZip, openZip, type ZipEntry } from './zip';
 
-const APP = 'haostudy';
+/** Who has made it. Draft has a name of its own, so that a version from before there was Draft refuses it, instead of replacing everything with it. */
+const APPS = { main: 'haostudy', draft: 'haostudy-draft' } as const;
 const DATA_PATH = 'data.json';
 
 const records = z.array(z.looseObject({ id: z.string() }));
 const attachment = { id: z.string(), name: z.string(), mimeType: z.string(), size: z.number() };
 const content = {
-  app: z.literal(APP),
+  app: z.enum(APPS),
   schemaVersion: z.number(),
   exportedAt: z.string(),
-  /** Which workspace it is from. Files from before there were two do not say it. */
-  space: z.enum(['main', 'draft']).default('main'),
   collections: z.record(z.string(), records),
   documents: records,
   /** Since data version 2. */
@@ -134,10 +133,9 @@ export async function writeBackup(
     return { entry: { ...entry, path: `files/${entry.id}${extension}` }, blob };
   });
   const data = {
-    app: APP,
+    app: APPS[SPACE],
     schemaVersion,
     exportedAt: nowIso(),
-    ...(SPACE === 'draft' && { space: SPACE }),
     collections,
     documents,
     drawings,
@@ -172,8 +170,8 @@ export async function readBackup(backup: Blob): Promise<RestoredBackup> {
   if (data.schemaVersion > currentSchemaVersion()) {
     throw new Error('This backup was made by a newer version of HaoStudy.');
   }
-  if (data.space !== SPACE) {
-    const origin = data.space === 'draft' ? 'Draft' : 'the main workspace';
+  if (data.app !== APPS[SPACE]) {
+    const origin = data.app === APPS.draft ? 'Draft' : 'the main workspace';
     throw new Error(`This backup is from ${origin}. Go there to restore it.`);
   }
   const migrated = migrateSnapshot(
