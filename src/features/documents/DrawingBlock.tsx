@@ -89,7 +89,8 @@ function DrawingBlock({
         ref={frame}
         onPointerEnter={measure}
         onFocus={measure}
-        className="relative w-fit max-w-full"
+        // The buttons stand beside a very small picture. On top of it, a click would never reach it.
+        className="relative w-fit max-w-full min-w-40"
       >
         <DrawingView
           id={drawingId}

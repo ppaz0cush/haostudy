@@ -18,7 +18,7 @@ interface DrawingCanvasProps {
 /** Edits a drawing that is reserved for this tab, and saves it while it is being drawn. */
 export function DrawingCanvas({ drawing, engine: { Editor }, actions }: DrawingCanvasProps) {
   const theme = useResolvedTheme();
-  const { shown, onChange, flush } = useSavedDrawing(drawing);
+  const { shown, onChange, onWriting, flush } = useSavedDrawing(drawing);
   return (
     <>
       <DrawingHeader>
@@ -32,6 +32,7 @@ export function DrawingCanvas({ drawing, engine: { Editor }, actions }: DrawingC
           readFile={readAttachment}
           onChange={onChange}
           onBusy={noteBusy}
+          onWriting={onWriting}
           onClose={closeDrawing}
           // Going there would leave the text that the drawing is a part of.
           onLink={(link) => window.open(hrefOf(link), '_blank', 'noopener')}

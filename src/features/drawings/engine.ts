@@ -72,6 +72,8 @@ export interface DrawingEditorProps {
   onChange: (read: () => DrawingDraft) => void;
   /** Whether something is not part of the drawing yet. Called after `onChange` when it has arrived. */
   onBusy: (isBusy: boolean) => void;
+  /** Whether a text is open on the canvas. Called after `onChange` when it is closed. Until then, `content` has to stay as it is. */
+  onWriting: (isWriting: boolean) => void;
   onClose: () => void;
   onLink: (link: string, event: { ctrlKey: boolean; metaKey: boolean }, elementId: string) => void;
   onPage?: OnPageProps;

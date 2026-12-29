@@ -133,7 +133,7 @@ function Canvas({
     loadEngine(drawing.content.format),
   );
   if (problem) throw new Error(problem);
-  const { shown, onChange, flush } = useSavedDrawing(drawing, onDrawn);
+  const { shown, onChange, onWriting, flush } = useSavedDrawing(drawing, onDrawn);
   const [selection, setSelection] = useState<DrawnSelection | null>(null);
   const canvas = useRef<DrawingHandle>(null);
   useImperativeHandle(handle, () => ({
@@ -228,6 +228,7 @@ function Canvas({
           readFile={readAttachment}
           onChange={onChange}
           onBusy={noteBusy}
+          onWriting={onWriting}
           onClose={() => {}}
           onLink={onLink}
           onPage={{

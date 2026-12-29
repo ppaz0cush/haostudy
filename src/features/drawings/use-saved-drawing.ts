@@ -25,8 +25,10 @@ export function useSavedDrawing({ id, content }: Drawing, onSaved?: () => void) 
     onSaved?.();
   }, UI.drawingSaveDelay);
 
-  const showOtherContent = useEffectEvent((next: DrawingContent) => {
-    if (isSame(next, synced.current)) return;
+  /** Whoever leaves an open text writes it over what has arrived meanwhile, or nowhere if it was deleted elsewhere. */
+  const isWriting = useRef(false);
+  const showOtherContent = (next: DrawingContent) => {
+    if (isWriting.current || isSame(next, synced.current)) return;
     // What was drawn last counts, and the other version is put aside.
     const drawnLast = synced.current;
     save.flush();
@@ -34,8 +36,17 @@ export function useSavedDrawing({ id, content }: Drawing, onSaved?: () => void) 
     synced.current = next;
     knownFiles.current = { ...knownFiles.current, ...next.files };
     setShown(next);
-  });
-  useEffect(() => showOtherContent(content), [content]);
+  };
+  const takeOver = useEffectEvent(showOtherContent);
+  useEffect(() => takeOver(content), [content]);
 
-  return { shown, onChange: save.call, flush: save.flush };
+  return {
+    shown,
+    onChange: save.call,
+    flush: save.flush,
+    onWriting: (next: boolean) => {
+      isWriting.current = next;
+      if (!next) showOtherContent(content);
+    },
+  };
 }

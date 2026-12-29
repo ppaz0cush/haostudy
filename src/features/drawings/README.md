@@ -22,6 +22,8 @@ part of the page (`features/boards/DrawnBoard.tsx`).
   Excalidraw as well, so that AIs know what is drawn: `server/drawings/excalidraw`.
 - One tab draws at a time (`reserveDrawing`). It gives the drawing back once everything is saved. Drawing begins at once, also without a connection, because
   this is only between the tabs of one browser: what the server has in addition arrives a moment later.
+- **What arrives from elsewhere is never drawn over.** The canvas takes it over once it is ready, and not while a text is open (`onWriting`), because Excalidraw writes its
+  words over everything when it is closed. Until then, what is saved says what it is based on, and both versions stay.
 - **Almost nothing may happen in every frame.** Excalidraw reports a change for each one while the canvas only moves. The user's screen shows 200 a second,
   which leaves 5 ms, and Excalidraw needs most of them. So what is selected is only looked up again when it has changed (`createDescriber`), only
   changed shapes are copied for saving (`copies.ts`), the view is stored when it rests, and long work waits until the browser has time

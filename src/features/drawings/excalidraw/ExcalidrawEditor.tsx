@@ -123,6 +123,7 @@ function Canvas({
   theme,
   onChange,
   onBusy,
+  onWriting,
   onClose,
   onLink,
   onPage,
@@ -132,6 +133,8 @@ function Canvas({
   /** Excalidraw also reports scrolling and selecting, which are not worth saving. */
   const known = useRef<string | null>(null);
   const isReceiving = useRef(false);
+  const wasWriting = useRef(false);
+  const [isLoaded, setLoaded] = useState(false);
   const shown = useRef(loaded);
   const selection = useRef<DrawnSelection | null>(null);
   const [describeSelection] = useState(createDescriber);
@@ -161,10 +164,12 @@ function Canvas({
     const files = await loadFiles(next, readFile);
     if (files.length > 0) api.current?.addFiles(files);
   });
-  useEffect(() => void receive(content), [content]);
+  // What arrives while Excalidraw is still loading waits until then. Whatever is drawn on something older would replace it without a word.
+  useEffect(() => {
+    if (isLoaded) void receive(content);
+  }, [content, isLoaded]);
 
   const focusId = onPage?.focusId ?? null;
-  const [isLoaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!focusId || !isLoaded) return;
     const found = api.current
@@ -306,11 +311,16 @@ function Canvas({
           }
           const isNew = known.current !== null && !isReceiving.current;
           isReceiving.current = false;
-          if (version === known.current) return;
-          known.current = version;
-          setLoaded(true);
-          if (isNew) onChange(() => toDraft(elements, state, files));
-          onBusy(elements.some(isWaitingForImage));
+          if (version !== known.current) {
+            known.current = version;
+            setLoaded(true);
+            if (isNew) onChange(() => toDraft(elements, state, files));
+            onBusy(elements.some(isWaitingForImage));
+          }
+          const isWriting = state.editingTextElement !== null;
+          if (isWriting === wasWriting.current) return;
+          wasWriting.current = isWriting;
+          onWriting(isWriting);
         }}
       >
         <MainMenu>
