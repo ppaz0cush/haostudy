@@ -10,8 +10,12 @@ updates:
       default-days: 7
     # Larger steps come one by one, because they usually need changes in the app.
     groups:
+      # What he writes and draws with comes alone, so that it can be taken back alone.
+      editor:
+        patterns: ['@blocknote/*', '@tiptap/*']
       app:
         dependency-type: production
+        exclude-patterns: ['@excalidraw/*']
         update-types: [minor, patch]
       tools:
         dependency-type: development
