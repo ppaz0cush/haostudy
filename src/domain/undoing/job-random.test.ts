@@ -8,6 +8,7 @@ import {
   correctReview,
   createBoard,
   createConcept,
+  createFrame,
   createQuestion,
   createRelationship,
   createRelationshipType,
@@ -15,6 +16,7 @@ import {
   createTopic,
   deleteBoard,
   deleteConcepts,
+  deleteFrames,
   deleteQuestions,
   deleteRelationships,
   deleteRelationshipType,
@@ -27,6 +29,7 @@ import {
   linkFieldsOf,
   listsOf,
   moveSubpage,
+  putInFrame,
   recordReview,
   removeNodesFromBoard,
   removeReview,
@@ -35,6 +38,7 @@ import {
   setRelationshipsHidden,
   updateBoardNodes,
   updateConcepts,
+  updateFrames,
   updateQuestions,
   updateRelationship,
   updateTopic,
@@ -112,6 +116,26 @@ function doSomething(
     move: () => {
       const node = tx.get('boardNodes', any('boardNodes'));
       if (node) updateBoardNodes(tx, node.boardId, [{ id: node.id, x: below(99), y: below(99) }]);
+    },
+    frame: () => {
+      const place = { x: below(99), y: 0, width: 200, height: 100 };
+      createFrame(tx, any('boards'), { title: words, color: 'red', ...place });
+    },
+    changeFrame: () => {
+      const frame = tx.get('boardFrames', any('boardFrames'));
+      const size = below(2) > 0 ? { width: 120 + below(200) } : {};
+      if (frame) updateFrames(tx, frame.boardId, [{ id: frame.id, x: below(99), ...size }]);
+    },
+    putInFrame: () => {
+      const [node, frame] = [
+        tx.get('boardNodes', any('boardNodes')),
+        tx.get('boardFrames', any('boardFrames')),
+      ];
+      if (node) putInFrame(tx, node.boardId, below(3) > 0 ? (frame?.id ?? null) : null, [node.id]);
+    },
+    deleteFrame: () => {
+      const frame = tx.get('boardFrames', any('boardFrames'));
+      if (frame) deleteFrames(tx, frame.boardId, [frame.id]);
     },
     takeOff: () => {
       const node = tx.get('boardNodes', any('boardNodes'));

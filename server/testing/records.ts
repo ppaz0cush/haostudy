@@ -122,6 +122,7 @@ export const place = (id: string, boardId: string, conceptId: string): RecordCha
     height: 60,
     shape: 'rectangle',
     color: null,
+    frameId: null,
     ...stamps,
   },
 });

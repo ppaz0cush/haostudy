@@ -1,15 +1,30 @@
 import { useReactFlow, type Viewport } from '@xyflow/react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { boardScope, selectAdjacency, selectNodesByBoard, useEntities } from '@/data';
 import {
+  boardScope,
+  selectAdjacency,
+  selectFramesByBoard,
+  selectNodesByBoard,
+  useEntities,
+} from '@/data';
+import {
+  DEFAULT_FRAME_SIZE,
   DEFAULT_NODE_SIZE,
   findFreeCenter,
   forceLayout,
+  frameAround,
+  frameOf,
+  grownFor,
   hiddenNeighbors,
+  planArrangement,
+  shiftBetween,
   suggestNodeSize,
   withRoomForLines,
+  withTitle,
+  type Arrangement,
   type Board,
+  type BoardFrame,
   type BoardNode,
   type Id,
 } from '@/domain';
@@ -17,8 +32,9 @@ import {
   centerOf,
   FIT_VIEW,
   layeredLayout,
+  positionOf,
   revealBoxes,
-  type ConceptNode,
+  type CanvasNode,
   type RelationshipEdge,
 } from '@/features/graph-canvas';
 import { openConnectionPicker, openNewQuestionFor, showConceptTab } from '@/features/knowledge';
@@ -36,6 +52,9 @@ export interface AddRequest {
 }
 
 const NONE: readonly BoardNode[] = [];
+const NO_FRAMES: readonly BoardFrame[] = [];
+
+type ArrangedPart = ReturnType<typeof planArrangement>['inside'][number];
 
 interface CommandOptions {
   board: Board;
@@ -59,7 +78,7 @@ export function useBoardCommands({
   setRenamingId,
   setAdding,
 }: CommandOptions) {
-  const flow = useReactFlow<ConceptNode, RelationshipEdge>();
+  const flow = useReactFlow<CanvasNode, RelationshipEdge>();
   const navigate = useNavigate();
   const peek = usePeek();
   /** The viewport to return to when a temporary view ends. */
@@ -74,8 +93,10 @@ export function useBoardCommands({
       withRoomForLines(node, state.concepts.get(node.conceptId)?.title ?? ''),
     );
   };
+  const storedFrames = () => selectFramesByBoard(useEntities.getState()).get(board.id) ?? NO_FRAMES;
+  const isDrawn = ({ id }: { id: Id }) => flow.getNode(id) !== undefined;
   /** Without those that "Hide others" hides: nobody can see what a command would do to them. */
-  const drawnNodes = () => storedNodes().filter(({ id }) => flow.getNode(id) !== undefined);
+  const drawnNodes = () => storedNodes().filter(isDrawn);
   const isShown = (conceptId: Id) =>
     storedNodes().some((node) => node.conceptId === conceptId) ||
     suggestions.some((suggestion) => suggestion.conceptId === conceptId);
@@ -120,6 +141,21 @@ export function useBoardCommands({
   const keepInView = (conceptId: Id) => {
     const node = storedNodes().find((candidate) => candidate.conceptId === conceptId);
     if (node) requestAnimationFrame(() => revealBoxes(flow, [node]));
+  };
+
+  const placeOf = (node: Pick<CanvasNode, 'position' | 'parentId'>) =>
+    positionOf(node, (id) => flow.getNode(id));
+  const drawFrame = (
+    box: Pick<BoardFrame, 'x' | 'y' | 'width' | 'height'>,
+    nodeIds: readonly Id[],
+  ) => {
+    const { x, y, width, height } = box;
+    const frame = { x: Math.round(x), y: Math.round(y), width, height };
+    const id = actions.addFrame(frame, nodeIds);
+    if (!id) return;
+    select([id]);
+    setRenamingId(id);
+    revealBoxes(flow, [withTitle(frame)]);
   };
 
   const commands: BoardCommands = {
@@ -188,48 +224,108 @@ export function useBoardCommands({
         nodeIds.map((id) => ({ id, ...style })),
         'Change appearance',
       ),
-    arrange: (kind, nodeIds) => void arrange(kind, nodeIds),
+    arrange: (kind, ids) => void arrange(kind, ids),
     remove: actions.remove,
+    addFrame: (around) => {
+      if ('x' in around) {
+        drawFrame({ ...flow.screenToFlowPosition(around), ...DEFAULT_FRAME_SIZE }, []);
+        return;
+      }
+      const nodes = storedNodes().filter(({ id }) => around.includes(id));
+      if (nodes.length > 0) drawFrame(frameAround(nodes), around);
+    },
+    recolorFrames: (frameIds, color) =>
+      actions.updateFrames(
+        frameIds.map((id) => ({ id, color })),
+        'Change background',
+      ),
+    putInFrame: (nodeIds, frameId) => {
+      actions.putInFrame(nodeIds, frameId);
+      revealBoxes(
+        flow,
+        storedNodes().filter(({ id }) => nodeIds.includes(id)),
+      );
+    },
+    select,
     addConceptAt: (client) => setAdding({ center: flow.screenToFlowPosition(client) }),
     addConceptNear: (client) => {
       const wanted = flow.screenToFlowPosition(client);
       setAdding({ center: freeCenter(wanted, DEFAULT_NODE_SIZE), avoidsOthers: true });
     },
-    selectAll: () => select(drawnNodes().map((node) => node.id)),
+    selectAll: () =>
+      select([...storedFrames().filter(isDrawn), ...drawnNodes()].map(({ id }) => id)),
     showUnconnected: () => enter({ kind: 'unconnected', hideOthers: false }, suggestions),
     fit: () => void flow.fitView(FIT_VIEW),
   };
 
-  const arrange = async (kind: 'layered' | 'organic', nodeIds?: readonly Id[]) => {
-    const targets = drawnNodes().filter((node) => !nodeIds || nodeIds.includes(node.id));
-    if (targets.length < 2) return;
-    const ids = new Set(targets.map((node) => node.id));
-    const links = flow
-      .getEdges()
-      .filter((edge) => ids.has(edge.source) && ids.has(edge.target))
-      .map(({ source, target }) => ({ source, target }));
-    const boxes = targets.map(({ id, width, height }) => ({ id, width, height }));
-    const layout =
-      kind === 'layered' ? await layeredLayout(boxes, links) : forceLayout(boxes, links);
-    // Keep the arranged part where it was: align the old and new top left corners.
-    const positions = [...layout.values()];
-    const offsetX =
-      Math.min(...targets.map((node) => node.x)) - Math.min(...positions.map(({ x }) => x));
-    const offsetY =
-      Math.min(...targets.map((node) => node.y)) - Math.min(...positions.map(({ y }) => y));
-    actions.update(
-      targets.map(({ id }) => {
-        const { x, y } = layout.get(id)!;
-        return { id, x: Math.round(x + offsetX), y: Math.round(y + offsetY) };
-      }),
-      'Arrange concepts',
+  const arrange = async (kind: 'layered' | 'organic', ids?: readonly Id[]) => {
+    const isWanted = ({ id }: { id: Id }) => !ids || ids.includes(id);
+    const isHiding = view.kind !== 'all' && view.hideOthers;
+    // While some concepts are hidden, frames stay: nobody would see what happens to the rest of them.
+    const frames = isHiding ? [] : storedFrames().filter(isWanted);
+    const { boardFrames } = useEntities.getState();
+    const nodes = drawnNodes().map((node) => ({
+      ...node,
+      frameId: frameOf(node, boardFrames)?.id ?? null,
+    }));
+    const links = flow.getEdges().map(({ source, target }) => ({ source, target }));
+    const layOut = async ({ boxes, links: own }: ArrangedPart) =>
+      kind === 'layered' ? layeredLayout(boxes, own) : forceLayout(boxes, own);
+
+    const moving = new Set<Id | null>(frames.map(({ id }) => id));
+    const withFrames = nodes.filter((node) =>
+      node.frameId === null ? isWanted(node) : moving.has(node.frameId),
     );
-    if (!nodeIds) setTimeout(() => void flow.fitView(FIT_VIEW));
+    const result: Arrangement = { nodes: [], frames: [] };
+    if (withFrames.length + frames.length > 1) {
+      const plan = planArrangement(withFrames, frames, links);
+      const insides = await Promise.all(plan.inside.map(layOut));
+      const all = plan.arranged(insides, await layOut(plan.outside(insides)));
+      result.nodes.push(...all.nodes);
+      result.frames.push(...all.frames);
+    }
+    // Some of what is in a frame that stays where it is, but gets larger if they need it.
+    const others = nodes.filter(
+      (node) => node.frameId !== null && !moving.has(node.frameId) && isWanted(node),
+    );
+    for (const [frameId, part] of Map.groupBy(others, (node) => node.frameId!)) {
+      if (part.length < 2) continue;
+      const partIds = new Set(part.map(({ id }) => id));
+      const places = await layOut({
+        boxes: part.map(({ id, width, height }) => ({ id, width, height })),
+        links: links.filter(({ source, target }) => partIds.has(source) && partIds.has(target)),
+      });
+      const shift = shiftBetween(part, [...places.values()]);
+      const arranged = part.map((node) => {
+        const { x, y } = places.get(node.id)!;
+        return { ...node, x: Math.round(x + shift.x), y: Math.round(y + shift.y) };
+      });
+      result.nodes.push(...arranged.map(({ id, x, y }) => ({ id, x, y, frameId })));
+      result.frames.push({ id: frameId, ...grownFor(boardFrames.get(frameId)!, arranged) });
+    }
+    if (result.nodes.length + result.frames.length === 0) return;
+    actions.arrange(result);
+    if (!ids) setTimeout(() => void flow.fitView(FIT_VIEW));
   };
 
   return {
     ...commands,
     actions,
+    addFrameNear: (client: { x: number; y: number }) => {
+      const { x, y } = flow.screenToFlowPosition(client);
+      const { width, height } = DEFAULT_FRAME_SIZE;
+      drawFrame({ x: x - width / 2, y: y - height / 2, width, height }, []);
+    },
+    /** What was moved on the canvas, as it is stored. */
+    placesOf: (moved: readonly CanvasNode[]) => {
+      const places = moved.map((node) => {
+        const { x, y } = placeOf(node);
+        return { type: node.type, place: { id: node.id, x: Math.round(x), y: Math.round(y) } };
+      });
+      const of = (type: CanvasNode['type']) =>
+        places.filter((it) => it.type === type).map(({ place }) => place);
+      return { nodes: of('concept'), frames: of('frame') };
+    },
     /** Where a new concept goes that was asked for with `center`. Its size depends on its title. */
     centerFor: ({ center, avoidsOthers }: AddRequest, title: string) =>
       avoidsOthers ? freeCenter(center, suggestNodeSize(title)) : center,
@@ -249,8 +345,7 @@ export function useBoardCommands({
       const node = flow.getNode(nodeId);
       if (!node) return;
       const box = {
-        x: node.position.x,
-        y: node.position.y,
+        ...placeOf(node),
         width: node.width ?? 0,
         height: node.height ?? 0,
       };

@@ -10,6 +10,7 @@ export const TABLES = [
   'concepts',
   'relationships',
   'boards',
+  'board_frames',
   'questions',
   'question_reviews',
   'attempts',

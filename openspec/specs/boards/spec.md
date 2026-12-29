@@ -50,6 +50,53 @@ The app SHALL let the user move, resize, recolor and reshape nodes, select sever
 - **WHEN** a board appears
 - **THEN** everything is in its place at once, so that an early click meets what is under the pointer
 
+### Requirement: Frames
+
+The app SHALL let the user group concepts of a board in frames: titled areas with a background color behind the concepts, which can be moved and resized. A concept SHALL be in at most one frame of a board, and that SHALL be a part of the board and say nothing about the concept elsewhere. Frames SHALL not contain each other.
+
+#### Scenario: Around a selection
+
+- **WHEN** the user selects concepts and presses Shift+F, or chooses it in their menu
+- **THEN** a frame appears around them, and its title can be typed at once
+
+#### Scenario: Moving it
+
+- **WHEN** the user moves a frame by its title or border, or with the arrow keys
+- **THEN** everything in it moves along, in one step that can be undone
+- **AND** concepts that it only passes over do not become a part of it
+
+#### Scenario: In and out
+
+- **WHEN** the user drops a concept so that its middle is in a frame, or adds one there
+- **THEN** it belongs to that frame, and to the smallest one if there are several
+- **AND** it leaves the frame when it is dragged out or taken out with its menu
+
+#### Scenario: Another size
+
+- **WHEN** the user resizes a frame
+- **THEN** no concept moves, and whatever is inside then belongs to it, unless it is in another frame
+
+#### Scenario: Working inside
+
+- **WHEN** the user double-clicks, drags, or begins a selection inside a frame
+- **THEN** that works as on the empty canvas, and the frame is only selected when all of it is within the selection
+
+#### Scenario: Removing a frame
+
+- **WHEN** the user removes a frame
+- **THEN** its concepts stay on the board where they are
+- **AND** the frame is in the trash, from where it returns with what is inside
+
+#### Scenario: Arranging a board with frames
+
+- **WHEN** the user arranges the whole board
+- **THEN** the concepts in each frame are arranged in it, and the frames and all other concepts around each other, so that nobody changes his frame
+
+#### Scenario: Two computers
+
+- **WHEN** a frame is moved on one computer while a concept in it is moved on another one
+- **THEN** both are where they were put, and the concept is only in the frame if it is seen there
+
 ### Requirement: Connecting
 
 The app SHALL connect concepts by dragging from one to another, and SHALL offer the kind of connection right after.

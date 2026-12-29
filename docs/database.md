@@ -71,6 +71,9 @@ The lists of what is on a page (`concept_subpages`, `question_subpages`, `board_
 made there lacks the pages, what is deleted there and restored later is on none,
 and earlier data that has pages cannot be deleted there.
 
+After going back to data format 15, boards have no frames, and everything on them is where it was. The frames are there again with the newer version, with
+what is still inside. Those of a board that was deleted in between are left over and mean nothing, because `board_frames` does not check whether the board exists. A backup that is made there lacks them in `data.json`.
+
 After going back to data format 12, the first view of a page is there twice: the one that is built in there, and the saved "All".
 
 The links of concepts and questions to other websites (`references`, until data format 13) are the one exception to the rule: nobody had used them, and the user wanted them gone

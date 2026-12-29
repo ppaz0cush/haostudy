@@ -4,6 +4,7 @@ import { answers, body, createRouter } from '../http/router';
 import { idParam } from '../http/schemas';
 import { deletionSchema } from '../shared/deletion';
 import { addBoard, changeBoard, getBoard, listBoards, removeBoard } from './boards';
+import { addFrames, changeFrames, removeFrame } from './frames';
 import { addNodes, changeNodes, removeNode } from './nodes';
 import {
   boardChangeSchema,
@@ -12,7 +13,10 @@ import {
   boardParts,
   boardQuery,
   boardSchema,
+  frameChangesSchema,
+  framesSchema,
   newBoardSchema,
+  newFramesSchema,
   newNodesSchema,
   nodeChangesSchema,
   nodesSchema,
@@ -79,6 +83,63 @@ const nodeRoutes = createRouter()
     },
   );
 
+const frameRoutes = createRouter()
+  .openapi(
+    createRoute({
+      method: 'post',
+      path: '/boards/{id}/frames',
+      tags,
+      summary: 'Draw frames on a board',
+      description:
+        'A frame groups concepts of this board under a title. A concept is in one frame at most, and whatever is in a frame moves with it',
+      request: { params, headers: changeHeaders, body: body(newFramesSchema) },
+      responses: answers(framesSchema, 'The new frames'),
+    }),
+    async (c) => {
+      const { frames } = c.req.valid('json');
+      const editor = await editorOf(c, { frames });
+      return c.json(withVersion(c, await addFrames(editor, c.req.valid('param').id, frames)), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'patch',
+      path: '/boards/{id}/frames',
+      tags,
+      summary: 'Change frames of a board',
+      description:
+        'Renames, colors, moves or resizes frames, or puts more concepts into them. To take a concept out, send its node with the `frameId` null',
+      request: { params, headers: changeHeaders, body: body(frameChangesSchema) },
+      responses: answers(framesSchema, 'These frames as they are now'),
+    }),
+    async (c) => {
+      const { frames } = c.req.valid('json');
+      const editor = await editorOf(c, { frames });
+      const { id } = c.req.valid('param');
+      return c.json(withVersion(c, await changeFrames(editor, id, frames)), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'delete',
+      path: '/boards/{id}/frames/{frameId}',
+      tags,
+      summary: 'Delete a frame',
+      description: 'What is in it stays on the board, where it is',
+      request: {
+        params: params.extend({
+          frameId: z.string().meta({ description: 'The id of the frame', example: 'frm_reading' }),
+        }),
+        headers: changeHeaders,
+      },
+      responses: answers(deletionSchema, 'What was deleted, and what has changed'),
+    }),
+    async (c) => {
+      const { id, frameId } = c.req.valid('param');
+      return c.json(await removeFrame(await editorOf(c), id, frameId), 200);
+    },
+  );
+
 export const boardRoutes = createRouter()
   .openapi(
     createRoute({
@@ -115,7 +176,7 @@ export const boardRoutes = createRouter()
       tags,
       summary: 'Read a board',
       description:
-        'With its concepts, where they are, and the connections between them. `version` changes also when a node does',
+        'With its concepts, where they are, the frames around them, and the connections between them. `version` changes also when a node or a frame does',
       request: { params, query: boardParts },
       responses: answers(boardDetailSchema, 'The board'),
     }),
@@ -158,4 +219,5 @@ export const boardRoutes = createRouter()
     }),
     async (c) => c.json(await removeBoard(await editorOf(c), c.req.valid('param').id), 200),
   )
-  .route('/', nodeRoutes);
+  .route('/', nodeRoutes)
+  .route('/', frameRoutes);

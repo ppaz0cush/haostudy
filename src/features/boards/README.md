@@ -16,6 +16,9 @@ connections belong to the workspace and appear on many boards.
 | Changes to stored data, `boardMenu`    | `board-actions.tsx`                                     |
 | Undo and redo                          | `board-history.ts`                                      |
 
+- **Frames** are nodes of the canvas as well (`isConceptNode` tells them apart), and concepts in them have them as their parent, so that they move
+  along while dragging. React Flow counts their position from the corner of the frame, and only on the canvas: use `positionOf` or `placesOf`, never
+  `node.position`, for anything that is stored or compared. What is in which frame is decided in the domain (`docs/domain.md`).
 - Focus, hiding and expanded suggestions are _temporary views_. They live in component state and never
   touch the stored layout, which is what makes "Back to board" exact.
 - "Remove from board" keeps the concept. "Delete everywhere" is the only action that does not.

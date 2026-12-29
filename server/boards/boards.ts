@@ -1,4 +1,5 @@
 import {
+  arrangeBoard,
   createBoard,
   deleteBoard,
   updateBoard,
@@ -26,7 +27,6 @@ import { notFound, requireReferences, requireSubpages } from '../shared/referenc
 import {
   all,
   allOf,
-  belongsTo,
   type Condition,
   isOneOf,
   matchesLinks,
@@ -38,10 +38,13 @@ import {
 } from '../shared/selection';
 import type { RecordStep, Step } from '../shared/steps';
 import { differing } from '../shared/working-copy';
-import { placeNodes } from './placement';
+import { draw } from './frames';
+import { contentsOf, framesOf, nodesOf } from './on-board';
+import { MOST_ARRANGED, placeNodes, rearrange } from './placement';
 import {
   NODE_CONCEPT,
   toBoard,
+  toFrame,
   toNode,
   type BoardAnswer,
   type BoardChange,
@@ -105,13 +108,6 @@ const chosenConcepts = ({
   muted: false,
 });
 
-export const nodesOf = (boardIds: readonly Id[]) =>
-  select(
-    'boardNodes',
-    belongsTo(boardIds, 'board_nodes_once_per_board'),
-    'ORDER BY t.y, t.x, t.id',
-  );
-
 /** What a board draws: everything between its concepts that the user has not hidden there. */
 const drawnOn = (boardId: Id): Condition =>
   allOf([
@@ -133,10 +129,16 @@ export async function getBoard(
   include: readonly BoardPart[],
 ): Promise<BoardDetail> {
   const hasNodes = include.includes('nodes');
+  const hasFrames = include.includes('frames');
   const hasConnections = include.includes('connections');
   const found = await read(db, {
     boards: withIds('boards', [id]),
-    nodes: { ...(hasNodes ? nodesOf([id]) : none('boardNodes')), also: NODE_CONCEPT },
+    // Which of them are in a frame depends on both.
+    nodes: {
+      ...(hasNodes || hasFrames ? nodesOf([id]) : none('boardNodes')),
+      also: NODE_CONCEPT,
+    },
+    frames: hasNodes || hasFrames ? framesOf([id]) : none('boardFrames'),
     connections: {
       ...(hasConnections ? select('relationships', drawnOn(id)) : none('relationships')),
       also: ENDS,
@@ -146,21 +148,25 @@ export async function getBoard(
   const [board] = found.boards;
   if (!board) throw notFound('boards', id);
   const kinds = found.kinds.map(({ value }) => value);
+  const frames = found.frames.map(({ value }) => value);
+  const nodes = found.nodes.map(({ value }) => value);
   return {
     ...toBoard(board),
-    ...(hasNodes && { nodes: found.nodes.map(toNode) }),
+    ...(hasNodes && { nodes: found.nodes.map((node) => toNode(node, frames)) }),
+    ...(hasFrames && { frames: frames.map((frame) => toFrame(frame, nodes)) }),
     ...(hasConnections && {
       connections: found.connections.map((connection) => toConnection(connection, kinds)),
     }),
   };
 }
 
-export function newBoard({ nodes = [], ...draft }: NewBoard): Step<BoardAnswer> {
+export function newBoard({ nodes = [], frames = [], ...draft }: NewBoard): Step<BoardAnswer> {
   const conceptIds = nodes.map(({ conceptId }) => conceptId);
   return {
     load: [
       none('boards'),
       none('boardNodes'),
+      none('boardFrames'),
       withIds('topics', draft.topicIds),
       withIds('subpages', draft.subpageIds),
       withIds('concepts', conceptIds),
@@ -172,6 +178,11 @@ export function newBoard({ nodes = [], ...draft }: NewBoard): Step<BoardAnswer> 
       requireSubpages(copy, 'boards', draft.subpageIds);
       requireReferences(copy, 'concepts', 'body.nodes', conceptIds);
       const { id } = createBoard(copy, draft, placeNodes(copy, [], nodes));
+      for (const frame of frames) draw(copy, id, frame);
+      const isPlaced = [...nodes, ...frames].some(({ x }) => x !== undefined);
+      if (frames.length > 0 && !isPlaced && nodes.length <= MOST_ARRANGED) {
+        arrangeBoard(copy, id, rearrange(copy, id));
+      }
       return toBoard(copy.found('boards', id));
     },
   };
@@ -206,7 +217,7 @@ export const changeBoard = (editor: Editor, id: Id, change: BoardChange): Promis
   editRecord(editor, boardChange(id, change));
 
 export const removalOfBoards = (ids: readonly Id[]): Removal => ({
-  load: [nodesOf(ids)],
+  load: contentsOf(ids),
   change: (copy) => ids.forEach((id) => deleteBoard(copy, id)),
 });
 

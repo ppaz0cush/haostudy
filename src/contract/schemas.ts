@@ -133,6 +133,17 @@ export const COLLECTION_SCHEMAS = {
     hiddenRelationshipIds: ids,
     ...editableTimestamps,
   }),
+  boardFrames: z.object({
+    id,
+    boardId: id,
+    title: z.string(),
+    color: z.enum(COLORS),
+    x: z.number(),
+    y: z.number(),
+    width: z.number(),
+    height: z.number(),
+    ...timestamps,
+  }),
   boardNodes: z.object({
     id,
     boardId: id,
@@ -143,6 +154,7 @@ export const COLLECTION_SCHEMAS = {
     height: z.number(),
     shape: z.enum(NODE_SHAPES),
     color: z.enum(COLORS).nullable(),
+    frameId: id.nullable(),
     ...timestamps,
   }),
   questions: z.object({

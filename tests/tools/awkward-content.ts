@@ -275,6 +275,19 @@ export function awkwardContent(): WorkspaceSnapshot {
           ...editable,
         },
       ],
+      boardFrames: [
+        {
+          id: 'frm_1',
+          boardId: 'brd_1',
+          title: AWKWARD_TEXT[5]!,
+          color: 'teal',
+          x: 1000.1,
+          y: -50.5,
+          width: 480,
+          height: 1000 / 3,
+          ...dates,
+        },
+      ],
       boardNodes: [
         {
           id: 'nod_1',
@@ -287,6 +300,7 @@ export function awkwardContent(): WorkspaceSnapshot {
           height: 1e-9,
           shape: 'hexagon',
           color: null,
+          frameId: 'frm_1',
           ...dates,
         },
       ],

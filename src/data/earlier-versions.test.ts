@@ -256,6 +256,20 @@ describe('data from earlier versions', () => {
     );
   });
 
+  it.each(FILES)('%s: concepts are still in their frames', async (file) => {
+    const { collections } = await (await openTab()).readBackup(backupIn(file));
+    const { boardFrames, boardNodes, concepts } = collections;
+    const titles = new Map(concepts.map(({ id, title }) => [id, title]));
+    const found = boardFrames.map(({ id, title, color }) => [
+      title,
+      color,
+      ...boardNodes
+        .filter(({ frameId }) => frameId === id)
+        .map(({ conceptId }) => titles.get(conceptId)),
+    ]);
+    expect(found).toEqual(versionOf(file) < 16 ? [] : [['Hàng đợi 📨', 'teal', 'Kafka']]);
+  });
+
   it.each(FILES)('%s: the data in a browser is imported completely', async (file) => {
     const name = `import-${file}`;
     await createLegacyDatabase(name, file, backupIn(file));

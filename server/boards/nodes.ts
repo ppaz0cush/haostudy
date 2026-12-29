@@ -1,8 +1,10 @@
 import {
   addConceptToBoard,
+  arrangeBoard,
+  frameOf,
+  putInFrame,
   removeNodesFromBoard,
   updateBoardNodes,
-  type BoardNode,
   type Id,
   type NodePatch,
 } from '@/domain';
@@ -14,7 +16,7 @@ import { requireReferences } from '../shared/references';
 import { all, CURRENT_WORKSPACE, select, withIds } from '../shared/selection';
 import type { RecordStep, Step } from '../shared/steps';
 import { differing, type WorkingCopy } from '../shared/working-copy';
-import { nodesOf } from './boards';
+import { contentsOf, nodeOf, nodesOf, requireFrame } from './on-board';
 import { placeNodes, rearrange } from './placement';
 import { toNode, type NewNode, type NodeChange, type NodesAnswer } from './schema';
 
@@ -26,7 +28,7 @@ const answerWith = (copy: WorkingCopy, boardId: Id, conceptIds: readonly Id[]): 
     .filter(({ conceptId }) => conceptIds.includes(conceptId))
     .map((node) => {
       const concept = JSON.stringify(copy.get('concepts', node.conceptId));
-      return toNode({ value: node, also: { concept } });
+      return toNode({ value: node, also: { concept } }, copy.list('boardFrames'));
     }),
 });
 
@@ -40,7 +42,7 @@ export const newNodes = (
     table: 'boards',
     id: boardId,
     load: [
-      nodesOf([boardId]),
+      ...contentsOf([boardId]),
       withIds('concepts', conceptIds),
       // They are arranged by how they are connected, with room for the words.
       select('relationships', isBetween(conceptIds)),
@@ -54,25 +56,41 @@ export const newNodes = (
       for (const [conceptId, placement] of placeNodes(copy, existing, missing)) {
         addConceptToBoard(copy, boardId, conceptId, placement);
       }
+      putInFrames(copy, boardId, missing);
       return answerWith(copy, boardId, conceptIds);
     },
   };
 };
+
+/** Those that have a frame, but no place, get a free one there. A place that was sent has to be in the frame. */
+function putInFrames(copy: WorkingCopy, boardId: Id, nodes: readonly NodeChange[]): void {
+  const groups = Map.groupBy(
+    nodes.filter(({ frameId }) => frameId !== undefined),
+    ({ frameId }) => frameId!,
+  );
+  for (const [frameId, group] of groups) {
+    if (frameId !== null) requireFrame(copy, boardId, frameId);
+    const isPlaced = ({ x, y }: NodeChange) => x !== undefined || y !== undefined;
+    const idOf = ({ conceptId }: NodeChange) => nodeOf(copy, boardId, conceptId).id;
+    putInFrame(copy, boardId, frameId, group.filter((it) => !isPlaced(it)).map(idOf));
+    if (frameId === null) continue;
+    for (const node of group.filter(isPlaced)) {
+      const frames = { get: (id: Id) => copy.get('boardFrames', id) };
+      const placed = nodeOf(copy, boardId, node.conceptId);
+      if (frameOf({ ...placed, frameId }, frames)) continue;
+      throw new ApiError(
+        'bad_request',
+        `body.nodes: the middle of "${node.conceptId}" is not in the frame "${frameId}" at this place. Leave out x and y to have a place in it found`,
+      );
+    }
+  }
+}
 
 export const addNodes = (
   editor: Editor,
   boardId: Id,
   nodes: readonly NewNode[],
 ): Promise<NodesAnswer> => editRecord(editor, newNodes(boardId, nodes));
-
-const nodeOf = (copy: WorkingCopy, boardId: Id, conceptId: Id): BoardNode => {
-  const node = copy.list('boardNodes').find((candidate) => candidate.conceptId === conceptId);
-  if (node) return node;
-  throw new ApiError(
-    'not_found',
-    `The concept "${conceptId}" is not on this board. GET /boards/${boardId} lists what is there; nodes are named by the id of their concept`,
-  );
-};
 
 export const nodeChanges = (
   boardId: Id,
@@ -82,14 +100,17 @@ export const nodeChanges = (
   return {
     table: 'boards',
     id: boardId,
-    load: [nodesOf([boardId]), withIds('concepts', conceptIds)],
+    load: [...contentsOf([boardId]), withIds('concepts', conceptIds)],
     change: (copy) => {
       const patches = changes.flatMap(({ conceptId, ...appearance }): NodePatch[] => {
         const node = nodeOf(copy, boardId, conceptId);
-        const patch = differing(node, appearance);
+        const { frameId, ...look } = appearance;
+        const isMoved = look.x !== undefined || look.y !== undefined;
+        const patch = differing(node, isMoved ? { ...look, frameId } : look);
         return patch ? [{ ...patch, id: node.id }] : [];
       });
       updateBoardNodes(copy, boardId, patches);
+      putInFrames(copy, boardId, changes);
       return answerWith(copy, boardId, conceptIds);
     },
   };
@@ -104,7 +125,7 @@ export const changeNodes = (
 /** Gives everything on the board a new place, also what the same step puts there. */
 export const arrangement = (boardId: Id, newConceptIds: readonly Id[]): Step<void> => ({
   load: [
-    nodesOf([boardId]),
+    ...contentsOf([boardId]),
     select(
       'relationships',
       isBetween({
@@ -117,8 +138,7 @@ export const arrangement = (boardId: Id, newConceptIds: readonly Id[]): Step<voi
     all('relationshipTypes'),
   ],
   change: (copy) => {
-    const hidden = copy.get('boards', boardId)?.hiddenRelationshipIds ?? [];
-    updateBoardNodes(copy, boardId, rearrange(copy, copy.list('boardNodes'), hidden));
+    arrangeBoard(copy, boardId, rearrange(copy, boardId));
   },
 });
 

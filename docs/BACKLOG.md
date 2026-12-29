@@ -35,6 +35,10 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **Everywhere**
 
+- A text that a program or an AI has written is missing afterwards in about 6 of 100 random histories with several tabs, programs and crashes: 31 of 500 on `main` on 2026-12-29
+  (`HISTORIES=500 npx vitest run src/data/simulation`; the message names the seed that repeats it). Not looked into yet, and the first thing to do here: it may only be the simulation that does not know
+  that the text was replaced. Once in 900, a question has counted a review of a program that is gone.
+
 - Whoever presses Enter in Ctrl+K within the same moment as the last letter runs what was first before, usually "New concept", because the results
   follow a moment after the letters (`useDeferredValue` in `app/command-palette/CommandPalette.tsx`). Seen once in a scenario, on a busy computer.
 - "Sign in again" opens over somebody who is writing when his session has ended (after 30 days, or signed out elsewhere). No text is lost, but the letters

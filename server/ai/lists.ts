@@ -90,6 +90,10 @@ export const LISTS = {
     const { nodes = [] } = await getBoard(db, boardId, ['nodes']);
     return toPage(nodes.slice(offset, offset + limit), nodes.length, offset);
   }),
+  board_frames: list(ofBoard, async (db, { boardId, offset, limit }) => {
+    const { frames = [] } = await getBoard(db, boardId, ['frames']);
+    return toPage(frames.slice(offset, offset + limit), frames.length, offset);
+  }),
   reviews: list(ofQuestion, (db, { questionId, ...rest }) => listReviews(db, questionId, rest)),
   attempts: list(
     ofQuestion,

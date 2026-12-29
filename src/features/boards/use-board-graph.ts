@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
-import { selectAdjacency, selectNodesByBoard, useEntities } from '@/data';
+import { selectAdjacency, selectFramesByBoard, selectNodesByBoard, useEntities } from '@/data';
 import {
   buildAdjacency,
+  frameOf,
   hiddenNeighbors,
   neighborhood,
   withRoomForLines,
   type Board,
+  type BoardFrame,
   type BoardNode,
   type Id,
   type Relationship,
@@ -13,16 +15,20 @@ import {
 import {
   buildEdges,
   topicColor,
-  type ConceptNode,
+  isConceptNode,
+  type CanvasNode,
+  type FrameNode,
   type RelationshipEdge,
 } from '@/features/graph-canvas';
 import { usePreferences } from '@/shared/preferences';
 import type { BoardView, Suggestion } from './board-view';
 
 const NONE: readonly BoardNode[] = [];
+const NO_FRAMES: readonly BoardFrame[] = [];
 
 interface BoardGraph {
-  nodes: ConceptNode[];
+  /** Frames first, because React Flow needs them before what is in them, and larger ones before smaller ones. */
+  nodes: CanvasNode[];
   edges: RelationshipEdge[];
   /** Concepts of the current view; all of them when nothing is in focus. */
   shownCount: number;
@@ -34,8 +40,11 @@ export function useBoardGraph(
   view: BoardView,
   suggestions: readonly Suggestion[],
   selectedConceptIds: ReadonlySet<Id>,
+  /** While a selection is drawn, frames are left out: it would touch them as soon as it begins in one. */
+  isSelecting: boolean,
 ): BoardGraph {
   const boardNodes = useEntities(selectNodesByBoard).get(board.id) ?? NONE;
+  const boardFrames = useEntities(selectFramesByBoard).get(board.id) ?? NO_FRAMES;
   const adjacency = useEntities(selectAdjacency);
   const concepts = useEntities((state) => state.concepts);
   const topics = useEntities((state) => state.topics);
@@ -77,12 +86,35 @@ export function useBoardGraph(
     const focusIds = new Set(view.kind === 'focus' ? view.conceptIds : []);
     const onlySelected = selectedConceptIds.size === 1;
 
-    const nodes: ConceptNode[] = [];
+    const framesById = new Map(boardFrames.map((frame) => [frame.id, frame]));
+    const framesInView = new Set<Id>();
+    for (const node of boardNodes) {
+      const frame = isOutside(node.conceptId) ? null : frameOf(node, framesById);
+      if (frame) framesInView.add(frame.id);
+    }
+    const isFrameOutside = ({ id }: BoardFrame) => inView !== null && !framesInView.has(id);
+    const frames = boardFrames
+      .filter((frame) => !hideOthers || !isFrameOutside(frame))
+      .toSorted((a, b) => b.width * b.height - a.width * a.height)
+      .map((frame): FrameNode => ({
+        id: frame.id,
+        type: 'frame',
+        position: { x: frame.x, y: frame.y },
+        width: frame.width,
+        height: frame.height,
+        dragHandle: '.frame-handle',
+        connectable: false,
+        selectable: !isSelecting,
+        data: { title: frame.title, color: frame.color, dimmed: isFrameOutside(frame) },
+      }));
+
+    const nodes: CanvasNode[] = [...frames];
     const add = (
       id: string,
       conceptId: Id,
       box: Pick<BoardNode, 'x' | 'y' | 'width' | 'height'>,
       style: Pick<BoardNode, 'shape' | 'color'> | null,
+      frame: BoardFrame | null = null,
     ) => {
       const concept = concepts.get(conceptId);
       if (!concept || (hideOthers && isOutside(conceptId))) return;
@@ -90,7 +122,8 @@ export function useBoardGraph(
       nodes.push({
         id,
         type: 'concept',
-        position: { x, y },
+        ...(frame && { parentId: frame.id }),
+        position: { x: x - (frame?.x ?? 0), y: y - (frame?.y ?? 0) },
         width,
         height,
         connectable: style !== null,
@@ -115,7 +148,7 @@ export function useBoardGraph(
     const onBoard = new Set<Id>();
     for (const node of boardNodes) {
       onBoard.add(node.conceptId);
-      add(node.id, node.conceptId, node, node);
+      add(node.id, node.conceptId, node, node, frameOf(node, framesById));
     }
     for (const suggestion of suggestions) {
       if (!onBoard.has(suggestion.conceptId)) {
@@ -123,7 +156,7 @@ export function useBoardGraph(
       }
     }
 
-    const drawn = new Set(nodes.map((node) => node.data.conceptId));
+    const drawn = new Set(nodes.filter(isConceptNode).map((node) => node.data.conceptId));
     const edges = buildEdges({
       relationships: base.visible,
       types,
@@ -136,9 +169,11 @@ export function useBoardGraph(
   }, [
     adjacency,
     base,
+    boardFrames,
     boardNodes,
     concepts,
     inView,
+    isSelecting,
     labels,
     selectedConceptIds,
     suggestions,
