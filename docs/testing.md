@@ -4,7 +4,7 @@
 | -------------------------------- | ----------------------------------------------------------------------------------------------------- | ----- |
 | `npm run check`                  | types, lint, format, module boundaries, unused code, all unit tests except those of the tools         | 40 s  |
 | `npm run test:e2e`               | every critical scenario in a real browser, with a real server                                         | 2 min |
-| `npm run test:perf`              | the performance targets below, and what requests cost                                                 | 1 min |
+| `npm run test:perf`              | the performance targets below, and what requests cost                                                 | 5 min |
 | `npm run specs`                  | the format of the functional specs                                                                    | 5 s   |
 | `npx vitest run <path>`          | unit tests of one module                                                                              | 1 s   |
 | `npx vitest run --project tools` | the tools, with databases and backups in temporary folders. Not part of `check`, but GitHub runs them | 90 s  |
@@ -31,7 +31,7 @@ Those in the second column notice most mistakes in a part, within seconds to a m
 | `src/domain`                                                                                   | `npx vitest run src/domain`                                                                                                                                    | next to the file                                                                                |
 | Entities, `src/contract`, `server/migrations`, `server/records`                                | `npx vitest run src/contract server/records tests/build/migrations`, then `--project tools`                                                                    | [database.md](database.md#what-has-to-be-true-after-a-change)                                   |
 | `src/data`                                                                                     | `npx vitest run src/data`, many [random histories](../src/data/simulation/README.md), `persistence.spec`, `accidents.spec`, `documents-in-several-places.spec` | next to the file, with `openApp` from `testing-tabs.ts`, which opens several tabs and computers |
-| `src/data/legacy`, `src/features/welcome`                                                      | `npx vitest run src/data/legacy`, `start.spec`                                                                                                                 | `tests/e2e/start.spec.ts`; `earlier-version.ts` fills the browser like the old app              |
+| `src/features/welcome`                                                                         | `start.spec`                                                                                                                                                   | `tests/e2e/start.spec.ts`                                                                       |
 | `server`                                                                                       | `npx vitest run --project server`; for the API also `programs.spec`                                                                                            | next to the file, with the helpers in `server/testing`                                          |
 | `server/ai`, `server/connect`, `server/activity`                                               | `npx vitest run --project server server/ai server/connect server/activity`, `connect.spec`, `ai-activity.spec`, `ai-organizing.spec`                           | next to the file                                                                                |
 | Draft: `server/workspaces/draft.ts`, `src/shared/config/space.ts`, `src/navigation/address.ts` | `npx vitest run --project server server/workspaces`, `draft.spec`                                                                                              | `server/workspaces/draft.test.ts`, `tests/e2e/draft.spec.ts`                                    |
@@ -115,50 +115,47 @@ is right. Boards with something else on them can be drawn by an AI there, with t
 
 ## Performance
 
-Measured on 2026-12-26 with the production build and `npm run test:perf`, on a fast PC with nothing else to do. "Demo" is the complete demo
-workspace (539 concepts, 2,379 connections, 1,021 questions, a board with 100 nodes), "stress" what many years could lead to (5,000 questions,
-a board with 300 nodes). Median and worst time from the input event to the frame that shows the result:
+`npm run test:perf` takes five minutes and fails when a target is missed. It measures one thing after the other with the production build, so let nothing else run
+meanwhile. "Demo" is the complete demo content (539 concepts, 2,379 connections, 1,021 questions, a board with 100 nodes), "stress" what many years could
+lead to (5,000 questions, a board with 300 nodes). Median and worst time from the input to the frame that shows the result, on 2026-12-30:
 
-| Interaction                                      | Target  | Demo          | Stress       |
-| ------------------------------------------------ | ------- | ------------- | ------------ |
-| Create a concept on a board                      | 50 ms   | 9 / 18 ms     | 21 / 44 ms   |
-| Open a context menu                              | 50 ms   | 13 / 31 ms    | 20 / 61 ms   |
-| Open a cached document                           | 100 ms  | 53 / 59 ms    | 61 / 67 ms   |
-| Filter all questions                             | 100 ms  | 6 / 16 ms     | 11 / 18 ms   |
-| Restore a board                                  | 100 ms  | 38 / 48 ms    | 63 / 75 ms   |
-| Find words in all texts²                         | 300 ms  | 87 / 93 ms    | 113 / 115 ms |
-| Frame time while moving canvas or node           | 16.7 ms | 16.7 / 16.8   | 16.7 / 16.8  |
-| Type a letter in a document of 100 pages         | 50 ms   |               | 17 / 157 ms  |
-| Start for the first time in a browser¹           | 4 s     | 1.9 s         |              |
-| Every other start¹                               | 1.5 s   | 0.38 / 0.39 s |              |
-| Open a document that is not in this browser yet¹ | 0.5 s   | 0.22 / 0.48 s |              |
+| Interaction                                      | Target | Demo          | Stress       |
+| ------------------------------------------------ | ------ | ------------- | ------------ |
+| Create a concept on a board                      | 50 ms  | 12 / 18 ms    | 12 / 38 ms   |
+| Open a context menu                              | 50 ms  | 10 / 35 ms    | 11 / 48 ms   |
+| Open a cached document                           | 100 ms | 48 / 55 ms    | 55 / 59 ms   |
+| Filter all questions                             | 100 ms | 7 / 11 ms     | 12 / 17 ms   |
+| Restore a board                                  | 100 ms | 39 / 43 ms    | 64 / 78 ms   |
+| Find words in all texts¹                         | 300 ms | 87 / 101 ms   | 117 / 120 ms |
+| Begin to draw on a board with 1,000 shapes²      | 100 ms | 30 / 35 ms    |              |
+| Type a letter in a document of 100 pages         | 50 ms  |               | 18 / 30 ms   |
+| Start for the first time in a browser²           | 4 s    | 2.0 s         |              |
+| Every other start²                               | 1.5 s  | 0.38 / 0.39 s |              |
+| Open a document that is not in this browser yet² | 0.5 s  | 0.22 / 0.59 s |              |
+| Scripts for each step³ of dragging a concept     | 4 ms   | 2.1 ms        | 3.3 ms       |
+| … of dragging everything                         | 16 ms  | 5.8 ms        | 14.6 ms      |
+| … of scrolling a table, or 1,000 shapes          | 4 ms   | 1.3 ms        | 1.4 ms       |
 
-¹ With 150 ms of delay for every request, as if the server was far away.
-² The app waits 50 ms before it asks, in case another letter follows.
+¹ The app waits 50 ms before it asks, in case another letter follows.
+² With 150 ms of delay for every request, as if the server was far away.
+³ The user's screen shows 200 frames a second. That leaves 5 ms for each, and the browser needs a part of them to draw. The one of the tests shows 60, so its frames hide what is too slow.
 
-**The server.** Writing for 15 seconds sends 3 requests, dragging a node five times sends one. A usual request needs 0.3 to 2 ms of CPU here,
-an answer for an AI 0.5 to 2.5 ms, and the two largest 3.5 ms (300 concepts of a graph, a board with 300 nodes).
+**When something stops for him, measure where he sees it.** WSL has no graphics card, so every picture takes far longer there. The Chrome of Windows can be controlled
+from WSL without a visible window: run a script with `playwright-core` and `channel: 'chrome'` by the `node.exe` of Windows, in a folder of Windows, and let it open a test server
+in WSL. With his graphics card, drawing, moving and zooming took 1 to 4 ms for a frame with 120 shapes, also with large images and after hours (2026-12-29). Two things remain, and are not
+ours: in a new browser profile, the first shapes stop once for 0.1 to 0.2 s, while Chrome prepares the graphics card; and without one, the color filter of Excalidraw's dark theme takes half of each
+frame. Chrome does without it when "Use graphics acceleration when available" is off in its settings.
 
-An AI that writes needs up to 3.3 ms, for the most that it can send at once: 50 new concepts, or 30,000 characters of text.
-Undoing what an AI has done needs up to 4 ms for each of its requests: one for 40 new concepts, seven for 20 changed texts, ten for 1,000 new
-concepts. With 2,000 it is 20 requests of up to 9 ms, and nobody has tried yet whether Cloudflare allows that. A note that both have changed takes longer, because
-none of the user's sentences may get lost: with 36 words in each paragraph 4 to 8 ms for 50 paragraphs, 7 to 11 for 100 and 21 for 200. If Cloudflare ever stops that, look at
-`rescueWords` (`src/domain/undoing/text-rescue.ts`).
-Restoring a board from the trash needs 2 ms with 100 nodes and 4 ms with 300. 500 connections need 6 to 7 ms and 1,000 need 11 to 13, so a program can
-restore 500 records at once.
+**The server** needs 0.3 to 2 ms of CPU here for a usual request, and up to 4 ms for the largest: 300 concepts of a graph, the most that an AI can send at once (50 new concepts, or 30,000 characters), and
+each request that takes back what an AI has done. Cloudflare's free plan allows 10 ms, its computers are 3 to 4 times slower, and it tolerates exceptions. Measured on the website with `wrangler tail`, in
+110 requests on 2026-12-26: median 3 ms, nine of ten below 9 ms, the worst 17 ms, and none was stopped.
 
-**At Cloudflare,** the limit of the free plan is 10 ms, and its computers are 3 to 4 times slower. Measured on the website on 2026-12-26 with
-`wrangler tail`, in 110 requests: median 3 ms, nine of ten below 9 ms, the worst 17 ms. None was stopped, because Cloudflare tolerates exceptions.
-
-| What                                  | CPU there                                                          |
+| What                                  | CPU at Cloudflare                                                  |
 | ------------------------------------- | ------------------------------------------------------------------ |
 | Save a usual text, or one of 20 pages | 3 to 5 ms                                                          |
 | Save a text of 100 pages (680 kB)     | 6 to 13 ms                                                         |
 | Search                                | 3 to 4 ms, up to 17 ms when several very long texts have the words |
 | The first request after a pause       | 8 to 17 ms, because the server has to start                        |
-| The first search after an import      | 1 to 2 ms of preparing in each of about 40 requests (4 to 8 there) |
 
-On the website, importing the demo content took 22 s, the first start with everything 2.3 s, later ones 0.4 s, and a search 0.4 to 0.8 s. The import writes
-27,000 of the 100,000 rows that are free per day.
-
-Memory of the page: 11 MB after the start, 20 MB after 15 documents and 3 boards.
+Closest to the limit is what nobody has needed yet: taking back 2,000 new concepts (20 requests of up to 9 ms here), and combining a note that both have changed when it has more than 100
+paragraphs (11 ms here for 100, 21 for 200), because none of his sentences may get lost. If Cloudflare ever stops that, look at `rescueWords` (`src/domain/undoing/text-rescue.ts`).

@@ -102,6 +102,61 @@ describe('drawings', () => {
     expect(shown(b, id)).toBe('After');
   });
 
+  it('can be drawn in at once, and take over what another computer has drawn a moment later', async () => {
+    const here = await openApp();
+    const id = here.createDrawing(content('Before'));
+    await here.persistence.flush();
+    const there = await openApp({ on: 2 });
+    (await open(there, id))();
+    draw(there, id, content('Drawn there'));
+    await there.persistence.flush();
+
+    // This tab has not heard of it, and the server takes its time.
+    let answer = () => {};
+    const answers = new Promise<void>((resolve) => (answer = resolve));
+    here.control.travel = async (arrive, isReading) => {
+      if (isReading) await answers;
+      return arrive();
+    };
+    const release = await here.reserveDrawing(id, { isUrgent: true });
+    expect(release).not.toBeNull();
+    expect(shown(here, id)).toBe('Before');
+    answer();
+    await expect.poll(() => shown(here, id)).toBe('Drawn there');
+    release!();
+  });
+
+  it('keep both versions when something was drawn before the newer one has arrived', async () => {
+    const here = await openApp();
+    const id = here.createDrawing(content('Before'));
+    await here.persistence.flush();
+    const there = await openApp({ on: 2 });
+    (await open(there, id))();
+    draw(there, id, content('Drawn there'));
+    await there.persistence.flush();
+
+    const release = await here.reserveDrawing(id, { isUrgent: true });
+    draw(here, id, content('Drawn here'));
+    await here.persistence.flush();
+    release!();
+    const saved = await stored(here, id);
+    const versions = [saved!.content, ...saved!.conflicts].map(({ plainText }) => plainText);
+    expect(new Set(versions)).toEqual(new Set(['Drawn here', 'Drawn there']));
+  });
+
+  it('can be drawn in without a connection', async () => {
+    const app = await openApp();
+    const id = app.createDrawing(content('Before'));
+    await app.persistence.flush();
+    app.control.isOffline = true;
+    const release = await app.reserveDrawing(id, { isUrgent: true });
+    draw(app, id, content('Drawn on the train'));
+    app.control.isOffline = false;
+    expect(await app.persistence.flush()).toBe(true);
+    release!();
+    expect((await stored(app, id))?.content.plainText).toBe('Drawn on the train');
+  });
+
   it('can be reserved by several parts of one tab at once, and again right after', async () => {
     const app = await openApp();
     const id = app.createDrawing(content('One'));

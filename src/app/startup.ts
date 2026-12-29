@@ -3,7 +3,6 @@ import {
   connection,
   createServerGateway,
   readAccount,
-  rescueData,
   SignedOutError,
   startSettings,
   startWorkspace,
@@ -13,9 +12,10 @@ import {
   watchForChanges,
   withSimulation,
 } from '@/data';
-import { downloadBrowserData } from '@/features/settings';
+import { downloadUnreadable } from '@/features/settings';
 import { SPACE } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
+import { whenIdle } from '@/shared/lib/when-idle';
 import { toast } from '@/shared/ui/toast';
 import { reportFailures } from './report-failures';
 
@@ -71,7 +71,7 @@ export function announceUnreadable(): void {
       'Nothing was deleted. A newer version of HaoStudy may be able to read it. You can download it, and show it to whoever repairs HaoStudy.',
     action: {
       label: 'Download',
-      onClick: () => void downloadBrowserData(rescueData, 'haostudy-unsaved-changes'),
+      onClick: () => void downloadUnreadable(),
     },
   });
 }
@@ -104,6 +104,5 @@ export function preloadFeatures(): void {
       import('@/features/documents').then(({ loadEditor }) => loadEditor()),
       import('./shell/ShortcutsDialog'),
     ]);
-  if ('requestIdleCallback' in window) window.requestIdleCallback(load, { timeout: 4000 });
-  else setTimeout(load, 1500);
+  whenIdle(load, 4000);
 }

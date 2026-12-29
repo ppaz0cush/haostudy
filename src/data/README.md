@@ -25,7 +25,6 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 | `backup.ts`, `zip.ts`, `rescue.ts`                       | Backup files, also when the app is broken                                             |
 | `content-summary.ts`, `storage-use.ts`                   | What is in some data, for comparing it, and how much space is used                    |
 | `fit-snapshot.ts`                                        | Makes data from elsewhere follow the rules of the database before it is imported      |
-| `legacy/`                                                | Reads what versions until December 2026 kept in the browser. It never changes it      |
 | `search.ts`                                              | Searching in texts, which only the server has completely. Saves before it asks        |
 | `mentions.ts`                                            | What links to a concept or question. Saves before it asks, and says when to ask again |
 | `history.ts`                                             | Earlier versions of a text or drawing, earlier values, and putting them back          |
@@ -126,7 +125,7 @@ Changing a stored type needs a migration: [docs/database.md](../../docs/database
 
 `tabs.test.ts` (tabs, computers, crashes, lost answers), `unsaved-work.test.ts` (what is written or deleted before it was saved),
 `overruled-deletion.test.ts`, `workspace.test.ts` (start, import, replacing), `backup.test.ts`,
-`drawings.test.ts`, `documents.test.ts`, `earlier-versions.test.ts` (data of every version so far), `legacy/browser-data.test.ts`,
+`drawings.test.ts`, `documents.test.ts`, `earlier-versions.test.ts` (data of every version so far),
 `transactions.test.ts` and `revert.test.ts` (undo), `settings.test.ts`, `persistence/queue.test.ts`, `merge.test.ts`,
 `zip.test.ts`, `server/copy.test.ts`, `server/import.test.ts`. `simulation/simulation.test.ts` lets random histories happen and looks
 whether a text got lost: run many of them after every change to saving ([testing](../../docs/testing.md)).

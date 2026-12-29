@@ -110,7 +110,7 @@ export async function tryToRestore(
 }
 
 /** What to say about changes that `applyChanges` had to leave out. */
-export const misfits = (count: number): string[] =>
+const misfits = (count: number): string[] =>
   count === 0
     ? []
     : [

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Knowledge collected over years must never be lost. This capability covers saving on the server, recovery, several tabs and computers, backups, replacing the workspace, and taking over data from earlier versions.
+Knowledge collected over years must never be lost. This capability covers saving on the server, recovery, several tabs and computers, backups, also those of earlier versions, and replacing the workspace.
 
 ## Requirements
 
@@ -104,6 +104,12 @@ The app SHALL show changes from one tab in all others at once, and those from ot
 - **WHEN** a drawing is opened while another tab has it open
 - **THEN** the second tab says so and does not change it
 
+#### Scenario: A drawing changes elsewhere before he draws
+
+- **WHEN** a drawing is changed on another computer, and this one hears of it while the canvas is still loading or while a text on it is open
+- **THEN** the change is on the canvas as soon as it is ready or the text is closed
+- **AND** when he has changed something meanwhile, both versions are kept
+
 #### Scenario: A drawing was changed in two places
 
 - **WHEN** two versions of a drawing exist, for example after a crash
@@ -153,6 +159,16 @@ The app SHALL export the complete workspace into one file that can also be opene
 - **THEN** they apply again, on all computers
 - **AND** the settings stay as they are when it is of an earlier version, which contains none
 
+#### Scenario: Something does not fit
+
+- **WHEN** a record in the backup is larger than the database can store, or refers to something that does not exist
+- **THEN** everything else is restored, and the user is told what was corrected or left out
+
+#### Scenario: Something was stored wrongly
+
+- **WHEN** a single record on the server differs from the backup afterwards
+- **THEN** none of it is used, and nothing has changed
+
 #### Scenario: Wrong file
 
 - **WHEN** the chosen file is not a valid backup
@@ -170,18 +186,18 @@ The app SHALL mention in the sidebar when changes in the main workspace that are
 
 ### Requirement: Replacing all data is reversible
 
-The app SHALL ask before replacing the workspace with a backup, the data of an earlier version, the demo content or an empty one, and SHALL keep the earlier data until the user deletes it. Before a backup or the data of an earlier version replaces anything, it SHALL show what is in it and when it was changed last, next to the current data, and everything that would be corrected or left out.
+The app SHALL ask before replacing the workspace with a backup, the demo content or an empty one, and SHALL keep the earlier data until the user deletes it. Before a backup replaces anything, it SHALL show what is in it and when it was changed last, next to the current data, and everything that would be corrected or left out.
 
 #### Scenario: Looking first
 
-- **WHEN** the user chooses a backup, or the data of an earlier version
+- **WHEN** the user chooses a backup
 - **THEN** the app compares it with the current data, and says when the current data was changed later
 - **AND** nothing has changed until the user confirms
 
-#### Scenario: The same data a second time
+#### Scenario: The same backup a second time
 
-- **WHEN** the chosen backup or data has been imported before, and the user is working with it or it is under "Earlier data"
-- **THEN** the app warns that later changes are not in it, or that the copy can be brought back, and importing it takes a deliberate choice
+- **WHEN** the chosen backup has been restored before, and the user is working with it or it is under "Earlier data"
+- **THEN** the app warns that later changes are not in it, or that the copy can be brought back, and restoring it takes a deliberate choice
 
 #### Scenario: While it is replaced
 
@@ -220,36 +236,6 @@ The app SHALL ask before replacing the workspace with a backup, the data of an e
 - **WHEN** the workspace is replaced while another tab still shows the old data
 - **THEN** that tab restarts with the new data, and nothing from the old data gets into the new one
 
-### Requirement: Data from versions without a server
-
-The app SHALL offer to copy what versions until December 2026 have stored in the browser, SHALL check the copy before it is used, and SHALL never change or delete the original.
-
-#### Scenario: Taking it over
-
-- **WHEN** the server has no data yet and the browser has some
-- **THEN** the app says what it has found, and copies it on request, including what had not been saved before
-
-#### Scenario: Another tab has done it already
-
-- **WHEN** a tab still offers to begin, while the server has got data through another tab
-- **THEN** the tab opens that data when the user returns to it or chooses something, and nothing is copied again
-
-#### Scenario: Something does not fit
-
-- **WHEN** a record is damaged, larger than the database can store, or refers to something that does not exist
-- **THEN** everything else is copied, and the user is told what was corrected or left out
-
-#### Scenario: The copy is not complete
-
-- **WHEN** a single record on the server differs from the original
-- **THEN** the copy is not used, and nothing has changed
-
-#### Scenario: Later, in Settings
-
-- **WHEN** the browser has data of an earlier version, and the server has data already
-- **THEN** Settings offers to import it, to download it exactly as it is, and to download the earlier states in it, but not to delete it
-- **AND** Settings does not mention it when there is none
-
 ### Requirement: Space that is left
 
 The app SHALL show how much space the database and the files use, and how much there is where Cloudflare limits it.
@@ -275,7 +261,12 @@ The app SHALL offer to download the current data, including unsaved changes, whe
 
 ### Requirement: First data
 
-The app SHALL ask where the first data comes from: the browser, a backup, nothing, or realistic demo content. It SHALL replace existing data only on request.
+The app SHALL ask where the first data comes from: a backup, nothing, or realistic demo content. It SHALL replace existing data only on request.
+
+#### Scenario: Another tab has begun already
+
+- **WHEN** a tab still offers to begin, while the server has got data through another tab
+- **THEN** the tab opens that data when the user returns to it or chooses something, and nothing is stored a second time
 
 #### Scenario: Restart
 

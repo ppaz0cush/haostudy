@@ -21,7 +21,7 @@ There are two histories to continue: the **data format** (records as the app and
 1. **Type.** Change the entity in `src/domain/entities`. Give the field a value that means "not set" instead of making it optional.
 2. **Data format.** Change `src/contract/schemas.ts`; the compiler reports when both do not agree. Append an entry to `MIGRATIONS` in
    `src/contract/migrations.ts` with the next version. It receives a record in the old shape and returns the new one, and upgrades old
-   backups, data from the browser, changes that a tab had not saved before the update, and what the version history and the trash show.
+   backups, changes that a tab had not saved before the update, and what the version history and the trash show.
    - Never change or remove an existing entry. Two branches must not use the same version for different changes.
    - Treat the input as unknown: a field may be missing.
 3. **Database.** Add a file to `server/migrations` with the next number, by the rules in `docs/database.md`: add columns with a default, and
