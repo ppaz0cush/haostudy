@@ -83,3 +83,6 @@ Under **Settings, Rules, Rulesets**, the rule `main has passed` holds for the br
 - _Block force pushes_ and _Restrict deletions_, because the website would follow `main` back to an earlier version.
 
 GitHub says "out of date" when `main` has gone on: bring it into the branch, push, and wait for its check.
+
+Under **Settings, General, Pull Requests**, only _Allow squash merging_ is switched on, with _Pull request title and description_: so every change is one commit that says what is different and can be taken back.
+_Automatically delete head branches_ is on as well. What was in a branch stays in its pull request.
