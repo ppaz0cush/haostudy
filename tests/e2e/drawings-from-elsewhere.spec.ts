@@ -14,7 +14,7 @@ import {
 } from './canvas';
 import { expect, test, visit, waitUntilSaved } from './fixtures';
 import type { TestServer } from './server.ts';
-import { drawInText, readStored, redraw } from './stored';
+import { drawInText, readStored, redraw, saveElsewhere } from './stored';
 
 // Chrome reports an event listener inside of Excalidraw that it does not allow. It is harmless.
 test.use({
@@ -145,6 +145,8 @@ test('an AI sees what he has drawn by hand, and cannot change it', async ({ page
   const change = ai('save_drawing', { job: 'Vẽ', id, elements: [{ id: 'new', kind: 'box' }] });
   await expect(change).rejects.toThrow(/Only the user .* draws/);
   expect(await readElements(server, id)).toEqual(before);
+  // Only the copy of the app for development has it, and never what is built.
+  await expect(ai('draw', { job: 'Draw', shapes: [] })).rejects.toThrow('Unknown tool: draw');
 });
 
 test('two computers change a drawing at the same time, and nothing is lost', async ({
@@ -177,6 +179,95 @@ test('two computers change a drawing at the same time, and nothing is lost', asy
   await page.getByRole('button', { name: 'Show the other version' }).click();
   await finish(page);
   await expect(page.locator('[data-picture-of]')).toHaveAccessibleName(/Ở nơi khác/);
+});
+
+test('what arrives while the canvas is still loading is on it, and is not drawn over', async ({
+  page,
+  server,
+}) => {
+  await drawInText(server, { id: ID, into: CONCEPT }, queue('Cũ 🐢'));
+  await visit(page, `/concepts/${CONCEPT}`);
+  await expect(picture(page)).toBeVisible();
+  // As with large images: the answer of the server is there first.
+  let isAsked = false;
+  await page.route(/\/assets\/en-[^/]+\.js$/, async (route) => {
+    isAsked = true;
+    await expect(open(page, 'Mới 🐇')).toBeAttached();
+    await route.continue();
+  });
+  await redraw(server, ID, queue('Mới 🐇'));
+  await open(page, 'Cũ 🐢').click();
+  await waitForCanvas(page);
+  expect(isAsked).toBe(true);
+  await drawBox(page, 900, 'Ở đây');
+  await finish(page);
+  await waitUntilSaved(page);
+  const { plainText, conflicts } = await readStored(server, 'drawings', ID);
+  expect(plainText).toContain('Mới 🐇');
+  expect(plainText).toContain('Ở đây');
+  expect(conflicts).toBe('[]');
+});
+
+test('what arrives while he writes into a text waits until he is done', async ({
+  page,
+  server,
+}) => {
+  await openEditor(page);
+  await insertDrawing(page);
+  const field = page.locator('.excalidraw-wysiwyg');
+  const openText = async (words: string) => {
+    await page.mouse.dblclick(620, 400);
+    await expect(field).toHaveValue(words);
+  };
+  await page.keyboard.press('t');
+  await page.mouse.click(600, 400);
+  await page.keyboard.type('Bộ nhớ');
+  await page.keyboard.press('Escape');
+  // Excalidraw has measured the first letters before their font was there, and corrects that when the text is opened again.
+  await page.waitForFunction(() => document.fonts.check('20px Nunito', 'Bộ nhớ'));
+  await openText('Bộ nhớ');
+  await page.keyboard.press('Escape');
+  await waitUntilSaved(page);
+  const id = (await page.locator('[data-picture-of]').getAttribute('data-picture-of'))!;
+  const changeElsewhere = async (from: string, to: string) => {
+    await saveElsewhere(server, 'drawings', id, (drawing) => ({
+      ...drawing,
+      content: String(drawing['content']).replaceAll(from, to),
+      plainText: to,
+      preview: null,
+    }));
+    await comeBack(page);
+  };
+
+  // Who only looks into it does not put back what was there before.
+  await openText('Bộ nhớ');
+  await changeElsewhere('Bộ nhớ', 'Bộ nhớ đệm');
+  await expect(open(page, 'Bộ nhớ đệm')).toBeAttached();
+  await page.keyboard.press('Escape');
+  await openText('Bộ nhớ đệm');
+
+  // Who changes it keeps both.
+  await page.keyboard.press('End');
+  await page.keyboard.type(' của tôi');
+  await changeElsewhere('Bộ nhớ đệm', 'Bộ nhớ đệm L1');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Show the other version' })).toBeVisible();
+  await finish(page);
+  await waitUntilSaved(page);
+  const { plainText, conflicts } = await readStored(server, 'drawings', id);
+  expect(plainText).toBe('Bộ nhớ đệm của tôi');
+  expect(conflicts).toContain('Bộ nhớ đệm L1');
+});
+
+test('a very small picture opens with a click, and not one of its buttons', async ({
+  page,
+  server,
+}) => {
+  await drawInText(server, { id: ID, into: CONCEPT }, [{ id: 'one', type: 'text', words: 'L1' }]);
+  await visit(page, `/concepts/${CONCEPT}`);
+  await expect(picture(page)).toBeVisible();
+  await open(page, 'L1').click();
+  await waitForCanvas(page);
 });
 
 test('an earlier version comes back with the right picture each time', async ({ page, server }) => {

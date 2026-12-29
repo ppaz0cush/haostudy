@@ -5,11 +5,11 @@ import { updatePicture } from './picture';
 /** Another tab may only be making the picture, which takes a moment. */
 const PATIENCE = 2_000;
 
-/** Null when another tab is drawing. */
+/** For drawing in it, at once. Null when another tab is drawing. */
 export async function reserve(id: Id): Promise<(() => void) | null> {
   const until = performance.now() + PATIENCE;
   for (;;) {
-    const release = await reserveDrawing(id);
+    const release = await reserveDrawing(id, { isUrgent: true });
     if (release || performance.now() > until) return release;
     await new Promise((resolve) => setTimeout(resolve, 200));
   }

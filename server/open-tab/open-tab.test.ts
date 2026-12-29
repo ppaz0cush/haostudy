@@ -163,7 +163,9 @@ describe('an AI', () => {
   it('sees and opens pages on the user’s own computer, by any name of it', async () => {
     const client = await ask('local');
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(TOOLS.length + 2);
+    const names = tools.map(({ name }) => name);
+    // The last one is only there in tests and in the copy of the app for development.
+    expect(names).toEqual([...TOOLS.map(({ name }) => name), 'get_screen', 'navigate', 'draw']);
     const open = (path: string) => client.callTool({ name: 'navigate', arguments: { path } });
     expect(await open('/boards')).toMatchObject({
       isError: true,

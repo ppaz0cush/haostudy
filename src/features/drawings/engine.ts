@@ -16,12 +16,17 @@ export interface DrawingDraft {
 export type ReadFile = (attachmentId: Id) => Promise<Blob>;
 
 /** What is selected on the canvas. */
-export interface DrawnSelection {
+export interface SelectedShapes {
   ids: readonly string[];
   /** The words in it. Empty when there are none, or several that belong to different things. */
   words: string;
   /** Where all of it leads to; null when nothing or not all of it leads there. */
   link: string | null;
+}
+
+export interface DrawnSelection {
+  /** The same object for as long as nothing of it changes, although the canvas moves in every frame. */
+  shapes: SelectedShapes;
   /** Where it is, in pixels from the upper left corner of the canvas. */
   box: { left: number; top: number; right: number; bottom: number };
 }
@@ -67,6 +72,8 @@ export interface DrawingEditorProps {
   onChange: (read: () => DrawingDraft) => void;
   /** Whether something is not part of the drawing yet. Called after `onChange` when it has arrived. */
   onBusy: (isBusy: boolean) => void;
+  /** Whether a text is open on the canvas. Called after `onChange` when it is closed. Until then, `content` has to stay as it is. */
+  onWriting: (isWriting: boolean) => void;
   onClose: () => void;
   onLink: (link: string, event: { ctrlKey: boolean; metaKey: boolean }, elementId: string) => void;
   onPage?: OnPageProps;

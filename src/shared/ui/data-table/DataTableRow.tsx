@@ -16,9 +16,14 @@ interface RowProps<T> {
   active: boolean;
   open: boolean;
   selected: boolean;
-  onSelect: (event: Event) => void;
-  onClick: (event: MouseEvent) => void;
-  onContextMenu: (event: MouseEvent) => void;
+  actions: RowActions<T>;
+}
+
+/** What can be done with any row. It has to stay the same object: a row is only drawn again when one of its properties changes. */
+export interface RowActions<T> {
+  select: (row: T, event: Event) => void;
+  click: (row: T, key: string, event: MouseEvent) => void;
+  openMenu: (row: T, key: string, event: MouseEvent) => void;
 }
 
 const INTERACTIVE = 'a, button, input, textarea, [role=checkbox]';
@@ -33,9 +38,7 @@ function Row<T>({
   active,
   open,
   selected,
-  onSelect,
-  onClick,
-  onContextMenu,
+  actions,
 }: RowProps<T>) {
   return (
     <div
@@ -43,10 +46,10 @@ function Row<T>({
       role="row"
       aria-selected={selected}
       style={{ transform: `translateY(${offset}px)`, height }}
-      onClick={onClick}
+      onClick={(event) => actions.click(row, itemKey, event)}
       // Shift extends the selection of rows, not that of the text.
       onMouseDown={(event) => event.shiftKey && event.preventDefault()}
-      onContextMenu={onContextMenu}
+      onContextMenu={(event) => actions.openMenu(row, itemKey, event)}
       className={cn(
         // A name that is being edited can become higher than its row. It covers the next ones, which stay where they are.
         'group/row absolute top-0 left-0 flex w-full border-b border-line has-[textarea]:z-1',
@@ -59,7 +62,7 @@ function Row<T>({
         <Checkbox
           label="Select row"
           checked={selected}
-          onCheckedChange={(_, event) => onSelect(event)}
+          onCheckedChange={(_, event) => actions.select(row, event)}
           className={cn(
             !selected && 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100',
           )}

@@ -1,4 +1,4 @@
-import { fillBrowser, oldConcept, storedConcepts } from './earlier-version';
+import { backupWithMistake, CORRECTION } from './backup-with-mistake';
 import { expect, node, openBoard, reload, test } from './fixtures';
 
 /** Everything is stored, read back and loaded again, which takes a while on a busy machine. */
@@ -73,57 +73,39 @@ test.describe('settings', () => {
 });
 
 test.describe('data', () => {
-  test('from an earlier version is checked and compared before it replaces anything', async ({
-    page,
-  }) => {
-    await fillBrowser(page);
+  test('in a backup is checked and compared before it replaces anything', async ({ page }) => {
     await page.goto('/settings/data');
-    const found = page.getByRole('region', { name: 'Data of earlier versions in this browser' });
-    await expect(found.getByText('1 concept, 0 questions, 0 boards')).toHaveCount(2);
-    for (const name of ['Download the data in this browser', /^Download the data: Replaced on/]) {
-      const started = page.waitForEvent('download');
-      await found.getByRole('button', { name }).click();
-      expect((await started).suggestedFilename()).toMatch(/^haostudy-browser-data.*\.zip$/);
-    }
-
-    const importIt = found.getByRole('button', { name: 'Import…' });
-    const dialog = page.getByRole('dialog', { name: /with the data from this browser/ });
-    await importIt.click();
-    await expect(dialog.getByRole('row', { name: 'Concepts 2 539' })).toBeVisible();
+    const choose = () => page.getByLabel('Backup file').setInputFiles(backupWithMistake());
+    const dialog = page.getByRole('dialog', { name: /with this backup/ });
+    await choose();
+    await expect(dialog.getByRole('row', { name: 'Concepts 3 539' })).toBeVisible();
     await expect(dialog).toContainText('The current data was changed later');
-    await expect(dialog.getByRole('list', { name: 'Differences' })).toHaveText(
-      '2 records with a reference to something that does not exist were corrected',
-    );
+    await expect(dialog.getByRole('list', { name: 'Differences' })).toHaveText(CORRECTION);
     await page.keyboard.press('Escape');
-    await expect(importIt).toBeFocused();
     await expect(page.getByText(/^539 concepts/)).toBeVisible();
 
-    await importIt.click();
-    await dialog.getByRole('button', { name: 'Import' }).click();
-    await expect(page.getByText('2 concepts, 0 connections, 0 questions, 0 boards')).toBeVisible();
-    expect(await storedConcepts(page)).toEqual([oldConcept]);
+    await choose();
+    await dialog.getByRole('button', { name: 'Restore backup' }).click();
+    await expect(page.getByText('3 concepts, 2 connections, 2 questions, 1 board')).toBeVisible();
 
     // By accident, everything that was written since then would seem to be gone.
-    await expect(found.getByText(/^Already imported on/)).toBeVisible();
-    await importIt.click();
+    await choose();
     await expect(dialog.getByRole('alert')).toContainText('you are working with it now');
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Bring back…' }).click();
     await page.getByRole('button', { name: 'Bring back', exact: true }).click();
     await expect(page.getByText(/^539 concepts, 2/)).toBeVisible();
-    await expect(found).toContainText('The copy is under “Earlier data”');
-    await importIt.click();
+    await choose();
     await expect(dialog.getByRole('alert')).toContainText('you can bring it back');
   });
 
-  test('of earlier versions is not mentioned when there is none', async ({ page }) => {
+  test('says how much space it takes', async ({ page }) => {
     await page.goto('/settings/data');
     await expect(page.getByRole('heading', { name: 'Start over' })).toBeVisible();
     await expect(page.getByText(/with earlier data: \d+(\.\d)? MB\.$/)).toBeVisible();
     await expect(page.getByText(/^\d+ images? .*files?: .* of 9 GB\.$/)).toBeVisible();
     await expect(page.getByText(/Almost full/)).toHaveCount(0);
-    await expect(page.getByText('Data of earlier versions in this browser')).toHaveCount(0);
   });
 
   test('says when there is not much space left', async ({ page }) => {

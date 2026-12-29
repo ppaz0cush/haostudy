@@ -4,11 +4,11 @@ import {
   useEffectEvent,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
-  type MouseEvent,
   type ReactNode,
   type Ref,
 } from 'react';
@@ -20,7 +20,7 @@ import type { MenuEntry, PopupAnchor } from '../menu-types';
 import { openMenu } from '../overlays';
 import { widthVariables } from './cell-style';
 import { DataTableHeader } from './DataTableHeader';
-import { DataTableGroupRow, DataTableRow } from './DataTableRow';
+import { DataTableGroupRow, DataTableRow, type RowActions } from './DataTableRow';
 import {
   linesOfItems,
   nearestRow,
@@ -99,15 +99,23 @@ export function DataTable<T extends { id: string }>({
     () => linesOfItems(items, columns).map((lines) => rowHeight + (lines - 1) * lineHeight),
     [items, columns, rowHeight, lineHeight],
   );
+  /** Another function makes the virtualizer compute the place of every row again. So it is a new one exactly when a height has changed. */
+  const rowsToPlace = useMemo(
+    () => ({
+      keyOf: (index: number) => items[index]?.key ?? index,
+      heightOf: (index: number) => heights[index] ?? rowHeight,
+    }),
+    [items, heights, rowHeight],
+  );
 
   const activeIndex = items.findIndex((item) => item.key === activeKey);
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scroller.current,
-    estimateSize: (index) => heights[index] ?? rowHeight,
+    estimateSize: rowsToPlace.heightOf,
     overscan: UI.table.overscan,
     initialOffset: () => scrollPositions.get(scrollKey) ?? 0,
-    getItemKey: (index) => items[index]?.key ?? index,
+    getItemKey: rowsToPlace.keyOf,
     // The active row is always there, however far it is away: somebody may be typing in it.
     rangeExtractor: (range) => {
       const indexes = defaultRangeExtractor(range);
@@ -118,8 +126,6 @@ export function DataTable<T extends { id: string }>({
     // The header takes away this much of the height, and a horizontal scrollbar some more.
     scrollPaddingEnd: UI.table.headerHeight + SCROLLBAR,
   });
-  useEffect(() => virtualizer.measure(), [virtualizer, heights]);
-
   /** The rows when the active one was last among them. An edit can move it out of the table. */
   const itemsWithActive = useRef(items);
   useEffect(() => {
@@ -187,6 +193,34 @@ export function DataTable<T extends { id: string }>({
   const showMenu = (row: T, key: string, anchor: PopupAnchor) => {
     if (getMenu) openMenu(anchor, getMenu(row, anchor, key));
   };
+
+  const doWithRow: RowActions<T> = {
+    select: (row, event) => toggle(row.id, 'shiftKey' in event && Boolean(event.shiftKey)),
+    click: (row, key, event) => {
+      if (event.defaultPrevented) return;
+      if (event.ctrlKey || event.metaKey) return toggle(row.id, false);
+      if (event.shiftKey) return toggle(row.id, true);
+      setActiveKey(key);
+      onOpen(row);
+    },
+    openMenu: (row, key, event) => {
+      if (!getMenu) return;
+      event.preventDefault();
+      setActiveKey(key);
+      // The menu gives the focus back to it, and the keys act on this row.
+      scroller.current?.focus({ preventScroll: true });
+      showMenu(row, key, { x: event.clientX, y: event.clientY });
+    },
+  };
+  const latest = useRef(doWithRow);
+  useLayoutEffect(() => {
+    latest.current = doWithRow;
+  });
+  const [actions] = useState<RowActions<T>>(() => ({
+    select: (...args) => latest.current.select(...args),
+    click: (...args) => latest.current.click(...args),
+    openMenu: (...args) => latest.current.openMenu(...args),
+  }));
 
   const cellOf = (key: string, columnId: string): HTMLElement => {
     const row = document.getElementById(`${idPrefix}${key}`);
@@ -293,24 +327,7 @@ export function DataTable<T extends { id: string }>({
                   active={key === activeKey}
                   open={row.id === openId}
                   selected={selection.has(row.id)}
-                  onSelect={(event) =>
-                    toggle(row.id, 'shiftKey' in event && Boolean(event.shiftKey))
-                  }
-                  onClick={(event: MouseEvent) => {
-                    if (event.defaultPrevented) return;
-                    if (event.ctrlKey || event.metaKey) return toggle(row.id, false);
-                    if (event.shiftKey) return toggle(row.id, true);
-                    setActiveKey(key);
-                    onOpen(row);
-                  }}
-                  onContextMenu={(event) => {
-                    if (!getMenu) return;
-                    event.preventDefault();
-                    setActiveKey(key);
-                    // The menu gives the focus back to it, and the keys act on this row.
-                    scroller.current?.focus({ preventScroll: true });
-                    showMenu(row, key, { x: event.clientX, y: event.clientY });
-                  }}
+                  actions={actions}
                 />
               );
             })}

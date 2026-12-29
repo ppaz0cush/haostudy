@@ -1,28 +1,20 @@
-import { FileUp, FilePlus2, HardDriveDownload, Telescope, type LucideIcon } from 'lucide-react';
+import { FileUp, FilePlus2, Telescope, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { findBrowserData, hasWorkspace, type BrowserData } from '@/data';
-import { useLoaded } from '@/shared/hooks/use-loaded';
-import { formatDateTime, plural, reasonOf } from '@/shared/lib/format';
+import { hasWorkspace } from '@/data';
+import { reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { ProgressDialog } from '@/shared/ui/ProgressDialog';
 import { StartPanel } from '@/shared/ui/StartPanel';
-import { importBackup, importFromBrowser, loadDemoContent, startEmpty } from './sources';
+import { importBackup, loadDemoContent, startEmpty } from './sources';
 
 type State =
   | { step: 'choosing'; error?: string }
   | { step: 'working'; label: string; done: number }
   | { step: 'notes'; notes: string[] };
 
-const describe = ({ counts, changedAt }: BrowserData): string =>
-  [
-    `${plural(counts.concepts, 'concept')}, ${plural(counts.questions, 'question')} and ${plural(counts.boards, 'board')}`,
-    ...(changedAt ? [`last changed on ${formatDateTime(changedAt)}`] : []),
-  ].join(', ');
-
 /** Shown when the server has no data yet. `onReady` opens the workspace that was created. */
 export function WelcomeScreen({ onReady }: { onReady: () => void }) {
   const [state, setState] = useState<State>({ step: 'choosing' });
-  const { value: found, problem } = useLoaded(null, () => findBrowserData());
   const input = useRef<HTMLInputElement>(null);
 
   const isChoosing = state.step === 'choosing';
@@ -63,15 +55,6 @@ export function WelcomeScreen({ onReady }: { onReady: () => void }) {
         </p>
       )}
       <div className="flex flex-col gap-2">
-        {found && (
-          <Choice
-            icon={HardDriveDownload}
-            title="Take over the data from this browser"
-            description={`${describe(found)}. It is copied, so it stays in this browser as well.`}
-            isSuggested
-            onClick={() => void begin('Copying your knowledge', importFromBrowser)}
-          />
-        )}
         <Choice
           icon={FileUp}
           title="Restore a backup"
@@ -91,9 +74,6 @@ export function WelcomeScreen({ onReady }: { onReady: () => void }) {
           onClick={() => void begin('Preparing the demo content', loadDemoContent)}
         />
       </div>
-      {problem && (
-        <p className="mt-4 text-fg-muted">The data in this browser could not be read. {problem}</p>
-      )}
       <input
         ref={input}
         type="file"
@@ -115,24 +95,17 @@ interface ChoiceProps {
   icon: LucideIcon;
   title: string;
   description: string;
-  isSuggested?: boolean;
   onClick: () => void;
 }
 
-function Choice({ icon: Icon, title, description, isSuggested = false, onClick }: ChoiceProps) {
+function Choice({ icon: Icon, title, description, onClick }: ChoiceProps) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`flex items-start gap-3 rounded-lg border px-3.5 py-3 text-left hover:bg-hover ${
-        isSuggested ? 'border-accent bg-accent-soft' : 'border-line-strong bg-raised'
-      }`}
+      className="flex items-start gap-3 rounded-lg border border-line-strong bg-raised px-3.5 py-3 text-left hover:bg-hover"
     >
-      <Icon
-        size={18}
-        aria-hidden
-        className={`mt-0.5 shrink-0 ${isSuggested ? 'text-accent' : 'text-fg-faint'}`}
-      />
+      <Icon size={18} aria-hidden className="mt-0.5 shrink-0 text-fg-faint" />
       <span>
         <span className="block font-medium">{title}</span>
         <span className="mt-0.5 block text-fg-muted">{description}</span>

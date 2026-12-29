@@ -1,5 +1,5 @@
 import { Plus, type LucideIcon } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Id } from '@/domain';
 import { setPeekList, usePeek, type PeekTarget } from '@/navigation';
 import { capitalize, plural } from '@/shared/lib/format';
@@ -78,7 +78,11 @@ export function TableWorkspace<T extends { id: Id }, F>({
   const table = useRef<DataTableHandle>(null);
   const goToTable = useTableKeys(table, !embedded);
   const { layout, setLayout, isFiltered, clearFilter } = view;
-  const arranged = arrangeRows(rows, columns, layout, groupings, collapsed);
+  // By hand, because React Compiler would sort again with every row that is selected.
+  const arranged = useMemo(
+    () => arrangeRows(rows, columns, layout, groupings, collapsed),
+    [rows, columns, layout, groupings, collapsed],
+  );
   const byId = new Map(rows.map((row) => [row.id, row]));
   /** From top to bottom, and then those in collapsed groups. */
   const selected = [...new Set([...arranged.orderedIds, ...byId.keys()])].filter((id) =>

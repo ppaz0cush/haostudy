@@ -1,19 +1,8 @@
 import type { Page } from '@playwright/test';
 import { drag, centerOf, expect, node, openBoard, test, waitUntilSaved } from '../e2e/fixtures';
-import { report, timeToFrame } from './measure';
+import { moveServerFarAway, report, timeToFrame } from './measure';
 
-/** From Vietnam, a request to Cloudflare and its database takes about this long. */
-const LATENCY = 150;
-
-test.beforeEach(async ({ page, context }) => {
-  const session = await context.newCDPSession(page);
-  await session.send('Network.emulateNetworkConditions', {
-    offline: false,
-    latency: LATENCY,
-    downloadThroughput: 50e6 / 8,
-    uploadThroughput: 20e6 / 8,
-  });
-});
+test.beforeEach(({ page }) => moveServerFarAway(page));
 
 /** Milliseconds from opening an address until something is on the screen. */
 async function timeToShow(page: Page, url: string, selector: string): Promise<number> {

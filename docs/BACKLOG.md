@@ -92,8 +92,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
   ([how they could go](database.md#what-is-stored-only-grows)).
 - On the user's computer, a daily backup that has problems is kept for good (`tools/backup/tidy.ts`), one for each day until somebody solves the problem.
 - Many tests depend on details of the demo content (`src/mock-data/generate.ts`).
-- `src/data/legacy` and the parts of the welcome and settings pages that use it can go once the user has taken over the data of the
-  browser and has worked with it for a while. Ask first.
 - `useBoardGraph` rebuilds all nodes when any concept changes. Unnoticeable with 100 nodes; look here first if boards
   with several hundred become slow.
 - `document.css` and `editor-theme.css` describe the same typography twice, because the editor's markup differs.
