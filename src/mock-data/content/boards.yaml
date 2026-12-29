@@ -3,6 +3,7 @@
   name: Redis Overview
   description: What Redis is made of, from data structures to clustering.
   topics: [redis]
+  priority: high
   groups:
     - {
         color: red,
@@ -74,6 +75,7 @@
   name: Redis Persistence & High Availability
   description: How data survives restarts and how the service survives failures.
   topics: [redis, distributed-systems]
+  priority: medium
   groups:
     - {
         color: red,
@@ -191,6 +193,7 @@
   name: Kafka Fundamentals
   description: The log, who writes to it, who reads from it, and what guarantees hold.
   topics: [kafka]
+  priority: high
   groups:
     - {
         concepts:
@@ -301,6 +304,7 @@
   name: Java Core
   description: Language features that come up in almost every interview.
   topics: [java]
+  priority: medium
   groups:
     - {
         color: amber,
@@ -402,6 +406,7 @@
   name: Java Concurrency
   description: Visibility, atomicity, coordination, and the newer alternatives to shared state.
   topics: [concurrency, java]
+  priority: high
   groups:
     - {
         color: purple,
@@ -464,6 +469,7 @@
   name: Spring Backend
   description: How a typical Spring Boot service is put together.
   topics: [spring, java]
+  priority: medium
   groups:
     - {
         color: green,
@@ -536,6 +542,7 @@
   name: Transactions & Isolation
   description: The anomalies, the levels that prevent them and the mechanisms underneath.
   topics: [databases, postgresql]
+  priority: medium
   groups:
     - {
         color: blue,
@@ -579,6 +586,7 @@
   name: Indexing & Query Performance
   description: Which index for which query, and how to find out what the planner does.
   topics: [databases, postgresql]
+  priority: medium
   groups:
     - {
         color: blue,
@@ -676,6 +684,7 @@
   name: System Design Building Blocks
   description: The pieces that most interview designs are assembled from.
   topics: [system-design]
+  priority: high
   groups:
     - {
         color: pink,
@@ -825,6 +834,7 @@
   name: Microservices Resilience
   description: Keeping one failing service from taking the others with it.
   topics: [microservices, distributed-systems]
+  priority: medium
   groups:
     - {
         color: teal,
@@ -999,6 +1009,7 @@
   name: Interview Big Picture
   description: One hundred concepts across all topics, for a last look before an interview.
   topics: [system-design, distributed-systems, databases, java, redis, kafka]
+  priority: high
   groups:
     - {
         color: red,

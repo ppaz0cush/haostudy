@@ -815,6 +815,64 @@ test.describe('boards', () => {
     await expect(table.getByText('Testing', { exact: true })).toHaveCount(0);
   });
 
+  test('a board has a priority, in the list and on the board itself', async ({ page }) => {
+    await page.goto('/boards');
+    const table = page.getByRole('grid', { name: 'Boards' });
+    const count = async () => Number(await table.getAttribute('aria-rowcount'));
+    const all = await count();
+    const row = page.getByRole('row', { name: /Consensus & Coordination/ });
+    await expect(row).toContainText('low');
+    await row.getByRole('gridcell').filter({ hasText: /^low$/ }).click();
+    await page.getByRole('menuitem', { name: 'Medium' }).click();
+    await expect(row).toContainText('medium');
+    const text = page.getByLabel('Filter boards');
+    await text.fill('consensus & coordination');
+    await expect.poll(count).toBe(1);
+    await table.focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('p');
+    await page.getByRole('menuitem', { name: 'High' }).click();
+    await expect(row).toContainText('high');
+    await page.keyboard.press('Control+z');
+    await expect(row).toContainText('medium');
+
+    await row.getByRole('link').first().click();
+    await expect(page.locator('.react-flow__node').first()).toBeVisible();
+    const badge = page.getByRole('main').getByRole('button', { name: 'Priority', exact: true });
+    await expect(badge).toContainText('medium');
+    await badge.click();
+    await page.getByRole('menuitem', { name: 'High' }).click();
+    await expect(badge).toContainText('high');
+    await page.getByRole('button', { name: 'Undo: Set priority' }).click();
+    await expect(badge).toContainText('medium');
+    await page.getByRole('button', { name: 'Redo: Set priority' }).click();
+    await expect(badge).toContainText('high');
+    await reload(page);
+    await expect(badge).toContainText('high');
+    await page.getByRole('button', { name: 'Board actions' }).click();
+    await page.getByRole('menuitem', { name: 'Duplicate board' }).click();
+    await expect(page.getByRole('textbox', { name: 'Board name' })).toHaveValue(/\(copy\)$/);
+    await expect(badge).toContainText('high');
+
+    await page.goto('/boards');
+    await text.fill('');
+    await page.getByRole('button', { name: 'Filter by priority' }).click();
+    await page.getByRole('checkbox', { name: 'High' }).click();
+    await page.keyboard.press('Escape');
+    await expect.poll(count).toBeLessThan(all);
+    await expect(row).toHaveCount(2);
+    const high = await count();
+    const rows = table.getByRole('row');
+    for (const index of [1, 2]) await rows.nth(index).getByRole('checkbox').click();
+    const selection = page.getByRole('toolbar', { name: 'Actions for the selection' });
+    await selection.getByRole('button', { name: 'Priority' }).click();
+    await page.getByRole('menuitem', { name: 'Low' }).click();
+    await expect.poll(count).toBe(high - 2);
+    await expect(page.getByText('Set priority for 2 boards')).toBeVisible();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(count).toBe(high);
+  });
+
   test('the description is edited from the menu, on the board and in the list', async ({
     page,
   }) => {

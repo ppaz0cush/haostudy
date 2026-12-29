@@ -224,7 +224,7 @@ it('every filter of a saved view is one that list_records has', () => {
       notReviewedForDays: 7,
       answer: 'with',
     },
-    boards: { ...shared, conceptIds: ['x'], conceptMatch: 'none' },
+    boards: { ...shared, conceptIds: ['x'], conceptMatch: 'none', priorities: ['low'] },
   };
   const lost = Object.entries(chosen).flatMap(([kind, filter]) => {
     const names = Object.keys(filterOf({ filter, subpageIds: ['x'] }));

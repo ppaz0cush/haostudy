@@ -131,6 +131,7 @@ beforeAll(async () => {
       description: '',
       subpageIds: [],
       topicIds: [],
+      priority: 'low',
       hiddenRelationshipIds: [],
       datesSetAt: null,
       ...dates,

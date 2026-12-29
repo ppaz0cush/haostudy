@@ -57,8 +57,9 @@ test('the confidence of new questions can be emptied again', async ({ page }) =>
   await expect(property(page, 'Question', 'Confidence')).toContainText('Not rated');
 });
 
-test('a new board begins with the default topics', async ({ page }) => {
+test('a new board begins with the default priority and topics', async ({ page }) => {
   await page.goto('/boards');
+  await choose(page, 'Priority', 'boards', 'High');
   await header(page, 'Topics').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Default for new boards' }).click();
   await page.getByRole('combobox', { name: 'Topics' }).fill('Redis');
@@ -67,5 +68,7 @@ test('a new board begins with the default topics', async ({ page }) => {
   await create(page, 'board', 'Failover');
   await expect(page).toHaveURL(/boards\/brd_/);
   await page.goto('/boards');
-  await expect(page.getByRole('row', { name: /Failover/ })).toContainText('Redis');
+  const row = page.getByRole('row', { name: /Failover/ });
+  await expect(row).toContainText('Redis');
+  await expect(row).toContainText('high');
 });

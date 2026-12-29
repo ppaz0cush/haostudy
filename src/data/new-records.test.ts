@@ -17,14 +17,14 @@ const addTopic = (name: string) =>
 
 beforeEach(() => useNewRecordDefaults.setState(useNewRecordDefaults.getInitialState(), true));
 
-it('is as before until the user chooses something', () => {
-  expect(concept()).toMatchObject({ status: 'new', priority: 'medium', topicIds: [] });
+it('is new and of low priority until the user chooses something', () => {
+  expect(concept()).toMatchObject({ status: 'new', priority: 'low', topicIds: [] });
 });
 
 it('gives each kind of record its own defaults', () => {
   const java = addTopic('Java');
   setNewRecordDefaults('questions', { status: 'learning', confidence: 2 });
-  setNewRecordDefaults('boards', { topicIds: [java] });
+  setNewRecordDefaults('boards', { priority: 'high', topicIds: [java] });
   const question = transact({ label: 'Create' }, (tx) => createNewQuestion(tx, { title: 'Why?' }));
   const board = transact({ label: 'Create' }, (tx) => createNewBoard(tx, { name: 'Map' }));
   expect(question).toMatchObject({
@@ -34,7 +34,7 @@ it('gives each kind of record its own defaults', () => {
     lastReviewedAt: null,
     reviewCount: 0,
   });
-  expect(board.topicIds).toEqual([java]);
+  expect(board).toMatchObject({ priority: 'high', topicIds: [java] });
   expect(concept()).toMatchObject({ status: 'new', topicIds: [] });
 });
 
@@ -54,6 +54,6 @@ it('ignores only what is damaged in the storage', async () => {
   const later = await import('./new-records');
   expect(later.useNewRecordDefaults.getState()).toMatchObject({
     concepts: { status: 'new', priority: 'high' },
-    boards: { topicIds: [] },
+    boards: { priority: 'low', topicIds: [] },
   });
 });

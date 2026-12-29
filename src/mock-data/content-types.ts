@@ -41,6 +41,8 @@ export interface BoardContent {
   name: string;
   description: string;
   topics: string[];
+  /** Low without it, as for a new board. */
+  priority?: Priority;
   /** Each group is drawn as a cluster around its first concept. */
   groups: { color?: ColorName; shape?: NodeShape; concepts: string[] }[];
 }

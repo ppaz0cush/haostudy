@@ -15,6 +15,7 @@ The app SHALL create a concept from nothing but a name, from any page, and SHALL
 - **WHEN** the user presses C, types a name that does not exist and presses Enter
 - **THEN** the concept is created and opened in the side panel
 - **AND** what is typed next goes into its document
+- **AND** it begins with the status New and the priority Low, unless the user has chosen other defaults
 
 #### Scenario: Existing name
 
@@ -108,7 +109,7 @@ The app SHALL show how far a concept is as New, Editing, Learning or Solid. The 
 
 ### Requirement: Defaults for new records
 
-The app SHALL let the user choose what new concepts, questions and boards begin with, in the menu of the column header: status, priority and topics of concepts, these and the confidence of questions, and the topics of boards. Only this browser remembers it. What exists already, saved views, copies, and what AIs and programs create stay as they are.
+The app SHALL let the user choose what new concepts, questions and boards begin with, in the menu of the column header: status, priority and topics of concepts, these and the confidence of questions, and the priority and topics of boards. Only this browser remembers it. What exists already, saved views, copies, and what AIs and programs create stay as they are.
 
 #### Scenario: Choosing a default
 
