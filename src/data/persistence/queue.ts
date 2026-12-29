@@ -20,6 +20,8 @@ export interface SaveStatus {
   error: string | null;
   /** How many changes the server does not accept. They stay here, and do not keep the others from being saved. */
   refused: number;
+  /** Whether everything that is not saved yet would survive a crash or a restart. Not when this browser has no space left for it. */
+  isSecured: boolean;
   lastSavedAt: number | null;
 }
 
@@ -151,6 +153,7 @@ export function createPersistenceQueue({
     unsaved: 0,
     error: null,
     refused: 0,
+    isSecured: true,
     lastSavedAt: null,
   }));
 
@@ -189,7 +192,9 @@ export function createPersistenceQueue({
   const secure = (): boolean => {
     clearTimeout(journalTimer);
     journalTimer = undefined;
-    return journal.write([...all().values()], lost);
+    const isSecured = journal.write([...all().values()], lost);
+    if (isSecured !== useStatus.getState().isSecured) useStatus.setState({ isSecured });
+    return isSecured;
   };
   /** A moment later, because writing takes time and the user may be typing. */
   const secureSoon = () => {

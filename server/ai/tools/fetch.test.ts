@@ -60,6 +60,20 @@ describe('fetch', () => {
     expect((await read(`/explore/${concept}`)).metadata.page.shows).toContain('get_graph');
   });
 
+  it('says the topics in their order, because the first one gives the color', async () => {
+    const topics = await Promise.all(
+      ['One', 'Two', 'Three'].map(async (name) => ({
+        id: await program.create('/topics', { name }),
+        name,
+      })),
+    );
+    // The database returns them by id.
+    const wanted = topics.toSorted((a, b) => b.id.localeCompare(a.id));
+    const topicIds = wanted.map(({ id }) => id);
+    const question = await program.create('/questions', { title: 'Why?', topicIds });
+    expect((await read(question)).metadata.topics).toEqual(wanted);
+  });
+
   it('says what to do with what leads nowhere', async () => {
     await expect(read('cpt_unknown')).rejects.toThrow(/search .*list_trash/s);
     await expect(read('https://example.com/article/7')).rejects.toThrow(/leads to nothing/);

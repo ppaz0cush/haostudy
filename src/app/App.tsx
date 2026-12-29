@@ -4,11 +4,13 @@ import { useApplyPreferences } from '@/shared/preferences';
 import { Toaster } from '@/shared/ui/Toaster';
 import { TooltipProvider } from '@/shared/ui/Tooltip';
 import { router } from './router';
-import { preloadFeatures } from './startup';
+import { announceUnreadable, preloadFeatures } from './startup';
 
 export function App() {
   useApplyPreferences();
   useEffect(preloadFeatures, []);
+  // Not earlier, because nobody would show the message.
+  useEffect(announceUnreadable, []);
   return (
     <TooltipProvider delay={450}>
       <RouterProvider router={router} />

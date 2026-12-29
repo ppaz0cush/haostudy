@@ -113,6 +113,7 @@ async function tryEdit<T extends object>(
     { since, batch: crypto.randomUUID(), changes, lost: [], late: false },
     actor,
     {
+      known: workspace,
       job: job?.id ?? null,
       alongside: [
         ...(job ? noteChanges(db, batch, job, new Set(noted.map(({ table }) => table))) : []),

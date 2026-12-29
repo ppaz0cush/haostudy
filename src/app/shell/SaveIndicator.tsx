@@ -43,7 +43,7 @@ export function SaveIndicator({ iconOnly = false }: { iconOnly?: boolean }) {
 }
 
 export function SaveErrorBar() {
-  const { phase, unsaved, error, refused } = useSaveStatus();
+  const { phase, unsaved, error, refused, isSecured } = useSaveStatus();
   const { problem } = useAccess();
   const isChanging = useIsChangingVersion();
   if (isChanging) return null;
@@ -56,10 +56,13 @@ export function SaveErrorBar() {
     >
       <CloudAlert size={15} aria-hidden />
       <span className="min-w-0 flex-1 truncate">
+        {!isSecured &&
+          'Leave this page open: this browser has no space left for what is not saved. '}
         {plural(unsaved, 'change')} could not be saved ({error}).{' '}
-        {isRefused
-          ? 'Nothing is lost: everything else was saved, and this stays in this browser and is retried every few minutes.'
-          : 'Nothing is lost: saving is retried automatically, even after a restart.'}
+        {isSecured &&
+          (isRefused
+            ? 'Nothing is lost: everything else was saved, and this stays in this browser and is retried every few minutes.'
+            : 'Nothing is lost: saving is retried automatically, even after a restart.')}
       </span>
       {problem === 'signed-out' ? (
         <Button size="sm" onClick={() => useAccess.setState({ isAsking: true })}>

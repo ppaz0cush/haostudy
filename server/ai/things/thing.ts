@@ -37,11 +37,13 @@ export function fieldsOf<T extends { version: string }>(record: T) {
   return fields;
 }
 
-/** Topics or subpages with their names, because an id says nothing. */
+/** Topics or subpages with their names, because an id says nothing. In their order: the first topic gives the color. */
 export async function namesOf(db: D1Database, table: 'topics' | 'subpages', ids: readonly Id[]) {
   if (ids.length === 0) return [];
   const { found } = await read(db, { found: withIds(table, ids) });
-  return found.map(({ value: { id, name } }) => ({ id, name }));
+  return found
+    .map(({ value: { id, name } }) => ({ id, name }))
+    .toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 }
 
 const WITH_TEXT: ReadonlySet<TableName> = new Set([

@@ -19,6 +19,9 @@ const names = (tables: readonly string[]) => tables.map((name) => `'${name}'`).j
  * Once a day, thins out changes that are older than that. What stays: the trash, edits that were overruled, how
  * concepts and questions were before the last change of each month, and how anything was before a program changed it.
  * Of what AIs did more than a year ago, only that they did it.
+ *
+ * Whoever looks for changes of a record names the index. Otherwise SQLite walks through all later changes for each of them, and a year of
+ * work would use up what D1 may read in a day (`shared/rows.test.ts`).
  */
 export function tidyUp(
   db: D1Database,
@@ -47,7 +50,7 @@ export function tidyUp(
            OR c.table_name NOT IN (${names(COLLECTION_NAMES)})
            OR (c.kind = 'update' AND c.step_id IS NULL AND c.actor NOT LIKE 'key: %' AND c.actor NOT LIKE 'AI: %' AND (
              c.table_name NOT IN ('concepts', 'questions')
-             OR EXISTS (SELECT 1 FROM changes later
+             OR EXISTS (SELECT 1 FROM changes later INDEXED BY changes_by_record
                WHERE later.workspace_id = c.workspace_id AND later.table_name = c.table_name AND later.record_id = c.record_id
                AND later.revision > c.revision AND later.kind = 'update' AND later.before IS NOT NULL
                AND substr(later.at, 1, 7) = substr(c.at, 1, 7)))))`,
@@ -64,7 +67,7 @@ export function tidyUp(
     db
       .prepare(
         `DELETE FROM ai_changes AS n WHERE n.workspace_id = ?1 AND NOT ${isPresent('n')}
-         AND NOT EXISTS (SELECT 1 FROM changes c WHERE c.workspace_id = ?1 AND c.table_name = n.table_name
+         AND NOT EXISTS (SELECT 1 FROM changes c INDEXED BY changes_deletions WHERE c.workspace_id = ?1 AND c.table_name = n.table_name
            AND c.record_id = n.record_id AND c.kind = 'delete' AND c.before IS NOT NULL)`,
       )
       .bind(id),

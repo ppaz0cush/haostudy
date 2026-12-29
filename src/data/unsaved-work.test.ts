@@ -13,6 +13,7 @@ import {
 } from '@/domain';
 import { runSql } from './testing-server';
 import { openApp, resetBrowser, saveElsewhere, type App } from './testing-tabs';
+import { openZip } from './zip';
 
 /** What was written but not saved yet meets a crash, another tab, another computer, or a server that does not answer. */
 beforeEach(resetBrowser);
@@ -54,6 +55,63 @@ it('is not called saved after the next start, before it is', async () => {
   expect(next.useSaveStatus.getState()).toMatchObject({ phase: 'pending', unsaved: 1 });
   await next.persistence.flush();
   expect(next.useSaveStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0 });
+});
+
+it('is there after a start that has worked only at the second attempt', async () => {
+  const app = await openApp();
+  await app.persistence.flush();
+  app.control.isOffline = true;
+  app.addConcept('Written without a connection');
+  close(app);
+
+  const next = await openApp({ startsLater: true });
+  let requests = 0;
+  next.control.travel = (arrive, isReading) => {
+    if (!isReading && ++requests === 1) throw new TypeError('Failed to fetch');
+    return arrive();
+  };
+  await expect(next.startWorkspace(next.disturbed)).rejects.toThrow('not reachable');
+  expect(await next.startWorkspace(next.disturbed)).toBe(true);
+  const titles = [...next.useEntities.getState().concepts.values()].map(({ title }) => title);
+  expect(titles).toEqual(['Written without a connection']);
+  expect(next.useSaveStatus.getState()).toMatchObject({ phase: 'pending', unsaved: 1 });
+});
+
+it('is not called safe when this browser has no space for it, and can be downloaded', async () => {
+  const app = await openApp();
+  await app.persistence.flush();
+  app.control.isOffline = true;
+  app.place.computer.storage.limit(1000);
+  app.addConcept('Short');
+  const { id } = app.addConcept('Long', { description: 'Nowhere else. '.repeat(200) });
+  const url = app.addAttachment(new File(['png'], 'diagram.png', { type: 'image/png' }));
+  await app.persistence.flush();
+  expect(app.useSaveStatus.getState()).toMatchObject({ phase: 'error', isSecured: false });
+
+  const files = await openZip((await app.rescueData()).file);
+  const texts = [...files.keys()].filter((path) => /^unsaved\/\d+\.json$/.test(path));
+  const contents = await Promise.all(texts.map(async (path) => (await files.get(path)!()).text()));
+  expect(contents.join()).toContain('Nowhere else.');
+  const image = files.get(`unsaved/files/${url.replace('attachment:', '')} diagram.png`)!;
+  expect(await (await image()).text()).toBe('png');
+
+  app.control.isOffline = false;
+  await app.persistence.flush();
+  expect(app.useSaveStatus.getState()).toMatchObject({ phase: 'saved', isSecured: true });
+  expect(app.useEntities.getState().concepts.has(id)).toBe(true);
+});
+
+it('is announced when this version cannot read it', async () => {
+  const app = await openApp();
+  expect(app.useUnreadable.getState().count).toBe(0);
+  const { id: workspaceId } = (await app.gateway.loadWorkspace())!;
+  const at = new Date().toISOString();
+  const newer = { version: 99, workspaceId, entries: [{ table: 'x', id: '1', at }], lost: [] };
+  localStorage.setItem('haostudy:journal:newer', JSON.stringify(newer));
+  localStorage.setItem('haostudy:journal:damaged', '{');
+  close(app);
+  const next = await openApp();
+  expect(next.useUnreadable.getState().count).toBe(2);
 });
 
 describe('something that is deleted before it was saved', () => {
@@ -377,7 +435,7 @@ it('an image that is added while the next tab is opening is recovered together w
   await vi.waitFor(() => expect(closing.persistence.secure()).toBe(true));
   closing.close();
 
-  const [content] = await taking;
+  const [content] = (await taking).contents;
   expect(content!.changes.map(({ table }) => table)).toEqual(
     expect.arrayContaining(['documents', 'attachments']),
   );

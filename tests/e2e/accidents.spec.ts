@@ -79,6 +79,11 @@ test.describe('a tab that ends', () => {
       }
     });
     await write(page, 'There is no space for this.');
+    await expect(page.getByRole('alert')).toContainText('Leave this page open');
+    await expect(page.getByRole('alert')).not.toContainText('Nothing is lost');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download backup' }).click();
+    expect((await download).suggestedFilename()).toContain('unsaved-changes');
     const question = page.waitForEvent('dialog');
     void page.close({ runBeforeUnload: true });
     const dialog = await question;
@@ -90,6 +95,24 @@ test.describe('a tab that ends', () => {
     await page.reload();
     await expect(editor(page)).toContainText('There is no space for this.');
   });
+});
+
+test('says so when a newer version has left something that this one cannot read', async ({
+  page,
+}) => {
+  await page.goto('/boards');
+  await expect(page.getByRole('button', { name: 'New board' })).toBeVisible();
+  const newer = JSON.stringify({ version: 999, workspaceId: 'x', entries: [], lost: [] });
+  await page.evaluate((text) => localStorage.setItem('haostudy:journal:newer', text), newer);
+  await page.reload();
+  const message = page.getByRole('dialog', {
+    name: '1 unsaved change in this browser could not be read',
+  });
+  await expect(message).toContainText('Nothing was deleted');
+  const download = page.waitForEvent('download');
+  await message.getByRole('button', { name: 'Download' }).click();
+  expect((await download).suggestedFilename()).toContain('unsaved-changes');
+  expect(await page.evaluate(() => localStorage.getItem('haostudy:journal:newer'))).toBe(newer);
 });
 
 test('a browser that is killed while somebody types keeps what was saved, and goes on', async ({

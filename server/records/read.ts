@@ -45,15 +45,20 @@ export async function findRecords(
   wanted: readonly { table: TableName; id: Id }[],
 ): Promise<string> {
   const byTable = [...Map.groupBy(wanted, ({ table }) => table)];
-  const batchOf = `SELECT c.batch_id FROM changes c WHERE c.workspace_id = ?1 AND c.table_name = ?3 AND c.record_id =`;
+  const batchOf = (id: string, condition: string, index = '') =>
+    `(SELECT c.batch_id FROM changes c ${index} WHERE c.workspace_id = ?1 AND c.table_name = ?3 AND c.record_id = ${id} AND ${condition} LIMIT 1)`;
+  const deletion = batchOf(
+    'r.value',
+    "c.kind = 'delete' ORDER BY c.revision DESC",
+    'INDEXED BY changes_deletions',
+  );
+  const latest = batchOf('t.id', "c.revision = t.revision AND c.kind <> 'lost'");
   const results = await db.batch<{ id: Id; batch: string | null; record: string | null }>(
     byTable.map(([table, group]) =>
       db
         .prepare(
           `SELECT r.value AS id, iif(t.id IS NULL, NULL, ${SQL[table].record}) AS record,
-             iif(t.id IS NULL,
-               (${batchOf} r.value AND c.kind = 'delete' ORDER BY c.revision DESC LIMIT 1),
-               (${batchOf} t.id AND c.revision = t.revision AND c.kind <> 'lost' LIMIT 1)) AS batch
+             iif(t.id IS NULL, ${deletion}, ${latest}) AS batch
            FROM json_each(?2) r LEFT JOIN ${DEFINITIONS[table].table} t ON t.workspace_id = ?1 AND t.id = r.value`,
         )
         .bind(workspaceId, JSON.stringify(group.map(({ id }) => id)), table),

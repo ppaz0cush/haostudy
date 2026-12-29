@@ -108,8 +108,9 @@ export function createProduction(wrangler: Wrangler, pause = PAUSE) {
     },
 
     /** Never creates a database or storage: after a typing mistake, the app would start with an empty one. */
-    async deploy(message: string): Promise<void> {
-      await wrangler('deploy', '--x-provision=false', '--message', message);
+    async deploy(message: string): Promise<{ startUpTime: string | null }> {
+      const said = await wrangler('deploy', '--x-provision=false', '--message', message);
+      return { startUpTime: /Worker Startup Time: (.+)/.exec(said)?.[1]?.trim() ?? null };
     },
   };
 }

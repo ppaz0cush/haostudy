@@ -35,8 +35,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **Everywhere**
 
-- Once in about 900 random histories (`src/data/simulation`), a question has counted a review of a program that is gone.
-
 - Whoever presses Enter in Ctrl+K within the same moment as the last letter runs what was first before, usually "New concept", because the results
   follow a moment after the letters (`useDeferredValue` in `app/command-palette/CommandPalette.tsx`). Seen once in a scenario, on a busy computer.
 - "Sign in again" opens over somebody who is writing when his session has ended (after 30 days, or signed out elsewhere). No text is lost, but the letters

@@ -1,7 +1,9 @@
 import {
   createBackup,
   createBackupOfKept,
+  rescueData,
   useLastBackup,
+  useSaveStatus,
   type Backup,
   type KeptWorkspace,
 } from '@/data';
@@ -50,7 +52,21 @@ export async function downloadBackup(): Promise<void> {
     const isReliable = await offer(backup, 'haostudy-backup');
     if (isReliable) useLastBackup.setState({ at: backup.at, changedSince: null });
   } catch (error) {
+    if (useSaveStatus.getState().unsaved > 0) return downloadUnsaved(error);
     toast({ title: 'The backup could not be created', description: reasonOf(error) });
+  }
+}
+
+/** Without the server, there is at least what only this browser has. */
+async function downloadUnsaved(reason: unknown): Promise<void> {
+  try {
+    downloadFile((await rescueData()).file, 'haostudy-unsaved-changes', 'zip');
+    toast({
+      title: 'Only what is not saved was downloaded',
+      description: `${reasonOf(reason)} Keep the file until everything is saved, and download a backup then.`,
+    });
+  } catch (error) {
+    toast({ title: 'Nothing could be downloaded', description: reasonOf(error) });
   }
 }
 

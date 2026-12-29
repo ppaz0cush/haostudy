@@ -1,3 +1,4 @@
+import { create } from 'zustand';
 import { COLLECTION_NAMES } from '@/domain';
 import type { FoundChange, StorageChange, UnsavedChange } from './gateway/types';
 import { keepBelongings, mentions } from './belongings';
@@ -7,9 +8,12 @@ import { getGateway, journal, persistence } from './persistence';
 import { keyOf } from './record-key';
 import { fitTogether, mergeUnsaved, show } from './sync';
 
+/** How much of what closed tabs have left stays where it is, because this version cannot read it or it is damaged. */
+export const useUnreadable = create<{ count: number }>()(() => ({ count: 0 }));
+
 /** Brings back what closed or crashed tabs could not save, merged with what is stored now. */
 export async function recoverUnsavedChanges(id: string): Promise<void> {
-  const contents = await journal.takeAbandoned();
+  const { contents, unreadable } = await journal.takeAbandoned();
   // What belongs to data that was put aside stays where it is. It comes back with its data.
   for (const content of contents) if (content.workspaceId !== id) journal.leave(content);
 
@@ -17,7 +21,11 @@ export async function recoverUnsavedChanges(id: string): Promise<void> {
   const changes = ours
     .flatMap((content) => content.changes)
     .toSorted((a, b) => a.at.localeCompare(b.at));
-  const stored = await findStored(id, changes);
+  const stored = await findStored(id, changes).catch((error: unknown) => {
+    // The next attempt has to find them again. Otherwise the app would start without them, and say that everything is saved.
+    for (const content of ours) journal.leave(content);
+    throw error;
+  });
   const failed = new Set<UnsavedChange>();
   const recovered: StorageChange[] = [];
   const overruled: UnsavedChange[] = [];
@@ -43,6 +51,7 @@ export async function recoverUnsavedChanges(id: string): Promise<void> {
   }
   // The copies of the closed tabs go as soon as there is another one.
   persistence.secure();
+  useUnreadable.setState({ count: unreadable + failed.size });
 }
 
 /** What others have saved may refer to something whose deletion was not saved here. */

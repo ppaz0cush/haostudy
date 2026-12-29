@@ -37,8 +37,9 @@ The app SHALL keep changes that could not be saved, retry automatically, and res
 
 #### Scenario: No space left while saving fails
 
-- **WHEN** the browser cannot keep a change either, and the user closes the tab, also right after typing
-- **THEN** the browser asks before it closes the tab, and everything is saved as soon as the server answers
+- **WHEN** the browser cannot keep a change either
+- **THEN** the message asks to leave the page open instead of saying that nothing is lost, and hands over what is not saved as a file
+- **AND** the browser asks before it closes the tab, also right after typing, and everything is saved as soon as the server answers
 
 #### Scenario: An answer gets lost
 
@@ -53,7 +54,12 @@ The app SHALL keep changes that could not be saved, retry automatically, and res
 #### Scenario: Restart while saving fails
 
 - **WHEN** the app is restarted before the changes could be saved
-- **THEN** all of them are shown again and saved as soon as that is possible, including new images
+- **THEN** all of them are shown again and saved as soon as that is possible, including new images, also when the first attempt to start has failed
+
+#### Scenario: Unsaved changes that this version cannot read
+
+- **WHEN** a closed tab has left changes that a newer version has written, or that are damaged
+- **THEN** they stay in the browser, and the user is told at every start and can download them
 
 ### Requirement: Several tabs and computers
 

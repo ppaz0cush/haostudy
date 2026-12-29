@@ -49,15 +49,19 @@ export async function release(plan: Plan): Promise<void> {
     tell('The database needs no change.');
   }
 
-  await orExplain(production.deploy(`Commit ${commit.slice(0, 7)}`), async () =>
-    // Cloudflare may already run the new version when a later part of the same step fails.
-    (await production.currentVersion()) === earlier
-      ? `The new version was not published${earlier ? ', and the app runs as before' : ''}. ${
-          waiting.length > 0 ? 'The migrations stay: earlier versions can work with them. ' : ''
-        }Start the release again when the cause is fixed.`
-      : describeWayBack(earlier, bookmark),
+  const { startUpTime } = await orExplain(
+    production.deploy(`Commit ${commit.slice(0, 7)}`),
+    async () =>
+      // Cloudflare may already run the new version when a later part of the same step fails.
+      (await production.currentVersion()) === earlier
+        ? `The new version was not published${earlier ? ', and the app runs as before' : ''}. ${
+            waiting.length > 0 ? 'The migrations stay: earlier versions can work with them. ' : ''
+          }Start the release again when the cause is fixed.`
+        : describeWayBack(earlier, bookmark),
   );
-  tell(`Published: commit ${commit}`);
+  tell(
+    `Published: commit ${commit}${startUpTime ? `, whose server starts in ${startUpTime}` : ''}`,
+  );
 
   await orExplain(plan.checkServer(), async (error) =>
     error instanceof AddressError

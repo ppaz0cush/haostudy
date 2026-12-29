@@ -93,6 +93,34 @@ export function explainDatabaseError(error: unknown): ApiError | null {
   return known ? new ApiError(known[1], known[2]) : null;
 }
 
+/** Something is wrong with the server or with a client. The others are part of daily life. */
+const WORTH_LOGGING: ReadonlySet<ErrorCode> = new Set([
+  'bad_request',
+  'refused',
+  'inconsistent',
+  'too_large',
+  'too_many_attempts',
+  'quota',
+  'storage_full',
+  'unavailable',
+  'internal',
+]);
+
+/**
+ * Notes a failure where whoever repairs HaoStudy looks first. `about` says what was asked for, but never with which content: that is the
+ * user's knowledge.
+ */
+export function logFailure(
+  { message, stack }: Error,
+  about: object,
+  { refusal, known }: { refusal: ApiError | null; known: ApiError | null },
+): void {
+  const code = known?.code ?? 'internal';
+  if (!WORTH_LOGGING.has(code)) return;
+  // What the server refuses on purpose explains itself. For everything else, only the stack says where it is from.
+  console.error(JSON.stringify({ ...about, code, message, ...(!refusal && { stack }) }));
+}
+
 /** The framework refuses some requests before a route sees them, and does not say what to do differently. */
 export function explainRefusal(error: unknown): ApiError | null {
   if (!(error instanceof HTTPException)) return null;

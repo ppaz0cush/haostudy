@@ -106,7 +106,7 @@ export async function readHistory(
   // An edit that was overruled has the same revision as the change that did it. Pages never separate them.
   const { results } = await db
     .prepare(
-      `WITH states AS (SELECT revision, kind, at, actor, data_version, before FROM changes
+      `WITH states AS (SELECT revision, kind, at, actor, data_version, before FROM changes INDEXED BY changes_by_record
          WHERE workspace_id = ?1 AND table_name = ?2 AND record_id = ?3 AND before IS NOT NULL AND revision < ?4)
        SELECT revision, kind, at, actor, data_version AS dataVersion, before FROM states
        WHERE revision >= coalesce((SELECT revision FROM states ORDER BY revision DESC LIMIT 1 OFFSET ${STATES_PER_PAGE - 1}), 0)

@@ -124,7 +124,7 @@ async function describeEntries(
 /** The title of what the deleted record refers to, which may be in the trash as well. */
 const titleOf = (field: string, table: 'concepts' | 'questions' = 'concepts') => `coalesce(
   (SELECT t.title FROM ${table} t WHERE t.workspace_id = ?1 AND t.id = r.before->>'$.${field}'),
-  (SELECT c.before->>'$.title' FROM changes c
+  (SELECT c.before->>'$.title' FROM changes c INDEXED BY changes_deletions
    WHERE c.workspace_id = ?1 AND c.table_name = '${table}' AND c.record_id = r.before->>'$.${field}'
      AND c.kind = 'delete' AND c.before IS NOT NULL ORDER BY c.revision DESC LIMIT 1),
   'a deleted ${NAMES[table]}')`;
@@ -145,6 +145,9 @@ interface EntryRecord {
   before: string;
 }
 
+const revisionsOfStep = (condition = 'true') =>
+  `SELECT c.revision FROM changes c INDEXED BY changes_by_step WHERE c.workspace_id = ?1 AND c.step_id = ?2 AND ${condition}`;
+
 /**
  * Everything that is needed to bring back one entry: what is still deleted, and how the records were that have been
  * changed with it. Two deletions can follow each other so quickly that both are saved at once and a record only
@@ -161,8 +164,9 @@ export async function readEntryRecords(
        FROM (${deletions('c.step_id = ?2', 'changes_by_step')}) d JOIN ${DELETED_RECORD} WHERE NOT d.is_back
        UNION ALL
        SELECT r.table_name, r.record_id, 'update', r.data_version, r.before FROM changes r
-       WHERE r.workspace_id = ?1 AND r.kind = 'update' AND r.before IS NOT NULL AND (r.step_id = ?2
-         OR r.revision IN (SELECT c.revision FROM changes c WHERE c.workspace_id = ?1 AND c.step_id = ?2 AND c.kind = 'delete'))`,
+       WHERE r.workspace_id = ?1 AND r.kind = 'update' AND r.before IS NOT NULL
+         AND r.revision IN (${revisionsOfStep()})
+         AND (r.step_id = ?2 OR r.revision IN (${revisionsOfStep("c.kind = 'delete'")}))`,
     )
     .bind(workspaceId, step)
     .all<EntryRecord>();

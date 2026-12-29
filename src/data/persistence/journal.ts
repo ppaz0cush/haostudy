@@ -162,8 +162,11 @@ export const journal = {
     return keys.map((key) => ({ key, text: localStorage.getItem(key) ?? '' }));
   },
 
-  /** What closed tabs have left. It is reserved for this tab until `leave` is called, or until the tab is closed. */
-  async takeAbandoned(): Promise<JournalContent[]> {
+  /**
+   * What closed tabs have left, and how many of them have left something that nobody can read. It is reserved for this tab until `leave`
+   * is called, or until the tab is closed.
+   */
+  async takeAbandoned(): Promise<{ contents: JournalContent[]; unreadable: number }> {
     const keys = new Set([
       ...this.readRaw().map(({ key }) => key),
       ...(await readFiles()).map(({ owner }) => owner),
@@ -177,6 +180,7 @@ export const journal = {
     // Once more, because a tab that was still open until now may have stored another one.
     const unsavedFiles = taken.size > 0 ? await readFiles() : [];
     const contents: JournalContent[] = [];
+    let unreadable = 0;
     for (const [key, release] of taken) {
       const own = unsavedFiles.filter(({ owner }) => owner === key);
       const text = localStorage.getItem(key);
@@ -184,6 +188,7 @@ export const journal = {
       // Files without a journal are the last thing that a tab was saving.
       const workspaceId = content?.workspaceId ?? own.at(-1)?.workspaceId;
       if ((text !== null && !content) || workspaceId === undefined) {
+        if (text !== null) unreadable++;
         release();
         continue;
       }
@@ -201,7 +206,7 @@ export const journal = {
         changes: [...changes, ...(content?.changes ?? [])],
       });
     }
-    return contents;
+    return { contents, unreadable };
   },
 
   /** Call when the changes are in the queue of this tab. Those in `except` stay for a later attempt. */

@@ -164,14 +164,16 @@ describe('the filters of the list', () => {
     await connect('cpt_a', 'cpt_b', 'Connect');
     await ai('PATCH', '/concepts/cpt_b', { title: 'Redis 8' }, 'Redis');
 
-    expect(await titles('?record=cpt_a')).toEqual(['Draw drw_a', 'Write', 'Status']);
+    // In any order: what is drawn has its time from this test, and the clock of the server can differ.
+    const about = async (id: string) => (await titles(`?record=${id}`)).toSorted();
+    expect(await about('cpt_a')).toEqual(['Draw drw_a', 'Status', 'Write']);
     expect(await titles('?record=doc_a')).toEqual(['Write']);
     expect(await titles('?record=cpt_b')).toEqual(['Redis']);
     expect(await titles('?record=cpt_none')).toEqual([]);
     // Undoing is no job of its own. In the trash, a concept still has its text.
     await undo('Write');
     await ai('DELETE', '/concepts/cpt_a', undefined, 'Delete');
-    expect(await titles('?record=cpt_a')).toEqual(['Delete', 'Write', 'Draw drw_a', 'Status']);
+    expect(await about('cpt_a')).toEqual(['Delete', 'Draw drw_a', 'Status', 'Write']);
   });
 });
 

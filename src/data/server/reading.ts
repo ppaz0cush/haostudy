@@ -76,19 +76,28 @@ export async function lookUp(
   workspaceId: string,
   records: readonly { table: TableName; id: Id }[],
 ): Promise<FoundChange[]> {
-  const found: FoundChange[] = [];
-  for (let start = 0; start < records.length; start += MAX_LOOKUP) {
-    const part = records.slice(start, start + MAX_LOOKUP).map(({ table, id }) => ({ table, id }));
-    const answer = await connection.send<{ records: FoundRecord[] }>(
-      'POST',
-      pathOf(workspaceId, 'lookup'),
-      { records: part },
-    );
-    for (const { value, ...record } of answer.records) {
-      found.push({ ...record, value: value && fromWire(record.table, value) } as FoundChange);
+  const found: FoundRecord[] = [];
+  let limit = MAX_LOOKUP;
+  for (let start = 0; start < records.length;) {
+    const part = records.slice(start, start + limit).map(({ table, id }) => ({ table, id }));
+    try {
+      const answer = await connection.send<{ records: FoundRecord[] }>(
+        'POST',
+        pathOf(workspaceId, 'lookup'),
+        { records: part },
+      );
+      found.push(...answer.records);
+      start += part.length;
+    } catch (error) {
+      // They come with their content, which can be long texts. Fewer at once may be possible.
+      if (!(error instanceof ServerFailureError) || limit === 1) throw error;
+      limit = Math.ceil(limit / 10);
     }
   }
-  return found;
+  return found.map(
+    ({ value, ...record }) =>
+      ({ ...record, value: value && fromWire(record.table, value) }) as FoundChange,
+  );
 }
 
 type Tables<K extends TableName> = { [T in K]: StoredRecords[T][] };
