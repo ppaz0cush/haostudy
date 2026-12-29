@@ -178,6 +178,11 @@ The app SHALL open a concept of a board in the side panel and keep the concept i
 - **WHEN** the panel would cover the concept that was opened
 - **THEN** the board moves as far as needed to show it, and no further
 
+#### Scenario: A small window
+
+- **WHEN** a board with a long name and many topics is open in a window of 1,000 pixels, with or without details beside it
+- **THEN** the name is complete, and every button of the board can be reached
+
 ### Requirement: Temporary views
 
 The app SHALL highlight, hide and expand connections without changing the stored board.
