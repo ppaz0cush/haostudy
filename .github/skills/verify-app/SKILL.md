@@ -10,7 +10,7 @@ description: Check a change to HaoStudy in a real browser. Use after changing an
 2. Use the changed feature the way the user would, with a short script in `.tmp`, which Git ignores:
 
    ```js
-   // node .tmp/look.mjs <the address that the server has said>
+   // node .tmp/look.mjs $(cat .wrangler/address)
    import { chromium } from '@playwright/test';
    const address = new URL(process.argv[2]).origin;
    const browser = await chromium.launch();

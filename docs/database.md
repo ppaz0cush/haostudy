@@ -48,7 +48,8 @@ says what a record looks like (`MIGRATIONS` in `src/contract/migrations.ts`).
 
 - Wrangler applies each file once, in the order of their numbers, completely or not at all, and notes it in the table `d1_migrations`.
 - They only add: a table, a column with a default, what everybody should have from the beginning, or what saved views lack since there is a new filter
-  (`0013_board_priority.sql`). That is instant and cannot lose anything. `tests/build/migrations.test.ts` refuses whatever changes or loses a value. The next section says why.
+  (`0013_board_priority.sql`). That is instant and cannot lose anything. `tests/build/migrations.test.ts` tries them with data of every version, and fails when a value there is changed or
+  lost. The next section says why.
 - There is no `ON DELETE CASCADE`. Rebuilding a table would silently delete the rows that refer to it.
 - There is no CHECK for lists of allowed values such as statuses. The application checks them, because SQLite can only change a CHECK by rebuilding the table.
 - `BEGIN` in a trigger has to be in capitals. Cloudflare splits the file into statements by looking for exactly that word, so `begin` works everywhere else and

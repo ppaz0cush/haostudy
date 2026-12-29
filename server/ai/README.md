@@ -67,11 +67,12 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 Then try it with a real AI, best with a small and cheap one: what it understands, all understand. Look at which tools it calls. A long way to a simple answer means
 that a description or an answer lacks something.
 
-**Never with HaoStudy tools that you have yourself:** they lead to the website, with the user's notes. The app of `npm run dev` is another one, at `/mcp` of its own address. A key for
-it comes from its Settings, _AI access_, or while it is stopped from `npm run --silent tool -- create-key <name> --data .wrangler`. One call, as an AI makes it:
+**Never with HaoStudy tools that you have yourself:** they lead to the website, with the user's notes. The app of `npm run dev` is another one, at `/mcp` of the address that it
+says. Once it has the demo content, a key for it comes from its Settings, _AI access_, or while it is stopped from
+`npm run --silent tool -- create-key <name> --data .wrangler`. One call, as an AI makes it:
 
 ```bash
-curl -s http://localhost:5181/mcp -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+curl -s "$(cat .wrangler/address)mcp" -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"query":"redis"}}}'
 ```
 

@@ -9,7 +9,7 @@
 | `npx vitest run <path>`          | unit tests of one module                                                                              | 1 s   |
 | `npx vitest run --project tools` | the tools, with databases and backups in temporary folders. Not part of `check`, but GitHub runs them | 90 s  |
 
-The times are those of a computer with nothing else to do. On a busy one, `check` takes two to three minutes with four workers, and the scenarios ten with two.
+The times are those of a computer with nothing else to do. On a busy one, `check` takes about three minutes with four workers, and the scenarios ten with two.
 
 `check` runs by itself before every commit and merge, and refuses it when something fails (`.githooks`, switched on by
 `npm install`). It looks at the files as they are, not only at what is part of the commit. When nothing but Markdown has changed, only what

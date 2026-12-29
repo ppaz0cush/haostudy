@@ -62,7 +62,7 @@ as "can we go back?" is not an order yet. He has allowed you to push your own br
   ([limits](docs/deployment.md#costs-and-limits)).
 - **His computer** is Windows with WSL. Too many tests at once have brought it down: with several agents, each one needs a worktree with its own `npm ci`,
   and `VITEST_MAX_WORKERS=4 E2E_WORKERS=2`. Its clock can jump back, and `/tmp` is empty after a restart.
-- **A commit takes one to three minutes,** because a hook runs `npm run check` first, except for a rebase, cherry-pick or revert. It does not run the scenarios. Only a draft may
+- **A commit takes up to four minutes,** because a hook runs `npm run check` first, except for a rebase, cherry-pick or revert. It does not run the scenarios. Only a draft may
   contain what does not pass yet (`--no-verify`).
 
 ## Where it is written down

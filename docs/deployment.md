@@ -31,10 +31,7 @@ one that the app uses.
 
 **Merging into `main` publishes, and nobody is asked again.** When "Check" has passed there, the workflow "Deploy" starts by itself. When it has not, nothing is
 published and the website stays as it is. When several changes arrive together, only the newest is published, with all of them in it. A change is finished
-when "Deploy" is green as well, about three minutes after the merge.
-
-**The commit on `main` gets its text at the merge:** `gh pr merge --squash --subject 'feat(boards): …' --body '…'`. Otherwise GitHub makes it from the messages of all commits
-of the branch, and when one of them contains `[skip ci]`, nothing is checked and nothing is published.
+when the website has it, about three minutes after the merge: "Deploy" is green, and `/api/v1/health` there names its commit or a later one.
 
 It builds the app, copies the database into `haostudy-backups`, applies the migrations, publishes the app, and opens it like a visitor: is it
 the expected version, is it protected, does it refuse strangers? It says what it does and prints nothing private. All of it takes one to two minutes. The
@@ -47,6 +44,9 @@ back by itself, because only you know whether something was written since.
 The app can stay open. While Cloudflare copies the database, saving waits for a moment. When something is saved during the copy, it is not exact and is made
 again, for up to some minutes; whoever writes without any pause for that long stops the release, and nothing has changed then. An open page goes on working, and
 asks to be loaded again when it needs something that the new version does not have. What was written is still there afterwards.
+
+**The commit on `main` gets its text at the merge:** `gh pr merge --squash --subject 'feat(boards): …' --body '…'`. Otherwise GitHub makes it from the messages of all commits
+of the branch. When one of them tells GitHub to leave out its checks, for example with `[skip ci]`, nothing is checked and nothing is published.
 
 **By hand:** _Actions, Deploy, Run workflow_ at GitHub publishes the newest commit once more, for example after a failure. `npm run release` does the same from the
 computer of the user when GitHub cannot. It refuses what is not on `main`, or was not checked with success.
@@ -118,7 +118,7 @@ when a daily limit is reached. The app expects status 429 or the number 1027. Do
 ## A complete backup on your computer
 
 Besides the one from the settings, an agent can make one that also has the history, the trash and the files: with a key of the app (_Settings,
-Account_) and `npm run tool -- backup --from https://<address>`, see [backup.md](backup.md). It restores the backup on trial and compares it with the
+AI access_) and `npm run tool -- backup --from https://<address>`, see [backup.md](backup.md). It restores the backup on trial and compares it with the
 website. For the demo content, this took half a minute.
 
 ## When a migration fails
