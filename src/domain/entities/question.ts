@@ -35,7 +35,7 @@ export interface Question extends EditableTimestamps, Archivable {
   confidence: Confidence | null;
   lastReviewedAt: IsoDateTime | null;
   reviewCount: number;
-  /** Where the question comes from, such as the problem at LeetCode. They are visible before the answer is. */
+  /** Not shown any more, but kept: backups, the history and AIs that were connected before have it. */
   references: readonly ExternalReference[];
 }
 

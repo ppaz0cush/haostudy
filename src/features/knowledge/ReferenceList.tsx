@@ -62,20 +62,6 @@ export function ReferenceList({ references, onChange }: ReferenceListProps) {
   );
 }
 
-/** The same links where they are only read. Nothing when there are none. */
-export function ReferenceLinks({ references }: Pick<ReferenceListProps, 'references'>) {
-  if (references.length === 0) return null;
-  return (
-    <ul aria-label="References" className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-      {references.map((reference) => (
-        <li key={reference.id} className="flex min-w-0">
-          <ReferenceLink reference={reference} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 const ReferenceLink = ({ reference: { title, url } }: { reference: ExternalReference }) => (
   <a
     href={url}

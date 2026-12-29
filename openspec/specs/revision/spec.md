@@ -45,7 +45,7 @@ The app SHALL show one question at a time, with a field for sketching an attempt
 #### Scenario: Nothing helps with the answer
 
 - **WHEN** a question appears
-- **THEN** only its wording and its links are shown, without topics, priority, status, confidence and last review
+- **THEN** only its wording is shown, without topics, priority, status, confidence and last review
 - **AND** they appear below it together with the answer, and the wording stays where it is
 
 #### Scenario: Keyboard flow

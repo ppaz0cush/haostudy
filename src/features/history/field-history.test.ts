@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeValue, type Details } from './fields';
+import { describeValue, fieldsOf, type Details } from './fields';
 import { findChanges } from './field-history';
 
 type State = Parameters<typeof findChanges>[0][number];
@@ -23,8 +23,12 @@ const states = (...found: ({ kind?: State['kind'] } & Details)[]): State[] =>
     value: { ...PRESENT, ...details },
   }));
 
-const listed = (found: readonly State[], present = PRESENT) =>
-  findChanges(found, present).map(({ kind, fields, before }) => [
+const listed = (
+  found: readonly State[],
+  present = PRESENT,
+  collection: Parameters<typeof fieldsOf>[0] = 'questions',
+) =>
+  findChanges(found, present, fieldsOf(collection)).map(({ kind, fields, before }) => [
     kind,
     ...fields.map((field) => [field, before[field]]),
   ]);
@@ -86,6 +90,14 @@ describe('findChanges', () => {
         present,
       ),
     ).toEqual([['update', ['note', 'Forgot the leader']]]);
+  });
+
+  it('shows references only of concepts, because questions do not have them in the app any more', () => {
+    const references = [{ id: 'ref_1', title: 'Docs', url: 'https://redis.io/' }];
+    const found = states({ references });
+    const present = { ...PRESENT, references: [] };
+    expect(listed(found, present, 'questions')).toEqual([]);
+    expect(listed(found, present, 'concepts')).toEqual([['update', ['references', references]]]);
   });
 });
 

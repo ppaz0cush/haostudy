@@ -149,14 +149,14 @@ The app SHALL keep one note per question for what to remember next time, such as
 - **WHEN** the user closes the page or goes to another question right after typing
 - **THEN** the note is complete and belongs to the question it was written for
 
-### Requirement: Links
+### Requirement: No references
 
-The app SHALL keep links to where a question comes from, such as the problem at LeetCode or an article, as concepts have them.
+The app SHALL NOT show references of a question, neither on its page nor while practicing nor in its history. It SHALL keep those that are stored, in the data and in backups, and SHALL still accept them from programs and AIs, which are told to leave them out.
 
-#### Scenario: Before the answer
+#### Scenario: A question that has some
 
-- **WHEN** a question with links is opened or practiced and its answer is still hidden
-- **THEN** its links are shown, because they lead to the task and not to the user's answer
+- **WHEN** a question with references from an earlier version, a backup or an AI is opened or practiced
+- **THEN** they are not shown, and they are still stored after the question was changed
 
 ### Requirement: Mentioned in
 

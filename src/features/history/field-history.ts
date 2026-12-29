@@ -1,6 +1,6 @@
 import type { EarlierRecord } from '@/data';
 import { isSame } from '@/domain';
-import { FIELD_NAMES, type Details, type FieldName } from './fields';
+import type { Details, FieldName } from './fields';
 
 /** One change of a record, with what these fields contained before. */
 export interface FieldChange extends Pick<EarlierRecord, 'revision' | 'kind' | 'at' | 'actor'> {
@@ -12,14 +12,19 @@ type State = Omit<EarlierRecord, 'value'> & { value: Details };
 
 /**
  * What was changed, latest first. The server keeps complete records; this finds the fields that differ from what
- * came after. `states` is ordered the same way, and `present` is the record as it is now.
+ * came after. `states` is ordered the same way, and `present` is the record as it is now, and `names` are
+ * the fields to look at.
  */
-export function findChanges(states: readonly State[], present: Details): FieldChange[] {
+export function findChanges(
+  states: readonly State[],
+  present: Details,
+  names: readonly FieldName[],
+): FieldChange[] {
   let newer = present;
   const changes: FieldChange[] = [];
   for (const [index, state] of states.entries()) {
     const { value, kind, revision, at, actor } = state;
-    const fields = FIELD_NAMES.filter(
+    const fields = names.filter(
       (field) =>
         isWorthShowing(field, value, newer) &&
         // An overruled edit is kept as a whole record, so it also has old values that nobody edited then.

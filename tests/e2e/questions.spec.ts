@@ -532,24 +532,22 @@ test.describe('questions', () => {
     await expect(note).toHaveValue('Weak: routing keys');
   });
 
-  test('a question leads to where it comes from, also before its answer is revealed', async ({
-    page,
-  }) => {
-    await page.getByLabel('Filter questions').fill('fan out invoices');
+  test('references that a question still has are not shown anywhere', async ({ page }) => {
+    // The demo content has a link for this one.
+    await page.getByLabel('Filter questions').fill('rate limiter that allows 100 requests');
     await grid(page).getByRole('link').first().click();
-    await panel(page).getByRole('button', { name: 'Add link' }).click();
-    await page.getByRole('textbox', { name: 'Address' }).fill('leetcode.com/problems/lru-cache');
-    await page.getByRole('textbox', { name: 'Title' }).fill('LeetCode 146');
-    await page.keyboard.press('Enter');
-    const link = page.getByRole('link', { name: 'LeetCode 146' });
-    await expect(link).toHaveAttribute('href', 'https://leetcode.com/problems/lru-cache');
-
-    await reload(page);
-    await expect(panel(page).getByRole('button', { name: /Reveal answer/ })).toBeVisible();
-    await expect(link).toBeVisible();
+    const reveal = page.getByRole('button', { name: /Reveal answer/ });
+    const reference = page.getByRole('link', { name: 'Distributed rate limiter, Hello Interview' });
+    await expect(panel(page).getByText('Reviewed', { exact: true })).toBeVisible();
+    await expect(panel(page).getByText('References')).toHaveCount(0);
+    await expect(panel(page).getByRole('button', { name: 'Add link' })).toHaveCount(0);
+    await expect(reference).toHaveCount(0);
     await page.getByRole('button', { name: 'Practice these' }).click();
-    await expect(page.getByRole('button', { name: 'Reveal answer' })).toBeVisible();
-    await expect(link).toBeVisible();
+    await expect(reveal).toBeVisible();
+    await expect(reference).toHaveCount(0);
+    await reveal.click();
+    await expect(reveal).toHaveCount(0);
+    await expect(reference).toHaveCount(0);
   });
 
   test('archived and deleted questions disappear and can be brought back', async ({ page }) => {

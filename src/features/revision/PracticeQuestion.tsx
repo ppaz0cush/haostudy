@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { loadDocument, useEntities, useQuestion } from '@/data';
 import { confidenceLabel, type Confidence, type Id, type Question } from '@/domain';
-import { PriorityBadge, ReferenceLinks, StatusBadge } from '@/features/knowledge';
+import { PriorityBadge, StatusBadge } from '@/features/knowledge';
 import {
   AnswerReader,
   BeginAttempt,
@@ -118,7 +118,6 @@ export function PracticeQuestion({ session, questionId }: PracticeQuestionProps)
               <h2 className="text-2xl leading-snug font-semibold whitespace-pre-line">
                 {question.title}
               </h2>
-              <ReferenceLinks references={question.references} />
               {revealed ? (
                 <>
                   {/* Below, so that the question stays where it is. Before, they would help with the answer. */}

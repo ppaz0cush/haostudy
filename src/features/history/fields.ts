@@ -39,7 +39,11 @@ export const FIELD_LABELS = {
 
 export type FieldName = keyof typeof FIELD_LABELS;
 
-export const FIELD_NAMES = Object.keys(FIELD_LABELS) as FieldName[];
+const FIELD_NAMES = Object.keys(FIELD_LABELS) as FieldName[];
+
+/** Questions still store references, but the app does not show them, so restoring them would do nothing visible. */
+export const fieldsOf = (collection: DetailOwner['collection']): readonly FieldName[] =>
+  collection === 'questions' ? FIELD_NAMES.filter((name) => name !== 'references') : FIELD_NAMES;
 
 type Names = Pick<EntityState, 'topics' | 'subpages' | 'concepts'>;
 

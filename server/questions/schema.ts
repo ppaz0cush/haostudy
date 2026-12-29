@@ -53,9 +53,9 @@ const content = {
   priority: priorityField,
 };
 const REFERENCES =
-  'Addresses outside of HaoStudy that the question comes from, such as the problem at LeetCode. The user sees them before the answer';
+  'Not used any more: the app does not show it to the user, and only keeps it. A link that he should see belongs in the answer';
 const references = z.array(sentReferenceSchema).meta({
-  description: `${REFERENCES}. The list is replaced as a whole, so send all of them`,
+  description: `${REFERENCES}. Leave it out`,
 });
 const confidence = confidenceField.nullable().meta({
   description: `How well the user could answer the last time: ${SCALE}. Null: not rated yet. Below 4, the question needs practice`,
@@ -93,7 +93,7 @@ export const questionSchema = named(
     conceptIds: ['cpt_cache_aside'],
     status: 'learning',
     priority: 'high',
-    references: [{ id: 'ref_01', title: 'Design a cache', url: 'https://example.com/cache' }],
+    references: [],
     confidence: 2,
     lastReviewedAt: '2026-12-18T08:12:40.000Z',
     reviewCount: 3,
