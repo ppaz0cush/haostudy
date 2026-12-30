@@ -199,7 +199,7 @@ describe('everybody', () => {
   it('is told in plain words when it does not work, and only what could be a page asks the database', async () => {
     const { sendPublicPage } = await import('./public');
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const broken = new Proxy({}, { get: () => () => expect.unreachable() }) as D1Database;
+    const broken = { prepare: () => expect.unreachable() } as unknown as D1Database;
     const ask = (path: string) =>
       sendPublicPage(new Request(`https://render.example${path}`), { ...env, DB: broken });
     expect((await ask('/not a link')).status).toBe(404);
@@ -215,7 +215,7 @@ describe('everybody', () => {
 describe('the door', () => {
   it('passes on what HaoStudy says, and says so itself when that does not answer', async () => {
     const request = () =>
-      new Request('https://render.example/kafka') as Parameters<typeof door.fetch>[0];
+      new Request<unknown, IncomingRequestCfProperties>('https://render.example/kafka');
     const PAGES = { fetch: async () => new Response('a page') } as unknown as Fetcher;
     expect(await (await door.fetch(request(), { PAGES })).text()).toBe('a page');
 

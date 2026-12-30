@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Bot,
+  Globe,
   Keyboard,
   Moon,
   PanelLeft,
@@ -19,7 +20,7 @@ import { SHORTCUTS } from '@/shared/shortcuts';
 import { MAIN_PAGES, OTHER_PAGES } from './pages';
 import { toggleSidebar, useDialogs } from './shell-store';
 import { useCurrentSubpage } from './SubpageLinks';
-import { OTHER, switchWorkspace, WORKSPACES } from './switch-workspace';
+import { switchWorkspace, VIA_DRAFT_KEYS, WORKSPACES } from './switch-workspace';
 
 export interface Command {
   id: string;
@@ -75,10 +76,17 @@ export function useCommands(): Command[] {
     })),
     {
       id: 'switch-workspace',
-      label: `Go to ${WORKSPACES[OTHER].name}`,
+      label: `Go to ${WORKSPACES[VIA_DRAFT_KEYS].name}`,
       icon: ArrowLeftRight,
       shortcut: SHORTCUTS.switchWorkspace.keys,
-      run: () => void switchWorkspace(),
+      run: () => void switchWorkspace(VIA_DRAFT_KEYS),
+    },
+    {
+      id: 'go-render',
+      label: `Go to ${WORKSPACES.render.name}`,
+      icon: Globe,
+      shortcut: SHORTCUTS.goRender.keys,
+      run: () => void switchWorkspace('render'),
     },
     ...(SPACE === 'draft'
       ? DRAFT_ACTIONS.map(({ id, label, icon, run }) => ({

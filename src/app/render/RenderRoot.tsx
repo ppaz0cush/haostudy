@@ -1,0 +1,88 @@
+import { StrictMode, useEffect, useState } from 'react';
+import { readAccount, SignedOutError, useAccess } from '@/data';
+import { loadRenderPages, useRender } from '@/data/render';
+import { AccessDialog, SignInForm } from '@/features/account';
+import { PageList } from '@/features/render';
+import { useApplyPreferences } from '@/shared/preferences';
+import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
+import { Loading, LoadProblem } from '@/shared/ui/feedback';
+import { reasonOf } from '@/shared/lib/format';
+import { OverlayHost } from '@/shared/ui/OverlayHost';
+import { StartPanel } from '@/shared/ui/StartPanel';
+import { Toaster } from '@/shared/ui/Toaster';
+import { TooltipProvider } from '@/shared/ui/Tooltip';
+import { switchWorkspace } from '../shell/switch-workspace';
+import { WorkspaceSwitcher } from '../shell/WorkspaceSwitcher';
+
+/** What keeps the list from being shown. */
+type Obstacle =
+  { type: 'signed-out' } | { type: 'no-password' } | { type: 'error'; reason: string };
+
+async function findObstacle(): Promise<Obstacle | null> {
+  try {
+    await loadRenderPages();
+    return null;
+  } catch (error) {
+    if (!(error instanceof SignedOutError)) return { type: 'error', reason: reasonOf(error) };
+  }
+  // It has a screen of its own here.
+  useAccess.setState({ problem: null });
+  try {
+    return { type: (await readAccount()).password ? 'signed-out' : 'no-password' };
+  } catch (error) {
+    return { type: 'error', reason: reasonOf(error) };
+  }
+}
+
+/** Render has a page of its own (`render.html`). It starts nothing of the workspaces, and only shares the sign-in and the look with them. */
+export function RenderRoot() {
+  useApplyPreferences();
+  return (
+    <StrictMode>
+      <TooltipProvider delay={450}>
+        <Start />
+        <OverlayHost />
+        <AccessDialog />
+        <Toaster />
+      </TooltipProvider>
+    </StrictMode>
+  );
+}
+
+function Start() {
+  const pages = useRender((state) => state.pages);
+  const [obstacle, setObstacle] = useState<Obstacle | null>(null);
+  useEffect(() => void findObstacle().then(setObstacle), []);
+  const start = () => {
+    setObstacle(null);
+    void findObstacle().then(setObstacle);
+  };
+  useShortcut(SHORTCUTS.switchWorkspace.keys, () => void switchWorkspace('draft'));
+  useShortcut(SHORTCUTS.goRender.keys, () => void switchWorkspace('main'));
+
+  if (pages) return <PageList pages={pages} switcher={<WorkspaceSwitcher />} />;
+  switch (obstacle?.type) {
+    case 'signed-out':
+      return (
+        <StartPanel title="Sign in to HaoStudy">
+          <SignInForm onSignedIn={start} />
+        </StartPanel>
+      );
+    case 'no-password':
+      return (
+        <StartPanel title="HaoStudy has no password yet">
+          <a href="/" className="text-accent hover:underline">
+            Open HaoStudy and choose one
+          </a>
+        </StartPanel>
+      );
+    case 'error':
+      return (
+        <main className="flex h-full items-center justify-center">
+          <LoadProblem reason={obstacle.reason} onRetry={start} />
+        </main>
+      );
+    case undefined:
+      return <Loading label="Opening Render…" className="h-full" />;
+  }
+}

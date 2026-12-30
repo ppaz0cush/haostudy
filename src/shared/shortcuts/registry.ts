@@ -30,6 +30,7 @@ export const SHORTCUTS = {
   goRevision: { keys: 'g r', label: 'Revision', group: 'Go to', isAboutQuestions: true },
   goSettings: { keys: 'g s', label: 'Settings', group: 'Go to' },
   switchWorkspace: { keys: 'g d', label: 'Draft, or back from it', group: 'Go to' },
+  goRender: { keys: 'g v', label: 'Render, or back from it', group: 'Go to' },
 
   tableFilter: { keys: '/', label: 'Focus the filter', group: 'Tables' },
   tableEnter: { keys: 'arrowdown', label: 'Go to the rows', group: 'Tables' },

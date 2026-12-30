@@ -14,7 +14,7 @@ import { MAIN_PAGES, OTHER_PAGES, type AppPage } from './pages';
 import { SaveIndicator } from './SaveIndicator';
 import { SubpageLinks } from './SubpageLinks';
 import { toggleSidebar, useDialogs, useShell } from './shell-store';
-import { WorkspaceSwitcher, WorkspaceSwitcherIcon } from './WorkspaceSwitcher';
+import { WorkspaceSwitcher, WorkspaceSwitcherIcons } from './WorkspaceSwitcher';
 
 const ITEM =
   'flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-fg-muted hover:bg-hover hover:text-fg';
@@ -45,7 +45,7 @@ export function Sidebar() {
           shortcut={SHORTCUTS.toggleSidebar.keys}
           onClick={toggleSidebar}
         />
-        <WorkspaceSwitcherIcon />
+        <WorkspaceSwitcherIcons />
         <IconButton
           icon={Search}
           label="Search"

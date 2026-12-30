@@ -11,7 +11,7 @@ import { isSame } from '@/domain';
 import { ServerFailureError, UnsuitableBatchError, type ReplaceOptions } from '../gateway/types';
 import { RequestError, type Connection } from './connection';
 import { checksumOf, PARALLEL_FILES, uploadFile } from './files';
-import { mapInParallel } from './parallel';
+import { mapInParallel } from '@/shared/lib/parallel';
 import { pathOf, readTable } from './reading';
 import { repairText, toWire } from './wire';
 

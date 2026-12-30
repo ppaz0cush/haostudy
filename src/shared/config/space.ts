@@ -6,3 +6,10 @@ export const SPACE: Space = spaceAt(globalThis.location?.pathname ?? '/');
 export const BASE = SPACE === 'draft' ? DRAFT_PATH : '';
 /** Nothing in Draft is practiced. Whatever is about questions, practice or revision asks this before it shows itself. */
 export const HAS_QUESTIONS = SPACE === 'main';
+
+/** Render has a page of its own (`render.html`) and belongs to no workspace: docs/decisions/0019-render.md */
+export const RENDER_PATH = '/render';
+/** The places of the app between which the user goes at the top left. */
+export type Tab = Space | 'render';
+/** Where this page is. As with the workspace, going to another one loads the page anew. */
+export const TAB: Tab = globalThis.location?.pathname === RENDER_PATH ? 'render' : SPACE;

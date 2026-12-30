@@ -31,18 +31,15 @@ export function toast({ title, description, action, id }: ToastOptions): void {
     description,
     timeout: UI.toastDuration,
     onRemove: () => offers.delete(toastId),
-    ...(action
-      ? {
-          actionProps: {
-            children: action.label,
-            onClick: () => {
-              const outcome = action.onClick();
-              toastManager.close(toastId);
-              if (outcome && !outcome.done) toastUndo('undone', outcome);
-            },
-          },
-        }
-      : {}),
+    // Also without one: otherwise the button of the toast that this one replaces would stay.
+    actionProps: action && {
+      children: action.label,
+      onClick: () => {
+        const outcome = action.onClick();
+        toastManager.close(toastId);
+        if (outcome && !outcome.done) toastUndo('undone', outcome);
+      },
+    },
   });
   if (action?.onClick.isPossible) offers.set(toastId, action.onClick.isPossible);
 }

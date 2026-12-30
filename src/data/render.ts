@@ -1,0 +1,177 @@
+import { z } from 'zod';
+import { create } from 'zustand';
+import type { NewRenderPage, RenderPage, RenderPageChange, RenderPages } from '@/contract';
+import { mapInParallel } from '@/shared/lib/parallel';
+import { connection } from './account';
+import { RequestError } from './server/connection';
+import { checksumOf } from './server/files';
+import { createZip, openZip } from './zip';
+
+/**
+ * The pages of Render. They are apart from everything else in this folder: they belong to no workspace, and are saved at once instead of waiting in the queue. So
+ * Render works without loading the knowledge of the user.
+ */
+interface RenderState {
+  /** Null until they were loaded. */
+  pages: readonly RenderPage[] | null;
+  /** Where everybody finds them: a page is at `<address>/<link>`. */
+  address: string;
+}
+export const useRender = create<RenderState>()(() => ({ pages: null, address: '' }));
+
+const show = (change: (pages: readonly RenderPage[]) => readonly RenderPage[]): void =>
+  useRender.setState(({ pages }) => ({ pages: pages && change(pages) }));
+/** Only what it names. Another change of the same page can be on its way, and stays visible. */
+const showChange = (id: string, change: Partial<RenderPage>): void =>
+  show((pages) => pages.map((page) => (page.id === id ? { ...page, ...change } : page)));
+
+/** How many changes this tab has made. A list that was asked for before the last one may not know it. */
+let changes = 0;
+
+export async function loadRenderPages(): Promise<void> {
+  const before = changes;
+  const answer = await connection.get<RenderPages>('/render/pages');
+  if (before === changes) useRender.setState(answer);
+  else await loadRenderPages();
+}
+
+interface Change<T> {
+  /** Called again when the server has it: a list from in between does not know it yet. */
+  show: () => void;
+  send: () => Promise<T>;
+  takeBack: () => void;
+}
+
+/** Shows a change before the server has it, and takes it back when that does not work. */
+async function save<T>({ show: showIt, send, takeBack }: Change<T>): Promise<T> {
+  changes++;
+  showIt();
+  try {
+    const answer = await send();
+    changes++;
+    showIt();
+    return answer;
+  } catch (error) {
+    changes++;
+    takeBack();
+    // Another tab may have been faster, and then this one shows something that is outdated.
+    void loadRenderPages().catch(() => {});
+    throw error;
+  }
+}
+
+export async function changeRenderPage(
+  page: RenderPage,
+  change: RenderPageChange,
+): Promise<RenderPage> {
+  const { id, title, link, sha256, isArchived } = page;
+  const before = { title, link, sha256, isArchived };
+  const changed = Object.keys(change) as (keyof RenderPageChange)[];
+  const saved = await save({
+    show: () => showChange(id, change),
+    send: () => connection.send<RenderPage>('PATCH', `/render/pages/${id}`, change),
+    takeBack: () =>
+      showChange(id, Object.fromEntries(changed.map((field) => [field, before[field]]))),
+  });
+  showChange(id, { size: saved.size, updatedAt: saved.updatedAt });
+  return saved;
+}
+
+/** For good. */
+export async function deleteRenderPage(page: RenderPage): Promise<void> {
+  const without = (pages: readonly RenderPage[]) => pages.filter(({ id }) => id !== page.id);
+  await save({
+    show: () => show(without),
+    send: () => connection.send('DELETE', `/render/pages/${page.id}`),
+    takeBack: () => show((pages) => [page, ...without(pages)]),
+  });
+}
+
+async function store(html: Blob): Promise<string> {
+  const sha256 = await checksumOf(html);
+  await connection.putFile(`/files/${sha256}`, html);
+  return sha256;
+}
+
+/** Everybody can open it from now on. With the same id, it can be tried again when the answer was lost. */
+export async function addRenderPage(
+  html: Blob,
+  details: Omit<NewRenderPage, 'sha256'>,
+): Promise<RenderPage> {
+  const sha256 = await store(html);
+  const page = await connection.send<RenderPage>('POST', '/render/pages', { ...details, sha256 });
+  changes++;
+  show((pages) => [page, ...pages.filter(({ id }) => id !== page.id)]);
+  return page;
+}
+
+export const replaceRenderPage = async (page: RenderPage, html: Blob): Promise<RenderPage> =>
+  changeRenderPage(page, { sha256: await store(html) });
+
+/** Whether another page has the link, which somebody has given it in the meantime. */
+export const isLinkTaken = (error: unknown): boolean =>
+  error instanceof RequestError && error.code === 'link_taken';
+
+/** The HTML as a file. The server never sends it as a page to this address, where it could do whatever the user can. */
+export const readRenderPage = ({ sha256 }: RenderPage): Promise<Blob> =>
+  connection.getFile(`/backup/files/${sha256}`);
+
+/** A page as it is in an archive. */
+export interface ArchivedPage {
+  /** Without its folder. */
+  file: string;
+  html: Blob;
+  title?: string | undefined;
+  isArchived?: boolean | undefined;
+  createdAt?: string | undefined;
+}
+
+const LIST = 'pages.json';
+/** The site from before Render has made the same list, so what was downloaded there can be added here. */
+const listSchema = z.array(
+  z.object({
+    file: z.string(),
+    title: z.string().optional().catch(undefined),
+    status: z.enum(['active', 'archived']).optional().catch(undefined),
+    createdAt: z.iso.datetime().optional().catch(undefined),
+  }),
+);
+
+/** All pages in one file, which `readRenderArchive` can read again. */
+export async function createRenderArchive(pages: readonly RenderPage[]): Promise<Blob> {
+  const list = pages.map(({ link, title, isArchived, createdAt }) => ({
+    file: `${link}.html`,
+    title,
+    status: isArchived ? 'archived' : 'active',
+    createdAt,
+  }));
+  const contents = await mapInParallel(pages, 4, readRenderPage);
+  const { file, skipped } = await createZip([
+    { path: LIST, content: new Blob([JSON.stringify(list, null, 2)]) },
+    ...contents.map((content, index) => ({ path: list[index]!.file, content, compress: true })),
+  ]);
+  if (skipped.length > 0) throw new Error(`${skipped.join(', ')} could not be read`);
+  return file;
+}
+
+/** The pages in an archive, whoever has made it. */
+export async function readRenderArchive(archive: Blob): Promise<ArchivedPage[]> {
+  const entries = await openZip(archive);
+  const text = await (await entries.get(LIST)?.())?.text();
+  const known = listSchema.safeParse(text ? JSON.parse(text) : []).data ?? [];
+  const pages: ArchivedPage[] = [];
+  for (const [path, read] of entries) {
+    // macOS adds a second file to each, which only describes it.
+    if (!/\.html?$/i.test(path) || path.startsWith('__MACOSX/')) continue;
+    const { title, status, createdAt } = known.find(({ file }) => file === path) ?? {};
+    const isArchived = status === 'archived';
+    pages.push({
+      file: path.split('/').at(-1)!,
+      html: await read(),
+      title,
+      isArchived,
+      createdAt,
+    });
+  }
+  return pages;
+}
