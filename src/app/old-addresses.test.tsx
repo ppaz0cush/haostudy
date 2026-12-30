@@ -45,7 +45,8 @@ it('leads to the present address when somebody goes back to an old one', async (
   window.history.back();
   await isBack;
   expect(here()).toBe('/main/trash#old');
+  // The router is there when it has loaded the code of that page, which takes seconds on a busy computer.
   await expect
-    .poll(() => router.state.location)
+    .poll(() => router.state.location, { timeout: 60_000 })
     .toMatchObject({ pathname: '/main/trash', hash: '#old' });
 });
