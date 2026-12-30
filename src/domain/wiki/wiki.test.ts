@@ -11,7 +11,6 @@ import {
   pastedLink,
   patch,
   revertWiki,
-  sectionBlocks,
   sectionsOf,
   sectionWith,
   startWikiTx,
@@ -141,7 +140,7 @@ it('numbers headings and knows the diagrams below each of them', () => {
   expect(sections[1]!.diagramIds).toEqual(['dgm_1']);
 });
 
-it('finds a section with what is below it, also from a block within it', () => {
+it('finds the section that a block is in', () => {
   const blocks = [
     block('heading', { level: 2 }, 'One'),
     block('heading', { level: 3 }, 'Deep'),
@@ -149,13 +148,8 @@ it('finds a section with what is below it, also from a block within it', () => {
     block('heading', { level: 3 }, 'Also deep'),
     block('heading', { level: 2 }, 'Two'),
   ];
-  const [one, deep, words] = blocks;
-  expect(sectionBlocks(blocks, one!.id)).toEqual(blocks.slice(0, 4));
-  expect(sectionBlocks(blocks, deep!.id)).toEqual(blocks.slice(1, 3));
-  const folded = { ...block('toggleListItem', {}, 'Fold'), children: blocks };
-  expect(sectionBlocks([folded], deep!.id)).toEqual(blocks.slice(1, 3));
   const sections = sectionsOf(blocks);
-  expect(sectionWith(blocks, sections, words!.id)?.text).toBe('Deep');
+  expect(sectionWith(blocks, sections, blocks[2]!.id)?.text).toBe('Deep');
   expect(sectionWith(blocks, sections, 'gone')?.text).toBe('One');
 });
 

@@ -53,6 +53,8 @@ interface EditableDocumentProps {
   isLast?: boolean;
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
+  /** The heading of the only section that is shown. Everything without it. */
+  onlySection?: Id | null;
   /** More for the menu of a block. */
   blockActions?: BlockActions;
   /** Where to go in the text. */
@@ -86,6 +88,7 @@ function OpenDocument({
   autoFocus,
   isLast,
   offersTemplates,
+  onlySection,
   blockActions,
   passage,
   takeTyped,
@@ -142,6 +145,7 @@ function OpenDocument({
           autoFocus={autoFocus || startsAgain}
           isLast={isLast}
           offersTemplates={offersTemplates}
+          onlySection={onlySection}
           blockActions={blockActions}
           takeTyped={takeTyped}
           onChange={(blocks, basedOn) => {
@@ -153,7 +157,7 @@ function OpenDocument({
             }
           }}
         />
-      ) : stored ? (
+      ) : stored && (hasFailed || !onlySection) ? (
         <DocumentReader blocks={stored} className={hasFailed ? undefined : 'doc-pending'} />
       ) : (
         !hasFailed && <Loading />

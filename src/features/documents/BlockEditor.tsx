@@ -2,7 +2,7 @@ import '@blocknote/shadcn/style.css';
 import { SyntaxHighlightingExtension } from '@blocknote/core/extensions';
 import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { addAttachment, resolveAttachmentUrl } from '@/data';
 import { isEmptyDocument, isSame, mergeBlocks, type DocBlock, type Id } from '@/domain';
 import { UI } from '@/shared/config/ui-config';
@@ -25,6 +25,7 @@ import { findWaitingLine, showOutsideChange } from './outside-changes';
 import { keepOutsideText } from './outside-text';
 import { pasteContent } from './pasted-content';
 import { insertImageFile, storeInsertedImages } from './pasted-images';
+import { continueSection, showPart, showSection } from './shown-part';
 import { StartLine } from './StartLine';
 
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
@@ -42,6 +43,8 @@ export interface BlockEditorProps {
   isLast?: boolean;
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
+  /** The heading of the only section that is shown, and can be changed. */
+  onlySection?: Id | null | undefined;
   /** More for the menu of a block. */
   blockActions?: BlockActions | undefined;
   placeholder: string;
@@ -57,6 +60,7 @@ export function BlockEditor({
   autoFocus,
   isLast,
   offersTemplates,
+  onlySection = null,
   blockActions,
   placeholder,
   takeTyped,
@@ -68,7 +72,7 @@ export function BlockEditor({
 
   const editor: DocumentEditor = useCreateBlockNote({
     schema,
-    extensions: [syntaxHighlighter, keepOutsideText],
+    extensions: [syntaxHighlighter, keepOutsideText, showPart],
     initialContent: stored?.length ? toEditor(stored) : undefined,
     uploadFile: async (file, blockId) => {
       const url = addAttachment(file);
@@ -93,6 +97,9 @@ export function BlockEditor({
     },
     tables: { headers: true, cellBackgroundColor: true, cellTextColor: true, splitCells: true },
   });
+
+  // Before the first picture, so that the others are never seen.
+  useLayoutEffect(() => showSection(editor, onlySection), [editor, onlySection]);
 
   const goOnTyping = useEffectEvent(() => {
     const typed = takeTyped();
@@ -171,6 +178,16 @@ export function BlockEditor({
           }
         }}
         onMouseDownCapture={(event) => {
+          if (onlySection && (event.target as Element).matches('.bn-editor')) {
+            const last = [
+              ...event.currentTarget.querySelectorAll('.bn-block-outer:not(.doc-hidden)'),
+            ].at(-1);
+            if (last && event.clientY < last.getBoundingClientRect().bottom) return;
+            continueSection(editor);
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
           // The editor would add an empty line with each click below the text.
           if (!(event.target as Element).matches('.bn-trailing-block')) return;
           if (!continueLastLine(editor)) return;
@@ -198,7 +215,12 @@ export function BlockEditor({
         formattingToolbar={false}
         linkToolbar={false}
         sideMenu={!blockActions}
-        className={cn('doc-editor', isLast && 'doc-editor-last', startsEmpty && 'doc-editor-start')}
+        className={cn(
+          'doc-editor',
+          isLast && 'doc-editor-last',
+          onlySection && 'doc-editor-part',
+          startsEmpty && 'doc-editor-start',
+        )}
         data-testid="document-editor"
       >
         <BlockMenu editor={editor} ownerId={ownerId} />

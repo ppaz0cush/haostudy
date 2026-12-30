@@ -22,11 +22,11 @@ import { ArticleHeader, ArticleTitle } from './ArticleHeader';
 import { ArticleMentions } from './ArticleMentions';
 import { DiagramPane } from './DiagramPane';
 import { Divider } from './Divider';
-import { EditSectionButton, ShowAllButton, SectionReader } from './OnlySection';
+import { ShowAllButton } from './OnlySection';
 import { Diagrams, Outline } from './Outline';
 import { useKeptScroll } from './use-kept-scroll';
 import { useReadSection } from './use-read-section';
-import { useBlocks, WikiText } from './wiki-text';
+import { NOT_LOADED, useBlocks, WikiText } from './wiki-text';
 import { toggleOnlySection, useReader } from './wiki-view';
 
 const LEFT = [
@@ -77,6 +77,8 @@ export function ArticleView({
   });
   /** The section that is being read in the full notes, until the user goes somewhere else. */
   const [read, setRead] = useState<{ visit: string; section: Section } | null>(null);
+  /** The only section that is shown. The same one while he writes, even when its heading is gone for a moment. */
+  const [held, setHeld] = useState<{ visit: string; section: Id | undefined } | null>(null);
   const { ref: leftRef, isReturning: isLeftReturning } = useKeptScroll<HTMLDivElement>(
     `left ${left}`,
   );
@@ -110,7 +112,11 @@ export function ArticleView({
   const right = left === 'outline' && !wanted && !isPinned ? 'notes' : 'diagram';
   const home = sections.find(({ diagramIds }) => diagram && diagramIds.includes(diagram.id));
   const here = isReading ? read.section.blockId : (blockId ?? (wanted && home?.blockId) ?? null);
-  const chosen = isAlone ? sectionWith(blocks, sections, here)?.blockId : undefined;
+  const isLoaded = !article.documentId || blocks !== NOT_LOADED;
+  if (isAlone && isLoaded && held?.visit !== visit) {
+    setHeld({ visit, section: sectionWith(blocks, sections, here)?.blockId });
+  } else if (!isAlone && held) setHeld(null);
+  const chosen = isAlone ? held?.section : undefined;
   const present = chosen ?? here;
 
   const go = (place: ArticlePlace) => {
@@ -248,17 +254,17 @@ export function ArticleView({
                 {right === 'notes' ? (
                   <>
                     <div className="flex min-h-11 shrink-0 items-center justify-end gap-1 px-3">
-                      {isAlone && <EditSectionButton onEdit={switchAlone} />}
                       {isAlone && <ShowAllButton onLeave={switchAlone} />}
                       {focusButton}
                     </div>
                     <div ref={rightRef} className="min-h-0 flex-1 overflow-y-auto px-10 pb-24">
                       <div className="mx-auto max-w-(--doc-width)">
-                        {isAlone ? (
-                          <SectionReader blocks={blocks} sectionId={chosen} />
-                        ) : (
-                          <WikiText table="articles" id={id} passage={rightText} />
-                        )}
+                        <WikiText
+                          table="articles"
+                          id={id}
+                          passage={rightText}
+                          onlySection={chosen ?? null}
+                        />
                       </div>
                     </div>
                   </>

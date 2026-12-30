@@ -103,6 +103,15 @@
   content: '';
 }
 
+.doc-editor .doc-hidden,
+.doc-editor-part .bn-trailing-block {
+  display: none;
+}
+.doc-editor-part.doc-editor-last .bn-editor::after {
+  display: block;
+  height: 45vh;
+}
+
 .doc-editor .bn-editor.bn-editor {
   padding-inline: 0;
   background: transparent;

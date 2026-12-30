@@ -3,11 +3,12 @@ import { TextSelection } from '@tiptap/pm/state';
 import { documentToPlainText, markdownToBlocks, type DocBlock } from '@/domain';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { keepOutsideText } from './outside-text';
+import { showPart } from './shown-part';
 
 export function openEditor(blocks: DocBlock[]): DocumentEditor {
   const editor = BlockNoteEditor.create({
     schema,
-    extensions: [keepOutsideText],
+    extensions: [keepOutsideText, showPart],
     initialContent: toEditor(blocks),
   });
   // Undo does nothing in an editor that is not on the page.

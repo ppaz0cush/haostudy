@@ -1,7 +1,5 @@
-import { Pencil, ScanText } from 'lucide-react';
+import { ScanText } from 'lucide-react';
 import { useMatch } from 'react-router';
-import { sectionBlocks, type DocBlock, type Id } from '@/domain';
-import { DocumentReader } from '@/features/documents';
 import { IS_WIKI } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { IconButton } from '@/shared/ui/Button';
@@ -25,24 +23,4 @@ export function ShowAllButton({ onLeave }: { onLeave: () => void }) {
       onClick={onLeave}
     />
   );
-}
-
-/** For reading only: in an editor, keys could reach the parts that are hidden. */
-export function SectionReader({
-  blocks,
-  sectionId,
-}: {
-  blocks: readonly DocBlock[];
-  sectionId: Id | undefined;
-}) {
-  const shown = sectionId ? sectionBlocks(blocks, sectionId) : blocks;
-  return shown.length > 0 ? (
-    <DocumentReader blocks={shown} />
-  ) : (
-    <p className="text-fg-faint">Nothing is written here yet.</p>
-  );
-}
-
-export function EditSectionButton({ onEdit }: { onEdit: () => void }) {
-  return <IconButton icon={Pencil} label="Edit in the whole text" onClick={onEdit} />;
 }

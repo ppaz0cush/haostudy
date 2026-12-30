@@ -39,24 +39,6 @@ export function sectionsOf(blocks: readonly DocBlock[]): Section[] {
   });
 }
 
-/** A heading with everything below it, up to the next one that is as high. */
-export function sectionBlocks(blocks: readonly DocBlock[], headingId: Id): readonly DocBlock[] {
-  const start = blocks.findIndex(({ id }) => id === headingId);
-  if (start < 0) {
-    for (const { children } of blocks) {
-      const found = sectionBlocks(children, headingId);
-      if (found.length > 0) return found;
-    }
-    return [];
-  }
-  const level = Number(blocks[start]?.props.level ?? 1);
-  const end = blocks.findIndex(
-    ({ type, props }, index) =>
-      index > start && type === 'heading' && Number(props.level ?? 1) <= level,
-  );
-  return blocks.slice(start, end < 0 ? undefined : end);
-}
-
 /** The section that a block is in, or the first one. */
 export function sectionWith(
   blocks: readonly DocBlock[],

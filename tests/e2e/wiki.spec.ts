@@ -224,10 +224,20 @@ test('only the chosen section is shown, until everything is wanted again', async
   const outline = page.getByRole('list', { name: 'Outline' });
   await outline.getByRole('button', { name: /^6\.1/ }).click();
   await expect(main.getByRole('heading', { name: /find the right server/ })).toBeVisible();
-  await expect(main.getByRole('heading', { name: 'Deep dives' })).toHaveCount(0);
-  await expect(main.getByRole('heading', { name: /offline/ })).toHaveCount(0);
+  await expect(main.getByRole('heading', { name: 'Deep dives' })).toBeHidden();
+  await expect(main.getByRole('heading', { name: /offline/ })).toBeHidden();
+  // It is written where it is read.
+  await main.getByText(/one of many chat servers/).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Viết ở đây 🚀');
+  await page.keyboard.press('Enter');
+  for (let step = 0; step < 5; step++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.type('Below');
+  await expect(main.getByText('Below', { exact: true })).toBeVisible();
   await outline.getByRole('button', { name: /^5/ }).click();
   await button(main.getByRole('group', { name: 'Layers' }), /Delivery/).click();
+  await page.keyboard.press('Control+s');
+  await page.waitForTimeout(500);
   await page.reload();
   await expect(button(main.getByRole('group', { name: 'Layers' }), /Delivery/)).toHaveAttribute(
     'aria-current',
@@ -237,6 +247,8 @@ test('only the chosen section is shown, until everything is wanted again', async
   await page.keyboard.press('Control+.');
   await expect(sidebar(page)).toBeVisible();
   await expect(main.locator('.bn-editor')).toContainText('Trade-offs');
+  await expect(main.locator('.bn-editor')).toContainText('Viết ở đây 🚀');
+  await expect(main.locator('.bn-editor')).toContainText('What happens to those who are offline?');
   await expect(main.locator('.bn-editor').getByText('High-level design')).toBeInViewport();
 });
 
