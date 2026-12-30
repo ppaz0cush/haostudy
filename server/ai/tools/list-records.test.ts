@@ -44,7 +44,7 @@ describe('list_records', () => {
     await program.ask('POST', `/questions/${good}/reviews`, { confidence: 5 });
     const { items } = await list('questions', { needsPractice: true, sort: 'practice' });
     expect(new Set(items.map(({ id }: { id: string }) => id))).toEqual(new Set([weak, fresh]));
-    expect(items[0].url).toMatch(/^http:\/\/localhost\/questions\/qst_/);
+    expect(items[0].url).toMatch(/^http:\/\/localhost\/main\/questions\/qst_/);
     expect(await list('reviews', { questionId: weak })).toMatchObject({
       items: [{ confidence: 2 }],
       total: 1,
@@ -143,7 +143,7 @@ describe('list_records', () => {
     ]);
     expect(await ai.ask('fetch', { id: 'viw_1' })).toMatchObject({
       title: 'Để ôn',
-      url: 'http://localhost/questions',
+      url: 'http://localhost/main/questions',
       metadata: { type: 'view', questions: [{ title: 'In' }] },
     });
   });

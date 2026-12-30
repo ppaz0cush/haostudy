@@ -1,6 +1,6 @@
-import type { Id } from '@/domain';
+import { pathIn, type Id, type Space } from '@/domain';
 
-/** Where the app shows something, see `routes` in src/navigation. A test compares both (src/app/ai-pages.test.tsx). */
+/** Where the app shows something in each of its workspaces, see `routes` in src/navigation. A test compares both (src/app/ai-pages.test.tsx). */
 export const PATHS = {
   concept: (id: Id) => `/concepts/${id}`,
   question: (id: Id) => `/questions/${id}`,
@@ -20,3 +20,7 @@ export const PATHS = {
 
 type Scope = keyof typeof MAIN;
 const MAIN = { concepts: '/knowledge', questions: '/questions', boards: '/boards' } as const;
+
+/** The address that an answer has for something in the workspace that a tool is about. The user can open it, and an AI can send it back. */
+export const urlOf = ({ origin, space }: { origin: string; space: Space }, path: string): string =>
+  origin + pathIn(space, path);

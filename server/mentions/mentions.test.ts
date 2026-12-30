@@ -1,6 +1,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { MentionPage } from '@/contract';
 import { startProgram, type Program } from '../testing/program';
+import { concept, text } from '../testing/records';
 
 let program: Program;
 let flashSale: string;
@@ -12,7 +13,7 @@ beforeEach(async () => {
 const find = (id: string, more = '') =>
   program.ask<MentionPage>('GET', `/mentions?of=${id}${more}`);
 const titles = async (id: string) => (await find(id)).items.map(({ title }) => title);
-const linking = (id: string, text = 'it') => ({ markdown: `See [${text}](/concepts/${id}).` });
+const linking = (id: string, words = 'it') => ({ markdown: `See [${words}](/concepts/${id}).` });
 
 it('finds answers and texts that link to a concept, with the blocks', async () => {
   const question = await program.create('/questions', {
@@ -48,6 +49,25 @@ it('finds what links to a question', async () => {
   const markdown = `As in [this problem](/questions/${question}).`;
   await program.create('/concepts', { title: 'Flash sale 2', document: { markdown } });
   expect(await titles(question)).toEqual(['Flash sale 2']);
+});
+
+it('finds a link whichever address of the main workspace somebody has copied', async () => {
+  const addresses = ['/main', 'https://study.example/main', 'https://study.example', ''];
+  await program.store(
+    addresses.flatMap((start, index) => {
+      const href = `${start}/concepts/${flashSale}`;
+      const link = { type: 'link', href, content: [{ type: 'text', text: 'it', styles: {} }] };
+      const block = { id: 'blk_1', type: 'paragraph', props: {}, content: [link], children: [] };
+      const document = text(`doc_${index}`, 'it');
+      return [
+        { ...document, value: { ...document.value, blocks: JSON.stringify([block]) } as never },
+        concept(`cpt_${index}`, { title: `From "${start}"`, documentId: `doc_${index}` }),
+      ];
+    }),
+  );
+  expect((await titles(flashSale)).toSorted()).toEqual(
+    addresses.map((start) => `From "${start}"`).toSorted(),
+  );
 });
 
 it('does not take a similar address or a mere text for a link', async () => {

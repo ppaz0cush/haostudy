@@ -60,7 +60,7 @@ lost nevertheless, an empty one takes its place, because the board would turn in
 **Kinds of connection** (`RelationshipType`) read from both sides ("uses", "used by"). "related to" always
 exists; when another kind is deleted, its relationships become "related to".
 
-**Links in texts** are normal links to `/concepts/<id>` and `/questions/<id>` (`src/domain/document/links.ts`). They are words, not
+**Links in texts** are normal links to `/concepts/<id>` and `/questions/<id>` (`src/domain/document/links.ts`), stored [without `/main`](decisions/0019-main-has-an-address.md) also when somebody writes it. They are words, not
 relationships: a board does not show them, and nothing changes them when their target is renamed, archived or deleted. Where something is
 mentioned is not stored anywhere. The shapes of a board have the same links, so they count as well. The server looks it up in the texts whenever somebody asks, so it cannot be out of date.
 

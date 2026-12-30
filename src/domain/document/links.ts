@@ -1,5 +1,6 @@
 import type { Id } from '../entities/common';
-import type { DocBlock } from '../entities/document';
+import type { DocBlock, DocInline } from '../entities/document';
+import { splitPath, type Space } from '../spaces';
 import { cellContent, inlineContent, isTable } from './plain-text';
 
 /** A concept or question that a text links to. */
@@ -10,16 +11,17 @@ export interface LinkedItem {
 
 /**
  * What a link leads to, if that is a concept or question of this app. `routes` in `src/navigation` builds these addresses. A
- * link can also have the whole address that somebody has copied, in Draft with its path, or lead to a passage of the text.
+ * link can also have the address that somebody has copied, with that of the website and of the workspace, or lead to a passage of the text.
  */
 export function linkedItem(href: string): LinkedItem | null {
-  const address = /^(?:https?:\/\/[^/]+)?(?:\/draft)?\/(concept|question)s\/([\w-]+)(?:[?#].*)?$/;
+  const address =
+    /^(?:https?:\/\/[^/]+)?(?:\/(?:main|draft))?\/(concept|question)s\/([\w-]+)(?:[?#].*)?$/;
   const [, type, id] = address.exec(href) ?? [];
   return id ? { type: type as LinkedItem['type'], id } : null;
 }
 
 const LINK_IN_JSON =
-  /"((?:https?:\/\/[^"/]+)?(?:\/draft)?\/(?:concept|question)s\/[\w-]+(?:[?#][^"]*)?)"/g;
+  /"((?:https?:\/\/[^"/]+)?(?:\/(?:main|draft))?\/(?:concept|question)s\/[\w-]+(?:[?#][^"]*)?)"/g;
 
 /**
  * The concepts and questions that something drawn leads to, each of them once. Takes the drawing as JSON, because only its
@@ -30,16 +32,70 @@ export function linksInDrawing(json: string): LinkedItem[] {
   return [...new Map(found.map((item) => [item.id, item])).values()];
 }
 
+/** Where the links in a block itself lead to, without those of the blocks inside of it. */
+const hrefsOf = (block: DocBlock): string[] => {
+  const content = isTable(block.content)
+    ? block.content.rows.flatMap(({ cells }) => cells.flatMap(cellContent))
+    : inlineContent(block);
+  return content.flatMap((item) => ('href' in item ? [item.href] : []));
+};
+
 /** All links of a text to concepts and questions, in their order, with the block that each of them is in. */
-export function linksIn(blocks: readonly DocBlock[]): (LinkedItem & { blockId: Id })[] {
-  return blocks.flatMap((block) => {
-    const content = isTable(block.content)
-      ? block.content.rows.flatMap(({ cells }) => cells.flatMap(cellContent))
-      : inlineContent(block);
-    const own = content.flatMap((item) => {
-      const target = 'href' in item ? linkedItem(item.href) : null;
-      return target ? [{ ...target, blockId: block.id }] : [];
-    });
-    return [...own, ...linksIn(block.children)];
-  });
+export const linksIn = (blocks: readonly DocBlock[]): (LinkedItem & { blockId: Id })[] =>
+  blocks.flatMap((block) => [
+    ...hrefsOf(block)
+      .flatMap((href) => linkedItem(href) ?? [])
+      .map((item) => ({ ...item, blockId: block.id })),
+    ...linksIn(block.children),
+  ]);
+
+/** The part of a whole address before /main. Another website can have /main as well, so an id of this app has to follow. */
+const WEBSITE_OF_MAIN =
+  /^https?:\/\/[^/]+(?=\/main\/(?:[^#]*(?:[/:=]|%3A))?(?:cpt|qst|atm|brd|top|sub|viw|tpl|rlt)_\w)/;
+
+/**
+ * A link as the texts and drawings of a workspace have it: without /main, as all of them were stored before the main workspace had an address. So one form of a
+ * link is enough for everything that reads them, and the version from before understands what was written since.
+ */
+export function storedLink(href: string, writtenIn: Space): string {
+  const [website = ''] = WEBSITE_OF_MAIN.exec(href) ?? [];
+  const { space, inside } = splitPath(href.slice(website.length));
+  // Without a website, "/concepts/cpt_1" means the workspace in which it is written. So in Draft, only /main says that it leads out of it.
+  return space === 'main' && (website || writtenIn === 'main') ? website + inside : href;
 }
+
+const isAsStored = (block: DocBlock, writtenIn: Space): boolean =>
+  hrefsOf(block).every((href) => storedLink(href, writtenIn) === href) &&
+  block.children.every((child) => isAsStored(child, writtenIn));
+
+const inLine = (content: readonly DocInline[], writtenIn: Space): DocInline[] =>
+  content.map((item) =>
+    'href' in item ? { ...item, href: storedLink(item.href, writtenIn) } : item,
+  );
+
+/**
+ * A text whose links are as they are stored. What the user reads stays as he has written it, also when it is an address. A block without such a link is the
+ * same object as before, so that comparing two states of a long text takes no time.
+ */
+export const withStoredLinks = (blocks: readonly DocBlock[], writtenIn: Space): DocBlock[] =>
+  blocks.map((block) => {
+    if (isAsStored(block, writtenIn)) return block;
+    const { content } = block;
+    return {
+      ...block,
+      content: isTable(content)
+        ? {
+            ...content,
+            rows: content.rows.map(({ cells, ...row }) => ({
+              ...row,
+              cells: cells.map((cell) =>
+                Array.isArray(cell)
+                  ? inLine(cell, writtenIn)
+                  : { ...cell, content: inLine(cell.content, writtenIn) },
+              ),
+            })),
+          }
+        : content && inLine(content, writtenIn),
+      children: withStoredLinks(block.children, writtenIn),
+    };
+  });

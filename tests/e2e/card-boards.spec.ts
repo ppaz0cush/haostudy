@@ -35,7 +35,7 @@ async function dragCard(page: Page, from: Locator, to: Locator): Promise<void> {
 
 test.describe('cards in columns', () => {
   test.beforeEach(async ({ page }) => {
-    await visit(page, '/knowledge');
+    await visit(page, '/main/knowledge');
     await expect(grid(page)).toBeVisible();
     await showCards(page);
   });
@@ -189,7 +189,7 @@ test.describe('cards in columns', () => {
 });
 
 test('questions are cards as well, by how well they were recalled', async ({ page }) => {
-  await visit(page, '/questions');
+  await visit(page, '/main/questions');
   await showCards(page);
   await expect(column(page, 'New', 'Questions')).toBeVisible();
   await chooseColumns(page, 'Confidence');
@@ -203,7 +203,7 @@ test('questions are cards as well, by how well they were recalled', async ({ pag
 });
 
 test('the boards are cards by priority, also in Draft', async ({ page }) => {
-  await visit(page, '/boards');
+  await visit(page, '/main/boards');
   await showCards(page);
   const low = column(page, 'Low', 'Boards');
   const high = column(page, 'High', 'Boards');

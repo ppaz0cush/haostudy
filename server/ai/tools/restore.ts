@@ -8,7 +8,7 @@ import { restoreDrawing, restoreText } from '../../history/restoring/version';
 import { ApiError } from '../../http/errors';
 import { countTypes } from '../../shared/deletion';
 import type { Editor } from '../../shared/edit';
-import { PATHS } from '../addresses';
+import { PATHS, urlOf } from '../addresses';
 import { fieldOf } from '../names';
 import { readAddress } from '../pages';
 import { fitting } from '../size';
@@ -53,7 +53,7 @@ To take back what you have just done yourself, use undo_ai_job instead. What the
     'POST /history/{id}/restore',
     'POST /ownerless/{id}/restore',
   ],
-  async run({ editor, origin }, { entry, id: given, revision, version, fields, overruled }) {
+  async run({ editor, origin, space }, { entry, id: given, revision, version, fields, overruled }) {
     if (entry !== undefined) {
       if ([given, revision, version, fields].some((it) => it !== undefined)) {
         throw new ApiError('bad_request', 'entry: comes back as a whole, so send nothing else');
@@ -80,7 +80,10 @@ To take back what you have just done yourself, use undo_ai_job instead. What the
     const table = await tableOf(editor.db, id);
     if (revision !== undefined) {
       const restore = table === 'drawings' ? restoreDrawing : restoreText;
-      return describeVersion(await restore(editor, id, revision, version), origin);
+      return describeVersion(await restore(editor, id, revision, version), {
+        origin,
+        space,
+      });
     }
     if (table !== 'documents' && table !== 'drawings') {
       throw new ApiError(
@@ -89,7 +92,7 @@ To take back what you have just done yourself, use undo_ai_job instead. What the
       );
     }
     const { type, id: owner, title } = await restoreOwnerless(editor, id);
-    return { type, id: owner, title, url: urlOf(type, owner, origin) };
+    return { type, id: owner, title, url: urlOfOwner(type, owner, { origin, space }) };
   },
 });
 
@@ -104,13 +107,15 @@ async function restoreEntry(editor: Editor, entry: Id): Promise<object> {
   };
 }
 
-const describeVersion = ({ owner, ...content }: RestoredVersion, origin: string): object => ({
+type Place = Parameters<typeof urlOf>[0];
+
+const describeVersion = ({ owner, ...content }: RestoredVersion, place: Place): object => ({
   ...content,
-  ...(owner && { title: owner.title, url: urlOf(owner.type, owner.id, origin) }),
+  ...(owner && { title: owner.title, url: urlOfOwner(owner.type, owner.id, place) }),
   note: 'What was there before is a version in its history now',
 });
 
-const urlOf = (type: string, id: Id, origin: string): string | undefined => {
+const urlOfOwner = (type: string, id: Id, place: Place): string | undefined => {
   if (type !== 'concept' && type !== 'question' && type !== 'template') return undefined;
-  return origin + PATHS[type](id);
+  return urlOf(place, PATHS[type](id));
 };

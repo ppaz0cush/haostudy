@@ -46,7 +46,7 @@ it('deletes things of every kind in one step, and says what went with them', asy
   expect(answer).toMatchObject({
     deleted: { concept: 1, topic: 1, subpage: 2, connection: 1, 'connection kind': 1 },
     changed: { concept: 1, question: 1, connection: 1 },
-    url: 'http://localhost/trash',
+    url: 'http://localhost/main/trash',
   });
   expect(await ai.steps()).toBe(1);
   expect(await exists(`/concepts/${a}`)).toBe(false);

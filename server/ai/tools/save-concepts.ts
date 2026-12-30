@@ -4,7 +4,7 @@ import { conceptChangeSchema, newConceptSchema } from '../../concepts/schema';
 import { edit } from '../../shared/edit';
 import { withTitles } from '../../shared/same-title';
 import { placed, together } from '../../shared/steps';
-import { PATHS } from '../addresses';
+import { PATHS, urlOf } from '../addresses';
 import { defineChange } from '../tool';
 import {
   aboutTitles,
@@ -42,7 +42,7 @@ To change the text of a concept that exists, use edit_text. A new concept is con
       .meta({ description: 'What to create or change, in one step' }),
   }),
   covers: ['POST /concepts', 'PATCH /concepts/{id}'],
-  run({ editor, origin }, { concepts }) {
+  run({ editor, origin, space }, { concepts }) {
     requireShortEnough(concepts.flatMap((it) => [it.title, it.description, it.markdown]));
     requireOnce('concepts', concepts);
     const notes: string[] = [];
@@ -73,7 +73,7 @@ To change the text of a concept that exists, use edit_text. A new concept is con
           version,
           title,
           isNew: concepts[index]?.id === undefined,
-          url: origin + PATHS.concept(id),
+          url: urlOf({ origin, space }, PATHS.concept(id)),
         }));
         return withNotes({ concepts: saved }, [...notes, ...aboutTitles(copy, 'concepts', titles)]);
       },

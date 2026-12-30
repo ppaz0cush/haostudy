@@ -4,7 +4,7 @@ import { edit } from '../../shared/edit';
 import { placed } from '../../shared/steps';
 import { newViewSchema, viewChangeSchema } from '../../views/schema';
 import { newView, viewChange } from '../../views/views';
-import { PATHS } from '../addresses';
+import { PATHS, urlOf } from '../addresses';
 import { filterOf, viewFilterOf } from '../lists';
 import { defineChange } from '../tool';
 import { filtersOf } from './list-records';
@@ -51,7 +51,7 @@ A page without saved views shows one with the name "All". It stays beside the fi
   effect: 'changes',
   input: z.strictObject({ ...which, ...others, ...filters }),
   covers: ['POST /views', 'PATCH /views/{id}'],
-  run({ editor, origin }, { id, version, ...given }) {
+  run({ editor, origin, space }, { id, version, ...given }) {
     const { load, change } = placed('', () => {
       const [asked, fields] = [true, false].map((isFilter) =>
         Object.fromEntries(Object.entries(given).filter(([name]) => name in filters === isFilter)),
@@ -74,7 +74,7 @@ A page without saved views shows one with the name "All". It stays beside the fi
           filter: filterOf(view),
           display: view.display,
           columns: view.columns,
-          url: origin + PATHS.view(view),
+          url: urlOf({ origin, space }, PATHS.view(view)),
         };
       },
     });

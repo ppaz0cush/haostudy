@@ -1,13 +1,13 @@
 import { create } from 'zustand';
 import { persistence } from '@/data';
-import { DRAFT_PATH, type Space } from '@/domain';
+import { BASES, type Space } from '@/domain';
 import { SPACE } from '@/shared/config/space';
 import { whenFinished } from '@/shared/lib/unfinished';
 import { toast } from '@/shared/ui/toast';
 
 export const WORKSPACES: Readonly<Record<Space, { name: string; path: string }>> = {
-  main: { name: 'Main', path: '/' },
-  draft: { name: 'Draft', path: DRAFT_PATH },
+  main: { name: 'Main', path: BASES.main.pages },
+  draft: { name: 'Draft', path: BASES.draft.pages },
 };
 export const OTHER: Space = SPACE === 'draft' ? 'main' : 'draft';
 

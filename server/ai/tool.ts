@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import { DRAFT_PATH, spaceAt, type Space } from '@/domain';
+import { spaceAt, type Space } from '@/domain';
 import { openJob } from '../activity/jobs';
 import { actorOf } from '../auth/access';
 import type { Session } from '../auth/sessions';
@@ -19,7 +19,7 @@ export interface ToolContext {
   env: Env;
   /** Who asks. Whether it may change something was checked before. */
   session: Session;
-  /** Where the app is, for addresses that the user can open. That of Draft ends with its path. */
+  /** The website. An answer names an address on it with `urlOf`, because those of both workspaces differ. */
   origin: string;
   /** Which workspace it is about. `env` only knows this one. */
   space: Space;
@@ -97,10 +97,7 @@ export const forEachWorkspace = (tool: Tool): Tool => ({
     const space = chosen === 'draft' || leadsToDraft(given) ? 'draft' : 'main';
     try {
       if (space === 'main') return await tool.run(context, given);
-      const answer = await tool.run(
-        { ...context, space, env: inDraft(context.env), origin: context.origin + DRAFT_PATH },
-        given,
-      );
+      const answer = await tool.run({ ...context, space, env: inDraft(context.env) }, given);
       const { value, content } = answer instanceof Answer ? answer : new Answer(answer);
       return new Answer({ workspace: space, ...value }, ...content);
     } catch (error) {

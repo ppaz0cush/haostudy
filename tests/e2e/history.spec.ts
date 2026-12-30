@@ -165,10 +165,10 @@ test.describe('the trash', () => {
     await page.keyboard.press('Control+k');
     await page.getByRole('combobox', { name: 'Search' }).fill('trash');
     await page.getByRole('option', { name: 'Open trash' }).click();
-    await expect(page).toHaveURL('/trash');
+    await expect(page).toHaveURL('/main/trash');
     await page.goto('/settings/data');
     await page.getByRole('main').getByText('Open trash').click();
-    await expect(page).toHaveURL('/trash');
+    await expect(page).toHaveURL('/main/trash');
   });
 });
 

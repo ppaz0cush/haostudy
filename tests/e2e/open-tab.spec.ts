@@ -32,7 +32,7 @@ const seesAt = async ({ call }: Awaited<ReturnType<typeof connectAi>>, path: str
 test('an AI sees what was typed a moment ago, and opens pages', async ({ page, server }) => {
   await visit(page, '/concepts/cpt_redis-functions');
   const ai = await connectAi(server);
-  await seesAt(ai, '/concepts/cpt_redis-functions');
+  await seesAt(ai, '/main/concepts/cpt_redis-functions');
   const { call } = ai;
   await pageEditor(page).click();
   await page.keyboard.type('Bộ nhớ đệm 🧠 prefers functions. ');
@@ -51,8 +51,13 @@ test('an AI sees what was typed a moment ago, and opens pages', async ({ page, s
   await page.getByLabel('Description').fill('Typed, but not confirmed');
   await page.evaluate(() => (document.hasFocus = () => false));
   const table = await call('navigate', { path: `${server.url}/questions` });
-  expect(table.screen.path).toBe('/questions');
+  expect(table.screen.path).toBe('/main/questions');
   expect(table.text).toMatch(/^.*\| Redis \|.*$/m);
+  // What the AI has read there, it can open.
+  await call('navigate', { path: '/main/questions/qst_redis-05?peek=concept:cpt_redis' });
+  await expect(page).toHaveURL('/main/questions/qst_redis-05?peek=concept:cpt_redis');
+  await call('navigate', { path: `${server.url}/main/questions` });
+  await expect(page).toHaveURL('/main/questions');
   await call('navigate', { id: 'qst_redis-05', view: 'graph' });
   await expect(node(page, 'race-condition')).toBeVisible();
   const beside = await call('navigate', { id: 'cpt_redis', view: 'side_panel' });
@@ -80,9 +85,11 @@ test('an AI opens nothing of the other workspace, whose things do not exist in t
   await expect(page).toHaveURL('/draft/boards');
   await ai.call('navigate', { path: `${server.url}/draft/trash` });
   await expect(page).toHaveURL('/draft/trash');
-  await expect(ai.call('navigate', { path: `${server.url}/concepts/cpt_redis` })).rejects.toThrow(
-    'not one of the workspace that is open: draft',
-  );
+  for (const path of ['/main/boards', `${server.url}/main/boards`, `${server.url}/boards`]) {
+    await expect(ai.call('navigate', { path })).rejects.toThrow(
+      'not one of the workspace that is open: draft',
+    );
+  }
   await expect(page).toHaveURL('/draft/trash');
 });
 
@@ -92,7 +99,7 @@ test('an AI knows what is selected on a board, and opens what it has just create
 }) => {
   await openBoard(page, 'redis-overview');
   const ai = await connectAi(server);
-  await seesAt(ai, '/boards/brd_redis-overview');
+  await seesAt(ai, '/main/boards/brd_redis-overview');
   await node(page, 'redis').click();
   expect((await ai.call('get_screen')).screen.selectedNodes).toEqual([expect.any(String)]);
   const { id } = await server.request<{ id: string }>('POST', '/concepts', {
@@ -105,7 +112,7 @@ test('an AI knows what is selected on a board, and opens what it has just create
 test('nothing is opened while the user is writing', async ({ page, server }) => {
   await visit(page, '/questions/qst_redis-05');
   const ai = await connectAi(server);
-  await seesAt(ai, '/questions/qst_redis-05');
+  await seesAt(ai, '/main/questions/qst_redis-05');
   await page.getByRole('button', { name: /Reveal answer/ }).click();
   const title = page.getByLabel('Question', { exact: true });
   for (const field of [title, page.locator('.bn-editor')]) {
@@ -130,7 +137,7 @@ test.describe('while a drawing is open', () => {
   test('an AI knows which one, and nothing else is opened', async ({ page, server }) => {
     await visit(page, '/concepts/cpt_redis-functions');
     const ai = await connectAi(server);
-    await seesAt(ai, '/concepts/cpt_redis-functions');
+    await seesAt(ai, '/main/concepts/cpt_redis-functions');
     await pageEditor(page).click();
     await page.keyboard.type('/whiteboard');
     await expect(page.getByRole('option', { name: /Drawing/ })).toBeVisible();
@@ -154,14 +161,14 @@ test('the tab that was used last answers, and the other one when that is closed'
   const ai = await connectAi(server);
   await expect(ai.call('get_screen')).rejects.toThrow('HaoStudy is not open in a browser');
   await visit(page, '/knowledge');
-  await seesAt(ai, '/knowledge');
+  await seesAt(ai, '/main/knowledge');
   const second = await context.newPage();
   await visit(second, '/boards');
-  await seesAt(ai, '/boards');
+  await seesAt(ai, '/main/boards');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await seesAt(ai, '/knowledge');
+  await seesAt(ai, '/main/knowledge');
   await page.close();
-  expect((await ai.call('get_screen')).screen.path).toBe('/boards');
+  expect((await ai.call('get_screen')).screen.path).toBe('/main/boards');
   await second.close();
   await expect(ai.call('get_screen')).rejects.toThrow('HaoStudy is not open in a browser');
 });
@@ -173,7 +180,7 @@ test('a page from before an update leaves the answer to another one', async ({
 }) => {
   const ai = await connectAi(server);
   await visit(page, '/knowledge');
-  await seesAt(ai, '/knowledge');
+  await seesAt(ai, '/main/knowledge');
   await page.route('**/api/v1/**', (route) =>
     route.fulfill({
       status: 409,
@@ -185,13 +192,13 @@ test('a page from before an update leaves the answer to another one', async ({
   await visit(reloaded, '/boards');
   // The page from before the update is the one that the user looked at last.
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await seesAt(ai, '/boards');
+  await seesAt(ai, '/main/boards');
 });
 
 test('an AI that looks at the screen never sees a password', async ({ page, server }) => {
   const ai = await connectAi(server);
   await visit(page, '/settings/account');
-  await seesAt(ai, '/settings/account');
+  await seesAt(ai, '/main/settings/account');
   await page.getByRole('button', { name: 'Change password…' }).click();
   await page.getByLabel('Current password').fill('open sesame');
   for (const action of ['Show password', 'Hide password']) {
@@ -213,10 +220,10 @@ test.describe('when the connection breaks', () => {
     });
     const ai = await connectAi(server);
     await visit(page, '/boards');
-    await seesAt(ai, '/boards');
+    await seesAt(ai, '/main/boards');
     end();
     await expect.poll(() => connections, { timeout: 10_000 }).toBe(2);
-    await seesAt(ai, '/boards');
+    await seesAt(ai, '/main/boards');
     await expect(page.getByRole('main')).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
@@ -236,12 +243,12 @@ test.describe('when the connection breaks', () => {
     });
     const ai = await connectAi(server);
     await visit(page, '/boards');
-    await seesAt(ai, '/boards');
+    await seesAt(ai, '/main/boards');
     isAsleep = true;
     await expect(ai.call('get_screen')).rejects.toThrow('has suspended the tab');
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect.poll(() => connections, { timeout: 15_000 }).toBe(2);
-    await seesAt(ai, '/boards');
+    await seesAt(ai, '/main/boards');
   });
 });
 

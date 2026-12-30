@@ -1,5 +1,6 @@
 import { TABLE_NAMES, type RecordChange, type TableName, type WireRecords } from '@/contract';
-import type { Id, Tx } from '@/domain';
+import type { Id, Space, Tx } from '@/domain';
+import { isOfDraft, type WorkspaceRow } from '../workspaces/workspaces';
 import { versionAt, type Found } from './selection';
 
 type AnyRecord = WireRecords[TableName];
@@ -10,12 +11,12 @@ type AnyRecord = WireRecords[TableName];
  * loaded fails.
  */
 export class WorkingCopy implements Tx {
-  readonly #workspace: { id: string; revision: number };
+  readonly #workspace: WorkspaceRow;
   readonly #loaded = new Map<TableName, Map<Id, Found>>();
   readonly #records = new Map<TableName, Map<Id, AnyRecord>>();
 
   constructor(
-    workspace: { id: string; revision: number },
+    workspace: WorkspaceRow,
     found: readonly (readonly [table: TableName, records: readonly Found[]])[],
   ) {
     this.#workspace = workspace;
@@ -28,6 +29,10 @@ export class WorkingCopy implements Tx {
         this.#recordsOf(table).set(record.id, record.value);
       }
     }
+  }
+
+  get space(): Space {
+    return isOfDraft(this.#workspace) ? 'draft' : 'main';
   }
 
   get<K extends TableName>(table: K, id: Id): WireRecords[K] | undefined {
