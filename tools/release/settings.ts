@@ -35,10 +35,9 @@ type Variables = Readonly<Record<string, string | undefined>>;
 const isDatabaseId = (text: string): boolean =>
   /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(text) && /[1-9a-f]/.test(text);
 
-const isAddress = (text: string): boolean => {
-  const address = URL.parse(text);
-  return address?.protocol === 'https:' && address.pathname === '/';
-};
+/** A domain of one's own can only be a second address: the links of Render are beside this one (configuration.ts), and have to last. */
+const isAddress = (text: string): boolean =>
+  /^https:\/\/[a-z\d-]+\.[a-z\d-]+\.workers\.dev\/?$/i.test(text);
 
 const valueOf = (variables: Variables, name: string): string => variables[name]?.trim() ?? '';
 
@@ -67,7 +66,7 @@ function requireAll(variables: Variables, purposes: Readonly<Record<string, stri
       return [`${name} is not the number of a database`];
     }
     if (name === 'HAOSTUDY_URL' && !isAddress(value)) {
-      return [`${name} has to begin with https:// and to end after the name`];
+      return [`${name} has to look like https://haostudy.your-name.workers.dev`];
     }
     return [];
   });

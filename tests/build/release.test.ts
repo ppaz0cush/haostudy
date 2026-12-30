@@ -40,8 +40,12 @@ describe('the settings of a release', () => {
     );
   });
 
-  it('are refused with an address without encryption or with a path', () => {
-    for (const HAOSTUDY_URL of ['http://haostudy.example', 'https://haostudy.example/topics']) {
+  it('are refused with an address without encryption, with a path, or beside which Render has none', () => {
+    for (const HAOSTUDY_URL of [
+      'http://haostudy.somebody.workers.dev',
+      'https://haostudy.somebody.workers.dev/topics',
+      'https://haostudy.example',
+    ]) {
       expect(() => readSettings({ ...variables, HAOSTUDY_URL })).toThrow('HAOSTUDY_URL has to');
     }
   });
@@ -64,14 +68,13 @@ describe('the configuration of a release', () => {
   };
   const settings = readSettings(variables);
 
-  it('has the real database and only one address', () => {
+  it('has the real database, only one address, and says where Render has its own', () => {
     expect(prepareConfiguration(built, settings)).toMatchObject({
+      vars: { ENVIRONMENT: 'production', RENDER_ADDRESS: 'https://render.somebody.workers.dev' },
       d1_databases: [{ binding: 'DB', database_id: DATABASE_ID }],
       workers_dev: true,
       preview_urls: false,
     });
-    const ownDomain = { ...settings, address: new URL('https://haostudy.example') };
-    expect(prepareConfiguration(built, ownDomain)).toMatchObject({ workers_dev: false });
   });
 
   it('is refused for a build in which the first visitor chooses the password', () => {
@@ -136,6 +139,7 @@ async function run(
     migrations = [FIRST, SECOND],
     sql = 'CREATE TABLE IF NOT EXISTS more (id INTEGER PRIMARY KEY);',
     checkServer = async () => {},
+    publishRender = async () => {},
   } = {},
 ) {
   const told: string[] = [];
@@ -147,6 +151,10 @@ async function run(
     checkServer: async () => {
       cloudflare.asked.push('smoke test');
       await checkServer();
+    },
+    publishRender: async () => {
+      cloudflare.asked.push('render');
+      await publishRender();
     },
     tell: (text) => told.push(text),
   }).then(
@@ -175,6 +183,7 @@ describe('a release', () => {
       'd1 migrations apply haostudy',
       'deploy',
       'smoke test',
+      'render',
     ]);
     expect(told).toContain('version-before');
     expect(told).toContain('bookmark-before');
@@ -212,7 +221,7 @@ describe('a release', () => {
   it('needs no backup of an empty database', async () => {
     const { failure, changes } = await run(fakeCloudflare({ applied: [], isPublished: false }));
     expect(failure).toBeNull();
-    expect(changes).toEqual(['d1 migrations apply haostudy', 'deploy', 'smoke test']);
+    expect(changes).toEqual(['d1 migrations apply haostudy', 'deploy', 'smoke test', 'render']);
   });
 
   it('changes nothing when the backup fails', async () => {
@@ -286,10 +295,20 @@ describe('a release', () => {
   });
 });
 
-it('does not suggest to go back when only the address is wrong', async () => {
+it('does not suggest to go back when only the links of Render do not work', async () => {
   const { failure } = await run(fakeCloudflare(), {
+    publishRender: () => Promise.reject(new Error('Cloudflare said no')),
+  });
+  expect(failure).toContain('Cloudflare said no');
+  expect(failure).toContain('HaoStudy itself is published and works as it should');
+  expect(failure).not.toContain('rollback');
+});
+
+it('does not suggest to go back when only the address is wrong', async () => {
+  const { failure, changes } = await run(fakeCloudflare(), {
     checkServer: () => Promise.reject(new AddressError()),
   });
+  expect(changes.at(-1)).toBe('smoke test');
   expect(failure).toContain('The address of the app (HAOSTUDY_URL) does not exist');
   expect(failure).toContain('The new version is published');
   expect(failure).not.toContain('rollback');

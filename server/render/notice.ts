@@ -29,7 +29,8 @@ const notice = (status: 404 | 503, text: string): Response =>
     },
   );
 
-export const nothingHere = (): Response => notice(404, 'There is no page at this address.');
+export const NOTHING_HERE = 'There is no page at this address.';
+export const nothingHere = (): Response => notice(404, NOTHING_HERE);
 
 export function notNow(reason: unknown): Response {
   console.error(JSON.stringify({ event: 'public_page_failed', message: String(reason) }));

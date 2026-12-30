@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { withoutMention } from './mentions.ts';
+import { readRenderPages } from './render-pages.ts';
 import type { StoredFile } from './source.ts';
 import { textOfVersion } from './versions.ts';
 
@@ -49,12 +50,12 @@ export interface Usage {
 }
 
 /**
- * Which files a database needs: those in its records, in the data that was put aside, in deleted records and in earlier
- * versions of documents and drawings. The records whose keys are in `without` do not count.
+ * Which files a database needs: those in its records, in the data that was put aside, in deleted records, in earlier
+ * versions of documents and drawings, and the pages of Render. The records whose keys are in `without` do not count.
  */
 export function findUsedFiles(db: DatabaseSync, without: ReadonlySet<string> = new Set()): Usage {
   const contentOf = new Set<string>();
-  const used = new Set<string>();
+  const used = new Set(readRenderPages(db).map(({ sha256 }) => sha256));
   const add = (key: string, sha256: string) => {
     contentOf.add(key);
     used.add(sha256);

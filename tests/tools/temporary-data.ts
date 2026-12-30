@@ -6,6 +6,7 @@ import { afterAll, onTestFinished } from 'vitest';
 import type { WorkspaceSnapshot } from '@/contract';
 import type { Connection } from '@/data/server/connection';
 import { createServerGateway } from '@/data/server/gateway';
+import { sha256Of } from '../../tools/checksum.ts';
 import { databaseIn, dataFolderAt, type DataFolder } from '../../tools/data/folder.ts';
 import { applyMigrations } from '../../tools/data/migrations.ts';
 import { openRuntime, type Runtime } from '../../tools/data/runtime.ts';
@@ -101,7 +102,16 @@ async function fill(): Promise<DataFolder> {
   });
   await importInto(folder, awkwardContent());
   await withRuntime(folder, (runtime) => withServer(runtime, addHistory));
+  await withRuntime(folder, (runtime) => withServer(runtime, addRenderPage));
   return folder;
+}
+
+async function addRenderPage(connection: Connection): Promise<void> {
+  const html = new Blob(['<!doctype html><title>Đồng bộ 🎯</title>']);
+  const sha256 = sha256Of(await html.bytes());
+  await connection.putFile(`/files/${sha256}`, html);
+  const page = { id: 'pag_000000000001', link: 'dong-bo', title: 'Đồng bộ 🎯', sha256 };
+  await connection.send('POST', '/render/pages', page);
 }
 
 /** Earlier versions of documents. One is so long that the server does not compress it. */
@@ -146,7 +156,7 @@ afterAll(async () => {
   if (filled) rmSync((await filled).path, { recursive: true, force: true });
 });
 
-/** Awkward content, the same once more in the data that was put aside, and some history. */
+/** Awkward content, the same once more in the data that was put aside, some history, and a page of Render. */
 export async function filledData(): Promise<DataFolder> {
   const folder = temporaryFolder();
   cpSync((await (filled ??= fill())).path, folder.path, { recursive: true });
