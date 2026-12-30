@@ -35,6 +35,7 @@ import { mentionRoutes } from './mentions/routes';
 import { openTabRoutes } from './open-tab/routes';
 import { overviewRoutes } from './overview/routes';
 import { questionRoutes } from './questions/routes';
+import { renderRoutes } from './render/routes';
 import { searchRoutes } from './search/routes';
 import { settingsRoutes } from './settings/routes';
 import { templateRoutes } from './templates/routes';
@@ -136,6 +137,7 @@ export function createApp() {
   api.route('/', drawingRoutes);
   api.route('/', templateRoutes);
   api.route('/', settingsRoutes);
+  api.route('/', renderRoutes);
   api.route('/', activityRoutes);
   api.route('/', backupRoutes);
 

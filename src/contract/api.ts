@@ -44,6 +44,8 @@ export const ERROR_CODES = [
   'refused',
   /** A record refers to something that does not exist, or breaks another rule of the database. */
   'inconsistent',
+  /** Another page of Render has this link. */
+  'link_taken',
   'too_large',
   'too_many_attempts',
   /** What the hosting plan allows per day is used up. */

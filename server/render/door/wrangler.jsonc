@@ -1,0 +1,15 @@
+// The public address of Render. A release publishes it after HaoStudy itself: docs/deployment.md
+{
+  "$schema": "../../../node_modules/wrangler/config-schema.json",
+  // Also the first part of its address, which follows from that of the app (tools/release/configuration.ts).
+  "name": "render",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Only the icon that browsers ask for on their own. Files cost no request of the free plan.
+  "assets": { "directory": "./public" },
+  "services": [{ "binding": "PAGES", "service": "haostudy", "entrypoint": "Pages" }],
+  // As for HaoStudy: no list of what was asked for.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+}
