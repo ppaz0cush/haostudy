@@ -8,7 +8,7 @@ The frame around all capabilities: navigation, search, side panel, keyboard and 
 
 ### Requirement: Sidebar
 
-The app SHALL lead to Knowledge, Questions, Boards and Revision in the sidebar, with the pages that the user has put into the first three as trees. It SHALL remember what is folded, and whether the sidebar is collapsed to icons. Topics and single boards are not listed there: they are found with Ctrl+K, under Revision and under Boards. At the top it SHALL lead to the other workspace; in [Draft](../draft/spec.md), it leads to Knowledge and Boards only.
+The app SHALL lead to Knowledge, Questions, Boards and Revision in the sidebar, with the pages that the user has put into the first three as trees. It SHALL remember what is folded, and whether the sidebar is collapsed to icons. Topics and single boards are not listed there: they are found with Ctrl+K, under Revision and under Boards. At the top it SHALL lead to the other workspace and to [Render](../render/spec.md); in [Draft](../draft/spec.md), it leads to Knowledge and Boards only.
 
 #### Scenario: Where am I?
 

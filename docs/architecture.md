@@ -1,7 +1,8 @@
 # Architecture
 
 HaoStudy is a single-page React app with a small server: one Cloudflare Worker with a database (D1) and a store for
-files (R2). Locally, both run on the user's computer in the same runtime. Why things are the way they are is recorded in
+files (R2). Locally, both run on the user's computer in the same runtime. [Render](decisions/0019-render.md) is beside it: a page of its own in the app (`render.html`), and a second, tiny Worker at whose address
+everybody can open its pages. Why things are the way they are is recorded in
 [decisions](decisions/).
 
 ## Layers

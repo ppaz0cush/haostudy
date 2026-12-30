@@ -1,6 +1,6 @@
 # The API for programs and AI agents
 
-Whatever you can do in the app, a script or an AI agent can do with a key, except drawing: [that is yours](decisions/0017-only-the-user-draws.md). `/api/v1/openapi.json` describes every route, with examples.
+Whatever you can do in the app, a script or an AI agent can do with a key, except drawing: [that is yours](decisions/0017-only-the-user-draws.md), and so is [Render](decisions/0019-render.md). `/api/v1/openapi.json` describes every route, with examples.
 It is written for somebody who knows nothing else, so an agent can start with it. This page says what is expected of whoever works with the
 knowledge of the user, and shows the calls that matter most. How it works inside: `server/README.md`.
 

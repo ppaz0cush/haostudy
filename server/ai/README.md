@@ -85,7 +85,7 @@ drawing as somebody on another computer would. It is test code, and no build con
 
 ## How it stays complete
 
-An AI has to be able to do whatever the user can do, except drawing. So the tests compare the app with the tools and name everything that no tool has:
+An AI has to be able to do whatever the user can do, except drawing and what is in Render. So the tests compare the app with the tools and name everything that no tool has:
 
 | What is new                                          | Who notices                                                                   |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------- |

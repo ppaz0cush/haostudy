@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Every AI that speaks the open standard, on a website or in a terminal, can read everything in HaoStudy and change everything except what is drawn, as far as the user lets it. He sees who has access, and only he decides about it.
+Every AI that speaks the open standard, on a website or in a terminal, can read everything in HaoStudy and change everything except what is drawn, as far as the user lets it. [Render](../render/spec.md) is closed for it. He sees who has access, and only he decides about it.
 
 ## Requirements
 

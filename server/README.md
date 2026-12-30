@@ -20,6 +20,7 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `maintenance/`                                                                                                    | Health, and everything that is stored, for a backup over the internet (`tools/stored/remote.ts`)             |
 | `concepts/`, `topics/`, `connections/`, `questions/`, `boards/`, `documents/`, `drawings/`, `views/`, `subpages/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them                |
 | `templates/`                                                                                                      | What the user wants texts to start with. Its text is changed like any other                                  |
+| `render/`                                                                                                         | Pages of HTML that everybody with the link can open, see [below](#render)                                    |
 | `overview/`, `search/`, `graph/`, `mentions/`                                                                     | Finding one's way. The app uses `search/` and `mentions/` as well, for what is inside of texts               |
 | `ai/`                                                                                                             | The tools of all AIs that are connected. They use the services above. [How](ai/README.md)                    |
 | `open-tab/`                                                                                                       | What the user sees in an open tab, for AIs. Only on the user's own computer, see [below](#open-tabs)         |
@@ -60,6 +61,21 @@ which `'current'`, `'kept'` and `'importing'` in a statement mean those of Draft
 - **What has to see both,** such as the daily tidying, says `LIKE '%current'`.
 - **What nobody practices in Draft,** `isAboutQuestions` in the domain knows. `requireSuitable` refuses it wherever something is stored.
 - `workspaces/draft.test.ts` fills both and asks every route and every tool that reads for what is in the other one. It finds new ones by itself.
+
+## Render
+
+Pages of HTML that everybody can open who has the link, at [an address of their own](../docs/decisions/0019-render.md). They are no records and belong to no workspace.
+
+```
+the user    HaoStudy /render ──► /api/v1/render/pages ──► pages.ts ─► D1, R2
+everybody   render.<name>.workers.dev/<link> ──► door/ ──► Pages (index.ts) ──► public.ts ─► D1, R2
+```
+
+- **`door/` is a second Worker** with an address of its own, and passes on whatever it is asked. It can reach only `Pages`, no data and no other route. It uses `notice.ts`, so nothing there may need the rest of the server.
+- **`public.ts` answers strangers.** It sends the HTML of a page or says that there is none. What cannot be a link never asks the database, because anybody can send requests.
+- **HTML is never sent as a page from the address of the app.** It could do there whatever the user can. The app gets it like every other file, as something to download.
+- **Without the door,** on the user's own computer and in `npm run dev`, the name `render.localhost` stands for it (`isPublicAddress`). `RENDER_ADDRESS` says where the pages are on the website, and only a release knows that.
+- The routes are only for a browser that has signed in, also for reading. `server/ai/complete/exceptions.ts` says so, and a test tries them with a key.
 
 ## Open tabs
 

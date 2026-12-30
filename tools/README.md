@@ -32,7 +32,8 @@ Commands for running, inspecting and rescuing the app: `npm run tool -- <command
 - A new table needs a comment above it in the migration (`schema` shows it), and a decision whether it is private
   (`server/maintenance/tables.ts`). Backups, comparison and statistics then find it by themselves.
 - A new place for ids of files or drawings needs an entry in `stored/references.ts`, or `integrity` overlooks what is missing there. Whether
-  something is unused does not depend on that: `stored/mentions.ts` searches every text in the database for the id.
+  something is unused does not depend on that: `stored/mentions.ts` searches every text in the database for the id. Files that no record has, only a table of its own such as `render_pages`, need a place in
+  `findUsedFiles` (`stored/unused-files.ts`), or `clean-files` deletes them.
 - Texts for people come from `text.ts` and `@/shared/lib/format`.
 
 ## Finished versions

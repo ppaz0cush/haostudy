@@ -26,7 +26,7 @@ do not report its absence as a problem. A desktop window down to about 1,000 pix
 ## When a change is finished
 
 - He can do what he has asked for, in both [workspaces](docs/decisions/0018-draft.md) unless it is about questions. You have used it yourself in a real browser, in both themes, also in the wrong way, and it is still there after a reload.
-- An AI that is connected can do it as well, as far as it may: everything that he can do in the app has a tool (`server/ai/README.md`), except drawing, which [only he does](docs/decisions/0017-only-the-user-draws.md). Tests in `npm run check` name
+- An AI that is connected can do it as well, as far as it may: everything that he can do in the app has a tool (`server/ai/README.md`), except drawing, which [only he does](docs/decisions/0017-only-the-user-draws.md), and [Render](docs/decisions/0019-render.md). Tests in `npm run check` name
   what was forgotten. "Nobody has made a tool yet" is no reason for an exception.
 - It holds with two tabs and two computers, without a connection, when something stops in the middle, after undo, and with Vietnamese, emojis, code, very long
   and empty texts.

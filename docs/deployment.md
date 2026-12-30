@@ -3,6 +3,11 @@
 How HaoStudy gets to the internet, on Cloudflare's free plan, and how to go back. Cloudflare runs the app and its server, keeps the database (D1)
 and the files (R2). GitHub checks every version, and publishes what comes to `main`. What was needed for that once: [deployment-setup.md](deployment-setup.md).
 
+| Address                                    | For whom                   | What it is                                                                                                                                 |
+| ------------------------------------------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `https://haostudy.<name>.workers.dev`      | You, with your password    | The app, with Render at `/render`, and what AIs and programs use                                                                           |
+| `https://render.<name>.workers.dev/<link>` | Everybody who has the link | One page of [Render](decisions/0019-render.md), and nothing else. A small Worker of its own (`server/render/door`) that asks the first one |
+
 **Where it is.** The address and the numbers of the account and the database are in `~/.config/haostudy/website.env` on the computer of the user, and
 not here, because this repository is public. Wrangler, Cloudflare's tool, is signed in there for all projects of the user.
 
@@ -34,11 +39,11 @@ published and the website stays as it is. When several changes arrive together, 
 when the website has it, about three minutes after the merge: "Deploy" is green, and `/api/v1/health` there names its commit or a later one.
 
 It builds the app, copies the database into `haostudy-backups`, tries the migrations with that copy, applies them, publishes the app, and opens it like a visitor: is it
-the expected version, is it protected, does it refuse strangers? It says what it does and prints nothing private. All of it takes one to two minutes. The
+the expected version, is it protected, does it refuse strangers? Last comes the public address of Render, which is looked at in the same way. It says what it does and prints nothing private. All of it takes one to two minutes. The
 last part of that is waiting: for some seconds, only a part of Cloudflare's computers has the new version. Single files can need up to a minute
 longer. A page that stays empty in that minute works as soon as it is loaded again, because no browser remembers that a file was missing.
 
-Every step starts only when the one before has worked. When one fails, the message says what is true now and how to go back. Nothing goes
+Every step starts only when the one before has worked. When one fails, the message says what is true now and how to go back. When only the last one fails, HaoStudy works, links to pages of Render may not, and nobody has to go back. Nothing goes
 back by itself, because only you know whether something was written since.
 
 The app can stay open. While Cloudflare copies the database, saving waits for a moment. When something is saved during the copy, it is not exact and is made
@@ -59,6 +64,8 @@ These are two different things. Most problems only need the first.
 _Rollback_. This takes seconds, and the last 100 versions are there. The earlier version then works with the present database. Every
 migration leaves room for the version directly before it ([database.md](database.md)). Before you go back further, ask an agent whether
 that fits, and never go back to a version from before a change of the database id: it would open the old database.
+
+**Links to pages of Render** do not work with a version from before there was Render. Whoever opens one reads that the page cannot be shown at the moment. They work again when the newer version is back.
 
 It does not end the connections of AIs. Versions from before 2026-12-28 refuse them and do not show them, and they work again when the newer one is back. Whoever goes
 back because he does not trust an AI disconnects it first, in _Settings, AI access_.
@@ -106,6 +113,7 @@ says otherwise.
   today.
 - **Which database is in use:** `haostudy`, until a stored copy was restored. `wrangler versions view <version> --name haostudy --json` shows its id.
 - `wrangler d1 export` is no backup: it damages texts with a line break and the characters `\n`, which is common in code, and long ones cannot be read back.
+- **The public address of Render** is the Worker `render`, with the same commands and `--name render`. It has no data. When a page cannot be shown, look at `haostudy` as well: that one answers, and its logs have the reason as `public_page_failed`.
 - `wrangler tail haostudy --format json` shows every request with `outcome` and `cpuTime`. Each answer has the header `X-Request-Id`, and its entry in the logs the same
   as `requestId`.
 - What was changed by SQL, no browser notices by itself ([database.md](database.md#changing-data-with-sql)).
@@ -156,22 +164,24 @@ reads and writes there is far from what one person needs, and nothing limits it,
 The daily limits and the storage count for all projects of the account together. At a daily limit the app stops until 00:00 UTC. Restoring a backup that needs more than a day goes on when you restore the same file again the
 next day; your present data stays in use until it is complete. A full database saves nothing new until something is deleted.
 
-| Free at Cloudflare                   | HaoStudy                                                                                                                                                          |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 100,000 requests to the server a day | A few when it opens, then one for each save, image or pause while searching, and one every 10 seconds while it is visible: 3,000 in 8 hours                       |
-| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000                                                                                                       |
-| 5 million rows read a day            | Demo content: 17,000 for a new browser, up to 8,000 for a search in texts, so 600 searches. An AI that reads every concept and question of it once: about 300,000 |
-| 500 MB for the database              | The complete demo content needs 6 MB                                                                                                                              |
-| 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                                                                                                                         |
-| 10 ms of computing per request       | Usual requests need 3 ms there, a few up to 17, and none was stopped ([measured](testing.md#performance))                                                         |
-| 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                                                                                                                          |
+| Free at Cloudflare                   | HaoStudy                                                                                                                                                                                        |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 100,000 requests to the server a day | A few when it opens, then one for each save, image or pause while searching, and one every 10 seconds while it is visible: 3,000 in 8 hours. One each time that somebody opens a page of Render |
+| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000                                                                                                                                     |
+| 5 million rows read a day            | Demo content: 17,000 for a new browser, up to 8,000 for a search in texts, so 600 searches. An AI that reads every concept and question of it once: about 300,000                               |
+| 500 MB for the database              | The complete demo content needs 6 MB                                                                                                                                                            |
+| 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                                                                                                                                                       |
+| 10 ms of computing per request       | Usual requests need 3 ms there, a few up to 17, and none was stopped ([measured](testing.md#performance))                                                                                       |
+| 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                                                                                                                                                        |
 
 GitHub is free for public repositories. A private one has 2,000 minutes a month, by our estimate enough for 50 pushes.
 
 ## What protects the app
 
-- **One door.** The app has exactly one address. Versions get no preview addresses, because each would lead to the same data. A search engine
+- **One door for the notes.** Versions get no preview addresses, because each would lead to the same data. A search engine
   finds nothing, and no other website can show the app inside of its own page.
+- **Another door for the pages of Render,** which everybody can open and which can run any script. They are at another address than the app, so the browser keeps both apart. Through that address, nothing of the app can be
+  reached, and the session of the app does not count for what a page asks ([why](decisions/0019-render.md)).
 - **Only its own code.** The browser runs no code except for the files of the app (`Content-Security-Policy` in `public/_headers`). Text that was pasted cannot
   smuggle any in. The scenarios fail as soon as the browser reports a violation.
 - **An AI gets in only with your password,** also in a browser that is signed in. The page for it names the website that gets the answer
@@ -194,5 +204,5 @@ The policy has three exceptions, because the app does not work without them:
 Only the page `/connect` can talk to a window of another website, the one that has opened it (`Cross-Origin-Opener-Policy`). An AI opens it in a small
 window and waits for that, and would believe otherwise that you have closed it.
 
-`index.html` contains one small script, which sets the theme before anything is visible. The policy has its hash. After a change, a
+`index.html` and `render.html` contain the same small script, which sets the theme before anything is visible. The policy has its hash. After a change, a
 test names the new one.
