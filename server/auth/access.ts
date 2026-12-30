@@ -69,13 +69,17 @@ export async function readAiSession(context: Context<AppEnv>): Promise<Session |
 const READING = ['GET', 'HEAD', 'OPTIONS'];
 
 /**
- * Browsers send the cookie on their own, so a page of somebody else could try to use it. SameSite prevents that,
- * and this is the second lock: whatever changes something has to come from a page of this app.
+ * Browsers send the cookie on their own, so a page of somebody else could try to use it. SameSite prevents that for other
+ * websites, but not for the neighbors of this one: what is at another name below the same domain, such as the public pages of
+ * Render, is the same "site" for a browser. So this is the second lock: everything has to come from a page of this app.
  */
 export function requireOwnOrigin(context: Context): void {
-  if (READING.includes(context.req.method)) return;
   const origin = context.req.header('Origin');
-  if (origin !== new URL(context.req.url).origin) {
+  const isOwn = origin === new URL(context.req.url).origin;
+  // Browsers name no origin for most of what they only read, and say this instead. "none" is an address that somebody has typed.
+  const site = context.req.header('Sec-Fetch-Site');
+  const isReadHere = site ? ['same-origin', 'none'].includes(site) : isOwn || origin === undefined;
+  if (READING.includes(context.req.method) ? !isReadHere : !isOwn) {
     throw new ApiError('forbidden', 'This request does not come from HaoStudy');
   }
 }
