@@ -22,7 +22,7 @@ export function LayerTabs({ articleId, diagramId, layers, currentId, onChoose }:
   const [renaming, setRenaming] = useState<Id | null>(null);
   const current = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    current.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (currentId) current.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [currentId]);
   const openLayerMenu = (layer: DiagramLayer, anchor: PopupAnchor) =>
     openMenu(

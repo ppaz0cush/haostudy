@@ -42,14 +42,15 @@ function DiagramBlock({ diagramId, onCopied }: { diagramId: Id; onCopied: (id: I
   const homeId = ownerId && homeOf(ownerId);
   const belongsTo = useWiki((state) => state.diagrams.get(diagramId)?.ownerId);
   const isForeign = homeId !== null && belongsTo !== undefined && belongsTo !== homeId;
-  const copy = useEffectEvent(() => {
-    copyDiagram(diagramId, homeId!).then(onCopied, (error: unknown) =>
+  const foreignId = isForeign ? diagramId : null;
+  const copy = useEffectEvent((id: Id) => {
+    copyDiagram(id, homeId!).then(onCopied, (error: unknown) =>
       toast({ title: 'The diagram could not be copied', description: reasonOf(error) }),
     );
   });
   useEffect(() => {
-    if (isForeign) copy();
-  }, [isForeign, diagramId]);
+    if (foreignId) copy(foreignId);
+  }, [foreignId]);
   return <DiagramFigure diagramId={diagramId} />;
 }
 

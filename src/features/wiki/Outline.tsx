@@ -16,12 +16,24 @@ interface OutlineProps {
   onChoose: (section: Section) => void;
 }
 
+/** The headings to show, and whether there are others below them. */
+function withoutFolded(sections: readonly Section[], folded: readonly Id[]) {
+  let hiddenBelow = Infinity;
+  return sections.flatMap((section, index) => {
+    const { blockId, depth } = section;
+    if (depth > hiddenBelow) return [];
+    const hasParts = (sections[index + 1]?.depth ?? 0) > depth;
+    hiddenBelow = hasParts && folded.includes(blockId) ? depth : Infinity;
+    return [{ section, hasParts }];
+  });
+}
+
 /** The numbered headings of an article. A mark says which ones have a diagram. */
 export function Outline({ articleId, sections, presentId, onChoose }: OutlineProps) {
   const folded = useReader((state) => state.foldedSections);
   const present = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    present.current?.scrollIntoView({ block: 'nearest' });
+    if (presentId) present.current?.scrollIntoView({ block: 'nearest' });
   }, [presentId]);
   if (sections.length === 0) {
     return (
@@ -30,15 +42,11 @@ export function Outline({ articleId, sections, presentId, onChoose }: OutlinePro
       </p>
     );
   }
-  let hiddenBelow: number | null = null;
   return (
     <ul aria-label="Outline">
-      {sections.map((section, index) => {
+      {withoutFolded(sections, folded).map(({ section, hasParts }) => {
         const { blockId, depth, number, text, diagramIds } = section;
-        if (hiddenBelow !== null && depth > hiddenBelow) return null;
         const isFolded = folded.includes(blockId);
-        const hasParts = (sections[index + 1]?.depth ?? 0) > depth;
-        hiddenBelow = isFolded && hasParts ? depth : null;
         const isPresent = blockId === presentId;
         return (
           <li key={blockId} style={{ paddingLeft: depth * 16 }} className="flex items-start">

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { ArticleFilter, DateFilter } from '@/domain';
 import { live, useLive, type Live } from '@/shared/lib/live';
@@ -71,6 +72,7 @@ function Periods({
   onChange: (value: DateFilter) => void;
   onDone: () => void;
 }) {
+  const fields = useId();
   const current = useLive(value);
   const { from, to } = current.type === 'between' ? current : { from: null, to: null };
   const between = (next: { from: string | null; to: string | null }) =>
@@ -98,24 +100,30 @@ function Periods({
         );
       })}
       <div className="mt-1.5 flex flex-col gap-1.5 border-t border-line px-2 pt-2.5 pb-1">
-        <label className="grid grid-cols-[3rem_1fr] items-center">
-          <span className="text-fg-muted">From</span>
+        <div className="grid grid-cols-[3rem_1fr] items-center">
+          <label htmlFor={`${fields}-from`} className="text-fg-muted">
+            From
+          </label>
           <Input
+            id={`${fields}-from`}
             type="date"
             max={to ?? undefined}
             value={from ?? ''}
             onChange={({ target }) => between({ from: target.value || null, to })}
           />
-        </label>
-        <label className="grid grid-cols-[3rem_1fr] items-center">
-          <span className="text-fg-muted">To</span>
+        </div>
+        <div className="grid grid-cols-[3rem_1fr] items-center">
+          <label htmlFor={`${fields}-to`} className="text-fg-muted">
+            To
+          </label>
           <Input
+            id={`${fields}-to`}
             type="date"
             min={from ?? undefined}
             value={to ?? ''}
             onChange={({ target }) => between({ from, to: target.value || null })}
           />
-        </label>
+        </div>
       </div>
     </div>
   );

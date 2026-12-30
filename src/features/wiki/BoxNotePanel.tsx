@@ -1,7 +1,7 @@
 import { Ellipsis, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { changeWiki, undoWikiHandle, useWiki } from '@/data';
-import { nowIso, patch, type Id } from '@/domain';
+import { deleteBoxNote, nowIso, patch, type Id } from '@/domain';
 import { copyLink, routes } from '@/navigation';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { IconButton } from '@/shared/ui/Button';
@@ -50,7 +50,7 @@ export function BoxNotePanel({ id, onClose }: { id: Id; onClose: () => void }) {
                   danger: true,
                   onSelect: () => {
                     onClose();
-                    changeWiki('Delete note', (tx) => tx.remove('boxNotes', id));
+                    changeWiki('Delete note', (tx) => deleteBoxNote(tx, id));
                     toast({
                       title: 'Deleted the note',
                       action: { label: 'Undo', onClick: undoWikiHandle() },

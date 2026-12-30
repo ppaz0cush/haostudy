@@ -71,8 +71,10 @@ export function ArticleView({
   });
   /** The section that is being read in the full notes, until the user goes somewhere else. */
   const [read, setRead] = useState<{ visit: string; section: Section } | null>(null);
-  const leftScroll = useKeptScroll<HTMLDivElement>(`left ${left}`);
-  const rightScroll = useKeptScroll<HTMLDivElement>('right');
+  const { ref: leftRef, isReturning: isLeftReturning } = useKeptScroll<HTMLDivElement>(
+    `left ${left}`,
+  );
+  const { ref: rightRef, isReturning: isRightReturning } = useKeptScroll<HTMLDivElement>('right');
 
   const noteId = params.get('note');
   const isReading = read?.visit === visit;
@@ -119,9 +121,7 @@ export function ArticleView({
     if (isPinned) readSection(section);
     else go({ blockId: section, ...(first && { diagramId: first }) });
   };
-  useReadSection(leftScroll.ref, sections, left === 'notes', (section) =>
-    setRead({ visit, section }),
-  );
+  useReadSection(leftRef, sections, left === 'notes', (section) => setRead({ visit, section }));
   useShortcut(SHORTCUTS.closePanel.keys, () => setFocused(false), { enabled: isFocused });
   useEffect(() => {
     if (isFocused) page.current?.focus();
@@ -144,8 +144,8 @@ export function ArticleView({
       onClick={() => setFocused(!isFocused)}
     />
   );
-  const leftText = blockId === START || leftScroll.isReturning ? null : passage;
-  const rightText = blockId === START || rightScroll.isReturning ? null : passage;
+  const leftText = blockId === START || isLeftReturning ? null : passage;
+  const rightText = blockId === START || isRightReturning ? null : passage;
 
   return (
     <OutlineProvider>
@@ -166,7 +166,7 @@ export function ArticleView({
             )}
             <div
               key="text"
-              ref={leftScroll.ref}
+              ref={leftRef}
               className={cn('min-h-0 flex-1 overflow-y-auto', isSplit ? 'px-4 pb-16' : '')}
             >
               <div
@@ -221,10 +221,7 @@ export function ArticleView({
                       {leading}
                       {focusButton}
                     </div>
-                    <div
-                      ref={rightScroll.ref}
-                      className="min-h-0 flex-1 overflow-y-auto px-10 pb-24"
-                    >
+                    <div ref={rightRef} className="min-h-0 flex-1 overflow-y-auto px-10 pb-24">
                       <div className="mx-auto max-w-(--doc-width)">
                         <WikiText table="articles" id={id} passage={rightText} />
                       </div>

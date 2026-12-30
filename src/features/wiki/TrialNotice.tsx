@@ -14,7 +14,7 @@ async function startOver(): Promise<void> {
   if (!isSure) return;
   try {
     await deleteWikiTrial();
-    reloadPage();
+    await reloadPage();
   } catch (error) {
     toast({ title: 'The trial could not be started over', description: reasonOf(error) });
   }

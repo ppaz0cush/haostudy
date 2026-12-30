@@ -9,5 +9,5 @@ export function pastedLink(link: string, space: string): string | null {
   const target = wikiLink(link);
   if (target?.type === 'note') return null;
   if (space === 'wiki') return linkedItem(link) ? null : link;
-  return link.startsWith('/articles/') ? `/wiki${link}` : link;
+  return target && link.startsWith('/articles/') ? `/wiki${link}` : link;
 }

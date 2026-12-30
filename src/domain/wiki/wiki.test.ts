@@ -8,11 +8,13 @@ import {
   deleteArticle,
   matchesDate,
   moveArticle,
+  pastedLink,
   patch,
   revertWiki,
   sectionsOf,
   startWikiTx,
   wikiLink,
+  withNoteLinks,
   type Article,
   type WikiChange,
   type WikiRecords,
@@ -162,4 +164,32 @@ it('reads addresses of the Wiki, and no others', () => {
   });
   expect(wikiLink('https://example.com/wiki/notes/not_1')).toEqual({ type: 'note', id: 'not_1' });
   expect(wikiLink('/concepts/cpt_1')).toBeNull();
+});
+
+it('takes nothing of another website for an article', () => {
+  expect(wikiLink('https://example.com/articles/how-to-cache')).toBeNull();
+  expect(wikiLink('/articles/art_1#100%')).toEqual({
+    type: 'article',
+    id: 'art_1',
+    blockId: '100%',
+  });
+});
+
+it('gives a pasted shape only links that lead somewhere in its new workspace', () => {
+  expect(pastedLink('/notes/not_1', 'main')).toBeNull();
+  expect(pastedLink('/articles/art_1#b', 'main')).toBe('/wiki/articles/art_1#b');
+  expect(pastedLink('/articles/art_1#b', 'wiki')).toBe('/articles/art_1#b');
+  expect(pastedLink('/concepts/cpt_1', 'wiki')).toBeNull();
+  expect(pastedLink('https://example.com/articles/a', 'draft')).toBe(
+    'https://example.com/articles/a',
+  );
+});
+
+it('gives the boxes of a copy other notes, and changes nothing else', () => {
+  const scene = {
+    elements: [{ link: '/notes/not_1', text: '/notes/not_1' }, { link: '/articles/art_1' }],
+  };
+  expect(withNoteLinks(scene, () => 'not_2')).toEqual({
+    elements: [{ link: '/notes/not_2', text: '/notes/not_1' }, { link: '/articles/art_1' }],
+  });
 });

@@ -6,3 +6,4 @@ package-lock.json
 src/data/earlier-versions
 src/features/documents/pasted-examples/*.*
 !src/features/documents/pasted-examples/README.md
+.orca

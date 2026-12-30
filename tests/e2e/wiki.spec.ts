@@ -1,0 +1,225 @@
+import type { Locator, Page } from '@playwright/test';
+import { drawBox } from './canvas';
+import { centerOf, expect, sidebar, test, visit } from './fixtures';
+
+// Chrome reports an event listener inside of Excalidraw that it does not allow. It is harmless.
+test.use({
+  allowErrors: /unload is not allowed/,
+  permissions: ['clipboard-read', 'clipboard-write'],
+});
+
+const EXAMPLE = '/wiki/articles/art_example_chat';
+const tree = (page: Page) => page.getByRole('region', { name: 'Articles' });
+const inTree = (page: Page, title: string) =>
+  tree(page).getByRole('link', { name: title, exact: true });
+const button = (scope: Page | Locator, name: string | RegExp) =>
+  scope.getByRole('button', { name, exact: typeof name === 'string' });
+const surface = (page: Page) => page.getByRole('main').locator('canvas.interactive');
+const bar = (page: Page) => page.getByRole('toolbar', { name: 'Link' });
+const note = (page: Page) => page.getByRole('complementary', { name: 'Note' });
+const text = (page: Page) => page.getByRole('main').locator('article .bn-editor');
+const diagrams = (page: Page) => text(page).locator('.doc-diagram');
+const rows = (page: Page) => page.getByRole('grid', { name: 'Articles' }).getByRole('row');
+
+async function ready(page: Page): Promise<void> {
+  await expect(surface(page)).toBeVisible();
+  await expect(page.locator('.excalidraw .LoadingMessage')).toHaveCount(0);
+}
+
+async function newArticle(page: Page, title: string): Promise<void> {
+  await button(tree(page), 'New article').click();
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await page.keyboard.type(title);
+  await page.keyboard.press('Enter');
+  await expect(inTree(page, title)).toBeVisible();
+}
+
+async function newDiagram(page: Page): Promise<void> {
+  await button(page, 'Add diagram').click();
+  await ready(page);
+  await expect(page.locator('.excalidraw-container')).toBeFocused();
+}
+
+/** The trial saves in the browser, a moment after the last change. */
+async function reloadWiki(page: Page): Promise<void> {
+  await page.keyboard.press('Control+s');
+  await expect(page.locator('[data-phase]')).toHaveAttribute('data-phase', 'saved');
+  await page.reload();
+}
+
+async function dragTo(page: Page, from: Locator, to: Locator, part: number): Promise<void> {
+  const start = await centerOf(from);
+  const box = (await to.boundingBox())!;
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 5, start.y + 5, { steps: 3 });
+  await page.mouse.move(box.x + 40, box.y + box.height * part, { steps: 8 });
+  await page.mouse.up();
+}
+
+test('articles are sorted into each other, and come back after a delete', async ({ page }) => {
+  await visit(page, '/wiki');
+  await newArticle(page, 'Hệ thống 🚀');
+  await newArticle(page, 'Bộ nhớ đệm');
+  await dragTo(page, inTree(page, 'Bộ nhớ đệm'), inTree(page, 'Hệ thống 🚀'), 0.5);
+  const fold = button(tree(page), 'Articles in Hệ thống 🚀');
+  await expect(fold).toBeVisible();
+  // Not into itself.
+  await dragTo(page, inTree(page, 'Hệ thống 🚀'), inTree(page, 'Bộ nhớ đệm'), 0.5);
+  await expect(fold).toBeVisible();
+
+  await reloadWiki(page);
+  await expect(fold).toBeVisible();
+  await inTree(page, 'Hệ thống 🚀').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /^Delete/ }).click();
+  await button(page.getByRole('dialog'), 'Delete').click();
+  await expect(inTree(page, 'Hệ thống 🚀')).toHaveCount(0);
+  await expect(inTree(page, 'Bộ nhớ đệm')).toHaveCount(0);
+  await button(page, 'Undo').click();
+  await expect(fold).toBeVisible();
+});
+
+test('the list is filtered by tags and dates, and keeps it', async ({ page }) => {
+  await visit(page, '/wiki');
+  await newArticle(page, 'Tagged');
+  await button(page.getByRole('main'), 'Tags').click();
+  await page.getByRole('combobox').fill('Lưu trữ');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await page.getByRole('main').getByText('Lưu trữ').click();
+  await expect(page).toHaveURL(/\/wiki\/articles$/);
+  // With the row of titles.
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).getByRole('gridcell', { name: 'Tagged' })).toHaveCount(1);
+  await reloadWiki(page);
+  await expect(rows(page).getByRole('gridcell', { name: 'Tagged' })).toHaveCount(1);
+
+  await button(page, 'Filter by modified').click();
+  await page.getByLabel('To', { exact: true }).fill('2020-01-01');
+  await page.keyboard.press('Escape');
+  await expect(rows(page).getByRole('gridcell', { name: 'Tagged' })).toHaveCount(0);
+});
+
+test('what was written before the first diagram can still be undone after it', async ({ page }) => {
+  await visit(page, '/wiki');
+  await newArticle(page, 'Undo');
+  await text(page).click();
+  await page.keyboard.type('Before');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/diagram');
+  await page
+    .getByRole('option', { name: /Diagram/ })
+    .first()
+    .click();
+  await ready(page);
+  await expect(diagrams(page)).toHaveCount(1);
+  await text(page).getByText('Before').click();
+  for (let step = 0; step < 6; step++) await page.keyboard.press('Control+z');
+  await expect(diagrams(page)).toHaveCount(0);
+  await expect(text(page)).not.toContainText('Before');
+});
+
+test('a box has a note; pasted elsewhere it gets its own, and none outside of the Wiki', async ({
+  page,
+}) => {
+  await visit(page, '/wiki');
+  await newArticle(page, 'First');
+  await newDiagram(page);
+  await drawBox(page, 1000, 'Hàng đợi 🐢');
+  await button(bar(page), 'Add note').click();
+  await note(page).locator('.bn-editor').click();
+  await page.keyboard.type('Original');
+  await button(page, 'Close note').click();
+  await surface(page).click({ position: { x: 700, y: 500 } });
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Control+c');
+
+  await newArticle(page, 'Second');
+  await newDiagram(page);
+  await surface(page).click({ position: { x: 500, y: 300 } });
+  await page.keyboard.press('Control+v');
+  await button(bar(page), 'Hàng đợi 🐢').click();
+  await expect(note(page).locator('.bn-editor')).toContainText('Original');
+  await note(page).locator('.bn-editor').click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(' changed');
+  await reloadWiki(page);
+  await expect(note(page).locator('.bn-editor')).toContainText('Original changed');
+
+  await inTree(page, 'First').click();
+  await ready(page);
+  await button(page, 'Diagram actions').click();
+  await page.getByRole('menuitem', { name: /Notes/ }).hover();
+  await page.getByRole('menuitem', { name: 'Hàng đợi 🐢' }).click();
+  await expect(note(page).locator('.bn-editor')).toHaveText('Original');
+
+  await page.goto('/boards');
+  await page.getByRole('button', { name: 'New board' }).click();
+  await page.getByRole('textbox', { name: 'Board name' }).fill('Main');
+  await page.getByRole('radio', { name: 'Drawing' }).click();
+  await page.getByRole('textbox', { name: 'Board name' }).press('Enter');
+  await ready(page);
+  await surface(page).click({ position: { x: 400, y: 400 } });
+  await page.keyboard.press('Control+v');
+  await expect(button(bar(page), 'Create concept')).toBeVisible();
+  await expect(page.getByText('Pasted without its notes')).toBeVisible();
+});
+
+test('a pasted diagram is a copy, and undo takes it away at once', async ({ page }) => {
+  await visit(page, EXAMPLE);
+  await page.getByRole('radio', { name: 'Full notes' }).click();
+  await text(page).click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Control+c');
+  const ownIds = () =>
+    diagrams(page).evaluateAll((all) => all.map((one) => one.getAttribute('data-diagram')));
+  await expect(diagrams(page)).not.toHaveCount(0);
+  const original = await ownIds();
+  await newArticle(page, 'Copy');
+  await text(page).click();
+  await page.keyboard.press('Control+v');
+  await expect(diagrams(page)).toHaveCount(original.length);
+  await expect.poll(async () => (await ownIds()).some((id) => original.includes(id))).toBe(false);
+  await page.keyboard.press('Control+z');
+  await expect(diagrams(page)).toHaveCount(0);
+});
+
+test('the diagram can be pinned, focused and resized, and Alt+Left goes back', async ({ page }) => {
+  await visit(page, EXAMPLE);
+  await ready(page);
+  const divider = page.getByRole('separator', { name: 'Width of the text' });
+  await divider.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(divider).toHaveAttribute('aria-valuenow', '35');
+  await page.reload();
+  await expect(divider).toHaveAttribute('aria-valuenow', '35');
+  await divider.dblclick();
+  await expect(divider).toHaveAttribute('aria-valuenow', '33');
+
+  await ready(page);
+  await button(page, /^Focus/).click();
+  const wide = (await surface(page).boundingBox())!;
+  expect(wide.x).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(button(page, /^Focus/)).toBeVisible();
+
+  await button(page, /^Pin/).click();
+  const outline = page.getByRole('list', { name: 'Outline' });
+  await outline.getByRole('button', { name: /Trade-offs/ }).click();
+  await expect(surface(page)).toBeVisible();
+  await expect(text(page)).toContainText('Trade-offs');
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(page).toHaveURL(new RegExp(`${EXAMPLE}$`));
+});
+
+test('Main has no articles, and the Wiki nothing of Main', async ({ page }) => {
+  await visit(page, '/');
+  await expect(tree(page)).toHaveCount(0);
+  const switcher = page.getByRole('group', { name: 'Workspace' });
+  await switcher.getByRole('link', { name: 'Wiki' }).click();
+  await expect(tree(page)).toBeVisible();
+  await expect(sidebar(page).getByRole('link', { name: 'Knowledge' })).toHaveCount(0);
+  await switcher.getByRole('link', { name: 'Main' }).click();
+  await expect(sidebar(page).getByRole('link', { name: 'Knowledge' })).toBeVisible();
+});

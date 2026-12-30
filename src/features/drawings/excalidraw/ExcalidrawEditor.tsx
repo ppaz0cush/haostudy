@@ -21,7 +21,7 @@ import {
 } from 'react';
 import { isSame, linkedItem, type DrawingContent } from '@/domain';
 import { useLoaded } from '@/shared/hooks/use-loaded';
-import { keyOf } from '@/shared/shortcuts';
+import { isEditable, keyOf } from '@/shared/shortcuts';
 import { Loading } from '@/shared/ui/feedback';
 import type {
   DrawingEditorProps,
@@ -181,6 +181,8 @@ function Canvas({
     if (isLoaded) void receive(content);
   }, [content, isLoaded]);
 
+  /** A diagram that only appears beside a text does not take the cursor out of it. */
+  const [takesFocus] = useState(() => !onPage?.isReadOnly || !isEditable(document.activeElement));
   const focusId = onPage?.focusId ?? null;
   useEffect(() => {
     if (!focusId || !isLoaded) return;
@@ -315,7 +317,7 @@ function Canvas({
         }}
         theme={theme}
         langCode="en"
-        autoFocus
+        autoFocus={takesFocus}
         handleKeyboardGlobally={!onPage}
         {...(onPage && { viewModeEnabled: onPage.isReadOnly })}
         aiEnabled={false}

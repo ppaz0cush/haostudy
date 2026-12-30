@@ -80,10 +80,6 @@ export function deleteArticle(tx: WikiTx, id: Id): void {
   }
 }
 
-/** Something was written in it, or drawn in one of its diagrams. */
-export const touchArticle = (tx: WikiTx, id: Id, { now }: Now): void =>
-  patch(tx, 'articles', id, { updatedAt: now });
-
 export const layersOf = (layers: Iterable<DiagramLayer>, diagramId: Id): DiagramLayer[] =>
   [...layers]
     .filter((layer) => layer.diagramId === diagramId)
@@ -163,12 +159,18 @@ export function deleteLayer(tx: WikiTx, id: Id): boolean {
 
 export function addBoxNote(
   tx: WikiTx,
-  { now, ...rest }: Now & Pick<BoxNote, 'diagramId' | 'title' | 'documentId'>,
+  {
+    now,
+    id = createId('not'),
+    ...rest
+  }: Now & Pick<BoxNote, 'diagramId' | 'title' | 'documentId'> & { id?: Id },
 ): BoxNote {
-  const note = { id: createId('not'), ...rest, createdAt: now, updatedAt: now };
+  const note = { id, ...rest, createdAt: now, updatedAt: now };
   tx.put('boxNotes', note);
   return note;
 }
+
+export const deleteBoxNote = (tx: WikiTx, id: Id): void => tx.remove('boxNotes', id);
 
 /** The names of copies and new parts: “Diagram 2” when there is a “Diagram” already. */
 export function freeName(name: string, taken: readonly string[]): string {

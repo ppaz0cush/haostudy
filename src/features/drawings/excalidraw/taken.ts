@@ -20,9 +20,9 @@ export function take(
       chosen.add(element.id);
     }
   }
-  const elements = structuredClone(
+  const elements: ExcalidrawElement[] = structuredClone(
     all.filter(({ id, isDeleted }) => chosen.has(id) && !isDeleted),
-  ) as ExcalidrawElement[];
+  );
   const taken: Taken = { elements, files: {} };
   for (const element of elements) {
     const file = element.type === 'image' && element.fileId && files[element.fileId];
@@ -61,5 +61,5 @@ export function asNew(shapes: TakenShapes): Taken {
     ...('startBinding' in element && { startBinding: bound(element.startBinding) }),
     ...('endBinding' in element && { endBinding: bound(element.endBinding) }),
   }));
-  return { elements: copies as unknown as ExcalidrawElement[], files };
+  return { elements: copies, files };
 }

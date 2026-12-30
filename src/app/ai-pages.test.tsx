@@ -108,6 +108,10 @@ const ONLY_IN_THIS_BROWSER: Readonly<Record<string, string>> = {
   'practice-options': 'What the form for a new practice begins with',
   'new-record-defaults':
     'What new records begin with. The user decided to keep it in the browser; AIs say what they want',
+  'article-list': 'What he is just looking for in the articles of the Wiki',
+  'article-reader': 'How an article is laid out, and what is folded in it',
+  'article-tree': 'Which articles are unfolded',
+  'layer-views': 'Where the user has scrolled to on each layer of a diagram',
   'table-${name}': 'What he is just looking for in a table. A view that he saves is on the server',
 };
 

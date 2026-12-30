@@ -37,7 +37,11 @@ const lastRevision = async (log: IDBObjectStore): Promise<number> => {
 
 const positionAt = (revision: number) => ({ revision, head: String(revision) });
 
-const withoutBlob = ({ blob: _, ...info }: Attachment): FileInfo => info;
+const withoutBlob = (attachment: Attachment): FileInfo => {
+  const info: Partial<Attachment> = { ...attachment };
+  delete info.blob;
+  return info as FileInfo;
+};
 
 /** Whether somebody has written or drawn, and not only a new picture of the same drawing was made. */
 function isWritten(table: TableName, value: object | null, before: object | undefined): boolean {
@@ -120,7 +124,7 @@ export const browserGateway: DataGateway = {
         const found = await request(
           store('records').get([table, id]) as IDBRequest<StoredRecord | undefined>,
         );
-        changes.push({ table, id, batch, value: found?.value ?? null } as RemoteChange);
+        changes.push({ table, id, batch, value: found?.value ?? null });
       }
       return { position, changes };
     });
@@ -143,7 +147,7 @@ export const browserGateway: DataGateway = {
   getContent: async (table, id) => (await read(table, id))?.value,
   async getFileInfo(id) {
     const file = await read('attachments', id);
-    return file && withoutBlob(file.value as Attachment);
+    return file && withoutBlob(file.value);
   },
   async getAll(table) {
     const found = (await readAll()).filter((record) => record.table === table);
@@ -151,7 +155,7 @@ export const browserGateway: DataGateway = {
       table === 'attachments' ? withoutBlob(value as Attachment) : value,
     ) as LoadedRecords[typeof table][];
   },
-  getFile: async (id) => ((await read('attachments', id))?.value as Attachment | undefined)?.blob,
+  getFile: async (id) => (await read('attachments', id))?.value?.blob,
 
   exportAll: async () => notInTrial(),
   replaceAll: async () => notInTrial(),

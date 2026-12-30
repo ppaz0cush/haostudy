@@ -42,7 +42,7 @@ function show(changes: readonly Pick<WikiChange, 'table' | 'id' | 'after'>[]): v
       if (after) next[table].set(id, after);
       else next[table].delete(id);
     }
-    return next as unknown as Partial<WikiRecords>;
+    return next;
   });
 }
 

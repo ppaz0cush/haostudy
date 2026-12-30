@@ -54,16 +54,8 @@ async function copyNote(id: Id, diagramId: Id, copyId: Id): Promise<void> {
     documentId = createId('doc');
     saveDocument(documentId, blocks);
   }
-  const now = nowIso();
   changeWiki(null, (tx) =>
-    tx.put('boxNotes', {
-      ...note,
-      id: copyId,
-      diagramId,
-      documentId,
-      createdAt: now,
-      updatedAt: now,
-    }),
+    addBoxNote(tx, { now: nowIso(), id: copyId, diagramId, title: note.title, documentId }),
   );
 }
 

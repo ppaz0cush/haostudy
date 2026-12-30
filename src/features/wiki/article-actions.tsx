@@ -79,7 +79,7 @@ export async function deleteArticles(ids: readonly Id[], onDeleted?: () => void)
   toast({ title: `Deleted ${name}`, action: { label: 'Undo', onClick: undoWikiHandle() } });
 }
 
-export const tagsOf = (id: Id) =>
+const tagsOf = (id: Id) =>
   live(useWiki, ({ articles }) => articles.get(id)?.topicIds ?? NOTHING_CHOSEN.get());
 
 export const chooseTags = (anchor: PopupAnchor, id: Id): void =>

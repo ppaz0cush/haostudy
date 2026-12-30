@@ -24,7 +24,7 @@ export const NO_ARTICLE_FILTER: ArticleFilter = {
 };
 
 /** The day of a moment where the user is. */
-export function dayOf(at: Date): string {
+function dayOf(at: Date): string {
   const two = (value: number) => String(value).padStart(2, '0');
   return `${String(at.getFullYear()).padStart(4, '0')}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 }

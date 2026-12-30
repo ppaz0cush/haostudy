@@ -7,13 +7,23 @@ import { cellContent, inlineContent, isTable } from '../document/plain-text';
 export type WikiLink = { type: 'article'; id: Id; blockId?: Id } | { type: 'note'; id: Id };
 
 export function wikiLink(href: string): WikiLink | null {
-  const [, type, id, , hash] =
-    /^(?:https?:\/\/[^/]+)?(?:\/wiki)?\/(articles|notes)\/([\w-]+)(\?[^#]*)?(?:#(.*))?$/.exec(
+  // The beginning of the id tells it from an article of any other website.
+  const [, articleId, noteId, hash] =
+    /^(?:https?:\/\/[^/]+)?(?:\/wiki)?\/(?:articles\/(art_[\w-]+)|notes\/(not_[\w-]+))(?:\?[^#]*)?(?:#(.*))?$/.exec(
       href,
     ) ?? [];
-  if (!id) return null;
-  if (type === 'notes') return { type: 'note', id };
-  return { type: 'article', id, ...(hash && { blockId: decodeURIComponent(hash) }) };
+  if (noteId) return { type: 'note', id: noteId };
+  if (!articleId) return null;
+  return { type: 'article', id: articleId, ...(hash && { blockId: decoded(hash) }) };
+}
+
+/** Somebody can have typed the address by hand. */
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
 }
 
 /** The articles that a text links to, each with the block of the link. */

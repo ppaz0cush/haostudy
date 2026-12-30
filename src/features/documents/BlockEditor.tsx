@@ -57,7 +57,7 @@ export function BlockEditor({
   autoFocus,
   isLast,
   offersTemplates,
-  blockActions = undefined,
+  blockActions,
   placeholder,
   takeTyped,
 }: BlockEditorProps) {

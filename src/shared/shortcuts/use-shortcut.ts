@@ -16,7 +16,7 @@ const SEQUENCE_TIMEOUT = 900;
 let pendingKey = '';
 let pendingSince = 0;
 
-const isEditable = (target: EventTarget | null): boolean =>
+export const isEditable = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.isContentEditable || target.matches('input, textarea, select'));
 

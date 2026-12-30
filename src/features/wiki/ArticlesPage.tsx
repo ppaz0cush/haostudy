@@ -8,6 +8,7 @@ import {
   matchesArticle,
   NO_ARTICLE_FILTER,
   type Article,
+  type ArticleFilter,
   type Id,
 } from '@/domain';
 import { TopicPicker, TopicTags } from '@/features/topics';
@@ -53,6 +54,15 @@ const plain = (text: string): string =>
     .replace(/\p{Diacritic}/gu, '')
     .replace(/đ/gi, 'd')
     .toLowerCase();
+
+function matching(articles: readonly Article[], filter: ArticleFilter): Article[] {
+  const words = plain(filter.text).split(/\s+/).filter(Boolean);
+  const now = new Date();
+  return articles.filter((article) => {
+    const title = plain(articleTitle(article));
+    return words.every((word) => title.includes(word)) && matchesArticle(article, filter, now);
+  });
+}
 
 /** The first page of the Wiki. */
 export function ArticlesPage() {
@@ -135,14 +145,7 @@ export function ArticlesPage() {
     ];
   }, [articles, renaming, topics]);
 
-  const found = useMemo(() => {
-    const words = plain(filter.text).split(/\s+/).filter(Boolean);
-    const now = new Date();
-    return [...articles.values()].filter((article) => {
-      const title = plain(articleTitle(article));
-      return words.every((word) => title.includes(word)) && matchesArticle(article, filter, now);
-    });
-  }, [articles, filter]);
+  const found = useMemo(() => matching([...articles.values()], filter), [articles, filter]);
   const table = {
     sorting: [...layout.sorting],
     hiddenColumns: [...layout.hiddenColumns],
