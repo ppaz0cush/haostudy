@@ -10,7 +10,7 @@ anything is built for them on the server. It must not be merged like this.
 | `ArticleTree`, `TrialNotice`                  | What the sidebar shows                                                           |
 | `ArticlesPage`, `DateFilterButton`            | All articles as a table, with filters                                            |
 | `ArticlePage`                                 | One article. The address says what is shown, so back and forward work everywhere |
-| `PlainArticle`, `SplitArticle`                | Its two forms: without diagrams, and with one beside the text                    |
+| `ArticleView`                                 | Its two forms: without diagrams, and with one beside the text                    |
 | `Outline`                                     | The numbered headings                                                            |
 | `DiagramPane`, `LayerTabs`, `diagram-actions` | A diagram with its layers                                                        |
 | `BoxBar`, `BoxNotePanel`                      | What a box is about                                                              |

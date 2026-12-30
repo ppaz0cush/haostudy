@@ -306,6 +306,7 @@ function LayerCanvas({
               const note = createBoxNote(layer.diagramId, shapes.words);
               canvas.current?.setLink(shapes.ids, routes.note(note.id));
               onNote(note.id);
+              if (shapes.ids[0]) canvas.current?.reveal(shapes.ids[0]);
             }}
             onOpen={(shapes, link) => open(link, shapes.ids[0])}
             onUnlink={(shapes) => setLink(shapes, null)}

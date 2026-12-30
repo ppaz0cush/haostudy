@@ -14,7 +14,7 @@ const OF_WIKI: Partial<Record<keyof typeof SHORTCUTS, string>> = {
   toggleSidebar: SHORTCUTS.toggleSidebar.label,
   pageBack: SHORTCUTS.pageBack.label,
   pageForward: SHORTCUTS.pageForward.label,
-  closePanel: 'Close the note, or leave focus',
+  closePanel: 'Close note or focus',
   startWith: SHORTCUTS.startWith.label,
   editOption: 'Edit a tag in its list',
   goSettings: SHORTCUTS.goSettings.label,

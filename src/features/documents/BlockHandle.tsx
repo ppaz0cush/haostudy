@@ -6,8 +6,6 @@ import {
   useComponentsContext,
   useExtensionState,
   type SideMenuProps,
-} from '@blocknote/react';
-import {
   BlockColorsItem,
   RemoveBlockItem,
   TableColumnHeaderItem,
@@ -47,12 +45,18 @@ function HandleMenu() {
     const block = blockId && editor.getBlock(blockId);
     return block ? fromEditor([block]) : [];
   };
-  const at = document.querySelector('.bn-side-menu')?.getBoundingClientRect();
-  const anchor = { x: at?.left ?? 0, y: at?.bottom ?? 0 };
+  const at = blockId
+    ? document.querySelector(`[data-id="${CSS.escape(blockId)}"]`)?.getBoundingClientRect()
+    : undefined;
+  const anchor = { x: at?.left ?? 0, y: at?.top ?? 0 };
   return (
     <DragHandleMenu>
       {actions?.(choose(), anchor).map(({ label, onSelect }) => (
-        <Generic.Menu.Item key={label} className="bn-menu-item" onClick={onSelect}>
+        <Generic.Menu.Item
+          key={label}
+          className="bn-menu-item whitespace-nowrap"
+          onClick={onSelect}
+        >
           {label}
         </Generic.Menu.Item>
       ))}

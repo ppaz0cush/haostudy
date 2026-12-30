@@ -187,7 +187,15 @@ function Canvas({
     const found = api.current
       ?.getSceneElements()
       .filter(({ id, link }) => id === focusId || (link && linkedItem(link)?.id === focusId));
-    if (found?.length) api.current?.scrollToContent(found, { animate: true, duration: 260 });
+    if (!found?.length) return;
+    // The address names this very shape, so it is marked. Shapes that lead to something are only shown.
+    if (found.some(({ id }) => id === focusId)) {
+      api.current?.updateScene({
+        appState: { selectedElementIds: { [focusId]: true } },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+    }
+    api.current?.scrollToContent(found, { animate: true, duration: 260 });
   }, [focusId, isLoaded]);
 
   const arriving = isLooking ? null : (onPage?.arriving ?? null);

@@ -21,7 +21,12 @@ export const createDiagramBlock = createReactBlockSpec(
       <DiagramBlock
         diagramId={block.props.diagramId}
         onCopied={(diagramId) => {
-          if (editor.getBlock(block.id)) editor.updateBlock(block.id, { props: { diagramId } });
+          if (!editor.getBlock(block.id)) return;
+          // Not a step of its own: undo takes away what was pasted, and does not bring back the diagram of somebody else.
+          editor.transact((transaction) => {
+            transaction.setMeta('addToHistory', false);
+            editor.updateBlock(block.id, { props: { diagramId } });
+          });
         }}
       />
     ),

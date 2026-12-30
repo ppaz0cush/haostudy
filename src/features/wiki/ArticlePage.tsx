@@ -6,8 +6,7 @@ import { routes } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/feedback';
-import { PlainArticle } from './PlainArticle';
-import { SplitArticle } from './SplitArticle';
+import { ArticleView } from './ArticleView';
 
 export function ArticlePage() {
   const navigate = useNavigate();
@@ -25,10 +24,11 @@ export function ArticlePage() {
       />
     );
   }
-  const own = diagramsOf(diagrams.values(), articleId);
-  return own.length > 0 ? (
-    <SplitArticle key={articleId} article={article} diagrams={own} />
-  ) : (
-    <PlainArticle key={articleId} article={article} />
+  return (
+    <ArticleView
+      key={articleId}
+      article={article}
+      diagrams={diagramsOf(diagrams.values(), articleId)}
+    />
   );
 }

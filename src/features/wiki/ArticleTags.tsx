@@ -27,7 +27,7 @@ export function ArticleTags({ id }: { id: Id }) {
       <ValueButton
         label="Tags"
         onOpen={(anchor) => chooseTags(anchor, id)}
-        className="text-fg-faint"
+        className="whitespace-nowrap text-fg-faint"
       >
         {present.length > 0 ? '+' : 'Add tags'}
       </ValueButton>
