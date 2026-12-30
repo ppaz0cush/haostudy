@@ -41,6 +41,7 @@ Something is wrong, or the password is forgotten: `npm run tool -- health`, and 
 - With the demo content, open the topic **Redis** under Revision for the complete example: fundamentals, boards, questions, practice.
 - Type `/` in a document for headings, tables, code, and drawings.
 - **Draft**, at the top of the sidebar, is a second workspace for what does not last. _Clean up_ there takes away everything that is not High.
+- **Render**, beside it, has pages of HTML, for example from an AI. Drop files there, and everybody who has their link can open them without a password. On your own computer, only you can.
 - On a board, double-click to add a concept, drag from a dot at its edge to connect it, right-click for more.
 
 ## AI assistants

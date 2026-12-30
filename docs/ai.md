@@ -57,7 +57,7 @@ An AI may keep the list of what it can do as it was when you connected it. When 
 
 ## What only you can do
 
-Signed in with your password, and never an AI: change the password, let somebody in or out, delete for good, replace all data, and correct what you have practiced in the past.
+Signed in with your password, and never an AI: change the password, let somebody in or out, delete for good, replace all data, correct what you have practiced in the past, and everything in Render. No AI sees your pages there or can make one public.
 
 ## What you should know
 

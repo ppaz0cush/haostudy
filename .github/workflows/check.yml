@@ -61,6 +61,8 @@ jobs:
         run: npm run build
       - name: Try the upload to Cloudflare, without uploading
         run: npx wrangler deploy --dry-run --config dist/haostudy/wrangler.json
+      - name: The same for the public address of Render
+        run: npx wrangler deploy --dry-run --config server/render/door/wrangler.jsonc
       - name: Look for known vulnerabilities in what reaches the user
         run: npm audit --omit=dev --audit-level=high
       # Not worth stopping a release for: these programs never reach the user.

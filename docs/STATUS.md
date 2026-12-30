@@ -8,7 +8,7 @@ says what has changed for him. Look there first when he says that something is d
 ## What there is
 
 Everything in `openspec/specs` works, on the website and on a local server: concepts, questions and boards in tables or as cards in columns, with filters and saved views, long texts with drawings and templates, boards as graphs or free drawings, exploration,
-practice with a clock, search in everything, history and trash, several tabs and computers, backups. **Draft** is a second workspace for what does not last ([decision 0018](decisions/0018-draft.md)), under `/draft`, as the main one is under `/main` ([decision 0019](decisions/0019-main-has-an-address.md)). Every AI that speaks the open standard MCP can be connected
+practice with a clock, search in everything, history and trash, several tabs and computers, backups. **Draft** is a second workspace for what does not last ([decision 0018](decisions/0018-draft.md)), under `/draft`, as the main one is under `/main` ([decision 0019](decisions/0019-main-has-an-address.md)). **Render** has pages of HTML that everybody with the link can open, at an address of their own ([decision 0020](decisions/0020-render.md)); it is no workspace, and no AI gets in. Every AI that speaks the open standard MCP can be connected
 with the password. It sees everything, changes what he asks for except drawings, and each job can be undone ([ai.md](ai.md), [decision 0017](decisions/0017-only-the-user-draws.md)). Programs use everything with a key ([api.md](api.md)).
 
 `npm start` runs the same app on the user's computer, with its data in `~/.haostudy`, and tools look into the data of both, back it up and bring it back ([maintenance.md](maintenance.md)).
@@ -35,7 +35,7 @@ What the reviews of the project have left open is in the [backlog](BACKLOG.md) a
 - Texts above about 20 pages can take programs too long on Cloudflare's free plan ([api.md](api.md)). In the app, saving one of 100 pages comes close to the limit, and Cloudflare has tolerated it.
 - The free plan stores about 33,000 records a day. Restoring a larger backup goes on the next day, when the same file is chosen again.
 - Undo history ends when the app is closed. Ctrl+Z does not undo restoring an earlier text; the message and the history do.
-- On the website, files that nothing uses any more stay (9 GB for both workspaces). On the own computer, `npm run tool -- clean-files` deletes them.
+- On the website, files that nothing uses any more stay (9 GB for everything), also the HTML of pages that were replaced or deleted. On the own computer, `npm run tool -- clean-files` deletes them.
 - The demo content for topics other than Redis was written by a smaller model and only spot-checked. Do not learn from it without verifying.
 
 ## Things to know

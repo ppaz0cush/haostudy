@@ -25,3 +25,4 @@ context, decision, consequences.
 | [0017](0017-only-the-user-draws.md)             | AIs and programs see what is drawn, and only he draws      |
 | [0018](0018-draft.md)                           | Draft is a second workspace in the same database           |
 | [0019](0019-main-has-an-address.md)             | The main workspace is under `/main`, the API is not        |
+| [0020](0020-render.md)                          | Pages of Render have an address of their own               |

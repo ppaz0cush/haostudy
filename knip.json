@@ -3,6 +3,7 @@
   "entry": [
     "tools/release/{already-checked,back-up,deploy,may-publish,password}.ts",
     "src/main.tsx",
+    "src/render.tsx",
     "src/features/*/pages.ts",
     "src/data/testing-costs.ts",
     "src/data/testing-demo.ts",

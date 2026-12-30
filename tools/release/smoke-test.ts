@@ -1,4 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises';
+import { NOTHING_HERE } from '../../server/render/notice.ts';
+import { renderAddress } from './configuration.ts';
 
 /** Cloudflare refuses programs that do not say who they are. */
 const HEADERS = { 'User-Agent': 'HaoStudy smoke test' };
@@ -11,6 +13,8 @@ const PAUSE = 1_000;
 const IN_A_ROW = 10;
 /** The files of a version can arrive a moment after the server that names them. */
 const FILE_ATTEMPTS = 20;
+/** The address of Render is new once, and nobody knows how long Cloudflare needs for that. */
+const RENDER_PAUSE = 5_000;
 
 interface Health {
   commit: string;
@@ -60,13 +64,24 @@ export async function checkServer(
   if (!account.password)
     notes.push('There is no password yet: docs/deployment.md, "The first password"');
 
-  for (const path of ['workspace', 'workspaces/none/attachments/none/content', 'account/access']) {
+  for (const path of [
+    'workspace',
+    'workspaces/none/attachments/none/content',
+    'account/access',
+    'render/pages',
+  ]) {
     const { status } = await get(`/api/v1/${path}`);
     expect(status === 401, `/api/v1/${path} answers ${status} to somebody who has not signed in`);
   }
 
   let page = '';
-  for (const path of ['/', '/main/concepts/none', '/draft/concepts/none', '/concepts/none']) {
+  for (const path of [
+    '/render',
+    '/',
+    '/main/concepts/none',
+    '/draft/concepts/none',
+    '/concepts/none',
+  ]) {
     const answer = await get(path);
     page = await answer.text();
     expect(answer.ok && page.includes('id="root"'), `${path} is not the page of the app`);
@@ -104,6 +119,33 @@ export async function checkServer(
     );
   }
   return notes;
+}
+
+/**
+ * Looks at the public address of Render as a stranger does. What it says there comes from HaoStudy, so it shows that both are connected, and that nothing
+ * else of HaoStudy can be reached through it.
+ */
+export async function checkRender(address: URL, pause = RENDER_PAUSE): Promise<void> {
+  let problem: string | null = null;
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    if (attempt > 1) await wait(pause);
+    problem = await findProblemOfRender(address);
+    if (!problem) return;
+  }
+  throw new Error(`Links to pages of Render do not work: ${problem}`);
+}
+
+async function findProblemOfRender(address: URL): Promise<string | null> {
+  for (const path of ['/', '/api/v1/health']) {
+    try {
+      const answer = await fetch(new URL(path, address), { headers: HEADERS, redirect: 'manual' });
+      const isRight = answer.status === 404 && (await answer.text()).includes(NOTHING_HERE);
+      if (!isRight) return `${path} is answered with ${answer.status}`;
+    } catch (error) {
+      return reasonOf(error);
+    }
+  }
+  return null;
 }
 
 async function waitForVersion(
@@ -148,9 +190,14 @@ async function readHealth(get: (path: string) => Promise<Response>): Promise<Hea
     const answer = await get('/api/v1/health');
     return answer.ok ? ((await answer.json()) as Health) : `status ${answer.status}`;
   } catch (error) {
-    const { cause, message } = error as Error & { cause?: { code?: string } };
-    return cause?.code ?? message;
+    return reasonOf(error);
   }
+}
+
+/** Without the address, which the complete message of the cause names. */
+function reasonOf(error: unknown): string {
+  const { cause, message } = error as Error & { cause?: { code?: string } };
+  return cause?.code ?? message;
 }
 
 /** The complete policy is tested before a release (tests/e2e/security.spec.ts). This finds out whether it is sent at all. */
@@ -214,6 +261,8 @@ if (process.argv[1] === import.meta.filename) {
   }
   try {
     const notes = await checkServer(new URL(address), { commit });
+    // Elsewhere, for example on this computer, Render has no address of its own.
+    if (address.includes('.workers.dev')) await checkRender(renderAddress(new URL(address)));
     process.stdout.write(['Everything is as it should be.', ...notes, ''].join('\n'));
   } catch (error) {
     console.error((error as Error).message);

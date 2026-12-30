@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { prepareConfiguration, type Configuration } from './configuration.ts';
+import { prepareConfiguration, renderAddress, type Configuration } from './configuration.ts';
 import { requireOnMain } from './on-main.ts';
 import { createProduction } from './production.ts';
 import { release } from './release.ts';
 import { loadSettings, readSettings } from './settings.ts';
-import { checkServer } from './smoke-test.ts';
+import { checkRender, checkServer } from './smoke-test.ts';
 import { tell, tellFailure } from './tell.ts';
 import { wranglerWith } from './wrangler.ts';
 
@@ -18,6 +18,8 @@ import { wranglerWith } from './wrangler.ts';
  */
 const BUILT = 'dist/haostudy/wrangler.json';
 const COMPLETE = 'dist/haostudy/wrangler.production.json';
+/** The public address of Render. Nothing in it has to be completed. */
+const RENDER = 'server/render/door/wrangler.jsonc';
 
 const run = (program: string, ...args: string[]) =>
   execFileSync(program, args, { encoding: 'utf8' }).trim();
@@ -61,6 +63,10 @@ try {
       startedAt: new Date(),
       production: createProduction(wranglerWith(COMPLETE)),
       checkServer: async () => (await checkServer(settings.address, { commit })).forEach(tell),
+      publishRender: async () => {
+        await createProduction(wranglerWith(RENDER)).deploy(`Commit ${commit.slice(0, 7)}`);
+        await checkRender(renderAddress(settings.address));
+      },
       tell,
     });
   }

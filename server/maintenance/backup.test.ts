@@ -82,6 +82,8 @@ const GIVEN = [
   'ai_changes',
   'board_frames',
   'board_drawings',
+  // Everybody can open these pages, but only the list says which there are. A backup without them would lose them.
+  'render_pages',
 ];
 
 it('gives no table away that nobody has thought of', async () => {

@@ -42,6 +42,8 @@ const TAGS = {
   'AI activity': 'What AIs and programs have changed, and taking it back',
   Synchronization: 'How the app itself loads and saves. Programs do not need this',
   Settings: 'What the user has chosen for the app, and how much space is used',
+  Render:
+    'Pages of HTML that everybody can open who has their link. Only the user can use this, in the app: no key and no AI',
   Account: 'Signing in, and keys for programs',
   Maintenance: 'Whether the server works',
 };

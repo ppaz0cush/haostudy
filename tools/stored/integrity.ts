@@ -24,6 +24,7 @@ import {
   type WorkspaceRow,
 } from './records.ts';
 import { drawingsInBlocks, filesInBlocks, filesInDrawing } from './references.ts';
+import { readRenderPages } from './render-pages.ts';
 import type { Source } from './source.ts';
 import { findUnusedRecords } from './unused-files.ts';
 import { textOfVersion } from './versions.ts';
@@ -108,6 +109,13 @@ async function checkFiles(
     files: [
       problem('missing-files', 'The content of files is missing', missing),
       problem('damaged-files', 'The content of files is not what it was', damaged),
+      problem(
+        'pages-without-html',
+        'Pages of Render have lost their HTML',
+        readRenderPages(source.db)
+          .filter(({ sha256 }) => !sizes.has(sha256))
+          .map(({ title }) => title),
+      ),
       note(
         'unknown-files',
         'Content is stored that the database does not know',

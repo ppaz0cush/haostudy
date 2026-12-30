@@ -148,6 +148,11 @@ images, videos and audio that the user has linked or pasted.
 - **WHEN** the user opens a page of another local server while HaoStudy runs on the same computer
 - **THEN** what the browser sends to that server is not enough to use HaoStudy
 
+#### Scenario: A page at a neighboring address
+
+- **WHEN** a page at another address asks HaoStudy for something, and the browser sends the session along because both addresses belong together, as those of the app and of [Render](../render/spec.md) do
+- **THEN** the server refuses it before it does anything
+
 #### Scenario: Search engines
 
 - **WHEN** a search engine finds the address of the app

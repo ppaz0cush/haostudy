@@ -51,7 +51,7 @@ What is in one workspace SHALL NOT appear in the other one: not in lists, number
 
 ### Requirement: Going from one to the other
 
-The sidebar SHALL say in which workspace the user is and lead to the other one, as G and D and Ctrl+K do. Draft SHALL have a color there, and its name in the title of the tab, because everything else looks the same.
+The sidebar SHALL say in which workspace the user is and lead to the other one, as G and D and Ctrl+K do. [Render](../render/spec.md) is beside both. Draft SHALL have a color there, and its name in the title of the tab, because everything else looks the same.
 
 #### Scenario: There and back
 

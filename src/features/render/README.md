@@ -1,0 +1,24 @@
+# render
+
+The tab Render: pages of HTML that everybody can open who has the link ([why](../../../docs/decisions/0020-render.md)). It is beside the workspaces and uses nothing of them. `src/app/render` shows it on a page of its own, `render.html`.
+
+| File                                   | Responsibility                                                                                 |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `PageList.tsx`, `page-columns.tsx`     | Everything on the screen: the list, search, selection, and what is dropped or pasted           |
+| `page-actions.ts`                      | What can be done with a page, with its wording, and the menu that offers it                    |
+| `read-pages.ts`                        | Files, archives and copied text become drafts with a title and a link, or a reason why not     |
+| `add-pages.ts`                         | Sends drafts. Asks when a link is taken, and keeps what has not arrived so that it can be sent |
+| `SameLinkDialog.tsx`, `Uploads.tsx`    | That question, and the lines about what is not public yet                                      |
+| `AddPageDialog.tsx`, `LinkDialog.tsx`  | Choosing or pasting HTML, and another link                                                     |
+| `use-dropped-files.ts`, `ai-prompt.ts` | Files above the window. The user's own prompt: do not change its words                         |
+
+What is stored, and how a change is shown before the server has it: `src/data/render.ts`. The server: `server/render`.
+
+## Rules
+
+- **Nothing becomes public by accident.** Ctrl+V only takes what begins like a whole page, and says so otherwise: he copies parts of his notes all the time.
+- **HTML is never shown inside of the app,** neither in a frame nor as a preview. It could do there whatever the user can. A click opens the public address.
+- **What is final asks first:** deleting, and new HTML in the place of a page. Everything else happens at once.
+- **An address comes from `addressOf`,** never from the address of the app: that one may have a domain that ends.
+
+Tests: `read-pages.test.tsx`, `src/data/render.test.ts`, `tests/e2e/render.spec.ts`.

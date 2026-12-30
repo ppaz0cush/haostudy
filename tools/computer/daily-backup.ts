@@ -183,7 +183,8 @@ function stateOf({ state }: DataFolder): string | null {
     const settings = db
       .prepare("SELECT name, value FROM settings WHERE name NOT LIKE 'last-backup.%' ORDER BY name")
       .all();
-    return sha256Of(JSON.stringify([workspaces, settings]));
+    const pages = db.prepare('SELECT * FROM render_pages ORDER BY id').all();
+    return sha256Of(JSON.stringify([workspaces, settings, pages]));
   } finally {
     db.close();
   }

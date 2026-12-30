@@ -94,6 +94,10 @@ export default defineConfig(async ({ mode }) => ({
     tailwindcss(),
   ],
   resolve: { alias: ALIAS },
+  // The page of the workspaces, and that of Render at /render.
+  environments: {
+    client: { build: { rolldownOptions: { input: ['index.html', 'render.html'] } } },
+  },
   build: {
     // Excalidraw's core is loaded together with the canvas only.
     chunkSizeWarningLimit: 2000,
