@@ -5,6 +5,7 @@ import { updateTemplate, type Template } from '@/domain';
 import { EditableDocument } from '@/features/documents';
 import { openHistory } from '@/features/history';
 import { routes } from '@/navigation';
+import { IS_WIKI } from '@/shared/config/space';
 import { IconButton } from '@/shared/ui/Button';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
@@ -48,7 +49,9 @@ export function TemplateEditor({ template }: { template: Template }) {
             updateTemplate(tx, id, { documentId: textId }),
           )
         }
-        onOpenHistory={() => openHistory({ collection: 'templates', id })}
+        onOpenHistory={() => {
+          if (!IS_WIKI) openHistory({ collection: 'templates', id });
+        }}
         placeholder="Write the headings you want to start with, or press “/” for headings and lists"
         autoFocus={isNew}
         isLast

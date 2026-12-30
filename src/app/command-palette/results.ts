@@ -1,9 +1,11 @@
-import { File, Hash, Lightbulb, MessageCircleQuestion, Workflow } from 'lucide-react';
+import { File, FileText, Hash, Lightbulb, MessageCircleQuestion, Workflow } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { selectSubpages, selectTopics, useEntities, type FoundItem } from '@/data';
+import { selectSubpages, selectTopics, useEntities, useWiki, type FoundItem } from '@/data';
 import { excerptOf, markHits, queryWords, rankByText } from '@/domain';
 import { PLACES } from '@/features/subpages';
+import { placeOfArticle, showArticlesWith } from '@/features/wiki';
 import { openTab, peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
+import { IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
 import { useCommands } from '../shell/commands';
 import type { Result } from './ResultRow';
 import type { TextSearch } from './text-search';
@@ -14,6 +16,7 @@ const LIMIT = 7;
 const PASSAGE = { before: 40, length: 180 };
 
 const ICONS = {
+  article: FileText,
   concept: Lightbulb,
   question: MessageCircleQuestion,
   topic: Hash,
@@ -40,7 +43,10 @@ function useOpening() {
 /** What has the query in its title or name, and commands. */
 export function useTitleResults(query: string): Result[] {
   const { page, panel } = useOpening();
+  const navigate = useNavigate();
+  const showTag = (id: string) => showArticlesWith(id, navigate);
   const entities = useEntities();
+  const articles = useWiki((state) => state.articles);
   // All hooks come first. With other work between them, React Compiler does not remember the results, and everything would be ranked
   // again with every key. Nothing reports that.
   const allCommands = useCommands();
@@ -54,6 +60,14 @@ export function useTitleResults(query: string): Result[] {
   if (!query) return commands;
 
   return [
+    ...rankByText(articles.values(), query, ({ title }) => title, LIMIT).map((article): Result => ({
+      id: article.id,
+      group: 'Articles',
+      label: article.title,
+      hint: placeOfArticle(articles, article.id),
+      icon: ICONS.article,
+      run: page(routes.article(article.id)),
+    })),
     ...rankByText(
       [...entities.concepts.values()].filter(isActive),
       query,
@@ -79,11 +93,11 @@ export function useTitleResults(query: string): Result[] {
     })),
     ...rankByText(topics, query, ({ name }) => name, 4).map((topic): Result => ({
       id: topic.id,
-      group: 'Topics',
+      group: TOPIC_WORDS.title,
       label: topic.name,
       icon: ICONS.topic,
       tone: topic.color,
-      run: page(routes.topic(topic.id)),
+      run: IS_WIKI ? () => showTag(topic.id) : page(routes.topic(topic.id)),
     })),
     ...rankByText(entities.boards.values(), query, ({ name }) => name, 5).map((board): Result => ({
       id: board.id,

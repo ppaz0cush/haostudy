@@ -146,17 +146,21 @@ export function deleteDrawingVersion(id: Id, version: DrawingContent): void {
  * Creates an independent copy. Files are shared because they never change, except for the
  * picture, which is deleted as soon as its drawing gets a new one.
  */
-export async function copyDrawing(id: Id): Promise<Id> {
+export async function copyDrawing(
+  id: Id,
+  change: (content: DrawingContent) => DrawingContent = (content) => content,
+): Promise<Id> {
   const source = await readNewestDrawing(id);
   if (!source) throw new Error('This drawing is no longer stored');
-  const { content, preview } = source;
+  const { preview } = source;
+  const content = change(source.content);
   const picture =
     preview && hasCurrentPreview(source)
       ? await readAttachment(preview.attachmentId).catch(() => null)
       : null;
   if (!preview || !picture) return create(content, null, []);
   const file = createAttachment(picture, 'drawing.svg');
-  return create(content, { ...preview, attachmentId: file.id }, [
+  return create(content, { ...preview, attachmentId: file.id, contentKey: fingerprint(content) }, [
     { ...addFile(file), isDerived: true },
   ]);
 }

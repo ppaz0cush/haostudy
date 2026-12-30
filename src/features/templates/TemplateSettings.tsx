@@ -3,12 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { selectTemplates, transact, useDocument, useEntities } from '@/data';
 import { moveBy, reorder, type Id } from '@/domain';
 import { routes } from '@/navigation';
-import { HAS_QUESTIONS } from '@/shared/config/space';
+import { HAS_QUESTIONS, IS_WIKI } from '@/shared/config/space';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { openMenu } from '@/shared/ui/overlays';
 import { SettingGroup } from '@/shared/ui/SettingRow';
 import { templateActions, templateMenu } from './template-actions';
 import { JUST_ADDED, TemplateEditor } from './TemplateEditor';
+
+const KIND = IS_WIKI ? 'article' : HAS_QUESTIONS ? 'concept or answer' : 'concept';
 
 const move = (ids: readonly Id[], id: Id, by: number) =>
   transact({ label: 'Reorder templates' }, (tx) => reorder(tx, 'templates', moveBy(ids, id, by)));
@@ -27,7 +29,7 @@ function TemplateList() {
   return (
     <SettingGroup
       title="Templates"
-      description={`What a new text can start with. An empty ${HAS_QUESTIONS ? 'concept or answer' : 'concept'} offers them in this order, and “/” inserts one anywhere. Changing a template does not change the texts that were started with it.`}
+      description={`What a new text can start with. An empty ${KIND} offers them in this order, and “/” inserts one anywhere. Changing a template does not change the texts that were started with it.`}
     >
       <ul>
         {templates.map((template, index) => (

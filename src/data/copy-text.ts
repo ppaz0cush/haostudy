@@ -13,7 +13,11 @@ export async function copyText(
 ): Promise<DocBlock[]> {
   const text = await readContent('documents', id);
   if (!text) throw new Error('The text is no longer stored');
-  const blocks = choose(text.blocks);
+  return copyContent(choose(text.blocks));
+}
+
+/** The same for blocks that are at hand. */
+export async function copyContent(blocks: readonly DocBlock[]): Promise<DocBlock[]> {
   const drawings = new Map<Id, Id>();
   for (const drawingId of new Set(referencedDrawingIds(blocks))) {
     drawings.set(drawingId, await copyDrawing(drawingId));

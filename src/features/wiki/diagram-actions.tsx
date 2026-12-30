@@ -1,19 +1,14 @@
 import { ArrowLeft, ArrowRight, Copy, Pencil, Trash2 } from 'lucide-react';
 import { changeWiki, copyDrawing, undoWikiHandle, useWiki } from '@/data';
 import {
-  addBoxNote,
-  addDiagram,
   addLayer,
-  articleTitle,
   deleteDiagram,
   deleteLayer,
-  diagramsOf,
   freeName,
   layersOf,
   moveLayer,
   nowIso,
   patch,
-  type BoxNote,
   type Diagram,
   type DiagramLayer,
   type Id,
@@ -27,23 +22,6 @@ import { toast } from '@/shared/ui/toast';
 
 const undoable = (title: string) =>
   toast({ title, action: { label: 'Undo', onClick: undoWikiHandle() } });
-
-/** Adds a diagram with one empty layer to an article. */
-export function createDiagram(articleId: Id): Diagram {
-  const { articles, diagrams } = useWiki.getState();
-  const article = articles.get(articleId);
-  const taken = diagramsOf(diagrams.values(), articleId).map(({ name }) => name);
-  const drawingId = createEmptyDrawing();
-  return changeWiki('Add diagram', (tx) =>
-    addDiagram(tx, {
-      now: nowIso(),
-      ownerType: 'article',
-      ownerId: articleId,
-      name: freeName(article?.title.trim() ? articleTitle(article) : 'Diagram', taken),
-      drawingId,
-    }),
-  );
-}
 
 export const renameDiagram = (id: Id, name: string): void =>
   changeWiki('Rename diagram', (tx) => patch(tx, 'diagrams', id, { name }));
@@ -152,9 +130,3 @@ export function layerMenu({
     },
   ];
 }
-
-/** The words of the box are the first title of its note. */
-export const createBoxNote = (diagramId: Id, title: string): BoxNote =>
-  changeWiki('Add note', (tx) =>
-    addBoxNote(tx, { now: nowIso(), diagramId, title, documentId: null }),
-  );

@@ -1,11 +1,41 @@
-import { HAS_QUESTIONS } from '@/shared/config/space';
+import { HAS_QUESTIONS, IS_WIKI } from '@/shared/config/space';
 import { formatShortcut, SHORTCUTS, type Shortcut } from '@/shared/shortcuts';
 import { cn } from '@/shared/lib/cn';
 import { Kbd } from '@/shared/ui/Kbd';
 
-const LISTED = Object.values<Shortcut>(SHORTCUTS).filter(
-  ({ group, isAboutQuestions }) => HAS_QUESTIONS || !(isAboutQuestions || group === 'Practice'),
-);
+/** Those that do something in the Wiki, with other words where it has other things. */
+const OF_WIKI: Partial<Record<keyof typeof SHORTCUTS, string>> = {
+  search: SHORTCUTS.search.label,
+  help: SHORTCUTS.help.label,
+  newConcept: 'New article',
+  save: SHORTCUTS.save.label,
+  undo: SHORTCUTS.undo.label,
+  redo: SHORTCUTS.redo.label,
+  toggleSidebar: SHORTCUTS.toggleSidebar.label,
+  pageBack: SHORTCUTS.pageBack.label,
+  pageForward: SHORTCUTS.pageForward.label,
+  closePanel: 'Close the note, or leave focus',
+  startWith: SHORTCUTS.startWith.label,
+  editOption: 'Edit a tag in its list',
+  goSettings: SHORTCUTS.goSettings.label,
+  switchWorkspace: 'Draft',
+  goWiki: 'Back from the Wiki',
+  tableFilter: SHORTCUTS.tableFilter.label,
+  tableEnter: SHORTCUTS.tableEnter.label,
+  tableOpen: SHORTCUTS.tableOpen.label,
+  tableRename: SHORTCUTS.tableRename.label,
+  tableSelect: SHORTCUTS.tableSelect.label,
+  tableTopics: 'Set tags',
+};
+
+const LISTED = Object.entries<Shortcut>(SHORTCUTS).flatMap(([name, shortcut]): Shortcut[] => {
+  if (IS_WIKI) {
+    const label = OF_WIKI[name as keyof typeof SHORTCUTS];
+    return label ? [{ ...shortcut, label }] : [];
+  }
+  const isHidden = shortcut.isAboutQuestions || shortcut.group === 'Practice';
+  return HAS_QUESTIONS || !isHidden ? [shortcut] : [];
+});
 
 /** Every shortcut of the workspace, grouped by where it applies. */
 export function ShortcutList({ className }: { className?: string }) {

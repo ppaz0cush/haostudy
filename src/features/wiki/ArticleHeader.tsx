@@ -3,6 +3,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useWiki } from '@/data';
 import { ancestorsOf, articleTitle, type Article } from '@/domain';
+import { createDiagram } from '@/features/documents';
 import { routes } from '@/navigation';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { Button, IconButton } from '@/shared/ui/Button';
@@ -12,7 +13,6 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { articleMenu, isJustCreated, noteTitleBegun, renameArticle } from './article-actions';
 import { ArticleTags } from './ArticleTags';
-import { createDiagram } from './diagram-actions';
 
 /** Where the article is, and what can be done with it. */
 export function ArticleHeader({ article }: { article: Article }) {

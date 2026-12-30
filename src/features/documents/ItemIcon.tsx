@@ -1,10 +1,11 @@
-import { Lightbulb, MessageCircleQuestion, PenTool } from 'lucide-react';
+import { FileText, Lightbulb, MessageCircleQuestion, PenTool } from 'lucide-react';
 import type { LinkedItem } from '@/domain';
 import { cn } from '@/shared/lib/cn';
 
 const LOOK = {
   concept: { Icon: Lightbulb, name: 'Concept' },
   question: { Icon: MessageCircleQuestion, name: 'Question' },
+  article: { Icon: FileText, name: 'Article' },
   board: { Icon: PenTool, name: 'Board' },
 };
 
@@ -13,7 +14,7 @@ export function ItemIcon({
   type,
   className,
 }: {
-  type: LinkedItem['type'] | 'board';
+  type: LinkedItem['type'] | 'board' | 'article';
   className?: string;
 }) {
   const { Icon, name } = LOOK[type];

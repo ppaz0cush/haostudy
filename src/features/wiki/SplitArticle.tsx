@@ -151,7 +151,7 @@ export function SplitArticle({
             <ArticleTitle article={article} />
             {left === 'outline' ? (
               <>
-                <Outline sections={sections} presentId={present} onChoose={choose} />
+                <Outline articleId={id} sections={sections} presentId={present} onChoose={choose} />
                 <Belongings id={id} currentDiagramId={diagram.id} />
                 <ArticleMentions id={id} />
               </>

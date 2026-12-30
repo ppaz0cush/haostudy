@@ -1,13 +1,16 @@
 import type { DocBlock, DocInline } from '../entities/document';
 import { cellContent, inlineContent, isTable } from './plain-text';
-import { BLOCK_KINDS, INLINE_KINDS, PART_FIELDS, TEXT_STYLES } from './vocabulary';
+import { BLOCK_KINDS, INLINE_KINDS, PART_FIELDS, TEXT_STYLES, type BlockKind } from './vocabulary';
 
 /**
  * Names everything in a document that the editor does not know: kinds of blocks, of content within
  * text, and of formatting, also together with code, which it only knows on its own, and properties.
  * The editor would fail to open such a document, or leave out that part and save the rest.
  */
-export function unknownContent(blocks: readonly DocBlock[]): string[] {
+export function unknownContent(
+  blocks: readonly DocBlock[],
+  kinds: Readonly<Record<string, BlockKind>> = BLOCK_KINDS,
+): string[] {
   const unknown = new Set<string>();
   const check = (known: readonly string[], kind: string) => {
     if (!known.includes(kind)) unknown.add(kind);
@@ -31,9 +34,9 @@ export function unknownContent(blocks: readonly DocBlock[]): string[] {
   };
   const visit = (block: DocBlock) => {
     const { type, props, content, children } = block;
-    check(Object.keys(BLOCK_KINDS), type);
+    check(Object.keys(kinds), type);
     checkFields(PART_FIELDS.block, block);
-    if (Object.hasOwn(BLOCK_KINDS, type)) checkFields(Object.keys(BLOCK_KINDS[type]!.props), props);
+    if (Object.hasOwn(kinds, type)) checkFields(Object.keys(kinds[type]!.props), props);
     if (isTable(content)) {
       checkFields(PART_FIELDS.table, content);
       for (const row of content.rows) {

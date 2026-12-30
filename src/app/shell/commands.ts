@@ -12,8 +12,9 @@ import { useNavigate } from 'react-router';
 import type { SubpageScope } from '@/domain';
 import { DRAFT_ACTIONS } from '@/features/draft';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
+import { createArticle } from '@/features/wiki';
 import { routes, usePeek } from '@/navigation';
-import { HAS_QUESTIONS, SPACE } from '@/shared/config/space';
+import { HAS_QUESTIONS, IS_WIKI, SPACE } from '@/shared/config/space';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { MAIN_PAGES, OTHER_PAGES } from './pages';
@@ -42,14 +43,16 @@ export function useCommands(): Command[] {
   return [
     {
       id: 'new-concept',
-      label: 'New concept',
+      label: IS_WIKI ? 'New article' : 'New concept',
       icon: Plus,
       shortcut: SHORTCUTS.newConcept.keys,
       run: () =>
-        openNewConcept({
-          subpageId: onPage('concepts'),
-          open: (id) => open({ type: 'concept', id }),
-        }),
+        IS_WIKI
+          ? createArticle(navigate)
+          : openNewConcept({
+              subpageId: onPage('concepts'),
+              open: (id) => open({ type: 'concept', id }),
+            }),
     },
     ...(HAS_QUESTIONS
       ? [
@@ -95,12 +98,16 @@ export function useCommands(): Command[] {
           run: () => void run(),
         }))
       : []),
-    {
-      id: 'ai-access',
-      label: 'Open AI access',
-      icon: Bot,
-      run: () => void navigate(routes.settings('ai')),
-    },
+    ...(IS_WIKI
+      ? []
+      : [
+          {
+            id: 'ai-access',
+            label: 'Open AI access',
+            icon: Bot,
+            run: () => void navigate(routes.settings('ai')),
+          },
+        ]),
     {
       id: 'theme',
       label: theme === 'dark' ? 'Use light theme' : 'Use dark theme',

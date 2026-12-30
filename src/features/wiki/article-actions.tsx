@@ -7,6 +7,7 @@ import {
   articleTitle,
   deleteArticle,
   moveArticle,
+  NO_ARTICLE_FILTER,
   nowIso,
   patch,
   withDescendants,
@@ -22,7 +23,7 @@ import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
 import { confirm, openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { setExpanded } from './wiki-view';
+import { setExpanded, useArticleList } from './wiki-view';
 
 let justCreated: Id | null = null;
 /** Whether the page has to begin with writing the title. */
@@ -42,6 +43,12 @@ export function createArticle(navigate: NavigateFunction, parentId: Id | null = 
 /** Where it is in the tree, such as “Messaging / Delivery”. */
 export const placeOfArticle = (articles: ReadonlyMap<Id, Article>, id: Id): string =>
   ancestorsOf(articles, id).map(articleTitle).join(' / ');
+
+/** The list of all articles, filtered by a tag. */
+export function showArticlesWith(topicId: Id, navigate: NavigateFunction): void {
+  useArticleList.setState({ filter: { ...NO_ARTICLE_FILTER, topicIds: [topicId] } });
+  void navigate(routes.articles);
+}
 
 export const renameArticle = (id: Id, title: string): void =>
   changeWiki('Rename article', (tx) => patch(tx, 'articles', id, { title }));

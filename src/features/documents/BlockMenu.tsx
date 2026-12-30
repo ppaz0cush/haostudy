@@ -5,12 +5,15 @@ import {
 import { SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
 import type { Transaction } from '@tiptap/pm/state';
 import { LayoutTemplate } from 'lucide-react';
-import { selectTemplates, useEntities } from '@/data';
-import { DRAWING_BLOCK, type Template } from '@/domain';
+import { useNavigate } from 'react-router';
+import { homeOf, selectTemplates, useEntities } from '@/data';
+import { DIAGRAM_BLOCK, DRAWING_BLOCK, type Id, type Template } from '@/domain';
 import { createEmptyDrawing, openDrawing } from '@/features/drawings';
+import { routes } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
 import { BLOCK_GROUPS, EMOJI, findBlockTypes, type BlockType } from './block-types';
+import { createDiagram } from './diagrams';
 import type { DocumentEditor } from './editor-schema';
 import { insertTemplate } from './insert-template';
 import { isMentioning, startsWord } from './MentionMenu';
@@ -22,7 +25,14 @@ interface Entry extends BlockType {
 }
 
 /** What "/" offers: everything in groups, or what fits to the letters behind it. */
-export function BlockMenu({ editor }: { editor: DocumentEditor }) {
+export function BlockMenu({ editor, ownerId }: { editor: DocumentEditor; ownerId: Id }) {
+  const navigate = useNavigate();
+  const addDiagram = () => {
+    const homeId = homeOf(ownerId);
+    const { id: diagramId, ownerType } = createDiagram(homeId);
+    insertOrUpdateBlockForSlashMenu(editor, { type: DIAGRAM_BLOCK, props: { diagramId } });
+    if (ownerType === 'article') void navigate(routes.article(homeId, { diagramId }));
+  };
   const templates = useEntities(selectTemplates).map((template) => ({
     label: template.name,
     icon: LayoutTemplate,
@@ -43,7 +53,7 @@ export function BlockMenu({ editor }: { editor: DocumentEditor }) {
             )
       }
       suggestionMenuComponent={Menu}
-      onItemClick={(entry) => insert(editor, entry)}
+      onItemClick={(entry) => insert(editor, entry, addDiagram)}
     />
   );
 }
@@ -55,7 +65,11 @@ const isAfterMethod = ({ selection: { $from } }: Pick<Transaction, 'selection'>)
 /** These open something or have content from the start, which the editor knows best. */
 const BY_EDITOR = ['table', 'image', 'file', 'video', 'audio', EMOJI];
 
-function insert(editor: DocumentEditor, { type, props, template }: Entry): void {
+function insert(
+  editor: DocumentEditor,
+  { type, props, template }: Entry,
+  onDiagram: () => void,
+): void {
   if (template) {
     void insertTemplate(editor, template);
   } else if (BY_EDITOR.includes(type)) {
@@ -66,6 +80,8 @@ function insert(editor: DocumentEditor, { type, props, template }: Entry): void 
     const drawingId = createEmptyDrawing();
     insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
     openDrawing(drawingId);
+  } else if (type === DIAGRAM_BLOCK) {
+    onDiagram();
   } else {
     insertOrUpdateBlockForSlashMenu(editor, { type, props } as never);
   }

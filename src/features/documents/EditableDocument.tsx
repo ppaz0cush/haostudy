@@ -4,6 +4,7 @@ import { isEmptyDocument, type Id } from '@/domain';
 import type { PassageTarget } from '@/navigation';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
+import type { BlockActions } from './BlockHandle';
 import { DocumentOutline } from './DocumentOutline';
 import { DocumentReader } from './DocumentReader';
 import { MissingText } from './MissingText';
@@ -52,6 +53,8 @@ interface EditableDocumentProps {
   isLast?: boolean;
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
+  /** More for the menu of a block. */
+  blockActions?: BlockActions;
   /** Where to go in the text. */
   passage?: PassageTarget | null;
 }
@@ -83,6 +86,7 @@ function OpenDocument({
   autoFocus,
   isLast,
   offersTemplates,
+  blockActions,
   passage,
   takeTyped,
 }: EditableDocumentProps & { takeTyped: () => string }) {
@@ -138,6 +142,7 @@ function OpenDocument({
           autoFocus={autoFocus || startsAgain}
           isLast={isLast}
           offersTemplates={offersTemplates}
+          blockActions={blockActions}
           takeTyped={takeTyped}
           onChange={(blocks, basedOn) => {
             if (documentId) {

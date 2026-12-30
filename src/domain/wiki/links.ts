@@ -1,4 +1,5 @@
 import type { Id } from '../entities/common';
+import type { JsonValue } from '../entities/drawing';
 import type { DocBlock } from '../entities/document';
 import { cellContent, inlineContent, isTable } from '../document/plain-text';
 
@@ -27,6 +28,19 @@ export const articleLinksIn = (blocks: readonly DocBlock[]): { id: Id; blockId: 
     });
     return [...own, ...articleLinksIn(block.children)];
   });
+
+/** What was drawn, with other notes behind its boxes. Everything else stays as it is. */
+export function withNoteLinks(scene: JsonValue, rename: (id: Id) => Id): JsonValue {
+  if (Array.isArray(scene)) return scene.map((part: JsonValue) => withNoteLinks(part, rename));
+  if (scene === null || typeof scene !== 'object') return scene;
+  return Object.fromEntries(
+    Object.entries(scene).map(([name, value]) => {
+      const link = name === 'link' && typeof value === 'string' ? wikiLink(value) : null;
+      if (link?.type === 'note') return [name, `/notes/${rename(link.id)}`];
+      return [name, withNoteLinks(value as JsonValue, rename)];
+    }),
+  );
+}
 
 export const DIAGRAM_BLOCK = 'diagram';
 

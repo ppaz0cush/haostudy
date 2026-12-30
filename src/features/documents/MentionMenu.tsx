@@ -8,14 +8,20 @@ import { closeHistory } from '@tiptap/pm/history';
 import type { Transaction } from '@tiptap/pm/state';
 import { Plus } from 'lucide-react';
 import { flushSync } from 'react-dom';
-import { createNewConcept, transact, useEntities } from '@/data';
-import { onOneLine, type Id } from '@/domain';
-import { peekHref } from '@/navigation';
+import { changeWiki, createNewConcept, homeOf, transact, useEntities, useWiki } from '@/data';
+import { addArticle, nowIso, onOneLine, type Id } from '@/domain';
+import { peekHref, routes } from '@/navigation';
+import { IS_WIKI } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
 import { Kbd } from '@/shared/ui/Kbd';
 import type { DocumentEditor } from './editor-schema';
 import { ItemIcon } from './ItemIcon';
-import { continuesWord, mentionOptions, type MentionOption } from './mention-options';
+import {
+  articleOptions,
+  continuesWord,
+  mentionOptions,
+  type MentionOption,
+} from './mention-options';
 
 const TRIGGER = '@';
 /** The editor refers to the list, and to its options, with these ids for screen readers. */
@@ -54,7 +60,9 @@ export function MentionMenu({ editor, ownerId }: { editor: DocumentEditor; owner
       triggerCharacter={TRIGGER}
       shouldOpen={startsWord}
       getItems={async (query) => {
-        const options = mentionOptions(query, useEntities.getState(), ownerId);
+        const options = IS_WIKI
+          ? articleOptions(query, useWiki.getState().articles, homeOf(ownerId))
+          : mentionOptions(query, useEntities.getState(), ownerId);
         // An empty list that is still open would take the next Enter.
         if (options.length === 0) editor.getExtension(SuggestionMenu)?.closeMenu();
         return options;
@@ -70,21 +78,30 @@ export function MentionMenu({ editor, ownerId }: { editor: DocumentEditor; owner
 type Linkable = Exclude<MentionOption, { type: 'none' }>;
 
 function insertLink(editor: DocumentEditor, option: Linkable, ownerId: Id): void {
-  const target =
-    option.type === 'new'
-      ? { type: 'concept' as const, id: createInSameTopics(option.title, ownerId) }
-      : option;
   editor.insertInlineContent(
     [
       {
         type: 'link',
-        href: peekHref(target),
+        href: hrefOfOption(option, ownerId),
         content: [
           { type: 'text', text: onOneLine(option.title), styles: editor.getActiveStyles() },
         ],
       },
     ],
     { updateSelection: true },
+  );
+}
+
+/** Where it leads. A new one is created for that; an article is created inside of this one. */
+function hrefOfOption(option: Linkable, ownerId: Id): string {
+  if (option.type === 'article') return routes.article(option.id);
+  if (option.type !== 'new') return peekHref(option);
+  const { title } = option;
+  if (!IS_WIKI) return peekHref({ type: 'concept', id: createInSameTopics(title, ownerId) });
+  const homeId = homeOf(ownerId);
+  const parentId = useWiki.getState().articles.has(homeId) ? homeId : null;
+  return routes.article(
+    changeWiki('Create article', (tx) => addArticle(tx, { now: nowIso(), title, parentId })).id,
   );
 }
 

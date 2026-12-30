@@ -1,7 +1,15 @@
 import { History, LayoutTemplate, Trash2 } from 'lucide-react';
 import { transact, undoHandle } from '@/data';
-import { createTemplate, deleteTemplate, updateTemplate, type Id, type Template } from '@/domain';
+import {
+  createTemplate,
+  deleteTemplate,
+  updateTemplate,
+  type DocBlock,
+  type Id,
+  type Template,
+} from '@/domain';
 import { openHistory } from '@/features/history';
+import { IS_WIKI } from '@/shared/config/space';
 import { textIn } from '@/shared/lib/form-text';
 import { LineInput } from '@/shared/ui/Input';
 import type { MenuEntry, MenuItem, PopupAnchor } from '@/shared/ui/menu-types';
@@ -43,7 +51,9 @@ export const templateActions = {
     transact({ label: `Delete template “${name}”` }, (tx) => deleteTemplate(tx, id));
     toast({
       title: `Deleted template “${name}”`,
-      description: 'It is in the trash. Texts that were started with it stay as they are.',
+      description: IS_WIKI
+        ? undefined
+        : 'It is in the trash. Texts that were started with it stay as they are.',
       action: { label: 'Undo', onClick: undoHandle() },
     });
   },
@@ -51,12 +61,16 @@ export const templateActions = {
 
 /** What can be done with a template wherever it is shown. */
 export const templateMenu = (template: Template): MenuEntry[] => [
-  {
-    label: 'Version history…',
-    icon: History,
-    onSelect: () => openHistory({ collection: 'templates', id: template.id }),
-  },
-  { type: 'separator' },
+  ...(IS_WIKI
+    ? []
+    : ([
+        {
+          label: 'Version history…',
+          icon: History,
+          onSelect: () => openHistory({ collection: 'templates', id: template.id }),
+        },
+        { type: 'separator' },
+      ] satisfies MenuEntry[])),
   {
     label: 'Delete template',
     icon: Trash2,
@@ -67,18 +81,18 @@ export const templateMenu = (template: Template): MenuEntry[] => [
 
 /** For the menu of whatever has a text. */
 export const saveAsTemplate = (
-  documentId: Id | null,
+  source: Id | readonly DocBlock[] | null,
   anchor: PopupAnchor,
   navigate: (path: string) => void,
 ): MenuItem => ({
   label: 'Save as template…',
   icon: LayoutTemplate,
-  disabled: documentId === null,
-  hint: documentId === null ? 'No text yet' : undefined,
+  disabled: source === null,
+  hint: source === null ? 'No text yet' : undefined,
   onSelect: () => {
-    if (!documentId) return;
+    if (!source) return;
     openPopover(anchor, (close) => (
-      <SaveAsTemplate documentId={documentId} navigate={navigate} onDone={close} />
+      <SaveAsTemplate source={source} navigate={navigate} onDone={close} />
     ));
   },
 });

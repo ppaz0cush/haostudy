@@ -1,11 +1,9 @@
 import { useNavigate } from 'react-router';
 import { useEntities, useWiki } from '@/data';
-import { NO_ARTICLE_FILTER, type Id } from '@/domain';
-import { routes } from '@/navigation';
+import type { Id } from '@/domain';
 import { ValueButton } from '@/shared/ui/Property';
 import { Tag } from '@/shared/ui/Tag';
-import { chooseTags } from './article-actions';
-import { useArticleList } from './wiki-view';
+import { chooseTags, showArticlesWith } from './article-actions';
 
 /** The tags of an article. Each one leads to all articles that have it. */
 export function ArticleTags({ id }: { id: Id }) {
@@ -20,10 +18,7 @@ export function ArticleTags({ id }: { id: Id }) {
           key={topic.id}
           type="button"
           title={`All articles with ${topic.name}`}
-          onClick={() => {
-            useArticleList.setState({ filter: { ...NO_ARTICLE_FILTER, topicIds: [topic.id] } });
-            void navigate(routes.articles);
-          }}
+          onClick={() => showArticlesWith(topic.id, navigate)}
           className="flex min-w-0 rounded hover:brightness-110"
         >
           <Tag tone={topic.color}>{topic.name}</Tag>

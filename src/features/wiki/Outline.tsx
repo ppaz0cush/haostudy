@@ -3,19 +3,21 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useWiki } from '@/data';
 import { articleTitle, articleTree, diagramsOf, type Id, type Section } from '@/domain';
-import { routes } from '@/navigation';
+import { copyLink, routes } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
+import { openMenu } from '@/shared/ui/overlays';
 import { Toggle } from './ArticleTree';
 import { useReader } from './wiki-view';
 
 interface OutlineProps {
+  articleId: Id;
   sections: readonly Section[];
   presentId: Id | null;
   onChoose: (section: Section) => void;
 }
 
 /** The numbered headings of an article. A mark says which ones have a diagram. */
-export function Outline({ sections, presentId, onChoose }: OutlineProps) {
+export function Outline({ articleId, sections, presentId, onChoose }: OutlineProps) {
   const folded = useReader((state) => state.foldedSections);
   const present = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -58,6 +60,12 @@ export function Outline({ sections, presentId, onChoose }: OutlineProps) {
               <span className="w-5.5 shrink-0" />
             )}
             <button
+              onContextMenu={(event) => {
+                event.preventDefault();
+                openMenu({ x: event.clientX, y: event.clientY }, [
+                  copyLink(routes.article(articleId, { blockId })),
+                ]);
+              }}
               ref={isPresent ? present : undefined}
               type="button"
               aria-current={isPresent ? 'location' : undefined}

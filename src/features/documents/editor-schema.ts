@@ -1,6 +1,8 @@
 import { BlockNoteSchema, createCodeBlockSpec, type PartialBlock } from '@blocknote/core';
 import type { DocBlock } from '@/domain';
+import { IS_WIKI } from '@/shared/config/space';
 import { createCalloutBlock } from './CalloutBlock';
+import { createDiagramBlock } from './DiagramBlock';
 import { createDrawingBlock } from './DrawingBlock';
 import { CODE_LANGUAGES, resolveLanguage } from './highlight';
 
@@ -13,6 +15,8 @@ const code = createCodeBlockSpec({
   ),
 });
 const { implementation } = code;
+
+const wikiBlocks = { diagram: createDiagramBlock() };
 
 /** The kinds of blocks that can be written. The reader must be able to show all of them. */
 export const schema = BlockNoteSchema.create().extend({
@@ -31,6 +35,8 @@ export const schema = BlockNoteSchema.create().extend({
     },
     callout: createCalloutBlock(),
     drawing: createDrawingBlock(),
+    // Elsewhere it does not exist, whatever the type says: a pasted one falls away.
+    ...(IS_WIKI ? wikiBlocks : ({} as typeof wikiBlocks)),
   },
 });
 

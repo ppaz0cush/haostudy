@@ -1,12 +1,20 @@
 import type { EntityState } from '@/data';
-import { isSameName, rankByText, type Id, type LinkedItem } from '@/domain';
+import {
+  articleTitle,
+  isSameName,
+  rankByText,
+  type Article,
+  type Id,
+  type LinkedItem,
+} from '@/domain';
 
 /**
- * What the list behind “@” offers: a concept or question, or a new concept with this title. “none” is not shown. It comes
+ * What the list behind “@” offers: a concept or question, or an article in the Wiki, or a new one with this title. “none” is not shown. It comes
  * first when nothing fits, so that Enter ends the line of somebody who writes “as @levelsio says”, and creates nothing.
  */
 export type MentionOption =
   | (LinkedItem & { title: string; hint?: string })
+  | { type: 'article'; id: Id; title: string; hint?: string }
   | { type: 'new'; title: string }
   | { type: 'none' };
 
@@ -54,6 +62,35 @@ export function mentionOptions(
   const isNew = ![...concepts.values()].some(
     (concept) => concept.archivedAt === null && isSameName(concept.title, title),
   );
+  if (!title || !isNew || isSentence(title)) return options;
+  return [
+    ...(options.length === 0 ? [{ type: 'none' as const }] : options),
+    { type: 'new', title },
+  ];
+}
+
+/** The same in the Wiki, which only has articles. */
+export function articleOptions(
+  query: string,
+  articles: ReadonlyMap<Id, Article>,
+  ownerId: Id,
+): MentionOption[] {
+  if (/^\s/.test(query)) return [];
+  const items = [...articles.values()].filter(({ id, title }) => id !== ownerId && title.trim());
+  const title = query.trim();
+  const found = title
+    ? rankByText(items, title, (article) => article.title, MAX_OPTIONS)
+    : items.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, MAX_OPTIONS);
+  const options = found.map((article): MentionOption => {
+    const parent = article.parentId ? articles.get(article.parentId) : undefined;
+    return {
+      type: 'article',
+      id: article.id,
+      title: article.title,
+      ...(parent && { hint: articleTitle(parent) }),
+    };
+  });
+  const isNew = !items.some((article) => isSameName(article.title, title));
   if (!title || !isNew || isSentence(title)) return options;
   return [
     ...(options.length === 0 ? [{ type: 'none' as const }] : options),

@@ -43,7 +43,7 @@ export interface DrawingMode {
 
 interface DrawingOnPageProps extends Pick<
   OnPageProps,
-  'view' | 'onView' | 'nameOfLink' | 'focusId'
+  'view' | 'onView' | 'nameOfLink' | 'focusId' | 'arriving' | 'onArrived' | 'onPasteLinks'
 > {
   id: Id;
   onLink: DrawingEditorProps['onLink'];
@@ -118,6 +118,9 @@ function Canvas({
   onView,
   nameOfLink,
   focusId,
+  arriving,
+  onArrived,
+  onPasteLinks,
   onLink,
   onDrawn,
   onLinkKey,
@@ -136,12 +139,13 @@ function Canvas({
   useImperativeHandle(handle, () => ({
     setLink: (ids, link) => canvas.current?.setLink(ids, link),
     reveal: (elementId) => canvas.current?.reveal(elementId),
+    take: (ids) => canvas.current?.take(ids) ?? null,
     focus: () => canvas.current?.focus(),
   }));
 
   /** Nobody has asked for it when an empty drawing begins with it. */
   const [wanted, setWanted] = useState<'asked' | 'empty' | null>(
-    drawing.content.scene === null ? 'empty' : null,
+    arriving ? 'asked' : drawing.content.scene === null ? 'empty' : null,
   );
   const { isBusy, isHolding, letGo, noteBusy, waitForImages } = useImages();
   const isReserved = useReservation(id, wanted !== null, () => {
@@ -235,6 +239,9 @@ function Canvas({
             onSelect: setSelection,
             nameOfLink,
             focusId,
+            arriving,
+            onArrived,
+            onPasteLinks,
             handle: canvas,
           }}
         />

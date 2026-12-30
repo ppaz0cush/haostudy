@@ -16,9 +16,16 @@ import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { cn } from '@/shared/lib/cn';
 import { plural } from '@/shared/lib/format';
 import { live } from '@/shared/lib/live';
-import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
+import { keyOf, SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
-import { arrangeRows, CELL_TEXT, DataTable, type DataTableColumn } from '@/shared/ui/data-table';
+import {
+  arrangeRows,
+  CELL_TEXT,
+  DataTable,
+  useTableKeys,
+  type DataTableColumn,
+  type DataTableHandle,
+} from '@/shared/ui/data-table';
 import { EmptyState } from '@/shared/ui/feedback';
 import { FilterButton } from '@/shared/ui/FilterButton';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
@@ -56,6 +63,8 @@ export function ArticlesPage() {
   const { filter, layout } = useArticleList();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [selection, setSelection] = useState(NOTHING);
+  const list = useRef<DataTableHandle>(null);
+  const goToTable = useTableKeys(list);
   const search = useRef<HTMLInputElement>(null);
   useShortcut(SHORTCUTS.tableFilter.keys, () => search.current?.select());
 
@@ -180,6 +189,7 @@ export function ArticlesPage() {
         <div className="@container flex min-h-11 shrink-0 flex-wrap items-center gap-1.5 px-3 py-1.5">
           <SearchInput
             ref={search}
+            onKeyDown={goToTable}
             value={filter.text}
             onValueChange={(text) => setArticleFilter({ text })}
             placeholder="Filter by title"
@@ -215,6 +225,7 @@ export function ArticlesPage() {
         </div>
       )}
       <DataTable
+        ref={list}
         label="Articles"
         rows={rows}
         columns={columns}
@@ -230,8 +241,9 @@ export function ArticlesPage() {
           articleMenu(article, { navigate, anchor, onRename: () => setRenaming(key) })
         }
         onRowKey={(event, article, cell, key) => {
-          if (event.key === SHORTCUTS.tableRename.keys) setRenaming(key);
-          else if (event.key === SHORTCUTS.tableTopics.keys) chooseTags(cell('tags'), article.id);
+          if (keyOf(event.nativeEvent) === SHORTCUTS.tableRename.keys) setRenaming(key);
+          else if (keyOf(event.nativeEvent) === SHORTCUTS.tableTopics.keys)
+            chooseTags(cell('tags'), article.id);
           else return;
           event.preventDefault();
         }}

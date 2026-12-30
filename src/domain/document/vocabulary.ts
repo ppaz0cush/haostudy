@@ -4,7 +4,7 @@ import { CALLOUT_KINDS } from './callouts';
 /** The type that a property needs, or the only values that it can have. */
 type PropertyRule = 'text' | 'number' | 'boolean' | readonly (string | number)[];
 
-interface BlockKind {
+export interface BlockKind {
   /** Code is plain text. Pictures and lines have no text at all. */
   content: 'inline' | 'plain' | 'table' | 'none';
   props: Readonly<Record<string, PropertyRule>>;

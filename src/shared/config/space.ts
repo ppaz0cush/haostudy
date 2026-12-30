@@ -19,6 +19,10 @@ export const BASE = PATHS[SPACE];
 export const HAS_QUESTIONS = SPACE === 'main';
 /** The Wiki has only articles, and the other two have none. */
 export const IS_WIKI = SPACE === 'wiki';
+/** What groups things: the same records are called tags in the Wiki. */
+export const TOPIC_WORDS = IS_WIKI
+  ? { one: 'tag', many: 'tags', title: 'Tags' }
+  : { one: 'topic', many: 'topics', title: 'Topics' };
 
 /** The same path without the one of its workspace. */
 export const withoutSpace = (path: string): string =>

@@ -1,5 +1,6 @@
 import { selectTopics, transact, useEntities } from '@/data';
 import { COLORS, createTopic, type Id } from '@/domain';
+import { TOPIC_WORDS } from '@/shared/config/space';
 import { useLive, type Live } from '@/shared/lib/live';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
@@ -27,8 +28,10 @@ export function TopicPicker({ value, onChange, canCreate = true }: TopicPickerPr
   const topics = useEntities(selectTopics);
   return (
     <OptionPicker
-      label="Topics"
-      placeholder={canCreate ? 'Find or create a topic…' : 'Find a topic…'}
+      label={TOPIC_WORDS.title}
+      placeholder={
+        canCreate ? `Find or create a ${TOPIC_WORDS.one}…` : `Find a ${TOPIC_WORDS.one}…`
+      }
       options={topics.map((topic) => ({ value: topic.id, label: topic.name, tone: topic.color }))}
       value={chosen}
       onChange={onChange}
@@ -36,7 +39,7 @@ export function TopicPicker({ value, onChange, canCreate = true }: TopicPickerPr
         canCreate
           ? (name) => {
               const color = COLORS[(topics.length % (COLORS.length - 1)) + 1]!;
-              const topic = transact({ label: `Create topic “${name}”` }, (tx) =>
+              const topic = transact({ label: `Create ${TOPIC_WORDS.one} “${name}”` }, (tx) =>
                 createTopic(tx, { name, color }),
               );
               onChange([...chosen, topic.id]);
@@ -46,7 +49,7 @@ export function TopicPicker({ value, onChange, canCreate = true }: TopicPickerPr
       renderEditor={(id, onDone) => (
         <TopicEditor
           topicId={id}
-          backLabel="Back to all topics"
+          backLabel={`Back to all ${TOPIC_WORDS.many}`}
           onDone={onDone}
           onDeleted={() => {
             // Deleting takes the topic off every item, but not out of a filter.

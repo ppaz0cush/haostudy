@@ -11,8 +11,10 @@ import { cn } from '@/shared/lib/cn';
 import { finishBeforeLeaving } from '@/shared/lib/unfinished';
 import { useResolvedTheme } from '@/shared/preferences';
 import { keyOf, SHORTCUTS } from '@/shared/shortcuts';
+import { BlockActionsContext, BlockHandle, type BlockActions } from './BlockHandle';
 import { BlockMenu } from './BlockMenu';
 import { useFollowLink } from '@/navigation';
+import { TextOwner } from './DiagramBlock';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
 import { continueBelow, continueLastLine, openAroundCursor, typeInto } from './cursor';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
@@ -40,6 +42,8 @@ export interface BlockEditorProps {
   isLast?: boolean;
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
+  /** More for the menu of a block. */
+  blockActions?: BlockActions | undefined;
   placeholder: string;
   /** Ends typing before the editor is there, and returns what was typed. */
   takeTyped: () => string;
@@ -53,6 +57,7 @@ export function BlockEditor({
   autoFocus,
   isLast,
   offersTemplates,
+  blockActions = undefined,
   placeholder,
   takeTyped,
 }: BlockEditorProps) {
@@ -143,62 +148,70 @@ export function BlockEditor({
   const [startsEmpty] = useState(() => offersTemplates && isEmptyDocument(stored ?? []));
 
   return (
-    <BlockNoteView
-      editor={editor}
-      theme={theme}
-      onChange={() => save.call()}
-      onBlur={() => save.flush()}
-      onDropCapture={(event) => {
-        if (insertImageFile(event.nativeEvent, editor)) {
+    <TextOwner value={ownerId}>
+      <BlockNoteView
+        editor={editor}
+        theme={theme}
+        onChange={() => save.call()}
+        onBlur={() => save.flush()}
+        onDropCapture={(event) => {
+          if (insertImageFile(event.nativeEvent, editor)) {
+            event.preventDefault();
+            event.stopPropagation();
+          } else {
+            // The editor gets the event after this handler.
+            const insertion = new Promise((resolve) => setTimeout(resolve));
+            finishBeforeLeaving(
+              storeInsertedImages(
+                editor,
+                () => insertion,
+                () => latest.current.save(),
+              ),
+            );
+          }
+        }}
+        onMouseDownCapture={(event) => {
+          // The editor would add an empty line with each click below the text.
+          if (!(event.target as Element).matches('.bn-trailing-block')) return;
+          if (!continueLastLine(editor)) return;
           event.preventDefault();
           event.stopPropagation();
-        } else {
-          // The editor gets the event after this handler.
-          const insertion = new Promise((resolve) => setTimeout(resolve));
-          finishBeforeLeaving(
-            storeInsertedImages(
-              editor,
-              () => insertion,
-              () => latest.current.save(),
-            ),
-          );
-        }
-      }}
-      onMouseDownCapture={(event) => {
-        // The editor would add an empty line with each click below the text.
-        if (!(event.target as Element).matches('.bn-trailing-block')) return;
-        if (!continueLastLine(editor)) return;
-        event.preventDefault();
-        event.stopPropagation();
-      }}
-      onKeyDownCapture={(event) => {
-        if (event.target !== editor.domElement) return;
-        if (startLine.current && keyOf(event.nativeEvent) === SHORTCUTS.startWith.keys) {
-          startLine.current.querySelector('button')?.focus();
-        } else {
-          if (event.key !== 'Enter') return;
-          // While Chinese is typed, for example, Enter chooses the characters.
-          if (event.nativeEvent.isComposing) return;
-          prepareEnter(editor);
-          if (!openSelectedDrawing(editor)) return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Backspace') openAroundCursor(editor);
-      }}
-      slashMenu={false}
-      formattingToolbar={false}
-      linkToolbar={false}
-      className={cn('doc-editor', isLast && 'doc-editor-last', startsEmpty && 'doc-editor-start')}
-      data-testid="document-editor"
-    >
-      <BlockMenu editor={editor} />
-      <MentionMenu editor={editor} ownerId={ownerId} />
-      <EditorToolbar />
-      <LinkBar />
-      {offersTemplates && <StartLine editor={editor} ref={startLine} />}
-    </BlockNoteView>
+        }}
+        onKeyDownCapture={(event) => {
+          if (event.target !== editor.domElement) return;
+          if (startLine.current && keyOf(event.nativeEvent) === SHORTCUTS.startWith.keys) {
+            startLine.current.querySelector('button')?.focus();
+          } else {
+            if (event.key !== 'Enter') return;
+            // While Chinese is typed, for example, Enter chooses the characters.
+            if (event.nativeEvent.isComposing) return;
+            prepareEnter(editor);
+            if (!openSelectedDrawing(editor)) return;
+          }
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Backspace') openAroundCursor(editor);
+        }}
+        slashMenu={false}
+        formattingToolbar={false}
+        linkToolbar={false}
+        sideMenu={!blockActions}
+        className={cn('doc-editor', isLast && 'doc-editor-last', startsEmpty && 'doc-editor-start')}
+        data-testid="document-editor"
+      >
+        <BlockMenu editor={editor} ownerId={ownerId} />
+        <MentionMenu editor={editor} ownerId={ownerId} />
+        <EditorToolbar />
+        <LinkBar />
+        {blockActions && (
+          <BlockActionsContext value={blockActions}>
+            <BlockHandle />
+          </BlockActionsContext>
+        )}
+        {offersTemplates && <StartLine editor={editor} ref={startLine} />}
+      </BlockNoteView>
+    </TextOwner>
   );
 }

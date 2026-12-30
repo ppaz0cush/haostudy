@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   CALLOUT_BLOCK,
   calloutKind,
+  DIAGRAM_BLOCK,
   DRAWING_BLOCK,
   inlineContent,
   inlineToText,
@@ -9,6 +10,7 @@ import {
   isTable,
   type DocBlock,
 } from '@/domain';
+import { DiagramFigure } from './DiagramBlock';
 import { DrawingView } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { alignment, colors } from './block-look';
@@ -199,6 +201,8 @@ function BlockContent({ block }: { block: DocBlock }) {
         </figure>
       );
     }
+    case DIAGRAM_BLOCK:
+      return <DiagramFigure diagramId={String(props.diagramId ?? '')} />;
     default:
       return (
         <div role="note" className="doc-unknown">

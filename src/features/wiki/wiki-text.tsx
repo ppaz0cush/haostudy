@@ -1,7 +1,9 @@
+import { useNavigate } from 'react-router';
 import { changeWiki, useDocument, useWiki } from '@/data';
 import { patch, type DocBlock, type Id } from '@/domain';
 import { EditableDocument } from '@/features/documents';
-import type { PassageTarget } from '@/navigation';
+import { saveAsTemplate } from '@/features/templates';
+import { copyLink, routes, type PassageTarget } from '@/navigation';
 import { toast } from '@/shared/ui/toast';
 
 const NONE: readonly DocBlock[] = [];
@@ -21,6 +23,7 @@ interface WikiTextProps {
 
 /** The text of an article, or of a note. */
 export function WikiText({ table, id, passage, placeholder, autoFocus }: WikiTextProps) {
+  const navigate = useNavigate();
   const documentId = useWiki((state) => state[table].get(id)?.documentId ?? null);
   return (
     <EditableDocument
@@ -33,6 +36,12 @@ export function WikiText({ table, id, passage, placeholder, autoFocus }: WikiTex
       onOpenHistory={() => toast({ title: 'The trial of the Wiki keeps no earlier versions' })}
       offersTemplates={table === 'articles'}
       isLast
+      blockActions={(blocks, anchor) => [
+        ...(table === 'articles' && blocks[0]
+          ? [copyLink(routes.article(id, { blockId: blocks[0].id }))]
+          : []),
+        saveAsTemplate(blocks, anchor, (path) => void navigate(path)),
+      ]}
       {...(passage !== undefined && { passage })}
       {...(placeholder && { placeholder })}
       {...(autoFocus && { autoFocus })}
