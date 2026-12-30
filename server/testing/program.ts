@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import type { RecordChange } from '@/contract';
-import { addConceptToBoard, createBoard, createRelationship, DRAFT_PATH, type Id } from '@/domain';
+import { addConceptToBoard, createBoard, createRelationship, BASES, type Id } from '@/domain';
 import { createSession } from '../auth/sessions';
 import { inDraft } from '../workspaces/draft';
 import { saveChanges } from '../workspaces/save';
@@ -89,7 +89,7 @@ export async function startProgram(name = 'Copilot') {
     /** The same program in Draft, which has no content either. */
     startDraft: async () => {
       const draft = await startDraft();
-      return programIn(inDraft(env).DB, draft.id, createClient({ key, base: DRAFT_PATH }));
+      return programIn(inDraft(env).DB, draft.id, createClient({ key, base: BASES.draft.api }));
     },
   };
 }

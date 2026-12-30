@@ -1,7 +1,8 @@
 import type { ComponentType } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { routes } from '@/navigation';
-import { BASE, HAS_QUESTIONS } from '@/shared/config/space';
+import { HAS_QUESTIONS, PAGES_BASE } from '@/shared/config/space';
+import { leaveOldAddress } from './old-addresses';
 import { RouteError } from './shell/RouteError';
 import { AppShell } from './shell/AppShell';
 
@@ -36,6 +37,10 @@ const aboutQuestions = [
   page('revision/practice', revision, 'PracticePage'),
 ];
 
+// Before the router reads the address, now and whenever somebody goes back: a tab that was open before an update still has old addresses behind it.
+leaveOldAddress();
+window.addEventListener('popstate', leaveOldAddress);
+
 export const router = createBrowserRouter(
   [
     {
@@ -61,5 +66,5 @@ export const router = createBrowserRouter(
       ],
     },
   ],
-  { basename: BASE },
+  { basename: PAGES_BASE },
 );

@@ -78,7 +78,7 @@ test.describe('Ctrl+K', () => {
     const opened = context.waitForEvent('page');
     await page.keyboard.press('Control+Enter');
     const other = await opened;
-    await expect(other).toHaveURL(`/concepts/${id}#${blockIds[0]}`);
+    await expect(other).toHaveURL(`/main/concepts/${id}#${blockIds[0]}`);
     await expectShown(pageEditor(other).getByText(passage));
     await other.close();
 
@@ -86,7 +86,7 @@ test.describe('Ctrl+K', () => {
     await expect(result).toBeVisible();
     await page.keyboard.press('Enter');
     await expectShown(panelEditor(page).getByText(passage));
-    await expect(page).toHaveURL(`/boards?peek=concept:${id}:${blockIds[0]}`);
+    await expect(page).toHaveURL(`/main/boards?peek=concept:${id}:${blockIds[0]}`);
   });
 
   test('says that words are in an answer or a note, and gives neither away', async ({
@@ -193,7 +193,7 @@ test.describe('Ctrl+K', () => {
     await search(page, 'waitingroom');
     await option(page, 'Tickets Waitingroom.').click();
     await expectShown(pageEditor(page).getByText('Waitingroom.'));
-    await expect(page).toHaveURL(`/concepts/${id}#${blockIds[0]}`);
+    await expect(page).toHaveURL(`/main/concepts/${id}#${blockIds[0]}`);
     await expect(panel(page, 'Concept')).toHaveCount(0);
 
     await first.scrollIntoViewIfNeeded();
@@ -251,7 +251,7 @@ test.describe('the address of a passage', () => {
     const inPanel = panelEditor(page).getByText('One seat, two buyers.');
     await expectShown(inPanel);
     await panel(page, 'Concept').getByRole('button', { name: 'Open as full page' }).click();
-    await expect(page).toHaveURL(`/concepts/${id}#${blockIds[0]}`);
+    await expect(page).toHaveURL(`/main/concepts/${id}#${blockIds[0]}`);
     await expectShown(onPage);
 
     await reload(page);
@@ -276,7 +276,7 @@ test.describe('the address of a passage', () => {
     await link.click();
     await expectShown(passage);
     await expect(page).toHaveURL(
-      `/concepts/${from.id}?peek=concept:${id}:${blockIds[0]}#${from.blockIds[0]}`,
+      `/main/concepts/${from.id}?peek=concept:${id}:${blockIds[0]}#${from.blockIds[0]}`,
     );
 
     // The same one again, after reading on somewhere else.

@@ -53,7 +53,7 @@ through tools (`ai/`).
 
 ## Draft
 
-The user has [two workspaces](../docs/decisions/0018-draft.md) that know nothing of each other. There is no second set of routes: `app.ts` takes `/draft` off the path and gives the request `inDraft(env)`, a database for
+The user has [two workspaces](../docs/decisions/0018-draft.md) that know nothing of each other. There is no second set of routes. The pages are under `/main` and `/draft`, but the API of the main workspace has nothing in front (`BASES` in `src/domain/spaces.ts`): `app.ts` takes `/draft` off the path and gives the request `inDraft(env)`, a database for
 which `'current'`, `'kept'` and `'importing'` in a statement mean those of Draft. A tool of an AI gets the same when it is asked for Draft (`ai/tool.ts`). So write everything as if there was one workspace, and:
 
 - **Use the `env` or `db` that you were given,** and name a status only inside of a statement. `isCurrent` and its neighbors (`workspaces/workspaces.ts`) are for TypeScript, and `tests/build/statuses.test.ts` finds the rest.

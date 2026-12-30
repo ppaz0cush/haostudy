@@ -4,7 +4,7 @@ import { withTitles } from '../../shared/same-title';
 import { placed } from '../../shared/steps';
 import { newTopicSchema, topicChangeSchema } from '../../topics/schema';
 import { newTopic, topicChange } from '../../topics/topics';
-import { PATHS } from '../addresses';
+import { PATHS, urlOf } from '../addresses';
 import { defineChange } from '../tool';
 import { aboutTitles, saveOne, which, withNotes } from './saving';
 
@@ -16,7 +16,7 @@ export const saveTopicTool = defineChange({
   effect: 'changes',
   input: z.strictObject({ ...which, ...topicChangeSchema.shape }),
   covers: ['POST /topics', 'PATCH /topics/{id}'],
-  run({ editor, origin }, topic) {
+  run({ editor, origin, space }, topic) {
     const names = topic.name === undefined ? [] : [topic.name];
     const { load, change } = placed('', () =>
       saveOne(
@@ -30,7 +30,7 @@ export const saveTopicTool = defineChange({
       change: (copy) => {
         const { id, version, name } = change(copy);
         return withNotes(
-          { id, version, name, url: origin + PATHS.topic(id) },
+          { id, version, name, url: urlOf({ origin, space }, PATHS.topic(id)) },
           aboutTitles(copy, 'topics', names),
         );
       },

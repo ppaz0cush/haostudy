@@ -4,7 +4,7 @@ import { newQuestionSchema, questionChangeSchema } from '../../questions/schema'
 import { edit } from '../../shared/edit';
 import { withTitles } from '../../shared/same-title';
 import { placed, together } from '../../shared/steps';
-import { PATHS } from '../addresses';
+import { PATHS, urlOf } from '../addresses';
 import { defineChange } from '../tool';
 import {
   aboutTitles,
@@ -43,7 +43,7 @@ For other things: edit_text changes the answer to a question that exists (with t
   }),
   isOnlyForMain: true,
   covers: ['POST /questions', 'PATCH /questions/{id}'],
-  run({ editor, origin }, { questions }) {
+  run({ editor, origin, space }, { questions }) {
     requireShortEnough(questions.flatMap((it) => [it.title, it.note, it.answer]));
     requireOnce('questions', questions);
     const notes: string[] = [];
@@ -74,7 +74,7 @@ For other things: edit_text changes the answer to a question that exists (with t
           version,
           title,
           isNew: questions[index]?.id === undefined,
-          url: origin + PATHS.question(id),
+          url: urlOf({ origin, space }, PATHS.question(id)),
         }));
         return withNotes({ questions: saved }, [
           ...notes,

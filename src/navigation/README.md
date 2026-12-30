@@ -3,8 +3,8 @@
 How features link to each other without importing each other.
 
 - `routes.ts` builds every internal URL. URLs contain ids, never titles, so links stay valid.
-- `address.ts` is for what leaves the router. All paths in the app and in texts are those of the present workspace, such as `/concepts/cpt_1`, and the router puts `/draft` in front by itself. A new tab, the clipboard and an `href` that
-  is no `Link` need `hrefOf`, and `pathOf` reads such an address.
+- `address.ts` is for what leaves the router. All paths in the app and in texts are those of the present workspace, such as `/concepts/cpt_1`, and the router puts `/main` or `/draft` in front by itself. A new tab, the clipboard and an
+  `href` that is no `Link` need `hrefOf`, and `pathOf` reads such an address, also one from before `/main` ([why](../../docs/decisions/0019-main-has-an-address.md)). Never write `/main` or `/draft` yourself: `src/domain/spaces.ts` knows both.
 - `peek.ts` is the side panel. Its content is part of the URL (`?peek=concept:<id>`), which is why it
   survives a reload, works with the back button, and leaves the page behind it alone.
 - `passage.ts` is about a block of a text as part of an address: `/concepts/<id>#<block>` for the page, `?peek=concept:<id>:<block>`

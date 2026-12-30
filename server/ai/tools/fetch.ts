@@ -3,6 +3,7 @@ import { blocksToMarkdown, type DocBlock, type Id } from '@/domain';
 import { blocksById } from '../../documents/blocks';
 import { ApiError } from '../../http/errors';
 import { NAMES } from '../../shared/references';
+import { urlOf } from '../addresses';
 import { readAddress } from '../pages';
 import { fitting, MAX_ANSWER, partOf, sizeOf, withShortTexts } from '../size';
 import { readThing } from '../things';
@@ -83,7 +84,7 @@ In a text, \`attachment:<id>\` is an image or file (see get_file), \`drawing:<id
     'GET /drawings/{id}/content',
     'GET /drawings/{id}/elements',
   ],
-  async run({ env, origin }, { id: given, from = 0 }) {
+  async run({ env, origin, space }, { id: given, from = 0 }) {
     const address = readAddress(given, origin);
     if (!address) {
       throw new ApiError(
@@ -94,7 +95,13 @@ In a text, \`attachment:<id>\` is an image or file (see get_file), \`drawing:<id
     const { page, blockId } = address;
     if (!address.id) {
       const { title, shows, path } = page!;
-      return { id: path, title, text: shows, url: origin + path, metadata: { type: 'page' } };
+      return {
+        id: path,
+        title,
+        text: shows,
+        url: urlOf({ origin, space }, path),
+        metadata: { type: 'page' },
+      };
     }
     const { id, table, thing } = await readThing(env, address.id);
     const block = blockId ? await passageOf(env.DB, id, blockId) : null;
@@ -102,7 +109,7 @@ In a text, \`attachment:<id>\` is an image or file (see get_file), \`drawing:<id
       id,
       title: partOf(thing.title, 1_000).part,
       text: '',
-      url: origin + thing.path,
+      url: urlOf({ origin, space }, thing.path),
       metadata: {
         type: NAMES[table],
         // What was said once does not have to be said with every part.

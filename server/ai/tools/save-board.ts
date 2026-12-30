@@ -3,7 +3,7 @@ import { boardChange } from '../../boards/boards';
 import { boardChangeSchema } from '../../boards/schema';
 import { edit } from '../../shared/edit';
 import { placed } from '../../shared/steps';
-import { PATHS } from '../addresses';
+import { PATHS, urlOf } from '../addresses';
 import { defineChange } from '../tool';
 import { ONLY_THE_USER_DRAWS } from './gone';
 import { changeOne, which } from './saving';
@@ -22,7 +22,7 @@ What is on a board only the user changes. He makes boards, places concepts, draw
   }),
   ifWrong: ONLY_THE_USER_DRAWS,
   covers: ['PATCH /boards/{id}'],
-  run({ editor, origin }, board) {
+  run({ editor, origin, space }, board) {
     const { load, change } = placed('', () =>
       changeOne(board, { fields: boardChangeSchema, step: boardChange }),
     );
@@ -30,7 +30,7 @@ What is on a board only the user changes. He makes boards, places concepts, draw
       load,
       change: (copy) => {
         const { id, version, type, name } = change(copy);
-        return { id, version, type, name, url: origin + PATHS.board(id) };
+        return { id, version, type, name, url: urlOf({ origin, space }, PATHS.board(id)) };
       },
     });
   },

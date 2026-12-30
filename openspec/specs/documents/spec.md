@@ -144,6 +144,12 @@ The app SHALL offer concepts and questions by title after "@" in every text, and
 - **WHEN** the user clicks such a link, in the editor or where a text is only read
 - **THEN** the concept or question opens in the side panel
 
+#### Scenario: An address that was copied in the app
+
+- **WHEN** the user pastes the address of a concept or question, with or without the website and `/main`
+- **THEN** it is a link like any other: it opens the side panel, and the concept says that it is mentioned there
+- **AND** its words stay as they are, and it is stored without `/main`, so that a version from before `/main` still understands it
+
 #### Scenario: Renamed
 
 - **WHEN** a concept is renamed that a text links to

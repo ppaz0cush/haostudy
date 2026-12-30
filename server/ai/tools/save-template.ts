@@ -3,7 +3,7 @@ import { edit } from '../../shared/edit';
 import { placed } from '../../shared/steps';
 import { newTemplateSchema, templateChangeSchema } from '../../templates/schema';
 import { newTemplate, templateChange } from '../../templates/templates';
-import { PATHS } from '../addresses';
+import { PATHS, urlOf } from '../addresses';
 import { defineChange } from '../tool';
 import { firstText, requireShortEnough, saveOne, textFrom, which, withNotes } from './saving';
 
@@ -18,7 +18,7 @@ To write or change the text of a template that exists, use edit_text with the id
   effect: 'changes',
   input: z.strictObject({ ...which, ...templateChangeSchema.shape, markdown }),
   covers: ['POST /templates', 'PATCH /templates/{id}'],
-  run({ editor, origin }, template) {
+  run({ editor, origin, space }, template) {
     requireShortEnough([template.markdown]);
     const notes: string[] = [];
     const { load, change } = placed('', () =>
@@ -36,7 +36,10 @@ To write or change the text of a template that exists, use edit_text with the id
       load,
       change: (copy) => {
         const { id, version, name } = change(copy);
-        return withNotes({ id, version, name, url: origin + PATHS.template(id) }, notes);
+        return withNotes(
+          { id, version, name, url: urlOf({ origin, space }, PATHS.template(id)) },
+          notes,
+        );
       },
     });
   },
