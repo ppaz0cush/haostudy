@@ -34,9 +34,10 @@ test.beforeEach(({ page }) => visit(page, '/knowledge'));
 
 test('the sidebar has four pages, and no lists of topics and boards', async ({ page }) => {
   await expect(sidebar(page).getByRole('link')).toHaveText([
-    // Both workspaces.
+    // The workspaces.
     'Main',
     'Draft',
+    'Wiki',
     'Knowledge',
     'Questions',
     'Boards',
