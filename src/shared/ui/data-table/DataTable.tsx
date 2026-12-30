@@ -4,7 +4,6 @@ import {
   useEffectEvent,
   useId,
   useImperativeHandle,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -15,12 +14,9 @@ import {
 import type { TableLayout } from '@/domain';
 import { UI } from '../../config/ui-config';
 import { lineHeightOf, usePreferences } from '../../preferences';
-import { keyOf, SHORTCUTS } from '../../shortcuts';
-import type { MenuEntry, PopupAnchor } from '../menu-types';
-import { openMenu } from '../overlays';
 import { widthVariables } from './cell-style';
 import { DataTableHeader } from './DataTableHeader';
-import { DataTableGroupRow, DataTableRow, type RowActions } from './DataTableRow';
+import { DataTableGroupRow, DataTableRow } from './DataTableRow';
 import {
   linesOfItems,
   nearestRow,
@@ -30,6 +26,7 @@ import {
   type ArrangedRows,
   type DataTableColumn,
 } from './table-model';
+import { useRowControl, type RowControlProps } from './use-row-control';
 
 /** Gives the keyboard to the table and activates a row. */
 export interface DataTableHandle {
@@ -38,28 +35,16 @@ export interface DataTableHandle {
   focusNext: () => void;
 }
 
-interface DataTableProps<T extends { id: string }> {
+interface DataTableProps<T extends { id: string }> extends RowControlProps<T> {
   ref?: Ref<DataTableHandle>;
   label: string;
   rows: ArrangedRows<T>;
   columns: readonly DataTableColumn<T>[];
   layout: TableLayout;
   onLayoutChange: (patch: Partial<TableLayout>) => void;
-  onOpen: (row: T) => void;
   /** The row shown in the side panel. */
   openId?: string | null;
-  selection: ReadonlySet<string>;
-  onSelectionChange: (selection: ReadonlySet<string>) => void;
   onToggleGroup?: (key: string) => void;
-  /** Actions for the row that was clicked. `key` is the same as for `render` of a column. */
-  getMenu?: (row: T, anchor: PopupAnchor, key: string) => MenuEntry[];
-  /** Extra keys for the active row. `cell` finds the element an editor should attach to. */
-  onRowKey?: (
-    event: KeyboardEvent,
-    row: T,
-    cell: (columnId: string) => HTMLElement,
-    key: string,
-  ) => void;
   /** Tables with the same key resume at the same scroll position. */
   scrollKey: string;
   empty: ReactNode;
@@ -92,7 +77,6 @@ export function DataTable<T extends { id: string }>({
   const idPrefix = useId();
   const scroller = useRef<HTMLDivElement>(null);
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  const rangeAnchor = useRef<string | null>(null);
   const columns = useMemo(() => visibleColumns(allColumns, layout), [allColumns, layout]);
   const lineHeight = lineHeightOf(usePreferences((state) => state.interfaceScale));
   const heights = useMemo(
@@ -151,12 +135,7 @@ export function DataTable<T extends { id: string }>({
     const target = nearestRow(items, index, step);
     const item = items[target];
     if (item?.kind !== 'row') return;
-    if (extend) {
-      const next = new Set(selection);
-      if (activeRow) next.add(activeRow.id);
-      next.add(item.row.id);
-      onSelectionChange(next);
-    }
+    if (extend) control.extendTo(activeRow, item.row);
     setActiveKey(item.key);
     virtualizer.scrollToIndex(target, { align: 'auto' });
   };
@@ -175,59 +154,24 @@ export function DataTable<T extends { id: string }>({
     focusNext: () => focusRow(placeBelow()),
   }));
 
-  const toggle = (id: string, range: boolean) => {
-    const next = new Set(selection);
-    const from = rangeAnchor.current ? orderedIds.indexOf(rangeAnchor.current) : -1;
-    if (range && from >= 0) {
-      const to = orderedIds.indexOf(id);
-      for (const rowId of orderedIds.slice(Math.min(from, to), Math.max(from, to) + 1)) {
-        next.add(rowId);
-      }
-    } else if (!next.delete(id)) {
-      next.add(id);
-    }
-    rangeAnchor.current = id;
-    onSelectionChange(next);
-  };
-
-  const showMenu = (row: T, key: string, anchor: PopupAnchor) => {
-    if (getMenu) openMenu(anchor, getMenu(row, anchor, key));
-  };
-
-  const doWithRow: RowActions<T> = {
-    select: (row, event) => toggle(row.id, 'shiftKey' in event && Boolean(event.shiftKey)),
-    click: (row, key, event) => {
-      if (event.defaultPrevented) return;
-      if (event.ctrlKey || event.metaKey) return toggle(row.id, false);
-      if (event.shiftKey) return toggle(row.id, true);
-      setActiveKey(key);
-      onOpen(row);
-    },
-    openMenu: (row, key, event) => {
-      if (!getMenu) return;
-      event.preventDefault();
-      setActiveKey(key);
-      // The menu gives the focus back to it, and the keys act on this row.
-      scroller.current?.focus({ preventScroll: true });
-      showMenu(row, key, { x: event.clientX, y: event.clientY });
-    },
-  };
-  const latest = useRef(doWithRow);
-  useLayoutEffect(() => {
-    latest.current = doWithRow;
-  });
-  const [actions] = useState<RowActions<T>>(() => ({
-    select: (...args) => latest.current.select(...args),
-    click: (...args) => latest.current.click(...args),
-    openMenu: (...args) => latest.current.openMenu(...args),
-  }));
-
   const cellOf = (key: string, columnId: string): HTMLElement => {
     const row = document.getElementById(`${idPrefix}${key}`);
     return (
       row?.querySelector<HTMLElement>(`[data-column="${columnId}"]`) ?? row ?? scroller.current!
     );
   };
+
+  const control = useRowControl<T>({
+    orderedIds,
+    selection,
+    onSelectionChange,
+    onOpen,
+    getMenu,
+    onRowKey,
+    activate: setActiveKey,
+    focus: () => scroller.current?.focus({ preventScroll: true }),
+    cellOf: (key, columnId) => cellOf(key, columnId || (columns[0]?.id ?? '')),
+  });
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
@@ -243,27 +187,11 @@ export function DataTable<T extends { id: string }>({
     if (event.key in moves && !event.altKey) {
       event.preventDefault();
       moveTo(...moves[event.key]!, event.shiftKey);
-    } else if ((event.ctrlKey || event.metaKey) && event.key === 'a') {
-      event.preventDefault();
-      onSelectionChange(new Set(orderedIds));
-    } else if (event.key === 'Escape' && selection.size > 0) {
-      event.preventDefault();
-      onSelectionChange(new Set());
-    } else if (activeRow && activeItem) {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        onOpen(activeRow);
-      } else if (keyOf(event.nativeEvent) === SHORTCUTS.tableSelect.keys) {
-        event.preventDefault();
-        toggle(activeRow.id, false);
-      } else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
-        event.preventDefault();
-        const rect = cellOf(activeItem.key, columns[0]?.id ?? '').getBoundingClientRect();
-        showMenu(activeRow, activeItem.key, { x: rect.left + 24, y: rect.bottom });
-      } else {
-        const { key } = activeItem;
-        onRowKey?.(event, activeRow, (columnId) => cellOf(key, columnId), key);
-      }
+    } else {
+      control.onKey(
+        event,
+        activeItem && activeRow ? { key: activeItem.key, row: activeRow } : null,
+      );
     }
   };
 
@@ -327,7 +255,7 @@ export function DataTable<T extends { id: string }>({
                   active={key === activeKey}
                   open={row.id === openId}
                   selected={selection.has(row.id)}
-                  actions={actions}
+                  actions={control.actions}
                 />
               );
             })}

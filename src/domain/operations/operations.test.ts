@@ -362,6 +362,7 @@ it('changing a part of a record leaves the rest as it is, and says when it was',
   vi.useFakeTimers();
   const { topic, relationship, question, redis } = createSample();
   const layout = {
+    display: 'table' as const,
     sorting: [],
     hiddenColumns: [],
     columnOrder: [],
@@ -579,6 +580,7 @@ describe('questions and topics', () => {
 
   it('new views and topics go last, even when others were moved or deleted before', () => {
     const layout = {
+      display: 'table' as const,
       sorting: [],
       hiddenColumns: [],
       columnOrder: [],

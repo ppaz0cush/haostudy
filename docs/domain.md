@@ -23,7 +23,7 @@ Topic ─┬─ groups ──► Concept ◄── relates to ── Question �
 | `Question`         | `qst_` | An interview question. Has at most one text, its answer                                                |
 | `QuestionReview`   | `rev_` | How well an answer was recalled once                                                                   |
 | `Attempt`          | `atm_` | A question answered from memory, in writing. Has at most one text. Not knowledge                       |
-| `SavedView`        | `viw_` | Filter, columns and order of a table                                                                   |
+| `SavedView`        | `viw_` | Filter, columns and order of a table, and whether its rows are cards on a board                        |
 | `Template`         | `tpl_` | What a new text can start with. Has at most one text. Not knowledge                                    |
 | `RichDocument`     | `doc_` | A text as a list of blocks. Loaded when it is shown, as are drawings and files                         |
 | `Drawing`          | `drw_` | A drawing. The block in a text has its id, or the board that it is                                     |

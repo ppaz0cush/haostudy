@@ -45,6 +45,7 @@ it('saves a view of boards by their priority', async () => {
     of: 'boards',
     priority: ['high'],
     groupBy: 'priority',
+    display: 'board',
   });
   const { metadata } = await ai.ask('fetch', { id });
   const { boards, filter } = metadata as Item;

@@ -79,6 +79,7 @@ api POST /concepts -d '{"title":"Write-behind cache","description":"Writes go to
 api POST /questions -d '{"title":"What can get lost?","conceptIds":["cpt_…"],"answer":{"markdown":"Whatever was not written yet."}}'
 api PATCH /concepts/cpt_… -d '{"status":"learning"}'    # everything else stays as it is
 api PATCH /boards/brd_… -d '{"priority":"high"}'        # what is said about a board, not what is on it
+api POST /views -d '{"name":"By status","of":"concepts","display":"board","groupBy":"status"}'   # cards in columns
 api POST /views -d '{"name":"Redis, long ago","of":"questions","filter":{"topicIds":["top_redis"],"notReviewedForDays":30}}'
 api POST /templates -d '{"name":"Incident","markdown":"## What happened\n\n## Why"}'
 ```

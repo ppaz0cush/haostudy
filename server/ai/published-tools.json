@@ -512,6 +512,10 @@
     "version": {
       "type": "string"
     },
+    "display": {
+      "type": "string",
+      "values": "table board"
+    },
     "columns": {
       "type": "string[]"
     },

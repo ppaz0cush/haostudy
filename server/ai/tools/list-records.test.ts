@@ -127,6 +127,7 @@ describe('list_records', () => {
             advanced: { combinator: 'and', rules: [] },
           } as never,
           layout: {
+            display: 'table',
             sorting: [],
             hiddenColumns: [],
             columnOrder: [],

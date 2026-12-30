@@ -1,7 +1,7 @@
 import { PenTool, Workflow } from 'lucide-react';
 import { Link } from 'react-router';
 import { APP_SCOPE, selectNodesByBoard, useEntities } from '@/data';
-import { drawingOf, type Board, type BoardView } from '@/domain';
+import { drawingOf, updateBoard, type Board, type BoardView } from '@/domain';
 import {
   choiceDefaultEntry,
   dateColumns,
@@ -13,7 +13,7 @@ import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
 import { topicDefaultEntry, TopicTags, useTopicGrouping } from '@/features/topics';
 import { routes } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
-import { choiceGroup, compareChoices } from '@/shared/ui/choices';
+import { choiceGrouping, compareChoices } from '@/shared/ui/choices';
 import { CELL_TEXT, type DataTableColumn, type TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { boardActions, chooseBoardTopics } from './board-actions';
@@ -89,6 +89,7 @@ export function useBoardColumns({
       id: 'topics',
       header: 'Topics',
       width: 240,
+      isEmpty: ({ topicIds }) => topicIds.length === 0,
       render: (board) => <TopicTags ids={board.topicIds} />,
       edit: (board, anchor) => chooseBoardTopics(anchor, board.id, APP_SCOPE),
       defaultEntry: (anchor) => topicDefaultEntry('boards', anchor),
@@ -111,6 +112,8 @@ export function useBoardColumns({
       align: 'end',
       descendingFirst: true,
       compare: (a, b) => nodeCount(a) - nodeCount(b),
+      isEmpty: (board) => nodeCount(board) === 0,
+      needsHeader: true,
       // On a drawing there are none, which is nothing that is missing.
       render: (board) => (drawingOf(board) ? '' : nodeCount(board)),
     },
@@ -132,11 +135,14 @@ function BoardIcon({ board }: { board: Board }) {
 }
 
 export const useBoardGroupings = (): TableGrouping<Board>[] => [
-  useTopicGrouping<Board>(),
-  useSubpageGrouping<Board>(),
-  {
-    id: 'priority',
-    label: 'Priority',
-    getGroups: ({ priority }) => [choiceGroup(PRIORITY_CHOICES, priority)],
-  },
+  useTopicGrouping<Board>('boards'),
+  useSubpageGrouping<Board>('boards'),
+  choiceGrouping(
+    { id: 'priority', label: 'Priority' },
+    PRIORITY_CHOICES,
+    ({ priority }) => priority,
+    (tx, ids, priority) => {
+      for (const id of ids) updateBoard(tx, id, { priority });
+    },
+  ),
 ];
