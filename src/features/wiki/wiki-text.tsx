@@ -1,0 +1,41 @@
+import { changeWiki, useDocument, useWiki } from '@/data';
+import { patch, type DocBlock, type Id } from '@/domain';
+import { EditableDocument } from '@/features/documents';
+import type { PassageTarget } from '@/navigation';
+import { toast } from '@/shared/ui/toast';
+
+const NONE: readonly DocBlock[] = [];
+
+export function useBlocks(documentId: Id | null): readonly DocBlock[] {
+  const entry = useDocument(documentId);
+  return entry.status === 'ready' ? entry.value.blocks : NONE;
+}
+
+interface WikiTextProps {
+  table: 'articles' | 'boxNotes';
+  id: Id;
+  passage?: PassageTarget | null;
+  placeholder?: string;
+  autoFocus?: boolean;
+}
+
+/** The text of an article, or of a note. */
+export function WikiText({ table, id, passage, placeholder, autoFocus }: WikiTextProps) {
+  const documentId = useWiki((state) => state[table].get(id)?.documentId ?? null);
+  return (
+    <EditableDocument
+      key={id}
+      ownerId={id}
+      documentId={documentId}
+      onCreate={(created) =>
+        changeWiki(null, (tx) => patch(tx, table, id, { documentId: created }))
+      }
+      onOpenHistory={() => toast({ title: 'The trial of the Wiki keeps no earlier versions' })}
+      offersTemplates={table === 'articles'}
+      isLast
+      {...(passage !== undefined && { passage })}
+      {...(placeholder && { placeholder })}
+      {...(autoFocus && { autoFocus })}
+    />
+  );
+}

@@ -1,4 +1,5 @@
 import type { Direction, Id, Subpage } from '@/domain';
+import { IS_WIKI } from '@/shared/config/space';
 
 const at = (blockId: Id | undefined) => (blockId ? `#${encodeURIComponent(blockId)}` : '');
 
@@ -28,6 +29,18 @@ export const routes = {
     if (options.fromBoardId) query.set('from', options.fromBoardId);
     return `/explore/${centerId}${query.size > 0 ? `?${query}` : ''}`;
   },
+  /** All articles of the Wiki. */
+  articles: '/articles',
+  article: (id: Id, { blockId, diagramId, layerId, boxId, noteId }: ArticlePlace = {}) => {
+    const query = new URLSearchParams();
+    if (diagramId) query.set('diagram', diagramId);
+    if (layerId) query.set('layer', layerId);
+    if (boxId) query.set('box', boxId);
+    if (noteId) query.set('note', noteId);
+    return `/articles/${id}${query.size > 0 ? `?${query}` : ''}${at(blockId)}`;
+  },
+  /** What a box of a diagram is about. It opens in its article, wherever the box is. */
+  note: (id: Id) => `/notes/${id}`,
   topic: (id: Id, tab: TopicTab = 'fundamentals') => `/topics/${id}/${tab}`,
   revision: '/revision',
   practice: '/revision/practice',
@@ -44,10 +57,11 @@ export const routes = {
   template: (id: Id) => `/settings/templates/${id}`,
 } as const;
 
+const IN_WIKI: readonly string[] = ['articles', 'article', 'note'];
 const FIRST_PARTS = new Set(
   Object.entries(routes).flatMap(([name, route]) =>
     // Its pages are below the main ones.
-    name === 'subpage'
+    name === 'subpage' || (!IS_WIKI && IN_WIKI.includes(name))
       ? []
       : (typeof route === 'string'
           ? route
@@ -58,6 +72,16 @@ const FIRST_PARTS = new Set(
 
 /** Whether an address that somebody else has written, such as an AI assistant, belongs to a page of the app. */
 export const isPage = (path: string): boolean => FIRST_PARTS.has(path.split('/')[1]);
+
+/** What of an article is shown. */
+export interface ArticlePlace {
+  blockId?: Id | undefined;
+  diagramId?: Id | undefined;
+  layerId?: Id | undefined;
+  /** An element of the drawing, which is shown in the middle. */
+  boxId?: string | undefined;
+  noteId?: Id | undefined;
+}
 
 export interface ExploreOptions {
   depth?: number;

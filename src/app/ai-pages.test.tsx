@@ -13,8 +13,11 @@ const ID = 'x_1';
 /** The compiler asks for a new one: say in SETTINGS (server/ai/pages.ts) what it shows. */
 const SECTIONS: Record<SettingsSection, { title: string }> = SETTINGS;
 
+/** The Wiki is only a trial in the browser. No AI knows it yet. */
+type Trial = 'articles' | 'article' | 'note';
+
 /** An address of each kind. The compiler asks for a new one here as well. */
-const ADDRESSES: Record<keyof typeof routes, string> = {
+const ADDRESSES: Record<Exclude<keyof typeof routes, Trial>, string> = {
   knowledge: routes.knowledge,
   questions: routes.questions,
   boards: routes.boards,

@@ -1,23 +1,26 @@
 import { create } from 'zustand';
 import { persistence } from '@/data';
-import { DRAFT_PATH, type Space } from '@/domain';
-import { SPACE } from '@/shared/config/space';
+import { DRAFT_PATH } from '@/domain';
+import { SPACE, WIKI_PATH, type AppSpace } from '@/shared/config/space';
 import { whenFinished } from '@/shared/lib/unfinished';
 import { toast } from '@/shared/ui/toast';
 
-export const WORKSPACES: Readonly<Record<Space, { name: string; path: string }>> = {
+export const WORKSPACES: Readonly<Record<AppSpace, { name: string; path: string }>> = {
   main: { name: 'Main', path: '/' },
   draft: { name: 'Draft', path: DRAFT_PATH },
+  wiki: { name: 'Wiki', path: WIKI_PATH },
 };
-export const OTHER: Space = SPACE === 'draft' ? 'main' : 'draft';
+/** Where the keys lead: to Draft or the Wiki, and from there back to the main one. */
+export const VIA_DRAFT_KEYS: AppSpace = SPACE === 'draft' ? 'main' : 'draft';
+export const VIA_WIKI_KEYS: AppSpace = SPACE === 'wiki' ? 'main' : 'wiki';
 
 /** The one that the user has chosen last. Already the other one while this page is still being left, so that he sees that it was heard. */
-export const useChosenWorkspace = create<{ space: Space }>()(() => ({ space: SPACE }));
+export const useChosenWorkspace = create<{ space: AppSpace }>()(() => ({ space: SPACE }));
 // The browser may keep this page as it is, and show it again when he goes back.
 window.addEventListener('pageshow', () => useChosenWorkspace.setState({ space: SPACE }));
 
 /** Where this tab was in each workspace, so that going back and forth does not lose the place. */
-const placeIn = (space: Space) => `haostudy:place:${space}`;
+const placeIn = (space: AppSpace) => `haostudy:place:${space}`;
 
 /** Whether everything is on the server. What is not would wait in this browser until somebody opens this workspace here again. */
 async function saveEverything(): Promise<boolean> {
@@ -31,16 +34,16 @@ const isReachable = (address: string): Promise<boolean> =>
     () => false,
   );
 
-/** Goes to the other workspace, which loads the page anew. Without a connection that would fail, and this page would be gone as well. */
-export async function switchWorkspace(): Promise<void> {
-  if (useChosenWorkspace.getState().space === OTHER) return;
-  useChosenWorkspace.setState({ space: OTHER });
-  const target = sessionStorage.getItem(placeIn(OTHER)) ?? WORKSPACES[OTHER].path;
+/** Goes to another workspace, which loads the page anew. Without a connection that would fail, and this page would be gone as well. */
+export async function switchWorkspace(space: AppSpace): Promise<void> {
+  if (useChosenWorkspace.getState().space === space) return;
+  useChosenWorkspace.setState({ space });
+  const target = sessionStorage.getItem(placeIn(space)) ?? WORKSPACES[space].path;
   const [isSaved, isThere] = await Promise.all([saveEverything(), isReachable(target)]);
   if (!isSaved || !isThere) {
     useChosenWorkspace.setState({ space: SPACE });
     toast({
-      title: `${WORKSPACES[OTHER].name} could not be opened`,
+      title: `${WORKSPACES[space].name} could not be opened`,
       description: isThere
         ? 'Something here is not saved yet. Nothing is lost: it stays here, and is tried again.'
         : 'It needs a connection to the server. You can go on working here.',

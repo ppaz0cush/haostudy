@@ -1,5 +1,6 @@
 import {
   browserCopy,
+  browserGateway,
   connection,
   createServerGateway,
   readAccount,
@@ -13,7 +14,7 @@ import {
   withSimulation,
 } from '@/data';
 import { downloadUnreadable } from '@/features/settings';
-import { SPACE } from '@/shared/config/space';
+import { IS_WIKI, SPACE } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { whenIdle } from '@/shared/lib/when-idle';
 import { toast } from '@/shared/ui/toast';
@@ -30,7 +31,9 @@ export type StartState =
   | { step: 'set-up'; isPossible: boolean }
   | { step: 'error'; error: unknown };
 
-const gateway = withSimulation(createServerGateway(connection, browserCopy));
+const gateway = IS_WIKI
+  ? browserGateway
+  : withSimulation(createServerGateway(connection, browserCopy));
 
 /** Loads the workspace into memory, or finds out what is missing for that. */
 export async function startApp(): Promise<StartState> {
@@ -53,8 +56,11 @@ export async function startApp(): Promise<StartState> {
   }
   // The backup that it reminds of does not contain Draft.
   if (SPACE === 'main') watchForChanges();
-  startSettings();
-  void watchComputer();
+  // The Wiki is on trial, and speaks to no server.
+  if (!IS_WIKI) {
+    startSettings();
+    void watchComputer();
+  }
   reportFailures();
   window.addEventListener('vite:preloadError', () => void askToReload().catch(console.warn));
   return { step: 'ready' };
@@ -94,15 +100,18 @@ async function askToReload(): Promise<void> {
 export function preloadFeatures(): void {
   const load = () =>
     void Promise.allSettled([
-      import('@/features/questions/pages'),
-      import('@/features/boards/pages'),
-      import('@/features/revision/pages'),
-      import('@/features/exploration/pages'),
-      import('@/features/history/pages'),
-      import('@/features/ai-activity/pages'),
       import('@/features/settings/pages'),
       import('@/features/documents').then(({ loadEditor }) => loadEditor()),
       import('./shell/ShortcutsDialog'),
+      ...(IS_WIKI ? [import('@/features/wiki/pages')] : loadOthers()),
     ]);
+  const loadOthers = () => [
+    import('@/features/questions/pages'),
+    import('@/features/boards/pages'),
+    import('@/features/revision/pages'),
+    import('@/features/exploration/pages'),
+    import('@/features/history/pages'),
+    import('@/features/ai-activity/pages'),
+  ];
   whenIdle(load, 4000);
 }

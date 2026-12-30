@@ -1,8 +1,9 @@
 import { Moon, PanelLeft, Search, Sun } from 'lucide-react';
 import { NavLink } from 'react-router';
 import { DraftActions } from '@/features/draft';
+import { ArticleTree, TrialNotice } from '@/features/wiki';
 import { BackupReminder, UpdateNotice } from '@/features/settings';
-import { SPACE } from '@/shared/config/space';
+import { IS_WIKI, SPACE } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
 import { cn } from '@/shared/lib/cn';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
@@ -14,7 +15,7 @@ import { MAIN_PAGES, OTHER_PAGES, type AppPage } from './pages';
 import { SaveIndicator } from './SaveIndicator';
 import { SubpageLinks } from './SubpageLinks';
 import { toggleSidebar, useDialogs, useShell } from './shell-store';
-import { WorkspaceSwitcher, WorkspaceSwitcherIcon } from './WorkspaceSwitcher';
+import { WorkspaceSwitcher, WorkspaceSwitcherIcons } from './WorkspaceSwitcher';
 
 const ITEM =
   'flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-fg-muted hover:bg-hover hover:text-fg';
@@ -45,7 +46,7 @@ export function Sidebar() {
           shortcut={SHORTCUTS.toggleSidebar.keys}
           onClick={toggleSidebar}
         />
-        <WorkspaceSwitcherIcon />
+        <WorkspaceSwitcherIcons />
         <IconButton
           icon={Search}
           label="Search"
@@ -103,15 +104,17 @@ export function Sidebar() {
           const { path, label, icon: Icon, scope } = page;
           if (scope) return <SubpageLinks key={path} page={page} scope={scope} />;
           return (
-            <NavLink key={path} to={path} className={itemClass}>
+            <NavLink key={path} to={path} end={IS_WIKI} className={itemClass}>
               <Icon size={15} aria-hidden />
               {label}
             </NavLink>
           );
         })}
         {SPACE === 'draft' && <DraftActions />}
+        {IS_WIKI && <ArticleTree />}
       </div>
       <UpdateNotice />
+      {IS_WIKI && <TrialNotice />}
       {SPACE === 'main' && <BackupReminder />}
       <div className="flex h-10 shrink-0 items-center border-t border-line pr-1.5 pl-3.5">
         <span className="flex-1 whitespace-nowrap">

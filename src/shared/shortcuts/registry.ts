@@ -20,6 +20,8 @@ export const SHORTCUTS = {
   closePanel: { keys: 'escape', label: 'Close panel or selection', group: 'General' },
   previousItem: { keys: 'alt+arrowup', label: 'Previous item in panel', group: 'General' },
   nextItem: { keys: 'alt+arrowdown', label: 'Next item in panel', group: 'General' },
+  pageBack: { keys: 'alt+arrowleft', label: 'Back to the place before', group: 'General' },
+  pageForward: { keys: 'alt+arrowright', label: 'Forward again', group: 'General' },
   expandPanel: { keys: 'mod+shift+e', label: 'Open panel as full page', group: 'General' },
   startWith: { keys: 'tab', label: 'Choose a template in an empty text', group: 'General' },
   editOption: { keys: 'f2', label: 'Edit a topic or view in its list', group: 'General' },
@@ -30,6 +32,7 @@ export const SHORTCUTS = {
   goRevision: { keys: 'g r', label: 'Revision', group: 'Go to', isAboutQuestions: true },
   goSettings: { keys: 'g s', label: 'Settings', group: 'Go to' },
   switchWorkspace: { keys: 'g d', label: 'Draft, or back from it', group: 'Go to' },
+  goWiki: { keys: 'g w', label: 'Wiki, or back from it', group: 'Go to' },
 
   tableFilter: { keys: '/', label: 'Focus the filter', group: 'Tables' },
   tableEnter: { keys: 'arrowdown', label: 'Go to the rows', group: 'Tables' },
@@ -94,6 +97,7 @@ const KEY_LABELS: Record<string, string> = {
   arrowup: '↑',
   arrowdown: '↓',
   arrowleft: '←',
+  arrowright: '→',
 };
 
 /** "mod+shift+z" becomes "Ctrl Shift Z". */

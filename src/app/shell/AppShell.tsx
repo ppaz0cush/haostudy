@@ -1,12 +1,12 @@
 import { lazy, Suspense } from 'react';
-import { Outlet } from 'react-router';
-import { persistence, redo, undo } from '@/data';
+import { Outlet, useNavigate } from 'react-router';
+import { persistence, redo, redoWiki, undo, undoWiki } from '@/data';
 import { AccessDialog } from '@/features/account';
 import { CleanUpDialog } from '@/features/draft';
 import { DrawingHost, useOpenDrawing } from '@/features/drawings';
 import { HistoryHost } from '@/features/history';
 import { useOpenTab } from '@/features/open-tab';
-import { SPACE } from '@/shared/config/space';
+import { IS_WIKI, SPACE } from '@/shared/config/space';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { OverlayHost } from '@/shared/ui/OverlayHost';
@@ -69,8 +69,15 @@ function useGlobalShortcuts(): void {
     inInputs: true,
   });
   useShortcut(SHORTCUTS.save.keys, () => void persistence.flush(), { ...fallback, inInputs: true });
-  useShortcut(SHORTCUTS.undo.keys, () => toastUndo('undone', undo()), fallback);
-  useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => toastUndo('redone', redo()), fallback);
+  const takeBack = IS_WIKI ? undoWiki : undo;
+  const bringBack = IS_WIKI ? redoWiki : redo;
+  useShortcut(SHORTCUTS.undo.keys, () => toastUndo('undone', takeBack()), fallback);
+  useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => toastUndo('redone', bringBack()), fallback);
+  // The browser does the same, but not where something else takes these keys, such as a drawing.
+  const navigate = useNavigate();
+  const everywhere = { ...fallback, inInputs: true };
+  useShortcut(SHORTCUTS.pageBack.keys, () => void navigate(-1), everywhere);
+  useShortcut(SHORTCUTS.pageForward.keys, () => void navigate(1), everywhere);
 }
 
 function CommandShortcuts() {

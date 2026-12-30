@@ -63,7 +63,7 @@ export function createPersistedStore<T extends object>(
     isShared?: boolean;
   } = {},
 ): UseBoundStore<StoreApi<T>> {
-  const key = `haostudy:${SPACE === 'draft' && !options.isShared ? 'draft:' : ''}${name}`;
+  const key = `haostudy:${SPACE !== 'main' && !options.isShared ? `${SPACE}:` : ''}${name}`;
   const checked = z.object(remembered) as unknown as z.ZodType<T>;
   const store = create<T>()(
     persist(() => checked.parse({}), {

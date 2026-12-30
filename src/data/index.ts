@@ -120,6 +120,9 @@ export {
   type UndoResult,
 } from './transactions';
 export { deleteForGood, readTrash, restoreFromTrash, type RestoreResult } from './trash';
+export { deleteStore as deleteWikiTrial } from './wiki/browser-store';
+export { browserGateway } from './wiki/gateway';
+export { changeWiki, homeOf, redoWiki, undoWiki, undoWikiHandle, useWiki } from './wiki/store';
 export {
   bringBackWorkspace,
   createWorkspace,

@@ -25,7 +25,7 @@ import { currentSnapshot } from './snapshot';
 import { createZip, isZip, openZip, type ZipEntry } from './zip';
 
 /** Who has made it. Draft has a name of its own, so that a version from before there was Draft refuses it, instead of replacing everything with it. */
-const APPS = { main: 'haostudy', draft: 'haostudy-draft' } as const;
+const APPS = { main: 'haostudy', draft: 'haostudy-draft', wiki: 'haostudy-wiki' } as const;
 const DATA_PATH = 'data.json';
 
 const records = z.array(z.looseObject({ id: z.string() }));

@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { routes } from '@/navigation';
-import { BASE, HAS_QUESTIONS } from '@/shared/config/space';
+import { BASE, HAS_QUESTIONS, IS_WIKI } from '@/shared/config/space';
 import { RouteError } from './shell/RouteError';
 import { AppShell } from './shell/AppShell';
 
@@ -27,6 +27,8 @@ const history = () => import('@/features/history/pages');
 const aiActivity = () => import('@/features/ai-activity/pages');
 const settings = () => import('@/features/settings/pages');
 
+const wiki = () => import('@/features/wiki/pages');
+
 const aboutQuestions = [
   page('questions', questions, 'QuestionsPage'),
   page('questions/pages/:subpageId', questions, 'QuestionsPage'),
@@ -36,6 +38,33 @@ const aboutQuestions = [
   page('revision/practice', revision, 'PracticePage'),
 ];
 
+const settingsPage = page('settings/:section?/:itemId?', settings, 'SettingsPage');
+
+const ofWiki = [
+  { index: true, element: <Navigate to={routes.articles} replace /> },
+  page('articles', wiki, 'ArticlesPage'),
+  page('articles/:articleId', wiki, 'ArticlePage'),
+  page('notes/:noteId', wiki, 'NotePage'),
+  settingsPage,
+];
+
+const ofKnowledge = [
+  { index: true, element: <Navigate to={routes.knowledge} replace /> },
+  page('knowledge', knowledge, 'KnowledgePage'),
+  page('knowledge/pages/:subpageId', knowledge, 'KnowledgePage'),
+  page('concepts/:conceptId', knowledge, 'ConceptPage'),
+  page('boards', boards, 'BoardsPage'),
+  page('boards/pages/:subpageId', boards, 'BoardsPage'),
+  page('boards/:boardId', boards, 'BoardPage'),
+  page('explore/:centerId', exploration, 'ExplorePage'),
+  page('topics/:topicId/:tab?', revision, 'TopicPage'),
+  page('trash', history, 'TrashPage'),
+  page('ai-activity', aiActivity, 'AiActivityPage'),
+  page('ai-activity/:jobId', aiActivity, 'AiJobPage'),
+  settingsPage,
+  ...(HAS_QUESTIONS ? aboutQuestions : []),
+];
+
 export const router = createBrowserRouter(
   [
     {
@@ -43,20 +72,7 @@ export const router = createBrowserRouter(
       errorElement: <RouteError />,
       hydrateFallbackElement: <></>,
       children: [
-        { index: true, element: <Navigate to={routes.knowledge} replace /> },
-        page('knowledge', knowledge, 'KnowledgePage'),
-        page('knowledge/pages/:subpageId', knowledge, 'KnowledgePage'),
-        page('concepts/:conceptId', knowledge, 'ConceptPage'),
-        page('boards', boards, 'BoardsPage'),
-        page('boards/pages/:subpageId', boards, 'BoardsPage'),
-        page('boards/:boardId', boards, 'BoardPage'),
-        page('explore/:centerId', exploration, 'ExplorePage'),
-        page('topics/:topicId/:tab?', revision, 'TopicPage'),
-        page('trash', history, 'TrashPage'),
-        page('ai-activity', aiActivity, 'AiActivityPage'),
-        page('ai-activity/:jobId', aiActivity, 'AiJobPage'),
-        page('settings/:section?/:itemId?', settings, 'SettingsPage'),
-        ...(HAS_QUESTIONS ? aboutQuestions : []),
+        ...(IS_WIKI ? ofWiki : ofKnowledge),
         { path: '*', element: <RouteError notFound /> },
       ],
     },

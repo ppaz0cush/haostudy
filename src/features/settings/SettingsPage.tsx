@@ -18,6 +18,7 @@ import { AccountSettings, AiSettings } from '@/features/account';
 import { TemplateSettings } from '@/features/templates';
 import { routes, type SettingsSection } from '@/navigation';
 import { BUILD } from '@/shared/config/build-info';
+import { IS_WIKI } from '@/shared/config/space';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { cn } from '@/shared/lib/cn';
 import { formatDateTime } from '@/shared/lib/format';
@@ -37,7 +38,7 @@ interface Section {
 
 const SECTIONS: Record<SettingsSection, Section> = {
   appearance: { label: 'Appearance', icon: Palette, Content: AppearanceSettings },
-  topics: { label: 'Topics', icon: Tags, Content: TopicSettings },
+  topics: { label: IS_WIKI ? 'Tags' : 'Topics', icon: Tags, Content: TopicSettings },
   templates: { label: 'Templates', icon: LayoutTemplate, Content: TemplateSettings },
   relationships: { label: 'Connections', icon: Spline, Content: ConnectionSettings },
   data: { label: 'Data and backup', icon: Database, Content: DataSettings },
@@ -47,7 +48,11 @@ const SECTIONS: Record<SettingsSection, Section> = {
   shortcuts: { label: 'Shortcuts', icon: Keyboard, Content: ShortcutList },
   developer: { label: 'Developer', icon: Wrench, Content: DeveloperSettings },
 };
-const LIST = Object.entries(SECTIONS) as [SettingsSection, Section][];
+/** The others are about what the Wiki does not have, at least during its trial. */
+const OF_WIKI: readonly SettingsSection[] = ['appearance', 'topics', 'templates', 'shortcuts'];
+const LIST = (Object.entries(SECTIONS) as [SettingsSection, Section][]).filter(
+  ([id]) => !IS_WIKI || OF_WIKI.includes(id),
+);
 
 export function SettingsPage() {
   const { section } = useParams();

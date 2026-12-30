@@ -5,6 +5,7 @@ import { transact, useEntities } from '@/data';
 import { updateBoard, type Board, type Id } from '@/domain';
 import {
   DrawingOnPage,
+  LinkBar,
   type DrawingHandle,
   type DrawingMode,
   type DrawnSelection,
@@ -22,7 +23,7 @@ import { boardMenu } from './board-actions';
 import { redoOnBoard, undoOnBoard } from './board-history';
 import { useViewports } from './board-viewports';
 import { BoardName, BoardTags, UndoButtons } from './BoardHeader';
-import { LinkActions, LinkBar } from './LinkBar';
+import { LinkActions } from './LinkActions';
 import { openLinkPicker } from './link-picker';
 
 /** Drawing counts as changing the board; once a minute is precise enough. */

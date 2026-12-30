@@ -4,13 +4,14 @@ import {
   GraduationCap,
   MessageCircleQuestion,
   Settings,
+  TableOfContents,
   Trash2,
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
 import type { SubpageScope } from '@/domain';
 import { routes } from '@/navigation';
-import { HAS_QUESTIONS } from '@/shared/config/space';
+import { HAS_QUESTIONS, IS_WIKI } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
 
 export interface AppPage {
@@ -60,14 +61,26 @@ const PAGES: readonly AppPage[] = [
     shortcut: SHORTCUTS.goRevision.keys,
   },
 ];
-export const MAIN_PAGES = PAGES.filter(
-  ({ path }) => HAS_QUESTIONS || !ABOUT_QUESTIONS.includes(path),
-);
+const OF_WIKI: readonly AppPage[] = [
+  {
+    path: routes.articles,
+    label: 'All articles',
+    command: 'Go to all articles',
+    icon: TableOfContents,
+  },
+];
+export const MAIN_PAGES = IS_WIKI
+  ? OF_WIKI
+  : PAGES.filter(({ path }) => HAS_QUESTIONS || !ABOUT_QUESTIONS.includes(path));
 
 /** At the bottom of the sidebar, as icons. */
 export const OTHER_PAGES: readonly AppPage[] = [
-  { path: routes.aiActivity(), label: 'AI activity', command: 'Open AI activity', icon: Bot },
-  { path: routes.trash, label: 'Trash', command: 'Open trash', icon: Trash2 },
+  ...(IS_WIKI
+    ? []
+    : [
+        { path: routes.aiActivity(), label: 'AI activity', command: 'Open AI activity', icon: Bot },
+        { path: routes.trash, label: 'Trash', command: 'Open trash', icon: Trash2 },
+      ]),
   {
     path: routes.settings(),
     label: 'Settings',
