@@ -1,7 +1,8 @@
-import { ChevronDown, Plus } from 'lucide-react';
+import { ChevronDown, Layers, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { changeWiki } from '@/data';
 import { patch, type DiagramLayer, type Id } from '@/domain';
+import { layerCount, LayerNumber, layerTab } from '@/features/documents';
 import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/Button';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
@@ -44,9 +45,13 @@ export function LayerTabs({ articleId, diagramId, layers, currentId, onChoose }:
     <div
       role="group"
       aria-label="Layers"
-      className="flex h-9 shrink-0 [scrollbar-width:none] items-center gap-0.5 overflow-x-auto border-b border-line px-3"
+      className="flex h-11 shrink-0 [scrollbar-width:none] items-center gap-1.5 overflow-x-auto border-b border-line bg-panel px-3"
     >
-      {layers.map((layer) => {
+      <span className="mr-1 flex shrink-0 items-center gap-1.5 text-xs text-fg-faint">
+        <Layers size={14} aria-hidden />
+        {layerCount(layers.length)}
+      </span>
+      {layers.map((layer, index) => {
         const { id, name } = layer;
         const isCurrent = id === currentId;
         return (
@@ -57,10 +62,7 @@ export function LayerTabs({ articleId, diagramId, layers, currentId, onChoose }:
               event.preventDefault();
               openLayerMenu(layer, { x: event.clientX, y: event.clientY });
             }}
-            className={cn(
-              'flex h-7 shrink-0 items-center rounded-md',
-              isCurrent ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover',
-            )}
+            className={layerTab(isCurrent)}
           >
             {renaming === id ? (
               <div className="w-40 px-1.5">
@@ -82,9 +84,10 @@ export function LayerTabs({ articleId, diagramId, layers, currentId, onChoose }:
                 title={name}
                 onClick={() => !isCurrent && onChoose(id)}
                 onDoubleClick={() => setRenaming(id)}
-                className={cn('h-full max-w-48 truncate rounded-md pl-2.5', !isCurrent && 'pr-2.5')}
+                className={cn('flex h-full max-w-60 items-center pl-1.5', !isCurrent && 'pr-2.5')}
               >
-                {name}
+                <LayerNumber index={index} isCurrent={isCurrent} />
+                <span className="truncate">{name}</span>
               </button>
             )}
             {isCurrent && renaming !== id && (

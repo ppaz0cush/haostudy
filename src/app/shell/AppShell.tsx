@@ -6,6 +6,7 @@ import { CleanUpDialog } from '@/features/draft';
 import { DrawingHost, useOpenDrawing } from '@/features/drawings';
 import { HistoryHost } from '@/features/history';
 import { useOpenTab } from '@/features/open-tab';
+import { useIsAlone } from '@/features/wiki';
 import { IS_WIKI, SPACE } from '@/shared/config/space';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
@@ -27,6 +28,7 @@ export function AppShell() {
   const dialog = useDialogs((state) => state.open);
   const closeDialog = () => useDialogs.setState({ open: null });
   const isDrawing = useOpenDrawing((state) => state.id !== null);
+  const isAlone = useIsAlone();
   useGlobalShortcuts();
   useOpenTab();
 
@@ -34,7 +36,7 @@ export function AppShell() {
     <>
       <CommandShortcuts />
       <div className="flex h-full" inert={isDrawing}>
-        <Sidebar />
+        {!isAlone && <Sidebar />}
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1">
             <main className="flex min-w-0 flex-1 flex-col">

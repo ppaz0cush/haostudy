@@ -40,7 +40,6 @@ import {
   chooseTags,
   createArticle,
   deleteArticles,
-  placeOfArticle,
   renameArticle,
 } from './article-actions';
 import { DateFilterButton } from './DateFilterButton';
@@ -109,16 +108,6 @@ export function ArticlesPage() {
           ),
       },
       {
-        id: 'place',
-        header: 'Inside of',
-        width: 220,
-        compare: (a, b) =>
-          placeOfArticle(articles, a.id).localeCompare(placeOfArticle(articles, b.id)),
-        render: ({ id }) => (
-          <span className={cn(CELL_TEXT, 'text-fg-muted')}>{placeOfArticle(articles, id)}</span>
-        ),
-      },
-      {
         id: 'tags',
         header: 'Tags',
         width: 220,
@@ -143,7 +132,7 @@ export function ArticlesPage() {
         render: ({ createdAt }) => <RelativeTime at={createdAt} className="text-fg-muted" />,
       },
     ];
-  }, [articles, renaming, topics]);
+  }, [renaming, topics]);
 
   const found = useMemo(() => matching([...articles.values()], filter), [articles, filter]);
   const table = {

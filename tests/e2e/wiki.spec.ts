@@ -147,6 +147,7 @@ test('a box has a note; pasted elsewhere it gets its own, and none outside of th
   await expect(note(page).locator('.bn-editor')).toContainText('Original changed');
 
   await inTree(page, 'First').click();
+  await page.getByRole('region', { name: 'Diagrams' }).getByRole('link').click();
   await ready(page);
   await button(page, 'Diagram actions').click();
   await page.getByRole('menuitem', { name: /Notes/ }).hover();
@@ -187,6 +188,7 @@ test('a pasted diagram is a copy, and undo takes it away at once', async ({ page
 
 test('the diagram can be pinned, focused and resized, and Alt+Left goes back', async ({ page }) => {
   await visit(page, EXAMPLE);
+  await button(page, 'Open diagram').click();
   await ready(page);
   const divider = page.getByRole('separator', { name: 'Width of the text' });
   await divider.focus();
@@ -210,7 +212,32 @@ test('the diagram can be pinned, focused and resized, and Alt+Left goes back', a
   await expect(surface(page)).toBeVisible();
   await expect(text(page)).toContainText('Trade-offs');
   await page.keyboard.press('Alt+ArrowLeft');
-  await expect(page).toHaveURL(new RegExp(`${EXAMPLE}$`));
+  await expect(page).toHaveURL(/\?diagram=/);
+  await expect(page).not.toHaveURL(/#/);
+});
+
+test('only the chosen section is shown, until everything is wanted again', async ({ page }) => {
+  await visit(page, EXAMPLE);
+  const main = page.getByRole('main');
+  await button(page, 'Only this section').click();
+  await expect(sidebar(page)).toHaveCount(0);
+  const outline = page.getByRole('list', { name: 'Outline' });
+  await outline.getByRole('button', { name: /^6\.1/ }).click();
+  await expect(main.getByRole('heading', { name: /find the right server/ })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Deep dives' })).toHaveCount(0);
+  await expect(main.getByRole('heading', { name: /offline/ })).toHaveCount(0);
+  await outline.getByRole('button', { name: /^5/ }).click();
+  await button(main.getByRole('group', { name: 'Layers' }), /Delivery/).click();
+  await page.reload();
+  await expect(button(main.getByRole('group', { name: 'Layers' }), /Delivery/)).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await expect(sidebar(page)).toHaveCount(0);
+  await page.keyboard.press('Control+.');
+  await expect(sidebar(page)).toBeVisible();
+  await expect(main.locator('.bn-editor')).toContainText('Trade-offs');
+  await expect(main.locator('.bn-editor').getByText('High-level design')).toBeInViewport();
 });
 
 test('Main has no articles, and the Wiki nothing of Main', async ({ page }) => {

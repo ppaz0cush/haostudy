@@ -11,7 +11,9 @@ import {
   pastedLink,
   patch,
   revertWiki,
+  sectionBlocks,
   sectionsOf,
+  sectionWith,
   startWikiTx,
   wikiLink,
   withNoteLinks,
@@ -137,6 +139,24 @@ it('numbers headings and knows the diagrams below each of them', () => {
     '2 Two',
   ]);
   expect(sections[1]!.diagramIds).toEqual(['dgm_1']);
+});
+
+it('finds a section with what is below it, also from a block within it', () => {
+  const blocks = [
+    block('heading', { level: 2 }, 'One'),
+    block('heading', { level: 3 }, 'Deep'),
+    block('paragraph', {}, 'Words'),
+    block('heading', { level: 3 }, 'Also deep'),
+    block('heading', { level: 2 }, 'Two'),
+  ];
+  const [one, deep, words] = blocks;
+  expect(sectionBlocks(blocks, one!.id)).toEqual(blocks.slice(0, 4));
+  expect(sectionBlocks(blocks, deep!.id)).toEqual(blocks.slice(1, 3));
+  const folded = { ...block('toggleListItem', {}, 'Fold'), children: blocks };
+  expect(sectionBlocks([folded], deep!.id)).toEqual(blocks.slice(1, 3));
+  const sections = sectionsOf(blocks);
+  expect(sectionWith(blocks, sections, words!.id)?.text).toBe('Deep');
+  expect(sectionWith(blocks, sections, 'gone')?.text).toBe('One');
 });
 
 it('compares dates by the days of the user', () => {

@@ -1,14 +1,17 @@
 import { createReactBlockSpec } from '@blocknote/react';
-import { Workflow } from 'lucide-react';
+import { ChevronRight, Maximize2, Workflow } from 'lucide-react';
 import { createContext, use, useEffect, useEffectEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { homeOf, useWiki } from '@/data';
 import { DIAGRAM_BLOCK, layersOf, type Id } from '@/domain';
 import { DrawingView } from '@/features/drawings';
 import { routes } from '@/navigation';
+import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
+import { IconButton } from '@/shared/ui/Button';
 import { toast } from '@/shared/ui/toast';
 import { copyDiagram } from './diagrams';
+import { layerCount, LayerNumber, layerTab, useFigures } from './layer-look';
 
 /** Whose text it is. */
 export const TextOwner = createContext<Id | null>(null);
@@ -54,13 +57,15 @@ function DiagramBlock({ diagramId, onCopied }: { diagramId: Id; onCopied: (id: I
   return <DiagramFigure diagramId={diagramId} />;
 }
 
-/** The first layer as a picture. A click opens the diagram. */
+/** A diagram with its layers as tabs. A click on the picture opens it. */
 export function DiagramFigure({ diagramId }: { diagramId: Id }) {
   const navigate = useNavigate();
   const diagram = useWiki((state) => state.diagrams.get(diagramId));
   const layers = layersOf(useWiki((state) => state.layers).values(), diagramId);
-  const [first] = layers;
-  if (!diagram || !first) {
+  const chosen = useFigures((state) => state.layers[diagramId]);
+  const isFolded = useFigures((state) => state.folded.includes(diagramId));
+  const layer = layers.find(({ id }) => id === chosen) ?? layers[0];
+  if (!diagram || !layer) {
     return (
       <figure
         contentEditable={false}
@@ -71,38 +76,73 @@ export function DiagramFigure({ diagramId }: { diagramId: Id }) {
     );
   }
   const { ownerId, ownerType, name } = diagram;
-  const open = (layerId?: Id) =>
-    void navigate(routes.article(ownerId, { diagramId, ...(layerId && { layerId }) }));
-  const isInArticle = ownerType === 'article';
+  const open =
+    ownerType === 'article'
+      ? () => void navigate(routes.article(ownerId, { diagramId, layerId: layer.id }))
+      : undefined;
+  const fold = () =>
+    useFigures.setState(({ folded }) => ({
+      folded: isFolded ? folded.filter((id) => id !== diagramId) : [...folded, diagramId],
+    }));
   return (
     <figure
       contentEditable={false}
       data-diagram={diagramId}
-      className="doc-diagram w-full min-w-0 rounded-lg border border-line p-2 select-none"
+      className="doc-diagram w-full min-w-0 overflow-hidden rounded-lg border border-line select-none"
     >
-      <figcaption className="text-ui mb-1.5 flex min-w-0 items-center gap-2 text-fg-muted">
-        <Workflow size={14} aria-hidden className="shrink-0" />
-        <span className="min-w-0 truncate font-medium text-fg">{name}</span>
-        <span className="ml-auto flex min-w-0 gap-0.5 overflow-hidden">
-          {isInArticle &&
-            layers.length > 1 &&
-            layers.map((layer) => (
-              <button
-                key={layer.id}
-                type="button"
-                className="truncate rounded px-1.5 py-0.5 text-xs hover:bg-hover hover:text-fg"
-                onClick={() => open(layer.id)}
-              >
-                {layer.name}
-              </button>
-            ))}
-        </span>
+      <figcaption className="text-ui bg-panel">
+        <div className="flex h-9 items-center gap-1 pr-1.5 pl-2">
+          <button
+            type="button"
+            aria-expanded={!isFolded}
+            onClick={fold}
+            className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          >
+            <ChevronRight
+              size={14}
+              aria-hidden
+              className={cn('shrink-0 text-fg-faint', !isFolded && 'rotate-90')}
+            />
+            <Workflow size={14} aria-hidden className="shrink-0 text-accent-solid" />
+            <span className="min-w-0 truncate font-medium text-fg">{name}</span>
+            <span className="shrink-0 text-xs text-fg-faint">{layerCount(layers.length)}</span>
+          </button>
+          {open && <IconButton size="sm" icon={Maximize2} label="Open diagram" onClick={open} />}
+        </div>
+        {!isFolded && layers.length > 1 && (
+          <div role="group" aria-label="Layers" className="flex flex-wrap gap-1.5 px-2 pb-2">
+            {layers.map(({ id, name: layerName }, index) => {
+              const isCurrent = id === layer.id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={isCurrent ? 'true' : undefined}
+                  onClick={() =>
+                    useFigures.setState((state) => ({
+                      layers: { ...state.layers, [diagramId]: id },
+                    }))
+                  }
+                  className={cn(layerTab(isCurrent), 'max-w-60 px-1.5')}
+                >
+                  <LayerNumber index={index} isCurrent={isCurrent} />
+                  <span className="truncate pr-1">{layerName}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </figcaption>
-      <DrawingView
-        id={first.drawingId}
-        caption={name}
-        {...(isInArticle && { onOpen: () => open() })}
-      />
+      {!isFolded && (
+        <div className="border-t border-line p-2">
+          <DrawingView
+            key={layer.drawingId}
+            id={layer.drawingId}
+            caption={layers.length > 1 ? `${name}, ${layer.name}` : name}
+            {...(open && { onOpen: open })}
+          />
+        </div>
+      )}
     </figure>
   );
 }

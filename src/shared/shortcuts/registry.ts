@@ -17,6 +17,7 @@ export const SHORTCUTS = {
   undo: { keys: 'mod+z', label: 'Undo', group: 'General' },
   redo: { keys: 'mod+shift+z', label: 'Redo', group: 'General' },
   toggleSidebar: { keys: 'mod+\\', label: 'Toggle sidebar', group: 'General' },
+  onlySection: { keys: 'mod+.', label: 'Only this section', group: 'General' },
   closePanel: { keys: 'escape', label: 'Close panel or selection', group: 'General' },
   previousItem: { keys: 'alt+arrowup', label: 'Previous item in panel', group: 'General' },
   nextItem: { keys: 'alt+arrowdown', label: 'Next item in panel', group: 'General' },

@@ -1,11 +1,11 @@
-import { ArrowLeft, ArrowRight, Ellipsis } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Ellipsis, ScanText } from 'lucide-react';
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useWiki } from '@/data';
 import { ancestorsOf, articleTitle, type Article } from '@/domain';
 import { createDiagram } from '@/features/documents';
 import { routes } from '@/navigation';
-import { SHORTCUTS } from '@/shared/shortcuts';
+import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
@@ -13,6 +13,7 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { articleMenu, isJustCreated, noteTitleBegun, renameArticle } from './article-actions';
 import { ArticleTags } from './ArticleTags';
+import { toggleOnlySection } from './wiki-view';
 
 /** Where the article is, and what can be done with it. */
 export function ArticleHeader({ article }: { article: Article }) {
@@ -64,6 +65,14 @@ export function ArticleHeader({ article }: { article: Article }) {
           >
             Add diagram
           </Button>
+          <Button
+            variant="ghost"
+            icon={ScanText}
+            title={formatShortcut(SHORTCUTS.onlySection.keys)}
+            onClick={toggleOnlySection}
+          >
+            Only this section
+          </Button>
           <IconButton
             icon={Ellipsis}
             label="Article actions"
@@ -85,7 +94,7 @@ export function ArticleHeader({ article }: { article: Article }) {
 }
 
 /** The title with the tags and dates below it. */
-export function ArticleTitle({ article }: { article: Article }) {
+export function ArticleTitle({ article, isAlone }: { article: Article; isAlone: boolean }) {
   const { id, title, createdAt, updatedAt } = article;
   const [startsHere] = useState(() => isJustCreated(id));
   useEffect(() => noteTitleBegun(), []);
@@ -101,15 +110,17 @@ export function ArticleTitle({ article }: { article: Article }) {
           onCommit={(next) => renameArticle(id, next)}
         />
       </h1>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-faint">
-        <ArticleTags id={id} />
-        <span>
-          Modified <RelativeTime at={updatedAt} />
-        </span>
-        <span>
-          Created <RelativeTime at={createdAt} />
-        </span>
-      </div>
+      {!isAlone && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-faint">
+          <ArticleTags id={id} />
+          <span>
+            Modified <RelativeTime at={updatedAt} />
+          </span>
+          <span>
+            Created <RelativeTime at={createdAt} />
+          </span>
+        </div>
+      )}
     </header>
   );
 }

@@ -45,14 +45,18 @@ export function createDiagram(ownerId: Id): Diagram {
 }
 
 /** A note of its own for a diagram, with the same title and text. */
-async function copyNote(id: Id, diagramId: Id, copyId: Id): Promise<void> {
+async function copyNote(id: Id, diagramId: Id, copyId: Id, sourceId?: Id): Promise<void> {
   const note = useWiki.getState().boxNotes.get(id);
   if (!note) return;
   let documentId: Id | null = null;
   if (note.documentId) {
     const blocks = await copyText(note.documentId);
     documentId = createId('doc');
-    saveDocument(documentId, blocks);
+    // One that shows its own diagram shows the copy. Otherwise each look at it would make another one.
+    saveDocument(
+      documentId,
+      sourceId ? withDiagrams(blocks, new Map([[sourceId, diagramId]])) : blocks,
+    );
   }
   changeWiki(null, (tx) =>
     addBoxNote(tx, { now: nowIso(), id: copyId, diagramId, title: note.title, documentId }),
@@ -69,8 +73,8 @@ function noteCopies() {
       copies.set(id, copy);
       return copy;
     },
-    store: async (diagramId: Id) => {
-      for (const [id, copy] of copies) await copyNote(id, diagramId, copy);
+    store: async (diagramId: Id, sourceId?: Id) => {
+      for (const [id, copy] of copies) await copyNote(id, diagramId, copy, sourceId);
     },
   };
 }
@@ -142,7 +146,7 @@ async function copyNow(id: Id, ownerId: Id): Promise<Id> {
     for (const other of others) addLayer(tx, { now, diagramId: diagram.id, ...other });
     return diagram;
   });
-  await notes.store(copy.id);
+  await notes.store(copy.id, id);
   return copy.id;
 }
 

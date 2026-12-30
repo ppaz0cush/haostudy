@@ -5,18 +5,19 @@ The screens of the third workspace: articles inside of each other, with diagrams
 **This is a trial.** What is written is only kept in the browser (`src/data/wiki`), so that the screens can be tried and changed before
 anything is built for them on the server. It must not be merged like this.
 
-| File                                          | What                                                                             |
-| --------------------------------------------- | -------------------------------------------------------------------------------- |
-| `ArticleTree`, `TrialNotice`                  | What the sidebar shows                                                           |
-| `ArticlesPage`, `DateFilterButton`            | All articles as a table, with filters                                            |
-| `ArticlePage`                                 | One article. The address says what is shown, so back and forward work everywhere |
-| `ArticleView`                                 | Its two forms: without diagrams, and with one beside the text                    |
-| `Outline`                                     | The numbered headings                                                            |
-| `DiagramPane`, `LayerTabs`, `diagram-actions` | A diagram with its layers                                                        |
-| `BoxBar`, `BoxNotePanel`                      | What a box is about                                                              |
-| `NotePage`                                    | Leads from the address of a note to its article                                  |
-| `article-actions`                             | Everything that can be done with an article                                      |
-| `wiki-view`                                   | What is remembered on this computer: folds, widths, zoom, filters                |
+| File                                          | What                                                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `ArticleTree`, `TrialNotice`                  | What the sidebar shows                                                                                        |
+| `ArticlesPage`, `DateFilterButton`            | All articles as a table, with filters                                                                         |
+| `ArticlePage`                                 | One article. The address says what is shown, so back and forward work everywhere                              |
+| `ArticleView`                                 | Its two forms: only the text, and headings beside the text or a diagram                                       |
+| `Outline`                                     | The numbered headings                                                                                         |
+| `OnlySection`                                 | Only the headings and the chosen section, in every article. For reading: an editor would reach what is hidden |
+| `DiagramPane`, `LayerTabs`, `diagram-actions` | A diagram with its layers                                                                                     |
+| `BoxBar`, `BoxNotePanel`                      | What a box is about                                                                                           |
+| `NotePage`                                    | Leads from the address of a note to its article                                                               |
+| `article-actions`                             | Everything that can be done with an article                                                                   |
+| `wiki-view`                                   | What is remembered on this computer: folds, widths, zoom, filters                                             |
 
 The rules, such as "no article is inside of itself", are in `src/domain/wiki`. The block that shows a diagram within a text is in
 `features/documents`, because the editor has to know it.

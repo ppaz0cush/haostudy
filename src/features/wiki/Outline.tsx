@@ -1,8 +1,8 @@
-import { FileText, PanelRight, Workflow } from 'lucide-react';
+import { PanelRight, Workflow } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useWiki } from '@/data';
-import { articleTitle, articleTree, diagramsOf, type Id, type Section } from '@/domain';
+import { diagramsOf, type Id, type Section } from '@/domain';
 import { copyLink, routes } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { openMenu } from '@/shared/ui/overlays';
@@ -104,11 +104,9 @@ export function Outline({ articleId, sections, presentId, onChoose }: OutlinePro
   );
 }
 
-/** What else belongs to an article: its diagrams, and the articles in it. */
-export function Belongings({ id, currentDiagramId }: { id: Id; currentDiagramId?: Id }) {
-  const articles = useWiki((state) => state.articles);
+/** What else belongs to an article: its diagrams, also those that are not in the text. */
+export function Diagrams({ id, currentDiagramId }: { id: Id; currentDiagramId?: Id }) {
   const diagrams = useWiki((state) => state.diagrams);
-  const inside = articleTree(articles).get(id) ?? [];
   const own = diagramsOf(diagrams.values(), id);
   return (
     <>
@@ -122,19 +120,6 @@ export function Belongings({ id, currentDiagramId }: { id: Id; currentDiagramId?
               isCurrent={diagram.id === currentDiagramId}
             >
               {diagram.name}
-            </Entry>
-          ))}
-        </Group>
-      )}
-      {inside.length > 0 && (
-        <Group title="Articles inside">
-          {inside.map((article) => (
-            <Entry
-              key={article.id}
-              to={routes.article(article.id)}
-              icon={<FileText size={13} aria-hidden />}
-            >
-              {articleTitle(article)}
             </Entry>
           ))}
         </Group>
