@@ -15,7 +15,7 @@ export interface PageDraft {
 
 /** Whether a text is a whole page. Whatever else somebody has copied, such as a note, must not become public by accident. */
 export const isWholePage = (text: string): boolean =>
-  /^\uFEFF?\s*(<!--.*?-->\s*)*<(!doctype\s+html|html)[\s>]/is.test(text);
+  /^\uFEFF?\s*(?:<!--(?:(?!-->).)*-->\s*)*<(!doctype\s+html|html)[\s>]/is.test(text);
 
 /** What a browser adds to the name of a file that is there already: "kafka (1).html" is a new version of "kafka.html". */
 const COPY = / ?\(\d+\)$/;

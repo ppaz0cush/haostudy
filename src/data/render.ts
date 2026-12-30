@@ -108,9 +108,9 @@ export async function addRenderPage(
 export const replaceRenderPage = async (page: RenderPage, html: Blob): Promise<RenderPage> =>
   changeRenderPage(page, { sha256: await store(html) });
 
-/** Whether another page has the link, which somebody has given it in the meantime. */
-export const isLinkTaken = (error: unknown): boolean =>
-  error instanceof RequestError && error.code === 'link_taken';
+/** Whether another tab was faster: another page has the link now, or the page is gone. The same request would never work. */
+export const isOutdated = (error: unknown): boolean =>
+  error instanceof RequestError && ['link_taken', 'not_found'].includes(error.code);
 
 /** The HTML as a file. The server never sends it as a page to this address, where it could do whatever the user can. */
 export const readRenderPage = ({ sha256 }: RenderPage): Promise<Blob> =>

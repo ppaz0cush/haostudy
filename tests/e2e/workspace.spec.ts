@@ -61,7 +61,7 @@ test.describe('search and commands', () => {
   test('open boards and topics as a page', async ({ page }) => {
     await search(page, 'redis overview');
     await result(page, 'Redis Overview').click();
-    await expect(page).toHaveURL('/boards/brd_redis-overview');
+    await expect(page).toHaveURL('/main/boards/brd_redis-overview');
 
     await search(page, 'kafka');
     await page.getByRole('option', { name: 'Kafka', exact: true }).click();
@@ -101,8 +101,8 @@ test.describe('search and commands', () => {
     await expect(result(page, 'Redis Cluster Redis')).toBeVisible();
     const opened = context.waitForEvent('page');
     await page.keyboard.press('Control+Enter');
-    await expect(await opened).toHaveURL('/concepts/cpt_redis-cluster');
-    await expect(page).toHaveURL('/revision');
+    await expect(await opened).toHaveURL('/main/concepts/cpt_redis-cluster');
+    await expect(page).toHaveURL('/main/revision');
   });
 
   test('say when nothing is found', async ({ page }) => {
@@ -127,7 +127,7 @@ test('the side panel survives a reload and the back button', async ({ page }) =>
 
   await page.goBack();
   await expect(panel(page, 'Concept')).toHaveCount(0);
-  await expect(page).toHaveURL('/boards/brd_redis-overview');
+  await expect(page).toHaveURL('/main/boards/brd_redis-overview');
   await page.goForward();
   await expect(title).toHaveValue('Rate Limiting');
 });

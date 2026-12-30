@@ -7,6 +7,7 @@ import { DataTable } from './DataTable';
 import { arrangeRows, type DataTableColumn, type TableGrouping } from './table-model';
 
 const LAYOUT: TableLayout = {
+  display: 'table',
   sorting: [],
   hiddenColumns: [],
   columnOrder: [],
@@ -36,6 +37,8 @@ const byLength: TableGrouping<Row> = {
   getGroups: ({ title }) => [
     { key: `${title.length}`, label: `${title.length}`, order: title.length },
   ],
+  groups: [],
+  move: () => {},
 };
 
 type TableProps = Partial<Pick<ComponentProps<typeof DataTable<Row>>, 'onOpen' | 'onRowKey'>> & {

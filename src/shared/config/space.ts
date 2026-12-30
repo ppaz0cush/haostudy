@@ -1,13 +1,15 @@
-import { DRAFT_PATH, spaceAt, type Space } from '@/domain';
+import { BASES, spaceAt, type Space } from '@/domain';
 
 /** The workspace that this page shows. Going to the other one loads the page anew, so it never changes. */
 export const SPACE: Space = spaceAt(globalThis.location?.pathname ?? '/');
-/** What comes before every path of the browser and of the API. */
-export const BASE = SPACE === 'draft' ? DRAFT_PATH : '';
+/** What comes before every path of the browser. */
+export const PAGES_BASE = BASES[SPACE].pages;
+/** What comes before every path of the API. */
+export const API_BASE = BASES[SPACE].api;
 /** Nothing in Draft is practiced. Whatever is about questions, practice or revision asks this before it shows itself. */
 export const HAS_QUESTIONS = SPACE === 'main';
 
-/** Render has a page of its own (`render.html`) and belongs to no workspace: docs/decisions/0019-render.md */
+/** Render has a page of its own (`render.html`) and belongs to no workspace: docs/decisions/0020-render.md */
 export const RENDER_PATH = '/render';
 /** The places of the app between which the user goes at the top left. */
 export type Tab = Space | 'render';

@@ -82,7 +82,7 @@ describe('an earlier version', () => {
     expect(answer).toMatchObject({
       id: 'doc_kafka',
       title: 'Hàng đợi',
-      url: 'http://localhost/concepts/cpt_kafka',
+      url: 'http://localhost/main/concepts/cpt_kafka',
     });
     const read = async () => (await ai.ask('fetch', { id: 'cpt_kafka' })).text as string;
     expect(await read()).not.toContain('x < 1;');

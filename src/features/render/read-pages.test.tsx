@@ -90,7 +90,16 @@ it.each([
   ['<p>a part of a page</p>', false],
   ['<htmlx>', false],
   ['<!-- <html> -->', false],
+  ['<!-- one --> <html> -->', true],
   ['', false],
 ])('knows whether %j is a whole page', (text, expected) => {
   expect(isWholePage(text)).toBe(expected);
+});
+
+it('knows it at once, also after hundreds of comments', () => {
+  const comments = '<!-- a part -->\n'.repeat(500);
+  const start = performance.now();
+  expect(isWholePage(`${comments}<p>`)).toBe(false);
+  expect(isWholePage(`${comments}<html>`)).toBe(true);
+  expect(performance.now() - start).toBeLessThan(1000);
 });

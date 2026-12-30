@@ -202,6 +202,7 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
       },
     },
     layout: {
+      display: 'table',
       sorting: [{ id: 'title', desc: true }],
       hiddenColumns: [],
       columnOrder: ['b', 'a'],

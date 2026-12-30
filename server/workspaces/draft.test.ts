@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { FoundPage } from '@/contract';
-import { DRAFT_PATH } from '@/domain';
+import { BASES } from '@/domain';
 import { TOOLS } from '../ai/tools';
 import { LIST_KINDS } from '../ai/lists';
 import { signedInClient } from '../testing/client';
@@ -139,7 +139,7 @@ describe('a request about one workspace', () => {
   it('cannot save, replace or delete the other one, whatever id it names', async () => {
     const main = await signedInClient();
     // The same browser, on a page of Draft.
-    const inDraft = await signedInClient({ base: DRAFT_PATH });
+    const inDraft = await signedInClient({ base: BASES.draft.api });
     const before = await statuses();
     expect(before).toEqual([
       [program.workspaceId, 'current'],
@@ -171,7 +171,7 @@ describe('a request about one workspace', () => {
   });
 
   it('puts aside and brings back only its own data', async () => {
-    const inDraft = await signedInClient({ base: DRAFT_PATH });
+    const inDraft = await signedInClient({ base: BASES.draft.api });
     await draft.create('/concepts', { title: 'Ý tưởng' });
     const { id } = await inDraft.ask<{ id: string }>('POST', '/workspaces', {});
     await inDraft.ask('POST', `/workspaces/${id}/activate`, { counts: {} });

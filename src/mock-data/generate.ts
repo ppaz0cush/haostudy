@@ -266,6 +266,7 @@ function createReviews(
 
 function createSavedViews(createdAt: string): SavedView[] {
   const layout: TableLayout = {
+    display: 'table',
     sorting: [],
     hiddenColumns: [],
     columnOrder: [],

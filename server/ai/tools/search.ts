@@ -2,7 +2,7 @@ import { z } from '@hono/zod-openapi';
 import { FOUND_TYPES } from '@/contract';
 import { searchQuery } from '../../search/schema';
 import { search } from '../../search/search';
-import { PATHS } from '../addresses';
+import { PATHS, urlOf } from '../addresses';
 import { fitting, MAX_ANSWER, withShortTexts } from '../size';
 import { defineTool } from '../tool';
 
@@ -35,7 +35,7 @@ export const searchTool = defineTool({
     next: z.int().nullable(),
   }),
   covers: ['GET /search'],
-  async run({ env, origin }, { types, ...request }) {
+  async run({ env, origin, space }, { types, ...request }) {
     const page = await search(env.DB, {
       ...request,
       types: types?.length ? types : undefined,
@@ -44,7 +44,7 @@ export const searchTool = defineTool({
     const { items, total, next } = page;
     const found = withShortTexts(items, 500).map((item) => ({
       ...item,
-      url: `${origin}${PATHS[item.type](item.id)}`,
+      url: urlOf({ origin, space }, PATHS[item.type](item.id)),
     }));
     const results = fitting(found, MAX_ANSWER - 300);
     return {

@@ -115,6 +115,29 @@ test('new HTML takes the place of a page only when he says so', async ({ page, b
   await stranger.context().close();
 });
 
+test('nothing that was dropped is lost, whatever happens in between', async ({ page, server }) => {
+  await openRender(page);
+  await drop(page, { 'kafka.html': html('Kafka'), 'redis.html': html('Redis') });
+  await expect(page.getByRole('row')).toHaveCount(3);
+  const taken = dialog(page, 'There is a page with this link');
+
+  // The second question waits for the answer to the first.
+  await drop(page, { 'kafka.html': html('New Kafka') });
+  await drop(page, { 'redis.html': html('New Redis') });
+  await expect(taken).toContainText('/kafka');
+  await taken.getByRole('button', { name: 'Keep both' }).click();
+  await expect(taken).toContainText('/redis');
+
+  // Meanwhile, the page was deleted on another computer.
+  await server.db.prepare("DELETE FROM render_pages WHERE link = 'redis'").run();
+  await taken.getByRole('button', { name: 'Replace' }).click();
+  const waiting = page.getByRole('list', { name: 'Not public yet' });
+  await expect(waiting).toContainText('This page does not exist any more');
+  await waiting.getByRole('button', { name: 'Try again' }).click();
+  await expect(row(page, 'New Redis')).toContainText('/redis');
+  await expect(row(page, 'New Kafka')).toContainText('/kafka-2');
+});
+
 test('a page gets another name and link, stays public in the archive, and is gone once it is deleted', async ({
   page,
   browser,
@@ -288,7 +311,7 @@ test.describe('what goes wrong', () => {
 
 test('Render lies beside Main and Draft, and each of them keeps its place', async ({ page }) => {
   const current = () => page.getByRole('group', { name: 'Workspace' }).locator('[aria-current]');
-  await visit(page, '/knowledge?peek=concept:cpt_redis');
+  await visit(page, '/main/knowledge?peek=concept:cpt_redis');
   await page.keyboard.press('g');
   await page.keyboard.press('v');
   await expect(page).toHaveURL('/render');
@@ -297,7 +320,7 @@ test('Render lies beside Main and Draft, and each of them keeps its place', asyn
   await page.keyboard.press('Escape');
   await page.keyboard.press('g');
   await page.keyboard.press('v');
-  await expect(page).toHaveURL('/knowledge?peek=concept:cpt_redis');
+  await expect(page).toHaveURL('/main/knowledge?peek=concept:cpt_redis');
   await expect(sidebar(page)).toBeVisible();
 
   await page.keyboard.press('Control+k');

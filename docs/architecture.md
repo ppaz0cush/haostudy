@@ -1,7 +1,7 @@
 # Architecture
 
 HaoStudy is a single-page React app with a small server: one Cloudflare Worker with a database (D1) and a store for
-files (R2). Locally, both run on the user's computer in the same runtime. [Render](decisions/0019-render.md) is beside it: a page of its own in the app (`render.html`), and a second, tiny Worker at whose address
+files (R2). Locally, both run on the user's computer in the same runtime. [Render](decisions/0020-render.md) is beside it: a page of its own in the app (`render.html`), and a second, tiny Worker at whose address
 everybody can open its pages. Why things are the way they are is recorded in
 [decisions](decisions/).
 
@@ -66,7 +66,7 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
 
 | State                                       | Lives in                              | Why                                    |
 | ------------------------------------------- | ------------------------------------- | -------------------------------------- |
-| Current page, side panel, exploration       | URL                                   | reload, back button, new tabs, sharing |
+| Workspace, page, side panel, exploration    | URL                                   | reload, back button, new tabs, sharing |
 | Filters, column layout, board zoom, session | `createPersistedStore` (localStorage) | belongs to this device                 |
 | Defaults for new records                    | `createPersistedStore` (localStorage) | the user wanted it without the server  |
 | Saved views                                 | workspace data                        | belongs to the user's knowledge        |

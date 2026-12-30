@@ -6,7 +6,7 @@ and the files (R2). GitHub checks every version, and publishes what comes to `ma
 | Address                                    | For whom                   | What it is                                                                                                                                 |
 | ------------------------------------------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `https://haostudy.<name>.workers.dev`      | You, with your password    | The app, with Render at `/render`, and what AIs and programs use                                                                           |
-| `https://render.<name>.workers.dev/<link>` | Everybody who has the link | One page of [Render](decisions/0019-render.md), and nothing else. A small Worker of its own (`server/render/door`) that asks the first one |
+| `https://render.<name>.workers.dev/<link>` | Everybody who has the link | One page of [Render](decisions/0020-render.md), and nothing else. A small Worker of its own (`server/render/door`) that asks the first one |
 
 **Where it is.** The address and the numbers of the account and the database are in `~/.config/haostudy/website.env` on the computer of the user, and
 not here, because this repository is public. Wrangler, Cloudflare's tool, is signed in there for all projects of the user.
@@ -65,7 +65,7 @@ _Rollback_. This takes seconds, and the last 100 versions are there. The earlier
 migration leaves room for the version directly before it ([database.md](database.md)). Before you go back further, ask an agent whether
 that fits, and never go back to a version from before a change of the database id: it would open the old database.
 
-**Links to pages of Render** do not work with a version from before there was Render. Whoever opens one reads that the page cannot be shown at the moment. They work again when the newer version is back.
+**Links to pages of Render** do not work with a version from before there was Render, and work again when the newer one is back.
 
 It does not end the connections of AIs. Versions from before 2026-12-28 refuse them and do not show them, and they work again when the newer one is back. Whoever goes
 back because he does not trust an AI disconnects it first, in _Settings, AI access_.
@@ -143,6 +143,7 @@ real data are the reason why the backup comes first. A file that was never appli
 ## Investigating problems
 
 - **The app does not open:** `https://<address>/api/v1/health` says which version runs and whether the database answers.
+- **It does not open in one browser, but in a private window it does:** delete the cookies of `workers.dev` in the settings of that browser. A page of Render can have filled them. You have to sign in again then.
 - **Something fails in the app:** _Workers & Pages, haostudy, Observability_ has the errors of the last seven days. They contain no text of
   yours, and Cloudflare keeps no list of the addresses that were asked for. Note the time and what you did, so that an agent finds the entry.
 - **Something fails, and there is no entry:** the server was stopped because it needed more computing time than the free plan allows. That
@@ -181,7 +182,7 @@ GitHub is free for public repositories. A private one has 2,000 minutes a month,
 - **One door for the notes.** Versions get no preview addresses, because each would lead to the same data. A search engine
   finds nothing, and no other website can show the app inside of its own page.
 - **Another door for the pages of Render,** which everybody can open and which can run any script. They are at another address than the app, so the browser keeps both apart. Through that address, nothing of the app can be
-  reached, and the session of the app does not count for what a page asks ([why](decisions/0019-render.md)).
+  reached, and the session of the app does not count for what a page asks ([why](decisions/0020-render.md)).
 - **Only its own code.** The browser runs no code except for the files of the app (`Content-Security-Policy` in `public/_headers`). Text that was pasted cannot
   smuggle any in. The scenarios fail as soon as the browser reports a violation.
 - **An AI gets in only with your password,** also in a browser that is signed in. The page for it names the website that gets the answer

@@ -8,7 +8,7 @@ an AI, and he throws most of it away from time to time.
 
 - _One database, one more workspace._ Every record belonged to a workspace already (`workspace_id`), because restoring a backup puts the data from before aside as another one. Draft is one more row in
   `workspaces`, with statuses of its own: `draft-current`, `draft-kept` and `draft-importing`. No table and no query had to change for it.
-- _One app, under `/draft`._ The address decides what a page shows, and the page asks `/draft/api/v1`. Every route, screen, check and test is the same one. Going from one workspace to the other loads the page
+- _One app, under `/draft`,_ and under `/main` since [0019](0019-main-has-an-address.md). The address decides what a page shows, and the page asks `/draft/api/v1`. Every route, screen, check and test is the same one. Going from one workspace to the other loads the page
   anew, so nothing in memory can belong to both.
 - _Nobody has to think of keeping them apart._ A request about Draft gets a database in which every `'current'` of a statement means the current data of Draft (`server/workspaces/draft.ts`). Whoever forgets that there are two
   still writes something that only sees one. A test asks every route and every tool that reads whether something of the other one gets through (`server/workspaces/draft.test.ts`).

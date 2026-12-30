@@ -3,9 +3,9 @@ import { attachmentIdFromUrl, type Id } from '@/domain';
 import type { WorkspaceSnapshot } from '@/contract';
 import type { Addresses, Page } from './page.ts';
 
-/** Links that copy the address of the browser have the name of a server in front. */
+/** Links that copy the address of the browser have the name of a server and of a workspace in front. */
 const PAGE_OF_APP =
-  /^(?:https?:\/\/[^/?#]+)?(\/(?:concepts|questions|documents|boards)\/[\w-]+)\/?(?:[?#].*)?$/;
+  /^(?:https?:\/\/[^/?#]+)?(?:\/(?:main|draft))?(\/(?:concepts|questions|documents|boards)\/[\w-]+)\/?(?:[?#].*)?$/;
 /** Everything else, above all `javascript:`, must not run when somebody opens a backup. */
 const HARMLESS = /^(https?|mailto|tel):/i;
 

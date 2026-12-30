@@ -25,7 +25,7 @@ import { SearchInput } from '@/shared/ui/Input';
 import { openMenu } from '@/shared/ui/overlays';
 import { SelectionBar } from '@/shared/ui/SelectionBar';
 import { toast } from '@/shared/ui/toast';
-import { addFiles, replaceWith, useAdding } from './add-pages';
+import { addFiles, replaceWith } from './add-pages';
 import { AddPageDialog } from './AddPageDialog';
 import { AI_PROMPT } from './ai-prompt';
 import { LinkDialog } from './LinkDialog';
@@ -37,6 +37,7 @@ import { Uploads } from './Uploads';
 import { useDroppedFiles } from './use-dropped-files';
 
 const NEWEST_FIRST: TableLayout = {
+  display: 'table',
   sorting: [{ id: 'created', desc: true }],
   hiddenColumns: [],
   columnOrder: [],
@@ -124,10 +125,7 @@ export function PageList({ pages, switcher }: PageListProps) {
     setIsPacking(false);
   };
 
-  // While something is asked, the answer comes first.
-  const isAbove = useDroppedFiles(
-    (files) => useAdding.getState().question === null && void add(files),
-  );
+  const isAbove = useDroppedFiles((files) => void add(files));
   useClipboard({
     onCopy: () => false,
     onPaste: (data) => {

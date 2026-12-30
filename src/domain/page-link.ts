@@ -2,7 +2,7 @@ import { normalizeText } from './queries/text';
 
 /**
  * What stands in the address of a page of Render, which everybody can open who has it: https://render.…/kafka-ack. Render belongs to no workspace, and nothing
- * else in HaoStudy knows of its pages. Why: docs/decisions/0019-render.md
+ * else in HaoStudy knows of its pages. Why: docs/decisions/0020-render.md
  */
 const LONGEST = 100;
 

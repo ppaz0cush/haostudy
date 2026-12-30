@@ -4,7 +4,7 @@ import { edit } from '../../shared/edit';
 import { placed } from '../../shared/steps';
 import { newViewSchema, viewChangeSchema } from '../../views/schema';
 import { newView, viewChange } from '../../views/views';
-import { PATHS } from '../addresses';
+import { PATHS, urlOf } from '../addresses';
 import { filterOf, viewFilterOf } from '../lists';
 import { defineChange } from '../tool';
 import { filtersOf } from './list-records';
@@ -39,7 +39,7 @@ const { filter: _, ...others } = newViewSchema.partial().shape;
 export const saveViewTool = defineChange({
   name: 'save_view',
   title: 'Save a view',
-  description: `Creates a view, or changes one that exists: with \`id\`, only the fields that you send. A view is a tab above the table in Knowledge (concepts), Questions or Boards. It keeps filters, columns, sorting and grouping under a name, and always shows what fits them at that moment. Only do this when the user asks for it.
+  description: `Creates a view, or changes one that exists: with \`id\`, only the fields that you send. A view is a tab above the table in Knowledge (concepts), Questions or Boards. It keeps filters, columns, sorting and grouping under a name, and always shows what fits them at that moment. With \`display\` "board", it shows cards in columns instead of rows, one column for each value of \`groupBy\`, and the user moves them from one to another. Only do this when the user asks for it.
 
 1. Look for the ids of topics and concepts (search, list_records).
 2. Try the filters with list_records: \`kind\` is what \`of\` is here, and they have the same names. What it lists is what the view will show. \`needsPractice\` is not possible in a view; \`confidence\` [0,1,2,3] says the same.
@@ -51,7 +51,7 @@ A page without saved views shows one with the name "All". It stays beside the fi
   effect: 'changes',
   input: z.strictObject({ ...which, ...others, ...filters }),
   covers: ['POST /views', 'PATCH /views/{id}'],
-  run({ editor, origin }, { id, version, ...given }) {
+  run({ editor, origin, space }, { id, version, ...given }) {
     const { load, change } = placed('', () => {
       const [asked, fields] = [true, false].map((isFilter) =>
         Object.fromEntries(Object.entries(given).filter(([name]) => name in filters === isFilter)),
@@ -72,8 +72,9 @@ A page without saved views shows one with the name "All". It stays beside the fi
           version: view.version,
           name: view.name,
           filter: filterOf(view),
+          display: view.display,
           columns: view.columns,
-          url: origin + PATHS.view(view),
+          url: urlOf({ origin, space }, PATHS.view(view)),
         };
       },
     });

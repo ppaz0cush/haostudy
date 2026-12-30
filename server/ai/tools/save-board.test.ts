@@ -30,7 +30,7 @@ it('changes what is said about a board, and leaves what is on it', async () => {
     id,
     name: 'Hàng đợi',
     type: 'graph',
-    url: `http://localhost/boards/${id}`,
+    url: `http://localhost/main/boards/${id}`,
   });
   expect(await read()).toMatchObject({ ...change, nodes: before.nodes });
   expect(await ai.steps()).toBe(1);

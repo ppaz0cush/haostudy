@@ -29,7 +29,7 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 
 - **An AI knows nothing but the descriptions.** Write for somebody who has never seen the app: what the tool is for, when another one is better, what a word of the app
   means. An error says what to do instead.
-- **Every tool is there for both workspaces.** `tool.ts` gives it the optional input `workspace`, and `env` is that of the workspace that it is asked for. An `id` that is an address with `/draft/` decides by itself. `isOnlyForMain` is for what
+- **Every tool is there for both workspaces.** `tool.ts` gives it the optional input `workspace`, and `env` is that of the workspace that it is asked for. An `id` that is an address with `/draft/` or `/main/` decides by itself, and one without either is about the main one. `isOnlyForMain` is for what
   Draft does not have: questions, practice, settings, the screen.
 - **Flat inputs, with the names of the API** (`topicIds`). No references, no choice between objects: Gemini and others do not understand them.
 - **AIs see what is drawn, and never draw:** [only the user does](../../docs/decisions/0017-only-the-user-draws.md), because he learns by it. That means boards and what is on them, drawings, and single

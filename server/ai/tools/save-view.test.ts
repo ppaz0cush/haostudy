@@ -28,7 +28,7 @@ it('saves what list_records finds, and fetch tells it in the same words', async 
   };
   const found = await ai.ask('list_records', { kind: 'questions', ...filter });
   const saved = await ai.ask('save_view', { job, name: 'Ôn 🔥', of: 'questions', ...filter });
-  expect(saved.url).toBe('http://localhost/questions');
+  expect(saved.url).toBe('http://localhost/main/questions');
   const { metadata } = await ai.ask('fetch', { id: saved.id });
   const { questions, filter: told } = metadata as Item;
   expect(JSON.parse(JSON.stringify(told))).toMatchObject(filter);
@@ -45,6 +45,7 @@ it('saves a view of boards by their priority', async () => {
     of: 'boards',
     priority: ['high'],
     groupBy: 'priority',
+    display: 'board',
   });
   const { metadata } = await ai.ask('fetch', { id });
   const { boards, filter } = metadata as Item;

@@ -34,7 +34,7 @@ Those in the second column notice most mistakes in a part, within seconds to a m
 | `src/features/welcome`                                                                         | `start.spec`                                                                                                                                                   | `tests/e2e/start.spec.ts`                                                                       |
 | `server`                                                                                       | `npx vitest run --project server`; for the API also `programs.spec`                                                                                            | next to the file, with the helpers in `server/testing`                                          |
 | `server/ai`, `server/connect`, `server/activity`                                               | `npx vitest run --project server server/ai server/connect server/activity`, `connect.spec`, `ai-activity.spec`, `ai-organizing.spec`                           | next to the file                                                                                |
-| Draft: `server/workspaces/draft.ts`, `src/shared/config/space.ts`, `src/navigation/address.ts` | `npx vitest run --project server server/workspaces`, `draft.spec`                                                                                              | `server/workspaces/draft.test.ts`, `tests/e2e/draft.spec.ts`                                    |
+| Addresses: `src/domain/spaces.ts`, `src/navigation/address.ts`, `old-addresses.ts`, `draft.ts` | `npx vitest run spaces address links server/workspaces`, `draft.spec`, `addresses.spec`                                                                        | `server/workspaces/draft.test.ts`, `tests/e2e/draft.spec.ts`, `tests/e2e/addresses.spec.ts`     |
 | Render: `server/render`, `src/features/render`, `src/data/render.ts`                           | `npx vitest run render`, `render.spec`                                                                                                                         | next to the file; what a stranger or a hostile page gets: `tests/e2e/render.spec.ts`            |
 | `src/features/open-tab`, `server/open-tab`                                                     | `npx vitest run open-tab`, `open-tab.spec`                                                                                                                     | `tests/e2e/open-tab.spec.ts`: in unit tests, one request cannot wake another one                |
 | `src/features/<name>`                                                                          | `npx vitest run src/features/<name>`, `<name>.spec`, or the one below                                                                                          | `tests/e2e/<name>.spec.ts`                                                                      |
@@ -113,7 +113,7 @@ Within one worktree, Vite allows one development server, and two test runs at on
 ## Looking at the app
 
 What is visible has to look right in both themes, in a window of 1,000 pixels, and with the side panel open (`?peek=concept:cpt_redis`). Good places in the
-demo content: `/concepts/cpt_redis-cluster` (a long text with image, table and code), `/boards/brd_interview-big-picture` (100 nodes),
+demo content, below `/main`: `/concepts/cpt_redis-cluster` (a long text with image, table and code), `/boards/brd_interview-big-picture` (100 nodes),
 `/explore/cpt_rate-limiting`, `/topics/top_redis`, and `/settings/developer`, which simulates failures. Boards with something else on them can be drawn by an AI there, with the tool
 `draw` ([how](../server/ai/README.md#adding-something)). A beginning for a script in `.tmp`, for which `npm run dev` has to run:
 
@@ -137,7 +137,7 @@ await demo.or(knowledge).first().waitFor();
 if (await demo.isVisible()) await demo.click();
 await knowledge.waitFor({ timeout: 120_000 });
 
-await page.goto(`${address}/boards/brd_redis-overview`);
+await page.goto(`${address}/main/boards/brd_redis-overview`);
 await page.locator('.react-flow__node').first().waitFor();
 await page.screenshot({ path: '.tmp/dark.png' });
 await page.getByRole('button', { name: 'Use light theme' }).click();

@@ -1,6 +1,6 @@
 # The API for programs and AI agents
 
-Whatever you can do in the app, a script or an AI agent can do with a key, except drawing: [that is yours](decisions/0017-only-the-user-draws.md), and so is [Render](decisions/0019-render.md). `/api/v1/openapi.json` describes every route, with examples.
+Whatever you can do in the app, a script or an AI agent can do with a key, except drawing: [that is yours](decisions/0017-only-the-user-draws.md), and so is [Render](decisions/0020-render.md). `/api/v1/openapi.json` describes every route, with examples.
 It is written for somebody who knows nothing else, so an agent can start with it. This page says what is expected of whoever works with the
 knowledge of the user, and shows the calls that matter most. How it works inside: `server/README.md`.
 
@@ -15,7 +15,7 @@ This is what one person knows, in that person's words, collected over years. You
 - **Nothing exists twice.** What you wanted to write was not there yet, or you have extended it.
 - **It reads as if the user had written it:** his language, length and structure, and the headings of his templates, without empty ones. A description is one or two sentences, and
   everything longer is in the text.
-- **It belongs somewhere:** to its topics, to the questions that it answers, and with links in the text (`/concepts/<id>`).
+- **It belongs somewhere:** to its topics, to the questions that it answers, and with links in the text (`/concepts/<id>`, or the address from the app).
 - **What is drawn is the user's.** He makes boards, places concepts on them, draws and connects concepts himself, because he learns by it. You see all of it and can say what is
   missing. There is no way to do it for him.
 - **What an attempt says stays there.** It is what the user knew on that day, and may be wrong.
@@ -39,6 +39,8 @@ The address is the one at which the app opens, with `/api/v1`. The app has to be
 export HAOSTUDY=http://localhost:5180/api/v1 HAOSTUDY_KEY=hsk_…
 api() { curl -sS -H "Authorization: Bearer $HAOSTUDY_KEY" -H 'Content-Type: application/json' -X "$1" "$HAOSTUDY$2" "${@:3}"; }
 ```
+
+Only the pages of the app are under `/main`: the user opens `/main/concepts/<id>`, and you ask for `/api/v1/concepts/<id>`.
 
 The second workspace of the user, Draft, has the same routes under `/draft/api/v1`. It is for what does not last, has no questions, and neither of both knows what is in the other one
 ([why](decisions/0018-draft.md)):
@@ -79,6 +81,7 @@ api POST /concepts -d '{"title":"Write-behind cache","description":"Writes go to
 api POST /questions -d '{"title":"What can get lost?","conceptIds":["cpt_…"],"answer":{"markdown":"Whatever was not written yet."}}'
 api PATCH /concepts/cpt_… -d '{"status":"learning"}'    # everything else stays as it is
 api PATCH /boards/brd_… -d '{"priority":"high"}'        # what is said about a board, not what is on it
+api POST /views -d '{"name":"By status","of":"concepts","display":"board","groupBy":"status"}'   # cards in columns
 api POST /views -d '{"name":"Redis, long ago","of":"questions","filter":{"topicIds":["top_redis"],"notReviewedForDays":30}}'
 api POST /templates -d '{"name":"Incident","markdown":"## What happened\n\n## Why"}'
 ```
@@ -110,7 +113,7 @@ says what the user knew on that day.
   it under these words and can take back all of it at once. The words are encoded as in an address. Without the header, everything belongs together that you
   change without a pause of two hours. When he undoes it while a request is on its way, that request is refused: ask him before you go on.
 - **Errors** say what to do differently. A request that was refused has changed nothing.
-- **A search result says where** the words are (`foundIn`) and names the block (`blockId`). `/concepts/<id>#<blockId>` in the app opens it, and
+- **A search result says where** the words are (`foundIn`) and names the block (`blockId`). `/main/concepts/<id>#<blockId>` in the app opens it, and
   `/documents/<id>/blocks/<blockId>` changes it.
 - **A search or a list with words can be incomplete** when many texts have changed, such as after an import. The answer then has `isIncomplete`. Ask
   the same again, at once, until it is gone: each request prepares some of the texts. With `/search?partial=no` that is faster.

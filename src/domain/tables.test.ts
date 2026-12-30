@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstLayout, orderColumns, shownColumns, withColumns } from '.';
+import { boardGrouping, firstLayout, orderColumns, shownColumns, withColumns } from '.';
 
 describe('the columns of a view', () => {
   const layout = firstLayout('concepts', null);
@@ -21,4 +21,12 @@ describe('the columns of a view', () => {
       'title',
     );
   });
+});
+
+it('a board has columns even when the table has no groups, or one that is not known any more', () => {
+  const layout = firstLayout('concepts', null);
+  expect(boardGrouping('concepts', layout)).toBe('status');
+  expect(boardGrouping('boards', layout)).toBe('priority');
+  expect(boardGrouping('concepts', { ...layout, groupBy: 'topic' })).toBe('topic');
+  expect(boardGrouping('boards', { ...layout, groupBy: 'status' })).toBe('priority');
 });

@@ -259,12 +259,12 @@ test('the address can be copied, also where the browser does not let a button do
 }) => {
   await page.goto('/settings/account');
   await page.getByRole('region', { name: 'Password' }).getByRole('link').click();
-  await expect(page).toHaveURL('/settings/ai');
+  await expect(page).toHaveURL('/main/settings/ai');
   await visit(page, '/knowledge');
   await page.keyboard.press('Control+k');
   await page.keyboard.type('ai access');
   await page.getByRole('option', { name: 'Open AI access' }).click();
-  await expect(page).toHaveURL('/settings/ai');
+  await expect(page).toHaveURL('/main/settings/ai');
 
   const address = `${server.url}/mcp`;
   await expect(page.getByLabel('Address for AIs', { exact: true })).toHaveValue(address);

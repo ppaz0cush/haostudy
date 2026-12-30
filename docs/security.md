@@ -20,7 +20,8 @@ never costs money. A repair that costs him a step every day has to prevent somet
 - One AI or key can use up what is free in a day, and then the app stops until 00:00 UTC. The same goes for a stranger who sends 100,000 requests, also to a link of Render: limits for that need a domain of one's own.
 - A key that may write can change every setting, also the date of the last backup, so that the reminder stays silent.
 - A refresh token that was stolen and used within a day lives on beside the real one, without a warning. Disconnecting the AI ends both.
-- A page of Render is a neighbor of HaoStudy for the browser. It can set cookies for both until the browser forgets the session, and he has to sign in again. Pages also share what they keep in the browser (`localStorage`), so one can read what another one has noted.
+- A page of Render is a neighbor of HaoStudy for the browser, so it can set cookies for both: enough of them push the session out, and he has to sign in again, or are so large that Cloudflare refuses every request of this browser until they are deleted
+  ([how](deployment.md#investigating-problems)). Pages also share what they keep in the browser (`localStorage`), so one can read what another one has noted.
 - Links of Render can be guessed, and they contain the name from which the address of HaoStudy follows. A key can read the list and the HTML of all pages where it gets complete backups (`/backup`).
 - A browser that was signed out from another one keeps the images that it has loaded. On the own computer, a program that takes the port of HaoStudy while it is stopped can get the session.
 

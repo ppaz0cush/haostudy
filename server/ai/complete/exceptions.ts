@@ -29,7 +29,7 @@ export const ONLY_THE_USER: readonly Route[] = [
   // What he has practiced in the past stays as it was.
   'PATCH /reviews/{id}',
   'DELETE /reviews/{id}',
-  // He has decided that no AI gets to the pages of Render, which are open to everybody (docs/decisions/0019-render.md).
+  // He has decided that no AI gets to the pages of Render, which are open to everybody (docs/decisions/0020-render.md).
   'GET /render/pages',
   'POST /render/pages',
   'PATCH /render/pages/{id}',

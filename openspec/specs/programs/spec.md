@@ -42,6 +42,11 @@ The server SHALL let a program with a key read and search everything, and create
 - **WHEN** a program puts `/draft` in front of the path of a route
 - **THEN** the route is about [Draft](../draft/spec.md), and knows nothing of the main workspace
 
+#### Scenario: The main workspace
+
+- **WHEN** a program asks for a route without anything in front of its path, as before the pages of the app were under `/main`
+- **THEN** it gets the same as ever
+
 ### Requirement: Understandable without anything else
 
 The server SHALL offer an OpenAPI document that explains every route, parameter and field to somebody who has never seen the app, with examples, and SHALL say in every error what to do differently.

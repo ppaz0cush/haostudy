@@ -3,7 +3,7 @@ import { edit } from '../../shared/edit';
 import { placed } from '../../shared/steps';
 import { newSubpageSchema, subpageChangeSchema } from '../../subpages/schema';
 import { newSubpage, subpageChange } from '../../subpages/subpages';
-import { PATHS } from '../addresses';
+import { PATHS, urlOf } from '../addresses';
 import { defineChange } from '../tool';
 import { saveOne, which } from './saving';
 
@@ -15,7 +15,7 @@ export const saveSubpageTool = defineChange({
   effect: 'changes',
   input: z.strictObject({ ...which, ...newSubpageSchema.partial().shape }),
   covers: ['POST /subpages', 'PATCH /subpages/{id}'],
-  run({ editor, origin }, subpage) {
+  run({ editor, origin, space }, subpage) {
     const { load, change } = placed('', () =>
       saveOne(
         subpage,
@@ -27,7 +27,7 @@ export const saveSubpageTool = defineChange({
       load,
       change: (copy) => {
         const { id, version, of, name } = change(copy);
-        return { id, version, name, url: origin + PATHS.subpage(of, id) };
+        return { id, version, name, url: urlOf({ origin, space }, PATHS.subpage(of, id)) };
       },
     });
   },

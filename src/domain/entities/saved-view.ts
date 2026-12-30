@@ -3,8 +3,13 @@ import type { ConceptFilter } from '../queries/concept-filter';
 import type { QuestionFilter } from '../queries/question-filter';
 import type { Id, Timestamps } from './common';
 
+export const DISPLAYS = ['table', 'board'] as const;
+export type Display = (typeof DISPLAYS)[number];
+
 /** How a table is presented, independent of what it filters. */
 export interface TableLayout {
+  /** As rows, or as cards in a column for each value of `groupBy`. */
+  display: Display;
   sorting: { id: string; desc: boolean }[];
   hiddenColumns: string[];
   columnOrder: string[];

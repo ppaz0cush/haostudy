@@ -1,6 +1,6 @@
 # render
 
-The tab Render: pages of HTML that everybody can open who has the link ([why](../../../docs/decisions/0019-render.md)). It is beside the workspaces and uses nothing of them. `src/app/render` shows it on a page of its own, `render.html`.
+The tab Render: pages of HTML that everybody can open who has the link ([why](../../../docs/decisions/0020-render.md)). It is beside the workspaces and uses nothing of them. `src/app/render` shows it on a page of its own, `render.html`.
 
 | File                                   | Responsibility                                                                                 |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------- |

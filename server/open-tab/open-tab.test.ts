@@ -177,6 +177,10 @@ describe('an AI', () => {
       { type: 'text', text: '{"path":"/concepts/cpt_1#đoạn"}' },
       { type: 'text', text: 'Bộ nhớ đệm 🧠' },
     ]);
+    // The tab knows which workspace it shows, so it gets the address as it is.
+    expect(await open('http://localhost/main/concepts/cpt_1')).toMatchObject({
+      content: [{ text: '{"path":"/main/concepts/cpt_1"}' }, {}],
+    });
   });
 
   it('finds nothing of it on the website', async () => {

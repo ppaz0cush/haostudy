@@ -125,7 +125,7 @@ test('the switcher leads to an empty workspace without questions, and back to th
 
   await page.keyboard.press('g');
   await page.keyboard.press('d');
-  await expect(page).toHaveURL('/knowledge?peek=concept:cpt_redis');
+  await expect(page).toHaveURL('/main/knowledge?peek=concept:cpt_redis');
   await expect(panel(page).getByLabel('Title')).toHaveValue('Redis');
 });
 
@@ -374,7 +374,7 @@ test.describe('with a drawing', () => {
       'aria-current',
       'page',
     );
-    await expect(page).toHaveURL('/knowledge');
+    await expect(page).toHaveURL('/main/knowledge');
     const { content } = await readStored(inDraft, 'drawings', 'drw_brd_flow');
     const { scene, files } = JSON.parse(String(content));
     expect(scene.elements).toContainEqual(
@@ -400,7 +400,7 @@ test.describe('with a drawing', () => {
     });
     await expect(pageEditor(page)).toContainText('Biểu đồ');
     await goTo(page, 'Main');
-    await expect(page).toHaveURL('/knowledge');
+    await expect(page).toHaveURL('/main/knowledge');
     const { documentId } = await readStored(inDraft, 'concepts', 'cpt_interest');
     const { blocks } = await readStored(inDraft, 'documents', String(documentId));
     expect(String(blocks)).toContain('attachment:att_');
@@ -473,7 +473,7 @@ test.describe('without a connection', () => {
     await pageEditor(page).click();
     await page.keyboard.type('Ngay trước khi đi');
     await goTo(page, 'Main');
-    await expect(page).toHaveURL('/knowledge');
+    await expect(page).toHaveURL('/main/knowledge');
     await goTo(page, 'Draft');
     await expect(page).toHaveURL('/draft/concepts/cpt_interest');
     await expect(pageEditor(page)).toHaveText('Ngay trước khi đi');

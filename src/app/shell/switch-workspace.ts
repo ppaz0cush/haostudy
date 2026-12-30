@@ -1,14 +1,14 @@
 import { create } from 'zustand';
 import { persistence } from '@/data';
-import { DRAFT_PATH } from '@/domain';
+import { BASES } from '@/domain';
 import { RENDER_PATH, TAB, type Tab } from '@/shared/config/space';
 import { whenFinished } from '@/shared/lib/unfinished';
 import { toast } from '@/shared/ui/toast';
 
 /** Both workspaces, and Render, which is none but lies beside them. */
 export const WORKSPACES: Readonly<Record<Tab, { name: string; path: string }>> = {
-  main: { name: 'Main', path: '/' },
-  draft: { name: 'Draft', path: DRAFT_PATH },
+  main: { name: 'Main', path: BASES.main.pages },
+  draft: { name: 'Draft', path: BASES.draft.pages },
   render: { name: 'Render', path: RENDER_PATH },
 };
 /** Where the keys lead: to Draft, and from there back to the main workspace. */

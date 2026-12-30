@@ -1,6 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import {
   CONCEPT_FIELDS,
+  DISPLAYS,
   LINK_MATCHES,
   MOST_DAYS,
   NO_CONDITIONS,
@@ -66,6 +67,10 @@ const forEach = (namesOf: (scope: SubpageScope) => readonly string[]) =>
   SUBPAGE_SCOPES.map((scope) => `${scope}: ${namesOf(scope).join(', ')}`).join('; ');
 
 const table = {
+  display: z.enum(DISPLAYS).meta({
+    description:
+      'table: rows. board: cards in a column for each value of groupBy; without groupBy, for each status, or for each priority of boards',
+  }),
   columns: z.array(z.string()).meta({
     description: `The columns from left to right. The first one of these is always there. For ${forEach((scope) => TABLES[scope].columns)}`,
   }),
@@ -90,6 +95,7 @@ const of = z.enum(SUBPAGE_SCOPES).meta({
 const EXAMPLE = {
   name: 'Caching, still weak',
   of: 'questions' as const,
+  display: 'table' as const,
   columns: ['title', 'topics', 'confidence', 'reviewed'],
   sorting: [{ column: 'confidence', descending: false }],
   groupBy: null,
@@ -182,6 +188,8 @@ export const toView = ({ version, value }: Found<'savedViews'>): ViewAnswer => {
     of: scope,
     subpageIds: [...subpageIds],
     filter: { ...filter, advanced: filter.advanced ?? NO_CONDITIONS },
+    // A view that was saved after going back to the version before has none.
+    display: layout.display ?? 'table',
     columns: shownColumns(scope, layout),
     sorting: layout.sorting.map(({ id: column, desc: descending }) => ({ column, descending })),
     groupBy: layout.groupBy,

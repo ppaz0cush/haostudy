@@ -5,14 +5,14 @@ import {
   selectQuestionsByConcept,
   useEntities,
 } from '@/data';
-import type { Concept, ConceptView } from '@/domain';
+import { updateConcepts, type Concept, type ConceptView } from '@/domain';
 import { createTableViewStore, storeForEach } from '@/features/table-views';
 import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
 import { topicDefaultEntry, TopicTags, useTopicGrouping } from '@/features/topics';
 import { PeekLink } from '@/navigation';
 import { HAS_QUESTIONS } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
-import { choiceGroup, compareChoices } from '@/shared/ui/choices';
+import { choiceGrouping, compareChoices } from '@/shared/ui/choices';
 import { CELL_TEXT, type DataTableColumn, type TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { PriorityBadge, StatusBadge } from './badges';
@@ -98,6 +98,7 @@ export function useConceptColumns({
       header: 'Topics',
       width: 230,
       compare: (a, b) => topicNames(a).localeCompare(topicNames(b)),
+      isEmpty: ({ topicIds }) => topicIds.length === 0,
       render: (concept) => <TopicTags ids={concept.topicIds} />,
       edit: (concept, anchor) => conceptActions.chooseTopics(anchor, [concept.id]),
       defaultEntry: (anchor) => topicDefaultEntry('concepts', anchor),
@@ -140,6 +141,8 @@ export function useConceptColumns({
       align: 'end',
       descendingFirst: true,
       compare: (a, b) => connectionCount(a) - connectionCount(b),
+      isEmpty: (concept) => connectionCount(concept) === 0,
+      needsHeader: true,
       render: (concept) => count(connectionCount(concept)),
     },
     {
@@ -149,6 +152,8 @@ export function useConceptColumns({
       align: 'end',
       descendingFirst: true,
       compare: (a, b) => questionCount(a) - questionCount(b),
+      isEmpty: (concept) => questionCount(concept) === 0,
+      needsHeader: true,
       render: (concept) => count(questionCount(concept)),
     },
     {
@@ -158,6 +163,8 @@ export function useConceptColumns({
       align: 'end',
       descendingFirst: true,
       compare: (a, b) => boardCount(a) - boardCount(b),
+      isEmpty: (concept) => boardCount(concept) === 0,
+      needsHeader: true,
       render: (concept) => count(boardCount(concept)),
     },
     ...dateColumns<Concept>('concepts'),
@@ -166,20 +173,20 @@ export function useConceptColumns({
 }
 
 export function useConceptGroupings(): TableGrouping<Concept>[] {
-  const byTopic = useTopicGrouping<Concept>();
-  const bySubpage = useSubpageGrouping<Concept>();
   return [
-    byTopic,
-    bySubpage,
-    {
-      id: 'status',
-      label: 'Status',
-      getGroups: ({ status }) => [choiceGroup(STATUS_CHOICES, status)],
-    },
-    {
-      id: 'priority',
-      label: 'Priority',
-      getGroups: ({ priority }) => [choiceGroup(PRIORITY_CHOICES, priority)],
-    },
+    useTopicGrouping<Concept>('concepts'),
+    useSubpageGrouping<Concept>('concepts'),
+    choiceGrouping(
+      { id: 'status', label: 'Status' },
+      STATUS_CHOICES,
+      ({ status }) => status,
+      (tx, ids, status) => updateConcepts(tx, ids, { status }),
+    ),
+    choiceGrouping(
+      { id: 'priority', label: 'Priority' },
+      PRIORITY_CHOICES,
+      ({ priority }) => priority,
+      (tx, ids, priority) => updateConcepts(tx, ids, { priority }),
+    ),
   ];
 }

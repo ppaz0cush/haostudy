@@ -72,7 +72,10 @@ describe('the address for AIs', () => {
     const found = await client.callTool({ name: 'search', arguments: { query: 'cache' } });
     expect(found.structuredContent).toMatchObject({
       results: [
-        { title: 'Cache-aside', url: expect.stringMatching(/^http:\/\/localhost\/concepts\/cpt_/) },
+        {
+          title: 'Cache-aside',
+          url: expect.stringMatching(/^http:\/\/localhost\/main\/concepts\/cpt_/),
+        },
       ],
     });
     const wrong = await client.callTool({ name: 'search', arguments: { word: 'cache' } });

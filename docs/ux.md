@@ -28,6 +28,7 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 | Offer a beginning            | One quiet line in what is empty (`StartLine`). Nobody has to dismiss it           |
 | Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages        |
 | Actions on several           | Select with checkbox, X, Shift or Ctrl; the filter row turns into a toolbar       |
+| Rows as cards in columns     | Nothing to do: every `TableWorkspace` has it, from its groupings and columns      |
 | Filter                       | `ChoiceFilter` or `FilterButton`, always visible: a filter is one click away      |
 | Filter with "and", "or"      | `AdvancedFilter`: one list of conditions with groups, for what the buttons cannot |
 | Filter by several links      | `LinkFilter`: contains, does not contain, is empty, is not empty                  |

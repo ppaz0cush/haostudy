@@ -7,9 +7,8 @@ says what has changed for him. Look there first when he says that something is d
 
 ## What there is
 
-Everything in `openspec/specs` works, on the website and on a local server: concepts, questions and boards in tables with filters and saved views, long texts with drawings and templates, boards as graphs or free drawings, exploration,
-practice with a clock, search in everything, history and trash, several tabs and computers, backups. **Draft** is a second workspace for what does not last ([decision 0018](decisions/0018-draft.md)). **Render** has pages of HTML that everybody with the link can open, at an address of their own ([decision 0019](decisions/0019-render.md)); it is no
-workspace, and no AI gets in. Every AI that speaks the open standard MCP can be connected
+Everything in `openspec/specs` works, on the website and on a local server: concepts, questions and boards in tables or as cards in columns, with filters and saved views, long texts with drawings and templates, boards as graphs or free drawings, exploration,
+practice with a clock, search in everything, history and trash, several tabs and computers, backups. **Draft** is a second workspace for what does not last ([decision 0018](decisions/0018-draft.md)), under `/draft`, as the main one is under `/main` ([decision 0019](decisions/0019-main-has-an-address.md)). **Render** has pages of HTML that everybody with the link can open, at an address of their own ([decision 0020](decisions/0020-render.md)); it is no workspace, and no AI gets in. Every AI that speaks the open standard MCP can be connected
 with the password. It sees everything, changes what he asks for except drawings, and each job can be undone ([ai.md](ai.md), [decision 0017](decisions/0017-only-the-user-draws.md)). Programs use everything with a key ([api.md](api.md)).
 
 `npm start` runs the same app on the user's computer, with its data in `~/.haostudy`, and tools look into the data of both, back it up and bring it back ([maintenance.md](maintenance.md)).

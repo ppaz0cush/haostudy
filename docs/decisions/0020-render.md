@@ -1,4 +1,4 @@
-# 0019 Pages of Render have an address of their own, and are no knowledge
+# 0020 Pages of Render have an address of their own, and are no knowledge
 
 **Context.** The user had a site of its own for HTML that AIs make for him, such as visualizations of Kafka (`itv-visualizer`). He wants it in HaoStudy as another tab, completely separate (2026-12-30). Everybody who has a link should be
 able to open the page in the whole window, without a password and for good: he does not want to renew a domain. He does not need earlier versions, undo or a trash there, and no AI should get in.
@@ -10,7 +10,7 @@ able to open the page in the whole window, without a password and for good: he d
   and nothing else. Both are published together, HaoStudy first.
 - _No third workspace._ A page is no record: it has no connections, history or trash, is not in the search, and no AI or program gets to it. One table (`render_pages`), four routes, and the storage for files that is there. The version of the data
   format does not change, and nothing that keeps his notes had to.
-- _A page of its own in the app,_ `render.html` at `/render`. It loads none of his notes, and the workspaces load nothing of it. The sign-in and the look are the same.
+- _A page of its own in the app,_ `render.html` at `/render`, beside `/main` and `/draft`. It loads none of his notes, and the workspaces load nothing of it. The sign-in and the look are the same.
 - _The session counts only for requests of HaoStudy itself._ For a browser, both addresses belong to the same "site", so `SameSite` does not hold the cookie back: a page that asks HaoStudy for something sends the session along. The server looks at `Sec-Fetch-Site`, and at
   `Origin` where a browser does not send that (`requireOwnOrigin` in `server/auth/access.ts`). Tried with a hostile page in Chromium and Firefox. A page could not read or change anything before either, but the server did the work.
 - _Inside of HaoStudy, the HTML is only a file:_ the app downloads it like any other one, never as a page.

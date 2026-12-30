@@ -75,7 +75,13 @@ export async function checkServer(
   }
 
   let page = '';
-  for (const path of ['/render', '/', '/concepts/none']) {
+  for (const path of [
+    '/render',
+    '/',
+    '/main/concepts/none',
+    '/draft/concepts/none',
+    '/concepts/none',
+  ]) {
     const answer = await get(path);
     page = await answer.text();
     expect(answer.ok && page.includes('id="root"'), `${path} is not the page of the app`);

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { RenderPage } from '@/contract';
-import { addRenderPage, isLinkTaken, replaceRenderPage, useRender } from '@/data/render';
+import { addRenderPage, isOutdated, replaceRenderPage, useRender } from '@/data/render';
 import { createId, freePageLink, type Id } from '@/domain';
 import { plural, reasonOf } from '@/shared/lib/format';
 import { mapInParallel } from '@/shared/lib/parallel';
@@ -82,7 +82,7 @@ async function send(jobs: readonly Job[]): Promise<RenderPage[]> {
     } catch (error) {
       const tryAgain = () => {
         forgetUpload(id);
-        void (isLinkTaken(error) ? addDrafts([draft]) : send([job]));
+        void (isOutdated(error) ? addDrafts([draft]) : send([job]));
       };
       showUpload({ id, title: draft.title, problem: reasonOf(error), tryAgain });
       return null;
@@ -125,14 +125,15 @@ function announceReplaced(pages: readonly RenderPage[]): void {
   });
 }
 
-async function addDrafts(drafts: readonly PageDraft[]): Promise<RenderPage[]> {
+/** What becomes of each draft. The user decides when a page has its link already. */
+async function decide(drafts: readonly PageDraft[]): Promise<Job[]> {
   const pages = useRender.getState().pages ?? [];
   const byLink = new Map(pages.map((page) => [page.link, page]));
   const taken = [...new Set(drafts.flatMap(({ link }) => byLink.get(link) ?? []))];
   const isAboutAll = drafts.every(({ link }) => byLink.has(link));
   const choice = taken.length > 0 ? await ask({ taken, isAboutAll }) : 'keep-both';
   const links = new Set(byLink.keys());
-  const jobs = drafts.flatMap((draft): Job[] => {
+  return drafts.flatMap((draft): Job[] => {
     const id = createId('pag');
     const replaced = byLink.get(draft.link);
     if (replaced && choice === 'leave-out') return [];
@@ -145,7 +146,15 @@ async function addDrafts(drafts: readonly PageDraft[]): Promise<RenderPage[]> {
     links.add(link);
     return [{ id, draft: { ...draft, link } }];
   });
-  return send(jobs);
+}
+
+let decided: Promise<unknown> = Promise.resolve();
+
+async function addDrafts(drafts: readonly PageDraft[]): Promise<RenderPage[]> {
+  // One after the other: a second question would take the place of the first, and nobody would answer that.
+  const jobs = decided.then(() => decide(drafts));
+  decided = jobs.catch(() => {});
+  return send(await jobs);
 }
 
 /** Makes pages of files or of a text. Everybody can open them then. Asks before one takes the place of another. */

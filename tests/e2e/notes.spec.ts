@@ -185,7 +185,7 @@ test('the headings of a long answer appear with it, and lead to their section', 
   await headings.getByRole('button', { name: 'Core entities' }).click();
   await expect(pageEditor(page).getByText('Core entities', { exact: true })).toBeInViewport();
   await expect(headings.locator('[aria-current]')).toHaveText('Core entities');
-  await expect(page).toHaveURL(`/questions/${id}`);
+  await expect(page).toHaveURL(`/main/questions/${id}`);
   // To the end, where the last section cannot come up to the top any more.
   await page.mouse.move(400, 400);
   await page.mouse.wheel(0, 5000);

@@ -39,6 +39,11 @@ What is in one workspace SHALL NOT appear in the other one: not in lists, number
 - **WHEN** the user opens a concept with an address that names the wrong workspace
 - **THEN** the app says that it does not exist
 
+#### Scenario: A link to the main workspace
+
+- **WHEN** the user clicks a link in Draft whose address has `/main` in it, or is a whole one without a workspace
+- **THEN** it opens the main workspace in a new tab
+
 #### Scenario: Concepts that were copied in the other workspace
 
 - **WHEN** the user pastes them on a board

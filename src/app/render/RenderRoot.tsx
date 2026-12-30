@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { readAccount, SignedOutError, useAccess } from '@/data';
 import { loadRenderPages, useRender } from '@/data/render';
+import { BASES } from '@/domain';
 import { AccessDialog, SignInForm } from '@/features/account';
 import { PageList } from '@/features/render';
 import { useApplyPreferences } from '@/shared/preferences';
@@ -71,7 +72,7 @@ function Start() {
     case 'no-password':
       return (
         <StartPanel title="HaoStudy has no password yet">
-          <a href="/" className="text-accent hover:underline">
+          <a href={BASES.main.pages} className="text-accent hover:underline">
             Open HaoStudy and choose one
           </a>
         </StartPanel>
