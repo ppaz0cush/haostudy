@@ -7,14 +7,21 @@ import type { Transaction } from '@tiptap/pm/state';
 import { LayoutTemplate } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { homeOf, selectTemplates, useEntities } from '@/data';
-import { DIAGRAM_BLOCK, DRAWING_BLOCK, type Id, type Template } from '@/domain';
+import {
+  DIAGRAM_BLOCK,
+  DRAWING_BLOCK,
+  sectionsOf,
+  sectionWith,
+  type Id,
+  type Template,
+} from '@/domain';
 import { createEmptyDrawing, openDrawing } from '@/features/drawings';
 import { routes } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
 import { BLOCK_GROUPS, EMOJI, findBlockTypes, type BlockType } from './block-types';
 import { createDiagram } from './diagrams';
-import type { DocumentEditor } from './editor-schema';
+import { fromEditor, type DocumentEditor } from './editor-schema';
 import { insertTemplate } from './insert-template';
 import { isMentioning, startsWord } from './MentionMenu';
 
@@ -24,12 +31,17 @@ interface Entry extends BlockType {
   template?: Template;
 }
 
+function sectionAtCursor(editor: DocumentEditor): string | undefined {
+  const blocks = fromEditor(editor.document);
+  return sectionWith(blocks, sectionsOf(blocks), editor.getTextCursorPosition().block.id)?.text;
+}
+
 /** What "/" offers: everything in groups, or what fits to the letters behind it. */
 export function BlockMenu({ editor, ownerId }: { editor: DocumentEditor; ownerId: Id }) {
   const navigate = useNavigate();
   const addDiagram = () => {
     const homeId = homeOf(ownerId);
-    const { id: diagramId, ownerType } = createDiagram(homeId);
+    const { id: diagramId, ownerType } = createDiagram(homeId, sectionAtCursor(editor));
     insertOrUpdateBlockForSlashMenu(editor, { type: DIAGRAM_BLOCK, props: { diagramId } });
     if (ownerType === 'article') void navigate(routes.article(homeId, { diagramId }));
   };

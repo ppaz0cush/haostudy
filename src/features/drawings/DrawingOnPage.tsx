@@ -47,6 +47,8 @@ interface DrawingOnPageProps extends Pick<
 > {
   id: Id;
   onLink: DrawingEditorProps['onLink'];
+  /** Whether the page wants to draw, where that is not chosen for each drawing. */
+  wantsEditing?: boolean;
   /** After something was drawn and saved. */
   onDrawn: () => void;
   /** Ctrl+K while something is selected. */
@@ -122,6 +124,7 @@ function Canvas({
   onArrived,
   onPasteLinks,
   onLink,
+  wantsEditing,
   onDrawn,
   onLinkKey,
   handle,
@@ -145,7 +148,11 @@ function Canvas({
 
   /** Nobody has asked for it when an empty drawing begins with it. */
   const [wanted, setWanted] = useState<'asked' | 'empty' | null>(
-    arriving ? 'asked' : drawing.content.scene === null ? 'empty' : null,
+    arriving || wantsEditing
+      ? 'asked'
+      : drawing.content.scene === null && wantsEditing === undefined
+        ? 'empty'
+        : null,
   );
   const { isBusy, isHolding, letGo, noteBusy, waitForImages } = useImages();
   const isReserved = useReservation(id, wanted !== null, () => {
@@ -158,14 +165,23 @@ function Canvas({
     });
   });
   const isEditing = wanted !== null && isReserved;
-  const setEditing = (next: boolean) => {
-    if (next) return setWanted('asked');
+  const stop = () =>
     waitForImages(() => {
       flush();
       setSelection(null);
       setWanted(null);
     });
-  };
+  const setEditing = (next: boolean) => (next ? setWanted('asked') : stop());
+
+  const [followed, setFollowed] = useState(wantsEditing);
+  if (followed !== wantsEditing) {
+    setFollowed(wantsEditing);
+    if (wantsEditing) setWanted('asked');
+  }
+  const stopWithPage = useEffectEvent(stop);
+  useEffect(() => {
+    if (wantsEditing === false) stopWithPage();
+  }, [wantsEditing]);
 
   const isNearlyFull = useIsNearlyFull(drawing.content);
 

@@ -23,7 +23,7 @@ import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
 import { confirm, openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { setExpanded, useArticleList } from './wiki-view';
+import { setEditing, setExpanded, useArticleList } from './wiki-view';
 
 let justCreated: Id | null = null;
 /** Whether the page has to begin with writing the title. */
@@ -37,6 +37,7 @@ export function createArticle(navigate: NavigateFunction, parentId: Id | null = 
   const { id } = changeWiki('Create article', (tx) => addArticle(tx, { now: nowIso(), parentId }));
   if (parentId) setExpanded(parentId, true);
   justCreated = id;
+  setEditing(true);
   void navigate(routes.article(id));
 }
 

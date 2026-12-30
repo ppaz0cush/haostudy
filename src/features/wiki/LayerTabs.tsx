@@ -9,6 +9,7 @@ import { InlineEdit } from '@/shared/ui/InlineEdit';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
 import { createLayer, layerMenu } from './diagram-actions';
+import { useIsEditing } from './wiki-view';
 
 interface LayerTabsProps {
   articleId: Id;
@@ -20,6 +21,7 @@ interface LayerTabsProps {
 
 /** The layers of a diagram, from the overview to the details. */
 export function LayerTabs({ articleId, diagramId, layers, currentId, onChoose }: LayerTabsProps) {
+  const isEditing = useIsEditing();
   const [renaming, setRenaming] = useState<Id | null>(null);
   const current = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -59,6 +61,7 @@ export function LayerTabs({ articleId, diagramId, layers, currentId, onChoose }:
             key={id}
             ref={isCurrent ? current : undefined}
             onContextMenu={(event) => {
+              if (!isEditing) return;
               event.preventDefault();
               openLayerMenu(layer, { x: event.clientX, y: event.clientY });
             }}
@@ -83,14 +86,17 @@ export function LayerTabs({ articleId, diagramId, layers, currentId, onChoose }:
                 aria-current={isCurrent ? 'true' : undefined}
                 title={name}
                 onClick={() => !isCurrent && onChoose(id)}
-                onDoubleClick={() => setRenaming(id)}
-                className={cn('flex h-full max-w-60 items-center pl-1.5', !isCurrent && 'pr-2.5')}
+                onDoubleClick={() => isEditing && setRenaming(id)}
+                className={cn(
+                  'flex h-full max-w-60 items-center pl-1.5',
+                  !(isCurrent && isEditing) && 'pr-2.5',
+                )}
               >
                 <LayerNumber index={index} isCurrent={isCurrent} />
                 <span className="truncate">{name}</span>
               </button>
             )}
-            {isCurrent && renaming !== id && (
+            {isEditing && isCurrent && renaming !== id && (
               <button
                 type="button"
                 aria-label={`Actions for the layer ${name}`}
@@ -104,16 +110,18 @@ export function LayerTabs({ articleId, diagramId, layers, currentId, onChoose }:
           </div>
         );
       })}
-      <IconButton
-        icon={Plus}
-        size="sm"
-        label="New layer"
-        onClick={() => {
-          const { id } = createLayer(diagramId);
-          onChoose(id);
-          setRenaming(id);
-        }}
-      />
+      {isEditing && (
+        <IconButton
+          icon={Plus}
+          size="sm"
+          label="New layer"
+          onClick={() => {
+            const { id } = createLayer(diagramId);
+            onChoose(id);
+            setRenaming(id);
+          }}
+        />
+      )}
     </div>
   );
 }

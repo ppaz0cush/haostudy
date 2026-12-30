@@ -45,6 +45,8 @@ export interface BlockEditorProps {
   offersTemplates?: boolean;
   /** The heading of the only section that is shown, and can be changed. */
   onlySection?: Id | null | undefined;
+  /** Shows the text in the same way, but it cannot be changed. */
+  isReadOnly?: boolean | undefined;
   /** More for the menu of a block. */
   blockActions?: BlockActions | undefined;
   placeholder: string;
@@ -61,6 +63,7 @@ export function BlockEditor({
   isLast,
   offersTemplates,
   onlySection = null,
+  isReadOnly = false,
   blockActions,
   placeholder,
   takeTyped,
@@ -159,9 +162,11 @@ export function BlockEditor({
       <BlockNoteView
         editor={editor}
         theme={theme}
+        editable={!isReadOnly}
         onChange={() => save.call()}
         onBlur={() => save.flush()}
         onDropCapture={(event) => {
+          if (isReadOnly) return;
           if (insertImageFile(event.nativeEvent, editor)) {
             event.preventDefault();
             event.stopPropagation();
@@ -178,6 +183,7 @@ export function BlockEditor({
           }
         }}
         onMouseDownCapture={(event) => {
+          if (isReadOnly) return;
           if (onlySection && (event.target as Element).matches('.bn-editor')) {
             const last = [
               ...event.currentTarget.querySelectorAll('.bn-block-outer:not(.doc-hidden)'),
@@ -214,7 +220,7 @@ export function BlockEditor({
         slashMenu={false}
         formattingToolbar={false}
         linkToolbar={false}
-        sideMenu={!blockActions}
+        sideMenu={!blockActions && !isReadOnly}
         className={cn(
           'doc-editor',
           isLast && 'doc-editor-last',
@@ -223,16 +229,20 @@ export function BlockEditor({
         )}
         data-testid="document-editor"
       >
-        <BlockMenu editor={editor} ownerId={ownerId} />
-        <MentionMenu editor={editor} ownerId={ownerId} />
-        <EditorToolbar />
-        <LinkBar />
-        {blockActions && (
+        {!isReadOnly && (
+          <>
+            <BlockMenu editor={editor} ownerId={ownerId} />
+            <MentionMenu editor={editor} ownerId={ownerId} />
+            <EditorToolbar />
+            <LinkBar />
+          </>
+        )}
+        {blockActions && !isReadOnly && (
           <BlockActionsContext value={blockActions}>
             <BlockHandle />
           </BlockActionsContext>
         )}
-        {offersTemplates && <StartLine editor={editor} ref={startLine} />}
+        {offersTemplates && !isReadOnly && <StartLine editor={editor} ref={startLine} />}
       </BlockNoteView>
     </TextOwner>
   );

@@ -4,11 +4,13 @@ import type { Id } from '@/domain';
 import { ValueButton } from '@/shared/ui/Property';
 import { Tag } from '@/shared/ui/Tag';
 import { chooseTags, showArticlesWith } from './article-actions';
+import { useIsEditing } from './wiki-view';
 
 /** The tags of an article. Each one leads to all articles that have it. */
 export function ArticleTags({ id }: { id: Id }) {
   const navigate = useNavigate();
   const topicIds = useWiki(({ articles }) => articles.get(id)?.topicIds) ?? [];
+  const isEditing = useIsEditing();
   const topics = useEntities((state) => state.topics);
   const present = topicIds.flatMap((topicId) => topics.get(topicId) ?? []);
   return (
@@ -24,13 +26,15 @@ export function ArticleTags({ id }: { id: Id }) {
           <Tag tone={topic.color}>{topic.name}</Tag>
         </button>
       ))}
-      <ValueButton
-        label="Tags"
-        onOpen={(anchor) => chooseTags(anchor, id)}
-        className="whitespace-nowrap text-fg-faint"
-      >
-        {present.length > 0 ? '+' : 'Add tags'}
-      </ValueButton>
+      {isEditing && (
+        <ValueButton
+          label="Tags"
+          onOpen={(anchor) => chooseTags(anchor, id)}
+          className="whitespace-nowrap text-fg-faint"
+        >
+          {present.length > 0 ? '+' : 'Add tags'}
+        </ValueButton>
+      )}
     </span>
   );
 }

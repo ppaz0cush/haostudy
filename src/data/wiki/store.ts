@@ -5,11 +5,13 @@ import {
   revertWiki,
   startWikiTx,
   WIKI_TABLES,
+  type DocBlock,
   type Id,
   type WikiChange,
   type WikiRecords,
   type WikiTx,
 } from '@/domain';
+import { getCachedDocument, saveDocument } from '../documents';
 import { historyTurns, redo, takeTurn, undo, type UndoResult } from '../transactions';
 import { inStore, readWiki, request } from './browser-store';
 
@@ -25,6 +27,13 @@ interface Step {
   label: string;
   changes: readonly WikiChange[];
   turn: number;
+  text?: TextChange;
+}
+/** A text that was changed from outside of its editor. What is written there meanwhile stays. */
+interface TextChange {
+  documentId: Id;
+  before: readonly DocBlock[];
+  after: readonly DocBlock[];
 }
 const LIMIT = 200;
 let undoSteps: readonly Step[] = [];
@@ -68,14 +77,41 @@ export function changeWiki<T>(label: string | null, edit: (tx: WikiTx) => T): T 
   const result = edit(tx);
   const done = changes();
   publish(done);
-  if (label !== null && done.length > 0) {
-    changedAt = takeTurn();
-    undoSteps = [...undoSteps, { id: nextId++, label, changes: done, turn: changedAt }].slice(
-      -LIMIT,
-    );
-    redoSteps = [];
-  }
+  if (label !== null && done.length > 0) remember({ label, changes: done });
   return result;
+}
+
+function remember(step: Omit<Step, 'id' | 'turn'>): void {
+  changedAt = takeTurn();
+  undoSteps = [...undoSteps, { ...step, id: nextId++, turn: changedAt }].slice(-LIMIT);
+  redoSteps = [];
+}
+
+/** Changes a text from outside of its editor, such as in the outline, as a step of its own for undo. */
+export function changeWikiText(
+  label: string,
+  documentId: Id,
+  edit: (blocks: readonly DocBlock[]) => readonly DocBlock[],
+): void {
+  const before = getCachedDocument(documentId)?.blocks;
+  if (!before) return;
+  const after = edit(before);
+  if (after === before) return;
+  saveDocument(documentId, [...after], before);
+  remember({ label, changes: [], text: { documentId, before, after } });
+}
+
+/** Takes a step back, and returns the one that leads to it again. */
+function revert({ changes, text, ...step }: Step): Step & { isDone: boolean } {
+  const back = revertWiki(useWiki.getState(), changes);
+  publish(back);
+  if (text) saveDocument(text.documentId, [...text.before], text.after);
+  return {
+    ...step,
+    changes: back,
+    ...(text && { text: { ...text, before: text.after, after: text.before } }),
+    isDone: back.length > 0 || text !== undefined,
+  };
 }
 
 /** Takes back the latest step, whether it was one of the Wiki or something else, such as a tag. */
@@ -83,10 +119,9 @@ export function undoWiki(): UndoResult | null {
   const step = undoSteps.at(-1);
   if (!step || step.turn < historyTurns().undo) return undo();
   undoSteps = undoSteps.slice(0, -1);
-  const changes = revertWiki(useWiki.getState(), step.changes);
-  publish(changes);
-  redoSteps = [...redoSteps, { ...step, changes, turn: takeTurn() }];
-  return { label: step.label, done: changes.length > 0 };
+  const { isDone, ...opposite } = revert(step);
+  redoSteps = [...redoSteps, { ...opposite, turn: takeTurn() }];
+  return { label: step.label, done: isDone };
 }
 
 export function redoWiki(): UndoResult | null {
@@ -96,10 +131,9 @@ export function redoWiki(): UndoResult | null {
     return general.redo > changedAt ? redo() : null;
   }
   redoSteps = redoSteps.slice(0, -1);
-  const changes = revertWiki(useWiki.getState(), step.changes);
-  publish(changes);
-  undoSteps = [...undoSteps, { ...step, changes, turn: takeTurn() }];
-  return { label: step.label, done: changes.length > 0 };
+  const { isDone, ...opposite } = revert(step);
+  undoSteps = [...undoSteps, { ...opposite, turn: takeTurn() }];
+  return { label: step.label, done: isDone };
 }
 
 /** For “Undo” in a message: takes back the latest step, even if others follow. */
@@ -110,9 +144,7 @@ export function undoWikiHandle(): (() => UndoResult | null) & { isPossible: () =
     const step = find();
     if (!step) return null;
     undoSteps = undoSteps.filter((other) => other !== step);
-    const changes = revertWiki(useWiki.getState(), step.changes);
-    publish(changes);
-    return { label: step.label, done: changes.length > 0 };
+    return { label: step.label, done: revert(step).isDone };
   };
   return Object.assign(undoStep, { isPossible: () => find() !== undefined });
 }

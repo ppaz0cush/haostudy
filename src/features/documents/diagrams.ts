@@ -29,8 +29,8 @@ const nameIn = (ownerId: Id, name: string): string =>
 const ownerTypeOf = (ownerId: Id): Diagram['ownerType'] =>
   useWiki.getState().articles.has(ownerId) ? 'article' : 'template';
 
-/** Adds a diagram with one empty layer to an article or template. */
-export function createDiagram(ownerId: Id): Diagram {
+/** Adds a diagram with one empty layer to an article or template. It is called like the section that it is made for. */
+export function createDiagram(ownerId: Id, name?: string): Diagram {
   const article = useWiki.getState().articles.get(ownerId);
   const drawingId = createEmptyDrawing();
   return changeWiki('Add diagram', (tx) =>
@@ -38,7 +38,7 @@ export function createDiagram(ownerId: Id): Diagram {
       now: nowIso(),
       ownerType: ownerTypeOf(ownerId),
       ownerId,
-      name: nameIn(ownerId, article?.title.trim() ? articleTitle(article) : 'Diagram'),
+      name: nameIn(ownerId, name ?? (article?.title.trim() ? articleTitle(article) : 'Diagram')),
       drawingId,
     }),
   );

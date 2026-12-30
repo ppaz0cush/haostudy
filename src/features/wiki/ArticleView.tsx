@@ -1,8 +1,9 @@
-import { ArrowLeft, Maximize2, Minimize2, Pin, PinOff } from 'lucide-react';
+import { ArrowLeft, Maximize2, Minimize2, Pin, PinOff, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useWiki } from '@/data';
 import {
+  diagramIdsIn,
   layersOf,
   sectionsOf,
   sectionWith,
@@ -11,34 +12,29 @@ import {
   type Id,
   type Section,
 } from '@/domain';
-import { OutlinePlace, OutlineProvider } from '@/features/documents';
 import { askAgain, routes, usePagePassage, type ArticlePlace } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button, IconButton } from '@/shared/ui/Button';
-import { Segmented } from '@/shared/ui/controls';
 import { EmptyState } from '@/shared/ui/feedback';
 import { ArticleHeader, ArticleTitle } from './ArticleHeader';
 import { ArticleMentions } from './ArticleMentions';
 import { DiagramPane } from './DiagramPane';
 import { Divider } from './Divider';
-import { ShowAllButton } from './OnlySection';
-import { Diagrams, Outline } from './Outline';
+import { Modes } from './Modes';
+import { Outline } from './Outline';
 import { useKeptScroll } from './use-kept-scroll';
 import { useReadSection } from './use-read-section';
 import { NOT_LOADED, useBlocks, WikiText } from './wiki-text';
 import { toggleOnlySection, useReader } from './wiki-view';
 
-const LEFT = [
-  { value: 'outline', label: 'Outline' },
-  { value: 'notes', label: 'Full notes' },
-] as const;
 /** The beginning of the text, before any heading. */
 const START = 'start';
+const FULL = 'fixed inset-0 z-30 bg-bg';
 
 /**
- * An article: its text has the whole page, or the headings at the left and at the right the text or a diagram. The address says what is shown.
- * Both are one component, so that with the first diagram the editor stays, with everything that can be undone.
+ * An article: the outline, the text and a diagram beside each other, of which at most two are shown. The address says which
+ * diagram it is. The text is always there, even when it is hidden, so that what was written can still be undone.
  */
 export function ArticleView({
   article,
@@ -52,45 +48,44 @@ export function ArticleView({
   const { key: visit } = useLocation();
   const [params] = useSearchParams();
   const passage = usePagePassage();
-  const { left: chosenLeft, divider, onlySection: isAlone } = useReader();
-  const isSplit = diagrams.length > 0 || isAlone;
-  /** Whoever adds the first diagram goes on writing. */
-  const [keepsText, setKeepsText] = useState(!isSplit);
-  if (!isSplit && !keepsText) setKeepsText(true);
-  const left = isAlone ? 'outline' : keepsText ? 'notes' : chosenLeft;
-  const showLeft = (value: typeof chosenLeft) => {
-    setKeepsText(false);
-    useReader.setState({ left: value });
-  };
+  const { left: chosenLayout, divider, onlySection: isAlone } = useReader();
+  const layout = isAlone ? 'outline' : chosenLayout;
   const page = useRef<HTMLDivElement>(null);
   const allLayers = useWiki((state) => state.layers);
   const boxNotes = useWiki((state) => state.boxNotes);
   const blocks = useBlocks(article.documentId);
   const sections = useMemo(() => sectionsOf(blocks), [blocks]);
+  const { hidden, firstDiagramIds } = useMemo(() => {
+    const inText = new Set(diagramIdsIn(blocks));
+    const inSections = new Set(sections.flatMap(({ diagramIds }) => diagramIds));
+    return {
+      hidden: blocks === NOT_LOADED ? [] : diagrams.filter((one) => !inText.has(one.id)),
+      firstDiagramIds: [...inText].filter((one) => !inSections.has(one)),
+    };
+  }, [blocks, sections, diagrams]);
   const [wantsPin, setPinned] = useState(false);
   const isPinned = wantsPin && !isAlone;
   const [isFocused, setFocused] = useState(false);
-  /** What the right side shows although the address does not name it. */
+  /** What was shown last, for a pinned diagram and for the layer to come back to. */
   const [shown, setShown] = useState<{ diagramId: Id | null; layers: Readonly<Record<Id, Id>> }>({
     diagramId: null,
     layers: {},
   });
-  /** The section that is being read in the full notes, until the user goes somewhere else. */
+  /** The section that is being read, until the user goes somewhere else. */
   const [read, setRead] = useState<{ visit: string; section: Section } | null>(null);
   /** The only section that is shown. The same one while he writes, even when its heading is gone for a moment. */
   const [held, setHeld] = useState<{ visit: string; section: Id | undefined } | null>(null);
-  const { ref: leftRef, isReturning: isLeftReturning } = useKeptScroll<HTMLDivElement>(
-    `left ${left}`,
-  );
-  const { ref: rightRef, isReturning: isRightReturning } = useKeptScroll<HTMLDivElement>('right');
+  const { ref: text, isReturning } = useKeptScroll<HTMLDivElement>(`text ${layout}`);
 
   const noteId = params.get('note');
   const isReading = read?.visit === visit;
   const wanted =
     params.get('diagram') ?? (noteId ? boxNotes.get(noteId)?.diagramId : undefined) ?? null;
-  const readDiagram = isReading && !isPinned ? read.section.diagramIds[0] : undefined;
   const find = (diagramId: Id | null | undefined) => diagrams.find((one) => one.id === diagramId);
-  const diagram = find(readDiagram) ?? find(wanted) ?? find(shown.diagramId) ?? diagrams[0];
+  const asked = find(wanted) ?? (isPinned ? find(shown.diagramId) : undefined);
+  // Beside the text, the diagram follows what is read.
+  const readDiagram = isReading && !isPinned ? find(read.section.diagramIds[0]) : undefined;
+  const diagram = asked && (readDiagram ?? asked);
   const layers = diagram ? layersOf(allLayers.values(), diagram.id) : [];
   const findLayer = (layerId: Id | null | undefined) => layers.find((one) => one.id === layerId);
   const layer =
@@ -108,16 +103,24 @@ export function ArticleView({
     });
   }
 
+  const hasOutline = layout === 'outline';
+  const hasText = !diagram || !hasOutline;
   const blockId = passage?.blockId ?? null;
-  const right = left === 'outline' && !wanted && !isPinned ? 'notes' : 'diagram';
   const home = sections.find(({ diagramIds }) => diagram && diagramIds.includes(diagram.id));
-  const here = isReading ? read.section.blockId : (blockId ?? (wanted && home?.blockId) ?? null);
+  const here = isReading ? read.section.blockId : (blockId ?? (diagram && home?.blockId) ?? null);
   const isLoaded = !article.documentId || blocks !== NOT_LOADED;
   if (isAlone && isLoaded && held?.visit !== visit) {
     setHeld({ visit, section: sectionWith(blocks, sections, here)?.blockId });
   } else if (!isAlone && held) setHeld(null);
   const chosen = isAlone ? held?.section : undefined;
-  const present = chosen ?? here;
+
+  /** Beside a diagram that was just opened, the text stays where the diagram is. */
+  const askedId = asked?.id;
+  const besideId =
+    !hasOutline && askedId
+      ? sections.find(({ diagramIds }) => diagramIds.includes(askedId))?.blockId
+      : undefined;
+  const target = passage ?? (besideId ? { blockId: besideId, request: 0 } : null);
 
   const go = (place: ArticlePlace) => {
     // The address stays the same when somebody goes to the same section again.
@@ -125,189 +128,164 @@ export function ArticleView({
     void navigate(routes.article(id, place));
   };
   const readSection = (section: Id) => {
-    if (left === 'notes' || isPinned) {
-      showLeft('notes');
+    if (diagram && (isPinned || !hasOutline)) {
+      useReader.setState({ left: 'notes' });
       setFocused(false);
-      go({ blockId: section, diagramId: diagram?.id, layerId: layer?.id });
+      go({ blockId: section, diagramId: diagram.id, layerId: layer?.id });
     } else go({ blockId: section });
   };
   const switchAlone = () => {
     toggleOnlySection();
     // The whole text begins where the section was.
-    if (isAlone && right === 'notes' && chosen) go({ blockId: chosen });
+    if (isAlone && !diagram && chosen) go({ blockId: chosen });
   };
-  const tellRead = (section: Section) => setRead({ visit, section });
-  useReadSection(leftRef, sections, left === 'notes', tellRead);
-  useReadSection(rightRef, sections, isSplit && right === 'notes' && !isAlone, tellRead);
+  const closeDiagram = () => {
+    setPinned(false);
+    go({ blockId: home?.blockId ?? here ?? START });
+  };
+  useReadSection(text, sections, hasText && !isAlone, (section) => setRead({ visit, section }));
   useShortcut(SHORTCUTS.onlySection.keys, switchAlone, { inInputs: true });
   useShortcut(SHORTCUTS.closePanel.keys, () => setFocused(false), { enabled: isFocused });
   useEffect(() => {
     if (isFocused) page.current?.focus();
   }, [isFocused]);
 
-  const leading = left === 'outline' && !isPinned && (
-    <Button
-      size="sm"
-      variant="ghost"
-      icon={ArrowLeft}
-      onClick={() => {
-        go({ blockId: home?.blockId ?? START });
-      }}
-    >
-      Notes
-    </Button>
-  );
+  const ownModes = (isAlone || isFocused) && <Modes onSwitchAlone={switchAlone} />;
   const focusButton = (
     <IconButton
       icon={isFocused ? Minimize2 : Maximize2}
-      label={isFocused ? 'Leave focus' : 'Focus: only this side'}
+      label={isFocused ? 'Leave full page' : 'Full page'}
       onClick={() => setFocused(!isFocused)}
     />
   );
-  const leftText = blockId === START || isLeftReturning ? null : passage;
-  const rightText = blockId === START || isRightReturning ? null : passage;
+  const first = {
+    style: { width: `${divider}%` },
+    className: cn('shrink-0', noteId && diagram && '@max-[980px]:hidden'),
+  };
 
   return (
-    <OutlineProvider>
-      <div className="flex min-h-0 flex-1 flex-col">
-        {!isAlone && <ArticleHeader article={article} />}
+    <div className="flex min-h-0 flex-1 flex-col">
+      {!isAlone && (
+        <ArticleHeader
+          article={article}
+          layout={layout}
+          hidden={hidden}
+          onLayout={(left) => useReader.setState({ left })}
+          onSwitchAlone={switchAlone}
+        />
+      )}
+      <div className={cn('@container flex min-h-0 flex-1', !isAlone && 'border-t border-line')}>
+        {hasOutline && (
+          <>
+            <div
+              style={first.style}
+              className={cn('min-w-0 overflow-y-auto px-5 pt-4 pb-16', first.className)}
+            >
+              <ArticleTitle article={article} isAlone={isAlone} />
+              <Outline
+                article={article}
+                sections={sections}
+                firstDiagramIds={firstDiagramIds}
+                hidden={hidden}
+                presentId={chosen ?? here}
+                presentDiagramId={diagram?.id ?? null}
+                onChoose={readSection}
+                onGo={go}
+              />
+              {!isAlone && <ArticleMentions id={id} />}
+            </div>
+            <Divider />
+          </>
+        )}
         <div
+          ref={diagram ? undefined : page}
+          tabIndex={-1}
+          {...(!hasOutline && diagram && { style: first.style })}
           className={cn(
-            '@container flex min-h-0 flex-1',
-            isSplit && !isAlone && 'border-t border-line',
+            'relative flex min-h-0 min-w-0 flex-col outline-none',
+            hasText ? (diagram ? first.className : 'flex-1') : 'hidden',
+            isFocused && !diagram && FULL,
           )}
         >
-          <div
-            style={{ width: isSplit ? `${divider}%` : '100%' }}
-            className={cn(
-              'flex min-w-0 shrink-0 flex-col',
-              isSplit && noteId && right === 'diagram' && '@max-[980px]:hidden',
-            )}
-          >
-            {isSplit && !isAlone && (
-              <div className="flex min-h-11 shrink-0 items-center px-4">
-                <Segmented label="Left side" value={left} options={LEFT} onValueChange={showLeft} />
-              </div>
-            )}
+          {!diagram && (
             <div
-              key="text"
-              ref={leftRef}
               className={cn(
-                'min-h-0 flex-1 overflow-y-auto',
-                isSplit && 'px-4 pb-16',
-                isAlone && 'pt-3',
+                'z-10 flex items-center justify-end gap-1.5',
+                ownModes ? 'min-h-11 shrink-0 px-4' : 'absolute top-2 right-4',
               )}
             >
-              <div
-                className={cn(
-                  !isSplit &&
-                    'flex gap-10 px-14 pb-24 @max-4xl:flex-col @max-4xl:gap-6 @max-4xl:px-6',
-                )}
-              >
-                <article
-                  className={cn(!isSplit && 'mx-auto w-full max-w-(--doc-width) min-w-0 pt-3')}
-                >
-                  <ArticleTitle article={article} isAlone={isAlone} />
-                  {left === 'outline' ? (
-                    <>
-                      <Outline
-                        articleId={id}
-                        sections={sections}
-                        presentId={present}
-                        onChoose={(section) => readSection(section.blockId)}
-                      />
-                      {!isAlone && (
-                        <>
-                          <Diagrams
-                            id={id}
-                            currentDiagramId={right === 'diagram' ? diagram?.id : undefined}
-                          />
-                          <ArticleMentions id={id} />
-                        </>
-                      )}
-                    </>
-                  ) : (
-                    <WikiText table="articles" id={id} passage={leftText} />
-                  )}
-                </article>
-                {!isSplit && (
-                  <aside className="w-72 shrink-0 @max-4xl:w-full">
-                    <OutlinePlace />
-                    <Diagrams id={id} />
-                    <ArticleMentions id={id} />
-                  </aside>
-                )}
-              </div>
+              {ownModes}
+              {focusButton}
+            </div>
+          )}
+          <div
+            ref={text}
+            className={cn('min-h-0 flex-1 overflow-y-auto pt-4 pb-24', diagram ? 'px-5' : 'px-14')}
+          >
+            <div className={cn(!diagram && 'mx-auto max-w-(--doc-width)')}>
+              {!hasOutline && <ArticleTitle article={article} isAlone={false} />}
+              <WikiText
+                table="articles"
+                id={id}
+                passage={blockId === START || isReturning ? null : target}
+                onlySection={chosen ?? null}
+              />
             </div>
           </div>
-          {isSplit && (
-            <>
-              <Divider />
-              <div
-                ref={page}
-                tabIndex={-1}
-                className={cn(
-                  'flex min-h-0 min-w-0 flex-1 flex-col outline-none',
-                  isFocused && 'fixed inset-0 z-30 bg-bg',
-                )}
-              >
-                {right === 'notes' ? (
-                  <>
-                    <div className="flex min-h-11 shrink-0 items-center justify-end gap-1 px-3">
-                      {isAlone && <ShowAllButton onLeave={switchAlone} />}
-                      {focusButton}
-                    </div>
-                    <div ref={rightRef} className="min-h-0 flex-1 overflow-y-auto px-10 pb-24">
-                      <div className="mx-auto max-w-(--doc-width)">
-                        <WikiText
-                          table="articles"
-                          id={id}
-                          passage={rightText}
-                          onlySection={chosen ?? null}
-                        />
-                      </div>
-                    </div>
-                  </>
-                ) : diagram && layer ? (
-                  <DiagramPane
-                    articleId={id}
-                    diagram={diagram}
-                    layer={layer}
-                    boxId={params.get('box')}
-                    noteId={noteId}
-                    sections={sections}
-                    onGo={go}
-                    onRead={readSection}
-                    leading={leading}
-                    trailing={
-                      <>
-                        {isAlone ? (
-                          <ShowAllButton onLeave={switchAlone} />
-                        ) : (
-                          <IconButton
-                            icon={isPinned ? PinOff : Pin}
-                            label={
-                              isPinned
-                                ? 'Unpin the diagram'
-                                : 'Pin: keep this diagram while reading'
-                            }
-                            aria-pressed={isPinned}
-                            className={cn(isPinned && 'bg-accent-soft text-accent')}
-                            onClick={() => setPinned(!isPinned)}
-                          />
-                        )}
-                        {focusButton}
-                      </>
-                    }
-                  />
-                ) : (
-                  <EmptyState title="This diagram has no layers" className="flex-1" />
-                )}
-              </div>
-            </>
-          )}
         </div>
+        {diagram && (
+          <>
+            {!hasOutline && <Divider />}
+            <div
+              ref={page}
+              tabIndex={-1}
+              className={cn('flex min-h-0 min-w-0 flex-1 flex-col outline-none', isFocused && FULL)}
+            >
+              {layer ? (
+                <DiagramPane
+                  articleId={id}
+                  diagram={diagram}
+                  layer={layer}
+                  boxId={params.get('box')}
+                  noteId={noteId}
+                  sections={sections}
+                  onGo={go}
+                  onRead={readSection}
+                  leading={
+                    hasOutline && (
+                      <Button size="sm" variant="ghost" icon={ArrowLeft} onClick={closeDiagram}>
+                        Notes
+                      </Button>
+                    )
+                  }
+                  trailing={
+                    <>
+                      {!isAlone && (
+                        <IconButton
+                          icon={isPinned ? PinOff : Pin}
+                          label={
+                            isPinned ? 'Unpin the diagram' : 'Pin: keep this diagram while reading'
+                          }
+                          aria-pressed={isPinned}
+                          className={cn(isPinned && 'bg-accent-soft text-accent')}
+                          onClick={() => setPinned(!isPinned)}
+                        />
+                      )}
+                      {ownModes}
+                      {focusButton}
+                      {!hasOutline && (
+                        <IconButton icon={X} label="Close diagram" onClick={closeDiagram} />
+                      )}
+                    </>
+                  }
+                />
+              ) : (
+                <EmptyState title="This diagram has no layers" className="flex-1" />
+              )}
+            </div>
+          </>
+        )}
       </div>
-    </OutlineProvider>
+    </div>
   );
 }

@@ -7,8 +7,6 @@ import { diagramIdsIn } from './links';
 export interface Section {
   blockId: Id;
   text: string;
-  /** “2.1”, counted from the highest level that the text uses. */
-  number: string;
   depth: number;
   /** The diagrams between this heading and the next one. */
   diagramIds: readonly Id[];
@@ -29,13 +27,12 @@ export function sectionsOf(blocks: readonly DocBlock[]): Section[] {
   };
   blocks.forEach(visit);
   const levels = [...new Set(found.map(({ level }) => level))].toSorted((a, b) => a - b);
-  const counts: number[] = [];
+  let above = -1;
   return found.map(({ level, ...section }) => {
     // A heading can be two levels below the one before. It is only one step deeper then.
-    const depth = Math.min(levels.indexOf(level), counts.length);
-    counts.length = depth + 1;
-    counts[depth] = (counts[depth] ?? 0) + 1;
-    return { ...section, depth, number: counts.join('.') };
+    const depth = Math.min(levels.indexOf(level), above + 1);
+    above = depth;
+    return { ...section, depth };
   });
 }
 

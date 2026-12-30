@@ -55,6 +55,8 @@ interface EditableDocumentProps {
   offersTemplates?: boolean;
   /** The heading of the only section that is shown. Everything without it. */
   onlySection?: Id | null;
+  /** Shows the text in the same way, but it cannot be changed. */
+  isReadOnly?: boolean;
   /** More for the menu of a block. */
   blockActions?: BlockActions;
   /** Where to go in the text. */
@@ -89,6 +91,7 @@ function OpenDocument({
   isLast,
   offersTemplates,
   onlySection,
+  isReadOnly,
   blockActions,
   passage,
   takeTyped,
@@ -146,6 +149,7 @@ function OpenDocument({
           isLast={isLast}
           offersTemplates={offersTemplates}
           onlySection={onlySection}
+          isReadOnly={isReadOnly}
           blockActions={blockActions}
           takeTyped={takeTyped}
           onChange={(blocks, basedOn) => {

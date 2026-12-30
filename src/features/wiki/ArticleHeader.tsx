@@ -1,22 +1,43 @@
-import { ArrowLeft, ArrowRight, Ellipsis, ScanText } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Ellipsis, Workflow } from 'lucide-react';
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useWiki } from '@/data';
-import { ancestorsOf, articleTitle, type Article } from '@/domain';
-import { createDiagram } from '@/features/documents';
+import { ancestorsOf, articleTitle, type Article, type Diagram } from '@/domain';
 import { routes } from '@/navigation';
-import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
-import { Button, IconButton } from '@/shared/ui/Button';
+import { SHORTCUTS } from '@/shared/shortcuts';
+import { IconButton } from '@/shared/ui/Button';
+import { Segmented } from '@/shared/ui/controls';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { articleMenu, isJustCreated, noteTitleBegun, renameArticle } from './article-actions';
 import { ArticleTags } from './ArticleTags';
-import { toggleOnlySection } from './wiki-view';
+import { Modes } from './Modes';
+import { useIsEditing } from './wiki-view';
+
+const LAYOUTS = [
+  { value: 'outline', label: 'Outline' },
+  { value: 'notes', label: 'Full notes' },
+] as const;
+
+interface ArticleHeaderProps {
+  article: Article;
+  layout: 'outline' | 'notes';
+  /** Diagrams that no place in the text shows. */
+  hidden: readonly Diagram[];
+  onLayout: (layout: 'outline' | 'notes') => void;
+  onSwitchAlone: () => void;
+}
 
 /** Where the article is, and what can be done with it. */
-export function ArticleHeader({ article }: { article: Article }) {
+export function ArticleHeader({
+  article,
+  layout,
+  hidden,
+  onLayout,
+  onSwitchAlone,
+}: ArticleHeaderProps) {
   const navigate = useNavigate();
   const articles = useWiki((state) => state.articles);
   const { id } = article;
@@ -56,35 +77,35 @@ export function ArticleHeader({ article }: { article: Article }) {
       }
       actions={
         <>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              const { id: diagramId } = createDiagram(id);
-              void navigate(routes.article(id, { diagramId }));
-            }}
-          >
-            Add diagram
-          </Button>
-          <Button
-            variant="ghost"
-            icon={ScanText}
-            title={formatShortcut(SHORTCUTS.onlySection.keys)}
-            onClick={toggleOnlySection}
-          >
-            Only this section
-          </Button>
+          <Segmented label="Layout" value={layout} options={LAYOUTS} onValueChange={onLayout} />
+          <span aria-hidden className="mx-1 h-4 w-px bg-line" />
+          <Modes onSwitchAlone={onSwitchAlone} />
           <IconButton
             icon={Ellipsis}
             label="Article actions"
             onClick={({ currentTarget: anchor }) =>
-              openMenu(
-                anchor,
-                articleMenu(article, {
+              openMenu(anchor, [
+                ...(hidden.length > 0
+                  ? [
+                      {
+                        type: 'submenu' as const,
+                        label: 'Diagrams not in the text',
+                        icon: Workflow,
+                        items: hidden.map((diagram) => ({
+                          label: diagram.name,
+                          onSelect: () =>
+                            void navigate(routes.article(id, { diagramId: diagram.id })),
+                        })),
+                      },
+                      { type: 'separator' as const },
+                    ]
+                  : []),
+                ...articleMenu(article, {
                   navigate,
                   anchor,
                   onDeleted: () => void navigate(routes.articles),
                 }),
-              )
+              ])
             }
           />
         </>
@@ -96,19 +117,24 @@ export function ArticleHeader({ article }: { article: Article }) {
 /** The title with the tags and dates below it. */
 export function ArticleTitle({ article, isAlone }: { article: Article; isAlone: boolean }) {
   const { id, title, createdAt, updatedAt } = article;
+  const isEditing = useIsEditing();
   const [startsHere] = useState(() => isJustCreated(id));
   useEffect(() => noteTitleBegun(), []);
   return (
     <header className="mb-3">
       <h1 className="text-2xl leading-8 font-semibold">
-        <InlineEdit
-          label="Title"
-          value={title}
-          placeholder="Untitled"
-          wrap
-          autoFocus={startsHere}
-          onCommit={(next) => renameArticle(id, next)}
-        />
+        {isEditing ? (
+          <InlineEdit
+            label="Title"
+            value={title}
+            placeholder="Untitled"
+            wrap
+            autoFocus={startsHere}
+            onCommit={(next) => renameArticle(id, next)}
+          />
+        ) : (
+          articleTitle(article)
+        )}
       </h1>
       {!isAlone && (
         <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-faint">

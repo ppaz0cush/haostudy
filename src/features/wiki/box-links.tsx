@@ -17,7 +17,7 @@ export function nameOfBoxLink(href: string, sections: readonly Section[], here: 
   }
   if (link.id === here && link.blockId) {
     const section = sections.find(({ blockId }) => blockId === link.blockId);
-    return section ? `${section.number} ${section.text}` : 'This part no longer exists';
+    return section ? section.text : 'This part no longer exists';
   }
   const article = articles.get(link.id);
   return article ? articleTitle(article) : 'This article no longer exists';
@@ -47,9 +47,9 @@ function BoxLinkPicker({
       placeholder="Find a heading, note or article…"
       multiple={false}
       options={[
-        ...sections.map(({ blockId, number, text }) => ({
+        ...sections.map(({ blockId, text }) => ({
           value: routes.article(articleId, { blockId }),
-          label: `${number} ${text}`,
+          label: text,
           hint: 'Heading',
         })),
         ...[...boxNotes.values()]

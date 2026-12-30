@@ -17,7 +17,7 @@ const button = (scope: Page | Locator, name: string | RegExp) =>
 const surface = (page: Page) => page.getByRole('main').locator('canvas.interactive');
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Link' });
 const note = (page: Page) => page.getByRole('complementary', { name: 'Note' });
-const text = (page: Page) => page.getByRole('main').locator('article .bn-editor');
+const text = (page: Page) => page.getByRole('main').locator('.bn-editor').first();
 const diagrams = (page: Page) => text(page).locator('.doc-diagram');
 const rows = (page: Page) => page.getByRole('grid', { name: 'Articles' }).getByRole('row');
 
@@ -35,7 +35,12 @@ async function newArticle(page: Page, title: string): Promise<void> {
 }
 
 async function newDiagram(page: Page): Promise<void> {
-  await button(page, 'Add diagram').click();
+  await text(page).click();
+  await page.keyboard.type('/diagram');
+  await page
+    .getByRole('option', { name: /Diagram/ })
+    .first()
+    .click();
   await ready(page);
   await expect(page.locator('.excalidraw-container')).toBeFocused();
 }
@@ -112,6 +117,7 @@ test('what was written before the first diagram can still be undone after it', a
     .first()
     .click();
   await ready(page);
+  await button(page, 'Notes').click();
   await expect(diagrams(page)).toHaveCount(1);
   await text(page).getByText('Before').click();
   for (let step = 0; step < 6; step++) await page.keyboard.press('Control+z');
@@ -147,7 +153,7 @@ test('a box has a note; pasted elsewhere it gets its own, and none outside of th
   await expect(note(page).locator('.bn-editor')).toContainText('Original changed');
 
   await inTree(page, 'First').click();
-  await page.getByRole('region', { name: 'Diagrams' }).getByRole('link').click();
+  await button(page.getByRole('list', { name: 'Outline' }), /1 layer$/).click();
   await ready(page);
   await button(page, 'Diagram actions').click();
   await page.getByRole('menuitem', { name: /Notes/ }).hover();
@@ -169,6 +175,7 @@ test('a box has a note; pasted elsewhere it gets its own, and none outside of th
 test('a pasted diagram is a copy, and undo takes it away at once', async ({ page }) => {
   await visit(page, EXAMPLE);
   await page.getByRole('radio', { name: 'Full notes' }).click();
+  await page.getByRole('radio', { name: 'Edit' }).click();
   await text(page).click();
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Control+a');
@@ -200,11 +207,11 @@ test('the diagram can be pinned, focused and resized, and Alt+Left goes back', a
   await expect(divider).toHaveAttribute('aria-valuenow', '33');
 
   await ready(page);
-  await button(page, /^Focus/).click();
+  await button(page, 'Full page').click();
   const wide = (await surface(page).boundingBox())!;
   expect(wide.x).toBe(0);
   await page.keyboard.press('Escape');
-  await expect(button(page, /^Focus/)).toBeVisible();
+  await expect(button(page, 'Full page')).toBeVisible();
 
   await button(page, /^Pin/).click();
   const outline = page.getByRole('list', { name: 'Outline' });
@@ -222,11 +229,15 @@ test('only the chosen section is shown, until everything is wanted again', async
   await button(page, 'Only this section').click();
   await expect(sidebar(page)).toHaveCount(0);
   const outline = page.getByRole('list', { name: 'Outline' });
-  await outline.getByRole('button', { name: /^6\.1/ }).click();
+  await outline.getByRole('button', { name: /^How does/ }).click();
   await expect(main.getByRole('heading', { name: /find the right server/ })).toBeVisible();
   await expect(main.getByRole('heading', { name: 'Deep dives' })).toBeHidden();
   await expect(main.getByRole('heading', { name: /offline/ })).toBeHidden();
-  // It is written where it is read.
+  // It is written where it is read, once that is wanted.
+  await main.getByText(/one of many chat servers/).click();
+  await page.keyboard.type('Quokka');
+  await expect(main.getByText('Quokka')).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Edit' }).click();
   await main.getByText(/one of many chat servers/).click();
   await page.keyboard.press('End');
   await page.keyboard.type(' Viết ở đây 🚀');
@@ -234,7 +245,7 @@ test('only the chosen section is shown, until everything is wanted again', async
   for (let step = 0; step < 5; step++) await page.keyboard.press('ArrowDown');
   await page.keyboard.type('Below');
   await expect(main.getByText('Below', { exact: true })).toBeVisible();
-  await outline.getByRole('button', { name: /^5/ }).click();
+  await outline.getByRole('button', { name: /^High-level/ }).click();
   await button(main.getByRole('group', { name: 'Layers' }), /Delivery/).click();
   await page.keyboard.press('Control+s');
   await page.waitForTimeout(500);
@@ -250,6 +261,38 @@ test('only the chosen section is shown, until everything is wanted again', async
   await expect(main.locator('.bn-editor')).toContainText('Viết ở đây 🚀');
   await expect(main.locator('.bn-editor')).toContainText('What happens to those who are offline?');
   await expect(main.locator('.bn-editor').getByText('High-level design')).toBeInViewport();
+});
+
+test('headings are changed in the outline, and it can be undone', async ({ page }) => {
+  await visit(page, EXAMPLE);
+  await page.getByRole('radio', { name: 'Edit' }).click();
+  const outline = page.getByRole('list', { name: 'Outline' });
+  const heading = (name: string) => outline.getByRole('button', { name, exact: true });
+  await heading('Trade-offs').dblclick();
+  await page.keyboard.type('7) Đánh đổi 🚀');
+  await page.keyboard.press('Enter');
+  await expect(text(page).getByRole('heading', { name: '7) Đánh đổi 🚀' })).toBeVisible();
+
+  await heading('API').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'New section below' }).click();
+  await page.keyboard.type('Limits');
+  await page.keyboard.press('Enter');
+  await expect(outline.getByRole('listitem').filter({ hasText: /^Limits$/ })).toHaveCount(1);
+
+  await heading('Limits').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Add diagram' }).click();
+  await ready(page);
+  await expect(outline.getByRole('button', { name: /Limits.*1 layer/ })).toBeVisible();
+  await button(page, 'Notes').click();
+
+  await heading('API').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete section' }).click();
+  await expect(heading('Sending')).toHaveCount(0);
+  await button(page, 'Undo').click();
+  await expect(heading('Sending')).toBeVisible();
+  await reloadWiki(page);
+  await expect(heading('7) Đánh đổi 🚀')).toBeVisible();
+  await expect(heading('Sending')).toBeVisible();
 });
 
 test('Main has no articles, and the Wiki nothing of Main', async ({ page }) => {

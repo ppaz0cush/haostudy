@@ -10,12 +10,11 @@ import {
   type Id,
   type Section,
 } from '@/domain';
-import { createBoxNote, createDiagram } from '@/features/documents';
+import { createBoxNote } from '@/features/documents';
 import {
   DrawingOnPage,
   LinkBar,
   type DrawingHandle,
-  type DrawingMode,
   type DrawnSelection,
   type SelectedShapes,
   type TakenShapes,
@@ -24,7 +23,6 @@ import { copyLink, openTab, routes, useFollowLink, type ArticlePlace } from '@/n
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { Button, IconButton } from '@/shared/ui/Button';
-import { Segmented } from '@/shared/ui/controls';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import type { MenuEntry } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
@@ -33,12 +31,7 @@ import { BoxNotePanel } from './BoxNotePanel';
 import { removeDiagram, renameDiagram } from './diagram-actions';
 import { pasteIntoDiagram } from './pasted-notes';
 import { LayerTabs } from './LayerTabs';
-import { useLayerViews } from './wiki-view';
-
-const MODES = [
-  { value: 'view', label: 'View' },
-  { value: 'edit', label: 'Edit' },
-] as const;
+import { useIsEditing, useLayerViews } from './wiki-view';
 
 interface DiagramPaneProps {
   articleId: Id;
@@ -90,12 +83,11 @@ export function DiagramPane({
         sections={sections}
         onNote={(id) => onGo({ ...here, noteId: id })}
         onRead={onRead}
-        renderHeader={(mode) => (
+        header={
           <>
             <Bar
               articleId={articleId}
               diagram={diagram}
-              mode={mode}
               leading={leading}
               trailing={trailing}
               onGo={onGo}
@@ -108,7 +100,7 @@ export function DiagramPane({
               onChoose={(layerId) => onGo({ diagramId: diagram.id, layerId })}
             />
           </>
-        )}
+        }
       />
       {noteId && <BoxNotePanel key={noteId} id={noteId} onClose={() => onGo(here)} />}
     </div>
@@ -118,13 +110,13 @@ export function DiagramPane({
 interface BarProps {
   articleId: Id;
   diagram: Diagram;
-  mode: DrawingMode | null;
   leading: ReactNode;
   trailing: ReactNode;
   onGo: (place: ArticlePlace) => void;
 }
 
-function Bar({ articleId, diagram, mode, leading, trailing, onGo }: BarProps) {
+function Bar({ articleId, diagram, leading, trailing, onGo }: BarProps) {
+  const isEditing = useIsEditing();
   const [isRenaming, setRenaming] = useState(false);
   const { id, name } = diagram;
   const entries = (): MenuEntry[] => {
@@ -134,12 +126,10 @@ function Bar({ articleId, diagram, mode, leading, trailing, onGo }: BarProps) {
       .toSorted((a, b) => a.title.localeCompare(b.title));
     const others = diagramsOf(diagrams.values(), articleId).filter((other) => other.id !== id);
     return [
-      { label: 'Rename diagram', icon: Pencil, onSelect: () => setRenaming(true) },
+      ...(isEditing
+        ? [{ label: 'Rename diagram', icon: Pencil, onSelect: () => setRenaming(true) }]
+        : []),
       copyLink(routes.article(articleId, { diagramId: id })),
-      {
-        label: 'New diagram',
-        onSelect: () => onGo({ diagramId: createDiagram(articleId).id }),
-      },
       ...(others.length > 0
         ? [
             {
@@ -165,13 +155,17 @@ function Bar({ articleId, diagram, mode, leading, trailing, onGo }: BarProps) {
             },
           ]
         : []),
-      { type: 'separator' },
-      {
-        label: 'Delete diagram',
-        icon: Trash2,
-        danger: true,
-        onSelect: () => void removeDiagram(diagram, () => onGo({})),
-      },
+      ...(isEditing
+        ? [
+            { type: 'separator' as const },
+            {
+              label: 'Delete diagram',
+              icon: Trash2,
+              danger: true,
+              onSelect: () => void removeDiagram(diagram, () => onGo({})),
+            },
+          ]
+        : []),
     ];
   };
   return (
@@ -190,21 +184,13 @@ function Bar({ articleId, diagram, mode, leading, trailing, onGo }: BarProps) {
         ) : (
           <h2
             title={name}
-            onDoubleClick={() => setRenaming(true)}
-            className="truncate font-medium text-fg-muted"
+            onDoubleClick={() => isEditing && setRenaming(true)}
+            className="truncate font-medium"
           >
             {name}
           </h2>
         )}
       </div>
-      {mode && (
-        <Segmented
-          label="Mode"
-          value={mode.isEditing || mode.isChanging ? 'edit' : 'view'}
-          options={MODES}
-          onValueChange={(value) => mode.setEditing(value === 'edit')}
-        />
-      )}
       <IconButton
         icon={Ellipsis}
         label="Diagram actions"
@@ -226,7 +212,7 @@ interface LayerCanvasProps {
   sections: readonly Section[];
   onNote: (id: Id) => void;
   onRead: (blockId: Id) => void;
-  renderHeader: (mode: DrawingMode | null) => ReactNode;
+  header: ReactNode;
 }
 
 function LayerCanvas({
@@ -240,11 +226,12 @@ function LayerCanvas({
   sections,
   onNote,
   onRead,
-  renderHeader,
+  header,
 }: LayerCanvasProps) {
   const canvas = useRef<DrawingHandle>(null);
   const area = useRef<HTMLDivElement>(null);
   const follow = useFollowLink();
+  const isEditing = useIsEditing();
   const [view] = useState(() => useLayerViews.getState().byLayer[layer.id]);
   const rememberView = useDebouncedCallback(
     (next: { x: number; y: number; zoom: number }) =>
@@ -291,7 +278,8 @@ function LayerCanvas({
         // The store of the Wiki notices by itself what was drawn.
         onDrawn={() => {}}
         handle={canvas}
-        renderHeader={renderHeader}
+        renderHeader={() => header}
+        wantsEditing={isEditing}
         renderSelection={(selection) => (
           <BoxBar
             selection={selection}

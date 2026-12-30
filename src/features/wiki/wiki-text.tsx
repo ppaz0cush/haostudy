@@ -1,10 +1,11 @@
 import { useNavigate } from 'react-router';
 import { changeWiki, useDocument, useWiki } from '@/data';
-import { patch, type DocBlock, type Id } from '@/domain';
+import { isEmptyDocument, patch, type DocBlock, type Id } from '@/domain';
 import { EditableDocument } from '@/features/documents';
 import { saveAsTemplate } from '@/features/templates';
 import { copyLink, routes, type PassageTarget } from '@/navigation';
 import { toast } from '@/shared/ui/toast';
+import { setEditing, useIsEditing } from './wiki-view';
 
 /** What `useBlocks` returns until the text is there. */
 export const NOT_LOADED: readonly DocBlock[] = [];
@@ -34,7 +35,24 @@ export function WikiText({
   autoFocus,
 }: WikiTextProps) {
   const navigate = useNavigate();
+  const isEditing = useIsEditing();
   const documentId = useWiki((state) => state[table].get(id)?.documentId ?? null);
+  const entry = useDocument(documentId);
+  const isEmpty = !documentId || (entry.status === 'ready' && isEmptyDocument(entry.value.blocks));
+  if (isEmpty && !isEditing) {
+    return (
+      <p className="py-1 text-fg-faint">
+        Nothing is written here yet.{' '}
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="text-accent hover:underline"
+        >
+          Write something
+        </button>
+      </p>
+    );
+  }
   return (
     <EditableDocument
       key={id}
@@ -47,6 +65,7 @@ export function WikiText({
       offersTemplates={table === 'articles'}
       isLast
       onlySection={onlySection}
+      isReadOnly={!isEditing}
       blockActions={(blocks, anchor) => [
         ...(table === 'articles' && blocks[0]
           ? [copyLink(routes.article(id, { blockId: blocks[0].id }))]
