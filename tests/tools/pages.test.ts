@@ -129,6 +129,9 @@ describe('pages for reading without the app', () => {
       paragraph([
         link('/concepts/cpt_2'),
         link('http://localhost:5180/questions/qst_1?mode=x#y'),
+        link('https://study.example/main/questions/qst_1#y'),
+        link('/main/boards/brd_1'),
+        link('/mainland/questions/qst_1'),
         link('attachment:att_notes'),
         link('/concepts/gone'),
         link('https://example.com/a?b=(c)'),

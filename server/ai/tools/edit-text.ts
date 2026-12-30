@@ -13,7 +13,7 @@ import { newTextSchema, replacementSchema, type NewText } from '../../documents/
 import { ApiError } from '../../http/errors';
 import { edit } from '../../shared/edit';
 import { within } from '../../shared/steps';
-import { PATHS } from '../addresses';
+import { PATHS, urlOf } from '../addresses';
 import { defineChange } from '../tool';
 import { aboutLinks, MOST_CHARACTERS, requireShortEnough, withNotes } from './saving';
 
@@ -67,7 +67,7 @@ Some texts have formatting that Markdown cannot express, such as colors or drawi
     'PUT /documents/{id}/blocks/{blockId}',
     'DELETE /documents/{id}/blocks/{blockId}',
   ],
-  run({ editor, origin }, { id, version: seen, changes }) {
+  run({ editor, origin, space }, { id, version: seen, changes }) {
     requireShortEnough(changes.flatMap(({ markdown, blocks }) => [markdown, blocks]));
     const { load, change } = textEdit(
       editor,
@@ -90,7 +90,10 @@ Some texts have formatting that Markdown cannot express, such as colors or drawi
           version: seen !== undefined || isEmptyDocument(before) ? version : undefined,
           title: owner?.title,
           ...((owner?.table === 'concepts' || owner?.table === 'questions') && {
-            url: origin + PATHS[owner.table === 'concepts' ? 'concept' : 'question'](owner.id),
+            url: urlOf(
+              { origin, space },
+              PATHS[owner.table === 'concepts' ? 'concept' : 'question'](owner.id),
+            ),
           }),
           written: name(written),
           removed: name(removed),

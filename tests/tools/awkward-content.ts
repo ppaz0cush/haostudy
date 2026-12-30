@@ -371,6 +371,7 @@ export function awkwardContent(): WorkspaceSnapshot {
           name: ' My view ',
           filter: { ...EMPTY_QUESTION_FILTER, text: 'a "b" %', confidences: [3, 0] },
           layout: {
+            display: 'table',
             sorting: [{ id: 'title', desc: true }],
             hiddenColumns: ['note'],
             columnOrder: ['title', 'note'],

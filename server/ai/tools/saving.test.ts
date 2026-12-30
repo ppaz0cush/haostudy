@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { DocBlock } from '@/domain';
 import type { ConceptAnswer } from '../../concepts/schema';
 import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
@@ -49,7 +50,7 @@ describe('concepts', () => {
       { title: 'Without text', isNew: true },
     ]);
     const [long, changed, code, empty] = concepts;
-    expect(long!.url).toBe(`http://localhost/concepts/${long!.id}`);
+    expect(long!.url).toBe(`http://localhost/main/concepts/${long!.id}`);
     expect((await markdownOf(long!.id))?.trim()).toBe(LONG.trim());
     expect((await markdownOf(code!.id))?.trim()).toBe(CODE);
     expect(await markdownOf(empty!.id)).toBeUndefined();
@@ -135,7 +136,7 @@ it('questions come with an answer and what they are about', async () => {
     ],
   });
   const [first, second] = questions;
-  expect(first!.url).toBe(`http://localhost/questions/${first!.id}`);
+  expect(first!.url).toBe(`http://localhost/main/questions/${first!.id}`);
   expect((await markdownOf(first!.id))?.trim()).toBe(CODE);
   expect(await program.ask('GET', `/questions/${first!.id}`)).toMatchObject({
     conceptIds: [conceptId],
@@ -170,12 +171,50 @@ it('a kind of connection is created and changed, and what uses it reads like it'
   });
 });
 
+it('a link can have the address of an answer, and is stored without the one of the workspace', async () => {
+  const hrefs = async (id: string, { ask }: Pick<Program, 'ask'>) => {
+    const { blocks } = await ask<{ blocks: DocBlock[] }>('GET', `/documents/${id}?format=blocks`);
+    return blocks.flatMap((block) =>
+      (block.content as { href?: string }[]).map(({ href }) => href),
+    );
+  };
+  const save = async (workspace: string, concept: object) => {
+    const { concepts } = await ai.use<{ concepts: Saved[] }>('save_concepts', {
+      workspace,
+      concepts: [concept],
+    });
+    return concepts[0]!;
+  };
+  const { id, url } = await save('main', { title: 'Redis' });
+  const markdown = [url, `/main/concepts/${id}`, `/concepts/${id}#b`, `/draft/concepts/${id}`]
+    .map((address) => `[it](${address})`)
+    .join('\n\n');
+
+  const linking = await save('main', { title: 'Cache', markdown });
+  const [website, ...paths] = await hrefs(linking.id, program);
+  expect(website).toBe(`http://localhost/concepts/${id}`);
+  expect(paths).toEqual([`/concepts/${id}`, `/concepts/${id}#b`, `/draft/concepts/${id}`]);
+  expect(await program.ask('GET', `/mentions?of=${id}`)).toMatchObject({
+    items: [{ id: linking.id }],
+  });
+
+  // In Draft, a path without a workspace means Draft.
+  const draft = await program.startDraft();
+  const thought = await save('draft', { title: 'Thought', markdown });
+  expect(await hrefs(thought.id, draft)).toEqual([
+    `http://localhost/concepts/${id}`,
+    `/main/concepts/${id}`,
+    `/concepts/${id}#b`,
+    `/draft/concepts/${id}`,
+  ]);
+});
+
 it('topics and subpages are created and changed', async () => {
   const topic = await ai.use<Saved>('save_topic', { name: 'Hệ thống', color: 'teal' });
   const java = await ai.use<Saved>('save_subpage', { name: 'Java', of: 'concepts' });
   const inner = await ai.use('save_subpage', { name: 'Luồng', of: 'concepts', parentId: java.id });
   expect(topic.error ?? java.error ?? inner.error).toBeUndefined();
-  expect(java).toMatchObject({ url: `http://localhost/knowledge/pages/${java.id}` });
+  expect(java).toMatchObject({ url: `http://localhost/main/knowledge/pages/${java.id}` });
   const moved = await ai.use('save_subpage', { id: java.id, of: 'boards' });
   expect(moved.error).toContain('of: only for a new one');
   const renamed = await ai.use<Saved>('save_topic', { id: topic.id, name: 'Systems 🖥️' });

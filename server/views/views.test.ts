@@ -36,6 +36,7 @@ it('programs can read what the user looks at often', async () => {
         name: 'Still weak',
         filter,
         layout: {
+          display: 'table',
           sorting: [],
           hiddenColumns: [],
           columnOrder: [],
@@ -57,6 +58,7 @@ it('programs can read what the user looks at often', async () => {
         of: 'questions',
         subpageIds: [],
         filter,
+        display: 'table',
         columns: expect.arrayContaining(['title', 'confidence', 'reviewed']),
         sorting: [],
         groupBy: null,
@@ -109,6 +111,17 @@ it('one can be saved, changed bit by bit, moved and deleted', async () => {
 
   const { deleted } = await program.ask<{ deleted: object[] }>('DELETE', `/views/${id}`);
   expect(deleted).toEqual([{ type: 'view', id }]);
+});
+
+it('one can be a board of cards, and stays one when something else is changed', async () => {
+  const program = await startProgram();
+  const id = await program.create('/views', { name: 'Kanban', of: 'concepts', display: 'board' });
+  const changed = await program.ask('PATCH', `/views/${id}`, { groupBy: 'topic' });
+  expect(changed).toMatchObject({ display: 'board', groupBy: 'topic' });
+  expect(await program.ask('PATCH', `/views/${id}`, { display: 'table' })).toMatchObject({
+    display: 'table',
+    groupBy: 'topic',
+  });
 });
 
 it('"All", which every page has, stays beside the first one that is saved, and can be changed itself', async () => {

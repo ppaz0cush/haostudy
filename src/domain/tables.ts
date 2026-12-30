@@ -81,12 +81,20 @@ export const sortableColumns = (scope: SubpageScope): string[] =>
 export function firstLayout(scope: SubpageScope, subpageId: Id | null): TableLayout {
   const { sorting, hiddenColumns, hiddenOnSubpages } = TABLES[scope];
   return {
+    display: 'table',
     sorting: [...sorting],
     hiddenColumns: [...(subpageId ? hiddenOnSubpages : hiddenColumns)],
     columnOrder: [],
     columnWidths: {},
     groupBy: null,
   };
+}
+
+/** What the columns of a board stand for. A board needs something, also when the rows of the table are not grouped. */
+export function boardGrouping(scope: SubpageScope, { groupBy }: Pick<TableLayout, 'groupBy'>) {
+  const { groupings } = TABLES[scope];
+  if (groupBy && groupings.includes(groupBy)) return groupBy;
+  return groupings.includes('status') ? 'status' : 'priority';
 }
 
 /** Columns the saved order does not know (added in a later version) keep their default place. */

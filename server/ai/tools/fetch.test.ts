@@ -32,8 +32,11 @@ describe('fetch', () => {
       [concept, concept],
       [`/concepts/${concept}`, concept],
       [`http://localhost/concepts/${concept}#${block}`, concept],
+      [`http://localhost/main/concepts/${concept}#${block}`, concept],
+      [`/main/concepts/${concept}`, concept],
       // The website, while this server runs on another address.
       [`https://notes.example/concepts/${concept}?peek=question%3A${question}`, question],
+      [`https://notes.example/main/questions?peek=concept:${concept}`, concept],
       [`http://localhost/knowledge?q=cache&peek=concept:${concept}:${block}`, concept],
       [`http://localhost/explore/${concept}?depth=2&direction=outgoing&labels=1`, concept],
       [`/topics/${topic}/graph`, topic],
@@ -43,20 +46,25 @@ describe('fetch', () => {
       ['http://localhost/revision/practice?topic=a', '/revision/practice'],
       ['/trash', '/trash'],
       ['http://localhost/', '/'],
+      ['http://localhost/main', '/'],
+      ['http://localhost/main/trash', '/trash'],
     ];
     for (const [given, id] of leads) expect([given, (await read(given)).id]).toEqual([given, id]);
 
     expect(await read(`/concepts/${concept}#${block}`)).toMatchObject({
       title: 'Bộ nhớ đệm 🚀',
       text: 'First\n\nSecond **thing**\n',
-      url: `http://localhost/concepts/${concept}`,
+      url: `http://localhost/main/concepts/${concept}`,
       metadata: { type: 'concept', passage: { id: block, markdown: 'Second **thing**\n' } },
     });
     expect((await read(`/concepts/${concept}#gone`)).metadata.passage).toEqual({
       id: 'gone',
       isGone: true,
     });
-    expect((await read('/trash')).text).toContain('list_trash');
+    expect(await read('/trash')).toMatchObject({
+      url: 'http://localhost/main/trash',
+      text: expect.stringContaining('list_trash'),
+    });
     expect((await read(`/explore/${concept}`)).metadata.page.shows).toContain('get_graph');
   });
 

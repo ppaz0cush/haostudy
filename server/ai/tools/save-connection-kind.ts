@@ -3,7 +3,7 @@ import { kindChange, newKind } from '../../connections/kinds';
 import { kindChangeSchema, newKindSchema } from '../../connections/schema';
 import { edit } from '../../shared/edit';
 import { placed } from '../../shared/steps';
-import { PATHS } from '../addresses';
+import { PATHS, urlOf } from '../addresses';
 import { defineChange } from '../tool';
 import { saveOne, which } from './saving';
 
@@ -15,7 +15,7 @@ export const saveConnectionKindTool = defineChange({
   effect: 'changes',
   input: z.strictObject({ ...which, ...kindChangeSchema.shape }),
   covers: ['POST /connection-kinds', 'PATCH /connection-kinds/{id}'],
-  run({ editor, origin }, kind) {
+  run({ editor, origin, space }, kind) {
     const { load, change } = placed('', () =>
       saveOne(
         kind,
@@ -27,7 +27,7 @@ export const saveConnectionKindTool = defineChange({
       load,
       change: (copy) => {
         const { id, version, name } = change(copy);
-        return { id, version, name, url: origin + PATHS.kind(id) };
+        return { id, version, name, url: urlOf({ origin, space }, PATHS.kind(id)) };
       },
     });
   },

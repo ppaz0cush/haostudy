@@ -35,7 +35,8 @@ const NOT_TOLD: Fields = {
   attempts: { documentId: HAS_TEXT },
   boards: { datesSetAt: DATES_SET },
   savedViews: {
-    layout: 'Told as columns, sorting and groupBy. How wide the columns are says nothing to an AI',
+    layout:
+      'Told as display, columns, sorting and groupBy. How wide the columns are says nothing to an AI',
   },
   templates: { documentId: HAS_TEXT },
   documents: { plainText: WORDS, format: STORED, formatVersion: STORED },

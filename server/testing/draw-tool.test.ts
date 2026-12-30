@@ -29,7 +29,7 @@ it('makes a board that is a drawing, and replaces what is on it', async () => {
       { id: 'get', type: 'arrow', words: 'GET', from: 'app', to: 'cache' },
     ],
   });
-  expect(url).toBe(`http://localhost/boards/${id}`);
+  expect(url).toBe(`http://localhost/main/boards/${id}`);
   const elements = (await read(id)).split('\n').flatMap((line) => {
     return line.startsWith('{') ? [JSON.parse(line) as object] : [];
   });

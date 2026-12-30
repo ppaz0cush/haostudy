@@ -1,4 +1,4 @@
-import { DRAFT_PATH, spaceAt, type Id } from '@/domain';
+import { splitPath, type Id } from '@/domain';
 
 interface Page {
   title: string;
@@ -122,9 +122,8 @@ export function readAddress(given: string, origin: string): Address | null {
   }
   const url = URL.parse(text, `${origin}/`);
   if (!url) return null;
-  // Both workspaces have the same pages, and `origin` leads to the right one.
-  const isInDraft = spaceAt(url.pathname) === 'draft';
-  const path = isInDraft ? url.pathname.slice(DRAFT_PATH.length) || '/' : url.pathname;
+  // Both workspaces have the same pages. An address that names none of them is from before the main one had /main, or was written by hand.
+  const { inside: path } = splitPath(url.pathname);
   const parts = path.split('/').filter(Boolean).map(decoded);
   if (parts.length === 0) parts.push('knowledge');
   // What answers have for the content of a file: /api/v1/files/<id>/content

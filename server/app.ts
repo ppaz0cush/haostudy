@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { getPath } from 'hono/utils/url';
-import { DRAFT_PATH, spaceAt } from '@/domain';
+import { BASES, spaceAt } from '@/domain';
 import {
   API_PATH,
   CONNECT_PATH,
@@ -74,8 +74,11 @@ function handleError(error: Error, context: Context<AppEnv>): Response {
   });
 }
 
-/** What the server answers itself: the API, everything for AIs, and files that do not exist (any more). */
-const NO_PAGE = /^\/((api|assets|excalidraw|oauth|\.well-known)\/|mcp$)/;
+/**
+ * What the server answers itself: the API, everything for AIs, and files that do not exist (any more). The main workspace has no API below /main, and whoever
+ * looks for one there has to hear that.
+ */
+const NO_PAGE = /^\/((main\/)?api\/|(assets|excalidraw|oauth|\.well-known)\/|mcp$)/;
 
 /**
  * The app has a router of its own, so every address is the same page. Except for some: a browser that gets the page instead of a
@@ -96,7 +99,8 @@ const sendPage = createMiddleware<AppEnv>(async (context, next) => {
 /** Draft has the same routes below a path of its own. A second table of them would take twice as long to prepare whenever the server starts. */
 function routeOf(request: Request): string {
   const path = getPath(request);
-  return path.startsWith(`${DRAFT_PATH}${API_PATH}/`) ? path.slice(DRAFT_PATH.length) : path;
+  const { api } = BASES.draft;
+  return path.startsWith(`${api}${API_PATH}/`) ? path.slice(api.length) : path;
 }
 
 /** From here on, a request about Draft knows nothing else. */

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { addressOf, MCP_PATH, readConnectRequest } from '@/contract';
 import { readAccount } from '@/data';
-import { routes } from '@/navigation';
+import { hrefOf, routes } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { useLoaded } from '@/shared/hooks/use-loaded';
 import { StartPanel } from '@/shared/ui/StartPanel';
@@ -71,7 +71,7 @@ export function ConnectPage() {
 
 /** Leaves this page completely, because the rest of the app is not there. */
 const PageLink = ({ to, children }: { to: string; children: string }) => (
-  <a href={to} className="text-accent hover:underline">
+  <a href={hrefOf(to)} className="text-accent hover:underline">
     {children}
   </a>
 );

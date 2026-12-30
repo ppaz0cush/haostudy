@@ -58,7 +58,7 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
 - `stored-files.ts` saves stored files, and `EditorToolbar.tsx` makes “Download” in BlockNote's toolbar use it. Never open a
   stored file in a tab: a script in it, for example in an SVG, would run with access to the app's data.
 - `highlight.ts` is the shared syntax highlighter. Add a language to both maps there.
-- Links to `/concepts/…` and `/questions/…` open the side panel (`src/navigation/follow-link.ts`), at a passage if they end with
+- Links to `/concepts/…` and `/questions/…`, also with `/main` and the website in front, open the side panel (`src/navigation/follow-link.ts`), at a passage if they end with
   the id of a block.
 - `MentionMenu.tsx` is the list behind “@”, and `mention-options.ts` decides what it offers and when it stays away. It uses BlockNote's
   suggestion menu, which takes Enter as long as it is open, even if it is empty: an empty list has to be closed. Choosing something

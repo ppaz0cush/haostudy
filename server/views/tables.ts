@@ -69,7 +69,12 @@ export function changeTable(
 
 function changeLayout(
   { scope, subpageIds, layout }: Table,
-  { columns, sorting, groupBy }: Pick<ViewChange, 'columns' | 'sorting' | 'groupBy'>,
+  {
+    display,
+    columns,
+    sorting,
+    groupBy,
+  }: Pick<ViewChange, 'display' | 'columns' | 'sorting' | 'groupBy'>,
 ): TableLayout {
   const { hiddenColumns, columnOrder } = firstLayout(scope, subpageIds[0] ?? null);
   let next = layout;
@@ -79,6 +84,7 @@ function changeLayout(
   }
   if (sorting)
     next = { ...next, sorting: sorting.map(({ column: id, descending: desc }) => ({ id, desc })) };
+  if (display) next = { ...next, display };
   if (groupBy !== undefined) next = { ...next, groupBy };
   return next;
 }

@@ -5,6 +5,8 @@ Puts the features together. Nothing imports from here.
 - `../main.tsx` is the beginning. For the address `/connect` it shows only the page on which the user lets an AI in (`features/connect`).
 - `Root.tsx` shows what comes before the app: signing in, choosing a password, the first data, or an error. `startup.ts` finds out
   which, and connects the server.
+- `old-addresses.ts` leads from an address without a workspace, `/boards`, to the same place under `/main`. It has to stay for ever
+  ([decision 0019](../../docs/decisions/0019-main-has-an-address.md)).
 - `router.tsx` maps URLs to pages; each feature's pages are a separate chunk. `startup.ts` fetches all of them ahead of time, and
   asks to reload when a part is missing because the app was updated.
 - `report-failures.ts` tells the user about errors that nobody has caught ([Errors](../../docs/architecture.md#errors)), but not

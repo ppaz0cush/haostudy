@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TableLayout } from '@/domain';
 import {
+  arrangeCards,
   arrangeRows,
   linesOfItems,
   moveColumn,
@@ -12,6 +13,7 @@ import {
 } from './table-model';
 
 const LAYOUT: TableLayout = {
+  display: 'table',
   sorting: [],
   hiddenColumns: [],
   columnOrder: [],
@@ -50,6 +52,9 @@ const byTopic: TableGrouping<Row> = {
     row.topics.length > 0
       ? row.topics.map((topic) => ({ key: topic, label: topic, order: 0 }))
       : [{ key: 'none', label: 'No topic', order: 1 }],
+  groups: ['sql', 'redis', 'kafka'].map((topic) => ({ key: topic, label: topic, order: 0 })),
+  isLink: true,
+  move: () => {},
 };
 const ids = (list: Row[]) => list.map((row) => row.id).join('');
 
@@ -145,6 +150,36 @@ describe('arrangeRows', () => {
     const redis = items.find((item) => item.key === 'group:redis');
     expect(redis).toMatchObject({ count: 2, collapsed: true });
     expect(items.some((item) => item.key.startsWith('redis:'))).toBe(false);
+  });
+});
+
+describe('arrangeCards', () => {
+  const layout = { ...LAYOUT, sorting: [{ id: 'name', desc: false }] };
+  const shown = (grouping: TableGrouping<Row>) =>
+    arrangeCards(rows, columns, layout, grouping).columns.map(
+      ({ group, cards }) => `${group.key}: ${cards.map(({ key }) => key).join(' ')}`,
+    );
+
+  it('puts a card into each of its columns, and columns of links without a card last', () => {
+    expect(shown(byTopic)).toEqual([
+      'kafka: kafka:1',
+      'redis: redis:2 redis:1',
+      'none: none:3',
+      'sql: ',
+    ]);
+    expect(arrangeCards(rows, columns, layout, byTopic).orderedIds).toEqual(['1', '2', '3']);
+  });
+
+  it('leaves fixed values where they are, with or without a card', () => {
+    const groups = [3, 2, 1].map((rank, order) => ({ key: `${rank}`, label: `${rank}`, order }));
+    const byRank: TableGrouping<Row> = {
+      id: 'rank',
+      label: 'Rank',
+      getGroups: ({ rank }) => groups.filter(({ key }) => key === `${rank}`),
+      groups,
+      move: () => {},
+    };
+    expect(shown(byRank)).toEqual(['3: ', '2: 2:2 2:1', '1: 1:3']);
   });
 });
 

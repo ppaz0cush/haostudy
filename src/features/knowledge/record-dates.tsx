@@ -123,6 +123,7 @@ export const dateColumns = <T extends DatedRecord>(
     header: label,
     width: 96,
     descendingFirst: true,
+    needsHeader: true,
     compare: (a, b) => a[field].localeCompare(b[field]),
     render: (record) => <RelativeTime at={record[field]} className="text-fg-muted" />,
     edit: (record, anchor) => openDatesEditor(anchor, collection, record.id, field),

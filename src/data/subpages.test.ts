@@ -22,7 +22,14 @@ beforeEach(resetBrowser);
 const run = <T>(app: App, change: (tx: Tx) => T): T => app.transact({ label: 'Change' }, change);
 const add = (app: App, name: string, parentId: Id | null = null): Subpage =>
   run(app, (tx) => createSubpage(tx, { name, scope: 'concepts', parentId }))!;
-const layout = { sorting: [], hiddenColumns: [], columnOrder: [], columnWidths: {}, groupBy: null };
+const layout = {
+  display: 'table' as const,
+  sorting: [],
+  hiddenColumns: [],
+  columnOrder: [],
+  columnWidths: {},
+  groupBy: null,
+};
 const addView = (app: App, subpage: Subpage) =>
   run(app, (tx) =>
     createSavedView(tx, {

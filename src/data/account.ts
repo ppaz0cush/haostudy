@@ -7,7 +7,7 @@ import {
   type Permission,
   type SignedIn,
 } from '@/contract';
-import { BASE } from '@/shared/config/space';
+import { API_BASE } from '@/shared/config/space';
 import { SignedOutError } from './gateway/types';
 import { persistence } from './persistence';
 import { createConnection, RequestError } from './server/connection';
@@ -46,7 +46,7 @@ const isWriting = () => document.activeElement?.matches(':read-write') ?? false;
 
 /** The way from this page to its server, and to the data of its workspace. */
 export const connection = createConnection({
-  origin: BASE,
+  origin: API_BASE,
   readHalf: () => localStorage.getItem(HALF) ?? ownHalf,
   onBlocked: (error, sentAt) => {
     const problem = error instanceof SignedOutError ? 'signed-out' : 'outdated';

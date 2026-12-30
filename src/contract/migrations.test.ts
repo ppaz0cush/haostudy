@@ -60,6 +60,7 @@ describe('upgrading data of an earlier version', () => {
         advanced: NO_CONDITIONS,
       },
       layout: {
+        display: 'table',
         sorting: [{ id: 'status', desc: false }],
         hiddenColumns: [],
         columnOrder: [],
@@ -86,6 +87,7 @@ describe('upgrading data of an earlier version', () => {
       id: 'b',
       filter: { text: 'cache', topicMatch: 'any', advanced: NO_CONDITIONS },
       layout: {
+        display: 'table',
         sorting: [{ id: 'title', desc: false }],
         hiddenColumns: ['note'],
         columnOrder: ['title', 'note'],
@@ -176,6 +178,13 @@ describe('upgrading data of an earlier version', () => {
     expect(migrateRecord('boards', { id: 'a' }, 15)).toEqual({ id: 'a', drawingIds: [] });
     const recent = { id: 'a', drawingIds: ['drw_1'] };
     expect(migrateRecord('boards', recent, 15)).toEqual(recent);
+  });
+
+  it('shows every view as the table that it was', () => {
+    const upgraded = migrateRecord('savedViews', { id: 'a', layout: { groupBy: 'topic' } }, 17);
+    expect(upgraded).toMatchObject({ layout: { groupBy: 'topic', display: 'table' } });
+    const recent = { id: 'a', layout: { display: 'board' } };
+    expect(migrateRecord('savedViews', recent, 17)).toMatchObject(recent);
   });
 
   it('starts with empty tables for kinds of records that came later', () => {

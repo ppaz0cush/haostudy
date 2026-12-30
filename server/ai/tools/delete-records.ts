@@ -14,6 +14,7 @@ import { removalOfSubpages } from '../../subpages/subpages';
 import { removalOfTemplates } from '../../templates/templates';
 import { removalOfTopics } from '../../topics/topics';
 import { removalOfViews } from '../../views/views';
+import { urlOf } from '../addresses';
 import { defineChange } from '../tool';
 import { ONLY_THE_USER_DRAWS } from './gone';
 import { MOST_AT_ONCE } from './saving';
@@ -78,7 +79,7 @@ A single connection, and what is on a board, only the user takes away. To put a 
     'DELETE /views/{id}',
     'DELETE /templates/{id}',
   ],
-  run({ editor, origin }, { records }) {
+  run({ editor, origin, space }, { records }) {
     const wanted = records.map(({ type, id }) => ({ table: tableOf(type), id }));
     const removals = TABLES.flatMap((table) => {
       const ids = wanted.filter((it) => it.table === table).map(({ id }) => id);
@@ -98,7 +99,7 @@ A single connection, and what is on a board, only the user takes away. To put a 
           deleted: countTypes(deleted),
           changed: countTypes(changed),
           note: 'Everything that was deleted is in the trash, where the user can restore it',
-          url: `${origin}/trash`,
+          url: urlOf({ origin, space }, '/trash'),
         };
       },
     });
