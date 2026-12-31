@@ -1,4 +1,5 @@
-import { drawingOf, type Board, type BoardNode, type Concept, type Id } from '../entities';
+import type { Board, BoardNode, Concept, Id } from '../entities';
+import { conceptsOn } from './only-here';
 
 /** What there is in Draft, for deciding what stays. */
 export interface Contents {
@@ -9,15 +10,13 @@ export interface Contents {
   linked: ReadonlyMap<Id, readonly Id[]>;
 }
 
-/** The concepts on boards with the priority High. On a board that is a drawing, these are the ones that its shapes lead to. */
-export function conceptsOnHighBoards({ boards, nodes, linked }: Omit<Contents, 'concepts'>) {
-  const high = boards.filter(({ priority }) => priority === 'high');
-  const highIds = new Set(high.map(({ id }) => id));
-  return new Set<Id>([
-    ...nodes.flatMap(({ boardId, conceptId }) => (highIds.has(boardId) ? [conceptId] : [])),
-    ...high.flatMap((board) => linked.get(drawingOf(board) ?? '') ?? []),
-  ]);
-}
+/** The concepts on boards with the priority High. */
+export const conceptsOnHighBoards = ({ boards, nodes, linked }: Omit<Contents, 'concepts'>) =>
+  conceptsOn(
+    boards.filter(({ priority }) => priority === 'high'),
+    nodes,
+    linked,
+  );
 
 /**
  * What "Clean up" takes away: every board that is not High, and every concept that is neither High nor on a board that is. It does not matter whether the concepts

@@ -83,6 +83,7 @@ const EXAMPLES: Readonly<Record<string, readonly object[]>> = {
   get_file: [{ id: 'att_1' }],
   get_history: [{ id: 'cpt_1' }],
   list_trash: [{}],
+  preview_deletion: [{ boardIds: ['brd_1'] }],
   get_settings: [{}],
   edit_text: [
     { job: 'Test', id: 'cpt_1', changes: [{ action: 'add_at_end', markdown: 'Another one' }] },

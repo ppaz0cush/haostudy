@@ -286,9 +286,9 @@ test.describe('a board that is a drawing', () => {
     await ready(page);
     const act = async (name: string) => {
       await page.getByRole('button', { name: 'Board actions' }).click();
-      await page.getByRole('menuitem', { name }).click();
+      await page.getByRole('menuitem', { name, exact: true }).click();
     };
-    await act('Duplicate');
+    await act('Duplicate board');
     await expect(page).not.toHaveURL(new RegExp(ID));
     await ready(page);
     await mode(page, 'Edit').click();
@@ -301,7 +301,7 @@ test.describe('a board that is a drawing', () => {
 
     await visit(page, `/boards/${ID}`);
     await ready(page);
-    await act('Delete');
+    await act('Delete board');
     await expect(page).toHaveURL(/\/boards$/);
     await waitUntilSaved(page);
     await page.keyboard.press('Control+z');

@@ -9,7 +9,8 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 2. **Create with a name, refine later.** No forms with required fields. Everything has a default.
 3. **Do not lose the place.** Details open beside the current page. Filters, scroll position and zoom survive.
 4. **Undo instead of asking.** Deleting is immediate and offers Undo. Only replacing the whole workspace and
-   deleting for good ask first.
+   deleting for good ask first. Where nobody can know what goes along, as with "Clean up" and "Delete board and its
+   concepts…", a list shows it, and there is Undo as well.
 5. **Explain consequences in place.** "Removed from this board. The knowledge itself was kept."
 6. **Answers stay hidden** until the user asks. Nothing may reveal them by accident, for example a preview.
 
@@ -32,6 +33,7 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 | Filter                       | `ChoiceFilter` or `FilterButton`, always visible: a filter is one click away      |
 | Filter with "and", "or"      | `AdvancedFilter`: one list of conditions with groups, for what the buttons cannot |
 | Filter by several links      | `LinkFilter`: contains, does not contain, is empty, is not empty                  |
+| A long list in a dialog      | `BoxedList`, with checkboxes when the user can choose                             |
 | Confirmation with a way back | `toast` with an Undo action. It mentions the trash when knowledge was deleted     |
 | Work that blocks the app     | `showProgress`: a dialog that cannot be closed, only while all data is replaced   |
 | Work that takes a while      | A line where it was started, also after coming back: `JobEntry`. The app goes on  |

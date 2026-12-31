@@ -1,5 +1,6 @@
 import { onOneLine } from '@/domain';
 import { plural } from '@/shared/lib/format';
+import { BoxedList } from '@/shared/ui/BoxedList';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
 import { cleanUp, closeCleanUp, useCleanUp } from './tidy-draft';
@@ -50,20 +51,12 @@ function Going({ label, names }: { label: string; names: readonly string[] }) {
   if (names.length === 0) return null;
   const sorted = names.map(onOneLine).toSorted((a, b) => a.localeCompare(b));
   return (
-    <section>
-      <h3 className="mb-1 text-xs font-medium text-fg-faint">
-        {label} · {names.length}
-      </h3>
-      <ul
-        aria-label={label}
-        className="max-h-44 overflow-y-auto rounded-md border border-line px-3 py-1"
-      >
-        {sorted.map((name, index) => (
-          <li key={index} className="truncate py-0.5">
-            {name || '(no title)'}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <BoxedList label={label} count={names.length}>
+      {sorted.map((name, index) => (
+        <li key={index} className="truncate py-0.5">
+          {name || '(no title)'}
+        </li>
+      ))}
+    </BoxedList>
   );
 }

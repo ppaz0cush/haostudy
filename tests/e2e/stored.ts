@@ -69,6 +69,43 @@ export async function saveElsewhere(
   }
 }
 
+export const DATES = {
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-01T10:00:00.000Z',
+};
+const shared = { ...DATES, description: '', topicIds: [], subpageIds: [], datesSetAt: null };
+/** Records as another browser stores them. Their ids are known from their keys. */
+export const newConcept = (key: string, title: string, priority = 'medium') => ({
+  ...shared,
+  id: `cpt_${key}`,
+  title,
+  priority,
+  status: 'new',
+  documentId: null,
+  archivedAt: null,
+});
+export const newBoard = (key: string, name: string, priority = 'low') => ({
+  ...shared,
+  id: `brd_${key}`,
+  name,
+  priority,
+  hiddenRelationshipIds: [],
+  drawingIds: [],
+});
+export const newPlace = (boardKey: string, conceptKey: string, x: number) => ({
+  ...DATES,
+  id: `nod_${boardKey}-${conceptKey}`,
+  boardId: `brd_${boardKey}`,
+  conceptId: `cpt_${conceptKey}`,
+  x,
+  y: 0,
+  width: 160,
+  height: 48,
+  shape: 'rectangle',
+  color: null,
+  frameId: null,
+});
+
 /** As another computer stores it, or gets it back from the history. Whoever shows it first makes the picture. */
 const drawingWith = (id: string, drawn: readonly Drawn[]): Row => {
   const content = sceneOf(drawn);

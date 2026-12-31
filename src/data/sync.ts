@@ -96,7 +96,7 @@ export const announceReplacement = (id: string): void =>
   channel?.postMessage({ type: 'replaced', workspaceId: id } satisfies Message);
 
 /** For what happens again soon anyway, when the server is not reachable. */
-async function orLater(task: Promise<void>): Promise<void> {
+async function orLater(task: Promise<unknown>): Promise<void> {
   try {
     await task;
   } catch (error) {
@@ -105,17 +105,30 @@ async function orLater(task: Promise<void>): Promise<void> {
   }
 }
 
-let checking: Promise<void> | null = null;
-/** Shows what others have saved in the meantime. Fails when nobody can tell. */
-export function checkOrFail(): Promise<void> {
+let checking: Promise<boolean> | null = null;
+/**
+ * Shows what others have saved in the meantime. Fails when nobody can tell. False when the page is loaded again
+ * instead, and shows what is old until then.
+ */
+export function check(): Promise<boolean> {
   checking ??= persistence
-    .exclusive(async () => catchUp(await getGateway().fetchChanges(workspaceId, position)))
+    .exclusive(async () => {
+      const delta = await getGateway().fetchChanges(workspaceId, position);
+      await catchUp(delta);
+      return delta !== null;
+    })
     .finally(() => (checking = null));
   return checking;
 }
 
+/** The same for what decides what is deleted, and must not go on with anything old. */
+export async function checkOrFail(): Promise<void> {
+  if (await check()) return;
+  throw new Error('Too much has changed elsewhere, so this page is loaded again.');
+}
+
 /** The same for when nothing depends on it. */
-export const checkNow = (): Promise<void> => orLater(checkOrFail());
+export const checkNow = (): Promise<void> => orLater(check());
 
 async function save(
   id: string,

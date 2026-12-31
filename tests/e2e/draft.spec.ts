@@ -15,7 +15,15 @@ import {
   waitUntilSaved,
 } from './fixtures';
 import type { Elsewhere } from './server';
-import { createElsewhere, drawBoard, readStored } from './stored';
+import {
+  createElsewhere,
+  DATES,
+  drawBoard,
+  newBoard,
+  newConcept,
+  newPlace,
+  readStored,
+} from './stored';
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
@@ -37,64 +45,31 @@ async function search(page: Page, text: string): Promise<void> {
   await page.getByRole('combobox', { name: 'Search' }).fill(text);
 }
 
-const dates = { createdAt: '2026-12-01T10:00:00.000Z', updatedAt: '2026-12-01T10:00:00.000Z' };
-const shared = { ...dates, description: '', topicIds: [], subpageIds: [], datesSetAt: null };
-const concept = (key: string, title: string, priority = 'medium') => ({
-  ...shared,
-  id: `cpt_${key}`,
-  title,
-  priority,
-  status: 'new',
-  documentId: null,
-  archivedAt: null,
-});
-const board = (key: string, name: string, priority: string) => ({
-  ...shared,
-  id: `brd_${key}`,
-  name,
-  priority,
-  hiddenRelationshipIds: [],
-  drawingIds: [],
-});
-const place = (boardKey: string, conceptKey: string, x: number) => ({
-  ...dates,
-  id: `nod_${boardKey}-${conceptKey}`,
-  boardId: `brd_${boardKey}`,
-  conceptId: `cpt_${conceptKey}`,
-  x,
-  y: 0,
-  width: 160,
-  height: 48,
-  shape: 'rectangle',
-  color: null,
-  frameId: null,
-});
-
 /** What he could have after a week: two boards that matter, one of them drawn, another one, and single ideas. */
 async function fillDraft(draft: Elsewhere): Promise<void> {
   await createElsewhere(
     draft,
     'concepts',
-    concept('interest', 'Lãi suất'),
-    concept('inflation', 'Lạm phát'),
-    concept('bond', 'Trái phiếu'),
-    concept('fund', 'Quỹ dự phòng', 'high'),
-    concept('risk', 'Rủi ro'),
-    concept('coffee', 'Cà phê ☕'),
+    newConcept('interest', 'Lãi suất'),
+    newConcept('inflation', 'Lạm phát'),
+    newConcept('bond', 'Trái phiếu'),
+    newConcept('fund', 'Quỹ dự phòng', 'high'),
+    newConcept('risk', 'Rủi ro'),
+    newConcept('coffee', 'Cà phê ☕'),
   );
   await createElsewhere(
     draft,
     'boards',
-    board('money', 'Tài chính cá nhân', 'high'),
-    board('odd', 'Nháp linh tinh', 'low'),
+    newBoard('money', 'Tài chính cá nhân', 'high'),
+    newBoard('odd', 'Nháp linh tinh', 'low'),
   );
   await createElsewhere(
     draft,
     'boardNodes',
-    place('money', 'interest', 0),
-    place('money', 'inflation', 240),
-    place('odd', 'inflation', 0),
-    place('odd', 'risk', 240),
+    newPlace('money', 'interest', 0),
+    newPlace('money', 'inflation', 240),
+    newPlace('odd', 'inflation', 0),
+    newPlace('odd', 'risk', 240),
   );
   const shape = { id: 'shape', words: 'Nợ', link: '/concepts/cpt_bond' };
   await drawBoard(draft, { id: 'brd_flow', name: 'Dòng tiền', priority: 'high' }, [shape]);
@@ -272,7 +247,7 @@ test('“Clean up” warns when nothing would be left, and Enter does not agree 
   page,
   server: { inDraft },
 }) => {
-  await createElsewhere(inDraft, 'concepts', concept('coffee', 'Cà phê ☕'));
+  await createElsewhere(inDraft, 'concepts', newConcept('coffee', 'Cà phê ☕'));
   await visit(page, '/draft/knowledge');
   await button(page, 'Clean up…').click();
   await expect(cleaning(page).getByRole('alert')).toContainText('That is everything in Draft');
@@ -417,7 +392,7 @@ test('a backup of Draft brings back Draft, and cannot replace the main workspace
   await button(page, 'Download').click();
   const backup = await started;
   expect(backup.suggestedFilename()).toMatch(/^haostudy-draft-.*\.zip$/);
-  await createElsewhere(inDraft, 'concepts', concept('later', 'Written later'));
+  await createElsewhere(inDraft, 'concepts', newConcept('later', 'Written later'));
 
   await page.goto('/settings/data');
   await page.getByLabel('Backup file').setInputFiles(await backup.path());
@@ -438,7 +413,7 @@ test('the kinds of connection are shared, and say so in both workspaces', async 
 }) => {
   await fillDraft(inDraft);
   await createElsewhere(inDraft, 'relationships', {
-    ...dates,
+    ...DATES,
     id: 'rel_draft',
     sourceId: 'cpt_interest',
     targetId: 'cpt_inflation',

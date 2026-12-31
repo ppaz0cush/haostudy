@@ -16,7 +16,7 @@ import {
   type WorkspaceCollections,
   type WorkspaceInfo,
 } from '@/contract';
-import { COLLECTION_NAMES, type Attachment, type Id } from '@/domain';
+import { COLLECTION_NAMES, type Attachment, type Id, type Leading } from '@/domain';
 import { whenIdle } from '@/shared/lib/when-idle';
 import {
   UnsuitableBatchError,
@@ -207,6 +207,11 @@ export function createServerGateway(
         }
       }
       return mentions;
+    },
+
+    async findLeading(conceptIds) {
+      const path = pathOf(currentId, 'links');
+      return (await connection.send<{ links: Leading[] }>('POST', path, { conceptIds })).links;
     },
 
     searchTexts(query, limit) {

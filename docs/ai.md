@@ -25,13 +25,14 @@ It finds only what is saved on the server. What you have written without a conne
 - "Ask me my weakest questions, and note how well I have answered."
 - "Save a view with all Kafka questions that I have not practiced for a month."
 - "Bring back the concept that I deleted yesterday." Or: "How was this text last week? I want it back."
+- "Delete my board about Kafka, with the concepts that are nowhere else." It tells you first which ones these are.
 - "Make HaoStudy light."
 
 It can create, change and delete concepts, questions, kinds of connections, topics, subpages, templates and saved views, write texts, add files up to about 700 kB, record practice, choose settings, and
 bring back what is in the trash or in the history. What is open in the app shows the changes by itself, within ten seconds, or at once when you come back to it.
 
 **It does not draw. You do,** because you learn by it. No AI makes a board, puts concepts on it, draws, or connects concepts. It sees all of that: every concept on a board with its place and its connections, and every shape of a drawing with its words, what the arrows connect
-and what it leads to, without a screenshot. So it can be your tutor and say what is missing, what does not fit and what you could draw next. It can also rename a board, change its description, priority, topics and pages, and delete it. It cannot see what is in an image.
+and what it leads to, without a screenshot. So it can be your tutor and say what is missing, what does not fit and what you could draw next. It can also rename a board, change its description, priority, topics and pages, and delete it, alone or with the concepts that are only on it (up to 50 things at once, more only in the app). It cannot see what is in an image.
 
 **It works in Draft, too,** with the same connection. Say so, or send it an address from there:
 
