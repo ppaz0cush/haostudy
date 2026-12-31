@@ -46,7 +46,8 @@ has its own. There are two levels, so whatever is in a page has none in it. A co
 
 **Templates are not knowledge.** No table, search, number or practice contains them, but backups, history and trash do. Inserting one copies
 its text, so neither changes the other later. The four that everybody begins with are ordinary records from a migration
-(`starting-templates.ts`), and nothing brings them back when the user has deleted them.
+(`starting-templates.ts`), and nothing brings them back when the user has deleted them. A template can have topics (`topicIds`), in an order: they are what a new
+concept gets that is started with it. They say nothing about the template itself, so a topic does not count or list it.
 
 **Relationships are global, too.** They connect concepts, not nodes. A board shows every relationship between the
 concepts on it, except those hidden on that board. The same pair can be connected several times with different
@@ -79,7 +80,7 @@ inside then (`src/domain/operations/frames.ts`).
 | Delete a concept      | Also deletes its nodes and relationships, and unlinks it from questions and topics |
 | Delete a question     | Also deletes its reviews and attempts. Concepts stay                               |
 | Throw away an attempt | Its review stays                                                                   |
-| Delete a topic        | Deletes the label. Everything filed under it stays                                 |
+| Delete a topic        | Deletes the label, also from templates. Everything filed under it stays            |
 | Delete a page         | Also deletes the pages in it and their views. What is on them stays                |
 | Delete a board        | Deletes its nodes and frames, or its drawing. Concepts and relationships stay      |
 | Delete a frame        | What is in it stays on the board, where it is                                      |
@@ -159,6 +160,10 @@ that is removed stays away, and unlinking the concept or changing its topics cha
 **The advanced filter** (`domain/queries/conditions.ts`) joins conditions with "and" or "or", with one level of groups. It applies in addition to the other
 filters. A condition that is switched off or half chosen is left out before anything is compared, because it would let everything through in an "or". The
 server makes SQL of the same list (`server/shared/conditions.ts`), and `server/shared/filters.test.ts` compares both.
+
+**A filter by days** (`DateFilter` in `domain/queries/date-filter.ts`) is about when something was created or modified: any day, the last days with today as the last of
+them, or from one day to another, where each end can be open. "The last 7 days" is stored like this, and never as a date, so a saved view still means it next year. A day is one of the user's, from
+midnight to midnight where he is. The server cannot know where that is: it takes the time zone that it is told, and UTC otherwise (`server/shared/dates.ts`).
 
 **Fundamentals** are an ordered list of concepts per topic (`fundamentalConceptIds`). A concept can be fundamental
 to several topics.

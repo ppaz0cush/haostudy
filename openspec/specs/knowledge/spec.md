@@ -25,7 +25,7 @@ The app SHALL create a concept from nothing but a name, from any page, and SHALL
 
 ### Requirement: Knowledge table
 
-The app SHALL list all concepts in a table that can be filtered by text, topic, status, priority, document, missing connections and archived state, sorted by several columns, grouped, and adjusted in its columns.
+The app SHALL list all concepts in a table that can be filtered by text, topic, status, priority, document, missing connections, archived state and the days on which they were changed or created, sorted by several columns, grouped, and adjusted in its columns.
 
 #### Scenario: Combined filters
 
@@ -33,6 +33,23 @@ The app SHALL list all concepts in a table that can be filtered by text, topic, 
 - **THEN** a concept is shown if it matches any chosen value of each property
 - **AND** the filter for topics can also find concepts that do not have any of the chosen ones, have none at all, or have some (see `questions`)
 - **AND** the advanced filter joins conditions with "and" and "or", as for questions
+
+#### Scenario: What was changed lately
+
+- **WHEN** the user chooses "Last 7 days" for "Updated", in any table
+- **THEN** it has what was changed today and in the six days before, as days begin and end where the user is
+- **AND** a view that is saved with it means the last seven days whenever it is opened
+
+#### Scenario: From one day to another
+
+- **WHEN** the user chooses two days for "Created" or "Updated", or only one of both
+- **THEN** both days are included, and the side without a day has no limit
+- **AND** nothing is shown when the first day is after the last one
+
+#### Scenario: Views from before there were days
+
+- **WHEN** the app opens or restores such a view
+- **THEN** it shows the same as before, whatever day it is from
 
 #### Scenario: Return to the table
 

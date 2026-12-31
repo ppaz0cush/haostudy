@@ -13,6 +13,7 @@ history, the trash and the settings. Ask it in your own words, for example:
 - "Look at my board about Kafka. What is missing, and what is wrong? Do not tell me the solution, ask me."
 - "Which of my concepts are connected with nothing, and with what could I connect them?"
 - "What did I delete last week?"
+- "Which concepts have I changed in the last seven days?"
 - "Look at this" together with an address that you have copied in the app. Addresses of one paragraph work, too.
 
 It finds only what is saved on the server. What you have written without a connection arrives there when you are online again.

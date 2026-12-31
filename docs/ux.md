@@ -31,6 +31,7 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 | Rows as cards in columns     | Nothing to do: every `TableWorkspace` has it, from its groupings and columns      |
 | Filter                       | `ChoiceFilter` or `FilterButton`, always visible: a filter is one click away      |
 | Filter with "and", "or"      | `AdvancedFilter`: one list of conditions with groups, for what the buttons cannot |
+| Filter by days               | `DateFilterButton`: today, the last days, or from one day to another              |
 | Filter by several links      | `LinkFilter`: contains, does not contain, is empty, is not empty                  |
 | Confirmation with a way back | `toast` with an Undo action. It mentions the trash when knowledge was deleted     |
 | Work that blocks the app     | `showProgress`: a dialog that cannot be closed, only while all data is replaced   |
@@ -56,7 +57,7 @@ Otherwise the text ends up in the next record.
 
 Nothing moves while the user is busy with something else. What comes and goes, such as "Update view", has its space reserved, and
 a number that changes with every keystroke does not stand next to tabs. Opening the side panel makes the page narrower: what wraps
-there would push the content down, so filters that are not in use become icons. Only in a small window do the buttons of a page go on below: what cannot be reached is worse. A title is complete as long as there is room, and what stands
+there would push the content down, so filters that are not in use become icons, first those that are needed less often (`isMinor`). Only in a small window do the buttons of a page go on below: what cannot be reached is worse. A title is complete as long as there is room, and what stands
 behind it gives way first (`PageHeader`).
 
 ## What everything new has

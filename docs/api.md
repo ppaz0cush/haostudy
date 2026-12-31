@@ -57,6 +57,8 @@ api GET '/search?query=cache%20stampede'                # titles, descriptions a
 api GET /concepts/cpt_redis                             # with its text, connections, boards and questions
 api GET '/concepts/cpt_redis?include=document'          # only with its text
 api GET '/questions?topicIds=top_redis&needsPractice=true&sort=practice'
+api GET '/concepts?updated=7&timeZone=Europe/Berlin'   # changed in the last 7 days, today included
+api GET '/boards?created=2027-01-01..2027-01-31'        # from one day to another. Each end can be left out, as in 2027-01-01..
 api GET /views                                          # what the user looks at often. `filter.advanced` is a parameter of /questions, as JSON
 api GET /subpages                                       # the pages that the user has made. /concepts?subpageId=… (or /questions, /boards) has what is on one
 api GET '/graph?of=cpt_redis&depth=2'                   # what is connected to it, over two steps
@@ -83,7 +85,8 @@ api PATCH /concepts/cpt_… -d '{"status":"learning"}'    # everything else stay
 api PATCH /boards/brd_… -d '{"priority":"high"}'        # what is said about a board, not what is on it
 api POST /views -d '{"name":"By status","of":"concepts","display":"board","groupBy":"status"}'   # cards in columns
 api POST /views -d '{"name":"Redis, long ago","of":"questions","filter":{"topicIds":["top_redis"],"notReviewedForDays":30}}'
-api POST /templates -d '{"name":"Incident","markdown":"## What happened\n\n## Why"}'
+api POST /views -d '{"name":"This week","of":"concepts","filter":{"updated":{"type":"last","days":7}}}'
+api POST /templates -d '{"name":"Incident","topicIds":["top_redis"],"markdown":"## What happened\n\n## Why"}'   # with topics for the concepts that start with it
 ```
 
 **One paragraph of a text**, without touching the others:
@@ -100,6 +103,8 @@ says what the user knew on that day.
 ## Rules
 
 - **Only what is sent changes.** A list, such as `topicIds`, is replaced as a whole.
+- **A day is one of the user's,** and only he knows where he is. `updated` and `created` take the days of the `timeZone` that you send, a name such as `Europe/Berlin`, and those of UTC without
+  it. "The last 7 days" is counted when you ask. A saved view has no time zone: the app shows it with the days of the computer that it runs on.
 - **Markdown is GitHub's**, with boxes for hints (`> [!NOTE]`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`) and parts that can be folded
   (`<details>` with a `<summary>`, and a blank line before what is inside). Text within them can be found like any other.
 - **Markdown cannot express everything** that a text can have, such as colors, underlined words or the width of an image. Whoever would
