@@ -129,7 +129,7 @@ The full page of a concept, a wiki or a template SHALL show its text either in f
 
 ### Requirement: Outline
 
-The outline SHALL list all headings of the text with the diagrams of each, and mark the section that is being read. While the page is for writing, the user SHALL be able to add, rename, move and delete sections there, and to add a diagram to one. Each change SHALL be a step that can be undone, and SHALL keep everything else in the text.
+The outline SHALL list all headings of the text with the diagrams of each and the names of their layers, and mark the section that is being read. While the page is for writing, the user SHALL be able to add, rename, move and delete sections there, to add a diagram to one, and to rename diagrams. Each change SHALL be a step that can be undone, and SHALL keep everything else in the text.
 
 #### Scenario: Moving a section
 
@@ -401,13 +401,12 @@ The app SHALL keep an error in the side panel from affecting anything else.
 
 ### Requirement: Drawings
 
-The app SHALL let the user draw boxes, arrows, lines and text, and place images, on a canvas that belongs to the document, and SHALL show the result as a picture within the text. Several drawings about the same thing are the layers of a [diagram](../diagrams/spec.md).
+New drawings in a text are the layers of a [diagram](../diagrams/spec.md). Drawings of their own from before SHALL stay as they are, and can still be changed, resized and copied. The app SHALL let the user draw boxes, arrows, lines and text, and place images, on a canvas that belongs to the document, and SHALL show the result as a picture within the text.
 
 #### Scenario: Insert a drawing
 
-- **WHEN** the user chooses "Drawing" in the block menu
-- **THEN** an empty canvas covers the app, without a tool for drawing by hand
-- **AND** after closing it with "Done" or Esc, the picture is in the text and writing continues below it
+- **WHEN** the user types "/drawing"
+- **THEN** the block menu offers "Diagram", and no drawing of its own
 
 #### Scenario: Change a drawing
 

@@ -64,7 +64,7 @@ export function sectionMenu({
   });
   const addDiagram = () => {
     const taken = diagramsIn(blocks).map((diagram) => diagram.name);
-    const diagram = createDiagramBlock(freeName(name, taken), createEmptyDrawing());
+    const diagram = createDiagramBlock(freeName('Diagram', taken), createEmptyDrawing());
     change('Add diagram', (now) => addToSection(now, blockId, diagram));
     onGo(diagram.id);
   };
