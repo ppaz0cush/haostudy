@@ -11,11 +11,10 @@ export function useKeptScroll<T extends HTMLElement>(name: string) {
   const { key } = useLocation();
   const type = useNavigationType();
   const place = `${name} ${key}`;
-  const [visited, setVisited] = useState({ place, isReturning: false });
-  if (visited.place !== place || (type === NavigationType.Pop && !visited.isReturning)) {
-    const isReturning = type === NavigationType.Pop && kept.has(place);
-    if (visited.place !== place || isReturning) setVisited({ place, isReturning });
-  }
+  // Only once for each visit: as soon as it is shown, there is something to remember for the next one.
+  const arrive = () => ({ place, isReturning: type === NavigationType.Pop && kept.has(place) });
+  const [visited, setVisited] = useState(arrive);
+  if (visited.place !== place) setVisited(arrive());
   const { isReturning } = visited;
 
   useEffect(() => {
