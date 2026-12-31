@@ -10,7 +10,7 @@ import { SettingGroup } from '@/shared/ui/SettingRow';
 import { templateActions, templateMenu } from './template-actions';
 import { JUST_ADDED, TemplateEditor } from './TemplateEditor';
 
-const KIND = IS_WIKI ? 'article' : HAS_QUESTIONS ? 'concept or answer' : 'concept';
+const KIND = HAS_QUESTIONS ? 'concept or answer' : 'concept';
 
 const move = (ids: readonly Id[], id: Id, by: number) =>
   transact({ label: 'Reorder templates' }, (tx) => reorder(tx, 'templates', moveBy(ids, id, by)));
@@ -28,8 +28,12 @@ function TemplateList() {
   const ids = templates.map(({ id }) => id);
   return (
     <SettingGroup
-      title="Templates"
-      description={`What a new text can start with. An empty ${KIND} offers them in this order, and “/” inserts one anywhere. Changing a template does not change the texts that were started with it.`}
+      title={IS_WIKI ? 'Text templates' : 'Templates'}
+      description={
+        IS_WIKI
+          ? 'Pieces of text that “/” inserts anywhere. Templates of whole articles are in the sidebar.'
+          : `What a new text can start with. An empty ${KIND} offers them in this order, and “/” inserts one anywhere. Changing a template does not change the texts that were started with it.`
+      }
     >
       <ul>
         {templates.map((template, index) => (

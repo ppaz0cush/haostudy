@@ -418,5 +418,86 @@ export function exampleRecords(): { records: NewRecord[]; wiki: StoredWikiRecord
     };
     wiki.push({ table: 'layers', id, value: layer });
   });
-  return { records, wiki };
+  const whole = exampleTemplate(now);
+  return {
+    records: [...records, ...whole.records],
+    wiki: [...wiki, ...whole.wiki],
+  };
+}
+
+/** A whole article to begin with: the headings of a design problem, and a diagram with two empty layers. */
+export function exampleTemplate(now = nowIso()): {
+  records: Omit<StoredRecord, 'batch'>[];
+  wiki: StoredWikiRecord[];
+} {
+  const dates = { createdAt: now, updatedAt: now };
+  const id = 'art_example_template';
+  const diagramId = 'dgm_example_template';
+  const markdown = HEADINGS.map((text) => `## ${text}`).join('\n\n');
+  const blocks = markdownToBlocks(markdown, id).flatMap((heading, index): DocBlock[] => [
+    heading,
+    ...(HEADINGS[index] === 'High-level design'
+      ? [{ id: `${id}_diagram`, type: DIAGRAM_BLOCK, props: { diagramId }, children: [] }]
+      : []),
+    emptyLine(`${heading.id}_text`),
+  ]);
+  const documentId = documentIdFor(id);
+  const document = {
+    id: documentId,
+    format: 'blocks',
+    formatVersion: 1,
+    blocks,
+    plainText: documentToPlainText(blocks),
+    ...dates,
+  } as const;
+  const article: Article = {
+    id,
+    parentId: null,
+    title: 'System design',
+    documentId,
+    isTemplate: true,
+    topicIds: [],
+    order: 0,
+    ...dates,
+  };
+  const diagram: Diagram = {
+    id: diagramId,
+    ownerType: 'article',
+    ownerId: id,
+    name: 'Architecture',
+    order: 0,
+    ...dates,
+  };
+  const layers = ['Overview', 'Details'].map((name, order) => {
+    const drawing: Drawing = {
+      id: `drw_example_template_${order}`,
+      content: EMPTY_DRAWING,
+      preview: null,
+      conflicts: [],
+      ...dates,
+    };
+    const layerId = `lay_example_template_${order}`;
+    const layer: DiagramLayer = {
+      id: layerId,
+      diagramId,
+      name,
+      drawingId: drawing.id,
+      order,
+      ...dates,
+    };
+    return { drawing, layer };
+  });
+  return {
+    records: [
+      { table: 'documents', id: documentId, value: document },
+      ...layers.map(
+        ({ drawing }) => ({ table: 'drawings', id: drawing.id, value: drawing }) as const,
+      ),
+    ],
+    wiki: [
+      { table: 'articles', id, value: article },
+      { table: 'diagrams', id: diagramId, value: diagram },
+      ...layers.map(({ layer }) => ({ table: 'layers', id: layer.id, value: layer }) as const),
+    ],
+  };
 }

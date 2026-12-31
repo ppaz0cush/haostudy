@@ -8,7 +8,7 @@ import type {
   RemoteChange,
 } from '../gateway/types';
 import { inStore, request, type StoredRecord } from './browser-store';
-import { exampleRecords } from './example';
+import { exampleRecords, exampleTemplate } from './example';
 import { noteWritten, startWiki } from './store';
 
 const WORKSPACE = 'wiki-trial';
@@ -51,6 +51,19 @@ function isWritten(table: TableName, value: object | null, before: object | unde
   return before ? !isSame((value as Drawing).content, (before as Drawing).content) : false;
 }
 
+/** Those who tried the Wiki before it had templates get the example as well, but only once: it can be deleted. */
+async function addTemplateOnce(): Promise<void> {
+  const mark = { table: 'seeded', id: 'template' };
+  await inStore('readwrite', async (store) => {
+    if (await request(store('wiki').get([mark.table, mark.id]))) return;
+    store('wiki').put({ ...mark, value: {} });
+    const { records, wiki } = exampleTemplate();
+    if (await request(store('wiki').get(['articles', wiki[0]!.id]))) return;
+    for (const record of records) store('records').put({ ...record, batch: null });
+    for (const record of wiki) store('wiki').put(record);
+  });
+}
+
 /**
  * Keeps the trial of the Wiki in this browser, behind the same interface as the server. Everything above it, such as the editor,
  * the canvas, tags and templates, is the real one.
@@ -70,6 +83,7 @@ export const browserGateway: DataGateway = {
         for (const record of wiki) store('wiki').put(record);
       });
     }
+    await addTemplateOnce();
     await startWiki();
     const records = await readAll();
     const collections = Object.fromEntries(

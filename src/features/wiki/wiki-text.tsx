@@ -1,10 +1,19 @@
 import { useNavigate } from 'react-router';
 import { changeWiki, useDocument, useWiki } from '@/data';
-import { isEmptyDocument, patch, type DocBlock, type Id } from '@/domain';
+import {
+  articleTemplates,
+  articleTitle,
+  documentIdFor,
+  isEmptyDocument,
+  patch,
+  type DocBlock,
+  type Id,
+} from '@/domain';
 import { EditableDocument } from '@/features/documents';
 import { saveAsTemplate } from '@/features/templates';
 import { copyLink, routes, type PassageTarget } from '@/navigation';
 import { toast } from '@/shared/ui/toast';
+import { fillFromTemplate } from './template-actions';
 import { setEditing, useIsEditing } from './wiki-view';
 
 /** What `useBlocks` returns until the text is there. */
@@ -37,6 +46,14 @@ export function WikiText({
   const navigate = useNavigate();
   const isEditing = useIsEditing();
   const documentId = useWiki((state) => state[table].get(id)?.documentId ?? null);
+  const articles = useWiki((state) => state.articles);
+  const starters = articleTemplates(articles)
+    .filter((template) => template.id !== id)
+    .map((template) => ({
+      id: template.id,
+      name: articleTitle(template),
+      onStart: () => void fillFromTemplate(id, template),
+    }));
   const entry = useDocument(documentId);
   const isEmpty = !documentId || (entry.status === 'ready' && isEmptyDocument(entry.value.blocks));
   if (isEmpty && !isEditing) {
@@ -55,7 +72,8 @@ export function WikiText({
   }
   return (
     <EditableDocument
-      key={id}
+      // A template brings a text of its own. The editor begins again with it, and also when that is undone.
+      key={documentId === null || documentId === documentIdFor(id) ? id : documentId}
       ownerId={id}
       documentId={documentId}
       onCreate={(created) =>
@@ -63,6 +81,7 @@ export function WikiText({
       }
       onOpenHistory={() => toast({ title: 'The trial of the Wiki keeps no earlier versions' })}
       offersTemplates={table === 'articles'}
+      starters={starters}
       isLast
       onlySection={onlySection}
       isReadOnly={!isEditing}

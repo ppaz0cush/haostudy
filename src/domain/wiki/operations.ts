@@ -2,6 +2,7 @@ import type { Id, IsoDateTime } from '../entities/common';
 import { createId } from '../ids';
 import { lastPlace, moveBy } from '../operations/ordering';
 import type { Article, BoxNote, Diagram, DiagramLayer, WikiTable, WikiTables } from './records';
+import { isInTemplate } from './templates';
 import type { WikiTx } from './transaction';
 import { articleTree, canMoveInto, withDescendants } from './tree';
 
@@ -39,7 +40,8 @@ export function addArticle(
     title = '',
     parentId = null,
     topicIds = [],
-  }: Now & Partial<Pick<Article, 'title' | 'parentId' | 'topicIds'>>,
+    isTemplate = false,
+  }: Now & Partial<Pick<Article, 'title' | 'parentId' | 'topicIds' | 'isTemplate'>>,
 ): Article {
   const id = createId('art');
   const article: Article = {
@@ -47,6 +49,7 @@ export function addArticle(
     parentId,
     title,
     documentId: null,
+    ...(isTemplate && { isTemplate }),
     topicIds,
     order: 0,
     createdAt: now,
@@ -64,9 +67,13 @@ export function moveArticle(
   parentId: Id | null,
   beforeId: Id | null = null,
 ): boolean {
-  if (!tx.get('articles', id) || !canMoveInto(byId(tx.list('articles')), id, parentId))
-    return false;
+  const articles = byId(tx.list('articles'));
+  if (!tx.get('articles', id) || !canMoveInto(articles, id, parentId)) return false;
+  // What comes out of a template is one of its own.
+  const isTemplate = parentId === null && isInTemplate(articles, id);
   if (beforeId !== id) placeAmong(tx, id, parentId, beforeId);
+  const { isTemplate: _none, ...article } = tx.get('articles', id)!;
+  tx.put('articles', isTemplate ? { ...article, isTemplate } : article);
   return true;
 }
 

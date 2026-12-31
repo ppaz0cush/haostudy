@@ -2,7 +2,7 @@ import { FileText } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { readContent, useWiki } from '@/data';
-import { articleLinksIn, articleTitle, type Article, type Id } from '@/domain';
+import { articleLinksIn, articleTitle, withoutTemplates, type Article, type Id } from '@/domain';
 import { routes } from '@/navigation';
 
 interface Mention {
@@ -28,7 +28,7 @@ export function ArticleMentions({ id }: { id: Id }) {
   const [mentions, setMentions] = useState<readonly Mention[]>([]);
   useEffect(() => {
     let isCurrent = true;
-    findMentions(id, articles.values())
+    findMentions(id, withoutTemplates(articles).values())
       .then((found) => isCurrent && setMentions(found))
       .catch(console.warn);
     return () => {

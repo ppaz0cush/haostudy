@@ -1,7 +1,7 @@
 import { File, FileText, Hash, Lightbulb, MessageCircleQuestion, Workflow } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { selectSubpages, selectTopics, useEntities, useWiki, type FoundItem } from '@/data';
-import { excerptOf, markHits, queryWords, rankByText } from '@/domain';
+import { excerptOf, markHits, queryWords, rankByText, withoutTemplates } from '@/domain';
 import { PLACES } from '@/features/subpages';
 import { placeOfArticle, showArticlesWith } from '@/features/wiki';
 import { openTab, peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
@@ -60,14 +60,16 @@ export function useTitleResults(query: string): Result[] {
   if (!query) return commands;
 
   return [
-    ...rankByText(articles.values(), query, ({ title }) => title, LIMIT).map((article): Result => ({
-      id: article.id,
-      group: 'Articles',
-      label: article.title,
-      hint: placeOfArticle(articles, article.id),
-      icon: ICONS.article,
-      run: page(routes.article(article.id)),
-    })),
+    ...rankByText(withoutTemplates(articles).values(), query, ({ title }) => title, LIMIT).map(
+      (article): Result => ({
+        id: article.id,
+        group: 'Articles',
+        label: article.title,
+        hint: placeOfArticle(articles, article.id),
+        icon: ICONS.article,
+        run: page(routes.article(article.id)),
+      }),
+    ),
     ...rankByText(
       [...entities.concepts.values()].filter(isActive),
       query,

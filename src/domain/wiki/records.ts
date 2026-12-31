@@ -8,6 +8,8 @@ export interface Article extends Timestamps {
   title: string;
   /** Null as long as nothing was written. */
   documentId: Id | null;
+  /** A pattern for new articles, with everything in it. Only for one at the top. */
+  isTemplate?: boolean;
   /** Its tags. */
   topicIds: readonly Id[];
   order: number;

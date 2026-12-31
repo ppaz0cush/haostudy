@@ -40,16 +40,49 @@ export const articleLinksIn = (blocks: readonly DocBlock[]): { id: Id; blockId: 
   });
 
 /** What was drawn, with other notes behind its boxes. Everything else stays as it is. */
-export function withNoteLinks(scene: JsonValue, rename: (id: Id) => Id): JsonValue {
-  if (Array.isArray(scene)) return scene.map((part: JsonValue) => withNoteLinks(part, rename));
+export const withNoteLinks = (scene: JsonValue, rename: (id: Id) => Id): JsonValue =>
+  withSceneLinks(scene, (href) => {
+    const link = wikiLink(href);
+    return link?.type === 'note' ? `/notes/${rename(link.id)}` : href;
+  });
+
+/** An address within a copy: whatever it names is called differently there. */
+export const renamedLink = (href: string, ids: ReadonlyMap<Id, Id>): string =>
+  wikiLink(href) ? href.replace(/[\w-]+/g, (name) => ids.get(name) ?? name) : href;
+
+/** What was drawn, with other links behind its boxes. */
+export function withSceneLinks(scene: JsonValue, relink: (href: string) => string): JsonValue {
+  if (Array.isArray(scene)) return scene.map((part: JsonValue) => withSceneLinks(part, relink));
   if (scene === null || typeof scene !== 'object') return scene;
   return Object.fromEntries(
     Object.entries(scene).map(([name, value]) => {
-      const link = name === 'link' && typeof value === 'string' ? wikiLink(value) : null;
-      if (link?.type === 'note') return [name, `/notes/${rename(link.id)}`];
-      return [name, withNoteLinks(value as JsonValue, rename)];
+      if (name === 'link' && typeof value === 'string') return [name, relink(value)];
+      return [name, withSceneLinks(value as JsonValue, relink)];
     }),
   );
+}
+
+/** A text whose links lead somewhere else. */
+export const withTextLinks = (
+  blocks: readonly DocBlock[],
+  relink: (href: string) => string,
+): DocBlock[] =>
+  blocks.map((block) => ({
+    ...block,
+    ...(block.content && { content: relinked(block.content, relink) }),
+    children: withTextLinks(block.children, relink),
+  }));
+
+/** Lines and tables alike. */
+function relinked<T>(content: T, relink: (href: string) => string): T {
+  if (Array.isArray(content)) return content.map((part) => relinked(part, relink)) as T;
+  if (content === null || typeof content !== 'object') return content;
+  return Object.fromEntries(
+    Object.entries(content).map(([name, value]) => [
+      name,
+      name === 'href' && typeof value === 'string' ? relink(value) : relinked(value, relink),
+    ]),
+  ) as T;
 }
 
 export const DIAGRAM_BLOCK = 'diagram';

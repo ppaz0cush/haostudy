@@ -1,5 +1,5 @@
 import { useWiki } from '@/data';
-import { articleTitle, wikiLink, type Id, type Section } from '@/domain';
+import { articleTitle, wikiLink, withoutTemplates, type Id, type Section } from '@/domain';
 import { routes } from '@/navigation';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
@@ -59,7 +59,7 @@ function BoxLinkPicker({
             label: title.trim() || 'Untitled note',
             hint: 'Note',
           })),
-        ...[...articles.values()].map((article) => ({
+        ...[...withoutTemplates(articles).values()].map((article) => ({
           value: routes.article(article.id),
           label: articleTitle(article),
           hint: placeOfArticle(articles, article.id) || 'Article',

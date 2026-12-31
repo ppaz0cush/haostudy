@@ -5,5 +5,6 @@ export * from './operations';
 export * from './pasted-links';
 export * from './records';
 export * from './sections';
+export * from './templates';
 export * from './transaction';
 export * from './tree';

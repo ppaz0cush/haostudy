@@ -7,6 +7,7 @@ import {
   isArticleFiltered,
   matchesArticle,
   NO_ARTICLE_FILTER,
+  withoutTemplates,
   type Article,
   type ArticleFilter,
   type Id,
@@ -35,14 +36,10 @@ import { openPopover } from '@/shared/ui/overlays';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { SelectionBar } from '@/shared/ui/SelectionBar';
-import {
-  articleMenu,
-  chooseTags,
-  createArticle,
-  deleteArticles,
-  renameArticle,
-} from './article-actions';
+import { chooseTags, deleteArticles, renameArticle } from './article-actions';
+import { articleMenu } from './article-menu';
 import { DateFilterButton } from './DateFilterButton';
+import { openNewArticle } from './template-actions';
 import { setArticleFilter, useArticleList } from './wiki-view';
 
 const NOTHING: ReadonlySet<string> = new Set();
@@ -67,7 +64,8 @@ function matching(articles: readonly Article[], filter: ArticleFilter): Article[
 export function ArticlesPage() {
   useDocumentTitle('All articles');
   const navigate = useNavigate();
-  const articles = useWiki((state) => state.articles);
+  const all = useWiki((state) => state.articles);
+  const articles = useMemo(() => withoutTemplates(all), [all]);
   const topics = useEntities((state) => state.topics);
   const { filter, layout } = useArticleList();
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -158,7 +156,11 @@ export function ArticlesPage() {
             : plural(articles.size, 'article')
         }
         actions={
-          <Button variant="primary" icon={Plus} onClick={() => createArticle(navigate)}>
+          <Button
+            variant="primary"
+            icon={Plus}
+            onClick={(event) => openNewArticle(event.currentTarget, navigate)}
+          >
             New article
           </Button>
         }
@@ -257,7 +259,11 @@ export function ArticlesPage() {
               icon={FileText}
               title="No articles yet"
               description="An article has a text, diagrams beside it, and other articles inside of it."
-              action={<Button onClick={() => createArticle(navigate)}>New article</Button>}
+              action={
+                <Button onClick={(event) => openNewArticle(event.currentTarget, navigate)}>
+                  New article
+                </Button>
+              }
             />
           )
         }

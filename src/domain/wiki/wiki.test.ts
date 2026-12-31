@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DocBlock } from '../entities/document';
 import {
   addArticle,
+  addArticleCopy,
   addDiagramTo,
   addSection,
   addDiagram,
@@ -11,6 +12,8 @@ import {
   matchesDate,
   moveArticle,
   moveSection,
+  planArticleCopy,
+  renamedLink,
   nestSection,
   pastedLink,
   patch,
@@ -22,6 +25,8 @@ import {
   startWikiTx,
   wikiLink,
   withNoteLinks,
+  withoutTemplates,
+  withTextLinks,
   type Article,
   type WikiChange,
   type WikiRecords,
@@ -215,6 +220,69 @@ describe('sections are changed with everything below them', () => {
   it('also within another block', () => {
     const folded = { ...block('toggleListItem', {}, 'Fold'), children: blocks };
     expect(outline(removeSection([folded], one)[0]!.children)).toHaveLength(3);
+  });
+});
+
+describe('a template is a whole article', () => {
+  const { tx, changes } = startWikiTx(NOTHING);
+  const plain = addArticle(tx, { now, title: 'Mine' });
+  const template = addArticle(tx, { now, title: 'Pattern', isTemplate: true });
+  const inner = addArticle(tx, { now, title: 'Inner', parentId: template.id });
+  const diagram = addDiagram(tx, {
+    now,
+    ownerType: 'article',
+    ownerId: inner.id,
+    name: 'D',
+    drawingId: 'drw_1',
+  });
+  const records = apply(NOTHING, changes());
+  const after = (edit: (tx: WikiTx) => void) => {
+    const step = startWikiTx(records);
+    edit(step.tx);
+    return apply(records, step.changes());
+  };
+
+  it('and is not among the others, with what is in it', () => {
+    expect([...withoutTemplates(records.articles).keys()]).toEqual([plain.id]);
+  });
+
+  it('and what is taken out of it is one, too', () => {
+    const moved = after((step) => moveArticle(step, inner.id, null));
+    expect(moved.articles.get(inner.id)?.isTemplate).toBe(true);
+    expect([...withoutTemplates(moved.articles).keys()]).toEqual([plain.id]);
+  });
+
+  it('and is copied with everything, under other names', () => {
+    const plan = planArticleCopy(records, template.id, { withInner: true, withDiagrams: true });
+    plan.ids.set('drw_1', 'drw_2');
+    const copied = after((step) => addArticleCopy(step, plan, { title: 'New' }, now));
+    const root = copied.articles.get(plan.ids.get(template.id)!)!;
+    expect(root).toMatchObject({ title: 'New', parentId: null });
+    expect(root.isTemplate).toBeUndefined();
+    expect(copied.articles.get(plan.ids.get(inner.id)!)?.parentId).toBe(root.id);
+    expect(copied.diagrams.get(plan.ids.get(diagram.id)!)?.ownerId).toBe(plan.ids.get(inner.id));
+    expect([...copied.layers.values()].map(({ drawingId }) => drawingId)).toEqual([
+      'drw_1',
+      'drw_2',
+    ]);
+    expect(copied.diagrams.get(diagram.id)?.ownerId).toBe(inner.id);
+  });
+
+  it('and links in it are renamed, but no others', () => {
+    const ids = new Map([
+      ['art_a', 'art_b'],
+      ['one', 'two'],
+      ['dgm_a', 'dgm_b'],
+    ]);
+    expect(renamedLink('/articles/art_a?diagram=dgm_a#one', ids)).toBe(
+      '/articles/art_b?diagram=dgm_b#two',
+    );
+    expect(renamedLink('https://example.com/one', ids)).toBe('https://example.com/one');
+    const link = { type: 'link', href: '/articles/art_a', content: [] } as never;
+    const [first] = withTextLinks([{ ...block('paragraph', {}, ''), content: [link] }], (href) =>
+      renamedLink(href, ids),
+    );
+    expect(first!.content).toMatchObject([{ href: '/articles/art_b' }]);
   });
 });
 

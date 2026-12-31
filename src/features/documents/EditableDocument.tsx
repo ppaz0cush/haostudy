@@ -10,6 +10,7 @@ import { DocumentReader } from './DocumentReader';
 import { MissingText } from './MissingText';
 import type SafeEditor from './SafeEditor';
 import { useShownPassage } from './show-passage';
+import type { Starter } from './StartLine';
 import { useEarlyTyping } from './use-early-typing';
 
 let loadedEditor: typeof SafeEditor | null = null;
@@ -53,6 +54,8 @@ interface EditableDocumentProps {
   isLast?: boolean;
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
+  /** What is offered instead of the templates of texts. */
+  starters?: readonly Starter[];
   /** The heading of the only section that is shown. Everything without it. */
   onlySection?: Id | null;
   /** Shows the text in the same way, but it cannot be changed. */
@@ -90,6 +93,7 @@ function OpenDocument({
   autoFocus,
   isLast,
   offersTemplates,
+  starters,
   onlySection,
   isReadOnly,
   blockActions,
@@ -148,6 +152,7 @@ function OpenDocument({
           autoFocus={autoFocus || startsAgain}
           isLast={isLast}
           offersTemplates={offersTemplates}
+          starters={starters}
           onlySection={onlySection}
           isReadOnly={isReadOnly}
           blockActions={blockActions}

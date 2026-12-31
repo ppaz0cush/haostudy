@@ -9,7 +9,7 @@ import type { Transaction } from '@tiptap/pm/state';
 import { Plus } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { changeWiki, createNewConcept, homeOf, transact, useEntities, useWiki } from '@/data';
-import { addArticle, nowIso, onOneLine, type Id } from '@/domain';
+import { addArticle, nowIso, onOneLine, withoutTemplates, type Id } from '@/domain';
 import { peekHref, routes } from '@/navigation';
 import { IS_WIKI } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
@@ -61,7 +61,7 @@ export function MentionMenu({ editor, ownerId }: { editor: DocumentEditor; owner
       shouldOpen={startsWord}
       getItems={async (query) => {
         const options = IS_WIKI
-          ? articleOptions(query, useWiki.getState().articles, homeOf(ownerId))
+          ? articleOptions(query, withoutTemplates(useWiki.getState().articles), homeOf(ownerId))
           : mentionOptions(query, useEntities.getState(), ownerId);
         // An empty list that is still open would take the next Enter.
         if (options.length === 0) editor.getExtension(SuggestionMenu)?.closeMenu();

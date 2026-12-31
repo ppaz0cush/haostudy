@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   Bot,
   Keyboard,
+  LayoutTemplate,
   Moon,
   PanelLeft,
   Plus,
@@ -9,10 +10,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import type { SubpageScope } from '@/domain';
+import { useWiki } from '@/data';
+import { articleTemplates, articleTitle, type SubpageScope } from '@/domain';
 import { DRAFT_ACTIONS } from '@/features/draft';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
-import { createArticle } from '@/features/wiki';
+import { createArticle, createFromTemplate } from '@/features/wiki';
 import { routes, usePeek } from '@/navigation';
 import { HAS_QUESTIONS, IS_WIKI, SPACE } from '@/shared/config/space';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
@@ -38,6 +40,8 @@ export function useCommands(): Command[] {
   const { open } = usePeek();
   const theme = useResolvedTheme();
   const subpage = useCurrentSubpage();
+  // Only the Wiki has articles.
+  const templates = articleTemplates(useWiki((state) => state.articles));
   /** What is created goes onto the page that is shown, if it can be there. */
   const onPage = (scope: SubpageScope) => (subpage?.scope === scope ? subpage.id : undefined);
   return [
@@ -54,6 +58,12 @@ export function useCommands(): Command[] {
               open: (id) => open({ type: 'concept', id }),
             }),
     },
+    ...templates.map((template) => ({
+      id: `new-from-${template.id}`,
+      label: `New article from “${articleTitle(template)}”`,
+      icon: LayoutTemplate,
+      run: () => void createFromTemplate(template, navigate),
+    })),
     ...(HAS_QUESTIONS
       ? [
           {

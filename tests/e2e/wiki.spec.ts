@@ -28,6 +28,7 @@ async function ready(page: Page): Promise<void> {
 
 async function newArticle(page: Page, title: string): Promise<void> {
   await button(tree(page), 'New article').click();
+  await page.getByRole('menuitem', { name: 'Blank article' }).click();
   await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
   await page.keyboard.type(title);
   await page.keyboard.press('Enter');
@@ -293,6 +294,69 @@ test('headings are changed in the outline, and it can be undone', async ({ page 
   await reloadWiki(page);
   await expect(heading('7) Đánh đổi 🚀')).toBeVisible();
   await expect(heading('Sending')).toBeVisible();
+});
+
+test('a whole article becomes a template, and a template a whole article', async ({ page }) => {
+  await visit(page, EXAMPLE);
+  const templates = page.getByRole('region', { name: 'Templates' });
+  const place = page.getByRole('navigation', { name: 'Place' });
+  await button(page, 'Article actions').click();
+  await page.getByRole('menuitem', { name: 'Save as template…' }).click();
+  await expect(page.getByLabel('Name of the template')).toHaveValue('Design a chat app');
+  await page.getByLabel('Name of the template').fill('Mẫu 🧩');
+  await expect(page.getByText('With the 2 articles inside')).toBeVisible();
+  await button(page, 'Save template').click();
+  await templates.getByRole('link', { name: 'Mẫu 🧩' }).click();
+  await expect(place).toContainText('Template');
+  await expect(text(page)).toContainText('Store first, then deliver');
+
+  await button(page, 'Use template').click();
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await page.keyboard.type('Second chat');
+  await page.keyboard.press('Enter');
+  await expect(place).not.toContainText('Template');
+  await expect(text(page)).toContainText('Store first, then deliver');
+  await expect(diagrams(page)).not.toHaveAttribute('data-diagram', 'dgm_example');
+  // Links lead to the articles in the copy.
+  await text(page).getByRole('link', { name: 'Fan-out' }).click();
+  await expect(place).toContainText('Second chat');
+  await page.keyboard.press('Alt+ArrowLeft');
+  // So do the notes of boxes.
+  await button(diagrams(page), 'Open diagram').click();
+  await ready(page);
+  await button(page, 'Diagram actions').click();
+  await page.getByRole('menuitem', { name: /Notes/ }).hover();
+  await page.getByRole('menuitem', { name: 'Chat server' }).click();
+  await note(page).locator('.bn-editor').click();
+  await page.keyboard.type('Changed here ');
+  await reloadWiki(page);
+  await expect(note(page)).toContainText('Changed here');
+  await page.goto('/wiki/notes/not_example_server');
+  await expect(note(page)).toBeVisible();
+  await expect(note(page)).not.toContainText('Changed here');
+
+  // Templates are not what he has written.
+  await page.goto('/wiki/articles');
+  await expect(rows(page).filter({ hasText: 'Second chat' })).toHaveCount(1);
+  await expect(rows(page).filter({ hasText: 'Mẫu' })).toHaveCount(0);
+});
+
+test('an empty article can start with a template, and undo empties it', async ({ page }) => {
+  await visit(page, '/wiki');
+  await newArticle(page, 'Later');
+  await page
+    .getByRole('group', { name: 'Start with a template' })
+    .getByText('System design')
+    .click();
+  await expect(text(page)).toContainText('Core entities');
+  await expect(diagrams(page)).toHaveCount(1);
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Later');
+  await button(page.getByRole('list', { name: 'Outline' }), 'API').click();
+  await page.keyboard.press('Control+z');
+  await expect(text(page)).not.toContainText('Core entities');
+  await expect(page.getByRole('group', { name: 'Start with a template' })).toBeVisible();
+  await page.keyboard.press('Control+Shift+z');
+  await expect(text(page)).toContainText('Core entities');
 });
 
 test('Main has no articles, and the Wiki nothing of Main', async ({ page }) => {

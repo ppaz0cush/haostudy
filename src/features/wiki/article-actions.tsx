@@ -1,4 +1,3 @@
-import { FilePlus2, FolderInput, Pencil, Tags, Trash2 } from 'lucide-react';
 import type { NavigateFunction } from 'react-router';
 import { changeWiki, undoWikiHandle, useWiki } from '@/data';
 import {
@@ -6,6 +5,7 @@ import {
   ancestorsOf,
   articleTitle,
   deleteArticle,
+  isInTemplate,
   moveArticle,
   NO_ARTICLE_FILTER,
   nowIso,
@@ -14,12 +14,11 @@ import {
   type Article,
   type Id,
 } from '@/domain';
-import { saveAsTemplate } from '@/features/templates';
 import { openTopicPicker } from '@/features/topics';
-import { copyLink, openInNewTab, routes } from '@/navigation';
+import { routes } from '@/navigation';
 import { plural } from '@/shared/lib/format';
 import { live, NOTHING_CHOSEN } from '@/shared/lib/live';
-import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
+import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
 import { confirm, openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
@@ -35,6 +34,11 @@ export const noteTitleBegun = (): void => {
 /** Creates an article without a title, and goes there to write it. */
 export function createArticle(navigate: NavigateFunction, parentId: Id | null = null): void {
   const { id } = changeWiki('Create article', (tx) => addArticle(tx, { now: nowIso(), parentId }));
+  openToWrite(id, navigate, parentId);
+}
+
+/** Goes to an article that was just created, and begins with its title. */
+export function openToWrite(id: Id, navigate: NavigateFunction, parentId: Id | null = null): void {
   if (parentId) setExpanded(parentId, true);
   justCreated = id;
   setEditing(true);
@@ -90,13 +94,14 @@ export const chooseTags = (anchor: PopupAnchor, id: Id): void =>
 
 const TOP = 'top';
 
-function openPlacePicker(anchor: PopupAnchor, id: Id): void {
+export function openPlacePicker(anchor: PopupAnchor, id: Id): void {
   openPopover(anchor, (close) => <PlacePicker id={id} onDone={close} />);
 }
 
 function PlacePicker({ id, onDone }: { id: Id; onDone: () => void }) {
   const articles = useWiki((state) => state.articles);
   const inside = new Set(withDescendants(articles, id));
+  const isTemplate = isInTemplate(articles, id);
   return (
     <OptionPicker
       label="Move into"
@@ -105,7 +110,10 @@ function PlacePicker({ id, onDone }: { id: Id; onDone: () => void }) {
       options={[
         { value: TOP, label: 'Top level' },
         ...[...articles.values()]
-          .filter((article) => !inside.has(article.id))
+          .filter(
+            (article) =>
+              !inside.has(article.id) && isInTemplate(articles, article.id) === isTemplate,
+          )
           .map((article) => ({
             value: article.id,
             label: articleTitle(article),
@@ -119,39 +127,4 @@ function PlacePicker({ id, onDone }: { id: Id; onDone: () => void }) {
       onDone={onDone}
     />
   );
-}
-
-interface ArticleMenuOptions {
-  navigate: NavigateFunction;
-  anchor: PopupAnchor;
-  onRename?: (() => void) | undefined;
-  /** Called before the article disappears. */
-  onDeleted?: ((ids: ReadonlySet<Id>) => void) | undefined;
-}
-
-export function articleMenu(
-  article: Article,
-  { navigate, anchor, onRename, onDeleted }: ArticleMenuOptions,
-): MenuEntry[] {
-  const { id } = article;
-  return [
-    openInNewTab(routes.article(id)),
-    copyLink(routes.article(id)),
-    { type: 'separator' },
-    { label: 'New article inside', icon: FilePlus2, onSelect: () => createArticle(navigate, id) },
-    ...(onRename ? [{ label: 'Rename', icon: Pencil, onSelect: onRename }] : []),
-    { label: 'Tags…', icon: Tags, onSelect: () => chooseTags(anchor, id) },
-    { label: 'Move to…', icon: FolderInput, onSelect: () => openPlacePicker(anchor, id) },
-    saveAsTemplate(article.documentId, anchor, (path) => void navigate(path)),
-    { type: 'separator' },
-    {
-      label: 'Delete',
-      icon: Trash2,
-      danger: true,
-      onSelect: () =>
-        void deleteArticles([id], () =>
-          onDeleted?.(new Set(withDescendants(useWiki.getState().articles, id))),
-        ),
-    },
-  ];
 }

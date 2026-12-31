@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, FilePlus2, Plus } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -14,6 +14,7 @@ import {
   articleTitle,
   articleTree,
   canMoveInto,
+  isInTemplate,
   type Article,
   type Id,
 } from '@/domain';
@@ -22,7 +23,9 @@ import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/Button';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
-import { articleMenu, createArticle, moveArticleTo, renameArticle } from './article-actions';
+import { moveArticleTo, renameArticle } from './article-actions';
+import { articleMenu } from './article-menu';
+import { createFromTemplate, createTemplateArticle, openNewArticle } from './template-actions';
 import { setExpanded, useTree } from './wiki-view';
 
 type Place = 'before' | 'inside' | 'after';
@@ -58,6 +61,7 @@ export function ArticleTree() {
   const canDrop = (over: Article, place: Place): boolean =>
     dragged !== null &&
     dragged !== over.id &&
+    isInTemplate(articles, dragged) === isInTemplate(articles, over.id) &&
     canMoveInto(articles, dragged, place === 'inside' ? over.id : parentIn(tree, over));
 
   const renderRow = (article: Article, level: number) => {
@@ -84,7 +88,8 @@ export function ArticleTree() {
               />
             )
           }
-          onAdd={() => createArticle(navigate, id)}
+          onAdd={(anchor) => openNewArticle(anchor, navigate, id)}
+          onUse={article.isTemplate ? () => void createFromTemplate(article, navigate) : undefined}
           onContextMenu={(event) => {
             event.preventDefault();
             const { clientX: x, clientY: y, currentTarget } = event;
@@ -128,24 +133,46 @@ export function ArticleTree() {
     );
   };
 
-  const first = tree.get(null) ?? [];
+  const top = tree.get(null) ?? [];
+  const first = top.filter(({ isTemplate }) => !isTemplate);
+  const templates = top.filter(({ isTemplate }) => isTemplate);
   return (
-    <section aria-label="Articles" className="mt-2">
-      <div className="flex h-7 items-center pr-0.5 pl-2 text-xs text-fg-faint">
-        <span className="flex-1">Articles</span>
-        <IconButton
-          icon={Plus}
-          size="sm"
-          label="New article"
-          onClick={() => createArticle(navigate)}
-        />
-      </div>
-      {first.length > 0 ? (
-        <ul>{first.map((article) => renderRow(article, 0))}</ul>
-      ) : (
-        <p className="px-2 py-1 text-fg-faint">Nothing here yet. “+” makes the first article.</p>
-      )}
-    </section>
+    <>
+      <section aria-label="Articles" className="mt-2">
+        <div className="flex h-7 items-center pr-0.5 pl-2 text-xs text-fg-faint">
+          <span className="flex-1">Articles</span>
+          <IconButton
+            icon={Plus}
+            size="sm"
+            label="New article"
+            onClick={(event) => openNewArticle(event.currentTarget, navigate)}
+          />
+        </div>
+        {first.length > 0 ? (
+          <ul>{first.map((article) => renderRow(article, 0))}</ul>
+        ) : (
+          <p className="px-2 py-1 text-fg-faint">Nothing here yet. “+” makes the first article.</p>
+        )}
+      </section>
+      <section aria-label="Templates" className="mt-4">
+        <div className="flex h-7 items-center pr-0.5 pl-2 text-xs text-fg-faint">
+          <span className="flex-1">Templates</span>
+          <IconButton
+            icon={Plus}
+            size="sm"
+            label="New template"
+            onClick={() => createTemplateArticle(navigate)}
+          />
+        </div>
+        {templates.length > 0 ? (
+          <ul>{templates.map((template) => renderRow(template, 0))}</ul>
+        ) : (
+          <p className="px-2 py-1 text-fg-faint">
+            “Save as template…” in the menu of an article makes one.
+          </p>
+        )}
+      </section>
+    </>
   );
 }
 
@@ -170,7 +197,9 @@ interface RowProps {
   isRenaming: boolean;
   onRenamed: () => void;
   toggle: ReactNode;
-  onAdd: () => void;
+  onAdd: (anchor: Element) => void;
+  /** For a template: makes an article of it. */
+  onUse: (() => void) | undefined;
   onContextMenu: (event: MouseEvent) => void;
   onDragStart: (event: DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
@@ -191,6 +220,7 @@ function Row({
   onRenamed,
   toggle,
   onAdd,
+  onUse,
   ...events
 }: RowProps) {
   const row = useRef<HTMLDivElement>(null);
@@ -245,13 +275,23 @@ function Row({
           <span className="truncate">{title}</span>
         </Link>
       )}
+      {onUse && (
+        <IconButton
+          icon={FilePlus2}
+          size="sm"
+          label={`New article from ${title}`}
+          tabIndex={-1}
+          onClick={onUse}
+          className="opacity-0 group-hover:opacity-100"
+        />
+      )}
       <IconButton
         icon={Plus}
         size="sm"
         label={`New article in ${title}`}
         // The keyboard has the menu, and does not have to pass twice as many places.
         tabIndex={-1}
-        onClick={onAdd}
+        onClick={(event) => onAdd(event.currentTarget)}
         className="opacity-0 group-hover:opacity-100"
       />
     </div>

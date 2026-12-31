@@ -26,7 +26,7 @@ import { keepOutsideText } from './outside-text';
 import { pasteContent } from './pasted-content';
 import { insertImageFile, storeInsertedImages } from './pasted-images';
 import { continueSection, showPart, showSection } from './shown-part';
-import { StartLine } from './StartLine';
+import { StartLine, type Starter } from './StartLine';
 
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
 
@@ -43,6 +43,8 @@ export interface BlockEditorProps {
   isLast?: boolean;
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
+  /** What is offered instead of the templates of texts. */
+  starters?: readonly Starter[] | undefined;
   /** The heading of the only section that is shown, and can be changed. */
   onlySection?: Id | null | undefined;
   /** Shows the text in the same way, but it cannot be changed. */
@@ -62,6 +64,7 @@ export function BlockEditor({
   autoFocus,
   isLast,
   offersTemplates,
+  starters,
   onlySection = null,
   isReadOnly = false,
   blockActions,
@@ -242,7 +245,9 @@ export function BlockEditor({
             <BlockHandle />
           </BlockActionsContext>
         )}
-        {offersTemplates && !isReadOnly && <StartLine editor={editor} ref={startLine} />}
+        {offersTemplates && !isReadOnly && (
+          <StartLine editor={editor} starters={starters} ref={startLine} />
+        )}
       </BlockNoteView>
     </TextOwner>
   );
