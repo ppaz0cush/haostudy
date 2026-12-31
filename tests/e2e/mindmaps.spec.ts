@@ -33,6 +33,16 @@ const line = (page: Page, text: string) =>
 const label = (page: Page, text: string) => map(page).locator('.map-label', { hasText: text });
 const picture = (scope: Page | Locator) => scope.locator('.mindmap-picture svg');
 
+/** Where it comes to rest: branches glide to their places. */
+async function middleOf(locator: Locator): Promise<{ x: number; y: number }> {
+  await locator.evaluate(async (element) => {
+    const gliding = () => element.closest('.mindmap')!.getAnimations({ subtree: true });
+    while (gliding().length > 0)
+      await Promise.allSettled(gliding().map(({ finished }) => finished));
+  });
+  return centerOf(locator);
+}
+
 const ID = 'brd_map';
 const CENTER = { id: 'center', text: 'Bộ nhớ đệm 🚀' };
 const below = (id: string, text: string, more: object = {}) => ({
@@ -135,7 +145,7 @@ test.describe('a board that is a mindmap', () => {
     await openMap(page);
     await expect(sort(page)).toBeDisabled();
     const [redis, queue] = [await placeOf(page, 'Redis'), await placeOf(page, 'Queue')];
-    const from = await centerOf(branch(page, 'Redis'));
+    const from = await middleOf(branch(page, 'Redis'));
     await drag(page, from, { x: from.x + 60, y: from.y - 220 });
     await expect.poll(() => placeOf(page, 'Redis')).not.toBe(redis);
     expect(await placeOf(page, 'Queue')).toBe(queue);
@@ -172,7 +182,7 @@ test.describe('a board that is a mindmap', () => {
       below('b', 'Queue', { side: 'left' }),
     ]);
     await openMap(page);
-    await drag(page, await centerOf(branch(page, 'Redis')), await centerOf(branch(page, 'Queue')));
+    await drag(page, await middleOf(branch(page, 'Redis')), await middleOf(branch(page, 'Queue')));
     await waitUntilSaved(page);
     const stored = await storedBranches(server);
     expect(stored.map(({ id, parent }) => [id, parent])).toEqual([
@@ -346,25 +356,33 @@ test.describe('branches and the knowledge', () => {
     // Onto the concept that it is connected with: the words are on the branch now.
     await drag(
       page,
-      await centerOf(branch(page, 'Hash Slots')),
-      await centerOf(branch(page, 'Redis Cluster')),
+      await middleOf(branch(page, 'Hash Slots')),
+      await middleOf(branch(page, 'Redis Cluster')),
     );
     await expect(line(page, 'uses')).toHaveCount(0);
     await expect(label(page, 'uses')).toBeVisible();
     // And onto one that it has nothing to do with: nothing new is connected.
     await drag(
       page,
-      await centerOf(branch(page, 'Apache Kafka')),
-      await centerOf(branch(page, 'Redis Cluster')),
+      await middleOf(branch(page, 'Apache Kafka')),
+      await middleOf(branch(page, 'Redis Cluster')),
     );
     await waitUntilSaved(page);
     expect(await count()).toBe(before);
+    const stored = await storedBranches(server);
+    expect(stored.map(({ id, parent }) => [id, parent])).toEqual([
+      ['center', undefined],
+      ['a', 'center'],
+      ['b', 'a'],
+      ['c', 'a'],
+    ]);
 
     await branch(page, 'Apache Kafka').click();
     await bar(page).getByRole('button', { name: 'Connect' }).click();
     await branch(page, 'Redis Cluster').click();
     await page.getByRole('menuitem', { name: 'depends on' }).click();
-    await expect(label(page, 'depends on')).toBeVisible();
+    // As it reads from the branch above.
+    await expect(label(page, 'required by')).toBeVisible();
     await waitUntilSaved(page);
     expect(await count()).toBe(before + 1);
 
@@ -372,7 +390,7 @@ test.describe('branches and the knowledge', () => {
     await map(page).focus();
     await page.keyboard.press('Control+z');
     await page.keyboard.press('Control+z');
-    await expect(label(page, 'depends on')).toHaveCount(0);
+    await expect(label(page, 'required by')).toHaveCount(0);
     await waitUntilSaved(page);
     expect(await count()).toBe(before);
     await expect(branches(page)).toHaveCount(4);
