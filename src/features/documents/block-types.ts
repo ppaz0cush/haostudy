@@ -25,7 +25,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { CALLOUT_BLOCK, CALLOUT_KINDS, DIAGRAM_BLOCK, DRAWING_BLOCK } from '@/domain';
-import { IS_WIKI } from '@/shared/config/space';
 import { CALLOUT_LOOK } from './callout-look';
 
 /** Something that the "/" menu offers. */
@@ -129,11 +128,11 @@ const DIAGRAM: BlockType = {
   icon: Workflow,
   type: DIAGRAM_BLOCK,
   hint: 'With layers and notes',
-  aliases: ['layers', 'whiteboard', 'canvas', 'architecture', 'design', 'boxes'],
+  aliases: ['layers', 'boxes', 'levels'],
 };
 
 const MEDIA: readonly BlockType[] = [
-  ...(IS_WIKI ? [DIAGRAM] : []),
+  DIAGRAM,
   {
     label: 'Drawing',
     icon: PenTool,

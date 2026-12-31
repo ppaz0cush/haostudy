@@ -485,7 +485,7 @@ test('concepts that were copied in one workspace are not placed on a board of th
   await page.keyboard.press('Control+c');
   await openInDraft(page, 'money');
   await page.keyboard.press('Control+v');
-  await expect(notice(page, 'These concepts are in the main workspace')).toBeVisible();
+  await expect(notice(page, 'These concepts are in another workspace')).toBeVisible();
   await expect(page.locator('.react-flow__node')).toHaveCount(2);
 });
 

@@ -5,25 +5,27 @@ import {
 import { SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
 import type { Transaction } from '@tiptap/pm/state';
 import { LayoutTemplate } from 'lucide-react';
-import { useNavigate } from 'react-router';
-import { homeOf, selectTemplates, useEntities } from '@/data';
+import { use } from 'react';
+import { selectTemplates, useEntities } from '@/data';
 import {
+  createDiagramBlock,
   DIAGRAM_BLOCK,
+  diagramsIn,
   DRAWING_BLOCK,
+  freeName,
+  readDiagram,
   sectionsOf,
   sectionWith,
-  type Id,
   type Template,
 } from '@/domain';
 import { createEmptyDrawing, openDrawing } from '@/features/drawings';
-import { routes } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
 import { BLOCK_GROUPS, EMOJI, findBlockTypes, type BlockType } from './block-types';
-import { createDiagram } from './diagrams';
-import { fromEditor, type DocumentEditor } from './editor-schema';
+import { fromEditor, toEditor, type DocumentEditor } from './editor-schema';
 import { insertTemplate } from './insert-template';
 import { isMentioning, startsWord } from './MentionMenu';
+import { openDiagram, TextPlaceContext } from './open-diagram';
 
 interface Entry extends BlockType {
   /** Shown above the first one of its group. */
@@ -31,19 +33,34 @@ interface Entry extends BlockType {
   template?: Template;
 }
 
-function sectionAtCursor(editor: DocumentEditor): string | undefined {
+/** It is called like the section that it is made for, and begins with one empty layer. */
+function newDiagram(editor: DocumentEditor) {
   const blocks = fromEditor(editor.document);
-  return sectionWith(blocks, sectionsOf(blocks), editor.getTextCursorPosition().block.id)?.text;
+  const { id } = editor.getTextCursorPosition().block;
+  const section = sectionWith(blocks, sectionsOf(blocks), id)?.text;
+  const taken = diagramsIn(blocks).map(({ name }) => name);
+  return createDiagramBlock(freeName(section || 'Diagram', taken), createEmptyDrawing());
 }
 
 /** What "/" offers: everything in groups, or what fits to the letters behind it. */
-export function BlockMenu({ editor, ownerId }: { editor: DocumentEditor; ownerId: Id }) {
-  const navigate = useNavigate();
+export function BlockMenu({
+  editor,
+  onInserted,
+}: {
+  editor: DocumentEditor;
+  /** Stores the text, before something opens that is a part of it. */
+  onInserted: () => void;
+}) {
+  const place = use(TextPlaceContext);
   const addDiagram = () => {
-    const homeId = homeOf(ownerId);
-    const { id: diagramId, ownerType } = createDiagram(homeId, sectionAtCursor(editor));
-    insertOrUpdateBlockForSlashMenu(editor, { type: DIAGRAM_BLOCK, props: { diagramId } });
-    if (ownerType === 'article') void navigate(routes.article(homeId, { diagramId }));
+    const diagram = newDiagram(editor);
+    const [packed] = toEditor([diagram]);
+    const { id } = insertOrUpdateBlockForSlashMenu(editor, {
+      type: packed!.type,
+      props: packed!.props,
+    } as never);
+    onInserted();
+    openDiagram(place, readDiagram({ ...diagram, id }));
   };
   const templates = useEntities(selectTemplates).map((template) => ({
     label: template.name,

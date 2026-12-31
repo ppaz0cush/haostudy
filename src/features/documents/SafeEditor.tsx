@@ -1,13 +1,7 @@
 import { useEffect, useEffectEvent } from 'react';
-import { BLOCK_KINDS, DIAGRAM_BLOCK, unknownContent, type BlockKind } from '@/domain';
-import { IS_WIKI } from '@/shared/config/space';
+import { unknownContent } from '@/domain';
 import { BlockEditor, type BlockEditorProps } from './BlockEditor';
 import { DocumentReader } from './DocumentReader';
-
-/** Only articles have diagrams. */
-const KINDS: Readonly<Record<string, BlockKind>> = IS_WIKI
-  ? { ...BLOCK_KINDS, [DIAGRAM_BLOCK]: { content: 'none', props: { diagramId: 'text' } } }
-  : BLOCK_KINDS;
 
 const names = new Intl.ListFormat('en-GB');
 
@@ -18,7 +12,7 @@ const names = new Intl.ListFormat('en-GB');
  */
 export default function SafeEditor(props: BlockEditorProps) {
   const blocks = props.stored ?? [];
-  const unknown = unknownContent(blocks, KINDS);
+  const unknown = unknownContent(blocks);
   if (unknown.length === 0) return <BlockEditor {...props} />;
   return (
     <>

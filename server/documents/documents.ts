@@ -1,10 +1,17 @@
-import { isEmptyDocument, replaceWithMarkdown, type DocBlock, type Id } from '@/domain';
+import {
+  isEmptyDocument,
+  markdownToBlocks,
+  replaceWithMarkdown,
+  type DocBlock,
+  type Id,
+} from '@/domain';
 import type { TableName } from '@/contract';
 import { ApiError } from '../http/errors';
 import { edit, requireExpected, type Editor } from '../shared/edit';
 import type { Selection } from '../shared/selection';
 import { requireVersion, type Step } from '../shared/steps';
 import { acceptBlocks, blocksById } from './blocks';
+import { withMarkdownInside } from './diagrams';
 import { withLeftOut } from './left-out';
 import { linksToOutside } from './outside';
 import { partsOf, replaceIn, withoutNested } from './parts';
@@ -230,6 +237,15 @@ export function blockReplacement(
       let written: DocBlock[] = [];
       let removed: DocBlock[] = [];
       const blocks = replaceIn(before, blockId, (block) => {
+        const inside =
+          markdown !== undefined &&
+          withMarkdownInside(block, markdownToBlocks(markdown, idPrefix), idPrefix);
+        if (inside) {
+          if (!discardFormatting) requireNothingLost(inside.endangered);
+          written = [inside.block];
+          removed = [block];
+          return written;
+        }
         const own = withoutNested(block);
         let keepsNested = !keepsLeftOut && sent[0]?.children === undefined;
         if (markdown === undefined) {

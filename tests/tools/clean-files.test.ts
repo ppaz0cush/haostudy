@@ -123,7 +123,10 @@ it('deletes what was taken out of a text, once nothing has used it for 30 days',
   expect(await query(PUT_ASIDE)).toEqual(putAside);
 });
 
-it('deletes what nothing in Draft uses, and leaves what only Draft still shows', async () => {
+it.each([
+  ['Draft', 'draft-current'],
+  ['the Wiki', 'current-wiki'],
+])('deletes what nothing in %s uses, and leaves what only that still shows', async (_, status) => {
   const folder = await filledData();
   const add = async (name: string, ...statuses: string[]) => {
     const sha256 = sha256Of(name);
@@ -133,16 +136,17 @@ it('deletes what nothing in Draft uses, and leaves what only Draft still shows',
     changeByHand(folder, "INSERT INTO files VALUES (?, 1, '2020-01-01T00:00:00.000Z')", sha256);
     const record = `INSERT INTO attachments SELECT id, 'att_${name}', ?, 'text/plain', 1, ?, created_at, 0
       FROM workspaces WHERE status = ?`;
-    for (const status of statuses) changeByHand(folder, record, name, sha256, status);
+    for (const each of statuses) changeByHand(folder, record, name, sha256, each);
   };
-  // A backup was restored in both, and only Draft still shows this image.
-  await add('shown', 'current', 'draft-current');
-  await add('unshown', 'draft-current');
+  // A backup was restored in both, and only this one still shows the image.
+  await add('shown', 'current', status);
+  await add('unshown', status);
   changeByHand(
     folder,
     `INSERT INTO documents (workspace_id, id, format, format_version, blocks, plain_text, created_at, updated_at, revision, written_by)
-     SELECT id, 'doc_draft', 'blocknote', 1, ?, '', created_at, created_at, 1, 'browser' FROM workspaces WHERE status = 'draft-current'`,
+     SELECT id, 'doc_shows', 'blocknote', 1, ?, '', created_at, created_at, 1, 'browser' FROM workspaces WHERE status = ?`,
     JSON.stringify([{ type: 'image', props: { url: 'attachment:att_shown' } }]),
+    status,
   );
   makeFilesOld(folder);
 
@@ -154,9 +158,9 @@ it('deletes what nothing in Draft uses, and leaves what only Draft still shows',
   });
   const { db, close } = await openLocal(folder);
   const left = db.prepare(
-    `SELECT a.id FROM attachments a JOIN workspaces w ON w.id = a.workspace_id WHERE w.status = 'draft-current'`,
+    `SELECT a.id FROM attachments a JOIN workspaces w ON w.id = a.workspace_id WHERE w.status = ?`,
   );
-  expect(left.all()).toEqual([{ id: 'att_shown' }]);
+  expect(left.all(status)).toEqual([{ id: 'att_shown' }]);
   await close();
   expect(await listFiles(folder)).toContain(keyOfFile(sha256Of('shown')));
 });

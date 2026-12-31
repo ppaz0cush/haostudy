@@ -2,6 +2,7 @@ import { useEntities } from '@/data';
 import {
   COLORS,
   NODE_SHAPES,
+  SPACES,
   type CopiedConcepts,
   type PastedConcepts,
   type Space,
@@ -16,7 +17,7 @@ const FORMAT = 'application/x-haostudy-concepts';
 
 /** Any website can put something with this name into the clipboard. */
 const copied: z.ZodType<CopiedConcepts & { space: Space }> = z.object({
-  space: z.enum(['main', 'draft']).default('main'),
+  space: z.enum(SPACES).default('main'),
   nodes: z
     .array(
       z.object({
@@ -40,7 +41,7 @@ export function writeCopied(data: DataTransfer, concepts: CopiedConcepts): void 
   data.setData(FORMAT, JSON.stringify({ space: SPACE, ...concepts }));
 }
 
-/** Null when something else was copied. Both workspaces have concepts of their own, so those of the other one cannot be placed here. */
+/** Null when something else was copied. Each workspace has concepts of its own, so those of another one cannot be placed here. */
 export function readCopied(data: DataTransfer): CopiedConcepts | 'elsewhere' | null {
   try {
     const { space, ...concepts } = copied.parse(JSON.parse(data.getData(FORMAT)));
@@ -53,8 +54,8 @@ export function readCopied(data: DataTransfer): CopiedConcepts | 'elsewhere' | n
 export const tellAboutElsewhere = (): void =>
   toast({
     id: 'pasted',
-    title: `These concepts are in ${SPACE === 'draft' ? 'the main workspace' : 'Draft'}`,
-    description: 'Both workspaces are separate, so they cannot be placed on this board.',
+    title: 'These concepts are in another workspace',
+    description: 'The workspaces are separate, so they cannot be placed on this board.',
   });
 
 /** Says why something that was copied has not appeared. */

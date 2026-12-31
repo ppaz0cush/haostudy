@@ -11,6 +11,7 @@ import {
   withStoredLinks,
   type DocBlock,
   type Id,
+  type Template,
 } from '@/domain';
 import { SPACE } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
@@ -22,7 +23,6 @@ import { keyOf, SHORTCUTS } from '@/shared/shortcuts';
 import { BlockActionsContext, BlockHandle, type BlockActions } from './BlockHandle';
 import { BlockMenu } from './BlockMenu';
 import { useFollowLink } from '@/navigation';
-import { TextOwner } from './DiagramBlock';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
 import { continueBelow, continueLastLine, openAroundCursor, typeInto } from './cursor';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
@@ -34,7 +34,7 @@ import { keepOutsideText } from './outside-text';
 import { pasteContent } from './pasted-content';
 import { insertImageFile, storeInsertedImages } from './pasted-images';
 import { continueSection, showPart, showSection } from './shown-part';
-import { StartLine, type Starter } from './StartLine';
+import { StartLine } from './StartLine';
 
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
 
@@ -51,8 +51,8 @@ export interface BlockEditorProps {
   isLast?: boolean;
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
-  /** What is offered instead of the templates of texts. */
-  starters?: readonly Starter[] | undefined;
+  /** After the text was started with a template. */
+  onStart?: ((template: Template) => void) | undefined;
   /** The heading of the only section that is shown, and can be changed. */
   onlySection?: Id | null | undefined;
   /** Shows the text in the same way, but it cannot be changed. */
@@ -72,7 +72,7 @@ export function BlockEditor({
   autoFocus,
   isLast,
   offersTemplates,
-  starters,
+  onStart,
   onlySection = null,
   isReadOnly = false,
   blockActions,
@@ -170,94 +170,92 @@ export function BlockEditor({
   const [startsEmpty] = useState(() => offersTemplates && isEmptyDocument(stored ?? []));
 
   return (
-    <TextOwner value={ownerId}>
-      <BlockNoteView
-        editor={editor}
-        theme={theme}
-        editable={!isReadOnly}
-        onChange={() => save.call()}
-        onBlur={() => save.flush()}
-        onDropCapture={(event) => {
-          if (isReadOnly) return;
-          if (insertImageFile(event.nativeEvent, editor)) {
-            event.preventDefault();
-            event.stopPropagation();
-          } else {
-            // The editor gets the event after this handler.
-            const insertion = new Promise((resolve) => setTimeout(resolve));
-            finishBeforeLeaving(
-              storeInsertedImages(
-                editor,
-                () => insertion,
-                () => latest.current.save(),
-              ),
-            );
-          }
-        }}
-        onMouseDownCapture={(event) => {
-          if (isReadOnly) return;
-          if (onlySection && (event.target as Element).matches('.bn-editor')) {
-            const last = [
-              ...event.currentTarget.querySelectorAll('.bn-block-outer:not(.doc-hidden)'),
-            ].at(-1);
-            if (last && event.clientY < last.getBoundingClientRect().bottom) return;
-            continueSection(editor);
-            event.preventDefault();
-            event.stopPropagation();
-            return;
-          }
-          // The editor would add an empty line with each click below the text.
-          if (!(event.target as Element).matches('.bn-trailing-block')) return;
-          if (!continueLastLine(editor)) return;
+    <BlockNoteView
+      editor={editor}
+      theme={theme}
+      editable={!isReadOnly}
+      onChange={() => save.call()}
+      onBlur={() => save.flush()}
+      onDropCapture={(event) => {
+        if (isReadOnly) return;
+        if (insertImageFile(event.nativeEvent, editor)) {
           event.preventDefault();
           event.stopPropagation();
-        }}
-        onKeyDownCapture={(event) => {
-          if (event.target !== editor.domElement) return;
-          if (startLine.current && keyOf(event.nativeEvent) === SHORTCUTS.startWith.keys) {
-            startLine.current.querySelector('button')?.focus();
-          } else {
-            if (event.key !== 'Enter') return;
-            // While Chinese is typed, for example, Enter chooses the characters.
-            if (event.nativeEvent.isComposing) return;
-            prepareEnter(editor);
-            if (!openSelectedDrawing(editor)) return;
-          }
+        } else {
+          // The editor gets the event after this handler.
+          const insertion = new Promise((resolve) => setTimeout(resolve));
+          finishBeforeLeaving(
+            storeInsertedImages(
+              editor,
+              () => insertion,
+              () => latest.current.save(),
+            ),
+          );
+        }
+      }}
+      onMouseDownCapture={(event) => {
+        if (isReadOnly) return;
+        if (onlySection && (event.target as Element).matches('.bn-editor')) {
+          const last = [
+            ...event.currentTarget.querySelectorAll('.bn-block-outer:not(.doc-hidden)'),
+          ].at(-1);
+          if (last && event.clientY < last.getBoundingClientRect().bottom) return;
+          continueSection(editor);
           event.preventDefault();
           event.stopPropagation();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Backspace') openAroundCursor(editor);
-        }}
-        slashMenu={false}
-        formattingToolbar={false}
-        linkToolbar={false}
-        sideMenu={!blockActions && !isReadOnly}
-        className={cn(
-          'doc-editor',
-          isLast && 'doc-editor-last',
-          onlySection && 'doc-editor-part',
-          startsEmpty && 'doc-editor-start',
-        )}
-        data-testid="document-editor"
-      >
-        {!isReadOnly && (
-          <>
-            <BlockMenu editor={editor} ownerId={ownerId} />
-            <MentionMenu editor={editor} ownerId={ownerId} />
-            <EditorToolbar />
-            <LinkBar />
-          </>
-        )}
-        {blockActions && !isReadOnly && (
-          <BlockActionsContext value={blockActions}>
-            <BlockHandle />
-          </BlockActionsContext>
-        )}
-        {offersTemplates && !isReadOnly && (
-          <StartLine editor={editor} starters={starters} ref={startLine} />
-        )}
-      </BlockNoteView>
-    </TextOwner>
+          return;
+        }
+        // The editor would add an empty line with each click below the text.
+        if (!(event.target as Element).matches('.bn-trailing-block')) return;
+        if (!continueLastLine(editor)) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onKeyDownCapture={(event) => {
+        if (event.target !== editor.domElement) return;
+        if (startLine.current && keyOf(event.nativeEvent) === SHORTCUTS.startWith.keys) {
+          startLine.current.querySelector('button')?.focus();
+        } else {
+          if (event.key !== 'Enter') return;
+          // While Chinese is typed, for example, Enter chooses the characters.
+          if (event.nativeEvent.isComposing) return;
+          prepareEnter(editor);
+          if (!openSelectedDrawing(editor)) return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Backspace') openAroundCursor(editor);
+      }}
+      slashMenu={false}
+      formattingToolbar={false}
+      linkToolbar={false}
+      sideMenu={!blockActions && !isReadOnly}
+      className={cn(
+        'doc-editor',
+        isLast && 'doc-editor-last',
+        onlySection && 'doc-editor-part',
+        startsEmpty && 'doc-editor-start',
+      )}
+      data-testid="document-editor"
+    >
+      {!isReadOnly && (
+        <>
+          <BlockMenu editor={editor} onInserted={save.flush} />
+          <MentionMenu editor={editor} ownerId={ownerId} />
+          <EditorToolbar />
+          <LinkBar />
+        </>
+      )}
+      {blockActions && !isReadOnly && (
+        <BlockActionsContext value={blockActions}>
+          <BlockHandle />
+        </BlockActionsContext>
+      )}
+      {offersTemplates && !isReadOnly && (
+        <StartLine editor={editor} onStart={onStart} ref={startLine} />
+      )}
+    </BlockNoteView>
   );
 }

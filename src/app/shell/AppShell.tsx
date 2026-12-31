@@ -1,13 +1,14 @@
 import { lazy, Suspense } from 'react';
 import { Outlet, useNavigate } from 'react-router';
-import { persistence, redo, redoWiki, undo, undoWiki } from '@/data';
+import { persistence, redo, undo } from '@/data';
 import { AccessDialog } from '@/features/account';
+import { useOpenDiagram } from '@/features/documents';
 import { CleanUpDialog } from '@/features/draft';
 import { DrawingHost, useOpenDrawing } from '@/features/drawings';
 import { HistoryHost } from '@/features/history';
 import { useOpenTab } from '@/features/open-tab';
-import { useIsAlone } from '@/features/wiki';
-import { IS_WIKI, SPACE } from '@/shared/config/space';
+import { DiagramHost, useIsAlone } from '@/features/reading';
+import { SPACE } from '@/shared/config/space';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { OverlayHost } from '@/shared/ui/OverlayHost';
@@ -28,6 +29,7 @@ export function AppShell() {
   const dialog = useDialogs((state) => state.open);
   const closeDialog = () => useDialogs.setState({ open: null });
   const isDrawing = useOpenDrawing((state) => state.id !== null);
+  const isDiagramOpen = useOpenDiagram((state) => state.open !== null);
   const isAlone = useIsAlone();
   useGlobalShortcuts();
   useOpenTab();
@@ -35,7 +37,7 @@ export function AppShell() {
   return (
     <>
       <CommandShortcuts />
-      <div className="flex h-full" inert={isDrawing}>
+      <div className="flex h-full" inert={isDrawing || isDiagramOpen}>
         {!isAlone && <Sidebar />}
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1">
@@ -48,6 +50,7 @@ export function AppShell() {
           <SaveErrorBar />
         </div>
       </div>
+      <DiagramHost notice={<SaveErrorBar />} />
       <DrawingHost notice={<SaveErrorBar />} />
       <OverlayHost />
       <HistoryHost />
@@ -71,10 +74,8 @@ function useGlobalShortcuts(): void {
     inInputs: true,
   });
   useShortcut(SHORTCUTS.save.keys, () => void persistence.flush(), { ...fallback, inInputs: true });
-  const takeBack = IS_WIKI ? undoWiki : undo;
-  const bringBack = IS_WIKI ? redoWiki : redo;
-  useShortcut(SHORTCUTS.undo.keys, () => toastUndo('undone', takeBack()), fallback);
-  useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => toastUndo('redone', bringBack()), fallback);
+  useShortcut(SHORTCUTS.undo.keys, () => toastUndo('undone', undo()), fallback);
+  useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => toastUndo('redone', redo()), fallback);
   // The browser does the same, but not where something else takes these keys, such as a drawing.
   const navigate = useNavigate();
   const everywhere = { ...fallback, inInputs: true };

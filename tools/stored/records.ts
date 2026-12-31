@@ -26,7 +26,7 @@ export interface WorkspaceRow extends Pick<StoredWorkspace, 'id' | 'status'> {
   keptAt: string | null;
 }
 
-/** Those of the main workspace and of Draft. */
+/** Those of all workspaces, the main one first. */
 export const readWorkspaces = (db: DatabaseSync): WorkspaceRow[] =>
   (
     db

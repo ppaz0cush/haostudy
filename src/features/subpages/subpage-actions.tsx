@@ -1,10 +1,9 @@
-import { changeWiki, transact, undoHandle, undoWikiHandle, useEntities, useWiki } from '@/data';
+import { transact, undoHandle, useEntities } from '@/data';
 import {
   createSubpage,
   deleteSubpage,
   moveBy,
   moveSubpage,
-  putArticlesOn,
   putOnSubpages,
   reorder,
   subpagesIn,
@@ -13,7 +12,6 @@ import {
   type Subpage,
   type SubpageScope,
 } from '@/domain';
-import { IS_WIKI } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { live, NOTHING_CHOSEN, type Live } from '@/shared/lib/live';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
@@ -27,16 +25,13 @@ const nameOf = (id: Id): string => useEntities.getState().subpages.get(id)?.name
 
 const NONE: readonly Id[] = [];
 
-/** What is listed on pages: records of this kind, or the wikis. */
 const recordsOf = (
   scope: SubpageScope,
 ): ReadonlyMap<Id, { subpageIds: readonly Id[] } & ({ title: string } | { name: string })> =>
-  IS_WIKI ? useWiki.getState().articles : useEntities.getState()[scope];
+  useEntities.getState()[scope];
 
 const pagesOf = (scope: SubpageScope, id: Id): Live<readonly Id[]> =>
-  IS_WIKI
-    ? live(useWiki, ({ articles }) => articles.get(id)?.subpageIds ?? NONE)
-    : live(useEntities, (state) => state[scope].get(id)?.subpageIds ?? NONE);
+  live(useEntities, (state) => state[scope].get(id)?.subpageIds ?? NONE);
 
 function put(
   label: string,
@@ -45,10 +40,8 @@ function put(
   change: { add?: readonly Id[]; remove?: readonly Id[] },
   undoScope?: string,
 ): void {
-  if (IS_WIKI) changeWiki(label, (tx) => putArticlesOn(tx, ids, change));
-  else transact({ label, scope: undoScope }, (tx) => putOnSubpages(tx, scope, ids, change));
+  transact({ label, scope: undoScope }, (tx) => putOnSubpages(tx, scope, ids, change));
 }
-const undoPut = (undoScope?: string) => (IS_WIKI ? undoWikiHandle() : undoHandle(undoScope));
 
 function describe(scope: SubpageScope, ids: readonly Id[]): string {
   const [id] = ids;
@@ -84,7 +77,7 @@ export const subpageActions = {
     transact({ label: 'Delete page' }, (tx) => deleteSubpage(tx, id));
     toast({
       title: `Deleted page “${name}”${inside > 0 ? ` and ${plural(inside, 'page')} in it` : ''}`,
-      description: `${IS_WIKI ? '' : 'It is in the trash, with its views. '}What was on it is still in ${PLACES[scope].name}.`,
+      description: `It is in the trash, with its views. What was on it is still in ${PLACES[scope].name}.`,
       action: { label: 'Undo', onClick: undoHandle() },
     });
   },
@@ -94,7 +87,7 @@ export const subpageActions = {
     put('Add to page', scope, ids, { add: [subpageId] }, undoScope);
     toast({
       title: `Added ${describe(scope, ids)} to “${nameOf(subpageId)}”`,
-      action: { label: 'Undo', onClick: undoPut(undoScope) },
+      action: { label: 'Undo', onClick: undoHandle(undoScope) },
     });
   },
 
@@ -103,7 +96,7 @@ export const subpageActions = {
     toast({
       title: `Removed ${describe(scope, ids)} from “${name}”`,
       description: `${ids.length === 1 ? 'It is' : 'They are'} still in ${PLACES[scope].name}.`,
-      action: { label: 'Undo', onClick: undoPut() },
+      action: { label: 'Undo', onClick: undoHandle() },
     });
   },
 

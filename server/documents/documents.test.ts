@@ -393,3 +393,104 @@ it('keeps a text as it was before each job of a program, however fast they follo
   expect(await Promise.all(plainTexts)).toEqual(['Two', 'One']);
   expect(earlier.map(({ writtenBy }) => writtenBy)).toEqual(['key: Copilot', 'key: Copilot']);
 });
+
+describe('a diagram in a text', () => {
+  const layer = (name: string): DocBlock => ({
+    id: name,
+    type: 'drawing',
+    props: { drawingId: `drw_${name}`, caption: name },
+    children: [],
+  });
+  const note = (key: string, title: string, children: DocBlock[] = []): DocBlock => ({
+    ...paragraph(`note_${key}`, title, { children }),
+    type: 'boxNote',
+    props: { key },
+  });
+  const DIAGRAM: DocBlock = {
+    id: 'diagram',
+    type: 'diagram',
+    props: { name: 'Plan' },
+    children: [
+      layer('overview'),
+      layer('details'),
+      note('k1', 'Server', [paragraph('words', 'Old words'), COLORED]),
+      note('k2', 'Queue'),
+    ],
+  };
+  const inDiagram = async () => (await blocks()).find(({ id: found }) => found === 'diagram')!;
+  const send = async (method: string, path: string, content?: unknown) =>
+    change(method, path, content, await withVersion());
+
+  beforeEach(async () => {
+    await program.ask('POST', `/documents/${id}/blocks`, { markdown: 'x' });
+    await store([paragraph('first', 'First'), DIAGRAM]);
+  });
+
+  it('can be read with its layers and notes', async () => {
+    const { markdown, isComplete } = await read('markdown');
+    expect(isComplete).toBe(false);
+    expect(markdown).toContain('**Plan**\n\n![overview](');
+    expect(markdown).toContain('<summary>Server</summary>\n\nOld words');
+  });
+
+  it('gets other words in Markdown, and stays what it is', async () => {
+    await send('PUT', '/blocks/note_k1', { markdown: 'Máy chủ' });
+    await send('PUT', '/blocks/words', { markdown: 'New words' });
+    await send('PUT', '/blocks/note_k2', { markdown: 'Queue\n\nKeeps *everything*.' });
+    await send('PUT', '/blocks/diagram', { markdown: '**Better plan**' });
+    const now = await inDiagram();
+    expect(now.props.name).toBe('Better plan');
+    expect(now.children.map(({ type, props }) => [type, props.key ?? props.caption])).toEqual([
+      ['drawing', 'overview'],
+      ['drawing', 'details'],
+      ['boxNote', 'k1'],
+      ['boxNote', 'k2'],
+    ]);
+    expect(await texts()).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('Máy chủ'),
+        'New words',
+        'Keeps *everything*.',
+      ]),
+    );
+    expect(now.children[2]!.children[1]).toEqual(COLORED);
+  });
+
+  it('does not lose formatting in a note without a word', async () => {
+    const answer = await send('PUT', '/blocks/note_k1', { markdown: 'Server\n\nOther' });
+    expect(answer.error).toMatchObject({
+      code: 'loses_formatting',
+      message: expect.stringContaining('"colored"'),
+    });
+    expect(await inDiagram()).toEqual(DIAGRAM);
+  });
+
+  it.each<[string, (children: DocBlock[]) => DocBlock[]]>([
+    ['without a layer', (children) => children.slice(1)],
+    ['with layers in another order', ([a, b, ...rest]) => [b!, a!, ...rest]],
+    ['without a note', (children) => children.slice(0, -1)],
+    ['with another note', (children) => [...children, note('k3', 'New')]],
+    [
+      'with a note of the same key',
+      (children) => children.with(3, { ...note('k1', 'Queue'), id: 'note_k2' }),
+    ],
+    ['with text between its layers', (children) => [paragraph('new', 'x'), ...children]],
+  ])('is refused %s', async (_, change_) => {
+    const answer = await send('PUT', '/blocks/diagram', {
+      blocks: [{ ...DIAGRAM, children: change_(DIAGRAM.children) }],
+    });
+    expect(answer.error?.code).toBe('forbidden');
+    expect(await inDiagram()).toEqual(DIAGRAM);
+  });
+
+  it('is only added by the user, and can be taken out', async () => {
+    const added = await send('POST', '/blocks', {
+      blocks: [{ type: 'diagram', props: { name: 'Mine' } }],
+    });
+    expect(added.error?.message).toMatch(/only the user can add a diagram/);
+    const loose = await send('POST', '/blocks', { blocks: [{ type: 'boxNote' }] });
+    expect(loose.error?.code).toBe('forbidden');
+    await send('DELETE', '/blocks/diagram');
+    expect(await blocks()).toHaveLength(1);
+  });
+});

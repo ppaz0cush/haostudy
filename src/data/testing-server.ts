@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { readD1Migrations } from '@cloudflare/vitest-plugin';
+import { BASES, spaceAt } from '@/domain';
 import type { Connection } from './server/connection';
 import { outsideOfTime } from './testing-clock';
 import { onNoComputer } from './testing-computer';
@@ -184,7 +185,9 @@ export function connect(
     if (network.losesAnswers) throw new TypeError('Failed to fetch');
     return answer;
   };
-  return createConnection({ origin: 'http://localhost', fetch: sendDisturbed });
+  // As the app does: a tab asks for the workspace that its address names.
+  const { api } = BASES[spaceAt(globalThis.location?.pathname ?? '/')];
+  return createConnection({ origin: `http://localhost${api}`, fetch: sendDisturbed });
 }
 
 /** Asks like a program with a key. */

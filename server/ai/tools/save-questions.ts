@@ -42,6 +42,7 @@ For other things: edit_text changes the answer to a question that exists (with t
       .meta({ description: 'What to create or change, in one step' }),
   }),
   isOnlyForMain: true,
+  ifWrong: 'Only the main workspace has questions, so this has no `workspace`',
   covers: ['POST /questions', 'PATCH /questions/{id}'],
   run({ editor, origin, space }, { questions }) {
     requireShortEnough(questions.flatMap((it) => [it.title, it.note, it.answer]));

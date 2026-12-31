@@ -28,8 +28,6 @@ const history = () => import('@/features/history/pages');
 const aiActivity = () => import('@/features/ai-activity/pages');
 const settings = () => import('@/features/settings/pages');
 
-const wiki = () => import('@/features/wiki/pages');
-
 const aboutQuestions = [
   page('questions', questions, 'QuestionsPage'),
   page('questions/pages/:subpageId', questions, 'QuestionsPage'),
@@ -39,31 +37,25 @@ const aboutQuestions = [
   page('revision/practice', revision, 'PracticePage'),
 ];
 
-const settingsPage = page('settings/:section?/:itemId?', settings, 'SettingsPage');
-
-const ofWiki = [
-  { index: true, element: <Navigate to={routes.articles} replace /> },
-  page('articles', wiki, 'ArticlesPage'),
-  page('articles/pages/:subpageId', wiki, 'ArticlesPage'),
-  page('articles/:articleId', wiki, 'ArticlePage'),
-  page('notes/:noteId', wiki, 'NotePage'),
-  settingsPage,
-];
-
-const ofKnowledge = [
-  { index: true, element: <Navigate to={routes.knowledge} replace /> },
-  page('knowledge', knowledge, 'KnowledgePage'),
-  page('knowledge/pages/:subpageId', knowledge, 'KnowledgePage'),
-  page('concepts/:conceptId', knowledge, 'ConceptPage'),
+const aboutConnections = [
   page('boards', boards, 'BoardsPage'),
   page('boards/pages/:subpageId', boards, 'BoardsPage'),
   page('boards/:boardId', boards, 'BoardPage'),
   page('explore/:centerId', exploration, 'ExplorePage'),
   page('topics/:topicId/:tab?', revision, 'TopicPage'),
+];
+
+const pages = [
+  { index: true, element: <Navigate to={routes.knowledge} replace /> },
+  page('knowledge', knowledge, 'KnowledgePage'),
+  page('knowledge/pages/:subpageId', knowledge, 'KnowledgePage'),
+  page('concepts/:conceptId', knowledge, 'ConceptPage'),
+  page('templates/:templateId', knowledge, 'TemplatePage'),
   page('trash', history, 'TrashPage'),
   page('ai-activity', aiActivity, 'AiActivityPage'),
   page('ai-activity/:jobId', aiActivity, 'AiJobPage'),
-  settingsPage,
+  page('settings/:section?/:itemId?', settings, 'SettingsPage'),
+  ...(IS_WIKI ? [page('topics/:topicId/:tab?', knowledge, 'WikiTag')] : aboutConnections),
   ...(HAS_QUESTIONS ? aboutQuestions : []),
 ];
 
@@ -77,10 +69,7 @@ export const router = createBrowserRouter(
       element: <AppShell />,
       errorElement: <RouteError />,
       hydrateFallbackElement: <></>,
-      children: [
-        ...(IS_WIKI ? ofWiki : ofKnowledge),
-        { path: '*', element: <RouteError notFound /> },
-      ],
+      children: [...pages, { path: '*', element: <RouteError notFound /> }],
     },
   ],
   { basename: PAGES_BASE },

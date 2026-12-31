@@ -5,12 +5,18 @@ import {
   selectQuestionsByConcept,
   useEntities,
 } from '@/data';
-import { updateConcepts, type Concept, type ConceptView } from '@/domain';
+import {
+  EMPTY_CONCEPT_FILTER,
+  updateConcepts,
+  type Concept,
+  type ConceptView,
+  type Id,
+} from '@/domain';
 import { createTableViewStore, storeForEach } from '@/features/table-views';
 import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
 import { topicDefaultEntry, TopicTags, useTopicGrouping } from '@/features/topics';
 import { PeekLink } from '@/navigation';
-import { HAS_QUESTIONS } from '@/shared/config/space';
+import { CONCEPT_WORDS, HAS_QUESTIONS, IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
 import { choiceGrouping, compareChoices } from '@/shared/ui/choices';
 import { CELL_TEXT, type DataTableColumn, type TableGrouping } from '@/shared/ui/data-table';
@@ -33,6 +39,15 @@ export const topicConceptTableView = createTableViewStore<ConceptView>('concepts
 export const subpageConceptTableView = storeForEach((subpageId) =>
   createTableViewStore<ConceptView>('concepts', { subpageId }),
 );
+
+/** It has no connections, boards and questions, and nobody practices it. */
+const OF_WIKI: readonly string[] = ['title', 'topics', 'subpages', 'updated', 'created'];
+
+/** The list of all, filtered by a topic. */
+export const showConceptsWith = (topicId: Id): void =>
+  conceptTableView.store.setState({
+    filter: { ...EMPTY_CONCEPT_FILTER, topicIds: [topicId] },
+  });
 
 const count = (value: number) => (value > 0 ? value : <span className="text-fg-faint">–</span>);
 
@@ -61,7 +76,7 @@ export function useConceptColumns({
   const columns: DataTableColumn<Concept>[] = [
     {
       id: 'title',
-      header: 'Concept',
+      header: CONCEPT_WORDS.title,
       width: 280,
       minWidth: 160,
       grow: true,
@@ -95,7 +110,7 @@ export function useConceptColumns({
     },
     {
       id: 'topics',
-      header: 'Topics',
+      header: TOPIC_WORDS.title,
       width: 230,
       compare: (a, b) => topicNames(a).localeCompare(topicNames(b)),
       isEmpty: ({ topicIds }) => topicIds.length === 0,
@@ -169,24 +184,30 @@ export function useConceptColumns({
     },
     ...dateColumns<Concept>('concepts'),
   ];
-  return columns.filter(({ id }) => HAS_QUESTIONS || id !== 'questions');
+  return columns.filter(({ id }) =>
+    IS_WIKI ? OF_WIKI.includes(id) : HAS_QUESTIONS || id !== 'questions',
+  );
 }
 
 export function useConceptGroupings(): TableGrouping<Concept>[] {
   return [
     useTopicGrouping<Concept>('concepts'),
     useSubpageGrouping<Concept>('concepts'),
-    choiceGrouping(
-      { id: 'status', label: 'Status' },
-      STATUS_CHOICES,
-      ({ status }) => status,
-      (tx, ids, status) => updateConcepts(tx, ids, { status }),
-    ),
-    choiceGrouping(
-      { id: 'priority', label: 'Priority' },
-      PRIORITY_CHOICES,
-      ({ priority }) => priority,
-      (tx, ids, priority) => updateConcepts(tx, ids, { priority }),
-    ),
+    ...(IS_WIKI ? [] : BY_CHOICE),
   ];
 }
+
+const BY_CHOICE: readonly TableGrouping<Concept>[] = [
+  choiceGrouping(
+    { id: 'status', label: 'Status' },
+    STATUS_CHOICES,
+    ({ status }) => status,
+    (tx, ids, status) => updateConcepts(tx, ids, { status }),
+  ),
+  choiceGrouping(
+    { id: 'priority', label: 'Priority' },
+    PRIORITY_CHOICES,
+    ({ priority }) => priority,
+    (tx, ids, priority) => updateConcepts(tx, ids, { priority }),
+  ),
+];

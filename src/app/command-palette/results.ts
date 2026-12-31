@@ -1,9 +1,9 @@
 import { File, FileText, Hash, Lightbulb, MessageCircleQuestion, Workflow } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { selectSubpages, selectTopics, useEntities, useWiki, type FoundItem } from '@/data';
-import { excerptOf, markHits, queryWords, rankByText, withoutTemplates } from '@/domain';
+import { selectSubpages, selectTopics, useEntities, type FoundItem } from '@/data';
+import { excerptOf, markHits, queryWords, rankByText } from '@/domain';
+import { showConceptsWith } from '@/features/knowledge';
 import { PLACES } from '@/features/subpages';
-import { placeOfArticle, showArticlesWith } from '@/features/wiki';
 import { openTab, peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
 import { IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
 import { useCommands } from '../shell/commands';
@@ -16,8 +16,7 @@ const LIMIT = 7;
 const PASSAGE = { before: 40, length: 180 };
 
 const ICONS = {
-  article: FileText,
-  concept: Lightbulb,
+  concept: IS_WIKI ? FileText : Lightbulb,
   question: MessageCircleQuestion,
   topic: Hash,
   subpage: File,
@@ -44,9 +43,11 @@ function useOpening() {
 export function useTitleResults(query: string): Result[] {
   const { page, panel } = useOpening();
   const navigate = useNavigate();
-  const showTag = (id: string) => showArticlesWith(id, navigate);
+  const showTag = (id: string) => {
+    showConceptsWith(id);
+    void navigate(routes.knowledge);
+  };
   const entities = useEntities();
-  const articles = useWiki((state) => state.articles);
   // All hooks come first. With other work between them, React Compiler does not remember the results, and everything would be ranked
   // again with every key. Nothing reports that.
   const allCommands = useCommands();
@@ -60,16 +61,6 @@ export function useTitleResults(query: string): Result[] {
   if (!query) return commands;
 
   return [
-    ...rankByText(withoutTemplates(articles).values(), query, ({ title }) => title, LIMIT).map(
-      (article): Result => ({
-        id: article.id,
-        group: 'Wiki',
-        label: article.title,
-        hint: placeOfArticle(article, entities.subpages),
-        icon: ICONS.article,
-        run: page(routes.article(article.id)),
-      }),
-    ),
     ...rankByText(
       [...entities.concepts.values()].filter(isActive),
       query,
@@ -77,7 +68,7 @@ export function useTitleResults(query: string): Result[] {
       LIMIT,
     ).map((concept): Result => ({
       id: concept.id,
-      group: 'Concepts',
+      group: IS_WIKI ? 'Wiki' : 'Concepts',
       label: concept.title,
       hint: topicName(concept.topicIds),
       icon: ICONS.concept,

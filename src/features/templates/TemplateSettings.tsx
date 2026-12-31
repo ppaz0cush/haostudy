@@ -1,25 +1,25 @@
 import { ArrowDown, ArrowUp, Ellipsis, Plus } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { selectTemplates, transact, useDocument, useEntities } from '@/data';
 import { moveBy, reorder, type Id } from '@/domain';
 import { routes } from '@/navigation';
-import { HAS_QUESTIONS, IS_WIKI } from '@/shared/config/space';
+import { CONCEPT_WORDS, HAS_QUESTIONS } from '@/shared/config/space';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { openMenu } from '@/shared/ui/overlays';
 import { SettingGroup } from '@/shared/ui/SettingRow';
+import { JUST_ADDED } from './just-added';
 import { templateActions, templateMenu } from './template-actions';
-import { JUST_ADDED, TemplateEditor } from './TemplateEditor';
 
-const KIND = HAS_QUESTIONS ? 'concept or answer' : 'concept';
+const KIND = HAS_QUESTIONS ? 'concept or answer' : CONCEPT_WORDS.one;
 
 const move = (ids: readonly Id[], id: Id, by: number) =>
   transact({ label: 'Reorder templates' }, (tx) => reorder(tx, 'templates', moveBy(ids, id, by)));
 
-/** All templates, or the one in the address. */
+/** All templates. Each has a page of its own, which was here before 2027. */
 export function TemplateSettings() {
   const { itemId = '' } = useParams();
-  const template = useEntities((state) => state.templates.get(itemId));
-  return template ? <TemplateEditor key={template.id} template={template} /> : <TemplateList />;
+  const isTemplate = useEntities((state) => state.templates.has(itemId));
+  return isTemplate ? <Navigate to={routes.template(itemId)} replace /> : <TemplateList />;
 }
 
 function TemplateList() {
@@ -28,12 +28,8 @@ function TemplateList() {
   const ids = templates.map(({ id }) => id);
   return (
     <SettingGroup
-      title={IS_WIKI ? 'Text templates' : 'Templates'}
-      description={
-        IS_WIKI
-          ? 'Pieces of text that “/” inserts anywhere. Templates of whole wikis are in the sidebar.'
-          : `What a new text can start with. An empty ${KIND} offers them in this order, and “/” inserts one anywhere. Changing a template does not change the texts that were started with it.`
-      }
+      title="Templates"
+      description={`What a new text can start with. An empty ${KIND} offers them in this order, and “/” inserts one anywhere. Changing a template does not change the texts that were started with it.`}
     >
       <ul>
         {templates.map((template, index) => (

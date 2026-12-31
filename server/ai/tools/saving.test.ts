@@ -186,14 +186,15 @@ it('a link can have the address of an answer, and is stored without the one of t
     return concepts[0]!;
   };
   const { id, url } = await save('main', { title: 'Redis' });
-  const markdown = [url, `/main/concepts/${id}`, `/concepts/${id}#b`, `/draft/concepts/${id}`]
+  const elsewhere = [`/draft/concepts/${id}`, `/wiki/concepts/${id}`];
+  const markdown = [url, `/main/concepts/${id}`, `/concepts/${id}#b`, ...elsewhere]
     .map((address) => `[it](${address})`)
     .join('\n\n');
 
   const linking = await save('main', { title: 'Cache', markdown });
   const [website, ...paths] = await hrefs(linking.id, program);
   expect(website).toBe(`http://localhost/concepts/${id}`);
-  expect(paths).toEqual([`/concepts/${id}`, `/concepts/${id}#b`, `/draft/concepts/${id}`]);
+  expect(paths).toEqual([`/concepts/${id}`, `/concepts/${id}#b`, ...elsewhere]);
   expect(await program.ask('GET', `/mentions?of=${id}`)).toMatchObject({
     items: [{ id: linking.id }],
   });
@@ -205,7 +206,7 @@ it('a link can have the address of an answer, and is stored without the one of t
     `http://localhost/concepts/${id}`,
     `/main/concepts/${id}`,
     `/concepts/${id}#b`,
-    `/draft/concepts/${id}`,
+    ...elsewhere,
   ]);
 });
 

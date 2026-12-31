@@ -48,10 +48,9 @@ const SECTIONS: Record<SettingsSection, Section> = {
   shortcuts: { label: 'Shortcuts', icon: Keyboard, Content: ShortcutList },
   developer: { label: 'Developer', icon: Wrench, Content: DeveloperSettings },
 };
-/** The others are about what the Wiki does not have, at least during its trial. */
-const OF_WIKI: readonly SettingsSection[] = ['appearance', 'topics', 'templates', 'shortcuts'];
 const LIST = (Object.entries(SECTIONS) as [SettingsSection, Section][]).filter(
-  ([id]) => !IS_WIKI || OF_WIKI.includes(id),
+  // The Wiki has no connections.
+  ([id]) => !IS_WIKI || id !== 'relationships',
 );
 
 export function SettingsPage() {

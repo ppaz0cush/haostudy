@@ -19,9 +19,8 @@ import {
   type Tx,
   type ViewDraft,
 } from '@/domain';
-import { IS_WIKI } from '@/shared/config/space';
 import { live, type Live } from '@/shared/lib/live';
-import { createPersistedStore, inParts, type z } from '@/shared/lib/persisted-store';
+import { createPersistedStore, inParts } from '@/shared/lib/persisted-store';
 import { toast } from '@/shared/ui/toast';
 
 /** What every filter has. Boards cannot be archived. */
@@ -35,26 +34,6 @@ interface WorkingView<F> {
   viewId: Id | null;
   filter: F;
   layout: TableLayout;
-}
-
-/** Keeps it in this browser. The layout is checked like that of a saved view, whatever the table is about. */
-function rememberView<F>(
-  name: string,
-  initial: WorkingView<F>,
-  checks: { [K in keyof F]-?: z.ZodType<F[K]> },
-  options?: Parameters<typeof createPersistedStore>[2],
-) {
-  const { id, layout } = COLLECTION_SCHEMAS.savedViews.options[0].shape;
-  const store = createPersistedStore<WorkingView<F>>(
-    `table-${name}`,
-    {
-      viewId: id.nullable().catch(null),
-      filter: inParts(checks as never, initial.filter as object) as never,
-      layout: inParts<TableLayout>(layout.shape, initial.layout),
-    },
-    options,
-  );
-  return store;
 }
 
 /**
@@ -78,30 +57,19 @@ export function createTableViewStore<V extends SavedView>(
   const saved = COLLECTION_SCHEMAS.savedViews.options.find(({ shape }) =>
     shape.scope.values.has(scope as never),
   )!.shape;
-  const store = rememberView(name, initial, saved.filter.shape as never, {
-    version: currentSchemaVersion(),
-    migrate: (old, version) => migrateRecord('savedViews', old as object, version),
-  });
+  const store = createPersistedStore<WorkingView<V['filter']>>(
+    `table-${name}`,
+    {
+      viewId: saved.id.nullable().catch(null),
+      filter: inParts(saved.filter.shape as never, initial.filter),
+      layout: inParts<TableLayout>(saved.layout.shape, initial.layout),
+    },
+    {
+      version: currentSchemaVersion(),
+      migrate: (old, version) => migrateRecord('savedViews', old as object, version),
+    },
+  );
   return { name, scope, subpageId, initial, store };
-}
-
-/** The same for a table that the server does not know: how it looks at first, and what is accepted as its filter. */
-export function createOwnTableViewStore<F extends AnyFilter>(
-  scope: SavedView['scope'],
-  options: {
-    /** Different from that of every other table, also in other workspaces: their code is loaded there as well. */
-    name: string;
-    subpageId?: Id;
-    filter: F;
-    checks: { [K in keyof F]-?: z.ZodType<F[K]> };
-    layout: TableLayout;
-  },
-): TableViewStore<F> {
-  const { subpageId = null, filter, checks, layout } = options;
-  const name = subpageId ? `${options.name}-${subpageId}` : options.name;
-  const initial: WorkingView<F> = { viewId: null, filter, layout };
-  const store = rememberView(name, initial, checks);
-  return { name, scope, subpageId, initial, store, hasOwnLook: true };
 }
 
 /** One for each page that the user has made, so that each remembers its own filters. */
@@ -121,7 +89,6 @@ export type TableViewStore<F> = {
   subpageId: Id | null;
   initial: WorkingView<F>;
   store: ReturnType<typeof createPersistedStore<WorkingView<F>>>;
-  hasOwnLook?: true;
 };
 
 export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
@@ -156,9 +123,7 @@ export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
   /** Changes views. The first one is saved before that, if it is only shown so far. */
   const change = <T>(label: string, operation: (tx: Tx) => T): T =>
     transact({ label }, (tx) => {
-      const { filter: firstFilter, layout: firstLook } = initial;
-      const look = { filter: firstFilter, layout: firstLook } as unknown as SavedView;
-      ensureFirstView(tx, scope, subpageId, source.hasOwnLook && look);
+      ensureFirstView(tx, scope, subpageId);
       return operation(tx);
     });
   const show = (view: Pick<(typeof views)[number], 'id' | 'filter' | 'layout'>) =>
@@ -225,7 +190,7 @@ export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
       if (id === active.id) show(next);
       toast({
         title,
-        description: IS_WIKI ? undefined : 'It is in the trash.',
+        description: 'It is in the trash.',
         action: { label: 'Undo', onClick: undoHandle() },
       });
     },

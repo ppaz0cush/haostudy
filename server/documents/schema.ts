@@ -6,7 +6,7 @@ import { dates, named, versionField } from '../http/schemas';
 const textOrTable = z.any().meta({
   type: ['array', 'object'],
   description:
-    'Text is a list of {"type":"text","text":"…","styles":{…}} and {"type":"link","href":"…","content":[text, …]}. Styles are bold, italic, underline, strike and code (each true), textColor and backgroundColor (gray, brown, red, orange, yellow, green, blue, purple, pink); code cannot be combined with others or be in a link. A table has {"type":"tableContent","headerRows":1,"rows":[{"cells":[[text, …], …]}, …]}. Divider, image, file, audio, video and drawing have no content',
+    'Text is a list of {"type":"text","text":"…","styles":{…}} and {"type":"link","href":"…","content":[text, …]}. Styles are bold, italic, underline, strike and code (each true), textColor and backgroundColor (gray, brown, red, orange, yellow, green, blue, purple, pink); code cannot be combined with others or be in a link. A table has {"type":"tableContent","headerRows":1,"rows":[{"cells":[[text, …], …]}, …]}. Divider, image, file, audio, video, drawing and diagram have no content',
 });
 
 const block = z
@@ -22,7 +22,7 @@ const block = z
       }),
     props: z.record(z.string(), z.unknown()).optional().meta({
       description:
-        'heading: level (1–6), isToggleable (true: what is nested below can be folded). callout, a box for a hint: kind (note, tip, important, warning, caution), its first paragraph is the content and everything else is nested. checkListItem: checked. codeBlock: language. numberedListItem: start. image, file, audio, video: url ("attachment:<file id>" for a stored file), name, caption, previewWidth. drawing: drawingId, caption, width. Everything with text: textColor, backgroundColor, textAlignment (left, center, right, justify)',
+        'heading: level (1–6), isToggleable (true: what is nested below can be folded). callout, a box for a hint: kind (note, tip, important, warning, caution), its first paragraph is the content and everything else is nested. checkListItem: checked. codeBlock: language. numberedListItem: start. image, file, audio, video: url ("attachment:<file id>" for a stored file), name, caption, previewWidth. drawing: drawingId, caption, width. diagram, several drawings about the same thing: name; nested in it are its layers (drawing, with the name of the layer as caption) and its notes. boxNote, what a box in one of the layers is about: key, which the box has in its link; its content is the title, and the text is nested. Only the user draws, so layers, notes and keys have to stay, and none can be added. Everything with text: textColor, backgroundColor, textAlignment (left, center, right, justify)',
     }),
     content: textOrTable.optional(),
     get children() {

@@ -136,9 +136,9 @@ The sidebar SHALL say in which workspace the user is and lead to the other one, 
 
 ### Requirement: Backups of Draft
 
-A backup from the settings SHALL contain the workspace in which it is made. The one of Draft SHALL have no settings, and the app SHALL NOT remind of it.
+A backup from the settings SHALL contain the workspace in which it is made. Those of Draft and of the Wiki SHALL have no settings, and the app SHALL NOT remind of them.
 
 #### Scenario: The wrong workspace
 
-- **WHEN** the user wants to restore a backup in the other workspace
+- **WHEN** the user wants to restore a backup in another workspace
 - **THEN** the app refuses it and says where it belongs, and nothing is changed

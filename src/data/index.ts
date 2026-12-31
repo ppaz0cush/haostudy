@@ -115,22 +115,12 @@ export {
   undo,
   undoHandle,
   useHistory,
+  changeText,
   useHistoryEpoch,
   type TransactOptions,
   type UndoResult,
 } from './transactions';
 export { deleteForGood, readTrash, restoreFromTrash, type RestoreResult } from './trash';
-export { deleteStore as deleteWikiTrial } from './wiki/browser-store';
-export { browserGateway } from './wiki/gateway';
-export {
-  changeWiki,
-  changeWikiText,
-  homeOf,
-  redoWiki,
-  undoWiki,
-  undoWikiHandle,
-  useWiki,
-} from './wiki/store';
 export {
   bringBackWorkspace,
   createWorkspace,

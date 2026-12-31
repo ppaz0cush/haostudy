@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { KeptWorkspace, Settings, WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
 import { ensureFallbackRelationshipType, type IsoDateTime } from '@/domain';
+import { IS_WIKI } from '@/shared/config/space';
 import { handOverInput } from '@/shared/lib/waiting-input';
 import { createRecordingTx, replaceEntities } from './entity-store';
 import type { DataGateway, ReplaceOptions, StorageChange, StoredWorkspace } from './gateway/types';
@@ -38,7 +39,8 @@ function showWorkspace(collections: WorkspaceCollections): void {
   clearHistory();
   replaceEntities(collections);
   const tx = createRecordingTx();
-  ensureFallbackRelationshipType(tx);
+  // The Wiki has no connections, and the server refuses kinds of them there.
+  if (!IS_WIKI) ensureFallbackRelationshipType(tx);
   const changes = tx.changes();
   if (changes.length === 0) return;
   replaceEntities({ ...collections, relationshipTypes: tx.list('relationshipTypes') });

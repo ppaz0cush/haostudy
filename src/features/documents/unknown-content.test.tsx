@@ -103,18 +103,20 @@ describe('what the editor does not know', () => {
 
   it('is everything that the domain does not list', () => {
     const { blockSpecs, styleSpecs, inlineContentSpecs } = schema;
-    expect(Object.keys(BLOCK_KINDS).toSorted()).toEqual(Object.keys(blockSpecs).toSorted());
+    // It is only within a diagram, whose parts are no blocks of the editor.
+    const { boxNote: _, ...kinds } = BLOCK_KINDS;
+    expect(Object.keys(kinds).toSorted()).toEqual(Object.keys(blockSpecs).toSorted());
     expect(Object.keys(TEXT_STYLES).toSorted()).toEqual(Object.keys(styleSpecs).toSorted());
     expect([...INLINE_KINDS].toSorted()).toEqual(Object.keys(inlineContentSpecs).toSorted());
     for (const [kind, { config }] of Object.entries(blockSpecs)) {
       const known = BLOCK_KINDS[kind]!;
       expect(known.content, kind).toBe(config.content);
-      expect(Object.keys(known.props).toSorted(), kind).toEqual(
-        Object.keys(config.propSchema).toSorted(),
-      );
+      const ownNames = Object.keys(config.propSchema).filter((name) => name !== 'inside');
+      expect(Object.keys(known.props).toSorted(), kind).toEqual(ownNames.toSorted());
       for (const [name, rule] of Object.entries<{ default?: unknown; values?: unknown }>(
         config.propSchema,
       )) {
+        if (name === 'inside') continue;
         const expected = known.props[name]!;
         if (rule.values) expect(expected, `${kind}.${name}`).toEqual(rule.values);
         else if (rule.default !== undefined) expect(fitsRule(rule.default, expected)).toBe(true);

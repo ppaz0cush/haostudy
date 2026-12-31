@@ -1,6 +1,13 @@
 import { env } from 'cloudflare:workers';
 import type { RecordChange, TableName, WireRecords } from '@/contract';
-import { EMPTY_QUESTION_FILTER, type DocBlock } from '@/domain';
+import {
+  EMPTY_CONCEPT_FILTER,
+  EMPTY_QUESTION_FILTER,
+  isAboutQuestions,
+  isNeverInWiki,
+  type DocBlock,
+  type Space,
+} from '@/domain';
 import type { Program } from './program';
 import { sceneOf } from './scene';
 
@@ -217,21 +224,39 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
   },
 };
 
-const { attachments, documents, subpages, concepts } = ONE_OF_EACH;
+const { attachments, documents, subpages, concepts, savedViews } = ONE_OF_EACH;
 const change = (table: TableName, value: WireRecords[TableName]) =>
   ({ table, id: value.id, value }) as unknown as RecordChange;
 
-/** Saves them all, with what they refer to. */
-export async function storeOneOfEach({ store }: Program): Promise<void> {
+const ALL = [
+  ...['doc_2', 'doc_3', 'doc_4'].map((id) => change('documents', { ...documents, id })),
+  change('subpages', { ...subpages, id: 'sub_0', parentId: null }),
+  change('subpages', { ...subpages, id: 'sub_2', scope: 'concepts', parentId: null }),
+  change('subpages', { ...subpages, id: 'sub_3', scope: 'boards', parentId: null }),
+  change('concepts', { ...concepts, id: 'cpt_2', documentId: null }),
+  ...Object.entries(ONE_OF_EACH).map(([table, value]) => change(table as TableName, value)),
+];
+
+/** What another workspace can have of them, with the same ids. The page and the view of questions are for concepts there. */
+const possibleIn = (space: Exclude<Space, 'main'>): RecordChange[] => {
+  const isImpossible = { draft: isAboutQuestions, wiki: isNeverInWiki }[space];
+  return [
+    ...ALL.filter(({ table, value }) => !isImpossible(table, value)),
+    change('subpages', { ...subpages, id: 'sub_0', scope: 'concepts', parentId: null }),
+    change('subpages', { ...subpages, scope: 'concepts' }),
+    change('savedViews', { ...savedViews, scope: 'concepts', filter: EMPTY_CONCEPT_FILTER }),
+  ];
+};
+
+/** Saves them all, with what they refer to, or what another workspace can have of them. `reworded` can give them other words there. */
+export async function storeOneOfEach(
+  { store }: Pick<Program, 'store'>,
+  space: Space = 'main',
+  reworded = (json: string): string => json,
+): Promise<void> {
   const { sha256, size } = attachments;
-  await env.DB.prepare("INSERT INTO files VALUES (?1, ?2, '')").bind(sha256, size).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO files VALUES (?1, ?2, '')").bind(sha256, size).run();
   await env.FILES.put(`files/${sha256}`, '<svg></svg>');
-  await store([
-    ...['doc_2', 'doc_3', 'doc_4'].map((id) => change('documents', { ...documents, id })),
-    change('subpages', { ...subpages, id: 'sub_0', parentId: null }),
-    change('subpages', { ...subpages, id: 'sub_2', scope: 'concepts', parentId: null }),
-    change('subpages', { ...subpages, id: 'sub_3', scope: 'boards', parentId: null }),
-    change('concepts', { ...concepts, id: 'cpt_2', documentId: null }),
-    ...Object.entries(ONE_OF_EACH).map(([table, value]) => change(table as TableName, value)),
-  ]);
+  const changes = space === 'main' ? ALL : possibleIn(space);
+  await store(JSON.parse(reworded(JSON.stringify(changes))) as RecordChange[]);
 }

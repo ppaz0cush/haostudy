@@ -15,4 +15,3 @@ export * from './starting-templates';
 export * from './tables';
 export * from './transaction';
 export * from './undoing';
-export * from './wiki';

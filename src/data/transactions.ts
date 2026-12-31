@@ -1,5 +1,13 @@
 import { create } from 'zustand';
-import { hasEffect, type ChangeSet, type EntityChange, type Id, type Tx } from '@/domain';
+import {
+  hasEffect,
+  type ChangeSet,
+  type DocBlock,
+  type EntityChange,
+  type Id,
+  type Tx,
+} from '@/domain';
+import { getCachedDocument, loadDocument, saveDocument } from './documents';
 import { createRecordingTx } from './entity-store';
 import { publish } from './publish';
 import { revert } from './revert';
@@ -17,6 +25,14 @@ interface HistoryEntry extends ChangeSet {
   at: number;
   /** When it was done, extended, undone or redone, whichever was last. */
   turn: number;
+  text?: TextStep;
+}
+
+/** A text that was changed from outside of its editor, which has a history of its own. */
+interface TextStep {
+  documentId: Id;
+  before: readonly DocBlock[];
+  after: readonly DocBlock[];
 }
 
 interface Stacks {
@@ -106,6 +122,58 @@ export function transact<T>(options: TransactOptions, operation: (tx: Tx) => T):
   return result;
 }
 
+/**
+ * Changes a text from outside of its editor, such as a heading in the outline or a layer of a diagram. It is a step of the general history; null is for what the
+ * user takes back in another way, such as in the editor of a note.
+ */
+export function changeText(
+  label: string | null,
+  documentId: Id,
+  edit: (blocks: readonly DocBlock[]) => readonly DocBlock[],
+): boolean {
+  const before = getCachedDocument(documentId)?.blocks;
+  const after = before && edit(before);
+  if (!before || !after || after === before) return false;
+  saveDocument(documentId, [...after], before);
+  if (label === null) return true;
+  const entry: HistoryEntry = {
+    id: nextEntryId++,
+    label,
+    changes: [],
+    at: Date.now(),
+    turn: ++lastTurn,
+    text: { documentId, before, after },
+  };
+  setStacks(APP_SCOPE, {
+    undo: [...stacksOf(APP_SCOPE).undo, entry],
+    redo: [],
+    changedAt: entry.turn,
+    latestId: entry.id,
+  });
+  return true;
+}
+
+/** Takes a step back, and returns the one that leads to it again. What was written since stays. */
+function takeBack({ text, ...entry }: HistoryEntry): { opposite: HistoryEntry; done: boolean } {
+  if (!text) {
+    const changes = revert(entry);
+    publish(changes);
+    return { opposite: { ...entry, changes, mergeKey: undefined }, done: changes.length > 0 };
+  }
+  const { documentId, before, after } = text;
+  const opposite = { ...entry, text: { documentId, before: after, after: before } };
+  const now = getCachedDocument(documentId);
+  if (now) {
+    saveDocument(documentId, [...before], after);
+    return { opposite, done: getCachedDocument(documentId) !== now };
+  }
+  // It was not looked at for a long time. Without what is in it now, what was written since would be lost.
+  void loadDocument(documentId).then(() => {
+    if (getCachedDocument(documentId)) saveDocument(documentId, [...before], after);
+  });
+  return { opposite, done: true };
+}
+
 /** Null when something else has changed one of the records in between, which is not to be undone. */
 function mergeChanges(
   earlier: readonly EntityChange[],
@@ -145,19 +213,12 @@ function step(direction: Direction, scopes: Scopes, openId?: Id): UndoResult | n
   const next = nextStep(useHistoryStore.getState(), scopes, direction, openId);
   if (!next) return null;
   const { scope, entry } = next;
-  const changes = revert(entry);
-  const done = changes.length > 0;
-  publish(changes);
-  const opposite = direction === 'undo' ? 'redo' : 'undo';
+  const { opposite, done } = takeBack(entry);
+  const other = direction === 'undo' ? 'redo' : 'undo';
   const stacks = stacksOf(scope);
   setStacks(scope, {
     [direction]: stacks[direction].slice(0, -1),
-    ...(done && {
-      [opposite]: [
-        ...stacks[opposite],
-        { ...entry, changes, mergeKey: undefined, turn: ++lastTurn },
-      ],
-    }),
+    ...(done && { [other]: [...stacks[other], { ...opposite, turn: ++lastTurn }] }),
   });
   return { label: entry.label, done };
 }
@@ -191,14 +252,13 @@ export function undoHandle(scope: string = APP_SCOPE): UndoHandle {
   const undoStep = () => {
     const entry = find();
     if (!entry) return null;
-    const changes = revert(entry);
-    if (changes.length > 0) {
-      publish(changes);
+    const { done } = takeBack(entry);
+    if (done) {
       setStacks(scope, {
         undo: stacksOf(scope).undo.filter((candidate) => candidate !== entry),
       });
     }
-    return { label: entry.label, done: changes.length > 0 };
+    return { label: entry.label, done };
   };
   return Object.assign(undoStep, { isPossible: () => find() !== undefined });
 }

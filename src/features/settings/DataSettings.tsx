@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router';
 import { replaceWorkspace, startingSnapshot, useEntities, type WorkspaceSnapshot } from '@/data';
 import { routes } from '@/navigation';
-import { HAS_QUESTIONS, SPACE } from '@/shared/config/space';
+import { HAS_QUESTIONS, IS_WIKI, SPACE } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
@@ -39,10 +39,10 @@ function StorageSettings() {
       <SettingRow
         label="Content"
         description={[
-          plural(concepts, 'concept'),
-          plural(relationships, 'connection'),
+          plural(concepts, IS_WIKI ? 'wiki' : 'concept'),
+          ...(IS_WIKI ? [] : [plural(relationships, 'connection')]),
           ...(HAS_QUESTIONS ? [plural(questions, 'question')] : []),
-          plural(boards, 'board'),
+          ...(IS_WIKI ? [] : [plural(boards, 'board')]),
         ].join(', ')}
       />
       <StorageUseRows />

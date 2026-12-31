@@ -66,6 +66,10 @@ export const PAGES: Readonly<Record<string, Page>> = {
     title: 'AI activity',
     shows: 'One job with everything in it. list_ai_activity with `job` has the same',
   },
+  'templates/:templateId': {
+    title: 'Template',
+    shows: 'A template with its text and topics, written like any text. fetch has the same',
+  },
   'settings/:section?/:itemId?': { title: 'Settings', shows: 'See SETTINGS' },
 };
 
@@ -122,7 +126,7 @@ export function readAddress(given: string, origin: string): Address | null {
   }
   const url = URL.parse(text, `${origin}/`);
   if (!url) return null;
-  // Both workspaces have the same pages. An address that names none of them is from before the main one had /main, or was written by hand.
+  // The same path is the same page in every workspace. An address that names none of them is from before the main one had /main, or was written by hand.
   const { inside: path } = splitPath(url.pathname);
   const parts = path.split('/').filter(Boolean).map(decoded);
   if (parts.length === 0) parts.push('knowledge');

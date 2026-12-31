@@ -13,12 +13,12 @@ const WITHOUT_VALUE: readonly TableName[] = [...CONTENT_TABLES, 'attachments'];
 const START_OVER = '{"reload":true}';
 
 /**
- * For whoever changes stored records with SQL, which the log knows nothing about. Then nobody's position is part of the
+ * For whoever changes stored records with SQL in any workspace, which the log knows nothing about. Then nobody's position is part of the
  * history any more, and every browser loads everything again. `?1` is a name that was never used before. The head of an
  * unfinished import says what is imported, so it stays.
  */
 export const LOAD_AGAIN = `UPDATE workspaces SET head = ?1, log_head = ?1, log_revision = revision
-  WHERE status NOT LIKE '%importing'`;
+  WHERE status NOT LIKE '%importing%'`;
 
 interface LogRow {
   table_name: TableName;

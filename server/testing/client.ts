@@ -23,7 +23,7 @@ interface Options {
   origin?: string;
   key?: string;
   address?: string;
-  /** What comes before the path of the API: nothing, or that of Draft. */
+  /** What comes before the path of the API: nothing, or that of another workspace. */
   base?: string;
 }
 

@@ -21,7 +21,7 @@ export function readDatabase<T>(file: string, read: (db: DatabaseSync) => T): T 
 const countIn = (db: DatabaseSync, table: string): number =>
   hasTable(db, table) ? countRows(db, table) : 0;
 
-/** Draft is there from the beginning, so it only counts once something was stored in it. */
+/** Draft and the Wiki are there from the beginning, so they only count once something was stored in them. */
 const hasData = (file: string): boolean =>
   existsSync(file) &&
   readDatabase(
@@ -29,7 +29,9 @@ const hasData = (file: string): boolean =>
     (db) =>
       hasTable(db, 'workspaces') &&
       db
-        .prepare("SELECT 1 FROM workspaces WHERE status <> 'draft-current' OR revision > 1")
+        .prepare(
+          "SELECT 1 FROM workspaces WHERE status NOT IN ('draft-current', 'current-wiki') OR revision > 1",
+        )
         .get() !== undefined,
   );
 

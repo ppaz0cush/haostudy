@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { IS_WIKI } from '@/shared/config/space';
 import { searchTexts, type FoundPage } from '@/data';
 import { queryWords } from '@/domain';
 import { reasonOf } from '@/shared/lib/format';
@@ -30,7 +29,7 @@ export interface TextSearch extends Answer {
 export function useTextSearch(query: string): TextSearch | null {
   const [answer, setAnswer] = useState<Answer>({ query: '', page: null, problem: null });
   const lastRequest = useRef<Promise<Answer>>(null);
-  const isEnough = !IS_WIKI && queryWords(query).join('').length >= FEWEST_LETTERS;
+  const isEnough = queryWords(query).join('').length >= FEWEST_LETTERS;
 
   useEffect(() => {
     if (!isEnough) return;

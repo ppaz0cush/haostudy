@@ -22,6 +22,7 @@ import {
   type Question,
   type RichDocument,
 } from '@/domain';
+import { IS_WIKI } from '@/shared/config/space';
 import { createRecordingTx, type EntityState } from './entity-store';
 import { toWire } from './server/wire';
 
@@ -44,8 +45,11 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
     ]),
   ) as unknown as EntityState;
   const tx = createRecordingTx(state);
-  // An import that was interrupted only goes on with the same content, so nothing here may depend on the time.
-  ensureFallbackRelationshipType(tx, snapshot.collections.concepts[0]?.createdAt);
+  // The Wiki has no connections, and the server would refuse everything because of a kind of them.
+  if (!IS_WIKI) {
+    // An import that was interrupted only goes on with the same content, so nothing here may depend on the time.
+    ensureFallbackRelationshipType(tx, snapshot.collections.concepts[0]?.createdAt);
+  }
   repairReferences(
     tx,
     COLLECTION_NAMES.flatMap((collection) =>
