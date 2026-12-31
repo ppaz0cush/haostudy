@@ -74,6 +74,18 @@ test('what is drawn elsewhere appears in open pages, and never with the picture 
   const pages = [page, await context.newPage(), await elsewhere.newPage()];
   const wrong = await Promise.all(pages.map(watchPictures));
   for (const one of pages) await visit(one, `/concepts/${CONCEPT}`);
+  // The rest of the app loads in the background, which would have to share the slow connection with what is tested here.
+  await expect
+    .poll(() =>
+      pages[2]!.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .map((one) => one.name)
+          .join(),
+      ),
+    )
+    .toMatch(/\/mindmap-[^,]*\.js/);
+  await pages[2]!.waitForLoadState('networkidle');
   const network = await elsewhere.newCDPSession(pages[2]!);
   await network.send('Network.enable');
   await network.send('Network.emulateNetworkConditions', {
