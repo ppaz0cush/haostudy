@@ -195,3 +195,4 @@ each request that takes back what an AI has done. Cloudflare's free plan allows 
 
 Closest to the limit is what nobody has needed yet: taking back 2,000 new concepts (20 requests of up to 9 ms here), and combining a note that both have changed when it has more than 100
 paragraphs (11 ms here for 100, 21 for 200), because none of his sentences may get lost. If Cloudflare ever stops that, look at `rescueWords` (`src/domain/undoing/text-rescue.ts`).
+Deleting a board with its concepts asks twice what leads to them: 1 ms each for a board with 300, and 15,000 rows with the stress data, fewer than a search reads. When an AI looks at what would go with such a board, that takes 5 ms.

@@ -42,6 +42,7 @@ import { LineInput } from '@/shared/ui/Input';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu, openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
+import { openBoardDeletion } from './delete-boards';
 
 const NONE: readonly Id[] = [];
 
@@ -257,6 +258,12 @@ export const boardMenu = (
       boardActions.remove(board);
       options.onDeleted?.();
     },
+  },
+  {
+    label: 'Delete board and its concepts…',
+    icon: Trash2,
+    danger: true,
+    onSelect: () => openBoardDeletion([board.id], options.onDeleted),
   },
 ];
 

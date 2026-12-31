@@ -11,7 +11,7 @@ const afterDrawing = (blocks: string) =>
  * The drawings that the document `d` shows, as JSON. Their ids are cut out of its blocks one after the other, because taking
  * the blocks of all documents apart needs far more time.
  */
-const DRAWING_IDS = `CASE WHEN instr(d.blocks, ${DRAWING}) > 0 THEN (
+export const DRAWING_IDS = `CASE WHEN instr(d.blocks, ${DRAWING}) > 0 THEN (
   WITH RECURSIVE following(blocks) AS (
     SELECT ${afterDrawing('d.blocks')}
     UNION ALL SELECT ${afterDrawing('blocks')} FROM following WHERE instr(blocks, ${DRAWING}) > 0

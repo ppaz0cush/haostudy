@@ -8,6 +8,7 @@ import { getGraph } from '../graph/graph';
 import { readHistory } from '../history/records';
 import { tidyUp } from '../history/retention';
 import { readEntry, readTrash } from '../history/trash';
+import { prepareLeading } from '../mentions/leading';
 import { findMentions } from '../mentions/mentions';
 import { getOverview } from '../overview/overview';
 import { getQuestion, removeQuestion } from '../questions/questions';
@@ -259,6 +260,15 @@ it('to find what mentions a concept, each text and its owner are read once', asy
   const { total } = await findMentions(db, { of: 'cpt_7', limit: 50, offset: 0 });
   expect(total).toBe(0);
   expect(rowsRead()).toBeLessThan(3 * MANY + MANY / 2);
+});
+
+it('to find what leads to the concepts of a board, each text and its owner are read once, and the drawings', async () => {
+  const { db, rowsRead } = counted();
+  const { id } = await current();
+  const conceptIds = Array.from({ length: 50 }, (_, index) => `cpt_${index}`);
+  await prepareLeading(db, id, conceptIds).all();
+  expect(rowsRead()).toBeGreaterThan(3 * MANY);
+  expect(rowsRead()).toBeLessThan(3 * MANY + 4 * DRAWINGS + MANY / 2);
 });
 
 it('to prepare a change for the search, only what has changed is read', async () => {

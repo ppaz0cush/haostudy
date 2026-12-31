@@ -991,7 +991,7 @@ test.describe('boards', () => {
   test('deleting a board keeps its concepts and can be undone', async ({ page }) => {
     await openBoard(page, 'java-core');
     await page.getByRole('button', { name: 'Board actions' }).click();
-    await page.getByRole('menuitem', { name: 'Delete board' }).click();
+    await page.getByRole('menuitem', { name: 'Delete board', exact: true }).click();
     await expect(page).toHaveURL(/\/boards$/);
     await expect(page.getByRole('row', { name: /Java Core/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Undo', exact: true }).click();

@@ -4,7 +4,7 @@ import { createRecordingTx } from './entity-store';
 import { idsIn } from './ids-in';
 import { getGateway, journal, persistence } from './persistence';
 import { rememberOriginal } from './publish';
-import { checkNow, checkOrFail } from './sync';
+import { check, checkNow } from './sync';
 import { transact } from './transactions';
 
 const trash = () => getGateway().history;
@@ -35,7 +35,7 @@ export interface RestoreResult {
 export async function restoreFromTrash(step: string, label: string): Promise<RestoreResult | null> {
   // What others have deleted or created since decides about what fits. If this tab did not know that they have deleted the
   // same, it would take the restored record for an edit of something that is gone, and drop it.
-  await checkOrFail();
+  await check();
   const records = await trash().readTrashEntry(step);
   if (!records) return null;
   const { restored, incomplete, replaced, unlinked } = transact({ label }, (tx) =>

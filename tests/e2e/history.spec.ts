@@ -16,7 +16,7 @@ const restore = (row: Locator) => row.getByRole('button', { name: 'Restore' }).c
 
 async function chooseAction(page: Page, action: string): Promise<void> {
   await page.getByRole('button', { name: /^(Concept|Board) actions$/ }).click();
-  await page.getByRole('menuitem', { name: action }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 async function openTrash(page: Page): Promise<void> {
