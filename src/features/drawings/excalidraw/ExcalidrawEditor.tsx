@@ -31,6 +31,7 @@ import type {
   TakenShapes,
 } from '../engine';
 import { createDescriber, elementAt, nameLinks } from './links';
+import { isNaming } from '../drawing-session';
 import { keepPastedLinks } from '../pasted-links';
 import { loadFile, readScene, toDraft } from './scene';
 import { asNew, take } from './taken';
@@ -182,7 +183,9 @@ function Canvas({
   }, [content, isLoaded]);
 
   /** A diagram that only appears beside a text does not take the cursor out of it. */
-  const [takesFocus] = useState(() => !onPage?.isReadOnly || !isEditable(document.activeElement));
+  const [takesFocus] = useState(
+    () => !onPage || !(onPage.isReadOnly ? isEditable(document.activeElement) : isNaming()),
+  );
   const focusId = onPage?.focusId ?? null;
   useEffect(() => {
     if (!focusId || !isLoaded) return;
