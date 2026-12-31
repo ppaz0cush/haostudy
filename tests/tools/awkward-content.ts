@@ -282,6 +282,7 @@ export function awkwardContent(): WorkspaceSnapshot {
           priority: 'high',
           hiddenRelationshipIds: ['rel_1'],
           drawingIds: [],
+          isMindmap: false,
           ...editable,
         },
         {
@@ -293,6 +294,7 @@ export function awkwardContent(): WorkspaceSnapshot {
           hiddenRelationshipIds: [],
           priority: 'low',
           drawingIds: ['drw_board'],
+          isMindmap: false,
           ...editable,
         },
       ],

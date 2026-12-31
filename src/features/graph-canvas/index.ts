@@ -1,7 +1,7 @@
 export { buildEdges, topicColor } from './build-graph';
 export { CanvasActionsContext } from './canvas-actions';
 export { FIT_VIEW } from './fit-view';
-export { centerOf, type Box } from './geometry';
+export { centerOf, type Box } from '@/shared/lib/edge-geometry';
 export { GraphCanvas } from './GraphCanvas';
 export { layeredLayout } from './layered-layout';
 export { fitBoxes, revealBoxes } from './reveal-boxes';

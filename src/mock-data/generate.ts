@@ -155,6 +155,7 @@ export function generateMockWorkspace(now: number = Date.now(), seed = 20): Mock
     priority: board.priority ?? 'low',
     hiddenRelationshipIds: [],
     drawingIds: [],
+    isMindmap: false,
     ...history(200),
     datesSetAt: null,
   }));

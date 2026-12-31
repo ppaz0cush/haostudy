@@ -79,9 +79,9 @@ const drawnElementSchema = named(
   'DrawingElement',
   z.object({
     id: z.string(),
-    kind: z.enum([...kinds, 'freehand', 'image', 'other']).meta({
+    kind: z.enum([...kinds, 'freehand', 'image', 'other', 'branch']).meta({
       description:
-        'text: words without a shape. line: an arrow without a head. frame: a box with a name around others. freehand: drawn with a pen, and only its place is known',
+        'text: words without a shape. line: an arrow without a head. frame: a box with a name around others. freehand: drawn with a pen, and only its place is known. branch: of a mindmap',
     }),
     words: z.string().optional().meta({
       description:
@@ -94,9 +94,12 @@ const drawnElementSchema = named(
       description: 'arrow, line: the id of the element where it ends',
     }),
     inside: z.string().optional().meta({ description: 'The id of the frame around it' }),
+    parent: z.string().optional().meta({
+      description: 'Of a mindmap: the id of the branch above it',
+    }),
     linkTo: z.string().optional().meta({
       description:
-        'On a board: the id of the concept or question that opens when the user clicks the element',
+        'On a board or mindmap: the id of the concept or question that opens when the user clicks the element',
     }),
     color: z.enum(colors).optional().meta({
       description: 'Of the line, with a pale filling. Black if it is missing',

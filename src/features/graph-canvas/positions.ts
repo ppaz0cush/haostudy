@@ -1,4 +1,4 @@
-import type { Point } from './geometry';
+import type { Point } from '@/shared/lib/edge-geometry';
 import type { CanvasNode } from './types';
 
 type Placed = Pick<CanvasNode, 'position' | 'parentId'>;

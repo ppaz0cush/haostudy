@@ -7,7 +7,7 @@ import {
 import {
   COLLECTION_NAMES,
   drawingOf,
-  EMPTY_DRAWING,
+  emptyDrawingFor,
   ensureFallbackRelationshipType,
   idsIn,
   repairReferences,
@@ -75,7 +75,7 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
     if (!id || drawings.has(id)) return [];
     if (!knownDrawings.has(id)) lostDrawings.push(board.name);
     const { createdAt, updatedAt } = board;
-    return [{ id, content: EMPTY_DRAWING, preview: null, conflicts: [], createdAt, updatedAt }];
+    return [{ id, content: emptyDrawingFor(board), preview: null, conflicts: [], createdAt, updatedAt }];
   });
 
   const changes = tx.changes();

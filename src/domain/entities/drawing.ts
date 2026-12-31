@@ -36,6 +36,19 @@ export const EMPTY_DRAWING: DrawingContent = {
   plainText: '',
 };
 
+/** Its scene is our own: `src/domain/mindmap`. */
+export const MINDMAP_FORMAT = 'mindmap';
+
+export const EMPTY_MINDMAP: DrawingContent = {
+  ...EMPTY_DRAWING,
+  format: MINDMAP_FORMAT,
+  formatVersion: 1,
+};
+
+/** What takes the place of a drawing that a board has lost, so that the board stays what it is. */
+export const emptyDrawingFor = ({ isMindmap }: { isMindmap: boolean }): DrawingContent =>
+  isMindmap ? EMPTY_MINDMAP : EMPTY_DRAWING;
+
 export interface DrawingPreview {
   /** An SVG made for a light background, which needs no engine to be shown. */
   attachmentId: Id;

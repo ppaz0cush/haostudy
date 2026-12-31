@@ -1,5 +1,5 @@
 import type { LayoutLink, LayoutNode } from '@/domain';
-import type { Point } from './geometry';
+import type { Point } from '@/shared/lib/edge-geometry';
 
 /** Arranges directed graphs in layers, e.g. causes above effects. Dagre loads on first use. */
 export async function layeredLayout(

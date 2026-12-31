@@ -42,9 +42,9 @@ const content = {
   priority: priorityField,
 };
 
-const boardType = z.enum(['graph', 'drawing']).meta({
+const boardType = z.enum(['graph', 'drawing', 'mindmap']).meta({
   description:
-    'graph: concepts and the connections between them. drawing: shapes, words and arrows, which can link to concepts and questions. It never changes',
+    'graph: concepts and the connections between them. drawing: shapes, words and arrows, which can link to concepts and questions. mindmap: topics that branch from one in the middle, and can link to concepts and questions, too. It never changes',
 });
 
 export const boardSchema = named(
@@ -60,13 +60,13 @@ export const boardSchema = named(
       }),
       drawingId: z.string().nullable().meta({
         description:
-          'Of a drawing, what is drawn: see GET /drawings/{id}/elements. Null for a graph',
+          'Of a drawing or mindmap, what is drawn: see GET /drawings/{id}/elements. Null for a graph',
       }),
       ...dates,
     })
     .meta({
       description:
-        'A picture that the user arranges: some concepts with the connections between them, or a drawing. A concept can be on many boards, once on each',
+        'A picture that the user arranges: some concepts with the connections between them, a drawing or a mindmap. A concept can be on many boards, once on each',
     }),
   {
     id: 'brd_reading',
@@ -203,7 +203,7 @@ export type BoardChange = z.output<typeof boardChangeSchema>;
 
 export function toBoard({ version, value }: Found<'boards'>): BoardAnswer {
   const drawingId = drawingOf(value);
-  const type: BoardAnswer['type'] = drawingId ? 'drawing' : 'graph';
+  const type: BoardAnswer['type'] = !drawingId ? 'graph' : value.isMindmap ? 'mindmap' : 'drawing';
   return {
     id: value.id,
     version,
@@ -217,7 +217,10 @@ export function toBoard({ version, value }: Found<'boards'>): BoardAnswer {
     drawingId,
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
-  } satisfies Complete<'boards', 'datesSetAt' | 'hiddenRelationshipIds' | 'drawingIds'>;
+  } satisfies Complete<
+    'boards',
+    'datesSetAt' | 'hiddenRelationshipIds' | 'drawingIds' | 'isMindmap'
+  >;
 }
 
 export const NODE_CONCEPT: Selection['also'] = { concept: selectConceptRef('t.concept_id') };

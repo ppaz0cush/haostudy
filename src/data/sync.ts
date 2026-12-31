@@ -1,6 +1,7 @@
 import {
   COLLECTION_NAMES,
   drawingOf,
+  emptyDrawingFor,
   idsIn,
   isSame,
   repairReferences,
@@ -331,6 +332,6 @@ async function replaceDrawing(board: Board): Promise<boolean> {
   const id = drawingOf(board);
   if (!id || persistence.get('drawings', id)?.value) return false;
   if (await getGateway().getContent('drawings', id)) return false;
-  replaceLostDrawing(id);
+  replaceLostDrawing(id, emptyDrawingFor(board));
   return true;
 }

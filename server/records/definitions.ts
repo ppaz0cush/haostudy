@@ -135,6 +135,7 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     priority: value('priority'),
     hiddenRelationshipIds: ids('board_hidden_relationships', 'board_id', 'relationship_id'),
     drawingIds: ids('board_drawings', 'board_id', 'drawing_id'),
+    isMindmap: boolean('is_mindmap'),
     ...timestamps,
     datesSetAt,
   }),

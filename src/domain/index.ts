@@ -4,6 +4,7 @@ export * from './document';
 export * from './entities';
 export * from './ids';
 export * from './lines';
+export * from './mindmap';
 export * from './operations';
 export * from './page-link';
 export * from './preferences';

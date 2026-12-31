@@ -91,6 +91,7 @@ export const newBoard = (key: string, name: string, priority = 'low') => ({
   priority,
   hiddenRelationshipIds: [],
   drawingIds: [],
+  isMindmap: false,
 });
 export const newPlace = (boardKey: string, conceptKey: string, x: number) => ({
   ...DATES,

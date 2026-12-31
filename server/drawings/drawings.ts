@@ -2,7 +2,7 @@ import type { DrawingContent, Id } from '@/domain';
 import { toPage, type Page, type PageRequest } from '../shared/pages';
 import { notFound } from '../shared/references';
 import { CURRENT_WORKSPACE, versionIn } from '../shared/selection';
-import { describeElements } from './excalidraw/describe';
+import { describeContent } from './describe';
 import type { DrawingAnswer, ElementsAnswer } from './schema';
 
 /** Few documents show a drawing, so finding these first is much faster than searching all for each drawing. */
@@ -104,5 +104,5 @@ export async function getElements(db: D1Database, id: Id): Promise<ElementsAnswe
     .first<{ content: string; version: string }>();
   if (!row) throw notFound('drawings', id);
   const content = JSON.parse(row.content) as DrawingContent;
-  return { id, version: row.version, elements: describeElements(content) };
+  return { id, version: row.version, elements: describeContent(content) };
 }

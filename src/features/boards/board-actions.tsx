@@ -54,7 +54,8 @@ export const boardActions = {
 
   /** What is drawn on it is copied as well, so the two are independent. What it leads to is not. */
   async duplicate(board: Board): Promise<Board> {
-    const { name, description, topicIds, subpageIds, priority, hiddenRelationshipIds } = board;
+    const { name, description, topicIds, subpageIds, priority, hiddenRelationshipIds, isMindmap } =
+      board;
     const state = useEntities.getState();
     const nodes = selectNodesByBoard(state).get(board.id) ?? [];
     const frames = selectFramesByBoard(state).get(board.id) ?? [];
@@ -69,6 +70,7 @@ export const boardActions = {
         priority,
         hiddenRelationshipIds,
         drawingIds,
+        isMindmap,
       });
       const copies = new Map(frames.map((frame) => [frame.id, createFrame(tx, copy.id, frame)]));
       for (const node of nodes) {

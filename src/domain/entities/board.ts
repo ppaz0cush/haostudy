@@ -27,6 +27,8 @@ export interface Board extends EditableTimestamps {
    * This never changes, and a drawing that is lost does not turn it into the other kind.
    */
   drawingIds: readonly Id[];
+  /** Whether its drawing is a mindmap. It never changes either. */
+  isMindmap: boolean;
 }
 
 /** The drawing of a board that is one; null for a graph of concepts. */

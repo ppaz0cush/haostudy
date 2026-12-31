@@ -105,6 +105,7 @@ export const board = (id: string, name = id): RecordChange => ({
     priority: 'low',
     hiddenRelationshipIds: [],
     drawingIds: [],
+    isMindmap: false,
     datesSetAt: null,
     ...stamps,
   },

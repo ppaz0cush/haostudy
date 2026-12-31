@@ -29,6 +29,7 @@ export function createBoard(
     priority: 'low',
     hiddenRelationshipIds: [],
     drawingIds: [],
+    isMindmap: false,
     ...draft,
     name: draft.name.trim(),
     id: createId('brd'),

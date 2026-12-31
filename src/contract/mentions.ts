@@ -9,7 +9,7 @@ export interface Mention {
   id: Id;
   title: string;
   archivedAt: IsoDateTime | null;
-  /** The blocks of its text with the link, in their order. None for a board. */
+  /** The blocks of its text with the link, or with a mindmap that has it, in their order. None for a board. */
   blockIds: Id[];
 }
 
