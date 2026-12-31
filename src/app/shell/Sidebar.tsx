@@ -59,7 +59,7 @@ export function Sidebar() {
         {SPACE === 'draft' && <DraftActions iconOnly />}
         <div className="mt-auto flex flex-col items-center gap-1">
           <UpdateNotice iconOnly />
-          {/* A backup does not contain Draft, so there is nothing to remind of. */}
+          {/* Each workspace has backups of its own. The app only reminds of those of the main one. */}
           {SPACE === 'main' && <BackupReminder iconOnly />}
           <span className="flex h-7 items-center">
             <SaveIndicator iconOnly />

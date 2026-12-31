@@ -39,20 +39,16 @@ interface OpenDiagramProps {
 
 function OpenDiagram({ diagram: opened, blockId, place }: OpenDiagramProps) {
   const text = useTextAccess(place);
-  const [target, setTarget] = useState<{ blockId: Id; boxId: string | null }>({
-    blockId,
-    boxId: null,
-  });
+  const [target, setTarget] = useState(blockId);
   const [lastLayer, setLastLayer] = useState<Id | null>(null);
   useCloseWithBack(closeDiagram);
   // A text that can only be read, such as an earlier version, is not looked up again.
   const found = text.change
-    ? placeInDiagram(text.blocks, target.blockId)
-    : { diagram: opened, note: opened.notes.find((note) => note.blockId === target.blockId) };
+    ? placeInDiagram(text.blocks, target)
+    : { diagram: opened, note: opened.notes.find((note) => note.blockId === target) };
   const diagram = found?.diagram;
   const layer =
-    diagram &&
-    (layerAt(diagram, target.blockId) ?? layerAt(diagram, lastLayer) ?? diagram.layers[0]);
+    diagram && (layerAt(diagram, target) ?? layerAt(diagram, lastLayer) ?? diagram.layers[0]);
   if (layer && layer.blockId !== lastLayer) setLastLayer(layer.blockId);
   const done = (
     <Button variant="primary" onClick={closeDiagram}>
@@ -73,8 +69,8 @@ function OpenDiagram({ diagram: opened, blockId, place }: OpenDiagramProps) {
       diagram={diagram}
       layer={layer}
       note={found.note}
-      boxId={target.boxId}
-      onGo={(next = diagram.id, boxId) => setTarget({ blockId: next, boxId: boxId ?? null })}
+      boxId={null}
+      onGo={(next) => setTarget(next ?? diagram.id)}
       onRead={closeDiagram}
       onLeave={closeDiagram}
       onDrawn={() => place?.onEdited?.()}

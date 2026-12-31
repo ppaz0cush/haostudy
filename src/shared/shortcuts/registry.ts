@@ -3,7 +3,7 @@ export interface Shortcut {
   keys: string;
   label: string;
   group: 'General' | 'Go to' | 'Tables' | 'Boards' | 'Practice';
-  /** Draft has none, see `HAS_QUESTIONS`. Everything in the group "Practice" is about them anyway. */
+  /** Only the main workspace has questions, see `HAS_QUESTIONS`. Everything in the group "Practice" is about them anyway. */
   isAboutQuestions?: true;
 }
 

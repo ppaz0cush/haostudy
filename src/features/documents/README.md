@@ -1,6 +1,6 @@
 # documents
 
-Rich text for concepts and answers. This is the only folder that knows BlockNote and Shiki.
+Rich text for concepts, answers, attempts and templates. This is the only folder that knows BlockNote and Shiki.
 
 - `EditableDocument` is what other features use for editing. It creates the document with the first edit,
   shows load errors, and loads the editor's code (900 KB) on demand. Until that is there, or when it cannot be fetched, the
@@ -37,7 +37,7 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   several lines become one callout. Lines of the app's menus look the same everywhere (`shared/ui/menu-look.ts`).
 - `CalloutBlock.tsx` is the box for hints. What it contains is nested in it, which is why every tool that visits the children of a block
   finds it without knowing callouts. `callout-look.ts` has the icon, color and meaning of each kind, also for the reader.
-- `DocumentOutline.tsx` lists the headings of a long text. A page that wants them has an `OutlineProvider` around it and an `OutlinePlace` beside
+- `DocumentOutline.tsx` lists the headings of a long text, only for going there. The outline in which they are changed is in `features/reading`. A page that wants them has an `OutlineProvider` around it and an `OutlinePlace` beside
   the text; `EditableDocument` puts them there. Which headings, and from which length on, says `documentOutline` in the domain.
 - `FoldedPart.tsx` folds in the reader. `left-open.ts` keeps what is open where BlockNote does (`toggle-<id of the block>` in the browser), because the
   reader is what the user sees until the editor is there. That belongs to this browser and not to the document.
@@ -46,6 +46,11 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
   are and how they are changed is in `features/templates`.
 - `DrawingBlock.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, and inserting and pasting,
   which creates independent copies.
+- `DiagramBlock.tsx` is a [diagram](../../../docs/decisions/0022-wiki-and-diagrams.md) in the text. Stored, its layers and notes are blocks nested in it; in the editor it is one block that has all of them packed in one property
+  (`toEditor`, `fromEditor`). As hidden blocks they would be lost with Backspace, Tab or by moving something. `layer-look.tsx` shows the picture with the tabs of its layers, also for the reader, and `open-diagram.ts` opens it: beside the
+  text where the page has room for it (`features/reading`), otherwise on top of everything.
+- `EditablePart` in `EditableDocument.tsx` is an editor for a part of a text that is stored within another one: the note of a box. `shown-part.ts` hides everything but one section in the editor, without changing the text.
+- `BlockHandle.tsx` adds what the app can do with a block, or with all that are selected, to the menu of BlockNote's handle: a link to it, a template of it.
 - `pasted-content.ts` decides how text from elsewhere is read. BlockNote does most of it, but takes the plain text for Markdown as soon as
   anything in it looks like that, and knows no boxes and no folded parts of websites. `pasted-html.ts` rewrites the elements of websites
   into what the editor understands, `notion-blocks.ts` reads Notion's own format, and the domain reads Markdown. What the
@@ -58,7 +63,7 @@ Rich text for concepts and answers. This is the only folder that knows BlockNote
 - `stored-files.ts` saves stored files, and `EditorToolbar.tsx` makes “Download” in BlockNote's toolbar use it. Never open a
   stored file in a tab: a script in it, for example in an SVG, would run with access to the app's data.
 - `highlight.ts` is the shared syntax highlighter. Add a language to both maps there.
-- Links to `/concepts/…` and `/questions/…`, also with `/main` and the website in front, open the side panel (`src/navigation/follow-link.ts`), at a passage if they end with
+- Links to `/concepts/…` and `/questions/…`, also with `/main` and the website in front, open the side panel (`src/navigation/follow-link.ts`), and in the Wiki the page, at a passage if they end with
   the id of a block.
 - `MentionMenu.tsx` is the list behind “@”, and `mention-options.ts` decides what it offers and when it stays away. It uses BlockNote's
   suggestion menu, which takes Enter as long as it is open, even if it is empty: an empty list has to be closed. Choosing something
@@ -73,4 +78,4 @@ layer, therefore selectors there are doubled (`.bn-root.bn-root`) to win. The co
 defined once, as `--doc-text-…` and `--doc-mark-…` in `document.css`; the editor's theme only refers to them.
 
 Images are stored as attachments and referenced as `attachment:<id>`, never as base64.
-Tests: next to the files, and `tests/e2e/documents.spec.ts`; the format itself in `src/domain/document`.
+Tests: next to the files, `tests/e2e/documents.spec.ts` and `tests/e2e/diagrams.spec.ts`; the format itself in `src/domain/document`.

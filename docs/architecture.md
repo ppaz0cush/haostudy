@@ -64,13 +64,14 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
 
 ## View state
 
-| State                                       | Lives in                              | Why                                    |
-| ------------------------------------------- | ------------------------------------- | -------------------------------------- |
-| Workspace, page, side panel, exploration    | URL                                   | reload, back button, new tabs, sharing |
-| Filters, column layout, board zoom, session | `createPersistedStore` (localStorage) | belongs to this device                 |
-| Defaults for new records                    | `createPersistedStore` (localStorage) | the user wanted it without the server  |
-| Saved views                                 | workspace data                        | belongs to the user's knowledge        |
-| Highlights, suggestions, selection          | component state                       | temporary by definition                |
+| State                                                             | Lives in                              | Why                                    |
+| ----------------------------------------------------------------- | ------------------------------------- | -------------------------------------- |
+| Workspace, page, passage, diagram, layer, side panel, exploration | URL                                   | reload, back button, new tabs, sharing |
+| Filters, column layout, board zoom, session                       | `createPersistedStore` (localStorage) | belongs to this device                 |
+| How texts are read, zoom of each layer                            | `createPersistedStore` (localStorage) | belongs to this device                 |
+| Defaults for new records                                          | `createPersistedStore` (localStorage) | the user wanted it without the server  |
+| Saved views                                                       | workspace data                        | belongs to the user's knowledge        |
+| Highlights, suggestions, selection                                | component state                       | temporary by definition                |
 
 What the browser remembers was written by an earlier version of the app, or by a later one after going back. Every key of a
 `createPersistedStore` therefore has a check and a fallback, `z.boolean().catch(false)`, and falls back on its own when it is
@@ -97,12 +98,12 @@ the user loses nothing by it; then a comment says why.
 
 ## Replacing a part
 
-| Part                  | Known only to                                                                                                                |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Cloudflare, D1, R2    | `server/`, `tools/data`, `tools/release`, `wrangler.jsonc`, `vite.config.ts`                                                 |
-| The server as a whole | `data/server`, which implements `DataGateway` (`data/gateway/types.ts`)                                                      |
-| BlockNote, Excalidraw | `features/documents` and `features/drawings`. A drawing is stored as Excalidraw writes it, with an SVG that needs no library |
-| React Flow            | `features/graph-canvas`, `boards` and `exploration`. Nodes and positions are plain records                                   |
+| Part                  | Known only to                                                                                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare, D1, R2    | `server/`, `tools/data`, `tools/release`, `wrangler.jsonc`, `vite.config.ts`                                                                                                  |
+| The server as a whole | `data/server`, which implements `DataGateway` (`data/gateway/types.ts`)                                                                                                       |
+| BlockNote, Excalidraw | `features/documents` and `features/drawings`. A diagram is stored as blocks of our own format. A drawing is stored as Excalidraw writes it, with an SVG that needs no library |
+| React Flow            | `features/graph-canvas`, `boards` and `exploration`. Nodes and positions are plain records                                                                                    |
 
 All libraries, what they are for and the way out: [libraries.md](libraries.md).
 

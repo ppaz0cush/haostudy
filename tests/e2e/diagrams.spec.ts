@@ -298,3 +298,21 @@ test('a whole concept becomes a template with its diagrams and topics', async ({
   await undoOf(page, 'Created “Built from it”').click();
   await expect(panel).toContainText('no longer exists');
 });
+
+test('a box leads to a heading, and the diagram stays beside the text', async ({ page }) => {
+  await newConcept(page, 'Leading');
+  await text(page).click();
+  await page.keyboard.type('## Trade-offs\nWhat it costs\n');
+  await newDiagram(page);
+  await drawBox(page, 900, 'Cost');
+  await button(bar(page), 'Link to…').click();
+  await page.getByRole('option', { name: /Trade-offs/ }).click();
+  await button(bar(page), 'Trade-offs').click();
+  await expect(page).toHaveURL(/\?beside=.*#/);
+  await expect(surface(page)).toBeVisible();
+  await expect(text(page).getByRole('heading', { name: 'Trade-offs' })).toBeInViewport();
+  await reload(page);
+  await expect(surface(page)).toBeVisible();
+  await button(page, 'Close diagram').click();
+  await expect(surface(page)).toHaveCount(0);
+});

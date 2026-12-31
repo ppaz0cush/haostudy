@@ -316,7 +316,7 @@ function LayerCanvas({
           <BoxBar
             selection={selection}
             nameOf={(href) => nameOfBoxLink(href, text, diagram)}
-            address={text.addressOf?.(layerId, selection.shapes.ids[0])}
+            address={text.addressOf?.(layerId, { boxId: selection.shapes.ids[0] })}
             otherLayers={diagram.layers.filter(({ blockId }) => blockId !== layerId)}
             onCopyTo={({ ids }, otherId) => {
               const shapes = canvas.current?.take(ids);

@@ -1,7 +1,7 @@
 # drawings
 
-Drawings inside documents: the picture in the text, and the canvas that covers the app while drawing. And the canvas of a board that is a drawing, which is a
-part of the page (`features/boards/DrawnBoard.tsx`).
+Drawings inside documents: the picture in the text, and the canvas that covers the app while drawing. And the canvas that is a part of the page: that of a board that is a drawing
+(`features/boards/DrawnBoard.tsx`), and of a layer of a diagram (`features/reading/DiagramPane.tsx`).
 
 | File                                       | Responsibility                                                                  |
 | ------------------------------------------ | ------------------------------------------------------------------------------- |
@@ -10,6 +10,7 @@ part of the page (`features/boards/DrawnBoard.tsx`).
 | `DrawingHost.tsx`                          | The full-screen dialog, mounted once in the app shell. Reserves the drawing     |
 | `DrawingCanvas.tsx`, `collect-files.ts`    | What is in the dialog, and new images                                           |
 | `DrawingOnPage.tsx`, `reserve.ts`          | The canvas on a page: only looking or drawing, reserved only for drawing        |
+| `LinkBar.tsx`, `pasted-links.ts`           | What stands below selected shapes there, and links of shapes that are pasted    |
 | `waiting-for-images.tsx`                   | Nobody leaves the page before a pasted image has arrived                        |
 | `use-saved-drawing.ts`, `OtherVersion.tsx` | Saving, changes from elsewhere, and choosing a version, for both kinds          |
 | `picture.ts`                               | Makes outdated pictures again, and adapts them to the dark theme                |
@@ -39,7 +40,8 @@ part of the page (`features/boards/DrawnBoard.tsx`).
 - **On a page, the app decides what a click opens** while the user only looks (`elementAt` in `excalidraw/links.ts`). Excalidraw takes a canvas below 730 pixels for a
   phone, where only the small icon of a link can be clicked, and beside the open panel it is that narrow. In a frame with a link it would open that of the frame.
 - On a page, keys belong to the canvas only while it has the focus. Ctrl+K, Ctrl+S and those of the sidebar always go to the app (`KEYS_OF_APP`).
-- In documents, shapes get no link to the app: nobody offers it.
+- In a single drawing of a document, shapes get no link to the app: nobody offers it. On a board they lead to concepts and questions, and in a diagram also to headings of its text and to notes, with `/notes/<key>`. Such a link only means something in
+  its diagram, so whoever shows the canvas says what becomes of it when shapes are pasted (`onPasteLinks`); without that, it goes (`keepPastedLinks`).
 - The canvas is not part of the document's block, because an editor may replace its blocks at any time.
 
 ## Replacing Excalidraw

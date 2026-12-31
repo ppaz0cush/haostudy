@@ -3,7 +3,7 @@
 ## Purpose
 
 Texts of the same kind have the same headings. A template keeps them, so that a new answer or concept starts with them, and the user
-changes them as he finds out what works for him.
+changes them as he finds out what works for him. Every workspace has templates of its own.
 
 ## Requirements
 
@@ -36,6 +36,20 @@ An empty text of a concept, question or attempt SHALL offer the templates that h
 - **WHEN** there are more than five templates
 - **THEN** the line shows five, and "…" has the others and leads to all of them
 
+#### Scenario: A template with topics
+
+- **WHEN** the user starts the empty text of a concept with a template that has topics
+- **THEN** the concept has them as well, in addition to its own
+
+### Requirement: A new concept from a template
+
+The app SHALL create a concept that begins with the text and the topics of a template: with "New concept from …" in Ctrl+K, and with "Use template" on the page of the template. In the Wiki, the sidebar and the button "New" SHALL offer it as well. It SHALL ask for the title first, and be one step for undo.
+
+#### Scenario: Use a template
+
+- **WHEN** the user chooses "New concept from “Pattern”" and types a title
+- **THEN** the concept opens with the headings of "Pattern", ready for writing
+
 ### Requirement: Inserting into a text
 
 The "/" menu SHALL offer every template that has a text, in all texts. It SHALL insert the template at the cursor and change nothing that is written there already.
@@ -47,7 +61,7 @@ The "/" menu SHALL offer every template that has a text, in all texts. It SHALL 
 
 ### Requirement: A copy
 
-What was started with a template SHALL be independent of it, with its drawings. Changing or deleting the template SHALL NOT change any text, and writing in the text SHALL NOT change the template.
+What was started with a template SHALL be independent of it, with its drawings, diagrams and the notes in them. Changing or deleting the template SHALL NOT change any text, and writing in the text SHALL NOT change the template.
 
 #### Scenario: A better template
 
@@ -56,13 +70,18 @@ What was started with a template SHALL be independent of it, with its drawings. 
 
 ### Requirement: Saving a text as a template
 
-The menu of a concept or question SHALL make a template of its text, either of all of it or only of its headings. The text itself SHALL stay as it is.
+The menu of a concept or question SHALL make a template of its text, with its diagrams and topics: either of all of it, or only of its headings. The name SHALL be that of the concept or question until the user types another one. The text itself SHALL stay as it is.
 
 #### Scenario: An answer that turned out well
 
 - **WHEN** the user chooses "Save as template…" for a question, types a name, ticks "Only the headings" and saves
 - **THEN** there is a template with the headings of the answer, each with an empty line below, and a message offers to open it
 - **AND** a heading that folds has its empty line inside, and the part opens when writing begins there
+
+#### Scenario: Only a part
+
+- **WHEN** the user selects a part of the text of a concept and chooses "Save as template…" in the menu of the handle beside it
+- **THEN** the template has this part, and no topics
 
 #### Scenario: Nothing to save
 
@@ -85,7 +104,17 @@ A template SHALL be able to have topics, in an order: those that a concept gets 
 
 ### Requirement: Managing templates
 
-The settings SHALL show all templates with their headings. The user SHALL be able to add, write, rename, sort and delete them. A template SHALL be written in the editor that all texts have, under an address of its own.
+The settings SHALL show all templates with their first lines, and in the Wiki the sidebar SHALL list them too. The user SHALL be able to add, write, rename, sort and delete them. A template SHALL have a page of its own, which is the page for reading (see `documents`), with its name, its topics and a sign that it is a template.
+
+#### Scenario: Write a template
+
+- **WHEN** the user opens a template and writes, also with diagrams
+- **THEN** all of it is saved as in every other text, and the next text that is started with it has it
+
+#### Scenario: An address from before
+
+- **WHEN** the user opens the address that a template had in the settings
+- **THEN** he is on its page
 
 #### Scenario: Delete by mistake
 
@@ -94,7 +123,7 @@ The settings SHALL show all templates with their headings. The user SHALL be abl
 
 ### Requirement: Templates from the beginning
 
-New data, data from before templates existed and backups from that time SHALL have four templates: "Design problem", "Pattern", "Coding problem" and "Story". They SHALL consist of headings with empty lines, and SHALL be like all others: one that was changed or deleted SHALL stay so.
+New data, data from before templates existed and backups from that time SHALL have four templates: "Design problem", "Pattern", "Coding problem" and "Story". They SHALL consist of headings with empty lines, and SHALL be like all others: one that was changed or deleted SHALL stay so. The Wiki SHALL begin without any.
 
 #### Scenario: Not wanted
 

@@ -112,13 +112,17 @@ export function ReadingPage({
     [blocks, blockId],
   );
   const find = (diagramId: Id | null | undefined) => diagrams.find((one) => one.id === diagramId);
-  const asked = found?.diagram ?? (isPinned ? find(shown.diagramId) : undefined);
+  /** The layer of a diagram that stays while another part of the text is read. */
+  const besideId = params.get('beside');
+  const beside = found || !besideId ? null : placeInDiagram(blocks, besideId);
+  const asked = (found ?? beside)?.diagram ?? (isPinned ? find(shown.diagramId) : undefined);
   // Beside the text, the diagram follows what is read.
   const readDiagram = isReading && !isPinned ? find(read.section.diagramIds[0]) : undefined;
   const diagram = asked && (readDiagram ?? asked);
-  const note = diagram?.id === found?.diagram.id ? found?.note : undefined;
+  const note = found && diagram && found.diagram.id === diagram.id ? found.note : undefined;
   const layer = diagram
     ? (layerAt(diagram, blockId) ??
+      layerAt(diagram, besideId) ??
       layerAt(diagram, shown.layers[diagram.id]) ??
       diagram.layers[0] ??
       null)
@@ -138,25 +142,28 @@ export function ReadingPage({
   const homeOf = (id: Id | undefined) =>
     sections.find(({ diagramIds }) => id !== undefined && diagramIds.includes(id))?.blockId;
   const home = homeOf(diagram?.id);
-  const here = isReading ? read.section.blockId : diagram ? (home ?? null) : blockId;
+  const here = isReading ? read.section.blockId : ((found ? home : (blockId ?? home)) ?? null);
   if (isAlone && access.isLoaded && held?.visit !== visit) {
     setHeld({ visit, section: sectionWith(blocks, sections, here)?.blockId });
   } else if (!isAlone && held) setHeld(null);
   const chosen = isAlone ? held?.section : undefined;
 
   /** Beside a diagram that was just opened, the text stays where the diagram is. */
-  const besideId = hasOutline ? undefined : (homeOf(asked?.id) ?? asked?.id);
-  const target = asked ? (besideId ? { blockId: besideId, request: 0 } : null) : passage;
+  const textId = hasOutline ? undefined : (homeOf(found?.diagram.id) ?? found?.diagram.id);
+  const target = found ? (textId ? { blockId: textId, request: 0 } : null) : passage;
 
-  const go: Go = (next, boxId) => {
+  const go: Go = (next, view) => {
     if (!addressOf) return;
     // The address stays the same when somebody goes to the same section again.
     askAgain('page');
-    void navigate(addressOf(next, boxId));
+    void navigate(addressOf(next, view));
   };
   const readSection = (section: Id) => {
-    if (diagram && !hasOutline) setFocused(false);
-    go(section);
+    if (!diagram || !(isPinned || !hasOutline)) return go(section);
+    // It stays, beside the text instead of the outline.
+    useReader.setState({ left: 'notes' });
+    setFocused(false);
+    go(section, { besideId: layer?.blockId });
   };
   const switchAlone = () => {
     toggleOnlySection();
@@ -205,7 +212,7 @@ export function ReadingPage({
         passage: blockId === START || isReturning ? null : target,
         onlySection: chosen ?? null,
         isReadOnly: !isEditing,
-        onOpenDiagram: go,
+        onOpenDiagram: (id) => go(id),
       })
     );
 
