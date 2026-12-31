@@ -44,6 +44,8 @@ const BOOKKEEPING = [
   'files_total',
   'changes',
   'content_versions',
+  'ai_jobs',
+  'ai_changes',
   'settings',
 ];
 /** They belong to no workspace, so what the settings download does not have them. */
