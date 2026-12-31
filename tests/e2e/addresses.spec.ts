@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { drawBox } from './canvas';
 import { pageEditor, panelEditor } from './editors';
-import { expect, reload, sidebar, test, visit, waitUntilSaved } from './fixtures';
+import { expect, reload, sidebar, test, visit, waitUntilSaved, workspaceLink } from './fixtures';
 import { readStored } from './stored';
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
@@ -10,7 +10,6 @@ const panel = (page: Page, type: 'Concept' | 'Question' = 'Concept') =>
   page.getByRole('complementary', { name: type });
 const title = (page: Page) => panel(page).getByRole('textbox', { name: 'Title' });
 const notFound = (page: Page) => page.getByText('There is no page at this address');
-const switcher = (page: Page) => page.getByRole('group', { name: 'Workspace' });
 const entries = (page: Page) => page.evaluate(() => window.history.length);
 
 async function paste(page: Page, text: string): Promise<void> {
@@ -72,7 +71,7 @@ test('an address that does not exist says so, and stays', async ({ page }) => {
     await expect(page).toHaveURL(shown);
   }
   // It is still the app, which leads on from there.
-  await switcher(page).getByRole('link', { name: 'Main' }).click();
+  await (await workspaceLink(page, 'Main')).click();
   await expect(page).toHaveURL('/main/knowledge');
 });
 
@@ -189,12 +188,12 @@ test('the workspaces stay separate, and each remembers its place, also one from 
   }
 
   await page.evaluate(() => sessionStorage.setItem('haostudy:place:main', '/boards?x=y#z'));
-  await switcher(page).getByRole('link', { name: 'Main' }).click();
+  await (await workspaceLink(page, 'Main')).click();
   await expect(page).toHaveURL('/main/boards?x=y#z');
   await sidebar(page).getByRole('link', { name: 'Questions', exact: true }).click();
-  await switcher(page).getByRole('link', { name: 'Draft' }).click();
+  await (await workspaceLink(page, 'Draft')).click();
   await expect(page).toHaveURL(`/draft/concepts/${id}`);
-  await switcher(page).getByRole('link', { name: 'Main' }).click();
+  await (await workspaceLink(page, 'Main')).click();
   await expect(page).toHaveURL('/main/questions');
 
   // A link to Draft in the main workspace stays one to Draft.

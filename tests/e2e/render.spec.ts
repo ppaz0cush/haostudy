@@ -1,5 +1,5 @@
 import type { Browser, Page } from '@playwright/test';
-import { expect, sidebar, test, visit } from './fixtures';
+import { expect, sidebar, test, visit, workspaceButton, workspaceLink } from './fixtures';
 import { cookieNameAt } from './server';
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
@@ -310,12 +310,11 @@ test.describe('what goes wrong', () => {
 });
 
 test('Render lies beside Main and Draft, and each of them keeps its place', async ({ page }) => {
-  const current = () => page.getByRole('group', { name: 'Workspace' }).locator('[aria-current]');
   await visit(page, '/main/knowledge?peek=concept:cpt_redis');
   await page.keyboard.press('g');
   await page.keyboard.press('v');
   await expect(page).toHaveURL('/render');
-  await expect(current()).toHaveText('Render');
+  await expect(workspaceButton(page)).toHaveText(/Render/);
   await tab(page, 'Archived', 0).click();
   await page.keyboard.press('Escape');
   await page.keyboard.press('g');
@@ -327,9 +326,9 @@ test('Render lies beside Main and Draft, and each of them keeps its place', asyn
   await page.getByRole('combobox', { name: 'Search' }).fill('render');
   await page.getByRole('option', { name: 'Go to Render' }).click();
   await expect(page).toHaveURL('/render#archived');
-  await page.getByRole('link', { name: 'Draft' }).click();
+  await (await workspaceLink(page, 'Draft')).click();
   await expect(page).toHaveURL('/draft/knowledge');
-  await page.getByRole('link', { name: 'Render' }).click();
+  await (await workspaceLink(page, 'Render')).click();
   await expect(page.getByText('Nothing is archived')).toBeVisible();
 });
 
