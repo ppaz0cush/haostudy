@@ -36,13 +36,13 @@ The app SHALL list all concepts in a table that can be filtered by text, topic, 
 
 #### Scenario: What was changed lately
 
-- **WHEN** the user chooses "Last 7 days" for "Updated", in any table
+- **WHEN** the user chooses "Last 7 days" for "Modified", in any table
 - **THEN** it has what was changed today and in the six days before, as days begin and end where the user is
 - **AND** a view that is saved with it means the last seven days whenever it is opened
 
 #### Scenario: From one day to another
 
-- **WHEN** the user chooses two days for "Created" or "Updated", or only one of both
+- **WHEN** the user chooses two days for "Created" or "Modified", or only one of both
 - **THEN** both days are included, and the side without a day has no limit
 - **AND** nothing is shown when the first day is after the last one
 

@@ -69,7 +69,7 @@ export function BoardFilters({ view }: BoardFiltersProps) {
       />
       <DateFilterButton
         icon={Clock}
-        label="Updated"
+        label="Modified"
         value={liveFilter('updated')}
         onChange={(updated) => setFilter({ updated })}
       />

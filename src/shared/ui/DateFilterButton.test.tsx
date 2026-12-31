@@ -14,7 +14,7 @@ function open(value: DateFilter = ANY_DATE) {
     <>
       <DateFilterButton
         icon={Clock}
-        label="Updated"
+        label="Modified"
         value={live(store, (state) => state.value)}
         onChange={(next) => store.setState({ value: next })}
       />
@@ -26,22 +26,22 @@ function open(value: DateFilter = ANY_DATE) {
 
 it('says which of the last days are chosen, and forgets them', async () => {
   const { chosen } = open();
-  await userEvent.click(screen.getByRole('button', { name: 'Filter by updated' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Filter by modified' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Last 7 days' }));
   expect(chosen()).toEqual({ type: 'last', days: 7 });
-  expect(screen.getByRole('button', { name: 'Updated: Last 7 days' })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Clear updated filter' }));
+  expect(screen.getByRole('button', { name: 'Modified: Last 7 days' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Clear modified filter' }));
   expect(chosen()).toEqual(ANY_DATE);
 });
 
 it('says a number of days that only a program or an AI has chosen', () => {
   open({ type: 'last', days: 90 });
-  expect(screen.getByRole('button', { name: 'Updated: Last 90 days' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Modified: Last 90 days' })).toBeInTheDocument();
 });
 
 it('takes two days, of which each can be missing', async () => {
   const { chosen } = open({ type: 'last', days: 7 });
-  await userEvent.click(screen.getByRole('button', { name: /^Updated/ }));
+  await userEvent.click(screen.getByRole('button', { name: /^Modified/ }));
   const type = (label: string, value: string) =>
     act(() => void fireEvent.change(screen.getByLabelText(label), { target: { value } }));
   await screen.findByLabelText('From');
@@ -50,7 +50,7 @@ it('takes two days, of which each can be missing', async () => {
   type('To', '2027-01-31');
   expect(chosen()).toEqual({ type: 'between', from: '2027-01-01', to: '2027-01-31' });
   expect(
-    screen.getByRole('button', { name: 'Updated: Jan 1, 2027 – Jan 31, 2027' }),
+    screen.getByRole('button', { name: 'Modified: Jan 1, 2027 – Jan 31, 2027' }),
   ).toBeInTheDocument();
   type('From', '');
   type('To', '');
