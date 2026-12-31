@@ -13,7 +13,7 @@ import type { Drawing, DrawingContent, Id } from '@/domain';
 import { useLoaded } from '@/shared/hooks/use-loaded';
 import { whenIdle } from '@/shared/lib/when-idle';
 import { useResolvedTheme } from '@/shared/preferences';
-import { keyOf } from '@/shared/shortcuts';
+import { isEditable, keyOf } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
@@ -66,6 +66,8 @@ interface DrawingOnPageProps extends Pick<
  */
 export function DrawingOnPage(props: DrawingOnPageProps) {
   const { id, renderHeader } = props;
+  // Before anything is loaded: whoever is in another text later has gone there meanwhile.
+  const [cameFrom] = useState(() => document.activeElement);
   const entry = useDrawing(id);
   const instead = (content: ReactNode) => (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -102,7 +104,7 @@ export function DrawingOnPage(props: DrawingOnPageProps) {
             )
           }
         >
-          <Canvas {...props} drawing={entry.value} />
+          <Canvas {...props} drawing={entry.value} cameFrom={cameFrom} />
         </ErrorBoundary>
       );
   }
@@ -130,7 +132,8 @@ function Canvas({
   handle,
   renderHeader,
   renderSelection,
-}: DrawingOnPageProps & { drawing: Drawing }) {
+  cameFrom,
+}: DrawingOnPageProps & { drawing: Drawing; cameFrom: Element | null }) {
   const theme = useResolvedTheme();
   const { value: engine, problem } = useLoaded(drawing.content.format, () =>
     loadEngine(drawing.content.format),
@@ -185,9 +188,20 @@ function Canvas({
 
   const isNearlyFull = useIsNearlyFull(drawing.content);
 
-  // The keys are for the canvas now, and not for the button that was pressed. Who is writing, such as the name of a new layer, goes on with that.
+  /**
+   * Who is writing goes on with that, such as the name of a new layer, or a note that was opened together with the diagram. Only the text in which he has asked
+   * for a drawing gives the cursor away, as soon as one can draw.
+   */
+  const mayTakeFocus = () => {
+    const at = document.activeElement;
+    return !isEditable(at) || (isEditing && at === cameFrom && !isNaming());
+  };
+  const begin = useEffectEvent(() => {
+    if (mayTakeFocus()) canvas.current?.focus();
+  });
+  // The keys are for the canvas now, and not for the button that was pressed.
   useEffect(() => {
-    if (isEditing && !isNaming()) canvas.current?.focus();
+    if (isEditing) begin();
   }, [isEditing]);
 
   const isOutdated = !isEditing && drawing.content.scene !== null && !hasCurrentPreview(drawing);
@@ -259,6 +273,7 @@ function Canvas({
             onArrived,
             onPasteLinks,
             handle: canvas,
+            mayTakeFocus,
           }}
         />
         {isEditing && selection && renderSelection(selection)}
