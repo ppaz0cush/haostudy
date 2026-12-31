@@ -20,7 +20,8 @@ const renderPicture: DrawingEngine['renderPicture'] = async (content) => {
   );
   const svg = container.querySelector('svg')!;
   const picture = {
-    svg: svg.outerHTML,
+    // As HTML, a space that does not break would become something that no SVG can have.
+    svg: new XMLSerializer().serializeToString(svg),
     width: Number(svg.getAttribute('width')),
     height: Number(svg.getAttribute('height')),
   };

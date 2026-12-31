@@ -79,7 +79,8 @@ function withWriting(map: Mindmap, writing: Writing | null): Mindmap {
 }
 
 function setWords(branch: Branch, text: string): void {
-  if (branch.text === text) return;
+  // It can be called like the concept by now, although that has got another title since.
+  if (branch.text === text && !branch.isNamed) return;
   branch.text = text;
   delete branch.isNamed;
 }
@@ -88,10 +89,11 @@ export type MapEditing = ReturnType<typeof createEditing>;
 
 /**
  * What can be done with a mindmap, and undo. Every change is reported at once, also each letter of an open text, so that nothing
- * is lost when the page is closed. `openedAt` is a turn of the general history: older steps were done before the user came here,
+ * is lost when the page is closed. `presentTurn` is that of the general history: older steps were done before the user came here,
  * and he cannot see what they were.
  */
-export function createEditing(scene: JsonValue, openedAt: number) {
+export function createEditing(scene: JsonValue, presentTurn: number) {
+  let openedAt = presentTurn;
   let around: Surroundings;
   const look = (map: Mindmap) => around.look(map);
   const onChange = (map: Mindmap) => around.onChange(map);
@@ -107,6 +109,8 @@ export function createEditing(scene: JsonValue, openedAt: number) {
 
   /** Whether something of the open text was reported, which has to be taken back when it is given up. */
   let isReported = false;
+  /** What could be redone before something new was added, for when nothing is written on it. */
+  let beforeAdding: Pick<EditingState, 'future' | 'changedAt'> = { future: [], changedAt: 0 };
   const takeBackWriting = (map: Mindmap) => {
     if (isReported) onChange(map);
   };
@@ -142,9 +146,15 @@ export function createEditing(scene: JsonValue, openedAt: number) {
     onWriting(true);
   };
 
+  const noteRedo = () => {
+    const { future, changedAt } = get();
+    beforeAdding = { future, changedAt };
+  };
+
   function add(id: string, as: Place): void {
     finish();
     const branch = createBranch();
+    noteRedo();
     step((copy) => {
       if (as === 'child') addChild(copy, id, branch);
       else addSibling(copy, id, branch);
@@ -156,6 +166,7 @@ export function createEditing(scene: JsonValue, openedAt: number) {
   function addLoose(point: { x: number; y: number }): void {
     finish();
     const branch = createBranch();
+    noteRedo();
     step((copy) => putLoose(copy, branch, point));
     open({ id: branch.id, text: '', added: { at: point } });
   }
@@ -189,7 +200,7 @@ export function createEditing(scene: JsonValue, openedAt: number) {
   const takeOutNew = () => {
     const { past } = get();
     const before = past.at(-1)!.map;
-    set({ map: before, past: past.slice(0, -1) });
+    set({ map: before, past: past.slice(0, -1), ...beforeAdding });
     takeBackWriting(before);
   };
 
@@ -274,7 +285,7 @@ export function createEditing(scene: JsonValue, openedAt: number) {
 
   /** What it is called now is shown when nothing else was written, or the same. */
   const setLink = (branch: Branch, link: string, title: string) => {
-    const isNamed = !branch.text.trim() || branch.text.trim() === title.trim();
+    const isNamed = branch.isNamed || !branch.text.trim() || branch.text.trim() === title.trim();
     branch.link = link;
     if (isNamed) Object.assign(branch, { text: title, isNamed });
     else delete branch.isNamed;
@@ -299,8 +310,11 @@ export function createEditing(scene: JsonValue, openedAt: number) {
 
     /** From another tab or computer. Undo would bring back what was there before, without a word. */
     receive(next: JsonValue): void {
+      const isWriting = get().writing !== null;
+      openedAt = around.history.takeTurn();
       set({ past: [], future: [], writing: null });
       show(readMindmap(next));
+      if (isWriting) onWriting(false);
     },
     link(id: string, link: string, title: string): void {
       commit((copy) => {

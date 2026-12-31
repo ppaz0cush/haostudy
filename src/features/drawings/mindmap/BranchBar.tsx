@@ -14,6 +14,8 @@ interface BranchBarProps {
   commands: BranchCommands;
   support: MapSupport | undefined;
   onCreated: (link: string) => void;
+  /** The button is gone after the click, and the keys are for the map again. */
+  onDone: () => void;
 }
 
 /** Below the selected branch: what it leads to, and what it can be connected with. */
@@ -24,6 +26,7 @@ export function BranchBar({
   commands: { open, link, related },
   support,
   onCreated,
+  onDone,
 }: BranchBarProps) {
   return (
     <>
@@ -38,7 +41,10 @@ export function BranchBar({
             size="sm"
             icon={Unlink}
             label="Remove link"
-            onClick={() => editing.unlink(branch.id)}
+            onClick={() => {
+              editing.unlink(branch.id);
+              onDone();
+            }}
           />
         </>
       ) : (
@@ -61,7 +67,10 @@ export function BranchBar({
         variant="ghost"
         icon={Spline}
         title="Connect with another branch"
-        onClick={() => editing.connectFrom(branch.id)}
+        onClick={() => {
+          editing.connectFrom(branch.id);
+          onDone();
+        }}
       >
         Connect
       </Button>

@@ -205,6 +205,48 @@ test.describe('a board that is a mindmap', () => {
     expect(await readStored(server, 'boards', ID)).toEqual(board);
   });
 
+  test('keys and menus do what they say, wherever the focus was before', async ({
+    page,
+    server,
+  }) => {
+    await storeMap(server, [below('a', 'Redis'), below('a1', 'Sets', { parent: 'a' })]);
+    await openMap(page);
+    // Without a selection, letters are not for the rest of the app.
+    await map(page).focus();
+    await page.keyboard.type('cg b');
+    await expect(page.getByRole('combobox')).toHaveCount(0);
+    await expect(page).toHaveURL(/brd_map/);
+
+    await branch(page, 'Redis').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Add branch below it' }).click();
+    await expect(field(page)).toBeFocused();
+    await page.keyboard.type('From the menu');
+    await page.keyboard.press('Enter');
+    await expect(words(page, 'From the menu')).toBeVisible();
+
+    await branch(page, 'Redis').click();
+    await page.getByRole('button', { name: 'Fold', exact: true }).first().click();
+    await expect(words(page, 'Sets')).toHaveCount(0);
+    await page.keyboard.press('Control+z');
+    await expect(words(page, 'Sets')).toBeVisible();
+
+    await branch(page, 'Redis').click();
+    await bar(page).getByRole('button', { name: 'Connect' }).click();
+    await expect(page.getByText('Click the branch to connect with')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('Click the branch to connect with')).toHaveCount(0);
+    await branch(page, 'Redis').click();
+    await bar(page).getByRole('button', { name: 'Lead to…' }).click();
+    await page.keyboard.type('Redis Cluster');
+    await page.keyboard.press('Enter');
+    await bar(page).getByRole('button', { name: 'Remove link' }).click();
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('Right below');
+    await page.keyboard.press('Enter');
+    await expect(words(page, 'Right below')).toBeVisible();
+    await expect(branches(page)).toHaveCount(5);
+  });
+
   test('takes a list from another program, and gives one back', async ({ page, server }) => {
     await storeMap(server, []);
     await openMap(page);
@@ -395,7 +437,7 @@ test.describe('a mindmap in a text', () => {
   test('has a picture for backups, with what is folded away', async ({ page, server }) => {
     await storeMap(server, [
       below('a', 'Redis & <Sets>', { isFolded: true }),
-      below('b', 'Ẩn đi 🚀', { parent: 'a' }),
+      below('b', 'Ẩn đi\u00a0🚀', { parent: 'a' }),
       below('c', '', leadingTo('redis-cluster')),
     ]);
     const pictures: string[] = [];
@@ -417,7 +459,7 @@ test.describe('a mindmap in a text', () => {
     await sidebar(page).getByRole('link', { name: 'Knowledge', exact: true }).click();
     await expect.poll(() => pictures.length).toBeGreaterThan(0);
     const [svg = ''] = pictures;
-    for (const text of ['Redis &amp; &lt;Sets&gt;', 'Ẩn đi 🚀', 'Redis Cluster']) {
+    for (const text of ['Redis &amp; &lt;Sets&gt;', 'Ẩn đi\u00a0🚀', 'Redis Cluster']) {
       expect(svg).toContain(text);
     }
     expect(svg).not.toContain('var(');

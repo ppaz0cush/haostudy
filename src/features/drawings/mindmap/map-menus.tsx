@@ -27,6 +27,8 @@ export interface BranchCommands {
   related: ((anchor: PopupAnchor) => void) | null;
 }
 
+/** A menu gives the focus back when it closes, which would end the writing at once. */
+const afterMenu = (write: () => void) => () => void setTimeout(write);
 const capitalized = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 
 /** Right click on a branch. */
@@ -45,7 +47,7 @@ export function branchMenu(
       label: 'Add branch below it',
       icon: Plus,
       shortcut: 'tab',
-      onSelect: () => editing.add(id, 'child'),
+      onSelect: afterMenu(() => editing.add(id, 'child')),
     },
     ...(isRoot
       ? []
@@ -54,10 +56,15 @@ export function branchMenu(
             label: 'Add branch beside it',
             icon: ListPlus,
             shortcut: 'enter',
-            onSelect: () => editing.add(id, 'sibling'),
+            onSelect: afterMenu(() => editing.add(id, 'sibling')),
           },
         ]),
-    { label: 'Edit words', icon: Pencil, shortcut: 'f2', onSelect: () => editing.write(id) },
+    {
+      label: 'Edit words',
+      icon: Pencil,
+      shortcut: 'f2',
+      onSelect: afterMenu(() => editing.write(id)),
+    },
     { type: 'separator' },
     ...(open ? [{ label: 'Open', icon: ExternalLink, onSelect: () => open(NO_KEYS) }] : []),
     ...(link

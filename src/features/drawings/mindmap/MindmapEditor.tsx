@@ -82,6 +82,8 @@ const KEYS_OF_APP: ReadonlySet<string> = new Set([
   'alt+arrowdown',
   'alt+arrowleft',
   'alt+arrowright',
+  // Closes what is open beside the canvas.
+  'escape',
 ]);
 
 const toDraft = (map: Mindmap, knowledge: Knowledge): DrawingDraft => {
@@ -323,9 +325,17 @@ function Canvas({
 
   /** “@” in a new branch: it is there as soon as something was chosen. */
   const refer = () => {
-    const added = editing.store.getState().writing?.added;
+    const { writing: open, map: now } = editing.store.getState();
     const field = document.activeElement;
-    if (!added || !mapSupport || !field) return;
+    if (!open || !mapSupport || !field) return;
+    const { added, id: writtenId } = open;
+    if (!added) {
+      const node = field.closest('.map-node');
+      editing.cancel();
+      const branch = findBranch(now.root, writtenId);
+      if (branch && node) linkBranch(branch, node);
+      return;
+    }
     const { x, bottom: y } = field.getBoundingClientRect();
     editing.cancel();
     mapSupport.pickLink({ x, y: y + 4 }, '', {
@@ -355,8 +365,9 @@ function Canvas({
     editing.connectFrom(null);
     if (!from || !to || from === to) return;
     const [source, target] = [targetOf(from, knowledge), targetOf(to, knowledge)];
-    const areConcepts = source?.type === 'concept' && target?.type === 'concept';
-    if (!areConcepts || !mapSupport?.connect) {
+    const isConcept = (one: typeof source) => one?.type === 'concept' && one.title !== null;
+    const areConcepts = isConcept(source) && isConcept(target) && source?.id !== target?.id;
+    if (!areConcepts || !source || !target || !mapSupport?.connect) {
       const line = editing.addLine(from.id, to.id);
       editing.choose(line);
       return editLine(editing, line, at);
@@ -379,6 +390,7 @@ function Canvas({
   };
 
   const toggleFold = (id: string) => {
+    focus();
     if (!isReadOnly) return editing.toggleFold(id);
     const next = new Set(turned);
     if (!next.delete(id)) next.add(id);
@@ -420,7 +432,10 @@ function Canvas({
       else return false;
       return true;
     }
-    if (isReadOnly || (event.target as Element).closest('button, a')) return false;
+    if (isReadOnly) return false;
+    // A button that was clicked keeps the focus, but only these keys mean it.
+    const isOnButton = (event.target as Element).closest('button, a') !== null;
+    if (isOnButton && ['Enter', ' ', 'Tab'].includes(key)) return false;
     if (pressed === 'mod+z') editing.undo();
     else if (pressed === 'mod+shift+z' || pressed === 'mod+y') editing.redo();
     else if (event.ctrlKey || event.metaKey || event.altKey) return false;
@@ -454,14 +469,8 @@ function Canvas({
       setPointing(false);
       event.preventDefault();
       event.stopPropagation();
-    } else if (!isReadOnly && !KEYS_OF_APP.has(keyOf(event.nativeEvent)) && isTakenByMap(event)) {
-      event.stopPropagation();
-    }
+    } else if (!isReadOnly && !KEYS_OF_APP.has(keyOf(event.nativeEvent))) event.stopPropagation();
   };
-  /** Undo of the page would take back something else. */
-  const isTakenByMap = (event: KeyboardEvent) =>
-    ['mod+z', 'mod+shift+z', 'mod+y'].includes(keyOf(event.nativeEvent));
-
   const isInText = (event: ClipboardEvent) => (event.target as Element).matches('textarea, input');
   const onCopy = (event: ClipboardEvent, isCut: boolean) => {
     const branch = selectedId && findBranch(map.root, selectedId);
@@ -552,6 +561,8 @@ function Canvas({
             if (!isReadOnly && !connectingFrom) editing.write(id);
           }}
           onNodeContextMenu={(event, { id }) => {
+            // In an open text, it is the menu of the browser, for example to paste.
+            if (writing?.id === id) return;
             event.preventDefault();
             const branch = findBranch(map.root, id);
             if (isReadOnly || !branch) return;
@@ -625,6 +636,7 @@ function Canvas({
                 editing={editing}
                 commands={commandsFor(selected)}
                 support={mapSupport}
+                onDone={focus}
                 onCreated={(link) => {
                   editing.link(selected.id, link, titleFor(link));
                   goOn(selected.id, link);

@@ -20,7 +20,9 @@ export const MOST_PASTED = 500;
 export function copyBranchTo(data: DataTransfer, map: Mindmap, id: string): void {
   const branch = findBranch(map.root, id);
   if (!branch) return;
-  data.setData(TYPE, JSON.stringify(writeMindmap({ root: { ...branch, id }, lines: [] })));
+  // The first of a mindmap never stands on its own.
+  const { isLoose: _isLoose, ...root } = branch;
+  data.setData(TYPE, JSON.stringify(writeMindmap({ root, lines: [] })));
   data.setData('text/plain', toOutline(branch));
 }
 

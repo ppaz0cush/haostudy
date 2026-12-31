@@ -154,6 +154,63 @@ describe('a branch that leads to a concept', () => {
   });
 });
 
+describe('what is easily forgotten', () => {
+  const branch = (id: string) => findBranch(state().map.root, id);
+
+  it('keeps words that are the former title of the concept', () => {
+    // It was called "Redis" when the map was changed last, and shows "Redis Cluster" now.
+    start({
+      branches: [
+        { id: 'root', text: 'Cache' },
+        { id: 'a', parent: 'root', text: 'Redis', link: '/concepts/cpt_1', isNamed: true },
+      ],
+      lines: [],
+    });
+    const present = { ...look, wordsOf: () => 'Redis Cluster' };
+    editing.surroundWith({
+      look: () => present,
+      history,
+      onChange: (map) => saved.push(map),
+      onWriting: () => {},
+    });
+    editing.write('a', '');
+    editing.change('Redis');
+    editing.finish();
+    expect(branch('a')!.isNamed).toBeUndefined();
+    expect(saved).not.toEqual([]);
+  });
+
+  it('is called like the next concept when it was called like the one before', () => {
+    editing.link('a', '/concepts/cpt_1', 'Redis');
+    editing.link('a', '/concepts/cpt_2', 'Kafka');
+    expect(branch('a')).toMatchObject({ text: 'Kafka', isNamed: true });
+  });
+
+  it('can still redo after something new was given up', () => {
+    editing.remove('b');
+    editing.undo();
+    editing.add('a', 'child');
+    editing.cancel();
+    editing.addLoose({ x: 0, y: 0 });
+    editing.finish();
+    editing.redo();
+    expect(words()).toBe('- Cache\n  - Redis');
+  });
+
+  it('takes nothing older back after another computer has changed the map', () => {
+    history.change();
+    editing.remove('b');
+    editing.write('a');
+    editing.receive(SCENE);
+    expect(writing).toEqual([true, false]);
+    editing.undo();
+    expect(history.undo).not.toHaveBeenCalled();
+    history.change();
+    editing.undo();
+    expect(history.undo).toHaveBeenCalledOnce();
+  });
+});
+
 describe('undo', () => {
   it('goes back step by step, also through what was done to the knowledge', () => {
     editing.remove('b');
