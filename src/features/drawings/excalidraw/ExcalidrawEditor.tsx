@@ -21,7 +21,7 @@ import {
 } from 'react';
 import { isSame, linkedItem, type DrawingContent } from '@/domain';
 import { useLoaded } from '@/shared/hooks/use-loaded';
-import { isEditable, keyOf } from '@/shared/shortcuts';
+import { keyOf } from '@/shared/shortcuts';
 import { Loading } from '@/shared/ui/feedback';
 import type {
   DrawingEditorProps,
@@ -31,7 +31,6 @@ import type {
   TakenShapes,
 } from '../engine';
 import { createDescriber, elementAt, nameLinks } from './links';
-import { isNaming } from '../drawing-session';
 import { keepPastedLinks } from '../pasted-links';
 import { loadFile, readScene, toDraft } from './scene';
 import { asNew, take } from './taken';
@@ -182,10 +181,14 @@ function Canvas({
     if (isLoaded) void receive(content);
   }, [content, isLoaded]);
 
-  /** A diagram that only appears beside a text does not take the cursor out of it. */
-  const [takesFocus] = useState(
-    () => !onPage || !(onPage.isReadOnly ? isEditable(document.activeElement) : isNaming()),
-  );
+  const focus = () =>
+    container.current?.querySelector<HTMLElement>('.excalidraw-container')?.focus();
+  const begin = useEffectEvent(() => {
+    if (onPage?.mayTakeFocus()) focus();
+  });
+  useEffect(() => {
+    if (isLoaded) begin();
+  }, [isLoaded]);
   const focusId = onPage?.focusId ?? null;
   useEffect(() => {
     if (!focusId || !isLoaded) return;
@@ -266,7 +269,7 @@ function Canvas({
       setTimeout(() => observer.disconnect(), UNTIL_LAID_OUT);
     },
     take: (ids) => api.current && take(api.current.getSceneElements(), api.current.getFiles(), ids),
-    focus: () => container.current?.querySelector<HTMLElement>('.excalidraw-container')?.focus(),
+    focus,
   }));
 
   return (
@@ -320,7 +323,7 @@ function Canvas({
         }}
         theme={theme}
         langCode="en"
-        autoFocus={takesFocus}
+        autoFocus={!onPage}
         handleKeyboardGlobally={!onPage}
         {...(onPage && { viewModeEnabled: onPage.isReadOnly })}
         aiEnabled={false}

@@ -73,6 +73,8 @@ export interface OnPageProps {
   /** What the user calls the place that a link leads to; null for an address outside of the app. */
   nameOfLink: (link: string) => string | null;
   handle: Ref<DrawingHandle>;
+  /** Whether the canvas may have the cursor. Asked when it is ready, because the user may have begun to write somewhere else meanwhile. */
+  mayTakeFocus: () => boolean;
 }
 
 export interface DrawingEditorProps {

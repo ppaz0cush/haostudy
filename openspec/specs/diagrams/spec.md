@@ -71,6 +71,11 @@ The user SHALL be able to give a box a note, with a title and a text that can ha
 - **WHEN** the user deletes a note
 - **THEN** its boxes stay, and the message offers Undo
 
+#### Scenario: Writing before the drawing is there
+
+- **WHEN** the user clicks into a note, or into the text, while the drawing beside it is still loading
+- **THEN** the cursor stays there, and nothing that he types gets lost
+
 ### Requirement: Boxes that lead somewhere
 
 Instead of a note, a box SHALL be able to lead to a heading of the same text, or to a concept, wiki or question of the same workspace.

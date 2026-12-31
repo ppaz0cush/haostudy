@@ -228,6 +228,30 @@ test('two tabs write in two notes and the text, and nothing is lost', async ({ p
   await expect(diagrams(page)).toHaveCount(1);
 });
 
+test('who writes in a note while the drawing is still loading goes on there', async ({ page }) => {
+  await newConcept(page, 'Slow');
+  await newDiagram(page);
+  await drawBox(page, 900, 'Queue');
+  await button(bar(page), 'Add note').click();
+  await waitUntilSaved(page);
+  const drawing = Promise.withResolvers<void>();
+  await page.route('**/records/drawings/*', async (route) => {
+    await drawing.promise;
+    await route.continue();
+  });
+  await page.reload();
+  const writing = note(page).locator('.bn-editor');
+  await writing.click();
+  await page.keyboard.type('Viết ngay');
+  drawing.resolve();
+  await ready(main(page));
+  await expect(main(page).getByTitle(/^Rectangle/)).toBeVisible();
+  await expect(writing).toBeFocused();
+  await page.keyboard.type(' và viết tiếp');
+  await reload(page);
+  await expect(writing).toHaveText('Viết ngay và viết tiếp');
+});
+
 test('headings are changed in the outline, and it can be undone', async ({ page }) => {
   await newConcept(page, 'Outline');
   await page.getByRole('radio', { name: 'Outline' }).click();
