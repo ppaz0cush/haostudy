@@ -27,7 +27,7 @@ const ICONS: Readonly<Record<Tab, LucideIcon>> = {
 };
 const ABOUT: Readonly<Record<Tab, string>> = {
   main: 'Everything you learn',
-  draft: 'For thinking, not to keep',
+  draft: 'Idea in life',
   wiki: 'System design, with diagrams',
   render: 'HTML pages with a public link',
 };

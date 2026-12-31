@@ -9,9 +9,9 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
-import type { SubpageScope } from '@/domain';
+import type { Space, SubpageScope } from '@/domain';
 import { routes } from '@/navigation';
-import { HAS_QUESTIONS, IS_WIKI } from '@/shared/config/space';
+import { SPACE } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
 
 export interface AppPage {
@@ -25,55 +25,47 @@ export interface AppPage {
   scope?: SubpageScope;
 }
 
-const ABOUT_QUESTIONS: readonly string[] = [routes.questions, routes.revision];
+const KNOWLEDGE: AppPage = {
+  path: routes.knowledge,
+  scope: 'concepts',
+  label: 'Knowledge',
+  command: 'Go to Knowledge',
+  icon: BookOpen,
+  shortcut: SHORTCUTS.goKnowledge.keys,
+};
+const QUESTIONS: AppPage = {
+  path: routes.questions,
+  scope: 'questions',
+  label: 'Questions',
+  command: 'Go to Questions',
+  icon: MessageCircleQuestion,
+  shortcut: SHORTCUTS.goQuestions.keys,
+};
+const BOARDS: AppPage = {
+  path: routes.boards,
+  scope: 'boards',
+  label: 'Boards',
+  command: 'Go to Boards',
+  icon: Workflow,
+  shortcut: SHORTCUTS.goBoards.keys,
+};
+const REVISION: AppPage = {
+  path: routes.revision,
+  label: 'Revision',
+  command: 'Start a revision session',
+  icon: GraduationCap,
+  shortcut: SHORTCUTS.goRevision.keys,
+};
+const WIKI: AppPage = { ...KNOWLEDGE, label: 'Wiki', command: 'Go to Wiki', icon: BookText };
 
+const PAGES: Readonly<Record<Space, readonly AppPage[]>> = {
+  main: [KNOWLEDGE, QUESTIONS, BOARDS, REVISION],
+  // He mostly works with boards there.
+  draft: [BOARDS, KNOWLEDGE],
+  wiki: [WIKI],
+};
 /** What the sidebar, the command palette and the shortcuts lead to, in this order. */
-const PAGES: readonly AppPage[] = [
-  {
-    path: routes.knowledge,
-    scope: 'concepts',
-    label: 'Knowledge',
-    command: 'Go to Knowledge',
-    icon: BookOpen,
-    shortcut: SHORTCUTS.goKnowledge.keys,
-  },
-  {
-    path: routes.questions,
-    scope: 'questions',
-    label: 'Questions',
-    command: 'Go to Questions',
-    icon: MessageCircleQuestion,
-    shortcut: SHORTCUTS.goQuestions.keys,
-  },
-  {
-    path: routes.boards,
-    scope: 'boards',
-    label: 'Boards',
-    command: 'Go to Boards',
-    icon: Workflow,
-    shortcut: SHORTCUTS.goBoards.keys,
-  },
-  {
-    path: routes.revision,
-    label: 'Revision',
-    command: 'Start a revision session',
-    icon: GraduationCap,
-    shortcut: SHORTCUTS.goRevision.keys,
-  },
-];
-const OF_WIKI: readonly AppPage[] = [
-  {
-    path: routes.knowledge,
-    scope: 'concepts',
-    label: 'Wiki',
-    command: 'Go to Wiki',
-    icon: BookText,
-    shortcut: SHORTCUTS.goKnowledge.keys,
-  },
-];
-export const MAIN_PAGES = IS_WIKI
-  ? OF_WIKI
-  : PAGES.filter(({ path }) => HAS_QUESTIONS || !ABOUT_QUESTIONS.includes(path));
+export const MAIN_PAGES = PAGES[SPACE];
 
 /** At the bottom of the sidebar, as icons. */
 export const OTHER_PAGES: readonly AppPage[] = [

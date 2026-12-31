@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A second workspace for brainstorming and temporary notes, beside the main one and the [Wiki](../wiki/spec.md). It works like the main one, but nothing in it is practiced, nothing of it turns up there, and most of it can be thrown away at once. What is said here about going from one workspace to another, and about keeping them apart, is true for all three.
+A second workspace for ideas in life, beside the main one and the [Wiki](../wiki/spec.md). It works like the main one, but nothing in it is practiced, nothing of it turns up there, and what does not matter can be thrown away at once, while the rest stays for good. What is said here about going from one workspace to another, and about keeping them apart, is true for all three.
 
 ## Requirements
 

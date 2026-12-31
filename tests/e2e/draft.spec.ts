@@ -87,9 +87,13 @@ test('the switcher leads to an empty workspace without questions, and back to th
   await expect(page).toHaveTitle(/Draft/);
   await expect(page.getByText('No concepts yet')).toBeVisible();
   // At the bottom are the icons for AI activity, trash and settings.
-  const links = ['Knowledge', 'Boards', '', '', ''];
+  const links = ['Boards', 'Knowledge', '', '', ''];
   await expect(sidebar(page).getByRole('link')).toHaveText(links);
   await page.keyboard.press('Control+k');
+  await expect(page.getByRole('option', { name: /^Go to (Boards|Knowledge)/ })).toHaveText([
+    /Boards/,
+    /Knowledge/,
+  ]);
   await expect(page.getByRole('option', { name: 'New concept' })).toBeVisible();
   await expect(page.getByRole('option', { name: /question|revision|practice/i })).toHaveCount(0);
   await page.keyboard.press('Escape');

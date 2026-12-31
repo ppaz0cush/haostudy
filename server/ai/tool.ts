@@ -69,7 +69,7 @@ export type Tool = Definition<z.ZodObject, ToolContext, Effect>;
 
 const workspace = z.enum(SPACES).optional().meta({
   description:
-    'Only when the user speaks of another one than the main one, and then with every call. "draft": Draft, for thinking and for notes that do not last. "wiki": the Wiki, texts about system design; a wiki is a concept there, and a tag is a topic',
+    'Only when the user speaks of another one than the main one, and then with every call. "draft": Draft, for ideas in life, such as finances. "wiki": the Wiki, texts about system design; a wiki is a concept there, and a tag is a topic',
 });
 
 /** What a tool calls the thing that it is about, which can be an address. */

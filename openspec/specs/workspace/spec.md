@@ -33,7 +33,7 @@ Every page SHALL have an address that says in which workspace it is: under `/mai
 
 ### Requirement: Sidebar
 
-The app SHALL lead to Knowledge, Questions, Boards and Revision in the sidebar, with the pages that the user has put into the first three as trees. It SHALL remember what is folded, and whether the sidebar is collapsed to icons. At the top it SHALL lead to the other workspaces and to [Render](../render/spec.md). In [Draft](../draft/spec.md) it leads to Knowledge and Boards only, and in the [Wiki](../wiki/spec.md) to the wikis and their templates.
+The app SHALL lead to Knowledge, Questions, Boards and Revision in the sidebar, with the pages that the user has put into the first three as trees. It SHALL remember what is folded, and whether the sidebar is collapsed to icons. At the top it SHALL lead to the other workspaces and to [Render](../render/spec.md). In [Draft](../draft/spec.md) it leads to Boards and Knowledge only, with Boards first because he mostly uses these, and in the [Wiki](../wiki/spec.md) to the wikis and their templates.
 
 #### Scenario: Where am I?
 
