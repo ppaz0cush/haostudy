@@ -11,6 +11,7 @@
 const FEATURE_DEPENDENCIES = {
   topics: [],
   subpages: ['history'],
+  search: ['subpages'],
   drawings: [],
   documents: ['drawings'],
   'table-views': [],
@@ -25,7 +26,7 @@ const FEATURE_DEPENDENCIES = {
   reading: ['documents', 'drawings'],
   render: [],
   welcome: [],
-  settings: ['topics', 'templates', 'account'],
+  settings: ['topics', 'templates', 'account', 'search'],
   knowledge: ['topics', 'subpages', 'documents', 'reading', 'table-views', 'history', 'templates'],
   questions: [
     'topics',

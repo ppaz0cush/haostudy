@@ -57,6 +57,7 @@ export HAOSTUDY=http://localhost:5180/wiki/api/v1
 ```bash
 api GET /overview                                       # what there is, all topics and kinds of connection
 api GET '/search?query=cache%20stampede'                # titles, descriptions and the full text, also of drawings
+api GET '/search?query=cache&types=concept&topicIds=top_redis,top_kafka'  # the filters of Ctrl+K, also boardIds, subpageIds and titles=only
 api GET /concepts/cpt_redis                             # with its text, connections, boards and questions
 api GET '/concepts/cpt_redis?include=document'          # only with its text
 api GET '/questions?topicIds=top_redis&needsPractice=true&sort=practice'

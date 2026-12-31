@@ -214,13 +214,17 @@ export function createServerGateway(
       return (await connection.send<{ links: Leading[] }>('POST', path, { conceptIds })).links;
     },
 
-    searchTexts(query, limit) {
+    searchTexts(query, limit, { types, boardIds, topicIds, subpageIds }) {
+      const lists = Object.entries({ types, boardIds, topicIds, subpageIds })
+        .filter(([, values]) => values.length > 0)
+        .map(([name, values]) => [name, values.join(',')]);
       const parameters = {
         query,
         limit: String(limit),
         archived: 'no',
         titles: 'no',
         partial: 'no',
+        ...(Object.fromEntries(lists) as Record<string, string>),
       };
       return connection.get<FoundPage>(
         `/search?${new URLSearchParams(parameters)}`,

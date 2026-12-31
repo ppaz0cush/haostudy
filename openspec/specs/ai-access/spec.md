@@ -116,7 +116,7 @@ A connected AI SHALL be able to read all records, documents, drawings and files,
 
 ### Requirement: All workspaces
 
-An AI SHALL be able to use the main workspace, [Draft](../draft/spec.md) and the [Wiki](../wiki/spec.md) with one connection, and SHALL never get them mixed. Every tool is about the main one, unless the AI names another one or gives an address of it. Questions, practice, the settings and what is on the screen are only in the main one, and boards and connections are not in the Wiki.
+An AI SHALL be able to use the main workspace, [Draft](../draft/spec.md) and the [Wiki](../wiki/spec.md) with one connection, and SHALL never get them mixed. Every tool is about the main one, unless the AI names another one or gives an address of it. Questions, practice, the settings and what is on the screen are only in the main one, except for the templates of the search, which each of them has. Boards and connections are not in the Wiki.
 
 #### Scenario: An address of Draft
 
@@ -186,6 +186,11 @@ An AI that may write SHALL be able to create, change and delete everything that 
 
 - **WHEN** an AI creates a template
 - **THEN** every empty text offers it, and a text that was started with it stays when the template is undone
+
+#### Scenario: A template of the search
+
+- **WHEN** the user asks an AI to save filters of the search under a name, for the main workspace or for Draft
+- **THEN** the search offers them there, the AI activity names what they are in words, and "Undo all" takes them back
 
 ### Requirement: Only the user draws
 

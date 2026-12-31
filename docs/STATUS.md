@@ -8,7 +8,7 @@ says what has changed for him. Look there first when he says that something is d
 ## What there is
 
 Everything in `openspec/specs` works, on the website and on a local server: concepts, questions and boards in tables or as cards in columns, with filters and saved views, long texts with drawings, templates that are pages themselves, boards as graphs or free drawings, which can be deleted with the concepts that are only on them, exploration,
-practice with a clock, search in everything, history and trash, several tabs and computers, backups. A text can be read with its outline, and has **diagrams** beside it: several layers, with a note for each box.
+practice with a clock, search in everything with filters and templates of them, history and trash, several tabs and computers, backups. A text can be read with its outline, and has **diagrams** beside it: several layers, with a note for each box.
 
 There are three workspaces: the main one under `/main` ([decision 0019](decisions/0019-main-has-an-address.md)), **Draft** under `/draft` for what does not last ([decision 0018](decisions/0018-draft.md)), and the **Wiki** under `/wiki` for system design, which only has texts
 with their diagrams ([decision 0022](decisions/0022-wiki-and-diagrams.md)). The first two share the kinds of connection ([decision 0021](decisions/0021-shared-kinds.md)). **Render** has pages of HTML that everybody with the link can open, at an address of their own ([decision 0020](decisions/0020-render.md)); it is no workspace, and no AI gets in. Every AI that speaks the open standard MCP can be connected

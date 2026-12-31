@@ -23,7 +23,8 @@ export type IdPrefix =
   | 'ref'
   | 'drw'
   | 'blk'
-  | 'pag';
+  | 'pag'
+  | 'sea';
 
 export function createId(prefix: IdPrefix): Id {
   const bytes = crypto.getRandomValues(new Uint8Array(LENGTH));

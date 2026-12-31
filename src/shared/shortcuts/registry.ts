@@ -10,6 +10,11 @@ export interface Shortcut {
 /** Every keyboard shortcut in the app. The help dialog lists this object. */
 export const SHORTCUTS = {
   search: { keys: 'mod+k', label: 'Search and commands', group: 'General' },
+  searchEverything: {
+    keys: 'mod+shift+backspace',
+    label: 'Remove all filters from the search',
+    group: 'General',
+  },
   help: { keys: 'shift+?', label: 'Keyboard shortcuts', group: 'General' },
   newConcept: { keys: 'c', label: 'New concept', group: 'General' },
   newQuestion: { keys: 'q', label: 'New question', group: 'General', isAboutQuestions: true },
@@ -95,6 +100,7 @@ const KEY_LABELS: Record<string, string> = {
   enter: 'Enter',
   tab: 'Tab',
   delete: 'Del',
+  backspace: 'Backspace',
   space: 'Space',
   arrowup: '↑',
   arrowdown: '↓',

@@ -18,7 +18,7 @@ Puts the features together. Nothing imports from here.
   downloaded: whoever starts something like that says so (`finishBeforeLeaving` in `shared/lib/unfinished.ts`). Every page of the router exists in all of them, except those in `aboutQuestions`, which only the main one has, and in `aboutConnections`, which the Wiki lacks (`router.tsx`).
 - `command-palette/` searches and runs commands. Titles are in memory and appear at once (`results.ts`). Texts are searched by the server
   (`text-search.ts`) and arrive later, so they come last, and nothing that was seen moves. A hit in an answer or a note never shows its
-  words: `describe` in `results.ts` decides that.
+  words: `describe` in `results.ts` decides that. `FilterRow.tsx` has the filters and templates (`features/search`) and says what cannot be a filter now.
 
 `features/drawings` puts its canvas on top of the shell, which is `inert` meanwhile.
 

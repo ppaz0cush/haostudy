@@ -81,6 +81,10 @@ export const SETTINGS = {
     title: 'Templates',
     shows: 'What texts can start with. list_records has them: `kind` templates',
   },
+  search: {
+    title: 'Search',
+    shows: 'The templates of the search, which are filters with a name. get_settings has them',
+  },
   relationships: {
     title: 'Connections',
     shows: 'All kinds of connection. list_records has them: `kind` connection_kinds',

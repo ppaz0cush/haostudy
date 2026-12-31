@@ -2,6 +2,7 @@ import type { ActivityField, ActivityThing } from '@/contract';
 import { isSame, linkFieldsOf, NO_DATES, type CollectionName, type Id } from '@/domain';
 import { inShort } from './in-short';
 import type { Ref } from './names';
+import { SEARCH_LINKS } from './search-settings';
 import { FOLLOWING } from './things';
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -12,7 +13,7 @@ export interface Difference {
   from: unknown;
   to: unknown;
   /** What the ids in it are about. */
-  target: CollectionName | undefined;
+  target: Ref['table'] | undefined;
 }
 
 /** A list names so many. */
@@ -26,7 +27,9 @@ export function differencesIn(
   collection: CollectionName | null,
   changes: readonly { before: Fields; after: Fields }[],
 ): Difference[] {
-  const targets = new Map(collection ? linkFieldsOf(collection) : []);
+  const targets = new Map<string, Ref['table']>(
+    collection ? linkFieldsOf(collection) : SEARCH_LINKS,
+  );
   const found = new Map<string, Difference>();
   for (const { before, after } of changes) {
     const setsDates = !isSame(before.datesSetAt, after.datesSetAt);
@@ -53,7 +56,7 @@ function onlyDifferent({ from, to, ...rest }: Difference): Difference {
 export const refsIn = ({ from, to, target }: Difference): Ref[] =>
   target
     ? [from, to].flatMap((ids) =>
-        ([ids ?? []].flat() as Id[]).slice(0, NAMED).map((id) => ({ table: target, id })),
+        ([ids || []].flat() as Id[]).slice(0, NAMED).map((id) => ({ table: target, id })),
       )
     : [];
 
@@ -68,7 +71,7 @@ export function inWords(
     }
     if (typeof value === 'boolean') return value ? 'yes' : 'no';
     if (typeof value === 'string') {
-      return inShort(target ? nameOf({ table: target, id: value }).title : value);
+      return inShort(target && value ? nameOf({ table: target, id: value }).title : value);
     }
     if (typeof value !== 'object' || value === null) return String(value ?? '');
     // A setting, or something of a view.

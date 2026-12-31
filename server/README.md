@@ -152,6 +152,8 @@ accents, by the same `normalizeText` that the app uses for titles. SQLite cannot
 - A text that is longer than a portion is divided between two lines, or between two words. Words are found on both sides, only a phrase in quotation
   marks that goes across is not.
 - Which passage a result shows is decided by `findPassage` in the domain, only for what is on the page.
+- **Its filters** are in `search/narrowing.ts`. What they mean for titles is in the domain (`src/domain/queries/search-filter.ts`), and `search/narrowing.test.ts` compares both. A drawing is read before the
+  search, because only `linksInDrawing` knows what a link is. That costs one row for each of its shapes, so nothing else of it leaves the database.
 
 ## Rules
 

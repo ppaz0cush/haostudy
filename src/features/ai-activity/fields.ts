@@ -1,4 +1,10 @@
-import type { ActivityField, ActivityThing, ActivityType } from '@/contract';
+import {
+  isSearchSetting,
+  isSearchTemplate,
+  type ActivityField,
+  type ActivityThing,
+  type ActivityType,
+} from '@/contract';
 import {
   CHOICES,
   confidenceLabel,
@@ -14,6 +20,7 @@ import {
   type Relationship,
   type RelationshipType,
   type SavedView,
+  type SearchFilter,
   type Subpage,
   type Template,
   type Topic,
@@ -117,6 +124,18 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     topicIds: 'Topics',
     order: 'Order',
   } satisfies LabelsOf<Template>,
+  /** Of a template of the search. Any other setting is one value, which needs no label. */
+  setting: {
+    name: 'Name',
+    types: 'Type',
+    boardIds: 'Boards',
+    topicIds: 'Topics',
+    subpageIds: 'Pages',
+    titlesOnly: 'Titles only',
+    order: 'Order',
+    template: '',
+    value: '',
+  } satisfies Record<keyof SearchFilter | 'name' | 'order' | 'template' | 'value', string>,
 };
 
 /** As in Settings. */
@@ -137,9 +156,12 @@ const SETTINGS: Record<keyof Preferences, string> = {
 const PREFERENCE = 'preferences.';
 const preferenceOf = (title: string) => title.replace(PREFERENCE, '') as keyof Preferences;
 
-/** What the app calls it. A setting is only known by the name in which it is stored. */
-export const titleOf = ({ type, title }: Pick<ActivityThing, 'type' | 'title'>): string =>
-  type === 'setting' ? (SETTINGS[preferenceOf(title)] ?? title) : title;
+/** What the app calls it. Most settings are only known by the name in which they are stored. */
+export function titleOf({ type, id, title }: Pick<ActivityThing, 'type' | 'id' | 'title'>): string {
+  if (type !== 'setting') return title;
+  if (isSearchTemplate(id)) return `Search template: ${title}`;
+  return isSearchSetting(id) ? 'Search begins with' : (SETTINGS[preferenceOf(title)] ?? title);
+}
 
 /** A page that was opened before an update can meet a field that is newer. */
 const labelOf = (type: ActivityType, name: string): string =>
@@ -186,10 +208,10 @@ export function fieldsInWords(
 ): FieldInWords[] {
   const all = fields.map(({ name, from, to, isList }): FieldInWords => {
     const say = (value: string) =>
-      type === 'setting' ? sayChoice(preferenceOf(title), value) : sayValue(name, value);
+      name === 'value' ? sayChoice(preferenceOf(title), value) : sayValue(name, value);
     const hasValues = !WITHOUT_VALUE.has(name) && !(isList && !from && !to);
     return {
-      label: type === 'setting' ? '' : labelOf(type, name),
+      label: labelOf(type, name),
       isList,
       values: hasValues ? { from: say(from), to: say(to) } : null,
     };
@@ -202,6 +224,9 @@ function sayValue(name: string, value: string): string {
   if (name === 'confidence') return confidenceLabel(value ? (Number(value) as Confidence) : null);
   if (name === 'archivedAt') return value ? `Since ${formatDateTime(value)}` : 'Not archived';
   if (name.endsWith('At') && value) return formatDateTime(value);
+  if (name === 'template') return value || 'Everything';
+  // The app calls a subpage a page.
+  if (name === 'types') return capitalize(value.replace('subpage', 'page'));
   return CHOSEN.has(name) ? capitalize(value) : value;
 }
 

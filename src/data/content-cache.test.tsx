@@ -1,4 +1,4 @@
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, render, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { createContentCache } from './content-cache';
 import type { DataGateway } from './gateway/types';
@@ -26,4 +26,17 @@ it('keeps what is shown, even when that is more than it usually keeps', async ()
   await cache.load('drw_new');
   expect(cache.get('drw_0')).toBeUndefined();
   expect(cache.get('drw_new')).toBeDefined();
+});
+
+it('gives several the same array until one of them changes, so that nobody works everything out again', async () => {
+  const getContent = async (_: string, id: string) => ({ id });
+  connectGateway({ getContent } as unknown as DataGateway);
+  const cache = createContentCache('drawings');
+  const useItems = cache.useAll;
+  const ids = ['drw_1', 'drw_2'];
+  const { result, rerender } = renderHook(() => useItems(ids));
+  await waitFor(() => expect(result.current.every(({ status }) => status === 'ready')).toBe(true));
+  const ready = result.current;
+  rerender();
+  expect(result.current).toBe(ready);
 });

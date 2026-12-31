@@ -1,9 +1,10 @@
 import type { StoreApi } from 'zustand';
-import type { Settings } from '@/contract';
+import { isSearchSetting, type Settings } from '@/contract';
 import { isPreference, isSame } from '@/domain';
 import { usePreferences } from '@/shared/preferences';
 import { isLastBackup, useLastBackup } from './last-backup';
 import { getGateway } from './persistence';
+import { SEARCH_SETTINGS } from './search-templates';
 
 /**
  * What the user has chosen is the same on all computers. Each browser has a copy, so that the app starts without
@@ -22,6 +23,7 @@ interface SharedStore {
 const STORES: readonly SharedStore[] = [
   { prefix: 'preferences.', store: usePreferences, isKnown: isPreference },
   { prefix: 'last-backup.', store: useLastBackup, isKnown: isLastBackup },
+  { prefix: '', store: SEARCH_SETTINGS, isKnown: isSearchSetting },
 ];
 
 /** What the server does not know yet. All tabs share it, and it survives closing the browser. */
@@ -56,8 +58,10 @@ function show(settings: Settings): void {
     for (const { prefix, store, isKnown } of STORES) {
       const current = store.getState() as Settings;
       const initial = store.getInitialState() as Settings;
-      const news = Object.keys(current).flatMap((key) => {
-        const setting = settings[prefix + key];
+      const names = Object.keys(settings).filter((name) => name.startsWith(prefix));
+      const news = names.flatMap((name) => {
+        const key = name.slice(prefix.length);
+        const setting = settings[name];
         const value = setting === null ? initial[key] : setting;
         return isKnown(key, value) && !isSame(value, current[key]) ? [[key, value] as const] : [];
       });
@@ -83,6 +87,8 @@ function findUnknown(stored: Settings): Settings {
 async function exchange(): Promise<void> {
   const sent = readUnsent();
   const hasNews = Object.keys(sent).length > 0;
+  // Another tab may have chosen it, and the server may be out of reach.
+  show(sent);
   const stored = await (hasNews ? getGateway().saveSettings(sent) : getGateway().loadSettings());
   // The user may have changed something again while it was sent.
   const changed = Object.entries(readUnsent()).filter(

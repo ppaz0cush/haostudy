@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import type { ActivityThing } from '@/contract';
+import { isSearchSetting, type ActivityThing } from '@/contract';
 import { useEntities, type EntityState } from '@/data';
 import { PeekLink, peekTargetOf, routes } from '@/navigation';
 import { titleOf } from './fields';
@@ -23,7 +23,7 @@ function pageOf({ type, id, exists }: Named, entities: EntityState): string | un
     case 'connection kind':
       return routes.settings('relationships');
     case 'setting':
-      return routes.settings('appearance');
+      return routes.settings(isSearchSetting(id) ? 'search' : 'appearance');
     case 'subpage': {
       const subpage = entities.subpages.get(id);
       return subpage && routes.subpage(subpage);

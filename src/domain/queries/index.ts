@@ -14,5 +14,6 @@ export * from './only-here';
 export * from './placement';
 export * from './practice';
 export * from './question-filter';
+export * from './search-filter';
 export * from './text';
 export * from './tidying';

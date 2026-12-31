@@ -14,6 +14,7 @@ import { getOverview } from '../overview/overview';
 import { getQuestion, removeQuestion } from '../questions/questions';
 import { addReview } from '../questions/reviews';
 import { findRecords } from '../records/read';
+import type { SearchRequest } from '../search/schema';
 import { search } from '../search/search';
 import { prepareTexts } from '../search/texts';
 import { startProgram } from '../testing/program';
@@ -238,8 +239,8 @@ async function deleteInApp(db: D1Database, ...records: [TableName, string][]): P
 /** What the search looks through: the texts that belong to concepts and questions, and what is in their drawings. */
 const SEARCHED = 3 * MANY + TOPICS + MANY + DRAWINGS;
 
-const searchFor = (db: D1Database, query: string) =>
-  search(db, { query, archived: 'any', titles: 'yes', limit: 20, offset: 0 });
+const searchFor = (db: D1Database, query: string, filter: Partial<SearchRequest> = {}) =>
+  search(db, { query, archived: 'any', titles: 'yes', limit: 20, offset: 0, ...filter });
 
 // Every search reads everything. A program that searches all day would use up what may be read in a day otherwise.
 it.each([
@@ -253,6 +254,22 @@ it.each([
   expect(total).toBe(hits);
   expect(rowsRead()).toBeGreaterThan(SEARCHED);
   expect(rowsRead()).toBeLessThan(SEARCHED + 4 * hits + MANY / 2);
+});
+
+it.each<[string, Partial<SearchRequest>, number, number]>([
+  ['a topic', { topicIds: ['top_1'] }, 93, SEARCHED + MANY / 2],
+  ['a board', { boardIds: ['brd_1', 'brd_2'] }, 2, MANY / 2],
+  ['a page', { subpageIds: ['spg_1'] }, 0, MANY / 2],
+  [
+    'a type and more',
+    { types: ['concept'], topicIds: ['top_1'], boardIds: ['brd_1'] },
+    1,
+    2 * MANY,
+  ],
+])('to search with a filter for %s, not much is read besides', async (_, filter, hits, most) => {
+  const { db, rowsRead } = counted();
+  expect(await searchFor(db, '1', filter)).toMatchObject({ total: hits });
+  expect(rowsRead()).toBeLessThan(most);
 });
 
 it('to find what mentions a concept, each text and its owner are read once', async () => {

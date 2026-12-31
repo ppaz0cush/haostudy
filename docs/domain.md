@@ -30,7 +30,7 @@ Topic ─┬─ groups ──► Concept ◄── relates to ── Question �
 | `Attachment`       | `att_` | Name and kind of a file. Blocks and drawings have its id. The file itself is stored under its checksum |
 
 Which property refers to what is in one table: `src/domain/references.ts`. Preferences are no record; they are stored as `Settings`
-(`src/contract/api.ts`).
+(`src/contract/api.ts`), and so are the templates of the search, each of which belongs to one workspace (`src/contract/search-templates.ts`).
 
 **There are three workspaces,** the main one, Draft and the Wiki (Render is none: its pages are no records), and all of these rules hold in each of them, as if the others did not exist. No record refers to one in another. Only the kinds of connection are the same in the main one and Draft ([why](decisions/0021-shared-kinds.md)). Draft has no questions, and
 so no reviews, attempts, and pages or views of questions. The Wiki has no boards and connections either, not even the kind “related to”. The server refuses them (`src/domain/spaces.ts`). A wiki is a concept, and a tag is a topic: only the words are different.

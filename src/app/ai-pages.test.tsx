@@ -124,7 +124,7 @@ it('what only one browser knows is nothing that an AI would need', () => {
     [...text.matchAll(/= createPersistedStore\b.*?\(\s*(['`])(.+?)\1/gs)].map((call) => call[2]!),
   );
   // Those are on the server, and get_settings has them.
-  const shared = ['preferences', 'last-backup'];
+  const shared = ['preferences', 'last-backup', 'search-templates'];
   expect(
     stores.toSorted(),
     `The app remembers something new in this browser only. If it is a choice of the user, make it a preference (src/domain/preferences.ts): then it is the same on all his computers, and AIs know it.

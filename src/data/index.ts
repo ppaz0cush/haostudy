@@ -83,6 +83,7 @@ export {
   type Settings,
   type TrashEntry,
 } from '@/contract';
+export { useItemsOnBoards, type ItemsOnBoards } from './items-on-boards';
 export { readLinkedConcepts } from './linked-concepts';
 export { findMentions, useMentionsVersion, type Mention } from './mentions';
 export {
@@ -99,7 +100,17 @@ export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readAttachment, readContent } from './read-content';
 export { useUnreadable } from './recovery';
 export { rescueData } from './rescue';
-export { searchTexts, type FoundItem, type FoundPage } from './search';
+export { searchesTexts, searchTexts, type FoundItem, type FoundPage } from './search';
+export {
+  beginSearchWith,
+  deleteSearchTemplate,
+  moveSearchTemplate,
+  readSearchDefault,
+  saveSearchTemplate,
+  useSearchDefault,
+  useSearchTemplates,
+  type SearchTemplate,
+} from './search-templates';
 export { browserCopy } from './server/copy';
 export { createServerGateway } from './server/gateway';
 export { startSettings } from './settings';
