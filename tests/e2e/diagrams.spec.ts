@@ -144,6 +144,7 @@ test('pasted boxes bring a note of their own, and a pasted diagram is a copy', a
   await reload(page);
   await expect(note(page).locator('.bn-editor')).toHaveText('Original changed');
   await button(page, 'Close diagram').click();
+  const second = await diagrams(page).getAttribute('data-diagram');
   await text(page).click();
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Control+a');
@@ -159,9 +160,19 @@ test('pasted boxes bring a note of their own, and a pasted diagram is a copy', a
 
   await newConcept(page, 'Third');
   await text(page).click();
+  // Twice, before the first one has arrived.
   await page.keyboard.press('Control+v');
-  await expect(diagrams(page)).toHaveCount(1);
-  await button(page, 'Open diagram').click();
+  await page.keyboard.press('Control+v');
+  await expect(diagrams(page)).toHaveCount(2);
+  const ids = await diagrams(page).evaluateAll((all) =>
+    all.map((one) => one.getAttribute('data-diagram')),
+  );
+  expect(new Set([...ids, second]).size).toBe(3);
+  await page.keyboard.press('Control+z');
+  await expect(diagrams(page)).toHaveCount(0);
+  await page.keyboard.press('Control+y');
+  await expect(diagrams(page)).toHaveCount(2);
+  await button(page, 'Open diagram').first().click();
   await ready(main(page));
   await button(page, 'Diagram actions').click();
   await page.getByRole('menuitem', { name: 'Notes of boxes' }).hover();

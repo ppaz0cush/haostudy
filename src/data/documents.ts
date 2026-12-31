@@ -63,7 +63,14 @@ function save(
   cache.put(id, document);
   const isLosing = base !== undefined && losesDiagrams(base.blocks, content);
   persistence.enqueue([
-    { table: 'documents', id, value: document, base, keepsVersion: keepsVersion || isLosing },
+    // Undefined, and not false: what was typed since is put together with this, and must not take the mark away.
+    {
+      table: 'documents',
+      id,
+      value: document,
+      base,
+      keepsVersion: keepsVersion || isLosing || undefined,
+    },
   ]);
 }
 

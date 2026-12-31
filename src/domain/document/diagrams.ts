@@ -255,13 +255,13 @@ export function freeName(name: string, taken: readonly string[]): string {
 }
 
 /**
- * Whether a diagram or a note that was there is gone. A text is long, so nobody would notice from its size that much of it was deleted, and what was written a
+ * Whether a diagram, or a layer or note of one, that was there is gone. A text is long, so nobody would notice from its size that much of it was deleted, and what was written a
  * moment ago may be in no earlier version yet.
  */
 export function losesDiagrams(before: readonly DocBlock[], after: readonly DocBlock[]): boolean {
   const idsIn = (blocks: readonly DocBlock[]): Id[] =>
     blocks.flatMap(({ id, type, children }) => [
-      ...(type === DIAGRAM_BLOCK || type === BOX_NOTE_BLOCK ? [id] : []),
+      ...(type === DIAGRAM_BLOCK ? [id, ...children.map((part) => part.id)] : []),
       ...idsIn(children),
     ]);
   const had = idsIn(before);

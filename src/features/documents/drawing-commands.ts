@@ -16,6 +16,22 @@ function findDiagrams(html: string) {
 }
 
 /**
+ * The editor gives a new id only to what is there twice while it pastes. When somebody presses the keys twice, both copies arrive later, and one of them would get
+ * the id of the original.
+ */
+function giveNewId(diagram: Element): void {
+  const id = diagram.closest('[data-id]')?.getAttribute('data-id');
+  const next = crypto.randomUUID();
+  for (
+    let element = diagram.closest('[data-id]');
+    element?.getAttribute('data-id') === id && element;
+    element = element.parentElement
+  ) {
+    element.setAttribute('data-id', next);
+  }
+}
+
+/**
  * Pasted drawings become independent copies: each gets a record of its own before its block
  * appears. Returns false when there is no drawing in the clipboard.
  */
@@ -41,6 +57,7 @@ export function pasteDrawings(event: ClipboardEvent, editor: DocumentEditor): bo
     // Its layers and notes get ids of their own, or a change of the copy would also change the original.
     for (const diagram of found?.diagrams ?? []) {
       diagram.setAttribute(INSIDE, JSON.stringify(copyBlocks(blocksOf(diagram), copies)));
+      giveNewId(diagram);
     }
     editor.pasteHTML(
       (found?.body.innerHTML ?? html).replace(DRAWING_ID, (id) => copies.get(id) ?? id),

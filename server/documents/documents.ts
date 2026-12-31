@@ -1,4 +1,5 @@
 import {
+  blocksToMarkdown,
   isEmptyDocument,
   markdownToBlocks,
   replaceWithMarkdown,
@@ -257,7 +258,14 @@ export function blockReplacement(
           const { blocks: parsed, endangered } = replaceWithMarkdown([own], markdown, idPrefix);
           if (!discardFormatting) requireNothingLost(endangered);
           written = parsed;
-          keepsNested = parsed[0]?.children.length === 0;
+          const [head] = parsed;
+          keepsNested = head?.children.length === 0;
+          if (head && !keepsNested && block.children.length > 0) {
+            // What is nested is replaced as well, so nothing of it may disappear without a word.
+            const nested = blocksToMarkdown(head.children);
+            const inner = replaceWithMarkdown(block.children, nested, idPrefix);
+            if (!discardFormatting) requireNothingLost(inner.endangered);
+          }
         }
         const [first, ...others] = written;
         if (!first) {

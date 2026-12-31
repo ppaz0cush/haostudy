@@ -118,6 +118,7 @@ export function DiagramPane({
         <BoxNotePanel
           key={note.blockId}
           text={text}
+          diagramId={diagram.id}
           note={note}
           isEditing={isEditing}
           onClose={() => {

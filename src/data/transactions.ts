@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   hasEffect,
+  referencedDrawingIds,
   type ChangeSet,
   type DocBlock,
   type EntityChange,
@@ -8,6 +9,7 @@ import {
   type Tx,
 } from '@/domain';
 import { getCachedDocument, loadDocument, saveDocument } from './documents';
+import { getCachedDrawing } from './drawings';
 import { createRecordingTx } from './entity-store';
 import { publish } from './publish';
 import { revert } from './revert';
@@ -153,6 +155,16 @@ export function changeText(
   return true;
 }
 
+/** Whether taking this step back would take a drawing away in which something was drawn since. */
+function removesDrawnSince({ before, after }: TextStep, at: number): boolean {
+  const staying = new Set(referencedDrawingIds(before));
+  return referencedDrawingIds(after).some((id) => {
+    if (staying.has(id)) return false;
+    const drawing = getCachedDrawing(id);
+    return drawing !== undefined && Date.parse(drawing.updatedAt) > at;
+  });
+}
+
 /** Takes a step back, and returns the one that leads to it again. What was written since stays. */
 function takeBack({ text, ...entry }: HistoryEntry): { opposite: HistoryEntry; done: boolean } {
   if (!text) {
@@ -161,7 +173,10 @@ function takeBack({ text, ...entry }: HistoryEntry): { opposite: HistoryEntry; d
     return { opposite: { ...entry, changes, mergeKey: undefined }, done: changes.length > 0 };
   }
   const { documentId, before, after } = text;
-  const opposite = { ...entry, text: { documentId, before: after, after: before } };
+  const reversed = { documentId, before: after, after: before };
+  const opposite = { ...entry, at: Date.now(), text: reversed };
+  // As with a board: whoever has drawn in a new layer does not want to lose that with the step before.
+  if (removesDrawnSince(text, entry.at)) return { opposite, done: false };
   const now = getCachedDocument(documentId);
   if (now) {
     saveDocument(documentId, [...before], after);

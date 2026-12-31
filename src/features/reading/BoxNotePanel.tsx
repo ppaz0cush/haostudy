@@ -1,7 +1,9 @@
 import { Ellipsis, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
+  addBoxNotes,
   diagramsIn,
+  isEmptyDocument,
   isSame,
   mergeBlocks,
   removeBlock,
@@ -9,6 +11,7 @@ import {
   writeBoxNote,
   type BoxNote,
   type DocBlock,
+  type Id,
 } from '@/domain';
 import { EditablePart } from '@/features/documents';
 import { copyLink } from '@/navigation';
@@ -23,14 +26,16 @@ import type { TextAccess } from './text-access';
 
 interface BoxNotePanelProps {
   text: TextAccess;
+  diagramId: Id;
   note: BoxNote;
   isEditing: boolean;
   onClose: () => void;
 }
 
 /** What a box is about: a text beside the diagram, which is stored within the text that shows the diagram. */
-export function BoxNotePanel({ text, note, isEditing, onClose }: BoxNotePanelProps) {
-  const { blockId, title } = note;
+export function BoxNotePanel({ text, diagramId, note, isEditing, onClose }: BoxNotePanelProps) {
+  const { blockId, key, title } = note;
+  const isDeletedHere = useRef(false);
   const stored = useReader((state) => state.noteWidth);
   const [width, setWidth] = useState(stored);
   useShortcut(SHORTCUTS.closePanel.keys, onClose);
@@ -39,7 +44,12 @@ export function BoxNotePanel({ text, note, isEditing, onClose }: BoxNotePanelPro
       const now = diagramsIn(all)
         .flatMap(({ notes }) => notes)
         .find((other) => other.blockId === blockId);
-      if (!now) return all;
+      if (!now) {
+        // Somebody else has deleted it while he was writing. His words come back, if possible to where they were.
+        if (isDeletedHere.current || isEmptyDocument(blocks)) return all;
+        const restored = addBoxNotes(all, diagramId, [{ key, title, blocks }]);
+        return restored === all ? [...all, ...blocks] : restored;
+      }
       return writeBoxNote(
         all,
         blockId,
@@ -77,6 +87,7 @@ export function BoxNotePanel({ text, note, isEditing, onClose }: BoxNotePanelPro
                       icon: Trash2,
                       danger: true,
                       onSelect: () => {
+                        isDeletedHere.current = true;
                         onClose();
                         text.change?.('Delete note', (blocks) => removeBlock(blocks, blockId));
                         toastRemoved('Deleted the note');

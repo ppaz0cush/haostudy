@@ -120,6 +120,8 @@ export async function signOut(): Promise<boolean> {
   await connection.send('POST', '/account/sign-out');
   keepHalf(null);
   await forgetCopy();
+  // Notes of boxes that were copied (features/reading/copied-notes.ts). All else that is kept there is only how things look.
+  localStorage.removeItem('haostudy:copied-notes');
   window.location.reload();
   return true;
 }

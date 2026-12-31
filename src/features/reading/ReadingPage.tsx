@@ -83,7 +83,8 @@ export function ReadingPage({
     ...access,
     change:
       access.change ??
-      ((_label, edit) => onCreate(createDocument(place.ownerId, [...edit(NOT_LOADED)]))),
+      ((_label, edit) =>
+        onCreate(createDocument(place.ownerId, [...edit(NOT_LOADED)], NOT_LOADED))),
   };
   const isEditing = useIsEditing();
   const { left: chosenLayout, divider, onlySection: isAlone } = useReader();
@@ -242,7 +243,7 @@ export function ReadingPage({
               <div className="mt-3">
                 <Outline
                   text={text}
-                  isEditing={isEditing}
+                  isEditing={isEditing && access.isLoaded}
                   sections={sections}
                   diagrams={diagrams}
                   presentId={chosen ?? here}

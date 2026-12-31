@@ -53,17 +53,19 @@ function bothTitles(mine: DocBlock, theirs: DocBlock): DocBlock {
  * versions of the whole diagram would show the same drawings twice. So what is in it is combined one by one, and the same goes for blocks around a diagram.
  */
 function combineInside(
-  base: DocBlock,
+  /** Undefined when nobody knows which side has changed it, because both have moved it here. */
+  base: DocBlock | undefined,
   mine: DocBlock,
   theirs: DocBlock,
-  isInDiagram: boolean,
+  isPart: boolean,
 ): DocBlock[] {
-  const [before, own, other] = [base, mine, theirs].map(alone) as [DocBlock, DocBlock, DocBlock];
-  const isInside = isInDiagram || mine.type === DIAGRAM_BLOCK;
-  const children = combine(base.children, mine.children, theirs.children, isInside);
-  if (isSameContent(own, other) || isSameContent(other, before)) return [{ ...own, children }];
-  if (isSameContent(own, before)) return [{ ...other, children }];
-  if (isInside) return [{ ...bothTitles(own, other), children }];
+  const [own, other] = [alone(mine), alone(theirs)];
+  const isDiagram = mine.type === DIAGRAM_BLOCK;
+  const children = combine(base?.children ?? [], mine.children, theirs.children, isDiagram);
+  const isChanged = (block: DocBlock) => !base || !isSameContent(block, alone(base));
+  if (isSameContent(own, other) || !isChanged(other)) return [{ ...own, children }];
+  if (!isChanged(own)) return [{ ...other, children }];
+  if (isDiagram || isPart) return [{ ...bothTitles(own, other), children }];
   return [{ ...own, children }, other];
 }
 
@@ -99,12 +101,9 @@ function combine(
     }
     if (isSameContent(own, other) || isSameContent(other, original)) return [own];
     if (isSameContent(own, original)) return [other];
-    const isPart = own.type === DRAWING_BLOCK || own.type === BOX_NOTE_BLOCK;
-    if (
-      own.type === other.type &&
-      ((isInDiagram && isPart) || hasDiagram(own) || hasDiagram(other))
-    ) {
-      return combineInside(original ?? { ...own, children: [] }, own, other, isInDiagram);
+    const isPart = isInDiagram && [DRAWING_BLOCK, BOX_NOTE_BLOCK].includes(own.type);
+    if (own.type === other.type && (isPart || hasDiagram(own) || hasDiagram(other))) {
+      return combineInside(original, own, other, isPart);
     }
     return [own, other];
   };

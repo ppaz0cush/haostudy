@@ -475,12 +475,24 @@ describe('a diagram in a text', () => {
       (children) => children.with(3, { ...note('k1', 'Queue'), id: 'note_k2' }),
     ],
     ['with text between its layers', (children) => [paragraph('new', 'x'), ...children]],
+    [
+      'with text below a layer',
+      ([first, ...rest]) => [{ ...first!, children: [paragraph('new', 'x')] }, ...rest],
+    ],
   ])('is refused %s', async (_, change_) => {
     const answer = await send('PUT', '/blocks/diagram', {
       blocks: [{ ...DIAGRAM, children: change_(DIAGRAM.children) }],
     });
     expect(answer.error?.code).toBe('forbidden');
     expect(await inDiagram()).toEqual(DIAGRAM);
+  });
+
+  it('does not disappear from a point whose nested ones are written anew', async () => {
+    const point = paragraph('point', 'Point', { type: 'bulletListItem', children: [DIAGRAM] });
+    await store([point]);
+    const answer = await send('PUT', '/blocks/point', { markdown: '- Point\n  - Nested' });
+    expect(answer.error?.code).toBe('loses_formatting');
+    expect(await blocks()).toEqual([point]);
   });
 
   it('is only added by the user, and can be taken out', async () => {

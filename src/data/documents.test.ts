@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { markdownToBlocks, type DocBlock } from '@/domain';
+import {
+  addLayer,
+  createDiagramBlock,
+  diagramsIn,
+  EMPTY_DRAWING,
+  markdownToBlocks,
+  type DocBlock,
+} from '@/domain';
 import { openApp, resetBrowser } from './testing-tabs';
 
 /** Two editors in one tab, e.g. on the page and in the side panel, write into one document. */
@@ -60,4 +67,46 @@ it('creates one document from what two editors start for the same owner', async 
   expect(app.createDocument('cpt_1', write('From the panel', 'b'), [])).toBe(id);
   const text = app.getCachedDocument(id)?.plainText.split('\n');
   expect(text?.toSorted()).toEqual(['From the page', 'From the panel']);
+});
+
+describe('a diagram in a text', () => {
+  it('leaves a version behind when it is deleted, also when he types on before that is saved', async () => {
+    const app = await openApp();
+    app.saveDocument('doc_1', [createDiagramBlock('Plan', 'drw_1'), ...write('One')]);
+    await app.persistence.flush();
+    app.saveDocument('doc_1', write('One'));
+    app.saveDocument('doc_1', write('One and more'));
+    expect(app.persistence.get('documents', 'doc_1')).toMatchObject({ keepsVersion: true });
+  });
+
+  it('keeps a new layer in which something was drawn when the step before is undone', async () => {
+    const app = await openApp();
+    app.saveDocument('doc_1', [createDiagramBlock('Plan', 'drw_1')]);
+    const layers = () => diagramsIn(app.getCachedDocument('doc_1')!.blocks)[0]!.layers.length;
+    const { id } = app.getCachedDocument('doc_1')!.blocks[0]!;
+    const add = () => {
+      const drawingId = app.createDrawing(EMPTY_DRAWING);
+      app.changeText(
+        'Add layer',
+        'doc_1',
+        (blocks) => addLayer(blocks, id, { name: 'L', drawingId }).blocks,
+      );
+      return drawingId;
+    };
+    add();
+    expect(app.undo()).toMatchObject({ label: 'Add layer', done: true });
+    expect(layers()).toBe(1);
+    expect(app.redo()).toMatchObject({ done: true });
+    expect(layers()).toBe(2);
+
+    const drawingId = add();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    app.saveDrawing(
+      drawingId,
+      { ...EMPTY_DRAWING, scene: { elements: [] }, plainText: 'Drawn' },
+      { basedOn: EMPTY_DRAWING, newFiles: [] },
+    );
+    expect(app.undo()).toMatchObject({ done: false });
+    expect(layers()).toBe(3);
+  });
 });

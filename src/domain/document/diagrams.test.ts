@@ -123,6 +123,7 @@ describe('a diagram in a text', () => {
   it('is missed when it is gone, or a note of it', () => {
     expect(losesDiagrams(TEXT, removeBlock(TEXT, 'dgm'))).toBe(true);
     expect(losesDiagrams(TEXT, removeBlock(TEXT, 'n1'))).toBe(true);
+    expect(losesDiagrams(TEXT, removeLayer(TEXT, 'dgm', 'l2'))).toBe(true);
     expect(losesDiagrams(TEXT, removeBlock(TEXT, 'a'))).toBe(false);
     expect(losesDiagrams([], TEXT)).toBe(false);
   });
@@ -178,6 +179,43 @@ describe('two versions of a diagram', () => {
     expect(merged).toHaveLength(1);
     expect(documentToPlainText(merged)).toContain('Renamed');
     expect(summary(merged)[0]!.notes).toEqual(['k_n1:Server:mine', 'k_n2:Queue:theirs']);
+  });
+
+  it('lose no words when both have moved the diagram, or its list item, to the same place', () => {
+    const item = (blocks: readonly DocBlock[], title: string): DocBlock => ({
+      ...paragraph('item', title),
+      type: 'bulletListItem',
+      children: [...blocks],
+    });
+    const into = (inner: DocBlock): DocBlock[] => [
+      { ...paragraph('fold', 'Fold'), type: 'toggleListItem', children: [inner] },
+    ];
+    const base = [...into(paragraph('x', 'x')), item(TEXT, 'Item')];
+    const mine = into(item(renameBoxNote(TEXT, 'n1', 'My title'), 'My words'));
+    const theirs = into(item(renameDiagram(TEXT, 'dgm', 'Their name'), 'Their words'));
+    const merged = documentToPlainText(mergeBlocks(base, mine, theirs));
+    for (const words of ['My title', 'My words', 'Their name', 'Their words']) {
+      expect(merged).toContain(words);
+    }
+  });
+
+  it('lose no words of a paragraph in a note that has a diagram itself', () => {
+    const outer = (words: string): DocBlock[] => [
+      {
+        ...DIAGRAM,
+        id: 'outer',
+        children: [
+          layer('o1', 'Outer'),
+          {
+            ...note('on', 'Note', ''),
+            children: [{ ...paragraph('p', words), children: [DIAGRAM] }],
+          },
+        ],
+      },
+    ];
+    const merged = mergeBlocks(outer('before'), outer('mine'), outer('theirs'));
+    expect(documentToPlainText(merged)).toContain('mine');
+    expect(documentToPlainText(merged)).toContain('theirs');
   });
 
   it('keep a layer that one has added and a note that the other has removed', () => {

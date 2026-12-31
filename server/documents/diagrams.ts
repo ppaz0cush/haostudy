@@ -29,8 +29,11 @@ function diagramsOf(blocks: readonly DocBlock[], found = new Map<string, DocBloc
  */
 export function requireDiagramsKept(before: readonly DocBlock[], after: readonly DocBlock[]): void {
   const had = diagramsOf(before);
+  const layers = new Set<string>();
+  const isLayer = ({ id }: DocBlock) => layers.has(id);
   const visit = (block: DocBlock, parent?: DocBlock) => {
     const isInDiagram = parent?.type === DIAGRAM_BLOCK;
+    if (isInDiagram && block.type === DRAWING_BLOCK) layers.add(block.id);
     if (block.type === BOX_NOTE_BLOCK && !isInDiagram) {
       refuse(`the note "${block.id}" belongs to a box of a diagram, so it can only be in there`);
     }
@@ -38,6 +41,9 @@ export function requireDiagramsKept(before: readonly DocBlock[], after: readonly
       refuse(
         `the diagram "${parent.id}" can only have layers and notes. Text belongs into one of its notes, or before or after the diagram`,
       );
+    }
+    if (parent?.type === DRAWING_BLOCK && isLayer(parent)) {
+      refuse(`nothing can be below the layer "${parent.id}", because nobody would see it`);
     }
     if (block.type === DIAGRAM_BLOCK) {
       const original = had.get(block.id);

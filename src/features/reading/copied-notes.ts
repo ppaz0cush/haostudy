@@ -1,11 +1,13 @@
 import { copyContent } from '@/data';
 import {
   addBoxNotes,
+  documentToPlainText,
   noteLink,
   noteOfLink,
   type BoxNote,
   type Diagram,
   type DocBlock,
+  type Id,
 } from '@/domain';
 import { keepPastedLinks, type PasteLinks } from '@/features/drawings';
 import { createPersistedStore, z } from '@/shared/lib/persisted-store';
@@ -17,9 +19,14 @@ type CopiedNote = Pick<BoxNote, 'key' | 'title' | 'blocks'>;
  * The clipboard of a drawing only has the links of its boxes. What they are about is remembered here when something is copied, for every tab and workspace,
  * because a note can only be found within its own diagram.
  */
-const useCopied = createPersistedStore<{ notes: readonly CopiedNote[] }>(
+const useCopied = createPersistedStore<{
+  /** The diagram that they are from. A copy of it has the same keys, but notes of its own. */
+  diagramId: Id | null;
+  notes: readonly CopiedNote[];
+}>(
   'copied-notes',
   {
+    diagramId: z.string().nullable().catch(null),
     notes: z
       .array(
         z.object({
@@ -33,8 +40,14 @@ const useCopied = createPersistedStore<{ notes: readonly CopiedNote[] }>(
   { syncTabs: true, isShared: true },
 );
 
-export const rememberNotes = ({ notes }: Diagram): void =>
-  useCopied.setState({ notes: notes.map(({ key, title, blocks }) => ({ key, title, blocks })) });
+export const rememberNotes = ({ id, notes }: Diagram): void =>
+  useCopied.setState({
+    diagramId: id,
+    notes: notes.map(({ key, title, blocks }) => ({ key, title, blocks })),
+  });
+
+const isSameNote = (a: CopiedNote, b: CopiedNote): boolean =>
+  a.title === b.title && documentToPlainText(a.blocks) === documentToPlainText(b.blocks);
 
 /** Within a diagram, boxes share their note. In another one, they get a copy of it. */
 export async function pasteIntoDiagram(
@@ -44,14 +57,16 @@ export async function pasteIntoDiagram(
 ): ReturnType<PasteLinks> {
   const result = new Map<string, string | null>();
   const copies: CopiedNote[] = [];
+  const copied = useCopied.getState();
   for (const link of links) {
     const key = noteOfLink(link);
     if (!key) continue;
-    if (diagram.notes.some((note) => note.key === key)) {
+    const present = diagram.notes.find((note) => note.key === key);
+    const note = copied.notes.find((one) => one.key === key);
+    if (present && (!note || copied.diagramId === diagram.id || isSameNote(present, note))) {
       result.set(link, link);
       continue;
     }
-    const note = useCopied.getState().notes.find((one) => one.key === key);
     if (!note) continue;
     const copy = { key: crypto.randomUUID(), title: note.title };
     copies.push({ ...copy, blocks: await copyContent(note.blocks) });
