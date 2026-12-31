@@ -15,8 +15,8 @@ const STATUS = /'(current|kept|importing)'/g;
  * it. So whatever works in the main workspace works in Draft without knowing of it, and nobody who answers such a request can reach the other data by accident.
  * What has to see both must not name a status like that: `LIKE '%current'`.
  */
-const draftOf = (db: D1Database): D1Database =>
-  new Proxy(db, {
+function draftOf(db: D1Database): D1Database {
+  const draft = new Proxy(db, {
     get(target, name) {
       if (name === 'prepare') {
         return (sql: string) => target.prepare(sql.replaceAll(STATUS, "'draft-$1'"));
@@ -27,6 +27,24 @@ const draftOf = (db: D1Database): D1Database =>
       throw new Error(`Draft does not know "${String(name)}" of the database yet`);
     },
   });
+  mainOf.set(draft, db);
+  return draft;
+}
+
+/** Leads from the database of Draft back to that of the main workspace. */
+const mainOf = new WeakMap<D1Database, D1Database>();
+
+/**
+ * The database in which `'current'` means the other workspace than in this one. Only for what both share, which is nothing but the kinds of connection
+ * (`shared-kinds.ts`).
+ */
+export const otherWorkspace = (db: D1Database): D1Database => mainOf.get(db) ?? draftOf(db);
+
+/** The databases of the main workspace and of Draft, whichever of them is given. */
+export function bothWorkspaces(db: D1Database): [main: D1Database, draft: D1Database] {
+  const main = mainOf.get(db);
+  return main ? [main, db] : [db, draftOf(db)];
+}
 
 export const inDraft = (env: Env): Env => ({ ...env, DB: draftOf(env.DB) });
 

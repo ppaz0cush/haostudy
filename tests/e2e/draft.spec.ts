@@ -431,6 +431,56 @@ test('a backup of Draft brings back Draft, and cannot replace the main workspace
   await expect(inMain(page)).toBeVisible();
 });
 
+test('the kinds of connection are shared, and say so in both workspaces', async ({
+  page,
+  context,
+  server: { inDraft },
+}) => {
+  await fillDraft(inDraft);
+  await createElsewhere(inDraft, 'relationships', {
+    ...dates,
+    id: 'rel_draft',
+    sourceId: 'cpt_interest',
+    targetId: 'cpt_inflation',
+    typeId: 'rlt_uses',
+    directed: true,
+    label: '',
+  });
+  const draft = await context.newPage();
+  await visit(page, '/main/settings/relationships');
+  await visit(draft, '/draft/settings/relationships');
+  for (const one of [page, draft]) {
+    await expect(one.getByText('Shared by Main and Draft.')).toBeVisible();
+  }
+  const wordings = (of: Page) => of.getByLabel('Wording', { exact: true });
+  const look = (of: Page, name: string) => button(of, `Look of ${name}`);
+
+  const row = page
+    .locator('div')
+    .filter({ has: page.locator(':scope > [aria-label="Look of uses"]') });
+  await row.getByLabel('Wording', { exact: true }).fill('dùng 🙂');
+  await page.keyboard.press('Enter');
+  await waitUntilSaved(page);
+  await comeBack(draft);
+  await expect(look(draft, 'dùng 🙂')).toBeVisible();
+  const count = await wordings(draft).count();
+  await button(draft, 'Add kind').click();
+  await waitUntilSaved(draft);
+  await comeBack(page);
+  await expect(wordings(page)).toHaveCount(count + 1);
+
+  await button(page, 'Actions for dùng 🙂').click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(page.getByText('Deleted “dùng 🙂” in Main and Draft')).toBeVisible();
+  await waitUntilSaved(page);
+  const typeId = async () => (await readStored(inDraft, 'relationships', 'rel_draft')).typeId;
+  await expect.poll(typeId).toBe('rlt_related');
+  await button(page, 'Undo').click();
+  await expect.poll(typeId).toBe('rlt_uses');
+  await reload(draft);
+  await expect(look(draft, 'dùng 🙂')).toBeVisible();
+});
+
 test('concepts that were copied in one workspace are not placed on a board of the other', async ({
   page,
   server: { inDraft },

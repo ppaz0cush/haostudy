@@ -13,7 +13,7 @@ The app SHALL have a second workspace called Draft under `/draft`, with the same
 #### Scenario: The first time
 
 - **WHEN** the user opens Draft for the first time
-- **THEN** it is empty, except for the kinds of connections that everybody begins with
+- **THEN** it is empty, except for the kinds of connections, which are those of the main one
 
 #### Scenario: An address about questions
 
@@ -27,7 +27,7 @@ The app SHALL have a second workspace called Draft under `/draft`, with the same
 
 ### Requirement: Nothing gets into the other workspace
 
-What is in one workspace SHALL NOT appear in the other one: not in lists, numbers, the search, the history, the trash or the AI activity, not with its address, and not for a program or an AI that asks about the other one. The password, the settings, who has access and the space for files SHALL be the same for both.
+What is in one workspace SHALL NOT appear in the other one: not in lists, numbers, the search, the history, the trash or the AI activity, not with its address, and not for a program or an AI that asks about the other one. The password, the settings, who has access, the space for files and the kinds of connections SHALL be the same for both.
 
 #### Scenario: Searching
 
@@ -48,6 +48,27 @@ What is in one workspace SHALL NOT appear in the other one: not in lists, number
 
 - **WHEN** the user pastes them on a board
 - **THEN** none is placed, and the app says in which workspace they are
+
+### Requirement: The kinds of connections are shared
+
+Both workspaces SHALL have the same kinds of connections, whoever changes them and wherever. The settings SHALL say so where the kinds are, and count only the connections of the workspace in which they are open.
+
+#### Scenario: Changing a kind
+
+- **WHEN** the user adds, renames, recolors or moves a kind in one workspace
+- **THEN** it is the same in the other one, also in a tab that is open there
+
+#### Scenario: Deleting a kind that the other workspace uses
+
+- **WHEN** the user deletes a kind in one workspace
+- **THEN** the connections of both become “related to”, and the kind is in the trash of both
+- **AND** the connections of both have it again when he undoes it or restores it in either
+
+#### Scenario: Both were different
+
+- **WHEN** the user opens the app after the kinds were separate, or after restoring a backup
+- **THEN** both have all kinds, with the wording that was changed last
+- **AND** a kind that Draft has had from the beginning goes when the main workspace does not have it and no connection in Draft uses it
 
 ### Requirement: Going from one to the other
 

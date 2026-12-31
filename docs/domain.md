@@ -32,7 +32,7 @@ Topic ─┬─ groups ──► Concept ◄── relates to ── Question �
 Which property refers to what is in one table: `src/domain/references.ts`. Preferences are no record; they are stored as `Settings`
 (`src/contract/api.ts`).
 
-**There are two workspaces,** the main one and Draft (Render is none: its pages are no records), and all of these rules hold in each of them, as if the other one did not exist. No record refers to one in the other. Draft has no questions, and
+**There are two workspaces,** the main one and Draft (Render is none: its pages are no records), and all of these rules hold in each of them, as if the other one did not exist. No record refers to one in the other. Only the kinds of connection are the same in both ([why](decisions/0021-shared-kinds.md)). Draft has no questions, and
 so no reviews, attempts, and pages or views of questions: the server refuses them (`src/domain/spaces.ts`).
 
 **Concepts are global.** A concept exists once. Boards, questions and topics refer to it. Titles do not have to be
@@ -58,7 +58,7 @@ one in a text belongs to the text: a copy of the board gets its own, it goes to 
 lost nevertheless, an empty one takes its place, because the board would turn into a graph otherwise (`drawingOf`).
 
 **Kinds of connection** (`RelationshipType`) read from both sides ("uses", "used by"). "related to" always
-exists; when another kind is deleted, its relationships become "related to".
+exists; when another kind is deleted, its relationships become "related to". Both workspaces share them.
 
 **Links in texts** are normal links to `/concepts/<id>` and `/questions/<id>` (`src/domain/document/links.ts`), stored [without `/main`](decisions/0019-main-has-an-address.md) also when somebody writes it. They are words, not
 relationships: a board does not show them, and nothing changes them when their target is renamed, archived or deleted. Where something is

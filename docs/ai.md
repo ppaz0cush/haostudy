@@ -38,7 +38,7 @@ and what it leads to, without a screenshot. So it can be your tutor and say what
 - "Put these ten ideas about saving money into Draft."
 - "Look at this board in Draft" with its address. "What have I forgotten?"
 
-Without that, it is about your main workspace, and what is in one is never found in the other. Its addresses have `/main` in them, and older ones without it still work. Draft has no questions, so nothing is practiced there. An AI can give a concept or a board the priority High, but
+Without that, it is about your main workspace, and what is in one is never found in the other. Only the kinds of connections are shared. Its addresses have `/main` in them, and older ones without it still work. Draft has no questions, so nothing is practiced there. An AI can give a concept or a board the priority High, but
 "Clean up" is only yours.
 
 **Nothing of it is final.** What an AI deletes is in the trash. Every text keeps its earlier versions. Before an AI can replace a part of a text, a description, a note or a list, it has to read what is there. If you have changed something since, it has to read it again.

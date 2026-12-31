@@ -54,11 +54,12 @@ through tools (`ai/`).
 
 ## Draft
 
-The user has [two workspaces](../docs/decisions/0018-draft.md) that know nothing of each other. There is no second set of routes. The pages are under `/main` and `/draft`, but the API of the main workspace has nothing in front (`BASES` in `src/domain/spaces.ts`): `app.ts` takes `/draft` off the path and gives the request `inDraft(env)`, a database for
+The user has [two workspaces](../docs/decisions/0018-draft.md) that know nothing of each other, except for the kinds of connection. There is no second set of routes. The pages are under `/main` and `/draft`, but the API of the main workspace has nothing in front (`BASES` in `src/domain/spaces.ts`): `app.ts` takes `/draft` off the path and gives the request `inDraft(env)`, a database for
 which `'current'`, `'kept'` and `'importing'` in a statement mean those of Draft. A tool of an AI gets the same when it is asked for Draft (`ai/tool.ts`). So write everything as if there was one workspace, and:
 
 - **Use the `env` or `db` that you were given,** and name a status only inside of a statement. `isCurrent` and its neighbors (`workspaces/workspaces.ts`) are for TypeScript, and `tests/build/statuses.test.ts` finds the rest.
 - **What has to see both,** such as the daily tidying, says `LIKE '%current'`.
+- **The kinds of connection** are [the same in both](../docs/decisions/0021-shared-kinds.md). `saveChanges` does it (`workspaces/shared-kinds.ts`), so nobody else has to think of it.
 - **What nobody practices in Draft,** `isAboutQuestions` in the domain knows. `requireSuitable` refuses it wherever something is stored.
 - `workspaces/draft.test.ts` fills both and asks every route and every tool that reads for what is in the other one. It finds new ones by itself.
 

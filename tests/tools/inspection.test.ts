@@ -91,7 +91,7 @@ describe('integrity', () => {
     const folder = await filledData();
     changeByHand(
       folder,
-      `UPDATE relationship_types SET line = 'odd' WHERE id = 'rlt_uses' AND ${CURRENT.replace('current', 'draft-current')}`,
+      `UPDATE relationship_types SET line = 'odd' WHERE id = 'rlt_related' AND ${CURRENT.replace('current', 'draft-current')}`,
     );
     const problems = (await check(folder)).filter(({ isProblem }) => isProblem);
     expect(problems.map(({ title }) => title)).toEqual([

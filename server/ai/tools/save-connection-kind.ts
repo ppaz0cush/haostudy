@@ -11,7 +11,7 @@ export const saveConnectionKindTool = defineChange({
   name: 'save_connection_kind',
   title: 'Save a kind of connection',
   description:
-    'Creates a kind of connection, or changes one that exists: with `id`, only the fields that you send, and all connections of this kind then read differently. A kind is what a connection says, such as "uses" (from the other side: "used by"). Look at the existing ones first (get_overview): the user has to know them all, so only add one that says something new and will be needed often. The user chooses from them when he connects two concepts, and can write other words on a single connection himself.',
+    'Creates a kind of connection, or changes one that exists: with `id`, only the fields that you send, and all connections of this kind then read differently. A kind is what a connection says, such as "uses" (from the other side: "used by"). Look at the existing ones first (get_overview): the user has to know them all, so only add one that says something new and will be needed often. The user chooses from them when he connects two concepts, and can write other words on a single connection himself. The main workspace and Draft share the kinds, so this changes both.',
   effect: 'changes',
   input: z.strictObject({ ...which, ...kindChangeSchema.shape }),
   covers: ['POST /connection-kinds', 'PATCH /connection-kinds/{id}'],

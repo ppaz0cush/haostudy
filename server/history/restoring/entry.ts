@@ -1,4 +1,3 @@
-import { migrateRecord, TABLE_NAMES } from '@/contract';
 import {
   restoreEntry,
   type Id,
@@ -8,12 +7,10 @@ import {
 } from '@/domain';
 import { ApiError } from '../../http/errors';
 import { edit, type Editor } from '../../shared/edit';
-import { readStates, selectAll, selectNeighbours, type State } from '../../shared/neighbours';
 import { NAMES } from '../../shared/references';
-import { all, none } from '../../shared/selection';
 import type { WorkingCopy } from '../../shared/working-copy';
 import { findCurrentWorkspace } from '../../workspaces/workspaces';
-import { readEntryRecords } from '../trash';
+import { readTrashed, selectForReturn } from './records';
 import type { RestoredEntry } from './schema';
 
 /** More would take longer than the server may calculate. In the app, the browser of the user does it. */
@@ -25,19 +22,9 @@ export const restoreFromTrash = (editor: Editor, step: Id): Promise<RestoredEntr
     const { db } = editor;
     const workspace = await findCurrentWorkspace(db);
     const records = workspace ? await readRecords(db, workspace.id, step) : [];
-    const states = [
-      ...records.map(({ collection, value }) => [collection, value] as State),
-      // They can refer to other things by now, and have to keep that.
-      ...(await readStates(db, records.filter(({ kind }) => kind === 'update').map(placeOf))),
-    ];
     return {
       since: workspace ?? undefined,
-      load: [
-        ...TABLE_NAMES.map(none),
-        ...selectAll(records.map(placeOf)),
-        ...selectNeighbours(states),
-        ...(records.some(({ collection }) => collection === 'subpages') ? [all('subpages')] : []),
-      ],
+      load: await selectForReturn(db, records),
       change: (copy) => bringBack(copy, records, step),
     };
   });
@@ -47,25 +34,15 @@ async function readRecords(
   workspaceId: string,
   step: Id,
 ): Promise<TrashedEntity[]> {
-  const rows = await readEntryRecords(db, workspaceId, step);
-  if (rows.length > MOST_AT_ONCE) {
+  const records = await readTrashed(db, workspaceId, step);
+  if (records.length > MOST_AT_ONCE) {
     throw new ApiError(
       'too_large',
-      `This entry consists of ${rows.length} records. A program can bring back ${MOST_AT_ONCE} at once; the user can restore it in the app, on the page "Trash"`,
+      `This entry consists of ${records.length} records. A program can bring back ${MOST_AT_ONCE} at once; the user can restore it in the app, on the page "Trash"`,
     );
   }
-  return rows.map(
-    ({ table, id, kind, dataVersion, before }) =>
-      ({
-        collection: table,
-        id,
-        kind,
-        value: migrateRecord(table, JSON.parse(before) as object, dataVersion),
-      }) as TrashedEntity,
-  );
+  return records;
 }
-
-const placeOf = ({ collection, id }: TrashedEntity) => ({ table: collection, id });
 
 function bringBack(copy: WorkingCopy, records: readonly TrashedEntity[], step: Id): RestoredEntry {
   const questions = new Set(
