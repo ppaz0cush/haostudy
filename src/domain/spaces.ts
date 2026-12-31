@@ -1,5 +1,5 @@
 /**
- * There are three workspaces: the main one, Draft for thinking and for notes that do not last, and the Wiki for system design and the like. They share everything
+ * There are three workspaces: the main one, Draft for ideas in life, of which only some stay, and the Wiki for system design and the like. They share everything
  * that the app can do, and no data: nothing of one is ever found, counted or linked in another. Only the main one is practiced, so the others have no questions,
  * and the Wiki has nothing but texts with their diagrams: a wiki is what is called a concept elsewhere. Why: docs/decisions/0018-draft.md, 0022-wiki-and-diagrams.md
  */

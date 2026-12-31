@@ -41,7 +41,7 @@ Something is wrong, or the password is forgotten: `npm run tool -- health`, and 
 - With the demo content, open the topic **Redis** under Revision for the complete example: fundamentals, boards, questions, practice.
 - Type `/` in a document for headings, tables, code, drawings and diagrams. A diagram has several layers, and each of its boxes can have a note.
 - _Outline_ and _View_, at the top of a concept, are for reading it. `Ctrl .` shows only one section.
-- **Draft**, in the menu at the top of the sidebar, is a workspace for what does not last. _Clean up_ there takes away everything that is not High.
+- **Draft**, in the menu at the top of the sidebar, is a workspace for ideas in life, with boards first. _Clean up_ there takes away everything that is not High.
 - **Wiki**, in the same menu, is a workspace for system design: long texts with their diagrams beside them, and nothing else.
 - **Render**, also there, has pages of HTML, for example from an AI. Drop files there, and everybody who has their link can open them without a password. On your own computer, only you can.
 - On a board, double-click to add a concept, drag from a dot at its edge to connect it, right-click for more.
