@@ -1,10 +1,10 @@
 import type { ComponentType } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
-import { routes } from '@/navigation';
 import { HAS_QUESTIONS, IS_WIKI, PAGES_BASE } from '@/shared/config/space';
 import { leaveOldAddress } from './old-addresses';
 import { RouteError } from './shell/RouteError';
 import { AppShell } from './shell/AppShell';
+import { START_PAGE } from './shell/pages';
 
 /** A page whose code is loaded when it is first visited. */
 function page<K extends string>(
@@ -46,7 +46,7 @@ const aboutConnections = [
 ];
 
 const pages = [
-  { index: true, element: <Navigate to={routes.knowledge} replace /> },
+  { index: true, element: <Navigate to={START_PAGE.path} replace /> },
   page('knowledge', knowledge, 'KnowledgePage'),
   page('knowledge/pages/:subpageId', knowledge, 'KnowledgePage'),
   page('concepts/:conceptId', knowledge, 'ConceptPage'),

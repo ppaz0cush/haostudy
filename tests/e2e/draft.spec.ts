@@ -83,9 +83,9 @@ test('the switcher leads to an empty workspace without questions, and back to th
   await visit(page, '/knowledge?peek=concept:cpt_redis');
   await expect(workspaceButton(page)).toHaveText('Main');
   await goTo(page, 'Draft');
-  await expect(page).toHaveURL('/draft/knowledge');
+  await expect(page).toHaveURL('/draft/boards');
   await expect(page).toHaveTitle(/Draft/);
-  await expect(page.getByText('No concepts yet')).toBeVisible();
+  await expect(page.getByText('No boards yet')).toBeVisible();
   // At the bottom are the icons for AI activity, trash and settings.
   const links = ['Boards', 'Knowledge', '', '', ''];
   await expect(sidebar(page).getByRole('link')).toHaveText(links);
@@ -99,6 +99,8 @@ test('the switcher leads to an empty workspace without questions, and back to th
   await page.keyboard.press('Escape');
   await page.goto('/draft/revision');
   await expect(page.getByText('There is no page at this address')).toBeVisible();
+  await page.getByRole('link', { name: 'Go to Boards' }).click();
+  await expect(page).toHaveURL('/draft/boards');
 
   await page.keyboard.press('g');
   await page.keyboard.press('d');
@@ -114,6 +116,7 @@ test('nothing of one workspace is found in the other', async ({ page, server }) 
   await page.keyboard.press('Escape');
 
   await goTo(page, 'Draft');
+  await sidebar(page).getByRole('link', { name: 'Knowledge' }).click();
   await expect(concepts(page)).toHaveCount(6);
   await search(page, 'redis');
   await expect(page.getByText('Nothing found for “redis”.')).toBeVisible();
@@ -304,6 +307,7 @@ test('both can be open in two tabs, and what is written in one stays there', asy
   await (await workspaceLink(page, 'Draft')).click({ modifiers: ['Control'] });
   await page.keyboard.press('Escape');
   const draft = await opened;
+  await sidebar(draft).getByRole('link', { name: 'Knowledge' }).click();
   const second = await context.newPage();
   await visit(second, '/draft/knowledge');
   for (const [tab, title] of [

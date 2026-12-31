@@ -58,7 +58,7 @@ const REVISION: AppPage = {
 };
 const WIKI: AppPage = { ...KNOWLEDGE, label: 'Wiki', command: 'Go to Wiki', icon: BookText };
 
-const PAGES: Readonly<Record<Space, readonly AppPage[]>> = {
+const PAGES: Readonly<Record<Space, readonly [AppPage, ...AppPage[]]>> = {
   main: [KNOWLEDGE, QUESTIONS, BOARDS, REVISION],
   // He mostly works with boards there.
   draft: [BOARDS, KNOWLEDGE],
@@ -66,6 +66,8 @@ const PAGES: Readonly<Record<Space, readonly AppPage[]>> = {
 };
 /** What the sidebar, the command palette and the shortcuts lead to, in this order. */
 export const MAIN_PAGES = PAGES[SPACE];
+/** Where a workspace opens, unless this tab was somewhere in it already. */
+export const START_PAGE = MAIN_PAGES[0];
 
 /** At the bottom of the sidebar, as icons. */
 export const OTHER_PAGES: readonly AppPage[] = [
