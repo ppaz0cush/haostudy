@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Ellipsis, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, Ellipsis, Plus, Trash2 } from 'lucide-react';
 import { selectRelationshipTypes, transact, undoHandle, useEntities } from '@/data';
 import {
   createRelationshipType,
@@ -31,7 +31,7 @@ const move = (ids: readonly Id[], id: Id, by: number) =>
 function remove(type: RelationshipType, usage: number): void {
   transact({ label: 'Delete kind of connection' }, (tx) => deleteRelationshipType(tx, type.id));
   toast({
-    title: `Deleted “${type.name}”`,
+    title: `Deleted “${type.name}” in Main and Draft`,
     description: [
       'It is in the trash.',
       ...(usage > 0 ? [`${plural(usage, 'connection')} became “related to” instead.`] : []),
@@ -46,7 +46,7 @@ const DASHES: Record<LineStyle, string | undefined> = {
   dotted: '1.5 5',
 };
 
-/** The kinds of connection between concepts, how they read and how boards draw them. */
+/** The kinds of connection between concepts, how they read and how boards draw them. The same in both workspaces. */
 export function ConnectionSettings() {
   const types = useEntities(selectRelationshipTypes);
   const relationships = useEntities((state) => state.relationships);
@@ -59,12 +59,19 @@ export function ConnectionSettings() {
       title="Kinds of connection"
       description="How concepts can be related, in the wording of both sides. For example, a service “uses” a cache, and the cache is “used by” the service."
     >
+      <p className="mb-3 flex items-center gap-2 text-fg-muted">
+        <ArrowLeftRight size={14} aria-hidden className="shrink-0" />
+        <span>
+          <span className="font-medium text-fg">Shared by Main and Draft.</span> What you change
+          here changes in both.
+        </span>
+      </p>
       <div className="grid grid-cols-[2.75rem_1fr_1fr_5rem_1.75rem] items-center gap-x-3">
         <div className="col-span-full grid h-7 grid-cols-subgrid items-center border-b border-line text-xs font-medium text-fg-faint">
           <span>Look</span>
           <span>Reads</span>
           <span>From the other side</span>
-          <span className="text-right">Used</span>
+          <span className="text-right">Used here</span>
           <span />
         </div>
         {types.map((type, index) => {

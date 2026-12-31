@@ -27,7 +27,7 @@ an AI, and he throws most of it away from time to time.
 
 **Consequences.**
 
-- Password, sessions, connections of AIs, settings such as the theme, and the space for files are the same for both. An image that only Draft had stays in the storage when it is deleted, as everywhere else.
+- Password, sessions, connections of AIs, settings such as the theme, and the space for files are the same for both. So are the kinds of connection since [0021](0021-shared-kinds.md). An image that only Draft had stays in the storage when it is deleted, as everywhere else.
 - A backup from the settings has one workspace, and only the main one reminds of it. What is copied as a whole has both: before each release, and by `npm run tool -- backup`.
 - Whatever has to see both must not name a status: `LIKE '%current'`, `NOT LIKE '%importing'` ([what is stored](../database.md#two-workspaces)).
 - After going back to a version from before, Draft cannot be seen, and is there again with the newer one.

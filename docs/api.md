@@ -43,7 +43,7 @@ api() { curl -sS -H "Authorization: Bearer $HAOSTUDY_KEY" -H 'Content-Type: appl
 Only the pages of the app are under `/main`: the user opens `/main/concepts/<id>`, and you ask for `/api/v1/concepts/<id>`.
 
 The second workspace of the user, Draft, has the same routes under `/draft/api/v1`. It is for what does not last, has no questions, and neither of both knows what is in the other one
-([why](decisions/0018-draft.md)):
+([why](decisions/0018-draft.md)). Only the kinds of connection are shared: what you change under `/connection-kinds` changes in both.
 
 ```bash
 export HAOSTUDY=http://localhost:5180/draft/api/v1
