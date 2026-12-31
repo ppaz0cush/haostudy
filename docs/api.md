@@ -70,7 +70,7 @@ api GET '/mentions?of=cpt_redis'                        # which texts and answer
 api GET /templates                                      # the headings that the user wants texts to start with
 api GET /questions/qst_…/attempts                       # what the user has written from memory. Can only be read
 api GET /boards/brd_…                                   # with its concepts, their places, frames and what connects them
-api GET /drawings/drw_…/elements                        # boxes, words and arrows of a drawing, also of one that is a board (`drawingId`)
+api GET /drawings/drw_…/elements                        # boxes, words and arrows of a drawing, or the branches of a mindmap, also of one that is a board (`drawingId`)
 ```
 
 The description of the API is long. This shows one route of it:

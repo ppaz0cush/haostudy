@@ -23,6 +23,9 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 **Documents and drawings**
 
+- Opening a folded branch of a mindmap that he has arranged by hand can put it over another one. "Sort" or dragging helps (`features/drawings/mindmap/layout.ts`).
+- The stored picture of a mindmap, for backups and programs, keeps the old title of a concept that was renamed until the mindmap itself is changed. The app shows the new one.
+
 - When the page is closed or reloaded before a pasted image has been downloaded from its website, the image stays a link, without a
   message (`features/documents/pasted-images.ts`).
 - Undoing a new block keeps it, with the user's own words, when another tab has written into it (`features/documents/put-back.ts`). Left on

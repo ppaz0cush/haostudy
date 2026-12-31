@@ -264,9 +264,15 @@ describe('data from earlier versions', () => {
     const { collections, drawings } = await (await openTab()).readBackup(backupIn(file));
     const drawn = collections.boards.flatMap((board) => {
       const drawing = drawings.find(({ id }) => id === drawingOf(board));
-      return drawing ? [[board.name, drawing.content.plainText]] : [];
+      const { format, plainText } = drawing?.content ?? {};
+      return drawing ? [[board.name, board.isMindmap, format, plainText]] : [];
     });
-    expect(drawn).toEqual(versionOf(file) < 17 ? [] : [['Drawn board', 'Bộ nhớ đệm 🚀']]);
+    expect(drawn.toSorted((a, b) => (a.join() < b.join() ? -1 : 1))).toEqual([
+      ...(versionOf(file) < 17 ? [] : [['Drawn board', false, 'excalidraw', 'Bộ nhớ đệm 🚀']]),
+      ...(versionOf(file) < 20
+        ? []
+        : [['Sơ đồ tư duy', true, 'mindmap', 'Sơ đồ tư duy\nKafka\nHàng đợi 🚀']]),
+    ]);
   });
 
   it.each(FILES)('%s: concepts are still in their frames', async (file) => {

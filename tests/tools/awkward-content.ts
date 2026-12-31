@@ -297,6 +297,18 @@ export function awkwardContent(): WorkspaceSnapshot {
           isMindmap: false,
           ...editable,
         },
+        {
+          id: 'brd_map',
+          name: 'Mindmap 🌿',
+          description: '',
+          subpageIds: [],
+          topicIds: [],
+          hiddenRelationshipIds: [],
+          priority: 'low',
+          drawingIds: ['drw_map'],
+          isMindmap: true,
+          ...editable,
+        },
       ],
       boardFrames: [
         {
@@ -426,6 +438,24 @@ export function awkwardContent(): WorkspaceSnapshot {
       drawing('drw_layer_2', null),
       drawing('drw_alone', null),
       drawing('drw_board', null),
+      {
+        ...drawing('drw_map', null),
+        content: {
+          format: 'mindmap',
+          formatVersion: 1,
+          scene: {
+            branches: [
+              { id: 'center', text: 'Mind & "map" <b>\n🌿' },
+              { id: 'a', parent: 'center', text: '', link: '/concepts/cpt_1', isNamed: true },
+              { id: 'b', parent: 'a', text: 'Ẩn', at: { x: 1.5, y: -2, side: 'left' } },
+            ],
+            lines: [{ id: 'l', from: 'a', to: 'b', text: '→' }],
+            isFree: true,
+          },
+          files: {},
+          plainText: 'Mind & "map" <b>\n🌿\nẨn\n→',
+        },
+      },
     ],
     attachments: [
       file('att_image', '../image "1".png', 'image/png', PNG),

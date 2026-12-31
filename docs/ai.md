@@ -5,7 +5,7 @@ in, so you can change to another one at any time.
 
 ## What an AI can do
 
-**Read everything that you see in the app:** concepts, questions, boards and drawings, connections, topics, subpages, templates, saved views, files, your practice and what you wrote from memory, the
+**Read everything that you see in the app:** concepts, questions, boards, drawings and mindmaps, connections, topics, subpages, templates, saved views, files, your practice and what you wrote from memory, the
 history, the trash and the settings. Ask it in your own words, for example:
 
 - "What do I know about Kafka, and what is it connected with?"

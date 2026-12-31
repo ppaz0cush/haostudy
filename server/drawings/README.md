@@ -7,6 +7,7 @@ is stored stays what Excalidraw writes.
 | -------------- | ---------------------------------------------------------------------------------------------- |
 | `drawings.ts`  | Reading                                                                                        |
 | `excalidraw/`  | The only folder on the server that knows Excalidraw: `describe.ts` says what its elements show |
+| `mindmap/`     | The same for mindmaps, which an AI gets as a list                                              |
 
 ## Rules
 

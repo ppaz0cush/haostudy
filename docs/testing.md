@@ -43,7 +43,7 @@ Those in the second column notice most mistakes in a part, within seconds to a m
 
 `<name>.spec` stands for `npx playwright test --project=e2e <name>.spec`, which takes several names. Features without a file of that name:
 topics are in `knowledge.spec` and `questions.spec`, `table-views` too and in `column-widths.spec`, `graph-canvas` is in `boards.spec` and `exploration.spec`, and `welcome` in
-`start.spec`. Documents are also in `drawings.spec`, `diagrams.spec` and `documents-in-several-places.spec`, `reading` is in `diagrams.spec` and `wiki.spec`, and the account in
+`start.spec`. Mindmaps are in `mindmaps.spec`. Documents are also in `drawings.spec`, `diagrams.spec` and `documents-in-several-places.spec`, `reading` is in `diagrams.spec` and `wiki.spec`, and the account in
 `ai-access.spec`. The groups of unit tests (`unit`, `dom`, `server`,
 `tools`) are defined in `vite.config.ts`.
 
@@ -166,9 +166,11 @@ lead to (5,000 questions, a board with 300 nodes). Median and worst time from th
 | Begin to draw on a board with 1,000 shapes²      | 100 ms | 30 / 35 ms    |              |
 | Type a letter in a document of 100 pages         | 50 ms  |               | 18 / 30 ms   |
 | Start for the first time in a browser²           | 4 s    | 2.0 s         |              |
+| Write a letter on a mindmap with 300 branches    | 50 ms  |               | 11 / 14 ms   |
 | Every other start²                               | 1.5 s  | 0.38 / 0.39 s |              |
 | Open a document that is not in this browser yet² | 0.5 s  | 0.22 / 0.59 s |              |
 | Scripts for each step³ of dragging a concept     | 4 ms   | 2.1 ms        | 3.3 ms       |
+| … of dragging a main branch of 300               | 5 ms   |               | 3.1 ms       |
 | … of dragging everything                         | 16 ms  | 5.8 ms        | 14.6 ms      |
 | … of scrolling a table, or 1,000 shapes          | 4 ms   | 1.3 ms        | 1.4 ms       |
 

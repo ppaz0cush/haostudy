@@ -11,7 +11,7 @@ import {
   waitUntilSaved,
 } from './fixtures';
 import type { TestServer } from './server';
-import { createElsewhere, readStored, saveElsewhere } from './stored';
+import { mindmapWith, readStored, saveElsewhere, storeMindmap } from './stored';
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
@@ -34,23 +34,6 @@ const label = (page: Page, text: string) => map(page).locator('.map-label', { ha
 const picture = (scope: Page | Locator) => scope.locator('.mindmap-picture svg');
 
 const ID = 'brd_map';
-const at = '2026-12-01T10:00:00.000Z';
-const contentOf = (stored: readonly object[], more: object = {}) => ({
-  format: 'mindmap',
-  formatVersion: 1,
-  scene: { branches: stored, lines: [], ...more },
-  files: {},
-  plainText: stored.map((one) => ('text' in one ? one.text : '')).join('\n'),
-});
-const rowOf = (id: string, content: ReturnType<typeof contentOf>) => ({
-  id,
-  content: JSON.stringify(content),
-  preview: null,
-  conflicts: '[]',
-  plainText: content.plainText,
-  createdAt: at,
-  updatedAt: at,
-});
 const CENTER = { id: 'center', text: 'Bộ nhớ đệm 🚀' };
 const below = (id: string, text: string, more: object = {}) => ({
   id,
@@ -62,28 +45,13 @@ const below = (id: string, text: string, more: object = {}) => ({
 });
 const leadingTo = (concept: string) => ({ link: `/concepts/cpt_${concept}`, isNamed: true });
 
-/** A board that is a mindmap, as another computer has stored it. */
-async function storeMap(
-  server: TestServer,
-  stored: readonly object[],
-  more: object = {},
-): Promise<void> {
-  await createElsewhere(server, 'drawings', rowOf('drw_map', contentOf([CENTER, ...stored], more)));
-  await createElsewhere(server, 'boards', {
-    id: ID,
-    name: 'Caching',
-    description: '',
-    topicIds: ['top_redis'],
-    subpageIds: [],
-    priority: 'low',
-    hiddenRelationshipIds: [],
-    drawingIds: ['drw_map'],
-    isMindmap: true,
-    datesSetAt: null,
-    createdAt: at,
-    updatedAt: at,
-  });
-}
+const storeMap = (server: TestServer, stored: readonly object[], more: object = {}) =>
+  storeMindmap(
+    server,
+    { id: ID, drawingId: 'drw_map', name: 'Caching' },
+    [CENTER, ...stored],
+    more,
+  );
 async function openMap(page: Page, id = ID): Promise<void> {
   await visit(page, `/boards/${id}`);
   await expect(branches(page).first()).toBeVisible();
@@ -91,8 +59,10 @@ async function openMap(page: Page, id = ID): Promise<void> {
 }
 async function storedBranches(server: TestServer): Promise<Record<string, unknown>[]> {
   const { content } = await readStored(server, 'drawings', 'drw_map');
-  const { scene } = JSON.parse(String(content)) as ReturnType<typeof contentOf>;
-  return scene.branches as Record<string, unknown>[];
+  const { scene } = JSON.parse(String(content)) as {
+    scene: { branches: Record<string, unknown>[] };
+  };
+  return scene.branches;
 }
 async function newBoard(page: Page, name: string): Promise<void> {
   await visit(page, '/boards');
@@ -422,6 +392,45 @@ test.describe('a mindmap in a text', () => {
     await expect(picture(page).getByText('Nhánh 1')).toHaveCount(1);
   });
 
+  test('has a picture for backups, with what is folded away', async ({ page, server }) => {
+    await storeMap(server, [
+      below('a', 'Redis & <Sets>', { isFolded: true }),
+      below('b', 'Ẩn đi 🚀', { parent: 'a' }),
+      below('c', '', leadingTo('redis-cluster')),
+    ]);
+    const pictures: string[] = [];
+    await page.exposeFunction('notePicture', (svg: string) => pictures.push(svg));
+    await page.addInitScript(() => {
+      const { notePicture } = window as unknown as { notePicture: (svg: string) => void };
+      const send = window.fetch;
+      window.fetch = (input, init) => {
+        const body = init?.body;
+        if (body instanceof Blob) {
+          void body.text().then((text) => text.startsWith('<svg') && notePicture(text));
+        }
+        return send(input, init);
+      };
+    });
+    await openMap(page);
+    await expect(words(page, 'Ẩn đi 🚀')).toHaveCount(0);
+    // It is made when he goes away.
+    await sidebar(page).getByRole('link', { name: 'Knowledge', exact: true }).click();
+    await expect.poll(() => pictures.length).toBeGreaterThan(0);
+    const [svg = ''] = pictures;
+    for (const text of ['Redis &amp; &lt;Sets&gt;', 'Ẩn đi 🚀', 'Redis Cluster']) {
+      expect(svg).toContain(text);
+    }
+    expect(svg).not.toContain('var(');
+    // Every program can show it: it is complete on its own.
+    const width = await page.evaluate(async (source) => {
+      const image = new Image();
+      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`;
+      await image.decode();
+      return image.naturalWidth;
+    }, svg);
+    expect(width).toBeGreaterThan(200);
+  });
+
   test('works in the Wiki, where only lines are drawn between branches', async ({ page }) => {
     await visit(page, '/wiki');
     await sidebar(page).getByRole('link', { name: 'Wiki', exact: true }).click();
@@ -510,12 +519,10 @@ test.describe('a mindmap in several places', () => {
     await page.keyboard.type('Here');
     await page.keyboard.press('Enter');
     await expect(words(page, 'Here')).toBeVisible();
-    const there = contentOf([CENTER, below('a', 'Redis'), below('x', 'There')]);
-    await saveElsewhere(server, 'drawings', 'drw_map', (drawing) => ({
-      ...drawing,
-      ...rowOf('drw_map', there),
-      createdAt: drawing['createdAt'],
-      updatedAt: new Date().toISOString(),
+    const there = [CENTER, below('a', 'Redis'), below('x', 'There')];
+    await saveElsewhere(server, 'drawings', 'drw_map', ({ createdAt }) => ({
+      ...mindmapWith('drw_map', there),
+      createdAt,
     }));
     await context.setOffline(false);
     await waitUntilSaved(page);
@@ -526,7 +533,10 @@ test.describe('a mindmap in several places', () => {
   });
 });
 
-test('the buttons of a branch stay on the canvas in a small window, beside an open concept', async ({ page, server }) => {
+test('the buttons of a branch stay on the canvas in a small window, beside an open concept', async ({
+  page,
+  server,
+}) => {
   await page.setViewportSize({ width: 1000, height: 700 });
   await storeMap(server, [
     below('a', 'Một câu rất dài không có dấu xuống dòng nào cả và vẫn phải đọc được'),

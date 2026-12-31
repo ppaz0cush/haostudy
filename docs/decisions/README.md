@@ -28,3 +28,4 @@ context, decision, consequences.
 | [0020](0020-render.md)                          | Pages of Render have an address of their own               |
 | [0021](0021-shared-kinds.md)                    | Both workspaces share the kinds of connection              |
 | [0022](0022-wiki-and-diagrams.md)               | A wiki is a concept, and a diagram is part of its text     |
+| [0023](0023-mindmaps.md)                        | A mindmap is a drawing with a format of its own            |

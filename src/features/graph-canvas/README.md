@@ -9,7 +9,7 @@ The canvas that boards and exploration share: how concepts and connections look 
 - `useCanvasState` gives the canvas its own copy of the nodes. Dragging changes only that copy; stored data
   is written when the drag ends. This is what keeps 100 nodes at 60 frames per second.
 - `buildEdges` turns relationships into lines and spreads several connections between the same two concepts.
-- `geometry.ts` calculates where lines touch the shapes. `layered-layout.ts` loads dagre on demand.
+- `src/shared/lib/edge-geometry.ts` calculates where lines touch the shapes, for mindmaps as well. `layered-layout.ts` loads dagre on demand.
 - "Fit to screen" is animated (`FIT_VIEW`), the first view of a canvas is not (`FIRST_VIEW`).
 - Below 80 % zoom, labels are only drawn for the selected concept (`LABEL_ZOOM`).
 

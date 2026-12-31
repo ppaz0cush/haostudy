@@ -3,7 +3,7 @@
 Boards are arrangements made by hand. A board owns positions, sizes, shapes and colors; concepts and
 connections belong to the workspace and appear on many boards.
 
-A board can also be a **drawing** (`Board.drawingIds`): free shapes, which can lead to a concept or question. The type is chosen when it is created, and never
+A board can also be a **drawing** or a **mindmap**, which is a drawing in another format (`features/drawings/README.md`) (`Board.drawingIds`): free shapes, which can lead to a concept or question. The type is chosen when it is created, and never
 changes. `BoardWorkspace.tsx` shows one or the other, and everything in the first table below is about graphs.
 
 | Looking for                            | File                                                    |
@@ -28,6 +28,7 @@ changes. `BoardWorkspace.tsx` shows one or the other, and everything in the firs
 | The bar at a selected shape                       | `LinkActions.tsx`    |
 | Choosing or creating what a shape leads to        | `link-picker.tsx`    |
 | Zoom and position, of both types                  | `board-viewports.ts` |
+| What a mindmap needs of the knowledge             | `map-support.ts`     |
 
 - **A link is the only thing that a drawing knows about the app**, and it is stored in the shape itself. Titles are looked up whenever they are shown.
   Nothing is embedded, and shapes do not lead to boards, so nothing can contain itself.
