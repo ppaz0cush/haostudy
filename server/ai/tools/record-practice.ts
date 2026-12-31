@@ -25,6 +25,7 @@ export const recordPracticeTool = defineChange({
       .meta({ description: 'Each question that he has answered, with how well he knew it' }),
   }),
   isOnlyForMain: true,
+  ifWrong: 'Only the main workspace has questions, so this has no `workspace`',
   covers: ['POST /questions/{id}/reviews'],
   run({ editor }, { answers }) {
     const { load, change } = together(

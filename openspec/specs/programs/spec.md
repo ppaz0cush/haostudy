@@ -42,6 +42,12 @@ The server SHALL let a program with a key read and search everything, and create
 - **WHEN** a program puts `/draft` in front of the path of a route
 - **THEN** the route is about [Draft](../draft/spec.md), and knows nothing of the main workspace
 
+#### Scenario: The Wiki
+
+- **WHEN** a program puts `/wiki` in front of the path of a route
+- **THEN** the route is about the Wiki, and knows nothing of the others
+- **AND** a question, a board, a connection, or a page or view of them is refused with the reason
+
 #### Scenario: The main workspace
 
 - **WHEN** a program asks for a route without anything in front of its path, as before the pages of the app were under `/main`
