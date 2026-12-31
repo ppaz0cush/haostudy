@@ -369,6 +369,7 @@ export function exampleRecords(): { records: NewRecord[]; wiki: StoredWikiRecord
       templateId,
       headings.flatMap((heading) => [heading, emptyLine(`${heading.id}_text`)]),
     ),
+    topicIds: [],
     order: 0,
     ...dates,
   };

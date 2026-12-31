@@ -17,6 +17,9 @@ const only = ({ description }: z.ZodType) => described(z.boolean().optional(), d
 const choice = <T extends z.ZodType>(field: z.ZodDefault<T>) =>
   described(field.unwrap().optional(), field.description);
 
+/** The list reads it, and says what is wrong. */
+const inText = ({ description }: z.ZodType) => described(z.string().optional(), description);
+
 const FILTERS = {
   text: inApi.text,
   topicIds: described(ids, 'Only what belongs to one of these topics'),
@@ -41,6 +44,9 @@ const FILTERS = {
   document: choice(inApi.document),
   answer: choice(inApi.answer),
   isolated: only(inApi.isolated),
+  updated: inText(inApi.updated),
+  created: inText(inApi.created),
+  timeZone: inText(inApi.timeZone),
   archived: choice(inApi.archived),
   kindIds: described(
     ids,

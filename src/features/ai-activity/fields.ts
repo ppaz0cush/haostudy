@@ -111,7 +111,12 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     subpageIds: 'Pages',
     order: 'Order',
   } satisfies LabelsOf<SavedView>,
-  template: { name: 'Name', documentId: 'Text', order: 'Order' } satisfies LabelsOf<Template>,
+  template: {
+    name: 'Name',
+    documentId: 'Text',
+    topicIds: 'Topics',
+    order: 'Order',
+  } satisfies LabelsOf<Template>,
 };
 
 /** As in Settings. */

@@ -42,12 +42,13 @@ export const topicChange = (id: Id, change: TopicChange): RecordStep<'topics', T
 export const changeTopic = (editor: Editor, id: Id, change: TopicChange): Promise<TopicAnswer> =>
   editRecord(editor, topicChange(id, change));
 
-/** Everything in the topics stays; it only loses them. */
+/** Everything in the topics stays, as do the templates that name them; it only loses them. */
 export const removalOfTopics = (ids: readonly Id[]): Removal => ({
   load: [
     select('concepts', refersTo('concepts', 'topicIds', ids)),
     select('questions', refersTo('questions', 'topicIds', ids)),
     select('boards', refersTo('boards', 'topicIds', ids)),
+    select('templates', refersTo('templates', 'topicIds', ids)),
   ],
   change: (copy) => ids.forEach((id) => deleteTopic(copy, id)),
 });

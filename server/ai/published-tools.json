@@ -96,6 +96,15 @@
     "isolated": {
       "type": "boolean"
     },
+    "updated": {
+      "type": "string"
+    },
+    "created": {
+      "type": "string"
+    },
+    "timeZone": {
+      "type": "string"
+    },
     "archived": {
       "type": "string",
       "values": "no yes any"
@@ -588,6 +597,12 @@
     "isolated": {
       "type": "boolean"
     },
+    "updated": {
+      "type": "string"
+    },
+    "created": {
+      "type": "string"
+    },
     "archived": {
       "type": "string",
       "values": "no yes"
@@ -613,6 +628,9 @@
     },
     "name": {
       "type": "string"
+    },
+    "topicIds": {
+      "type": "string[]"
     },
     "order": {
       "type": "number"

@@ -84,6 +84,10 @@ const partsOfFilters = ['POST /views', 'PATCH /views/{id}'].flatMap((route) => [
     `${route} ${name}`,
     'save_view takes `advanced` as JSON, like list_records',
   ]),
+  ...['type', 'days', 'from', 'to'].map((name) => [
+    `${route} ${name}`,
+    'save_view takes the days of `updated` and `created` as one text, like list_records',
+  ]),
 ]);
 
 /** What a route can be asked, and its tool cannot. */
@@ -116,6 +120,7 @@ const NOT_BACK = 'restore says it about what could not come back';
 /** What a route answers under a name that no tool has. */
 export const NO_OUTPUT: Readonly<Record<string, string>> = {
   isIncomplete: 'search and list_records say it, but only while many new texts are being prepared',
+  days: 'The filters of a view are told as list_records takes them, where these are one text',
   document: AS_TEXT,
   answer: AS_TEXT,
   owner: AS_TEXT,

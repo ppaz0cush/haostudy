@@ -189,6 +189,8 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
       priorities: [],
       document: 'any',
       connections: 'any',
+      updated: { type: 'last', days: 7 },
+      created: { type: 'between', from: '2026-01-02', to: null },
       archived: false,
       advanced: {
         combinator: 'or',
@@ -218,6 +220,7 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     id: 'tpl_1',
     name: NASTY,
     documentId: 'doc_1',
+    topicIds: ['top_2', 'top_1'],
     order: 0.5,
     createdAt: T1,
     updatedAt: T2,
@@ -294,8 +297,11 @@ describe('records and tables', () => {
     }
   });
 
-  /** An earlier version of the app could not delete a board otherwise, see `0014_board_frames.sql`. */
-  const NOT_CHECKED = ['boardFrames.boardId', 'boardNodes.frameId'];
+  /**
+   * An earlier version of the app could not delete a board or a topic otherwise, see `0014_board_frames.sql` and
+   * `0020_dates_and_template_topics.sql`.
+   */
+  const NOT_CHECKED = ['boardFrames.boardId', 'boardNodes.frameId', 'templates.topicIds'];
 
   it.each(COLLECTION_NAMES)('the database checks every reference of %s', async (name) => {
     const { table, fields } = DEFINITIONS[name];
@@ -332,6 +338,13 @@ describe('records and tables', () => {
     const { records, lists } = put('concepts', [concept], 2);
     await db.batch([...records, ...lists]);
     expect(await read('concepts', 'cpt_1')).toEqual(concept);
+  });
+
+  it('a template comes without the topics that do not exist any more', async () => {
+    const template = { ...RECORDS.templates, topicIds: ['top_gone', 'top_2', 'top_1'] };
+    const { records, lists } = put('templates', [template], 2);
+    await db.batch([...records, ...lists]);
+    expect(await read('templates', 'tpl_1')).toEqual(RECORDS.templates);
   });
 
   it('what did not change is not written again, because the number of written rows is limited', async () => {

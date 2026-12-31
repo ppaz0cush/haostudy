@@ -1,4 +1,10 @@
-import { EMPTY_BOARD_FILTER, EMPTY_QUESTION_FILTER, NO_CONDITIONS } from '@/domain';
+import {
+  ANY_DATE,
+  EMPTY_BOARD_FILTER,
+  EMPTY_CONCEPT_FILTER,
+  EMPTY_QUESTION_FILTER,
+  NO_CONDITIONS,
+} from '@/domain';
 import { describe, expect, it } from 'vitest';
 import {
   currentSchemaVersion,
@@ -16,6 +22,8 @@ const snapshotWith = (collections: object): WorkspaceSnapshot => ({
   drawings: [],
   attachments: [],
 });
+
+const ANY_DATES = { updated: ANY_DATE, created: ANY_DATE };
 
 /** Backups, the data in the browser and unsaved changes all go through these. */
 describe('upgrading data of an earlier version', () => {
@@ -58,6 +66,7 @@ describe('upgrading data of an earlier version', () => {
         statuses: ['new', 'editing'],
         topicMatch: 'any',
         advanced: NO_CONDITIONS,
+        ...ANY_DATES,
       },
       layout: {
         display: 'table',
@@ -85,7 +94,7 @@ describe('upgrading data of an earlier version', () => {
     };
     expect(migrateRecord('savedViews', withDifficulty, 4)).toEqual({
       id: 'b',
-      filter: { text: 'cache', topicMatch: 'any', advanced: NO_CONDITIONS },
+      filter: { text: 'cache', topicMatch: 'any', advanced: NO_CONDITIONS, ...ANY_DATES },
       layout: {
         display: 'table',
         sorting: [{ id: 'title', desc: false }],
@@ -132,9 +141,11 @@ describe('upgrading data of an earlier version', () => {
     const view = (scope: string) => ({ id: 'a', scope, filter: { text: 'x' } });
     expect(migrateRecord('savedViews', view('boards'), 13)).toEqual({
       ...view('boards'),
-      filter: { text: 'x', priorities: [] },
+      filter: { text: 'x', priorities: [], ...ANY_DATES },
     });
-    expect(migrateRecord('savedViews', view('concepts'), 13)).toEqual(view('concepts'));
+    expect(migrateRecord('savedViews', view('concepts'), 13)).not.toHaveProperty(
+      'filter.priorities',
+    );
   });
 
   it('accepts a view of boards without priorities, as the version before saves it after going back', () => {
@@ -186,6 +197,49 @@ describe('upgrading data of an earlier version', () => {
     const recent = { id: 'a', layout: { display: 'board' } };
     expect(migrateRecord('savedViews', recent, 17)).toMatchObject(recent);
   });
+
+  it('gives views filters for dates that let everything through, and templates no topics', () => {
+    const view = { id: 'a', filter: { text: 'x' } };
+    expect(migrateRecord('savedViews', view, 18)).toEqual({
+      id: 'a',
+      filter: { text: 'x', ...ANY_DATES },
+    });
+    expect(migrateRecord('templates', { id: 'a' }, 18)).toEqual({ id: 'a', topicIds: [] });
+    const dated = { id: 'a', filter: { ...ANY_DATES, updated: { type: 'last', days: 7 } } };
+    expect(migrateRecord('savedViews', dated, 18)).toEqual(dated);
+    const recent = { id: 'a', topicIds: ['top_1'] };
+    expect(migrateRecord('templates', recent, 18)).toEqual(recent);
+  });
+
+  it.each([
+    ['concepts', EMPTY_CONCEPT_FILTER],
+    ['questions', EMPTY_QUESTION_FILTER],
+    ['boards', EMPTY_BOARD_FILTER],
+  ])(
+    'accepts a view of %s without dates, as the version before saves it after going back',
+    (scope, empty) => {
+      const { updated: _, created: __, ...filter } = empty;
+      const view = COLLECTION_SCHEMAS.savedViews.parse({
+        id: 'viw_1',
+        name: 'Mine',
+        scope,
+        filter,
+        layout: {
+          display: 'table',
+          sorting: [],
+          hiddenColumns: [],
+          columnOrder: [],
+          columnWidths: {},
+          groupBy: null,
+        },
+        subpageIds: [],
+        order: 0,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      });
+      expect(view.filter).toEqual({ ...filter, ...ANY_DATES });
+    },
+  );
 
   it('starts with empty tables for kinds of records that came later', () => {
     const { drawings: _, ...old } = snapshotWith({ concepts: [] });

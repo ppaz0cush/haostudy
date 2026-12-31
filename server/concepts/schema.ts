@@ -20,6 +20,7 @@ import {
   topicIdsField,
 } from '../shared/fields';
 import { advancedFilter, wordsFilter } from '../shared/conditions';
+import { datesFilter } from '../shared/dates';
 import type { Complete, Found } from '../shared/selection';
 
 const content = {
@@ -86,6 +87,7 @@ export const conceptQuery = z.strictObject({
   isolated: z.enum(['true']).optional().meta({
     description: 'true: only concepts without any connection',
   }),
+  ...datesFilter,
   archived: archivedFilter,
   advanced: advancedFilter(CONCEPT_FIELDS),
   sort: z.enum(['modified', 'created', 'title']).default('modified').meta({

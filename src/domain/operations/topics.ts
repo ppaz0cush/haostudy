@@ -28,7 +28,7 @@ export function updateTopic(tx: Tx, id: Id, patch: TopicPatch): void {
 
 /** Deletes the grouping only; everything that was filed under it is kept. */
 export function deleteTopic(tx: Tx, id: Id): void {
-  for (const collection of ['concepts', 'questions', 'boards'] as const) {
+  for (const collection of ['concepts', 'questions', 'boards', 'templates'] as const) {
     for (const entity of tx.list(collection)) {
       if (entity.topicIds.includes(id)) {
         tx.update(collection, entity.id, {

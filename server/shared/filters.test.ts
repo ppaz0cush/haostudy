@@ -35,7 +35,41 @@ const DAY = 86_400_000;
 const TOPICS = ['top_0', 'top_1', 'top_2'];
 const pick = <T>(values: readonly T[], index: number): T => values[index % values.length]!;
 
+/** Around noon, and not on a day at which one of the filters begins, so that this does not depend on when the test runs either. */
+const daysAgo = (days: number) =>
+  new Date((Math.floor(Date.now() / DAY) - days + 0.5) * DAY).toISOString();
+
+const dated = (index: number) => ({
+  updatedAt: daysAgo(pick([0, 3, 40], index)),
+  createdAt: pick(
+    [
+      '2026-01-02T23:59:59.999Z',
+      '2026-01-03T00:00:00.000Z',
+      '2026-01-04T23:59:59.999Z',
+      '2026-01-05T00:00:00.000Z',
+    ],
+    Math.floor(index / 2),
+  ),
+});
+/** Each of them leaves some of the records out. */
+const DATES: [string, Partial<Pick<ConceptFilter, 'updated' | 'created'>>][] = [
+  ['updated=7', { updated: { type: 'last', days: 7 } }],
+  [
+    'created=2026-01-03..2026-01-04',
+    { created: { type: 'between', from: '2026-01-03', to: '2026-01-04' } },
+  ],
+  ['created=2026-01-05..', { created: { type: 'between', from: '2026-01-05', to: null } }],
+  [
+    'created=..2026-01-02&updated=30',
+    {
+      created: { type: 'between', from: null, to: '2026-01-02' },
+      updated: { type: 'last', days: 30 },
+    },
+  ],
+];
+
 const mixed = (index: number) => ({
+  ...dated(index),
   topicIds: pick([[], ['top_0'], ['top_1', 'top_0'], ['top_2']], index),
   status: pick(STATUSES, Math.floor(index / 4)),
   priority: pick(PRIORITIES, index),
@@ -77,6 +111,7 @@ const CONTENTS: Record<string, string[]> = {
 };
 const boards = Object.keys(CONTENTS).map((id, index) =>
   withFields(board(id), {
+    ...dated(index * 2),
     topicIds: pick([[], ['top_0'], ['top_1', 'top_0'], ['top_2']], index),
     description: index % 2 ? 'Đồng bộ' : '',
     priority: pick(PRIORITIES, index),
@@ -119,6 +154,7 @@ it.each<[string, Partial<ConceptFilter>]>([
   ['topicMatch=empty', { topicMatch: 'empty' }],
   ['topicMatch=filled', { topicMatch: 'filled' }],
   ['topicIds=top_2&isolated=true', { topicIds: ['top_2'], connections: 'isolated' }],
+  ...DATES,
 ])('concepts with %s are those that the app shows', async (query, filter) => {
   const connected = new Set<string>(CONNECTED.flat());
   const expected = filterConcepts(allConcepts, { ...EMPTY_CONCEPT_FILTER, ...filter }, (id) =>
@@ -146,6 +182,7 @@ it.each<[string, Partial<QuestionFilter>]>([
   ['answer=with', { answer: 'with' }],
   ['answer=without', { answer: 'without' }],
   ['topicIds=top_0&confidence=0,1', { topicIds: ['top_0'], confidences: [0, 1] }],
+  ...DATES,
 ])('questions with %s are those that the app shows', async (query, filter) => {
   const expected = filterQuestions(allQuestions, { ...EMPTY_QUESTION_FILTER, ...filter });
   expect(expected).not.toEqual([]);
@@ -268,6 +305,7 @@ describe('boards', () => {
     ['text=dong', { text: 'dong' }],
     ['priority=high,low', { priorities: ['high', 'low'] }],
     ['priority=medium&topicMatch=filled', { priorities: ['medium'], topicMatch: 'filled' }],
+    ...DATES,
     ...[
       all<BoardField>(rule('priority', 'none', ['high']), rule('topics', 'filled')),
       all<BoardField>(rule('concepts', 'any', ['cpt_2']), rule('topics', 'none', ['top_1'])),

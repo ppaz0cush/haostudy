@@ -6,10 +6,10 @@ import { readRecord } from '../../shared/read';
 import { getTemplate } from '../../templates/templates';
 import { PATHS } from '../addresses';
 import { describeDrawing } from './drawn';
-import { documentOf, fieldsOf, paragraphs, textVersionOf, type Reader } from './thing';
+import { documentOf, fieldsOf, namesOf, paragraphs, textVersionOf, type Reader } from './thing';
 
 export const readTemplate: Reader = async ({ DB: db }, id) => {
-  const [{ name, markdown, ...fields }, text] = await Promise.all([
+  const [{ name, markdown, topicIds, ...fields }, text] = await Promise.all([
     getTemplate(db, id),
     documentOf(db, id, 'markdown'),
   ]);
@@ -17,7 +17,7 @@ export const readTemplate: Reader = async ({ DB: db }, id) => {
     title: name,
     text: markdown,
     path: PATHS.template(id),
-    fields: { ...fields, ...textVersionOf(text) },
+    fields: { ...fields, topics: await namesOf(db, 'topics', topicIds), ...textVersionOf(text) },
   };
 };
 

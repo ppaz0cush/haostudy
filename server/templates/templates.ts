@@ -5,7 +5,7 @@ import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import { listPage, type Page, type PageRequest } from '../shared/pages';
 import { read } from '../shared/read';
-import { notFound } from '../shared/references';
+import { notFound, requireReferences } from '../shared/references';
 import {
   all,
   CURRENT_WORKSPACE,
@@ -47,12 +47,18 @@ interface Draft extends Omit<NewTemplate, 'markdown'> {
   document?: NewText | undefined;
 }
 
-export const newTemplate = ({ name, order, document }: Draft): Step<TemplateAnswer> => {
+export const newTemplate = ({
+  name,
+  topicIds = [],
+  order,
+  document,
+}: Draft): Step<TemplateAnswer> => {
   const text = firstText(document);
   return {
-    load: [all('templates'), ...text.load],
+    load: [all('templates'), withIds('topics', topicIds), ...text.load],
     change: (copy) => {
-      const { id } = createTemplate(copy, { name });
+      requireReferences(copy, 'topics', 'body.topicIds', topicIds);
+      const { id } = createTemplate(copy, { name, topicIds });
       if (order !== undefined) updateTemplate(copy, id, { order });
       text.write(copy, 'templates', id);
       return describe(copy, id);
@@ -81,8 +87,9 @@ export const templateChange = (
 ): RecordStep<'templates', TemplateAnswer> => ({
   table: 'templates',
   id,
-  load: [textOf(id)],
+  load: [textOf(id), withIds('topics', change.topicIds)],
   change: (copy, template) => {
+    requireReferences(copy, 'topics', 'body.topicIds', change.topicIds);
     const patch = differing(template, change);
     if (patch) updateTemplate(copy, id, patch);
     return describe(copy, id);

@@ -205,7 +205,14 @@ it('every filter of a saved view is one that list_records has', () => {
     combinator: 'and',
     rules: [{ field: 'topics', operator: 'filled', value: [], muted: false }],
   };
-  const shared = { text: 'x', topicIds: ['x'], topicMatch: 'none' as const, advanced };
+  const shared = {
+    text: 'x',
+    topicIds: ['x'],
+    topicMatch: 'none' as const,
+    updated: { type: 'last' as const, days: 7 },
+    created: { type: 'between' as const, from: '2026-01-02', to: null },
+    advanced,
+  };
   // The compiler asks for a new filter.
   const chosen: {
     concepts: Required<ConceptFilter>;
